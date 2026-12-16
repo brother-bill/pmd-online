@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **161** abilities, held by 1123 bodies (1008 in game).
-- Works (damage roll): **42** abilities, held by 340 bodies (320 in game).
-- Damage half only, undocumented: **14** abilities, held by 18 bodies (9 in game).
-- Does nothing: **37** abilities, held by 60 bodies (29 in game).
+- Works: **165** abilities, held by 1128 bodies (1011 in game).
+- Works (damage roll): **45** abilities, held by 347 bodies (327 in game).
+- Damage half only, undocumented: **10** abilities, held by 10 bodies (1 in game).
+- Does nothing: **34** abilities, held by 56 bodies (27 in game).
 - Declined, with a reason: **8** abilities, held by 51 bodies (48 in game).
-- **56** species and formes (26 in game) have no ability that does anything.
+- **55** species and formes (25 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -52,10 +52,8 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Electromorphosis | 9 | 1 | 1 | 0 | **Bellibolt** | This Pokemon gains the Charge effect when it takes a hit from an attack. |
 | Friend Guard | 5 | 1 | 1 | 0 | **Maushold** | This Pokemon's allies receive 3/4 damage from other Pokemon's attacks. |
 | Gulp Missile | 8 | 1 | 1 | 1 | **Cramorant** | When hit after Surf/Dive, attacker takes 1/4 max HP and -1 Defense or paralysis. |
-| Heavy Metal | 5 | 1 | 1 | 1 | **Duraludon** | This Pokemon's weight is doubled. |
 | Hunger Switch | 8 | 1 | 1 | 1 | **Morpeko** | If Morpeko, it changes between Full Belly and Hangry Mode at the end of each turn. |
 | Ice Face | 8 | 1 | 1 | 1 | **Eiscue** | If Eiscue, the first physical hit it takes deals 0 damage. Effect is restored in Snow. |
-| Light Metal | 5 | 1 | 1 | 1 | **Duraludon** | This Pokemon's weight is halved. |
 | Lingering Aroma | 9 | 1 | 1 | 0 | **Oinkologne** | Making contact with this Pokemon has the attacker's Ability become Lingering Aroma. |
 | Power Spot | 8 | 1 | 1 | 1 | **Stonjourner** | This Pokemon's allies have the power of their moves multiplied by 1.3. |
 | Receiver | 7 | 1 | 1 | 1 | **Passimian** | This Pokemon copies the Ability of an ally that faints. |
@@ -65,7 +63,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Wandering Spirit | 8 | 1 | 1 | 1 | **Runerigus** | Pokemon making contact with this Pokemon have their Ability swapped with this one. |
 | Zero to Hero | 9 | 1 | 1 | 1 | **Palafin** | If this Pokemon is a Palafin in Zero Form, switching out has it change to Hero Form. |
 | Quark Drive | 9 | 0 | 10 | 10 | Iron Treads, Iron Bundle, Iron Hands, Iron Jugulis, Iron Moth, Iron Thorns, Iron Valiant, Iron Leaves, Iron Boulder, Iron Crown | Electric Terrain active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed. |
-| Stakeout | 7 | 0 | 2 | 0 | Yungoos, Gumshoos | This Pokemon's offensive stat is doubled against a target that switched in this turn. |
 | Aura Break | 6 | 0 | 1 | 1 | Zygarde | While this Pokemon is active, the Dark Aura and Fairy Aura power modifier is 0.75x. |
 | Delta Stream | 6 | 0 | 1 | 1 | Rayquaza-Mega | On switch-in, strong winds begin until this Ability is not active in battle. |
 | Electric Surge | 7 | 0 | 1 | 1 | Tapu Koko | On switch-in, this Pokemon summons Electric Terrain. |
@@ -84,10 +81,6 @@ The probe column is the first grid point that moved: "its Crunch ×1.50" is the 
 
 | Ability | Gen | In game | Dex | Probe | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
-| Refrigerate | 6 | 3 | 3 | its Tackle ×1.21 | **Glalie-Mega**, **Amaura**, **Aurorus** | This Pokemon's Normal-type moves become Ice type and have 1.2x power. |
-| Aerilate | 6 | 2 | 2 | its Tackle ×1.21 | **Pinsir-Mega**, **Salamence-Mega** | This Pokemon's Normal-type moves become Flying type and have 1.2x power. |
-| Pixilate | 6 | 2 | 2 | its Tackle ×1.21 | **Gardevoir-Mega**, **Altaria-Mega** | This Pokemon's Normal-type moves become Fairy type and have 1.2x power. |
-| Parental Bond | 6 | 1 | 1 | its Tackle ×1.26 | **Kangaskhan-Mega** | This Pokemon's damaging moves hit twice. The second hit has its damage quartered. |
 | Seed Sower | 9 | 1 | 1 | into it: Bullet Seed ×1.14 | **Arboliva** | When this Pokemon is hit by an attack, the effect of Grassy Terrain begins. |
 | Beads of Ruin | 9 | 0 | 1 | its Dark Pulse ×1.30 | Chi-Yu | Active Pokemon without this Ability have their Special Defense multiplied by 0.75. |
 | Dark Aura | 6 | 0 | 1 | its Crunch ×1.30 | Yveltal | While this Pokemon is active, a Dark move used by any Pokemon has 1.33x power. |
@@ -134,10 +127,8 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Electromorphosis**: does nothing; held by 1 species met in game (1 in the dex). Main series: "This Pokemon gains the Charge effect when it takes a hit from an attack."
 - **Friend Guard**: does nothing; held by 1 species met in game (1 in the dex). Main series: "This Pokemon's allies receive 3/4 damage from other Pokemon's attacks."
 - **Gulp Missile**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "When hit after Surf/Dive, attacker takes 1/4 max HP and -1 Defense or paralysis."
-- **Heavy Metal**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's weight is doubled."
 - **Hunger Switch**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Morpeko, it changes between Full Belly and Hangry Mode at the end of each turn."
 - **Ice Face**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Eiscue, the first physical hit it takes deals 0 damage. Effect is restored in Snow."
-- **Light Metal**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's weight is halved."
 - **Lingering Aroma**: does nothing; held by 1 species met in game (1 in the dex). Main series: "Making contact with this Pokemon has the attacker's Ability become Lingering Aroma."
 - **Power Spot**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's allies have the power of their moves multiplied by 1.3."
 - **Receiver**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon copies the Ability of an ally that faints."
@@ -147,7 +138,6 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Wandering Spirit**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability swapped with this one."
 - **Zero to Hero**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Palafin in Zero Form, switching out has it change to Hero Form."
 - **Quark Drive**: does nothing; held by 0 species met in game (10 in the dex, 10 of them with no other ability that works). Main series: "Electric Terrain active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed."
-- **Stakeout**: does nothing; held by 0 species met in game (2 in the dex). Main series: "This Pokemon's offensive stat is doubled against a target that switched in this turn."
 - **Aura Break**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "While this Pokemon is active, the Dark Aura and Fairy Aura power modifier is 0.75x."
 - **Delta Stream**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, strong winds begin until this Ability is not active in battle."
 - **Electric Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Electric Terrain."
@@ -159,10 +149,6 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Tera Shift**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Terapagos, it transforms into its Terastal Form on entry."
 - **Teravolt**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves and their effects ignore the Abilities of other Pokemon."
 - **Turboblaze**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves and their effects ignore the Abilities of other Pokemon."
-- **Refrigerate**: only its damage half works (its Tackle ×1.21), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 3 species met in game (3 in the dex). Main series: "This Pokemon's Normal-type moves become Ice type and have 1.2x power."
-- **Aerilate**: only its damage half works (its Tackle ×1.21), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 2 species met in game (2 in the dex). Main series: "This Pokemon's Normal-type moves become Flying type and have 1.2x power."
-- **Pixilate**: only its damage half works (its Tackle ×1.21), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 2 species met in game (2 in the dex). Main series: "This Pokemon's Normal-type moves become Fairy type and have 1.2x power."
-- **Parental Bond**: only its damage half works (its Tackle ×1.26), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 1 species met in game (1 in the dex). Main series: "This Pokemon's damaging moves hit twice. The second hit has its damage quartered."
 - **Seed Sower**: only its damage half works (into it: Bullet Seed ×1.14), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 1 species met in game (1 in the dex). Main series: "When this Pokemon is hit by an attack, the effect of Grassy Terrain begins."
 - **Beads of Ruin**: only its damage half works (its Dark Pulse ×1.30), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "Active Pokemon without this Ability have their Special Defense multiplied by 0.75."
 - **Dark Aura**: only its damage half works (its Crunch ×1.30), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "While this Pokemon is active, a Dark move used by any Pokemon has 1.33x power."
@@ -176,8 +162,8 @@ The candidates this audit finds: each ability that does nothing, each with only 
 
 ## Open items
 
-- #6486 Build the 37 abilities that do nothing, most common first: Protosynthesis, Illusion, Mummy, Sand Spit, Wind Power, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Wandering Spirit, Zero to Hero, Quark Drive, Stakeout, Aura Break, Delta Stream, Electric Surge, Grassy Surge, Hadron Engine, Misty Surge, Psychic Surge, RKS System, Tera Shift, Teravolt, Turboblaze.
-- #6486 Give the 14 abilities with only their damage half a row of their own, and build the rest of each: Refrigerate, Aerilate, Pixilate, Parental Bond, Seed Sower, Beads of Ruin, Dark Aura, Fairy Aura, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
+- #6486 Build the 34 abilities that do nothing, most common first: Protosynthesis, Illusion, Mummy, Sand Spit, Wind Power, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Hunger Switch, Ice Face, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Wandering Spirit, Zero to Hero, Quark Drive, Aura Break, Delta Stream, Electric Surge, Grassy Surge, Hadron Engine, Misty Surge, Psychic Surge, RKS System, Tera Shift, Teravolt, Turboblaze.
+- #6486 Give the 10 abilities with only their damage half a row of their own, and build the rest of each: Seed Sower, Beads of Ruin, Dark Aura, Fairy Aura, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
 
 ## Species with no working ability
 
@@ -215,7 +201,6 @@ Every ability they hold does nothing or is declined.
 | **Stonjourner** | Power Spot |
 | **Eiscue** | Ice Face |
 | **Morpeko** | Hunger Switch |
-| **Duraludon** | Light Metal, Heavy Metal |
 | **Flittle** | Anticipation, Frisk |
 | **Palafin** | Zero to Hero |
 | **Tatsugiri** | Commander |
@@ -367,6 +352,7 @@ Every ability they hold does nothing or is declined.
 | Pure Power | Works (damage roll) | 3 | 3 |
 | Purifying Salt | Works (damage roll) | 3 | 3 |
 | Rain Dish | Works | 3 | 3 |
+| Refrigerate | Works (damage roll) | 3 | 3 |
 | Ripen | Works | 3 | 3 |
 | Rough Skin | Works | 3 | 3 |
 | Shadow Tag | Works | 3 | 3 |
@@ -379,6 +365,7 @@ Every ability they hold does nothing or is declined.
 | Heatproof | Works (damage roll) | 2 | 3 |
 | Magic Bounce | Works | 2 | 3 |
 | Telepathy | Works | 2 | 3 |
+| Aerilate | Works (damage roll) | 2 | 2 |
 | Cloud Nine | Works | 2 | 2 |
 | Contrary | Works | 2 | 2 |
 | Corrosion | Works | 2 | 2 |
@@ -390,6 +377,7 @@ Every ability they hold does nothing or is declined.
 | Immunity | Works | 2 | 2 |
 | Merciless | Works | 2 | 2 |
 | Normalize | Works | 2 | 2 |
+| Pixilate | Works (damage roll) | 2 | 2 |
 | Poison Heal | Works | 2 | 2 |
 | Supersweet Syrup | Works | 2 | 2 |
 | Toxic Debris | Works | 2 | 2 |
@@ -412,8 +400,11 @@ Every ability they hold does nothing or is declined.
 | Flower Gift | Works (damage roll) | 1 | 1 |
 | Fur Coat | Works (damage roll) | 1 | 1 |
 | Good as Gold | Works | 1 | 1 |
+| Heavy Metal | Works | 1 | 1 |
 | Innards Out | Works | 1 | 1 |
+| Light Metal | Works | 1 | 1 |
 | Marvel Scale | Works (damage roll) | 1 | 1 |
+| Parental Bond | Works | 1 | 1 |
 | Punk Rock | Works (damage roll) | 1 | 1 |
 | Queenly Majesty | Works | 1 | 1 |
 | Stall | Works | 1 | 1 |
@@ -428,6 +419,7 @@ Every ability they hold does nothing or is declined.
 | Justified | Works | 0 | 4 |
 | Steam Engine | Works | 0 | 3 |
 | Toxic Chain | Works | 0 | 3 |
+| Stakeout | Works | 0 | 2 |
 | Wind Rider | Works | 0 | 2 |
 | Air Lock | Works | 0 | 1 |
 | Anger Shell | Works | 0 | 1 |

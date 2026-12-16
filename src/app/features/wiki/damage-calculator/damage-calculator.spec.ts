@@ -180,6 +180,43 @@ describe('the explanation', () => {
         expect(guard?.params['factor']).toBeCloseTo(0.5, 12);
     });
 
+    it('shows a converted move type, a weight an ability changed, and a second strike (#6486, part 14)', () => {
+        const refrigerated = calculateMatchup(variant(c => {
+            c.attacker = { species: 'Aurorus', level: 30, ability: 'Refrigerate', item: '', stage: 0 };
+            c.defender = { species: 'Dratini', level: 30, ability: 'Shed Skin', item: '', stage: 0 };
+            c.move = 'Tackle';
+        }));
+        expect(refrigerated.moveType).toBe('Ice');
+        const conversion = damageSteps(refrigerated).find(step => step.key === 'story.wiki.calculator.step.type-conversion');
+        expect(conversion?.params).toMatchObject({ ability: 'Refrigerate', from: { term: TYPE_KEYS.Normal }, to: { term: TYPE_KEYS.Ice } });
+
+        const kicked = calculateMatchup(variant(c => {
+            c.attacker = { species: 'Machop', level: 30, ability: 'Guts', item: '', stage: 0 };
+            c.defender = { species: 'Duraludon', level: 30, ability: 'Light Metal', item: '', stage: 0 };
+            c.move = 'Low Kick';
+        }));
+        // Duraludon has both, so they cancel out.
+        expect(damageSteps(kicked).find(step => step.key === 'story.wiki.calculator.step.weight')?.params)
+            .toMatchObject({ ability: 'Light Metal + Heavy Metal', factor: 1, kg: 40 });
+
+        const bonded = calculateMatchup(variant(c => {
+            c.attacker = { species: 'Kangaskhan-Mega', level: 30, ability: 'Parental Bond', item: '', stage: 0 };
+            c.move = 'Body Slam';
+        }));
+        const scale = BALANCE.abilities.parentalBondSecondStrikeScale;
+        expect(bonded.secondStrike).toEqual({
+            ability: 'Parental Bond', scale,
+            range: [Math.max(1, Math.floor(bonded.range[0] * scale)), Math.max(1, Math.floor(bonded.range[1] * scale))],
+        });
+        expect(damageSteps(bonded).at(-1)?.key).toBe('story.wiki.calculator.step.second-strike');
+        // A foe's never repeats: only a leader's does.
+        expect(calculateMatchup(variant(c => {
+            c.attacker = { species: 'Kangaskhan-Mega', level: 30, ability: 'Parental Bond', item: '', stage: 0 };
+            c.move = 'Body Slam';
+            c.side = 'foe';
+        })).secondStrike).toBeNull();
+    });
+
     it('says why a hit does nothing', () => {
         const result = calculateMatchup(variant(c => {
             c.defender = { species: 'Lanturn', level: 5, ability: 'Volt Absorb', item: '', stage: 0 };
@@ -203,6 +240,9 @@ describe('its words', () => {
         variant(c => { c.attacker.species = 'Rattata'; c.attacker.ability = 'Run Away'; c.move = 'Tackle'; c.defender.species = 'Gastly'; }),
         variant(c => { c.defender = { species: 'Shedinja', level: 5, ability: 'Wonder Guard', item: '', stage: 0 }; c.move = 'Tackle'; }),
         variant(c => { c.attacker.species = 'Machop'; c.attacker.ability = 'Guts'; c.move = 'Karate Chop'; c.burned = true; c.screen = true; }),
+        variant(c => { c.attacker = { species: 'Aurorus', level: 30, ability: 'Refrigerate', item: '', stage: 0 }; c.move = 'Tackle'; }),
+        variant(c => { c.attacker = { species: 'Kangaskhan-Mega', level: 30, ability: 'Parental Bond', item: '', stage: 0 }; c.move = 'Body Slam'; }),
+        variant(c => { c.attacker.species = 'Machop'; c.attacker.ability = 'Guts'; c.move = 'Low Kick'; c.defender = { species: 'Duraludon', level: 5, ability: 'Light Metal', item: '', stage: 0 }; }),
     ].flatMap(inputs => damageSteps(calculateMatchup(inputs)));
 
     it('reach every kind of line, and every line has a row in en, es and ja', () => {

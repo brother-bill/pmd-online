@@ -294,6 +294,13 @@ export interface PMDDamageContext {
      */
     attackerFaintedTeammates?: number;
     /**
+     * Stakeout (#6486, part 14): the defender arrived where it stands this
+     * turn (the turn engine's `arrivedThisTurn`), a question about the board
+     * the calc cannot ask. pmd-damage scales a holder's hit by the ability's
+     * row. Absent is exactly no change.
+     */
+    defenderArrivedThisTurn?: boolean;
+    /**
      * The floor conditions the calc itself has to know (dungeon moves 2/2):
      * Gravity grounds the defender (Flying types and Levitate lose their
      * Ground immunity), Wonder Room trades every Defense with its Sp. Def,
