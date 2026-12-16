@@ -78,17 +78,11 @@ export const CDN_ROOTS: readonly string[] = [
  * 2026-11-30, when the owner uploaded the summit's painting
  * (`feature/story/vast-ice-summit.png`). Never add to
  * this for convenience: a new key is uploaded first. Remove a key once it
- * answers 200 (the audit says which) and `--write` records it. Since
- * 2026-12-15 it holds the hideout set's painting: A3-3b and A3-4a moved onto
- * the set ahead of its upload (doc 70 §14 item 7), and the square tells them
- * over their old painting for as long as it 404s.
+ * answers 200 (the audit says which) and `--write` records it. The hideout
+ * set's painting (`feature/set/hideout.png`, doc 70 §14 item 7) was the last
+ * entry; it answers 200 since 2026-12-14 and left the list on 2026-12-16.
  */
-export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
-    // Staged for the operator's upload in `docs/reference/story-sets/`, with
-    // its row in `upload-allowlist.json`. The square tells A3-3b and A3-4a
-    // over the `hideout` painting until it answers.
-    'feature/set/hideout.png': "Team Rascal's hideout set (doc 70 §14 item 7: A3-3b, A3-4a)",
-};
+export const PENDING_UPLOAD: Readonly<Record<string, string>> = {};
 
 /**
  * Files whose keys are written relative to a CDN folder the code joins on
