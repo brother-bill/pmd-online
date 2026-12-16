@@ -1278,7 +1278,17 @@ pass:
   The set itself is painted and collision-mapped since 2026-12-15
   (`feature/set/temporal-summit.png`, `public/maps/set-temporal-summit.json`
   with the door, Dialga, Palkia and the pair as points;
-  `docs/reference/story-sets/`), staged for upload; no scene loads it yet.
+  `docs/reference/story-sets/`). Since 2026-12-16 A3-2a is told on it: the
+  square hands the beat to `TemporalSummitScene` (R85, a region scene with
+  no region, `region/story-sets.ts`) with the well's reply, and the set
+  tells it (`region/summit-set-cutscene.ts`) under the dusk grade with
+  `Door_Dusk.None` stood on the clock face and lit, the
+  `partner-town-dusk` painting cropped to the door's opening and fading up
+  with its light, Palkia fading in on the rim (a fade on the map until a
+  title animation exists, #6494), and the pair stepping through the door
+  for the visit. The set saves the refusal before the beat and sends the
+  player back. The square keeps the painted telling above for when the
+  set's painting will not load.
 - **Choice in the Partner's voice** (item 5): built with the existing choice
   box, the Partner as the prompt's speaker (portrait and name).
 - **Hideout set and stash panel** (item 7): A3-3b and A3-4a play over the
@@ -2322,8 +2332,9 @@ question in doc 68's Open items (#5072).
   are four board jobs since 2026-12-15 (§14.1, "Return jobs"), and
   Charizard's letter and the OVERDUE charter are board notices with actions
   since 2026-12-14 (§14.1, "Board").
-- #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the summit
-  and the hideout (its stash panel is built, §14.1), and the sky of wells'
+- #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the hideout
+  (its stash panel is built, §14.1; the summit is walkable since
+  2026-12-16, §14.1), and the sky of wells'
   online pulses (the sky itself is drawn since 2026-12-14,
   `sky-of-wells.ts`). Giratina's arena (item 11) is turned and inverted
   since 2026-12-14; of its hanging things only the kite, the teapot and

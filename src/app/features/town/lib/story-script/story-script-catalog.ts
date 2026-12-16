@@ -2288,7 +2288,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-hour-before',
             title: 'The Hour Before',
-            where: 'The square, the entry after both Movement 1 Keepers, told over the door-of-dusk painting (A3-2a, key scene, personal; act3-square-cutscenes.ts). No walkable summit set.',
+            where: 'The square, the entry after both Movement 1 Keepers, handed to the Temporal Tower summit set and told there with the lit door (A3-2a, key scene, personal; region/summit-set-cutscene.ts); over the door-of-dusk painting on the square while the set\'s painting will not load (act3-square-cutscenes.ts).',
             beatId: 'act3.offer',
             entries: [
                 stage('Black. The top of Temporal Tower at dusk. No music while they argue.'),

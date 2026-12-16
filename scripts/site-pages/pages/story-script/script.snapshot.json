@@ -3066,7 +3066,7 @@
             {"kind":"direction","depth":0,"text":"Phione is gone."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.keeper.phione.first.after.1"}
         ]},
-        {"id": "act3-hour-before", "title": "The Hour Before", "where": "The square, the entry after both Movement 1 Keepers, told over the door-of-dusk painting (A3-2a, key scene, personal; act3-square-cutscenes.ts). No walkable summit set.", "rows": [
+        {"id": "act3-hour-before", "title": "The Hour Before", "where": "The square, the entry after both Movement 1 Keepers, handed to the Temporal Tower summit set and told there with the lit door (A3-2a, key scene, personal; region/summit-set-cutscene.ts); over the door-of-dusk painting on the square while the set's painting will not load (act3-square-cutscenes.ts).", "rows": [
             {"kind":"direction","depth":0,"text":"Black. The top of Temporal Tower at dusk. No music while they argue."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.open.1"},
             {"kind":"line","depth":0,"speaker":"Dialga","key":"story.act3.offer.1"},
