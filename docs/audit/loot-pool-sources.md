@@ -6,7 +6,9 @@ and bloodpoison1999, Discord pull 2026-12-08). The owner approved the request
 on 2026-12-09, provided this verification comes first. **The owner chose
 option A the same day (§7). The operator's EoS facts are on ticket #6021,
 and the phase 2 plan built on them is §8.** Coordinate with #6022 (food
-supply), which reads the same code (§5).
+supply), which reads the same code (§5). Phase 2 is on `main` (generator
+v16), and §9 (2026-12-16, #6643, generator v19) puts the lookalike items on
+their Explorers of Sky dungeons' floors.
 
 The four questions the owner asked, answered in order:
 
@@ -582,22 +584,130 @@ Decided in this plan (not owner calls): the separate treasure draw, the
 signature rule's top five and ratio of 2, the 4.5 provisional food floor,
 and leaving Monster House, buried and GUARANTEED EoS data out.
 
+## §9 The lookalikes (#6643, generator v19)
+
+Written 2026-12-16, for the last block of doc 06 §3.12: the thirteen
+lookalike items became findable once every effect worked. They are not
+`floorLoot` rows, so no theme × band pool, food top-up or
+`TREASURE_SUBPOOL` changed, and Swalot's returns
+(`secret-bazaar.config.ts`, which filters on `floorLoot`) still never give
+one.
+
+### Where they lie
+
+`shared/config/lookalike-loot.ts`, hand-filled like
+`eos-signature-loot.generated.ts`: rows of `{ dungeonId, itemId, fromFloor,
+toFloor }`, each range laid onto our floor count with `rescaleFloorBand`.
+Each item's Explorers of Sky location list is Bulbapedia's ("Lookalike
+Item"), joined with the lookalikes #6021's full lists show at 0.3% or more
+(the Gone Pebble at Mystifying Forest, The Nightmare, World Abyss and
+Mystery Jungle; the Oren Berry and Via Seed at World Abyss; the Via Seed at
+Mt. Travail). An EoS place counts only where we have its namesake, onto
+these of our dungeons and no others (the plan's table):
+
+| EoS place | Position (§3) | Our dungeons |
+|---|---|---|
+| Steam Cave | S1 | `steam-cave` |
+| Chasm Cave | S2 | `chasm-cave`, `chasm-cave-depths` |
+| Dark Hill | S2 | `dark-hill`, `dark-hill-summit` |
+| Hidden Land | S2 | `hidden-land` |
+| Temporal Tower | S2 | `temporal-tower`, `future-temporal-tower` |
+| Aegis Cave | P | `aegis-cave-rock`, `aegis-cave-ice`, `aegis-cave-steel` |
+| Sky Peak | P | `sky-peak-summit`, `sky-peak-pass`, `sky-peak-7th-pass` |
+| Surrounded Sea | P | `surrounded-sea` |
+| Miracle Sea | P | `miracle-sea` |
+| Dark Crater | P | `dark-crater` |
+| Concealed Ruins | P | `concealed-ruins` |
+| Spacial Rift | P | `spacial-rift` |
+| Mt. Travail | P | `mt-travail` |
+| World Abyss | P | `world-abyss` |
+| Mystifying Forest | P | `mystifying-forest` |
+| The Nightmare | P | `the-nightmare` |
+| Mystery Jungle | P | `mystery-jungle` |
+
+"All dungeons" (Reviser Seed) and "Waterfall Cave onwards" (Slip Seed) are
+every place above; "all post-story dungeons" (Dropeye Seed, Wander Gummi)
+the P places; "Hidden Land onwards" (Dough Seed) Hidden Land, Temporal Tower
+and the P places, less the Aegis Caves, where the seed does nothing. The
+Mix Elixir is on Temporal Tower's main-story list only, so it is on
+`temporal-tower` alone. Concealed Ruins' EoS B28-29F holds only Poké, the
+Gone Pebble and the Wander Gummi, so every other lookalike stops at our
+21F, and those two have a second range there (our 21-22F); floor 21 is on
+both, and takes the higher odds.
+
+Unmatched, so on none of our floors: Giant Volcano, Lake Afar, Brine Cave,
+Zero Isle North, South, East, West and Center, Destiny Tower, Mt. Mistral,
+Waterfall Cave, Mt. Bristle and Bottomless Sea, and the rest of the
+Gravelyrock, Mix Elixir and Oren Berry lists (the file's header names them
+all). Apple Woods, Amp Plains, Crystal Cave, Crystal Crossing and Lush
+Prairie are on the Mix Elixir's or the Oren Berry's lists and are
+namesakes of ours, but the plan's table leaves them out, so they are
+unmatched too.
+
+### The odds
+
+`BALANCE.floorLoot.lookalikes`, in percent of a floor's item tiles (Poké
+piles counted), as #6021 gives them:
+
+| Our dungeon | #6021 line | Measured |
+|---|---|---|
+| Mystifying Forest | 473 | Gone Pebble, Wander Gummi 0.43 |
+| Surrounded Sea | 478 | Gone Pebble, Wander Gummi 0.39 |
+| Miracle Sea | 483 | Gone Pebble, Wander Gummi 0.37 |
+| Mt. Travail | 488 | Dropeye, Reviser, Slip and Via Seeds, Mix Elixir, Oren Berry, Dough Seed 0.31 |
+| The Nightmare | 493 | Gone Pebble, Wander Gummi 0.49 |
+| Dark Crater | 503 | Gone Pebble, Wander Gummi 0.35 |
+| Concealed Ruins 1-21F | 508 | Gone Pebble, Wander Gummi 0.37 |
+| Concealed Ruins 21-22F | 509 | Gone Pebble, Wander Gummi 1.22 |
+| World Abyss | 514 | the seven of Mt. Travail 0.37; Gone Pebble, Wander Gummi 0.45 |
+| Mystery Jungle | 519 | Gone Pebble, Wander Gummi 0.36 |
+
+Every other row is **assumed** at 0.15% (`assumedTileOdds`): #6021's full
+lists drop anything under 0.3%, so a lookalike a place's wiki list names
+and its full list does not show is somewhere under that. Every Gaggle
+Specs, No-Slip Cap and Gravelyrock row is assumed.
+
+### The draw
+
+On a floor whose `FloorLootKey` a row covers, `rollFloorItem` takes one
+step after the treasure step: `rng() < lookalikeShare(key)` → a lookalike
+(`pickLookalike`, weighted by the odds), else the floor's pool as before.
+`lookalikeShare` is the floor's summed lookalike odds over
+`(1 − moneyPileChance) × (1 − treasureShare)`, so each lookalike's odds on
+an item TILE are its figure above. A floor no row covers spends the same
+draws as before (`floor-item-draw.spec.ts`), and a Monster House's items
+are item tiles, so they follow the floor draw. A salted reroll keeps a
+lookalike tile a lookalike tile. `treasure-rates.ts` publishes the same
+odds (`floorItemTileOdds`), and `itemSources` names the dungeons
+(`floorDungeons`), which the wiki's lookalike table shows as "Where found".
+
+### The Y-Ray Specs
+
+Bulbapedia names only Zero Isle South's Kecleon shop for them, which we do
+not have. They are a dungeon Kecleon stall's ware from DL 70
+(`BALANCE.stallMinDungeonLevel`, `stallWeight` 0.25, `maxPerStock` 1),
+never the town counter's (`shopWeight` 0), at Explorers of Sky's 9,000
+Poké (the Mystery Dungeon Wiki's cost) with the depth markup. Ursaring's
+shelf is the stall's own stock function, so it carries them too.
+
 ## Open items
 
-Checked against the code on 2026-12-12. Steps 1 and 2 of §8 are on `main`:
-`BALANCE.floorLoot` and `floor-loot-pool.ts` (`2b6a504c4`), the pool key
-threaded through `processGenerationResult` and `rerollFloorItems`
-(`f675cae94`), and the signature table (`654f85e87`). Nothing draws from
-the new pools yet.
+Checked against the code on 2026-12-16. Every step of §8 is on `main`:
+floors draw a Poké pile, then the treasure share, then the floor's theme ×
+band pool, since generator v16 (#6265), with the signature rows of
+`eos-signature-loot.generated.ts` (#6263). §9 adds the lookalike step at
+v19.
 
-- #6265 **Floors draw from the theme × band pools** (§8 steps 3 and 4).
-  `rollFloorItem` still reads the one `FLOOR_LOOT_POOL`. The switch draws
-  a Poké pile, then the treasure share, then `floorLootPool(key)`; moves
-  the sims, `treasure-rates.ts` and the wiki reader onto it; bumps
-  `GENERATOR_VERSION` to 16 with the floor-purity literals re-pinned; and
-  refuses a v15 rescue code by name.
+- #6265 done: **floors draw from the theme × band pools** (§8 steps 3 and
+  4), at generator v16, with the sims, `treasure-rates.ts` and the wiki
+  reader on them and a v15 rescue code refused by name.
 - #6263 done: **EoS signature items** (§8 step 2), filled by hand from
   #6021's ROM summary into `eos-signature-loot.generated.ts`.
+- #6643 done: **the lookalikes on their EoS dungeons' floors and the Y-Ray
+  Specs on deep stalls** (§9), at generator v19.
+- #6643 The assumed 0.15% (`assumedTileOdds`) stands for every lookalike
+  #6021's full lists do not show; the ROM's lists below 0.3% would replace
+  it with measured figures.
 
 ## Sources
 
