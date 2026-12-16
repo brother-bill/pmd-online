@@ -67,8 +67,9 @@ export const TOWN_TRAVEL_STOPS: readonly TownTravelStop[] = [
     },
     // Up the north road, in at the Guild Grounds' south opening.
     { id: 'grounds', scene: Scenes.DistrictNorth, from: 'hub', here: [Scenes.DistrictNorth], room: 'north' },
-    // Out of the tree-hut door, on the lawn below it (the hall's way back).
-    { id: 'guild', scene: Scenes.DistrictNorth, from: Scenes.GuildHall, here: [Scenes.GuildHall] },
+    // At the top of the guild's stairs in the square, east of Ampharos's
+    // shop (the hall's way back up, doc 87 §3.2).
+    { id: 'guild', scene: Scenes.HubWorld, from: Scenes.GuildHall, here: [Scenes.GuildHall] },
     // Out of the café's door, on the picnic lawn (the café's way back), on
     // the door's own gate.
     {

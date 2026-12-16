@@ -79,6 +79,7 @@ import {
     groundsStopLine,
     type GroundsTourPlace,
 } from '../../scenes/district/guild-tour-cutscene';
+import { GUILD_STAIRS_LIT_LINE } from '../../scenes/hub-world/team-alakazam-cutscene';
 import type { SceneCastMember, SceneLine } from '../../../story/scenes/story-staging';
 import type { StoryMapCue, StoryMapPlace, StoryMapView } from '../story-map/story-map';
 import { STORY_MAP_STEPS } from '../story-map/story-map-views';
@@ -366,6 +367,7 @@ const SQUARE_TOUR_STOP_NAMES: Readonly<Record<string, string>> = {
     bank: "Persian's bank",
     board: 'job board',
     gate: 'dungeon gate',
+    stairs: "guild's stairs east of Ampharos's shop",
 };
 
 /** The Guild Grounds' tour stops, as the Script tab names them. */
@@ -992,7 +994,7 @@ const ACT1_OPENING: ScriptSection = {
         {
             id: 'team-alakazam',
             title: 'Team Alakazam passes through',
-            where: 'The square, the first entry after Tiny Woods falls. The clerk is whichever of Chansey, Kangaskhan or Persian is standing there; the scene ends on the guild desk, the way from the player in words (team-alakazam-cutscene.ts).',
+            where: "The square, the first entry after Tiny Woods falls. The clerk is whichever of Chansey, Kangaskhan or Persian is standing there; the scene ends on the guild desk and the stairs beside it, whose lamps come on (team-alakazam-cutscene.ts, doc 87 §3.3).",
             beatId: 'act1.alakazam-sighting',
             entries: [
                 stage('A flash at the dungeon gate: three famous Pokémon. The townsfolk notice first.'),
@@ -1015,12 +1017,14 @@ const ACT1_OPENING: ScriptSection = {
                 partner('story.act1.alakazam.after.1'),
                 stage("The camera goes to Ampharos at the guild desk, his house in the square's south-east corner; a \"!\" over him."),
                 { ...partner('story.act1.alakazam.after.2'), params: { way: 'southeast' } },
+                stage("The camera holds on the desk and the dark stairwell east of Ampharos's shop together. The two lamps over its opening come on; a \"!\" over the stairs."),
+                partner(GUILD_STAIRS_LIT_LINE),
             ],
         },
         {
             id: 'guild-induction',
             title: "The Lampkeepers' Guild induction",
-            where: "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts).",
+            where: "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then down the guild's stairs beside his shop into the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts, doc 87 §4).",
             beatId: 'act1.guild-induction',
             entries: [
                 stage('At his desk in the square, the Partner tells Ampharos about Team Alakazam first.'),
@@ -1047,14 +1051,21 @@ const ACT1_OPENING: ScriptSection = {
                                 [as('Ampharos')(groundsStopLine(stop.place, false))],
                             ),
                         ]),
-                        stage('The camera goes to the tree-hut door.'),
+                        stage('The camera goes to the road back down to the square.'),
                         as('Ampharos')('story.act1.guild.tour.grounds.hall'),
                         partner('story.act1.guild.tour.grounds.partner'),
+                        stage("The Grounds fade; the square comes up at the north road's landing, and the camera pans down to the guild's stairs."),
+                        as('Ampharos')('story.act1.guild.tour.stairs.1'),
+                        partner('story.act1.guild.tour.stairs.partner'),
                         as('Ampharos')('story.act1.guild.tour.inside'),
                     ],
-                    skip: [as('Ampharos')('story.act1.guild.tour.skip.1'), as('Ampharos')('story.act1.guild.tour.inside')],
+                    skip: [
+                        stage("The camera goes to the guild's stairs beside the desk."),
+                        as('Ampharos')('story.act1.guild.tour.skip.1'),
+                        as('Ampharos')('story.act1.guild.tour.inside'),
+                    ],
                 }, 'Ampharos'),
-                stage('The guild hall. Sentret, the hero and the Partner on the floor; Ampharos is not at the ladder yet.'),
+                stage('Down the stairs: the guild hall, arrived in at their foot. Sentret, the hero and the Partner on the floor; Ampharos is not at the ladder yet.'),
                 as('Sentret')('story.act1.guild.forms.1'),
                 as('Sentret')('story.act1.guild.forms.2'),
                 partner('story.act1.guild.forms.3'),

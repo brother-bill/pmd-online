@@ -1300,7 +1300,8 @@
                 },
                 "after": {
                     "1": "(Ya van teniendo una edad, ¿eh? Ni idea de a qué venía todo eso.)",
-                    "2": "Ampharos tiene que enterarse de esto. El mostrador del gremio está por allí, al {{way}} de aquí."
+                    "2": "Ampharos tiene que enterarse de esto. El mostrador del gremio está por allí, al {{way}} de aquí.",
+                    "3": "(¿Eh? Acaban de encenderse unos faroles sobre ese viejo agujero junto al mostrador del gremio. Ahí dentro hay escaleras que bajan…)"
                 },
                 "way": {
                     "east": "este",
@@ -1352,7 +1353,7 @@
                         "skip": "Directos al gremio"
                     },
                     "skip": {
-                        "1": "¡¡DIRECTOS AL GRANO!! …Disculpad. Un equipo de los que me gustan. La sala está subiendo por el camino del norte, tras la puerta de la casa del árbol."
+                        "1": "¡¡DIRECTOS AL GRANO!! …Disculpad. Un equipo de los que me gustan. La sala está bajando las escaleras, justo al lado de mi mostrador."
                     },
                     "inside": "Pasad. Sentret tiene vuestros formularios. Yo iré enseguida: tengo que entrar COMO ES DEBIDO.",
                     "square": {
@@ -1362,7 +1363,8 @@
                         "board": "El tablón de trabajos. Aquí publican los Pokémon que necesitan ayuda. Cada aviso es un nombre que alguien quiere mantener encendido.",
                         "gate": "Y la puerta de las mazmorras. El trabajo está ahí fuera. Y volved por ella, también. Esa es la parte más importante.",
                         "north": "¡¡Y ahora, al NORTE!! Los Terrenos del Gremio están subiendo por ese camino. …Dije que lo INTENTARÍA.",
-                        "partner": "¡Un pueblo entero, y vamos a formar parte de él! ¡Vamos, vamos!"
+                        "partner": "¡Un pueblo entero, y vamos a formar parte de él! ¡Vamos, vamos!",
+                        "stairs": "¡Y bajo la plaza, el gremio en persona! Esas escaleras junto a mi tienda bajan a la sala. Volveremos a ellas."
                     },
                     "grounds": {
                         "intro": "¡Los Terrenos del Gremio! Donde los miembros entrenan, comen, juegan y a veces echan la siesta en el césped. La siesta no está en el juramento. Tampoco está en contra.",
@@ -1382,13 +1384,17 @@
                             "open": "El Patio de juegos. Juegos, mesas y Munchlax, que no es un juego pero los gana todos.",
                             "soon": "Ahí irá el Patio de juegos, cuando el pueblo esté listo. Juegos y mesas. Traed algo de picar. Siempre hay quien lo quiere."
                         },
-                        "hall": "¡Y AHÍ está el gremio! La casa del árbol. Por dentro es más grande de lo que parece. Casi todo lo es, con suficientes faroles.",
-                        "partner": "¿Eso es? ¿Ese es el gremio? …¡Es el GREMIO!"
+                        "hall": "¿Y el gremio en sí? ¡Aquí arriba no! Los Terrenos son donde entrenan los miembros. El gremio está bajando ese camino, DEBAJO de la plaza.",
+                        "partner": "¿¡Debajo de la plaza!? …¡El agujero junto a tu tienda! ¡ESE es el gremio!"
                     },
                     "news": {
                         "1": "¡Ampharos! ¡El Equipo Alakazam acaba de estar aquí, en la plaza! Dijeron que el Bosque Diminuto se había quedado en silencio antes de que lo despejáramos, y que un silencio así se extiende.",
                         "2": "¡¿El Equipo Alakazam?! ¡¿En NUESTRA plaza?! …Disculpad. Si Alakazam vino hasta aquí para escuchar un bosque, ese bosque merecía ser escuchado.",
                         "3": "Un bosque en silencio, y vosotros dos le devolvisteis su canción. Eso es trabajo de farero, digan lo que digan los formularios. Los libros del gremio están abiertos para vosotros."
+                    },
+                    "stairs": {
+                        "1": "Y aquí estamos otra vez: ¡la puerta principal de los Fareros! Se quedó a oscuras cuando el pueblo olvidó, así que nos apañamos un tiempo con la casa del árbol. Ahora sus faroles vuelven a estar encendidos.",
+                        "partner": "¡Escaleras que bajan, con faroles hasta el fondo! ¡Vamos, vamos!"
                     }
                 }
             },
@@ -2040,7 +2046,8 @@
                 "party": "Jugar juntos",
                 "team": "Registro del equipo",
                 "guild": "Gremio de los Fareros",
-                "appraisal": "Xatu"
+                "appraisal": "Xatu",
+                "stairs": "El Gremio de los Fareros"
             },
             "restaurant": {
                 "name": "Café de Spinda",
@@ -2203,6 +2210,9 @@
                 "name": "El Viejo Pozo",
                 "notice": "AVISO: El Viejo Pozo, pasada la Piedra del cruce, ha quedado inscrito en la Carta. Los derechos de agua constan en el banco, en la A. Se ruega no pedirle deseos. (Firmado: Persian.)",
                 "open": "El Viejo Pozo, en la esquina pasada la Piedra del cruce. Derechos de agua archivados en la A. El agua está muy fría y es muy profunda, y es mía. Bueno. Del pueblo. Casi toda mía."
+            },
+            "stairs": {
+                "dark": "Escaleras. Bajan. Oscuras hasta el fondo."
             }
         },
         "daily": {
@@ -9958,7 +9968,7 @@
                 },
                 "guild": {
                     "name": "El Gremio",
-                    "detail": "Frente a la puerta de la casa del árbol, en el Recinto del Gremio."
+                    "detail": "En lo alto de las escaleras del gremio, junto a la tienda de Ampharos en la plaza."
                 },
                 "cafe": {
                     "name": "Café de Spinda",

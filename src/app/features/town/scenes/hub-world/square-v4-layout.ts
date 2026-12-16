@@ -10,7 +10,7 @@ import type { MapPoint, MapRect, TiledMapJson } from '../../../../core/scenes/di
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { WALKER_BODY_DY } from '../../../../shared/class/walker-body';
 import { Scenes } from '../../../../shared/enums/scenes';
-import { GUILD_STAIRS_STATION, SQUARE_GUILD_STAIRS } from './square-guild-stairs';
+import { GUILD_STAIRS_ARRIVAL_FACING, GUILD_STAIRS_STATION, SQUARE_GUILD_STAIRS_ARRIVAL } from './square-guild-stairs';
 
 /**
  * Pokémon Square v4 (owner 2026-10-22): the square built from its art
@@ -210,8 +210,12 @@ export function v4Descriptor(
             ...(contract.stations['gate'] ? { region: regionArrival(contract.stations['gate']) } : {}),
             // Up the guild's stairs from the hall: at the stairs' own point
             // on this square (v5's stair head, `v5Stations`), doc 87 §3.2.
-            [Scenes.GuildHall]: contract.stations[GUILD_STAIRS_STATION] ?? SQUARE_GUILD_STAIRS,
+            [Scenes.GuildHall]: contract.stations[GUILD_STAIRS_STATION] ?? SQUARE_GUILD_STAIRS_ARRIVAL,
         },
+        // …facing out into the square, away from the hole.
+        ...(contract.stations[GUILD_STAIRS_STATION]
+            ? { spawnFacings: { ...HUB_DESCRIPTOR.spawnFacings, [Scenes.GuildHall]: GUILD_STAIRS_ARRIVAL_FACING } }
+            : {}),
         exits: Object.fromEntries(roads.map(road => [road.name, road.exit])),
     };
 }

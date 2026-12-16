@@ -152,8 +152,9 @@ export const SQUARE_BUILDINGS: readonly SquareBuilding[] = [
  * (`wareshop`) was the fifth until his stall moved to the player's base
  * (owner playtest 2026-11-21). The guild was open air too, out on the
  * crossroads, until Ampharos moved to his own house (owner 2026-11-22,
- * `orangeSE`). */
-export const OPEN_AIR_SQUARE_STATIONS: readonly SquareStationKey[] = ['gate', 'board', 'plot'];
+ * `orangeSE`). The guild's stairs are a hole in the open grass, lit only by
+ * their own two lanterns (`square-v5-station-lights.ts`, doc 87 §3.5.5). */
+export const OPEN_AIR_SQUARE_STATIONS: readonly SquareStationKey[] = ['gate', 'board', 'plot', 'stairs'];
 
 /** The film's 23 openings, in its order (`square-night.spec.ts` pins it). */
 export const SQUARE_WINDOW_SEEDS: readonly WindowSeed[] = SQUARE_BUILDINGS.flatMap(building => building.windows);

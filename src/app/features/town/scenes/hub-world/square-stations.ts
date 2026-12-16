@@ -10,7 +10,12 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { HUB_BGM, NIGHT_TOWN_BGM } from '../../../../shared/config/music-registry';
 import { SQUARE_SPAWN_DEFAULT } from '../../config/town-arrivals';
 import type { ColumnEvent } from '../../../../shared/config/column-vfx.config';
-import { GUILD_STAIRS_ARRIVAL_FACING, GUILD_STAIRS_STATION, SQUARE_GUILD_STAIRS } from './square-guild-stairs';
+import {
+    GUILD_STAIRS_STATION,
+    SQUARE_GUILD_STAIRS,
+    SQUARE_GUILD_STAIRS_ARRIVAL,
+    SQUARE_GUILD_STAIRS_ARRIVAL_FACING,
+} from './square-guild-stairs';
 
 /**
  * Pokémon Square after the move (doc 32 §3, H4) — as data.
@@ -343,8 +348,9 @@ export const SQUARE_STATIONS: readonly DistrictStationDef<SquareStationKey>[] = 
         npcName: 'Xatu',
     },
     // The Lampkeepers' Guild's stairs down into its hall (doc 87 §3, #6236):
-    // on this square, the grass just east of the shop's fence, where the
-    // painting draws no stairs, so pressing the prompt goes down; on v5, the
+    // on this square, the forest's edge south of the gate road (the grass
+    // east of the shop is walled-off forest here), with no stairs painted,
+    // so pressing the prompt goes down; on v5, the
     // stair head of the stairwell drawn east of Ampharos's shop
     // (`SQUARE_V5_GUILD_STAIRS`, placed from code like the desk). No keeper:
     // the hole is the station. Dark, with its own line, until Team Alakazam's
@@ -625,12 +631,12 @@ export const HUB_DESCRIPTOR: DistrictDescriptor = {
     spawnFallbacks: {
         ...Object.fromEntries(SQUARE_ROADS.map(road => [road.name, road.returnSpawn])),
         region: regionArrival(SQUARE_GATE),
-        [Scenes.GuildHall]: SQUARE_GUILD_STAIRS,
+        [Scenes.GuildHall]: SQUARE_GUILD_STAIRS_ARRIVAL,
     },
     spawnFacings: {
         ...Object.fromEntries(SQUARE_ROADS.map(road => [road.name, road.returnFacing])),
         region: 'left',
-        [Scenes.GuildHall]: GUILD_STAIRS_ARRIVAL_FACING,
+        [Scenes.GuildHall]: SQUARE_GUILD_STAIRS_ARRIVAL_FACING,
     },
     exits: Object.fromEntries(SQUARE_ROADS.map(road => [road.name, road.exit])),
 };

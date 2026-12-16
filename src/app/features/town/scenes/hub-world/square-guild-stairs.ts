@@ -25,8 +25,12 @@ import type { SquareV5Contract, SquareV5Object } from './square-v5-contract';
  *   contract does not carry the banner, the square has no stairs drawn:
  *   the station and its prompt are there, and pressing it goes down, as on
  *   the fallback.
- * - **5327** (the fallback) gets the station and its prompt on the open
- *   grass east of the shop's fence, and no new art; pressing it goes down.
+ * - **5327** (the fallback) gets the station and its prompt, and no new
+ *   art; pressing it goes down. Its painting has forest east of the shop,
+ *   and the doc's "about (850, 440)" is inside it (the nearest the walker can
+ *   stand is 113 px off, `hub-station-reach.spec.ts`), so the station stands
+ *   on the forest's edge south of the gate road, north-east of the shop,
+ *   where the road can reach its prompt (`SQUARE_GUILD_STAIRS`).
  *
  * Phaser-free: the reach specs and the layout read it directly.
  */
@@ -38,11 +42,23 @@ export const GUILD_STAIRS_STATION = 'stairs' as const;
 export const GUILD_STAIRS_EXIT = 'guild-stairs';
 
 /**
- * The fallback square's point (5327.png): the grass just east of the shop's
- * fence, where the doc's captures drew the prompt (doc 87 §3.5.6). 104 px
- * from Ampharos's doorstep (752, 474).
+ * The fallback square's point (5327.png): the forest's edge south of the
+ * gate road, north-east of Ampharos's house (doc 87 §3.5.6 asked for the
+ * grass east of his fence, which 5327 paints as walled-off forest). Its
+ * prompt is reached from the road a step north; 122 px from his doorstep
+ * (752, 474), and clear of the register's, the board's and the gate's.
  */
-export const SQUARE_GUILD_STAIRS: MapPoint = { x: 850, y: 440 };
+export const SQUARE_GUILD_STAIRS: MapPoint = { x: 808, y: 352 };
+
+/**
+ * Where coming up the stairs lands on the fallback: on the gate road, a step
+ * north of the station (which stands in the trees), facing up the road away
+ * from them. v5 lands on its own stair head (`SQUARE_V5_GUILD_STAIRS`).
+ */
+export const SQUARE_GUILD_STAIRS_ARRIVAL: MapPoint = { x: 808, y: 308 };
+
+/** The fallback's arrival faces up the road, away from the stairs in the trees. */
+export const SQUARE_GUILD_STAIRS_ARRIVAL_FACING = 'up' as const;
 
 /** The stairwell on v5, as the H2 export draws it: the hole's box, on the native 8 px grid. */
 export const SQUARE_V5_GUILD_HOLE: MapRect = { x: 836, y: 440, w: 64, h: 64 };
@@ -104,8 +120,22 @@ export const GUILD_STAIRS_DOWN: DistrictExit & { rect: MapRect } = {
     rect: SQUARE_V5_GUILD_STEP,
 };
 
-/** Where coming up the stairs lands: on the station's point (each square's own), facing out into the square. */
+/** v5's arrival up the stairs: on the stair head, facing out into the square, away from the hole. */
 export const GUILD_STAIRS_ARRIVAL_FACING = 'down' as const;
 
 /** The beat that lights the stairs (doc 87 §3.3): A1-3, Team Alakazam's scene, which opens the guild's books. */
 export const GUILD_STAIRS_BEAT = 'act1.alakazam-sighting';
+
+/** What the dark hole says before the guild's books open (doc 87 §3.3), walked into or pressed. */
+export const GUILD_STAIRS_DARK_LINE = 'story.square.stairs.dark';
+
+/**
+ * The lamp-layer ids of the stairs' two lanterns (`SQUARE_V5_LANTERNS`'
+ * `portal-w` and `portal-e`, as `lanternLampDefs` names them).
+ */
+export const GUILD_STAIRS_LAMP_IDS: readonly string[] = ['lantern:portal-w', 'lantern:portal-e'];
+
+/** Is this lamp one of the stairs' lanterns, held dark because the guild's books are not open yet? */
+export function guildStairsLampHeld(id: string, lit: boolean): boolean {
+    return !lit && GUILD_STAIRS_LAMP_IDS.includes(id);
+}

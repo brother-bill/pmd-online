@@ -341,6 +341,8 @@ describe('square local-day integration', () => {
             registerLightAnchor,
             // The guild desk's walk-up `!` (owner 2026-12-02), read beside the gates.
             refreshGuildWaiting: () => Promise.resolve(),
+            // Whether the guild's stairs are lit (doc 87 §3.3), read before the stations.
+            readGuildStairsLit: () => Promise.resolve(false),
             crashReports: { reportRejection: () => () => undefined },
         };
         const pending = call(scene, 'onDistrictCreate');
