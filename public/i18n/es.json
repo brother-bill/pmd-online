@@ -11803,7 +11803,9 @@
                     "missing": "Esa historia ya no está en este dispositivo.",
                     "unreadable": "Esa historia no se puede jugar. Edítala y mira Revisar.",
                     "unavailable": "Ahora no se pueden jugar historias aquí. Inténtalo desde el pueblo.",
-                    "solo": "Esa historia pone una escena en un mapa, que solo se juega cuando estás solo. Sal del grupo para jugarla."
+                    "solo": "Esa historia pone una escena en un mapa, que solo se juega cuando estás solo. Sal del grupo para jugarla.",
+                    "nobody": "Nadie de tu grupo quiso verla, así que la historia no se jugó.",
+                    "alone": "Ahora no hay nadie más en tu grupo. Jugar te la muestra solo a ti."
                 },
                 "templates": {
                     "heading": "Empezar con una plantilla",
@@ -11814,7 +11816,10 @@
                     "missing": "Esa plantilla no se puede usar en esta partida."
                 },
                 "import": "Importar una historia",
-                "imported": "Se importó «{{title}}»."
+                "imported": "Se importó «{{title}}».",
+                "show": "Mostrar al grupo",
+                "show-named": "Mostrar {{title}} al grupo",
+                "show-solo": "Esta tiene una escena sobre un mapa, así que solo se juega cuando estás a solas."
             },
             "lines": {
                 "open": "Líneas",
@@ -17981,6 +17986,27 @@
                     "full": "No queda espacio para historias en este dispositivo. Borra una e inténtalo otra vez.",
                     "unavailable": "Este dispositivo no puede guardar historias: su almacenamiento del navegador está desactivado.",
                     "invalid": "Esta historia no se pudo guardar. No se cambió nada."
+                }
+            },
+            "party": {
+                "asking": "Preguntando a {{names}} si quieren ver tu historia…",
+                "startNow": "Empezar ya",
+                "offer": {
+                    "title": "Una historia de {{name}}",
+                    "body": "{{name}} quiere mostrarte una historia: {{title}} ({{n}} escenas).",
+                    "note": "La escribió un jugador, y sus palabras son suyas. Nada de ella se guarda en tu partida.",
+                    "watch": "Verla",
+                    "notNow": "Ahora no"
+                },
+                "wait": "Esperando a que {{names}} siga leyendo…",
+                "stopWatching": "Dejar de verla",
+                "unreadable": "La historia de {{name}} no se puede mostrar en tu partida.",
+                "neverStarted": "La historia de {{name}} no empezó.",
+                "noCast": "Las historias se juegan cuando ya tienes compañero.",
+                "closing": {
+                    "line": "Esa fue la historia de {{name}}.",
+                    "done": "Listo",
+                    "report": "Denunciar esta historia"
                 }
             }
         },

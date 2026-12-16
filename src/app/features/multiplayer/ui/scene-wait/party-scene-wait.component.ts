@@ -43,7 +43,7 @@ export const SCENE_WAIT_PAD_BUTTON = LibGamepadButton.Y;
             @if (notice.canLeave) {
             <button type="button" libGameBtn variant="secondary" class="action" (click)="wait.leaveToTown()">
                 @if (padHints()) {<span class="glyph" aria-hidden="true">{{ leaveGlyph() }}</span>}
-                {{ t('story.party.scene-wait.leave') }}
+                {{ t(notice.leaveKey ?? 'story.party.scene-wait.leave') }}
             </button>
             }
         </div>
