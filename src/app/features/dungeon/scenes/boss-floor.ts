@@ -1315,8 +1315,10 @@ export class BossFloor {
             ? 1
             : await storyChoiceHpScale(def.id, await this.sceneStoryBeat(), id => this.host.storyState.getChoice(id));
         // Swarms keep the level-appropriate kit — two Hyper Fang Bidoofs
-        // would end a fresh starter — and so does a guardian held to its EoS
-        // kit (`bossUsesLevelKit`: Frosty Forest's Articuno); other lone
+        // would end a fresh starter — and so does a guardian held to its
+        // level kit, the moves its modern level-up list teaches by its level
+        // (`bossUsesLevelKit`: Frosty Forest's Articuno, Mt. Blaze's Moltres,
+        // Western Cave's Mewtwo); other lone
         // guardians fight with their real moves, capped at the same tier the
         // AI is allowed to select.
         const bossBpCap = isRaid
