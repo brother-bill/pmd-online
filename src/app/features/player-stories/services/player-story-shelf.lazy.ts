@@ -74,6 +74,10 @@ export class LazyPlayerStoryShelf implements PlayerStoryShelf {
         return (await this.load()).play(id);
     }
 
+    async show(id: string): Promise<PlayerStoryPlayOutcome> {
+        return (await this.load()).show(id);
+    }
+
     async edit(id: string | null): Promise<void> {
         return (await this.load()).edit(id);
     }

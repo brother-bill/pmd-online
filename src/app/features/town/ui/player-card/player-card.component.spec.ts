@@ -1373,10 +1373,12 @@ describe('player-card.model', () => {
     });
 
     describe('Report player (#5820)', () => {
-        it('offers every reason the server takes, in its order, each with its own label', () => {
-            expect(REPORT_REASON_OPTIONS.map(option => option.reason)).toEqual([...PLAYER_REPORT_REASONS]);
+        it('offers every reason the server takes but a story, in its order, each with its own label', () => {
+            // A story is reported from the story box, where its hash is known (doc 90 §9).
+            const card = PLAYER_REPORT_REASONS.filter(reason => reason !== 'story');
+            expect(REPORT_REASON_OPTIONS.map(option => option.reason)).toEqual(card);
             expect(REPORT_REASON_OPTIONS.map(option => option.key)).toEqual(
-                PLAYER_REPORT_REASONS.map(reason => `story.player-card.report.reason.${reason}`),
+                card.map(reason => `story.player-card.report.reason.${reason}`),
             );
         });
 

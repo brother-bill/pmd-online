@@ -256,8 +256,15 @@ export interface ReportReasonOption {
     readonly key: string;
 }
 
+/**
+ * The reasons the card offers: every one the server takes but `story`, which
+ * is reported from the story itself (doc 90 §9: a guest's Report after a
+ * party member's story), where the story's hash is known for the note.
+ */
+export type CardReportReason = Exclude<PlayerReportReason, 'story'>;
+
 /** Each reason's label, in the contract's order (`PLAYER_REPORT_REASONS`). */
-const REPORT_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
+const REPORT_REASON_KEYS: Readonly<Record<CardReportReason, string>> = {
     chat: 'story.player-card.report.reason.chat',
     name: 'story.player-card.report.reason.name',
     harassment: 'story.player-card.report.reason.harassment',
@@ -266,8 +273,10 @@ const REPORT_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
     other: 'story.player-card.report.reason.other',
 };
 
-/** Report player's short picker: every reason the server takes, in its order. */
-export const REPORT_REASON_OPTIONS: readonly ReportReasonOption[] = PLAYER_REPORT_REASONS.map(reason => ({
+/** Report player's short picker: every reason the server takes but `story`, in its order. */
+export const REPORT_REASON_OPTIONS: readonly ReportReasonOption[] = PLAYER_REPORT_REASONS.filter(
+    (reason): reason is CardReportReason => reason !== 'story',
+).map(reason => ({
     reason,
     key: REPORT_REASON_KEYS[reason],
 }));

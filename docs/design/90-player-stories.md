@@ -1453,6 +1453,86 @@ the 1 MiB inbound ceiling (`partyMaxInboundBytes`).
 host order phases with `scene-sync`'s reducer, vote on choices, use painted
 stages only in a party, filter on receive, and credit nothing.
 
+### §9.1 Co-op playback as built (PS-12, 2026-12-16)
+
+The wire is `multiplayer/lib/story-share.ts`, its parsers are in
+`multiplayer/lib/parse.ts`, and both ends of a sitting are
+`player-stories/services/pack-session.service.ts` (`PackSessionService`).
+`party-story-listener.ts` holds the party session's three slots from boot
+(the game host starts it, as it starts the party invite) and fetches the
+session's chunk on the first story message, so the boot closure gains only
+the listener. Specs: `story-share.spec.ts` (the parsers and the reducer),
+`party-pack.spec.ts` (the receive path), `scene-pack-player.spec.ts` (the
+player's party hooks) and `pack-session.two-client.spec.ts` (two real
+party sessions over a fake bus, the real vote and the real player). Where
+this section left a choice open, the build chose:
+
+- **Three channels, one stream.** `spPhase` is the host's whole ordered
+  stream: `offer` (the title, filtered on receive, and the scene count, for
+  the prompt), `start` (the host's premise answers and who watches), `phase`
+  and `end`. `spHave` is a guest's answer to the host alone: `watch` (send
+  the story), `have` (this device holds that hash: a story shown earlier in
+  the session, or its own stored copy) or `decline`. `spPack` is
+  `{ hash, pack }`, the pack's canonical JSON as text, to one guest.
+- **The receive path.** `parseScenePackOffer` judges the text's length
+  against `BALANCE.scenePackMaxBytes` (256 KiB, held equal to
+  `SCENE_PACK_LIMITS.packBytes`) before parsing, runs `readScenePack`,
+  refuses a pack file (a party carries the bare pack), and drops a pack
+  whose hash is not the one it came under. Then `checkPartyPack` holds it
+  to the game's validator, its `splitsParty` rule included, and passes
+  every one of its own words through `filterChatText`. A story refused here
+  is never half played: the guest is told, and the host hears `decline`.
+- **Forward only, across a `goto`.** A phase is `{ hash, scene, step }`,
+  where `step` is `PackRuntime.blocksPlayed` at the host. `advanceStoryPhase`
+  keeps the later step and ignores a duplicate or a late older one.
+  `advanceScene` is not reused: it starts over on a new scene id, and a
+  story may jump back to an earlier scene, which is still the host moving
+  on.
+- **Where a guest waits.** At each scene's start and each choice, after the
+  box before it closed (`PackPartyHooks.reach`), until the host's step has
+  got there. Directions are not held. The wait shows the party's waiting
+  notice (`PartySceneWaitService`, "Waiting for … to read on…"), which offers
+  Stop watching past `partyWaitLeaveAfterMs`. A guest behind the host is
+  never held. After the host's `end` (or its link going), a guest still
+  reading plays on to the host's last step and stops there.
+- **Premises** are the host's: it answers them in its box as when playing
+  alone, and `start` carries the answers, which every guest plays with.
+- **Votes.** The id is `sp:<the hash's first 16 hex digits>:<choice>:<visit>`
+  (`storyVoteId`), because a `pVote` id is bounded at 128 characters and a
+  choice id may take 64. Ties are broken on a seed from the hash. The
+  voters are the host and the guests watching, as the latest `start` or
+  `phase` names them. A vote that cannot be held (an older peer in the
+  party, the party gone) is this client's own pick. A `local` choice is
+  asked on each client alone.
+- **Asking and answering.** The host's offer waits `partyOfferMs` (30 s)
+  for answers, with the waiting notice naming who has not answered and a
+  Start now button. Whoever has not answered by then is not watching, which
+  is what an older build without the channels looks like. Nobody watching
+  is the outcome `nobody`, and nothing plays. A guest who says Watch late
+  is still let in, and starts from the start. A guest is never asked while
+  busy (`injectActivityBusy`, a cutscene included) or in another sitting:
+  the host hears `decline`.
+- **The prompt** is a yes or no question (`DialogService.ask`): "*Team*
+  wants to show you a story: *Title* (*n* scenes)", with a note that a
+  player wrote it and nothing of it is kept, Watch and Not now, focus on Not
+  now. It is withdrawn when its host ends the offer or leaves.
+- **Show the party** is a button on each row of the ledger's Your stories
+  tab while others are in the party (`PlayerStoryShelf.show`). A story that
+  stands a scene on a map has it off, and the row says why in words
+  (`PlayerStoryShelfEntry.solo`). The ledger opens again after, saying when
+  nobody watched (`story.ledger.stories.result.nobody`).
+- **Report** is offered in the guest's box when the sitting ends ("That was
+  *Team*'s story", Done or Report this story), to a signed-in guest only.
+  It files a player report with the `story` reason, which pmd-contracts
+  gained for this (`PLAYER_REPORT_REASONS`), and `story <hash>` in the note.
+  A party member is named by their world id, as a world stranger is, so a
+  host who is not in Zosma cannot be reported from here, and the box says
+  so (`player-gone`). The player card does not offer `story`: its reports
+  carry no hash.
+- **Nothing is credited**, on the host or a guest: the sitting plays through
+  `ScenePackPlayerService` as a solo one does, and the session adds no
+  write path.
+
 ## §10 Sharing and submission (later, with its own owner approval)
 
 This section is **not** part of the plan's first build (PS-0 to PS-13).
@@ -1742,3 +1822,5 @@ first rewrite of a line already marks the suggestions it leaves behind.
 
 - none (the build work is the PS-0 to PS-14 tickets filed 2026-12-13 under #6274, named by id in §11)
 - none (the design-approval gate stays on #6275 for the owner; PS-14 is not started until the owner approves §10's sharing)
+- none (not filed by PS-12's job, which proposes it as a ticket: Report and Stop watching inside the story box while a guest reads, rather than only when the sitting ends or a wait passes its bound, §9.1)
+- none (not filed by PS-12's job, which proposes it as a ticket: api-time accepting the `story` report reason, its pmd-shared pin moved, and the admin inspector naming it, §9.1)

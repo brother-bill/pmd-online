@@ -5358,6 +5358,11 @@ export class DungeonScene extends BaseScene {
     private async performFloorAdvance(): Promise<void> {
         // The Egg's steps are written as the floor changes (doc 91 §2.2).
         void this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
+        // Regenerator: the team leaving by the stairs (or a pitfall) heals
+        // before its carry is captured, so the HP goes down with it. The
+        // 99th floor of a seeded run leaves for nowhere: the run ends there.
+        const endsRun = this.run.isActive() && this.run.endsSeededRun?.(this.dungeonTurnStore.floorNumber()) === true;
+        if (!endsRun) this.turnEngine?.regenerateOnLeaving('team');
         if (this.run.isTutorial?.()) {
             await this.advanceFloor();
             return;
@@ -5373,7 +5378,7 @@ export class DungeonScene extends BaseScene {
         }
         // The 99th floor's stairs end a seeded run (doc 87 §4.1): no arena,
         // no floor below, the run cleared.
-        if (this.run.isActive() && this.run.endsSeededRun?.(this.dungeonTurnStore.floorNumber())) {
+        if (endsRun) {
             this.dungeonTurnStore.addMessage('dungeon.log.seeded.reached-end');
             this.dungeonTurnStore.setEndReason('clear');
             this.turnEngine?.stop();
@@ -10039,6 +10044,11 @@ export class DungeonScene extends BaseScene {
                     canSwitchLeader: this.dungeonTurnStore.canSwitchLeader(),
                     locked: this.dungeonTurnStore.leaderSwitchLocked(),
                 };
+            },
+            // Regenerator: the old leader heals as it hands over the lead,
+            // before `captureParty` writes its carry.
+            leaderStepsDown: () => {
+                this.turnEngine?.regenerateOnLeaving('leader');
             },
             captureParty: () => this.captureCarryOver({ board: true }),
             repointCarry: (allyId: string) => {

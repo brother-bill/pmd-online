@@ -13,7 +13,17 @@ import {
 } from '../lib/party-mesh';
 import { VOTE_ACTIONS } from '../lib/party-vote';
 import type { PartyVoteMessage } from '../lib/party-vote';
-import { isPresenceSlug, parseDiagTag, parseMeshLinks, parsePartyVoteMessage } from '../lib/parse';
+import {
+    isPresenceSlug,
+    parseDiagTag,
+    parseMeshLinks,
+    parsePartyVoteMessage,
+    parseScenePackOffer,
+    parseStoryShareHave,
+    parseStorySharePhase,
+} from '../lib/parse';
+import { STORY_SHARE_ACTIONS } from '../lib/story-share';
+import type { StoryShareHave, StorySharePack, StorySharePackWire, StorySharePhase } from '../lib/story-share';
 import { RHYTHM_ACTIONS } from '../lib/rhythm-protocol';
 import type { RhythmMessage } from '../lib/rhythm-protocol';
 import { decodeRhythmFromWorld, encodeRhythmForWorld } from '../lib/rhythm-world-codec';
@@ -1496,6 +1506,21 @@ export class PartySessionService {
     onTradeSessionLeave?: () => void;
     private sendTradeAction?: (message: TradeMessage, to?: string) => void;
 
+    // ─── a player's story shown to the party (doc 90 §9) — the party room only ───
+    /** The host's stream (`spPhase`), parsed. `PartyStorySessionService` owns these slots. */
+    onStoryPhase?: (message: StorySharePhase, fromPeerId: string) => void;
+    /** A guest's answer to an offer (`spHave`), parsed. */
+    onStoryHave?: (message: StoryShareHave, fromPeerId: string) => void;
+    /** A story sent to us (`spPack`), read and its hash checked (`parseScenePackOffer`). */
+    onStoryPack?: (message: StorySharePack, fromPeerId: string) => void;
+    /** A peer's link went: a sitting it hosts is over, and it watches no more. */
+    onStoryPeerLeave?: (peerId: string) => void;
+    /** We left the party: every sitting is over. */
+    onStorySessionLeave?: () => void;
+    private sendStoryPhaseAction?: (message: StorySharePhase, to?: string) => void;
+    private sendStoryHaveAction?: (message: StoryShareHave, to: string) => void;
+    private sendStoryPackAction?: (message: StorySharePackWire, to: string) => void;
+
     // ─── the café (doc 45 §3.3) ───
     /** Every parsed `ck*` message. `RestaurantSessionService` owns this slot. */
     onKitchenMessage?: (message: KitchenMessage, fromPeerId: string) => void;
@@ -2093,6 +2118,41 @@ export class PartySessionService {
             const message = parseTradeMessage(payload);
             if (message) this.onTradeMessage?.(message, context.peerId);
         };
+        // A player's story shown to the party (doc 90 §9): the host's
+        // ordered stream, a guest's answer, and the story itself, once, to a
+        // guest who asked for it. Party room only, never a world action.
+        const storyPhase = makeAction<StorySharePhase>(STORY_SHARE_ACTIONS.phase);
+        const storyHave = makeAction<StoryShareHave>(STORY_SHARE_ACTIONS.have);
+        const storyPack = makeAction<StorySharePackWire>(STORY_SHARE_ACTIONS.pack);
+        this.sendStoryPhaseAction = (message, to) => {
+            if (!isCurrentRoom()) return;
+            if (to === undefined) void storyPhase.send(message);
+            else void storyPhase.send(message, { target: to });
+        };
+        this.sendStoryHaveAction = (message, to) => {
+            if (isCurrentRoom()) void storyHave.send(message, { target: to });
+        };
+        this.sendStoryPackAction = (message, to) => {
+            if (isCurrentRoom()) void storyPack.send(message, { target: to });
+        };
+        storyPhase.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const message = parseStorySharePhase(payload);
+            if (message) this.onStoryPhase?.(message, context.peerId);
+        };
+        storyHave.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const message = parseStoryShareHave(payload);
+            if (message) this.onStoryHave?.(message, context.peerId);
+        };
+        storyPack.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            // Read in full (the contract's reader and a WebCrypto hash)
+            // before anything holds it; a room left meanwhile drops it.
+            void parseScenePackOffer(payload).then(read => {
+                if (read.ok && isCurrentRoom()) this.onStoryPack?.({ hash: read.hash, pack: read.pack }, context.peerId);
+            });
+        };
         // Home visiting (doc 22 §6.1): the owner sends their layout to the
         // ONE peer who walked onto their plot. Targeted like `snap`, and for
         // the same reason — a house is 12 KB and only the visitor wants it.
@@ -2318,6 +2378,10 @@ export class PartySessionService {
         if (room) this.onRhythmSessionLeave?.();
         this.sendTradeAction = undefined;
         if (room) this.onTradeSessionLeave?.();
+        this.sendStoryPhaseAction = undefined;
+        this.sendStoryHaveAction = undefined;
+        this.sendStoryPackAction = undefined;
+        if (room) this.onStorySessionLeave?.();
         this.sendHomeSnapAction = undefined;
         this.sendPlotDirtyAction = undefined;
         this.sendGardenWaterAction = undefined;
@@ -2367,6 +2431,7 @@ export class PartySessionService {
         this.onKitchenPeerLeave?.(peerId);
         this.onRhythmPeerLeave?.(peerId);
         this.onTradePeerLeave?.(peerId);
+        this.onStoryPeerLeave?.(peerId);
         const next = new Map(this._peers());
         const departed = next.get(peerId);
         if (departed) {
@@ -3624,6 +3689,32 @@ export class PartySessionService {
     sendTrade(message: TradeMessage, toPeerId?: string): boolean {
         if (!this.sendTradeAction || (toPeerId === undefined && message.k !== 'give')) return false;
         this.sendTradeAction(message, toPeerId);
+        return true;
+    }
+
+    /**
+     * The host's stream for a story shown to the party (doc 90 §9): an
+     * offer, the start, a phase or the end, to the whole party, or to one
+     * peer (a phase resent to a guest that has just got the story). False
+     * when there is no party room to send on.
+     */
+    sendStoryPhase(message: StorySharePhase, toPeerId?: string): boolean {
+        if (!this.sendStoryPhaseAction) return false;
+        this.sendStoryPhaseAction(message, toPeerId);
+        return true;
+    }
+
+    /** A guest's answer to a story offer, to its host alone. */
+    sendStoryHave(message: StoryShareHave, toPeerId: string): boolean {
+        if (!this.sendStoryHaveAction) return false;
+        this.sendStoryHaveAction(message, toPeerId);
+        return true;
+    }
+
+    /** The story itself, its canonical JSON under its hash, to one guest who asked for it. */
+    sendStoryPack(message: StorySharePackWire, toPeerId: string): boolean {
+        if (!this.sendStoryPackAction) return false;
+        this.sendStoryPackAction(message, toPeerId);
         return true;
     }
 

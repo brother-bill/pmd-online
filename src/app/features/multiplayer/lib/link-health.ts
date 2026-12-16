@@ -104,6 +104,7 @@ export const MESSAGE_KINDS: readonly string[] = [
     'ckIntent', 'ckFrame', 'ckHello', 'ckBye', 'ckSnapReq', 'ckSnap', 'ckHistReq', 'ckHist',
     'rhythm', 'trade', 'homeSnap', 'plotDirty', 'gardenWater', 'chat', 'whereReq', 'whereAt',
     'floorHistReq', 'floorHist', 'snapReq', 'snap', 'pInvite', 'pInviteRe',
+    'spPack', 'spHave', 'spPhase',
 ];
 
 /** Where a kind not in `MESSAGE_KINDS` is counted. */

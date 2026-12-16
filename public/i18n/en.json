@@ -18182,7 +18182,9 @@
                     "missing": "That story is no longer on this device.",
                     "unreadable": "That story cannot be played. Edit it and look at Check.",
                     "unavailable": "Stories cannot be played here right now. Try again from the town.",
-                    "solo": "That story stands a scene on a map, which plays only when you are on your own. Leave the party to play it."
+                    "solo": "That story stands a scene on a map, which plays only when you are on your own. Leave the party to play it.",
+                    "nobody": "Nobody in your party chose to watch, so the story did not play.",
+                    "alone": "Nobody else is in your party now. Play shows it to you alone."
                 },
                 "templates": {
                     "heading": "Start from a template",
@@ -18193,7 +18195,10 @@
                     "missing": "That template cannot be used on this save."
                 },
                 "import": "Import a story",
-                "imported": "Imported “{{title}}”."
+                "imported": "Imported “{{title}}”.",
+                "show": "Show the party",
+                "show-named": "Show {{title}} to the party",
+                "show-solo": "This one stands a scene on a map, so it plays only when you are on your own."
             },
             "lines": {
                 "open": "Lines",
@@ -19345,6 +19350,27 @@
                     "unavailable": "This device cannot keep stories: its browser storage is turned off.",
                     "invalid": "This story could not be kept. Nothing was changed."
                 }
+            },
+            "party": {
+                "asking": "Asking {{names}} whether to watch your story…",
+                "startNow": "Start now",
+                "offer": {
+                    "title": "A story from {{name}}",
+                    "body": "{{name}} wants to show you a story: {{title}} ({{n}} scenes).",
+                    "note": "A player wrote it, and its words are their own. Nothing in it is kept in your game.",
+                    "watch": "Watch",
+                    "notNow": "Not now"
+                },
+                "wait": "Waiting for {{names}} to read on…",
+                "stopWatching": "Stop watching",
+                "unreadable": "{{name}}'s story cannot be shown in your game.",
+                "neverStarted": "{{name}}'s story did not start.",
+                "noCast": "A story plays once you have a partner.",
+                "closing": {
+                    "line": "That was {{name}}'s story.",
+                    "done": "Done",
+                    "report": "Report this story"
+                }
             }
         },
         "eggs": {
@@ -19622,7 +19648,10 @@
                 "cud-chew": "{{name}}'s {{ability}} brought the {{item}} back up. It ate it again!",
                 "quick-move-turned": "{{source}}'s {{ability}} turned the quick {{move}} away from {{name}}!",
                 "quick-move-dark": "{{name}} is Dark-type, so the {{move}} that {{source}}'s {{ability}} quickened had no effect!",
-                "quick-move": "{{name}}'s {{ability}} made {{move}} quick. It can act again!"
+                "quick-move": "{{name}}'s {{ability}} made {{move}} quick. It can act again!",
+                "regenerator": "{{name}}'s {{ability}} restored {{amount}} HP!",
+                "pinch-warp": "{{name}}'s {{ability}} sent it fleeing to another part of the floor!",
+                "pinch-warp-held": "{{name}}'s {{ability}} tried to send it fleeing, but it stayed where it was!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",
