@@ -164,7 +164,7 @@ describe('story script catalog', () => {
         const directions = rows.filter(row => row.kind === 'direction').map(row => ('text' in row ? row.text : ''));
         expect(directions).toEqual([
             'Arceus arrives (calm).',
-            'The camera tilts up: a night sky full of small lit well mouths, flickering (still under Reduce motion).',
+            'The camera tilts up: a night sky full of small lit well mouths, flickering (still under Reduce motion). Online, a few of them pulse, one for each player playing now, up to a handful.',
             'One small light, low on the horizon, pulses brighter: yours.',
             'The camera comes back down from the sky.',
             'The fight.',

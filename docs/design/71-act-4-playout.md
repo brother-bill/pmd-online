@@ -1388,8 +1388,8 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     painting with narrated subtitles), a Zosma room after the epilogue;
     lamps that light door by door; the tower's song as a district cue at
     every dusk. The district, the room, the lamps and the dusk cue are
-    built (#6491, §28); A4-7c's telling still plays over its painting
-    (#6493).
+    built (#6491, §28); A4-7c's telling still plays over its painting in
+    the square (Open items).
 15. **Party post swap back** to Chime at `epilogue.post`; Chime's bell (the
     Partner's) and the Partner's bell (the hero's) as key items. Each rings
     when its holder emotes, as a small cosmetic.
@@ -1484,9 +1484,10 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       cutscene, a Keeper scene (`{ dance: id }`) and a memory shade
       (`{ shade, dance: true }`) can all play it, and it is an emote on the
       wheel (`anim.little-dance`), earned at the second festival
-      (`act4.festival`) and never sold. The story scenes that show the
-      dance (the crossing's shade, the Return's hill) still play their
-      hops. The crossing's own music cue shipped with ticket #5223
+      (`act4.festival`) and never sold. Since 2026-12-15 (#6707) every
+      story moment that says the dance plays it, the crossing's shade and
+      the Return's hill among them, in place of the hops they had (§22,
+      "Staged"). The crossing's own music cue shipped with ticket #5223
       (`KEEPER_CUE_BGM.crossing`).
     - **The Gate's "Story: N of M floors"** and the dotted road line (items
       3 and 4): the Dungeon Gate is the UI lane's. The floor count is on
@@ -1510,25 +1511,39 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **The Totodile garnish** at Calyrex's table (A4-1b) is not staged.
 
     **Left open by part 2** (2026-11-03):
-    - **Maps and sets**: the Evensong district (item 14, A4-7c) is told
-      over a painting (`partner-town-dusk`; art pass 2, doc 68 §3.2), not
-      a set; the Return's well half plays in the square at dusk. The guild
-      hall (A4-7a) was told over the `guild-hall` painting too until
-      2026-12-14; the square hands it to the walkable hall now (#6734,
-      `GuildHallScene`, `guild-hall-story.ts`), as Lastlight's scenes go
-      to their region: the hall tells it on its own floor
-      (`guild-hall-names-cutscene.ts`: Ampharos with his list at the foot
-      of the ladder, the guild's Sentret by its board, Team Rascal either
-      side of the pair, Nib floating between), records the beat and sends
-      the player back to where they stood. The square tells it over the
-      painting only while the hall's own will not load, and the credits
-      keep that painting (Pecharunt's Keeper scene, §9). Evensong is a
-      visitable district and a Zosma room since 2026-12-16 (#6491, §28,
-      `EvensongScene`); A4-7c is still told over its painting in the
-      square until #6493 moves it onto the map. The hill (A4-6b,
-      A4-6c's second half) was told over `hill-dusk` too until 2026-12-14;
-      it is the square's own hill now, the set from A1-6 (item 13, #6735,
-      `hill-set.ts`).
+    - **Maps and sets** (#6493's, done 2026-12-16, but for A4-7c):
+      - **The guild hall** (A4-7a): told over the `guild-hall` painting
+        until 2026-12-14; the square hands it to the walkable hall now
+        (#6734, `GuildHallScene`, `guild-hall-story.ts`), as Lastlight's
+        scenes go to their region. The square fades out and the hall, the
+        room under the guild's stairs beside Ampharos's shop since
+        2026-12-15 (#6236, doc 87 §3.3), fades in already set; it tells
+        the scene on its own floor (`guild-hall-names-cutscene.ts`:
+        Ampharos with his list at the foot of the ladder, the guild's
+        Sentret by its board, Team Rascal either side of the pair, Nib
+        floating between; nobody walks, the name rings with a ♪ and the
+        "name returned" stinger, and Nib starts with a hop and a "!"),
+        records the beat and sends the player back to where they stood
+        in the square. The square tells it over the painting only while
+        the hall's own will not load, and the credits keep that painting
+        (Pecharunt's Keeper scene, §9).
+      - **The hill** (A4-6b, A4-6c's second half): told over `hill-dusk`
+        until 2026-12-14; it is the square's own hill now, the set from
+        A1-6 (item 13, #6735, `hill-set.ts`). The square fades to it,
+        the evening comes up over the whole view, and the camera holds
+        up-slope so whoever sits there is high in frame with the town
+        below: Tyranitar, Starly and Alakazam for A4-6b, the pair for the
+        Return, with the tail flame on the ridge as a flare and the hero's
+        little dance where they sit. Under reduced motion the hill is cut
+        to, with no flare, and the dance is its two-step alone. The
+        `hill-dusk` painting left
+        `STORY_BACKDROPS` with it. The Return's well half plays at the
+        square's own Old Well at dusk.
+      - **Evensong** (item 14, A4-7c): a visitable district and a Zosma
+        room since 2026-12-16 (#6491, §28, `EvensongScene`), but A4-7c is
+        still told over the `partner-town-dusk` painting in the square
+        (art pass 2, doc 68 §3.2), not on the map. Handing it to the
+        district is the one piece of the sets left (Open items).
     - **The lantern wall's closed vocabulary** (item 8): the lanterns are
       still the authored set. The wall is designed in
       [doc 92](92-lantern-wall.md) (#6712, 2026-12-14): beside the Old
@@ -1556,13 +1571,15 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       replicated defeat, with the same id and HP. A same-floor rebuild
       keeps the wave the fight was on. The outro shows the three broken
       friends back on the stage, still on Pecharunt's chains.
-    - **The Stellar Lamp lit floors** are not staged as a set: the Chasm's
-      floors play at the descent's band. The darkness itself is real since
-      2026-12-14: without the Lamp (`act4.terapagos` played, read from each
-      client's own save) B30F to B39F play as dark floors, and with it they
-      are lit (`StoryDescentDef.dark` in `story-descents.config.ts`). The
-      graypatch floors are built since 2026-12-14 (`descent-silence.ts`, its
-      rows in `descent-silence.config.ts`): on the story descent the color
+    - **The Stellar-Lamp-lit floors and the graypatch floors**: built
+      2026-12-14 (#6737 and #6736). They are the Chasm's own floors at the
+      descent's band, with no set of their own; what the Lamp and the
+      silence change is drawn on them. Without the Lamp (`act4.terapagos`
+      played, read from each client's own save) B30F to B39F play as dark
+      floors, and with it they are lit (`StoryDescentDef.dark` in
+      `story-descents.config.ts`, the band going on the floor copy's
+      `darkness`). The graypatch floors (`descent-silence.ts`, its rows in
+      `descent-silence.config.ts`): on the story descent the color
       washes out from B25F to all gray on B39F, and the floor music is gone
       from B30F, by §8's floors (§12's sound table cuts it at B25F; §8
       wins). The dungeon plays no footstep sounds, so B35F has nothing to
@@ -2818,8 +2835,8 @@ A4-7c's closing line, "Evensong stays on the map as a visitable district
 
 ## Open items
 
-Checked against the code on 2026-12-12; the #6496 and lantern wall rows on
-2026-12-16. Act 4 is built and released;
+Checked against the code on 2026-12-12; the #6496, #6493 and lantern wall
+rows on 2026-12-16. Act 4 is built and released;
 §15 item 20 lists what the build approximated, and this is what is still
 undone. The Chasm's real-time wait (§16.3, `ACT4_WALK_CLOCK`) is built;
 whether to keep it is the owner's question in doc 68's Open items (#5072).
@@ -2839,11 +2856,18 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   `region:evensong`, the lamps at the doors and "Goodnight" at every dusk.
   How a player gets there is rr8's; until then the dev hook
   `__pmdTestApi.enterRegion('EvensongScene')` walks in. Moving A4-7c onto
-  the map is #6493.
-- #6493 **Sets now told over paintings** (items 13, 14, 20): the Chasm's
-  Stellar-Lamp-lit floors (the graypatch floors, B25F to B39F, are built:
-  `descent-silence.ts`). The hill is A1-6's set and the guild hall is the
-  walkable hall (both 2026-12-14).
+  the map is still open (below).
+- #6493 done **Sets now told over paintings** (items 13, 14, 20): the
+  guild hall's A4-7a (#6734) and the hill set for A4-6b and the Return
+  (#6735), the Chasm's dark floors lit by the Stellar Lamp (#6737) and its
+  graypatch floors, B25F to B39F (#6736), all built 2026-12-14 (§15 item
+  20). A4-7c on the Evensong district is the bullet below.
+- none (proposed as a fleet ticket by job 10281) **A4-7c on the Evensong
+  district** (item 14): the district is built (#6491, §28), but the square
+  still tells A4-7c over the `partner-town-dusk` painting. The scene is to
+  be handed to `EvensongScene` the way the square hands A4-7a to the guild
+  hall and A3-2a to the summit set (R85), with the painting kept for when
+  the district's will not load.
 - #6494 done **Keeper staging** (items 6, 7, 10): the palette swap to
   "free", Ogerpon's Hiding floor (three peeks, the boss on the third),
   Phase 1 as three waves, and the hoard visibly lifting, all built
