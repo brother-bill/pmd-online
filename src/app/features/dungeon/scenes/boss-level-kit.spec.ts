@@ -84,7 +84,7 @@ describe('Frosty Forest\'s Articuno fights with its level kit (owner 2026-12-06)
     it('stands up knowing Gust, Powder Snow and Mist: no Ancient Power, no Ice Shard', async () => {
         const [boss] = await spawn(FROSTY);
         expect(boss.speciesName).toBe('Articuno');
-        expect(boss.moves).toEqual(['Gust', 'Mist', 'Powder Snow']);
+        expect(boss.moves).toEqual(['Mist', 'Gust', 'Powder Snow']);
     });
 
     it('knows only moves its level-up list has taught Articuno by its level', async () => {
@@ -128,11 +128,13 @@ describe('Moltres and Mewtwo fight with their modern level kits (#6785)', () => 
     // there were Wing Attack / Ember / Fire Spin (Moltres) and Disable /
     // Confusion / Barrier (Mewtwo). Scarlet/Violet teaches Moltres Gust and
     // Leer at 1 and Ember at 5 (Safeguard not until 10), and Mewtwo
-    // Confusion, Disable, Life Dew and Swift at 1 and Ancient Power at 8: the
-    // last four distinct of those drop Confusion.
+    // Confusion, Disable, Life Dew and Swift at 1 and Ancient Power at 8.
+    // Within a level the list puts status moves first (Leer before Gust;
+    // Disable, Life Dew, then Confusion, Swift), so Mewtwo's last four
+    // distinct drop Disable (docs/audit/modern-learnsets.md §2.3).
     const KITS: { id: string; species: string; level: number; moves: string[] }[] = [
-        { id: 'mt-blaze', species: 'Moltres', level: 9, moves: ['Gust', 'Leer', 'Ember'] },
-        { id: 'western-cave', species: 'Mewtwo', level: 10, moves: ['Disable', 'Life Dew', 'Swift', 'Ancient Power'] },
+        { id: 'mt-blaze', species: 'Moltres', level: 9, moves: ['Leer', 'Gust', 'Ember'] },
+        { id: 'western-cave', species: 'Mewtwo', level: 10, moves: ['Life Dew', 'Confusion', 'Swift', 'Ancient Power'] },
     ];
 
     for (const { id, species, level, moves } of KITS) {

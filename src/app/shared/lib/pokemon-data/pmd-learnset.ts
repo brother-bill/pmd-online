@@ -65,9 +65,16 @@ const levelUpCache = new Map<string, Promise<readonly LevelUpRow[]>>();
  * Scarlet/Violet list, Lopunny's Sword/Shield one (it is not in
  * Scarlet/Violet), Chatot's from generation 7. Only that generation's `NL`
  * sources are read, one row per source (a move listed at two levels is two
- * rows), sorted by level with a stable sort, so moves sharing a level keep
- * the dex's own key order, as the gen 5+ path in `entity-stats-factory.ts`
- * does. Level 0 (learned on evolving) stays a row at 0.
+ * rows), sorted by level. Level 0 (learned on evolving) stays a row at 0.
+ *
+ * Within one level, status moves (category Status) come before damaging
+ * ones, each group in the dex's own key order (docs/audit/modern-learnsets.md
+ * §2.3). The games' order inside a level is not in @pkmn's data, and its key
+ * order is alphabetical by move id, so without this the alphabet picked which
+ * of a crowded level 1 a Lv-5 Pokémon kept: `defaultMovesetFrom` and
+ * `rollEosMoveset` keep the LATEST moves, and Pikachu kept Sweet Kiss and
+ * Tail Whip over Quick Attack and Nuzzle. Damaging moves last means the last
+ * four lean towards attacks, by one rule for every reader of the list.
  *
  * A form whose own learnset teaches nothing by level (Deoxys-Attack,
  * Rotom-Wash, Shaymin-Sky) reads its base species (`changesFrom`, else
@@ -114,17 +121,20 @@ async function readLevelUpLearnset(
     }
     if (newest === 0) return [];
 
-    const rows: LevelUpRow[] = [];
+    const rows: { row: LevelUpRow; status: boolean }[] = [];
     for (const [moveId, sources] of Object.entries(learnset)) {
         const move = gen.moves.get(moveId);
         if (!move) continue;
+        const status = move.category === 'Status';
         for (const source of sources) {
             const match = LEVEL_UP_SOURCE.exec(source);
-            if (match && Number(match[1]) === newest) rows.push([Number(match[2]), move.name]);
+            if (match && Number(match[1]) === newest) rows.push({ row: [Number(match[2]), move.name], status });
         }
     }
-    // Array.prototype.sort is stable: one level keeps the dex's key order.
-    return Object.freeze(rows.sort((a, b) => a[0] - b[0]));
+    // Level, then status before damaging; Array.prototype.sort is stable, so
+    // each group keeps the dex's key order.
+    rows.sort((a, b) => a.row[0] - b.row[0] || Number(b.status) - Number(a.status));
+    return Object.freeze(rows.map(({ row }) => row));
 }
 
 /** Moves a list teaches at EXACTLY `level`, in the list's order. */

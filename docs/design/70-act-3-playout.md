@@ -1420,17 +1420,17 @@ Still owed after part 2, each staged on the square or over a painting then, and 
   turned 90° at two thirds of Giratina's HP and 180° at one third, turning
   back to 0° on the last hit, and the paper lanterns and the door
   (`Lantern_Paper.None`, `Door_Dusk.None`) hanging in the walls' dark,
-  swinging slowly. Since 2026-12-16 the kite and the teapot hang there too,
-  from the furniture pack's objects sheet as the lantern is (furniture
-  `Toys_Kite`, `Extra_Teapot`), every prop's whole drawn extent off the
-  room and its one-tile wall. The swing, the one hanging thing with no
-  art, is ordered in `docs/art/orders/2026-12-16-inverted-arena-swing.md`.
-  The direction pressed turns with the view, so "up" walks up the screen
+  swinging slowly. Since 2026-12-16 all five props the intro names hang
+  there: the kite and the teapot from the furniture pack's objects sheet
+  as the lantern is (furniture `Toys_Kite`, `Extra_Teapot`), and the swing
+  (`Swing_Rope.None`, painted for the arena from
+  `docs/art/orders/2026-12-16-inverted-arena-swing.md`), every prop's
+  whole drawn extent off the room and its one-tile wall. The direction
+  pressed turns with the view, so "up" walks up the screen
   (`DungeonPlayer.setViewQuarterTurns`). Under Reduce motion the view
   never turns and the props hang still; only the colors change. Each
   client turns its own view from its own board's HP: nothing goes on the
-  wire. Until its art lands the swing stays in the intro's lines, the
-  narrator's and Giratina's (Open items).
+  wire.
 - **Sky of wells** (item 12): built 2026-12-14 (#6728, the pulses #6729). A layer drawn in code
   (`features/dungeon/scenes/sky-of-wells.ts`), raised in Arceus's scene by
   a block-local `{ sky }` direction: `wells` on the narrator's "The night
@@ -2395,19 +2395,13 @@ question in doc 68's Open items (#5072).
   (#6732 and #6730, 2026-12-15), both sets painted and mapped by #6731;
   Giratina's arena turned and inverted (#6727) and the sky of wells drawn
   (#6728), with its online pulses (#6729), all 2026-12-14. What they left
-  is the three bullets below.
+  is the two bullets below.
 - none (the owner's upload, a production write; staged in
   `docs/reference/story-sets/`, on `PENDING_UPLOAD` in
   `scripts/assets/asset-refs.ts`) **The hideout set's painting**
   (item 7): `feature/set/hideout.png` is not on the CDN yet, so the square
   still tells A3-3b and A3-4a over the `hideout` painting. Once it answers,
   the key comes off `PENDING_UPLOAD` and the set plays with no code change.
-- #6904 **The swing** (item 11): Giratina's arena hangs what has art, the
-  door, three paper lanterns, and since 2026-12-16 the kite and the teapot
-  from the furniture pack (`inverted-arena.config.ts`). The swing has none:
-  it is ordered in `docs/art/orders/2026-12-16-inverted-arena-swing.md`,
-  then gets a row in `INVERTED_ARENAS`; until then it is only in the
-  intro's lines.
 - none (proposed as an api-time ticket by fleet job 10281) **A "played
   today" count** for the sky of wells (item 12, §9): doc 13 §9 pulses one
   light per answerer who played today. api-time counts only the players
