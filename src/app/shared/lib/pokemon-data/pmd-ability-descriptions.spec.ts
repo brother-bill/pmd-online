@@ -80,6 +80,20 @@ const SCALAR_WORDS: Record<string, Record<number, string>> = {
 /** How a line names the team abilities' reach (`teammatesNear`). */
 const TEAM_REACH = `within ${BALANCE.abilities.teamAbilityRadius} tiles of it`;
 
+/** How the auras' and the Ruins' lines open (`abilityFieldAurasAround`). */
+const FIELD_REACH = `In a hit whose user or target is within ${BALANCE.abilities.fieldAuraRadius} tiles of it, its own hits included, on either side`;
+
+/** A share of a hit in words: a retune to a share with no words here fails. */
+const SHARE_WORDS: Record<number, string> = { 0.25: 'a quarter', 0.5: 'half', 0.75: 'three quarters' };
+
+/** How a Ruin's line names the stat it lowers (`ruin`). */
+const RUIN_STAT_WORDS: Record<'atk' | 'def' | 'spa' | 'spd', RegExp> = {
+    atk: /the Attack the hit strikes with/,
+    def: /the Defense the hit strikes/,
+    spa: /the Special Attack the hit strikes with/,
+    spd: /the Special Defense the hit strikes/,
+};
+
 const STAT_WORDS: Record<'atk' | 'def' | 'spa', string> = { atk: 'Attack', def: 'Defense', spa: 'Special Attack' };
 
 /** When the floor-entry abilities act (`TurnEngine.applyFloorEntryAbilities`), as their lines open. */
@@ -549,6 +563,30 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             );
             if (mechanic.terrain) out.push(/It need not be touching the ground/);
             break;
+        case 'teamPower':
+            out.push(
+                `A teammate ${TEAM_REACH} deals ${mechanic.scalar} times the damage with`,
+                mechanic.special ? /with its special moves\./ : /with its moves and its regular attack\./,
+                /Its own hits are not powered up/,
+                /adds nothing more/,
+            );
+            break;
+        case 'teamDamageScalar':
+            out.push(`A hit on a teammate ${TEAM_REACH} deals ${SHARE_WORDS[mechanic.scalar]} of its damage`, /A hit on itself deals its full damage/, /Mold Breaker gets through/);
+            break;
+        case 'typeAura':
+            out.push(
+                FIELD_REACH,
+                `a ${mechanic.type}-type move deals ${mechanic.scalar} times its damage`,
+                `deals ${SHARE_WORDS[BALANCE.abilities.auraBreakScalar]} of its damage instead`,
+            );
+            break;
+        case 'auraBreak':
+            out.push(FIELD_REACH, /Dark Aura and Fairy Aura weaken a move of their type/, `it deals ${SHARE_WORDS[mechanic.scalar]} of its damage`);
+            break;
+        case 'ruin':
+            out.push(FIELD_REACH, RUIN_STAT_WORDS[mechanic.stat], `counts as ${mechanic.scalar} times as high, unless the Pokémon it belongs to has`);
+            break;
         default:
             break;
     }
@@ -615,6 +653,20 @@ describe('pmd-ability descriptions: written for this game', () => {
             );
         }
         expect(PMD_ABILITY_EFFECTS['Stench']?.description).toContain(`${pct(BALANCE.stenchTerrifyChance)} chance`);
+    });
+
+    it('keeps Prism Armor and Shadow Shield, the damage roll\'s own, true to the calculator (#6486, part 20)', () => {
+        const hit = (defender: string, move: string, ability: string, hp = 1) =>
+            calculatePMDDamage('Garchomp', defender, move, { attackerLevel: 50, defenderLevel: 50, defenderAbility: ability, defenderHpFraction: hp }).damage[1];
+        // Dark into Psychic Necrozma: super effective, three quarters.
+        expect(hit('Necrozma', 'Crunch', 'Prism Armor') / hit('Necrozma', 'Crunch', 'Telepathy')).toBeCloseTo(0.75, 1);
+        // Neutral: untouched.
+        expect(hit('Necrozma', 'Tackle', 'Prism Armor')).toBe(hit('Necrozma', 'Tackle', 'Telepathy'));
+        // Shadow Shield halves at full HP, and only there.
+        expect(hit('Lunala', 'Dragon Claw', 'Shadow Shield') / hit('Lunala', 'Dragon Claw', 'Telepathy')).toBeCloseTo(0.5, 1);
+        expect(hit('Lunala', 'Dragon Claw', 'Shadow Shield', 0.9)).toBe(hit('Lunala', 'Dragon Claw', 'Telepathy', 0.9));
+        expect(PMD_ABILITY_EFFECTS['Prism Armor']?.description).toContain('three quarters of its damage');
+        expect(PMD_ABILITY_EFFECTS['Shadow Shield']?.description).toContain('half its damage');
     });
 
     it("keeps Levitate's line true to the damage calculator: a Ground move deals 1", () => {

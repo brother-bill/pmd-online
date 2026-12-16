@@ -436,6 +436,38 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * footing: Electric Terrain's own boost reaches only a grounded mover,
  * but the ability reads the floor, so a floating Iron Moth has it too.
  *
+ * ## Damage auras
+ *
+ * Fourteen abilities change the damage of hits between OTHER Pokémon, or
+ * were the calculator's alone (#6486, part 20). Each of the first ten is a
+ * pmd-damage step off ability names the strike's context carries, which
+ * the turn system gathers off the bodies on the floor
+ * (`strikeDamageContext`), and the calc holds none of them (`APPLIED_HERE`).
+ * Battery and Power Spot (`teamPower`) power a teammate's hit, and Friend
+ * Guard (`teamDamageScalar`) softens a hit on one, when the holder stands
+ * within the team abilities' reach of that teammate (`teammatesNear`,
+ * `abilityTeamPowerAround`, `abilityTeamGuardsAround`); never the holder's
+ * own, and two holders never stack. A Mold Breaker's hit walks past a
+ * teammate's Friend Guard, as it walks past a teammate's veil.
+ *
+ * Dark Aura, Fairy Aura, Aura Break and the four Ruin abilities act on the
+ * whole field in the main series, which the calculator read as "the holder
+ * is one side of the hit". A dungeon floor is no field, so the reading is a
+ * reach: they act on every hit whose user or target stands within
+ * `BALANCE.abilities.fieldAuraRadius` tiles of the holder, the holder's own
+ * hits included, on either side (`FIELD_AURA_KINDS`,
+ * `abilityFieldAurasAround`). An aura (`typeAura`) scales a move of its
+ * type, or Aura Break's factor scales it instead when one is in reach too
+ * (`auraBreak`). A Ruin (`ruin`) lowers the stat a hit reads on a Pokémon
+ * without that Ruin: the stat it strikes with (Body Press's Defense, Foul
+ * Play's target's Attack) scales the hit, the stat it strikes divides it.
+ *
+ * Prism Armor and Shadow Shield stay the calculator's own (`smogonDamage`):
+ * it reads a hit's main-series effectiveness, which the PMD chart swap
+ * keeps, and the HP fraction the strike passes in. Mold Breaker turns them
+ * off, as it turns off every ability of the Pokémon it hits here, and both
+ * lines say so. Teravolt and Turboblaze are Mold Breaker (`moldBreaker`).
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
  * lists them by name as not implemented yet. None of them is Explorers of
@@ -1031,7 +1063,40 @@ export type PMDAbilityMechanic =
      * (`StatusEngine.syncHeldSpeed`, through `abilityHighestStatSpeed`).
      * Reads no RNG.
      */
-    | { kind: 'highestStatBoost'; weather?: string; terrain?: PMDTerrain; scalar: number; speedLevels: number };
+    | { kind: 'highestStatBoost'; weather?: string; terrain?: PMDTerrain; scalar: number; speedLevels: number }
+    /*
+     * Damage auras (#6486, part 20): see "Damage auras" in the header. Each
+     * is a pmd-damage step, off the abilities the strike's context names
+     * (`PMDDamageContext.attackerTeamAbilities`, `defenderTeamAbilities`,
+     * `fieldAbilities`). None reads RNG.
+     */
+    /**
+     * A teammate's hit, when the holder stands within the team abilities'
+     * reach of the teammate, deals `scalar` times its damage: a special move
+     * only with `special` (Battery), else any move or regular attack (Power
+     * Spot). Never the holder's own; two holders do not stack.
+     */
+    | { kind: 'teamPower'; scalar: number; special?: boolean }
+    /**
+     * A hit on a teammate within the team abilities' reach of the holder
+     * deals `scalar` times its damage (Friend Guard). Never the holder's
+     * own; two holders do not stack; a Mold Breaker's hit passes it.
+     */
+    | { kind: 'teamDamageScalar'; scalar: number }
+    /**
+     * A move of `type`, used by or on a Pokémon within
+     * `BALANCE.abilities.fieldAuraRadius` tiles of the holder, deals `scalar`
+     * times its damage (Dark Aura, Fairy Aura). Two of one type do not stack.
+     */
+    | { kind: 'typeAura'; type: TypeName; scalar: number }
+    /** With the holder in reach (`typeAura`'s), a type aura's hit deals `scalar` times its damage instead (Aura Break). */
+    | { kind: 'auraBreak'; scalar: number }
+    /**
+     * In every hit in reach (`typeAura`'s), the `stat` the hit reads is
+     * `scalar` times as high on a Pokémon without this ability (Beads,
+     * Sword, Tablets and Vessel of Ruin).
+     */
+    | { kind: 'ruin'; stat: Exclude<HitStat, 'spe'>; scalar: number };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -1142,6 +1207,31 @@ const factorText = (factor: number): string =>
  */
 const HIGHEST_STAT_LINE = (when: string, lasts: string, extra = ''): string =>
     `${when}, its highest stat is ${ABILITY_TUNING.highestStatScalar} times as high. An Attack or Special Attack that is highest makes the moves it strikes with that stat hit harder, its regular attack striking with Attack, and a Defense or Special Defense that is highest makes the moves that strike that stat hurt it less. If Speed is highest, it moves one level faster instead, for as long as ${lasts}.${extra} Its stats are compared as they are, without stages, and on a tie the first of Attack, Defense, Special Attack, Special Defense and Speed wins.`;
+
+/** The reach of the auras and the Ruin abilities in tiles, for their lines (`abilityFieldAurasAround`). */
+const FIELD_RADIUS = ABILITY_TUNING.fieldAuraRadius;
+
+/** Which hits an aura or a Ruin ability reaches, in words: the opening of each line. */
+const FIELD_REACH = `In a hit whose user or target is within ${FIELD_RADIUS} tiles of it, its own hits included, on either side`;
+
+/** Dark Aura and Fairy Aura, one line for the two (`typeAura`). */
+const TYPE_AURA_LINE = (type: TypeName, name: string): string =>
+    `${FIELD_REACH}, a ${type}-type move deals ${ABILITY_TUNING.typeAuraScalar} times its damage. With a Pokémon with Aura Break in that reach too, the move deals ${shareText(ABILITY_TUNING.auraBreakScalar)} of its damage instead. A second ${name} adds nothing more.`;
+
+/**
+ * The four Ruin abilities, one line for the four (`ruin`): `stat` is the
+ * stat a hit reads, with the words for which side of the hit owns it.
+ */
+const RUIN_LINE = (stat: string, name: string): string =>
+    `${FIELD_REACH}, ${stat} counts as ${ABILITY_TUNING.ruinStatScalar} times as high, unless the Pokémon it belongs to has ${name} too.`;
+
+/** Battery and Power Spot, one line for the two (`teamPower`): `which` names the hits it powers. */
+const TEAM_POWER_LINE = (which: string, name: string, scalar: number): string =>
+    `A teammate within ${TEAM_RADIUS} tiles of it deals ${scalar} times the damage with ${which}. Its own hits are not powered up, and a second ${name} nearby adds nothing more.`;
+
+/** Teravolt and Turboblaze, one line for the two (`moldBreaker`). */
+const MOLD_BREAKER_LINE =
+    "The target's abilities do nothing against its moves, as with Mold Breaker: a Sturdy, a Levitate, a Wonder Guard or an ability that absorbs a type does not stop them, and a Static or a Rough Skin does not answer them.";
 
 /** A weight factor in words ("twice as heavy"), for Heavy Metal's and Light Metal's lines. */
 const weightText = (factor: number): string =>
@@ -2498,6 +2588,80 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
             speedLevels: ABILITY_TUNING.speedLevelsPerBoost,
         },
     },
+    // Damage auras (#6486, part 20): see "Damage auras" in the header.
+    Battery: {
+        name: 'Battery',
+        description: TEAM_POWER_LINE('its special moves', 'Battery', ABILITY_TUNING.batterySpecialScalar),
+        mechanic: { kind: 'teamPower', scalar: ABILITY_TUNING.batterySpecialScalar, special: true },
+    },
+    'Power Spot': {
+        name: 'Power Spot',
+        description: TEAM_POWER_LINE('its moves and its regular attack', 'Power Spot', ABILITY_TUNING.powerSpotScalar),
+        mechanic: { kind: 'teamPower', scalar: ABILITY_TUNING.powerSpotScalar },
+    },
+    'Friend Guard': {
+        name: 'Friend Guard',
+        description: `A hit on a teammate within ${TEAM_RADIUS} tiles of it deals ${shareText(ABILITY_TUNING.friendGuardScalar)} of its damage. A hit on itself deals its full damage, and a second Friend Guard nearby takes nothing more off. A foe with Mold Breaker gets through.`,
+        mechanic: { kind: 'teamDamageScalar', scalar: ABILITY_TUNING.friendGuardScalar },
+    },
+    'Dark Aura': {
+        name: 'Dark Aura',
+        description: TYPE_AURA_LINE('Dark', 'Dark Aura'),
+        mechanic: { kind: 'typeAura', type: 'Dark', scalar: ABILITY_TUNING.typeAuraScalar },
+    },
+    'Fairy Aura': {
+        name: 'Fairy Aura',
+        description: TYPE_AURA_LINE('Fairy', 'Fairy Aura'),
+        mechanic: { kind: 'typeAura', type: 'Fairy', scalar: ABILITY_TUNING.typeAuraScalar },
+    },
+    'Aura Break': {
+        name: 'Aura Break',
+        description: `${FIELD_REACH}, Dark Aura and Fairy Aura weaken a move of their type instead of powering it up: it deals ${shareText(ABILITY_TUNING.auraBreakScalar)} of its damage. With neither aura in reach it does nothing.`,
+        mechanic: { kind: 'auraBreak', scalar: ABILITY_TUNING.auraBreakScalar },
+    },
+    'Beads of Ruin': {
+        name: 'Beads of Ruin',
+        description: RUIN_LINE('the Special Defense the hit strikes', 'Beads of Ruin'),
+        mechanic: { kind: 'ruin', stat: 'spd', scalar: ABILITY_TUNING.ruinStatScalar },
+    },
+    'Sword of Ruin': {
+        name: 'Sword of Ruin',
+        description: RUIN_LINE('the Defense the hit strikes, or strikes with as Body Press does', 'Sword of Ruin'),
+        mechanic: { kind: 'ruin', stat: 'def', scalar: ABILITY_TUNING.ruinStatScalar },
+    },
+    'Tablets of Ruin': {
+        name: 'Tablets of Ruin',
+        description: RUIN_LINE('the Attack the hit strikes with', 'Tablets of Ruin'),
+        mechanic: { kind: 'ruin', stat: 'atk', scalar: ABILITY_TUNING.ruinStatScalar },
+    },
+    'Vessel of Ruin': {
+        name: 'Vessel of Ruin',
+        description: RUIN_LINE('the Special Attack the hit strikes with', 'Vessel of Ruin'),
+        mechanic: { kind: 'ruin', stat: 'spa', scalar: ABILITY_TUNING.ruinStatScalar },
+    },
+    'Prism Armor': {
+        name: 'Prism Armor',
+        // The calc's own rule: ×0.75 on a hit its type chart makes super
+        // effective, which the PMD chart's swap keeps (pmd-damage.ts).
+        description: 'A hit the type chart makes super effective deals it three quarters of its damage. The regular attack has no type, so it never is. Mold Breaker turns it off, as it turns off every ability of the Pokémon it hits.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    'Shadow Shield': {
+        name: 'Shadow Shield',
+        // The calc's own rule, off the HP fraction the strike passes in.
+        description: 'While its HP is full, a hit on it deals half its damage. Mold Breaker turns it off, as it turns off every ability of the Pokémon it hits.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    Teravolt: {
+        name: 'Teravolt',
+        description: MOLD_BREAKER_LINE,
+        mechanic: { kind: 'moldBreaker' },
+    },
+    Turboblaze: {
+        name: 'Turboblaze',
+        description: MOLD_BREAKER_LINE,
+        mechanic: { kind: 'moldBreaker' },
+    },
     Stakeout: {
         name: 'Stakeout',
         description: `Its moves and regular attack deal ${factorText(ABILITY_TUNING.stakeoutScalar)} damage to a Pokémon in the turn it arrives where it stands: everyone on a floor in that floor's first turn, a Pokémon that turns up partway through a floor in its first turn there, and a Pokémon warped to a new spot in the turn it lands.`,
@@ -2581,6 +2745,34 @@ export function highestStatBoost(
                     : undefined;
             if (when === undefined) continue;
             return { ability, stat: highestStatOf(stats), scalar: mechanic.scalar, speedLevels: mechanic.speedLevels, when };
+        }
+    }
+    return undefined;
+}
+
+/**
+ * The kinds a body near a hit lends it (#6486, part 20): Dark Aura, Fairy
+ * Aura, Aura Break and the Ruin four, which act on every hit in reach of
+ * their holder (`abilityFieldAurasAround`, `PMDDamageContext.fieldAbilities`).
+ */
+export const FIELD_AURA_KINDS: ReadonlySet<PMDAbilityMechanic['kind']> = new Set(['typeAura', 'auraBreak', 'ruin']);
+
+/** Does `ability` give one of `kinds` (`getPMDAbilityMechanics`)? */
+export function abilityHasKind(ability: string, kinds: ReadonlySet<PMDAbilityMechanic['kind']>): boolean {
+    return getPMDAbilityMechanics(ability).some(mechanic => kinds.has(mechanic.kind));
+}
+
+/** The first mechanic of `kind` among `abilities`, with the ability that gives it, or undefined. */
+export function firstMechanicOf<K extends PMDAbilityMechanic['kind']>(
+    abilities: readonly string[],
+    kind: K,
+    accept: (mechanic: Extract<PMDAbilityMechanic, { kind: K }>, ability: string) => boolean = () => true,
+): { ability: string; mechanic: Extract<PMDAbilityMechanic, { kind: K }> } | undefined {
+    for (const ability of abilities) {
+        for (const mechanic of getPMDAbilityMechanics(ability)) {
+            if (mechanic.kind !== kind) continue;
+            const typed = mechanic as Extract<PMDAbilityMechanic, { kind: K }>;
+            if (accept(typed, ability)) return { ability, mechanic: typed };
         }
     }
     return undefined;

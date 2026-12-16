@@ -3631,6 +3631,38 @@ export const BALANCE = {
          * speed change in a dungeon is.
          */
         highestStatScalar: 1.3,
+        /*
+         * Damage auras (#6486, part 20). Battery, Power Spot and Friend
+         * Guard reach the holder's teammates within `teamAbilityRadius`
+         * tiles (`teammatesNear`), as the other team abilities do.
+         */
+        /** Battery: a nearby teammate's special moves, the main series' ×1.3. */
+        batterySpecialScalar: 1.3,
+        /** Power Spot: a nearby teammate's moves and regular attack, the main series' ×1.3. */
+        powerSpotScalar: 1.3,
+        /** Friend Guard: the damage a nearby teammate takes from a hit, the main series' ×0.75. */
+        friendGuardScalar: 0.75,
+        /**
+         * Dark Aura and Fairy Aura: a move of their type in reach of the
+         * holder, the main series' 5448/4096, to two places.
+         */
+        typeAuraScalar: 1.33,
+        /** Aura Break: what Dark Aura and Fairy Aura do instead with it in reach, the main series' ×0.75. */
+        auraBreakScalar: 0.75,
+        /**
+         * Beads, Sword, Tablets and Vessel of Ruin: the stat each lowers on
+         * every Pokémon in reach without that ability, the main series' ×0.75.
+         */
+        ruinStatScalar: 0.75,
+        /**
+         * The reach of Dark Aura, Fairy Aura, Aura Break and the four Ruin
+         * abilities (#6486, part 20): they act on every hit whose user or
+         * target stands within this many tiles of the holder, Chebyshev, the
+         * holder's own hits included. The main series' reach is the whole
+         * field, a wider thing than the ally the team abilities reach, so the
+         * reading is twice the team abilities' reach. Our pick.
+         */
+        fieldAuraRadius: 4,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

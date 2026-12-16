@@ -137,6 +137,18 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
     // its holders and Quark Drive's had nothing else that worked.
     for (const name of ['Protosynthesis', 'Quark Drive']) assert.equal(row(name).state, 'works', name);
     assert.ok(!row('Protosynthesis').reliant.some(body => body.name === 'Great Tusk'));
+    // And the damage auras (#6486, part 20): Charjabug and Stonjourner held
+    // Battery and Power Spot with nothing else that worked, and the auras,
+    // the Ruins, Prism Armor and Shadow Shield had only their damage half.
+    for (const name of [
+        'Battery', 'Power Spot', 'Friend Guard', 'Dark Aura', 'Fairy Aura', 'Aura Break',
+        'Beads of Ruin', 'Sword of Ruin', 'Tablets of Ruin', 'Vessel of Ruin', 'Teravolt', 'Turboblaze',
+    ]) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    for (const name of ['Prism Armor', 'Shadow Shield']) assert.equal(row(name).state, 'works-damage', name);
+    assert.ok(!row('Battery').reliant.some(body => body.name === 'Charjabug'));
+    assert.ok(!row('Power Spot').reliant.some(body => body.name === 'Stonjourner'));
     // Not built yet: Illusion, the most common ability left that does nothing.
     assert.equal(row('Illusion').state, 'inert');
 });

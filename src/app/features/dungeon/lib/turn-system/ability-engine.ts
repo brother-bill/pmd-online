@@ -3,7 +3,13 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
 import type { HitStat, MoveFlagImmunity, WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
-import { convertedMoveType, highestStatBoost, highestStatOf } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
+import {
+    FIELD_AURA_KINDS,
+    abilityHasKind,
+    convertedMoveType,
+    highestStatBoost,
+    highestStatOf,
+} from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { getPMDAbilityMechanics, moveIgnoresAbilities, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { PMD_NEUTRAL } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -751,9 +757,9 @@ export function abilityPairSpecialScalar(
  * `isEnemy` spells, so a spar's opposing mirror is nobody's teammate.
  *
  * The ONE helper for "teammates near the holder" (#6486): the team
- * abilities below read it, and so does anything later that reaches the
- * team around a holder (the damage auras: Friend Guard, Battery, Power
- * Spot). `bodies` is whoever stands on the floor, both sides, a party
+ * abilities below read it, and so do Battery, Power Spot and Friend Guard
+ * (`abilityTeamPowerAround`, `abilityTeamGuardsAround`, #6486 part 20), and
+ * anything later that reaches the team around a holder. `bodies` is whoever stands on the floor, both sides, a party
  * member's mirror included (`TurnEngineContext.getFloorBodies`); reading a
  * mirror's ability writes nothing to it.
  */
@@ -898,6 +904,75 @@ export function abilityTeamHost(
         if (host) return { holder, ability: host.name, fraction: host.mechanic.fraction };
     }
     return undefined;
+}
+
+/*
+ * Damage auras (#6486, part 20): Battery, Power Spot, Friend Guard, Dark
+ * Aura, Fairy Aura, Aura Break and the Ruin four. Each answers with ability
+ * NAMES, which the strike hands pmd-damage (`strikeDamageContext`), where
+ * the step reads their rows. None reads RNG.
+ */
+
+/** The names of `bodies`' working abilities that give one of `kinds`, each once, in body order. */
+function abilitiesWithKind(bodies: readonly DungeonEntity[], kinds: ReadonlySet<MechanicKind>): string[] {
+    const out: string[] = [];
+    for (const body of bodies) {
+        for (const name of activeAbilities(body)) {
+            if (!out.includes(name) && abilityHasKind(name, kinds)) out.push(name);
+        }
+    }
+    return out;
+}
+
+const TEAM_POWER: ReadonlySet<MechanicKind> = new Set(['teamPower']);
+const TEAM_GUARD: ReadonlySet<MechanicKind> = new Set(['teamDamageScalar']);
+
+/**
+ * Battery, Power Spot: the abilities of `attacker`'s teammates near it
+ * (`teammatesNear`) that power its hits. Never its own: the holder powers
+ * the team around it.
+ */
+export function abilityTeamPowerAround(attacker: DungeonEntity, bodies: readonly DungeonEntity[]): string[] {
+    return abilitiesWithKind(teammatesNear(attacker, bodies), TEAM_POWER);
+}
+
+/**
+ * Friend Guard: the abilities of `target`'s teammates near it that soften
+ * `attacker`'s hit. Never its own, and none against a Mold Breaker, which
+ * walks past a teammate's ability as it walks past the target's
+ * (`passesTeamVeils`).
+ */
+export function abilityTeamGuardsAround(
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+    bodies: readonly DungeonEntity[],
+): string[] {
+    if (passesTeamVeils(attacker, target)) return [];
+    return abilitiesWithKind(teammatesNear(target, bodies), TEAM_GUARD);
+}
+
+/**
+ * Dark Aura, Fairy Aura, Aura Break and the Ruin four (`FIELD_AURA_KINDS`):
+ * the abilities of every OTHER living body, either side, that stands within
+ * `BALANCE.abilities.fieldAuraRadius` tiles of `attacker` or `target`, so
+ * the hit is in its reach. The two sides' own are the strike's own
+ * abilities, read beside these. A decoy is no Pokémon to hold one.
+ */
+export function abilityFieldAurasAround(
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+    bodies: readonly DungeonEntity[],
+    radius: number = BALANCE.abilities.fieldAuraRadius,
+): string[] {
+    const near = bodies.filter(
+        body =>
+            body.id !== attacker.id &&
+            body.id !== target.id &&
+            !body.isDecoy &&
+            (body.stats?.hp ?? 0) > 0 &&
+            (chebyshev(body.position, attacker.position) <= radius || chebyshev(body.position, target.position) <= radius),
+    );
+    return abilitiesWithKind(near, FIELD_AURA_KINDS);
 }
 
 /*
