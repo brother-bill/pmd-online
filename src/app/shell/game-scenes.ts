@@ -45,8 +45,10 @@ export const GAME_SCENES: SceneSources = {
     [Scenes.Zone]: { load: () => import('../features/town/scenes/zone/zone.scene').then(m => m.ZoneScene) },
     [Scenes.Club]: { load: () => import('../features/rhythm/scenes/club.scene').then(m => m.ClubScene) },
     [Scenes.Restaurant]: { load: () => import('../features/restaurant/scenes/restaurant.scene').then(m => m.RestaurantScene) },
-    // The Lampkeepers' Guild's hall (R83), behind the Guild Grounds' tree-hut door.
+    // The Lampkeepers' Guild's hall (R83), down the guild's stairs in the square.
     [Scenes.GuildHall]: { load: () => import('../features/town/scenes/district/guild-hall.scene').then(m => m.GuildHallScene) },
+    // The Pelipper Post Office (doc 87 §2), behind the Guild Grounds' Pelipper door.
+    [Scenes.PostOffice]: { load: () => import('../features/town/scenes/district/post-office.scene').then(m => m.PostOfficeScene) },
     [Scenes.Colosseum]: { load: () => import('../features/colosseum/scenes/colosseum.scene').then(m => m.ColosseumScene) },
     [Scenes.MapPreview]: { load: () => import('../features/dev-tools/scenes/backdrop-preview.scene').then(m => m.BackdropPreviewScene) },
 

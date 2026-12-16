@@ -102,7 +102,7 @@ export function dungeonSellPrice(basePrice: number, dungeonLevel: number): numbe
  * have a stall of their own on the dungeons that sell them
  * (`evolution-stall.config.ts`), never a place on this one's shelf.
  */
-function shopCandidates(): { key: string; weight: number }[] {
+export function dungeonStallCandidates(): { key: string; weight: number }[] {
     return Object.entries(SHOP_PRICING)
         .filter(([key, pricing]) => {
             const item = ITEM_REGISTRY[key];
@@ -135,7 +135,7 @@ export function dungeonShopStock(floorSeed: number, dungeonLevel: number): Dunge
     const { min, max } = BALANCE.dungeonShopStockSize;
     const size = min + Math.floor(rng() * (max - min + 1));
 
-    const candidates = shopCandidates();
+    const candidates = dungeonStallCandidates();
     const picked = new Set<string>();
     const stock: DungeonShopEntry[] = [];
 

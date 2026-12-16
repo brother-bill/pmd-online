@@ -37,3 +37,17 @@ export function updateHubGhostAnimation(
     ghost.walking = moving;
     ghost.direction = direction;
 }
+
+/**
+ * A ghost coming back into the camera's view (`ghostInView`): its walk or
+ * idle in its current facing, played now. `updateHubGhostAnimation` only
+ * plays on a change, and while the ghost was out of view nothing was
+ * updated, so its body could still be on the frame it was hidden on.
+ */
+export function showHubGhostNow(ghost: HubGhostAnimation, moving: boolean, direction: Direction8): void {
+    ghost.flourishUntil = 0;
+    if (moving) ghost.driver.playWalk(direction);
+    else ghost.driver.setIdle(direction);
+    ghost.walking = moving;
+    ghost.direction = direction;
+}

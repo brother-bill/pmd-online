@@ -13,6 +13,19 @@ can import app source directly. The `package.json` scripts already pass both.
 [`tsconfig.json`](tsconfig.json) is the project `pnpm run typecheck` checks
 this folder with.
 
+## Asking the CDN whether a file is there
+
+A script that HEADs (or GETs) the asset tree to decide whether a file
+exists goes through [`assets/cdn-retry.ts`](assets/cdn-retry.ts), never a
+retry loop of its own. A 429 from the CDN's per-IP rate limit is not an
+answer: the client waits out `Retry-After` (10 s at least, 60 s at most)
+and every request through the same client waits with it. A 404 counts only
+when it repeats, and a file that never got an answer comes back
+`rate-limited` or `no-answer`, which the script reports as "not checked",
+never as missing. `sync-sprite-coverage.ts`, `validate-boot-assets.ts`,
+`validate-dungeon-registry.ts`, `audit-item-assets.ts` and
+`audit-asset-refs.ts` use it.
+
 ## Pointing scripts at a local asset folder
 
 Every script that reads the asset tree (sprites, manifests, atlases,
@@ -158,6 +171,7 @@ to act on.
 |---|---|---|
 | [`audit-item-assets.ts`](audit-item-assets.ts) | `audit:items` (also in `validate:content`) | Every item, dish, badge and object texture the registries name, HEAD-checked on the CDN |
 | [`sync-sprite-coverage.ts`](sync-sprite-coverage.ts) `--dry-run` | `audit:sprites` | Dex numbers with no sprite manifest on the CDN; writes nothing (without the flag it is `sync:sprite-coverage`, above) |
+| [`scan-sprite-variants.ts`](scan-sprite-variants.ts) | — (`node --experimental-strip-types scripts/scan-sprite-variants.ts`, `--tracker <file>`, `--json`) | Every SpriteCollab form at the CDN's tracker commit, its art and CDN sheet, the @pkmn forme it is and whether a player can get it; shares the forme matching with `generate-portrait-forms.ts` through [`lib/spritecollab-tracker.ts`](lib/spritecollab-tracker.ts). Report: [`docs/variant-scan-2026-12.md`](../docs/variant-scan-2026-12.md) |
 | [`audit-sleep-animations.ts`](audit-sleep-animations.ts) | `audit:sleep-anims` | Species with no sleep pose, and what they show instead |
 | [`audit-cosmetic-placement.ts`](audit-cosmetic-placement.ts) | `audit:cosmetics` | How far a hat, glasses and a neck piece land from the crown, the eyes and the neck on every body, facing and frame, ranked, with counts by cause and before/after contact sheets; `--eyewear` boxes each lens against its eye; `--write` regenerates `cosmetic-fit.generated.ts` |
 | [`audit-map-collision.ts`](audit-map-collision.ts) | `audit:map-collision` | Solid areas on the outdoor maps that the painting does not draw |
@@ -216,7 +230,8 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`capture-menu-chrome.cjs`](capture-menu-chrome.cjs) | The main menu and the dungeon's Tab menu pages (Actions, Moves, Items, Party) at 2560x1440 and a 390x844 touch phone, with each page's title / label left edges and row heights logged |
 | [`capture-lake-scenery.cjs`](capture-lake-scenery.cjs) | Whiscash Pond's lake at Low and High once its scenery models are in, with the slots and files that stood |
 | [`capture-portrait-town.cjs`](capture-portrait-town.cjs) | The square at 390×844 and 844×390 with touch, a 390×844 window without, and 1920×1080, the chat resting and composing, with the canvas and chat field measured (`records/review/portrait-town/README.md`) |
-| [`capture-guild-entrance-2d.cjs`](capture-guild-entrance-2d.cjs) | Doc 87 §3.5: each 2D entrance concept that [`guild-entrance/draw_entrance.py`](guild-entrance/draw_entrance.py) drew, loaded into the game as a v5 export and captured at day and night, and the 5327 fallback with the entrance's prompt |
+| [`capture-egg-art.cjs`](capture-egg-art.cjs) | Doc 91 §4, §9 (EG-8): the Egg's art, drawn by [`egg-art/draw-eggs.mjs`](egg-art/draw-eggs.mjs) and staged under `docs/art/eggs/cdn/`, served in place of the CDN's: the Eggs tab, the bag tab's Egg tile and the hatch dialog at each frame of the strip; `--cdn` shows the fallbacks instead |
+| [`capture-guild-entrance-2d.cjs`](capture-guild-entrance-2d.cjs) | Doc 87 §3.5: each entrance concept that [`guild-entrance/tile_concepts.py`](guild-entrance/tile_concepts.py) built from real tiles (and audits), loaded into the game as a v5 export and captured at the square's own camera, day and night, the player at the stairs, with 2x crops and the shipped square at the same spot; and the 5327 fallback with the entrance's prompt |
 | [`capture-guild-entrance.cjs`](capture-guild-entrance.cjs) | Doc 87 §3.5.8, the first round: the hole by Ampharos on both squares at day and night, and the three 3D blockouts ([`guild-entrance/entrance-blockouts.mjs`](guild-entrance/entrance-blockouts.mjs)) as 3D views and composited onto the square and the hall |
 | [`capture-town-lighting.cjs`](capture-town-lighting.cjs) | The square and the Guild Grounds at pinned hours |
 | [`capture-trade-post.cjs`](capture-trade-post.cjs) | Every Trade Post counter and the confirmations the redesign audit cites, at 2560×1440 and a 390×844 phone, signed in by stub; `--prefix before` / `--prefix after` (`records/review/trade-post-redesign/README.md`) |

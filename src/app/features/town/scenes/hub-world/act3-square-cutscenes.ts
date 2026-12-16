@@ -429,8 +429,6 @@ export const ACT3_SQUARE_LINES = {
         go: [partner('story.act3.climb.go.1', 'Determined')],
         // R74: like the chase, the climb waits on the gate's Story tab.
         later: [partner('story.act3.climb.later.1', 'Sad'), partner('story.act3.climb.later.2')],
-        /** A party in the square: the climb is solo, as Act 2's chase was. */
-        company: [partner('story.act3.climb.company.1')],
     },
     // A3-4a
     nib: {
@@ -1225,10 +1223,10 @@ export async function playStash(ctx: Act2SquareContext, opts: { rascalReport: 'r
 /**
  * The climb offer: go up to Chime tonight, or later (asked again on the next
  * square entry). The Partner asks it beside the walker (`playSquareReask`),
- * and the way out is the north road. In a party the climb is solo, so the
- * Partner says that instead and nothing is asked.
+ * and the way out is the north road. In a party it is asked the same way; a
+ * "go" starts the climb for the whole party (doc 68 §3.8).
  */
-export async function playChimeClimbOffer(ctx: Act2SquareContext, opts: { company?: boolean } = {}): Promise<ChimeClimbAnswer> {
+export async function playChimeClimbOffer(ctx: Act2SquareContext): Promise<ChimeClimbAnswer> {
     const say = linesFor(ctx);
     const { script } = ctx;
     const L = ACT3_SQUARE_LINES.climb;
@@ -1241,10 +1239,9 @@ export async function playChimeClimbOffer(ctx: Act2SquareContext, opts: { compan
     };
     return playSquareReask(ctx, {
         ask,
-        lines: { go: say(L.go), later: say(L.later), company: say(L.company) },
+        lines: { go: say(L.go), later: say(L.later) },
         // Up the north road; straight up from the walker on a map without one.
         leaveToward: ctx.roadAt?.('north') ?? { x: ctx.playerSprite.x, y: ctx.playerSprite.y - 200 },
-        company: opts.company ?? false,
     });
 }
 

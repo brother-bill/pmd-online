@@ -9,6 +9,8 @@ import { squareV5Layout } from './square-layout';
 import { v4TiledMap } from './square-v4-layout';
 import { parseSquareV5Contract } from './square-v5-contract';
 import { oldWellFootprint, OLD_WELL_POINT } from './square-old-well';
+import { SQUARE_V5_GUILD_STAIRS } from './square-guild-stairs';
+import { Scenes } from '../../../../shared/enums/scenes';
 
 /**
  * Square v5 is every player's square (owner 2026-10-23), so its stations get
@@ -147,12 +149,23 @@ describe('square v5 (the live contract) walks', () => {
         }
     });
 
-    it("where the stall stood is open ground with no walk-up: no empty stall, no dead prompt", () => {
+    it("where the stall stood is open ground with no dead prompt: the guild's stairs now (doc 87 §3.5.1)", () => {
         const { x, y, approach } = LIVE.stations.wareshop;
         expect(REACH.standable({ x, y })).toBe(true);
         expect(REACH.standable(approach)).toBe(true);
-        expect(REACH.promptAt({ x, y }, ALL_STATIONS)).toBeNull();
-        expect(REACH.promptAt(approach, ALL_STATIONS)).toBeNull();
+        // The stairwell went onto that grass; no empty stall answers there.
+        expect(REACH.promptAt({ x, y }, ALL_STATIONS)).toBe('stairs');
+        expect(REACH.promptAt(approach, ALL_STATIONS)).toBe('stairs');
+    });
+
+    it("stands the guild's stairs at their stair head, 64px or more from the desk, and lands coming up them there (doc 87 §3.2)", () => {
+        const stairs = LAYOUT.stations.find(station => station.key === 'stairs')!;
+        expect(stairs).toMatchObject(SQUARE_V5_GUILD_STAIRS);
+        const desk = LAYOUT.stations.find(station => station.key === 'guild')!;
+        expect(Math.hypot(stairs.x - desk.x, stairs.y - desk.y)).toBeGreaterThanOrEqual(64);
+        expect(REACH.standable(stairs)).toBe(true);
+        expect(LAYOUT.descriptor.spawnFallbacks?.[Scenes.GuildHall]).toEqual(SQUARE_V5_GUILD_STAIRS);
+        expect(LAYOUT.descriptor.spawnFacings?.[Scenes.GuildHall]).toBe('down');
     });
 });
 

@@ -64,6 +64,7 @@ import {
     getPMDSpriteInfo,
     getPMDSpecies,
     iqGainFor,
+    speciesIqGain,
     clampIq,
     rollGender,
     speciesGenders,
@@ -71,7 +72,7 @@ import {
     addMoveRankPoints,
     moveRankPointsOf,
 } from '../../../shared/lib/pokemon-data';
-import { getItemDef } from '../../../shared/config/item-registry';
+import { getItemDef, isEggItem } from '../../../shared/config/item-registry';
 import { rowsFit } from '../../../shared/lib/items/item-stacking';
 import {
     balanceStorage,
@@ -91,6 +92,7 @@ import { rankForRp, tiersCrossed } from '../../../shared/lib/rank/rank-engine';
 import { RANK_TIERS, type RankTier } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/crafting-records';
+import { eggRecordOf, withEggPlace } from '../../../shared/lib/records/egg-records';
 import { mergePlaytime, playtimeRecordOf, samePlaytime, type PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import {
     applyCampLedger,
@@ -1924,6 +1926,8 @@ export class SaveService {
         const roster = await this.getRoster();
         const member = roster.find(r => r.id === memberId);
         if (!member) return 0;
+        // A Gummi only: the Gravelyrock's IQ comes with a dungeon's belly.
+        if (getItemDef(itemId)?.effect.kind !== 'iq-gain') return 0;
         const gain = this.gummiGainFor(member, itemId);
         if (gain <= 0) return 0;
         if (!(await this.removeFromBag(itemId, 1))) return 0;
@@ -1966,6 +1970,11 @@ export class SaveService {
     /** Type-derived (or flat) IQ a Gummi grants this member; 0 if invalid. */
     gummiGainFor(member: PmdRosterEntry, itemId: string): number {
         const def = getItemDef(itemId);
+        // The Gravelyrock (a lookalike, doc 06 §3.12): IQ for its species
+        // alone, eaten in a dungeon. Town has no use for it (`townUseKind`).
+        if (def?.effect.kind === 'lookalike' && def.effect.variant === 'species-iq') {
+            return speciesIqGain(def.effect, member.species);
+        }
         if (def?.effect.kind !== 'iq-gain') return 0;
         const species = getPMDSpecies(member.species);
         if (def.effect.flat === undefined && !species) return 0;
@@ -2340,7 +2349,11 @@ export class SaveService {
     async getStorage(): Promise<{ itemId: string; qty: number; lockedQty: number; collapseReceipts?: Record<string, boolean> }[]> {
         const collections = await this.db.collections();
         const docs = await collections.pmdStorage.find().exec();
-        return docs.filter(d => d.qty > 0 || (d.lockedQty ?? 0) > 0).map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
+        // An `egg` row is never a storage row (doc 91 §3.4): the Egg waits in
+        // the Eggs tab, which is its record, and every door here sends it
+        // there (`keepEggInStorage`). A row a door missed is listed nowhere
+        // and counts against no limit.
+        return docs.filter(d => (d.qty > 0 || (d.lockedQty ?? 0) > 0) && !isEggItem(d.itemId)).map(d => ({ itemId: d.itemId, qty: d.qty, lockedQty: d.lockedQty ?? 0,
             ...(d.collapseReceipts ? { collapseReceipts: d.collapseReceipts } : {}) }));
     }
 
@@ -2462,6 +2475,9 @@ export class SaveService {
     }
 
     private async depositToStorageOwned(itemId: string, qty: number): Promise<boolean> {
+        // The Egg leaves the bag for the Eggs tab, never for the item list
+        // (doc 91 §3.4): `EggService.leaveHere` moves it, in its own order.
+        if (isEggItem(itemId)) return false;
         if (qty > (await this.storageRoom(itemId))) return false;
         if (!(await this.removeFromBagOwned(itemId, qty, {}))) return false;
         await this.creditStorage(itemId, qty);
@@ -2495,7 +2511,9 @@ export class SaveService {
             this.getStorage(),
             this.getStorageCaps(),
         ]);
-        const rows = pools ? bag.filter(row => pools.includes(storagePoolFor(row.itemId))) : bag;
+        // The Egg stays in the bag: it has its own tab and its own move (doc 91 §3.4).
+        const loose = bag.filter(row => !isEggItem(row.itemId));
+        const rows = pools ? loose.filter(row => pools.includes(storagePoolFor(row.itemId))) : loose;
         const plan = planPoolDeposit(rows, storage, caps);
         const moves: PoolDepositPlan['moves'] = [];
         const leftover = { ...plan.leftover };
@@ -2528,6 +2546,10 @@ export class SaveService {
 
     private async bankToStorageOwned(itemId: string, qty: number): Promise<void> {
         if (qty <= 0) return;
+        if (isEggItem(itemId)) {
+            await this.keepEggInStorage();
+            return;
+        }
         const fits = Math.max(0, Math.min(qty, await this.storageRoom(itemId)));
         await this.creditStorage(itemId, fits, qty - fits);
     }
@@ -2810,6 +2832,26 @@ export class SaveService {
     }
 
     /**
+     * An Egg a run's bag brings home with no room for it in the bag goes to
+     * Kangaskhan's Eggs tab (doc 91 §3.4), never into storage's item list:
+     * its waiting record's place becomes `storage`, and no storage row is
+     * written. The item is in the caller's hand (a run's bag coming home),
+     * so the record is read as carried; read without it, an Egg kept in the
+     * bag would read as lost and this write would drop it. Nothing changes
+     * when no Egg is waiting (an `egg` item with no record is nothing).
+     *
+     * The town-records lock, not the save mutation's, so it nests inside a
+     * storage or return mutation without queueing behind itself.
+     */
+    private async keepEggInStorage(): Promise<void> {
+        await this.mutateTownRecords(current => {
+            const record = eggRecordOf(current.eggs, true);
+            const next = withEggPlace(record, 'storage');
+            return { patch: next === record ? {} : { eggs: next }, result: undefined };
+        });
+    }
+
+    /**
      * Deliver a granted item straight into storage, UNDER its own limit —
      * false (and no write) when it would not fit, which is the signal
      * ItemGrantService turns into the make-room step.
@@ -2827,6 +2869,10 @@ export class SaveService {
 
     private async storeGrantedOwned(itemId: string, qty: number): Promise<boolean> {
         if (qty <= 0) return true;
+        if (isEggItem(itemId)) {
+            await this.keepEggInStorage();
+            return true;
+        }
         if (qty > (await this.storageRoom(itemId))) return false;
         await this.creditStorage(itemId, qty);
         return true;
@@ -2941,6 +2987,12 @@ export class SaveService {
                 if (rowsFit(bag, entry.itemId, entry.qty, cap)) {
                     if (!(await this.creditOwnedReturnItem('bag', entry.itemId, entry.qty, 0, owned))) break;
                     split.toBag.push(entry);
+                    continue;
+                }
+                if (isEggItem(entry.itemId)) {
+                    await this.keepEggInStorage();
+                    if (!owned()) break;
+                    split.toStorage.push(entry);
                     continue;
                 }
                 const room = await this.storageRoom(entry.itemId);

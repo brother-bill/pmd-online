@@ -135,19 +135,25 @@ export const GUILD_HALL_DESCRIPTOR: DistrictDescriptor = {
     placeKey: GUILD_HALL_PLACE_KEY,
     stationsOnMap: true,
     // The `spawn` point: on the cobbles at the front of the hall, a step
-    // above the way out, looking in at the room.
+    // above the way out, looking in at the room. It is the foot of the
+    // stairs up to the square (doc 87 §3.2, Behavior (decided): the spawn
+    // stays, and the front of the room is where the stairs come down), so
+    // coming down them from the square lands here. (The Guild Grounds' door
+    // led here too until G-5 made it the post office's, doc 87 §2.)
     spawnDefault: { x: 352, y: 300 },
-    spawns: { [Scenes.DistrictNorth]: 'spawn' },
-    spawnFacings: { [Scenes.DistrictNorth]: 'up' },
+    spawns: { [Scenes.HubWorld]: 'spawn' },
+    spawnFacings: { [Scenes.HubWorld]: 'up' },
     exits: {
         /**
-         * Back out to the Guild Grounds, walking down off the front of the
-         * hall (the map's `grounds` rect, across the foot of the cobbles).
-         * The Grounds put the player outside the tree-hut door
-         * (`NORTH_DESCRIPTOR.spawns[GuildHall]`).
+         * Up the stairs to the square, walking down off the front of the
+         * hall (the map's `grounds` rect, across the foot of the cobbles,
+         * its name kept from when this way out led to the Guild Grounds).
+         * Doc 87 §3.2: the hall's way out goes up the stairs whichever way
+         * the player came in, and the square stands them at the stairs'
+         * top (`HUB_DESCRIPTOR.spawns[GuildHall]`, each square's own point).
          */
         grounds: {
-            to: Scenes.DistrictNorth,
+            to: Scenes.HubWorld,
             spawnOnArrival: Scenes.GuildHall,
             intent: 'down',
             rect: { x: 320, y: 320, w: 64, h: 16 },

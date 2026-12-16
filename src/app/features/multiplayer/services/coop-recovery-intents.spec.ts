@@ -205,6 +205,36 @@ describe('co-op recovery: decoys, revive verdicts and held actions', () => {
         });
     });
 
+    describe('an owed item a snapshot retired reached the host (doc 39 §3.1 step 11)', () => {
+        const snapshot = (through: number): FloorSimState => ({
+            ...shared(),
+            intentSeen: { ...(shared().intentSeen ?? {}), [SELF]: through },
+        });
+
+        it('a snapshot that covers an owed drop and a hit report leaves nothing owed', () => {
+            followFloor();
+            sync.reportItemDropped({ x: 5, y: 6 }, 'apple_red', 1, undefined, true);
+            sync.reportItemHitPeer(PEER, 'oran_berry', true);
+
+            session.onSnapshot!(snapshot(2), HOST);
+            vi.advanceTimersByTime(0);
+
+            expect(sync.outboxPending()).toBe(false);
+            expect(sync.takeUnsentItems()).toEqual([]);
+        });
+
+        it('a snapshot that has seen only the first leaves the second owed', () => {
+            followFloor();
+            sync.reportItemDropped({ x: 5, y: 6 }, 'apple_red', 1, undefined, true);
+            sync.reportItemHitPeer(PEER, 'oran_berry', true);
+
+            session.onSnapshot!(snapshot(1), HOST);
+            vi.advanceTimersByTime(0);
+
+            expect(sync.takeUnsentItems()).toEqual([{ itemKey: 'oran_berry', count: 1 }]);
+        });
+    });
+
     describe('dropsActions: the windows input is refused in', () => {
         it('is false off a floor and on a floor in step', () => {
             expect(sync.dropsActions()).toBe(false);

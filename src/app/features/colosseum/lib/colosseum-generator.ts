@@ -13,9 +13,8 @@ import {
 } from '../config/colosseum.config';
 import { mixSeed } from '../../../shared/lib/util/rng';
 import { EnemyAI } from '../../dungeon/lib/turn-system/enemy-ai';
-import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
-import { filterImplementedMoves } from '../../dungeon/lib/turn-system/move-support';
-import { getPMDMove, pmdDefaultMoveset, pmdGenerations } from '../../../shared/lib/pokemon-data';
+import { isMoveImplemented } from '../../dungeon/lib/turn-system/move-support';
+import { defaultMovesetFrom, getPMDMove, levelUpLearnset, pmdGenerations } from '../../../shared/lib/pokemon-data';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { copiesCap } from './colosseum-army';
 import { estimateOdds, favouriteShare, type ColosseumOdds } from './colosseum-odds';
@@ -243,16 +242,22 @@ const movePoolCache = new Map<string, Promise<string[] | null>>();
 
 /**
  * Every move a species at `level` might fight with in the pit, most recently
- * learned last: the EoS level-up list (the last eight it learned), less what
- * the pit's AI never picks. Null when none of it does damage (§2.3).
+ * learned last: the last eight implemented moves of its modern level-up list
+ * (`levelUpLearnset`, the newest generation that teaches it anything by
+ * level; #6785), less what the pit's AI never picks. A species whose list
+ * teaches nothing by `level` has no pool. Null when none of it does damage
+ * (§2.3).
  */
 export function fighterMovePool(species: string, level: number): Promise<string[] | null> {
     const key = `${species}@${level}`;
     let hit = movePoolCache.get(key);
     if (!hit) {
-        const eos = pmdDefaultMoveset(species, level, 8);
-        const source = eos ? Promise.resolve(filterImplementedMoves(eos)) : getDefaultMoveset(species, level);
-        hit = source.then(moves => {
+        hit = levelUpLearnset(species).then(list => {
+            const moves = defaultMovesetFrom(
+                list.filter(([, move]) => isMoveImplemented(move)),
+                level,
+                8,
+            );
             const usable = moves.filter(pitMoveUsable);
             return usable.some(damaging) ? usable : null;
         });

@@ -65,7 +65,7 @@ import type { BoundGuardianVoice, GuardianTemplateSlot, GuardianVoice } from '..
 import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
 import { ACT1_DESK_LEADS, ACT1_LEADS, ACT1_TINY_WOODS_LEAD } from '../../../story/config/act1-leads.config';
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
-import { STORY_QUESTS } from '../../../story/config/story-quests';
+import { RETURN_TO_SENDER_QUEST_IDS, STORY_QUESTS } from '../../../story/config/story-quests';
 import { STORY_GUESTS } from '../../../dungeon/scenes/story-guests';
 import { CHIME_NAME, CHIMECHO, JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene';
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../scenes/hub-world/act2-square-cutscenes';
@@ -79,6 +79,7 @@ import {
     groundsStopLine,
     type GroundsTourPlace,
 } from '../../scenes/district/guild-tour-cutscene';
+import { GUILD_STAIRS_LIT_LINE } from '../../scenes/hub-world/team-alakazam-cutscene';
 import type { SceneCastMember, SceneLine } from '../../../story/scenes/story-staging';
 import type { StoryMapCue, StoryMapPlace, StoryMapView } from '../story-map/story-map';
 import { STORY_MAP_STEPS } from '../story-map/story-map-views';
@@ -113,6 +114,8 @@ import {
     CHIME_SKY_TOWER_GUEST,
     isStoryGuestLine,
     JIRACHI_GUEST,
+    TYRANITAR_CHASM_GUEST,
+    TYRANITAR_ROCK_PATH_GUEST,
     type StoryGuestBeat,
     type StoryGuestDef,
 } from '../../../dungeon/scenes/story-guests';
@@ -164,6 +167,7 @@ import {
 import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../scenes/hub-world/act3-north-cutscenes';
 import { ACT4_RETURN_VOICE_CAST, ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE, ACT4_SQUARE_VOICES, RETURN_CROSSING_CHOICE } from '../../scenes/hub-world/act4-square-cutscenes';
 import { ACT4_FESTIVAL_LINES, ACT4_FESTIVAL_SPEAKERS } from '../../scenes/district/act4-festival-cutscene';
+import { CHALK_STAR_LINES } from '../../scenes/hub-world/square-chalk-star';
 import {
     CALYREX_FIRST,
     CALYREX_REVISIT,
@@ -363,6 +367,7 @@ const SQUARE_TOUR_STOP_NAMES: Readonly<Record<string, string>> = {
     bank: "Persian's bank",
     board: 'job board',
     gate: 'dungeon gate',
+    stairs: "guild's stairs east of Ampharos's shop",
 };
 
 /** The Guild Grounds' tour stops, as the Script tab names them. */
@@ -989,7 +994,7 @@ const ACT1_OPENING: ScriptSection = {
         {
             id: 'team-alakazam',
             title: 'Team Alakazam passes through',
-            where: 'The square, the first entry after Tiny Woods falls. The clerk is whichever of Chansey, Kangaskhan or Persian is standing there; the scene ends on the guild desk, the way from the player in words (team-alakazam-cutscene.ts).',
+            where: "The square, the first entry after Tiny Woods falls. The clerk is whichever of Chansey, Kangaskhan or Persian is standing there; the scene ends on the guild desk and the stairs beside it, whose lamps come on (team-alakazam-cutscene.ts, doc 87 §3.3).",
             beatId: 'act1.alakazam-sighting',
             entries: [
                 stage('A flash at the dungeon gate: three famous Pokémon. The townsfolk notice first.'),
@@ -1012,12 +1017,14 @@ const ACT1_OPENING: ScriptSection = {
                 partner('story.act1.alakazam.after.1'),
                 stage("The camera goes to Ampharos at the guild desk, his house in the square's south-east corner; a \"!\" over him."),
                 { ...partner('story.act1.alakazam.after.2'), params: { way: 'southeast' } },
+                stage("The camera holds on the desk and the dark stairwell east of Ampharos's shop together. The two lamps over its opening come on; a \"!\" over the stairs."),
+                partner(GUILD_STAIRS_LIT_LINE),
             ],
         },
         {
             id: 'guild-induction',
             title: "The Lampkeepers' Guild induction",
-            where: "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts).",
+            where: "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then down the guild's stairs beside his shop into the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts, doc 87 §4).",
             beatId: 'act1.guild-induction',
             entries: [
                 stage('At his desk in the square, the Partner tells Ampharos about Team Alakazam first.'),
@@ -1044,14 +1051,21 @@ const ACT1_OPENING: ScriptSection = {
                                 [as('Ampharos')(groundsStopLine(stop.place, false))],
                             ),
                         ]),
-                        stage('The camera goes to the tree-hut door.'),
+                        stage('The camera goes to the road back down to the square.'),
                         as('Ampharos')('story.act1.guild.tour.grounds.hall'),
                         partner('story.act1.guild.tour.grounds.partner'),
+                        stage("The Grounds fade; the square comes up at the north road's landing, and the camera pans down to the guild's stairs."),
+                        as('Ampharos')('story.act1.guild.tour.stairs.1'),
+                        partner('story.act1.guild.tour.stairs.partner'),
                         as('Ampharos')('story.act1.guild.tour.inside'),
                     ],
-                    skip: [as('Ampharos')('story.act1.guild.tour.skip.1'), as('Ampharos')('story.act1.guild.tour.inside')],
+                    skip: [
+                        stage("The camera goes to the guild's stairs beside the desk."),
+                        as('Ampharos')('story.act1.guild.tour.skip.1'),
+                        as('Ampharos')('story.act1.guild.tour.inside'),
+                    ],
                 }, 'Ampharos'),
-                stage('The guild hall. Sentret, the hero and the Partner on the floor; Ampharos is not at the ladder yet.'),
+                stage('Down the stairs: the guild hall, arrived in at their foot. Sentret, the hero and the Partner on the floor; Ampharos is not at the ladder yet.'),
                 as('Sentret')('story.act1.guild.forms.1'),
                 as('Sentret')('story.act1.guild.forms.2'),
                 partner('story.act1.guild.forms.3'),
@@ -1159,8 +1173,8 @@ const SQUARE: ScriptSection = {
         },
         {
             id: 'square-post',
-            title: "Pelipper's post station",
-            where: 'The Landing (south road), at the Trade Post counter, the first visit (post-intro-cutscene.ts).',
+            title: 'The Pelipper Post Office',
+            where: "The Pelipper Post Office (the Guild Grounds' Pelipper door), at either window of the counter, the first time the Post is open (post-intro-cutscene.ts).",
             beatId: 'square.post-intro',
             entries: [
                 narrator('story.square.post.intro.1'),
@@ -1168,7 +1182,23 @@ const SQUARE: ScriptSection = {
                 as('Pelipper')('story.square.post.intro.3'),
                 as('Pelipper')('story.square.post.intro.4'),
                 as('Pelipper')('story.square.post.intro.5'),
-                when('every visit after the first', [as('Pelipper')('story.square.post.return.1')]),
+                as('Pelipper')('story.square.post.intro.sorter'),
+                when('a later walk-up to the postmaster, one turn each time', [
+                    as('Pelipper')('story.square.post.return.1'),
+                    as('Pelipper')('story.district.postOffice.postmaster.greeting.1'),
+                    as('Pelipper')('story.district.postOffice.postmaster.greeting.2'),
+                    as('Pelipper')('story.district.postOffice.sorter.reply.2'),
+                    as('Pelipper')('story.district.postOffice.postmaster.greeting.3'),
+                    as('Pelipper')('story.district.postOffice.sorter.reply.3'),
+                ]),
+                when('a later walk-up to the sorter, one turn each time', [
+                    as('Pelipper')('story.district.postOffice.sorter.greeting.1'),
+                    as('Pelipper')('story.district.postOffice.sorter.greeting.2'),
+                    as('Pelipper')('story.district.postOffice.sorter.greeting.3'),
+                    as('Pelipper')('story.district.postOffice.postmaster.reply.3'),
+                    as('Pelipper')('story.district.postOffice.sorter.greeting.4'),
+                ]),
+                when('while the Post is not open yet, either bird', [as('Pelipper')('story.square.post.closed')]),
             ],
         },
     ],
@@ -1865,20 +1895,14 @@ const ACT2: ScriptSection = {
             beatId: 'act2.rascal-chase',
             entries: [
                 stage('The Partner steps up beside the hero, and the two turn to each other.'),
-                when(
-                    'in a party',
-                    [...table(L_OFFER.company, ACT2_SQUARE_CAST), stage('Nothing is asked: the chase is for two.')],
-                    [
-                        choice(RASCAL_CHASE_CHOICE.id, RASCAL_CHASE_CHOICE.offerPrompt, {
-                            go: [
-                                stage('Both turn to the gate. The Partner takes a step toward it: "!".'),
-                                ...table(L_OFFER.go, ACT2_SQUARE_CAST),
-                                stage('Into the back lanes (the story run).'),
-                            ],
-                            later: [stage('The Partner: "…".'), ...table(L_OFFER.later, ACT2_SQUARE_CAST)],
-                        }, 'partner'),
+                choice(RASCAL_CHASE_CHOICE.id, RASCAL_CHASE_CHOICE.offerPrompt, {
+                    go: [
+                        stage('Both turn to the gate. The Partner takes a step toward it: "!".'),
+                        ...table(L_OFFER.go, ACT2_SQUARE_CAST),
+                        stage('Into the back lanes (the story run; in a party, the whole party).'),
                     ],
-                ),
+                    later: [stage('The Partner: "…".'), ...table(L_OFFER.later, ACT2_SQUARE_CAST)],
+                }, 'partner'),
                 stage('The Partner goes.'),
             ],
         },
@@ -2110,7 +2134,7 @@ const ACT2: ScriptSection = {
         {
             id: 'act2-epilogue-kecleon-dinner',
             title: "Epilogue: the Kecleon brothers' dinner",
-            where: 'The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Only for a save that has opened the trade post (square.post-intro, standing in for the Kecleon board quest), and never once A3-0a has played.',
+            where: 'The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Only for a save whose team carried both messages, the Kecleon board quest (kecleon-messages: claiming the second leg records quest.kecleon-messages), and never once A3-0a has played.',
             beatId: KECLEON_DINNER_BEAT,
             entries: [
                 stage("Dusk. The camera on the green Kecleon's counter; one table in front of the brothers' stall."),
@@ -2157,6 +2181,23 @@ const t3 = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT3_SQUA
 const N = ACT3_NORTH_LINES;
 const n3 = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT3_NORTH_CAST);
 
+/**
+ * A3-4b as it is played: each return job's intro when it is taken (Nib's
+ * label) and its outro in the reward scene when it is claimed (#6490).
+ */
+function returnToSenderEntries(): ScriptEntry[] {
+    return RETURN_TO_SENDER_QUEST_IDS.flatMap(id => {
+        const quest = STORY_QUESTS.find(q => q.id === id);
+        if (!quest) return [];
+        return [
+            stage(`Taken at the board: ${id}, ${quest.mission.client} on ${quest.mission.dungeonId} floor ${quest.mission.targetFloor}; the keepsake goes in the bag.`),
+            ...quest.intro.map(narrator),
+            stage('Claimed at the board: the reward scene.'),
+            ...quest.outro.map(narrator),
+        ];
+    });
+}
+
 /** The refusal, as the reader shows it: the well's option is labelled by `well-reply`. */
 const REFUSAL_SCRIPT: ScriptChoice = {
     choiceId: REFUSAL_CHOICE.id,
@@ -2189,7 +2230,7 @@ const ACT3: ScriptSection = {
                 ...t3(A3.skips.side),
                 stage('Another shake, and a flicker: each brother is back behind his own counter.'),
                 ...t3(A3.skips.back),
-                when('after the Kecleon dinner (A2-5e; stands in for kecleon-messages)', t3(A3.skips.dinner), t3(A3.skips.alone)),
+                when('after the Kecleon dinner (A2-5e, played once kecleon-messages was carried both ways)', t3(A3.skips.dinner), t3(A3.skips.alone)),
                 ...t3(A3.skips.persian),
             ],
         },
@@ -2346,24 +2387,18 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-chime-climb',
             title: 'Up to the waystation',
-            where: 'The square, beside the walker, every entry after the stash until the climb (the way into A3-3d; playChimeClimbOffer, act3-square-cutscenes.ts). A party is told the climb is for two.',
+            where: 'The square, beside the walker, every entry after the stash until the climb (the way into A3-3d; playChimeClimbOffer, act3-square-cutscenes.ts).',
             beatId: 'act3.chime',
             entries: [
                 stage('The Partner steps up beside the hero, and the two turn to each other.'),
-                when(
-                    'in a party',
-                    [...t3(A3.climb.company), stage('Nothing is asked: the climb is for two.')],
-                    [
-                        choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, {
-                            go: [
-                                stage('Both turn to the north road. The Partner takes a step toward it: "!".'),
-                                ...t3(A3.climb.go),
-                                stage('Into the Skyreach story run.'),
-                            ],
-                            later: [stage('The Partner: "…".'), ...t3(A3.climb.later)],
-                        }, 'partner'),
+                choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, {
+                    go: [
+                        stage('Both turn to the north road. The Partner takes a step toward it: "!".'),
+                        ...t3(A3.climb.go),
+                        stage('Into the Skyreach story run (in a party, the whole party).'),
                     ],
-                ),
+                    later: [stage('The Partner: "…".'), ...t3(A3.climb.later)],
+                }, 'partner'),
                 stage('The Partner goes.'),
             ],
         },
@@ -2409,9 +2444,9 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-return-to-sender',
             title: 'Return to sender',
-            where: 'The square, the entry after A3-4a, a montage over the pond in the morning (A3-4b, trimmable). The return jobs are not board missions yet.',
+            where: "The square's board from A3-4a (A3-4b, trimmable): four story quests, one keepsake each, the job text Nib's label. Whiscash's shell is posted once the other three are claimed, and its claim records the beat.",
             beatId: 'act3.return-to-sender',
-            entries: [stage('Black.'), ...n3(N.returns.open), ...n3(N.returns.shell), ...n3(N.returns.after)],
+            entries: returnToSenderEntries(),
         },
         {
             id: 'act3-worst-oath',
@@ -2597,6 +2632,13 @@ const t4 = (lines: readonly SceneLine[]): ScriptLine[] =>
               }
             : line,
     );
+/** A4-7e's Kecleon bargain (`act4-kecleon-bargain` in hub-chatter.ts): the green brother at `shop` first, then the TM shop's, in turn. */
+const KECLEON_BARGAIN: readonly SceneLine[] = [
+    { who: 'kecleon', key: 'story.chatter.act4-kecleon-bargain.1' },
+    { who: 'tmshop', key: 'story.chatter.act4-kecleon-bargain.2' },
+    { who: 'kecleon', key: 'story.chatter.act4-kecleon-bargain.3' },
+    { who: 'tmshop', key: 'story.chatter.act4-kecleon-bargain.4' },
+];
 const F4 = ACT4_FESTIVAL_LINES;
 const t4f = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT4_FESTIVAL_SPEAKERS);
 const DESCENT = (floors: number, full: number) => stage(`A story descent: ${floors} of ${full} floors. The stairs below the Keeper are roped off.`);
@@ -2608,23 +2650,28 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-two-seats',
             title: 'Two seats',
-            where: "The square, the entry after Charizard's letter and the charter (A4-0a, key scene; act4-square-cutscenes.ts). Staged at the crossroads stone; no guest ally yet.",
+            where: "The square, the entry after Charizard's letter and the charter (A4-0a, key scene; act4-square-cutscenes.ts). Staged at the crossroads stone. From here Tyranitar walks the three Paths and the Chasm as a guest ally (story-guests.ts).",
             beatId: 'act4.two-seats',
             entries: withStoryMap([
                 stage('Tyranitar sits on the crossroads stone, facing down. The walker hides; the hero and the Partner stand below the stone, facing up. The camera is on the stone.'),
                 ...t4(A4.twoSeats.open),
-                stage("Starly flies in and lands on Tyranitar's head."),
+                stage("Starly flies in and lands on Tyranitar's head, and stays there for the rest of the scene."),
                 ...t4(A4.twoSeats.starly),
-                stage('Starly lifts off and flies away.'),
                 ...t4(A4.twoSeats.map.slice(0, -1)),
                 stage('The hero holds up the map, which they picked up in the snow: a sparkle on it.'),
                 ...t4(A4.twoSeats.map.slice(-1)),
                 ...t4(A4.twoSeats.margin.slice(0, 1)),
                 stage('A "…" over the Partner.'),
                 ...t4(A4.twoSeats.margin.slice(1)),
+                ...t4(A4.twoSeats.come.slice(0, 1)),
+                stage('Tyranitar turns up, to the bird on his head.'),
+                ...t4(A4.twoSeats.come.slice(1, 2)),
+                stage('Starly: ♪'),
+                ...t4(A4.twoSeats.come.slice(2, 3)),
+                stage('Tyranitar turns back down.'),
+                ...t4(A4.twoSeats.come.slice(3)),
                 stage('A "…" over Tyranitar on his wordless line.'),
                 ...t4(A4.twoSeats.plain),
-                stage('Trimmed as doc 71 §3 allows: Tyranitar stays on the stone ("Come with us" waits for the guest ally).'),
                 stage('The camera pans to the Dungeon Gate.'),
                 ...t4(A4.twoSeats.road),
             ], STORY_MAP_STEPS.twoSeats),
@@ -2715,12 +2762,19 @@ const ACT4: ScriptSection = {
             ),
         },
         {
+            id: 'act4-tyranitar-paths',
+            title: 'Tyranitar comes along',
+            where: "Rock Path, Side Path and Forest Path, floor 1 of each, solo, while that Path's Loyal Three is due: Tyranitar joins as a guest ally, the same words on all three (story-guests.ts). He walks into the Keeper's room with the team.",
+            dungeonId: 'rock-path',
+            entries: guestLines(TYRANITAR_ROCK_PATH_GUEST),
+        },
+        {
             id: 'act4-okidogi',
             title: 'Okidogi',
             where: 'Rock Path boss floor (A4-2b, key scene). The chain snap is narrated: no overlay yet.',
             beatId: 'act4.okidogi',
             dungeonId: 'rock-path',
-            entries: [DESCENT(15, 75), ...keeperSceneEntries(OKIDOGI_FIRST, 'Okidogi')],
+            entries: [DESCENT(15, 75), stage('Tyranitar walks into the room with the team when he came and is still on his feet; he says nothing here.'), ...keeperSceneEntries(OKIDOGI_FIRST, 'Okidogi')],
         },
         {
             id: 'act4-munkidori',
@@ -2728,7 +2782,7 @@ const ACT4: ScriptSection = {
             where: 'Side Path boss floor (A4-2c, key scene).',
             beatId: 'act4.munkidori',
             dungeonId: 'side-path',
-            entries: [DESCENT(15, 77), ...keeperSceneEntries(MUNKIDORI_FIRST, 'Munkidori')],
+            entries: [DESCENT(15, 77), stage('Tyranitar walks into the room with the team when he came and is still on his feet; he says nothing here.'), ...keeperSceneEntries(MUNKIDORI_FIRST, 'Munkidori')],
         },
         {
             id: 'act4-fezandipiti',
@@ -2736,7 +2790,7 @@ const ACT4: ScriptSection = {
             where: 'Forest Path boss floor (A4-2d, key scene).',
             beatId: 'act4.fezandipiti',
             dungeonId: 'forest-path',
-            entries: [DESCENT(15, 81), ...keeperSceneEntries(FEZANDIPITI_FIRST, 'Fezandipiti')],
+            entries: [DESCENT(15, 81), stage('Tyranitar walks into the room with the team when he came and is still on his feet; he says nothing here.'), ...keeperSceneEntries(FEZANDIPITI_FIRST, 'Fezandipiti')],
         },
         {
             id: 'act4-masks',
@@ -2805,17 +2859,24 @@ const ACT4: ScriptSection = {
             where: 'The square, the game day after the festival (A4-4b, trimmable; the real-time wait). Opens the Chasm on the map road.',
             beatId: 'act4.walk',
             entries: [
-                stage('The walker hides; the hero and the Partner stand where they stood. The keepers stand in at their stations, Whiscash waits by the Old Well.'),
+                stage('The walker hides; the hero and the Partner stand where they stood, Tyranitar a step behind them. The keepers stand in at their stations, Whiscash waits by the Old Well.'),
                 ...t4(A4.walk.open),
-                stage('The pair walks across the square to the well, the camera with them, then on the well.'),
+                stage('The pair walks across the square to the well, Tyranitar behind them, the camera with them, then on the well.'),
                 ...t4(A4.walk.well),
                 when('faraway-ember = take', [stage("The Partner steps to the well's rope post; from here on the cracked bell hangs there."), ...t4(A4.walk.ember)]),
                 stage('The camera follows the pair down the road to the gate. The rest of the town lines it; each keeper and each of the town turns to the pair and reacts as their line plays.'),
                 ...t4(A4.walk.town),
-                stage('The pair steps into the gate.'),
+                stage('The pair steps into the gate, Tyranitar with them.'),
                 ...t4(A4.walk.gate),
-                stage('They fade, and the screen fades to black.'),
+                stage('The three fade, and the screen fades to black.'),
             ],
+        },
+        {
+            id: 'act4-tyranitar-chasm',
+            title: 'Tyranitar comes down',
+            where: "Silent Chasm, floor 1, solo, while Pecharunt is due: Tyranitar joins as a guest ally (story-guests.ts). He walks every floor but the last: B40F, Pecharunt's room, is the pair's own.",
+            dungeonId: 'silent-chasm',
+            entries: guestLines(TYRANITAR_CHASM_GUEST),
         },
         {
             id: 'act4-mouth',
@@ -2828,7 +2889,7 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-lost-and-found',
             title: 'The Lost and Found',
-            where: "Silent Chasm B20F, the descent's halfway floor, a story floor encounter (A4-5b, trimmable). No guest ally: Chime counts two.",
+            where: "Silent Chasm B20F, the descent's halfway floor, a story floor encounter (A4-5b, trimmable). Chime counts three with Tyranitar on his feet beside the team, two without.",
             beatId: 'act4.lost-and-found',
             dungeonId: 'silent-chasm',
             entries: keeperSceneEntries(CHIME_LOST_AND_FOUND, 'Chime'),
@@ -2989,6 +3050,23 @@ const ACT4: ScriptSection = {
             title: "D's road comes home",
             where: 'The job board, once, after the Return, for a save that read the canceled escort (A1-8; board-notices.ts).',
             entries: [stage('The board, once.'), narrator('story.act4.road-home.notice')],
+        },
+        {
+            id: 'act4-ambient',
+            title: 'The days after',
+            where: "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts, square-pois.ts, board-notices.ts, hub-chatter.ts): what the town says and shows over the following days.",
+            entries: [
+                stage('A small star drawn in chalk on the crossroads stone, where Jirachi slept. The player walks up to it.'),
+                ...CHALK_STAR_LINES.map(narrator),
+                stage('Pecharunt, small and sulky, by the Old Well, holding a lantern wrong. It stays. One line a talk, in turn.'),
+                as('Pecharunt')('story.square.townsfolk.pecharunt.1'),
+                as('Pecharunt')('story.square.townsfolk.pecharunt.2'),
+                as('Pecharunt')('story.square.townsfolk.pecharunt.3'),
+                stage('The job board, once: a notice from Cubchoo.'),
+                narrator('story.act4.epilogue.cubchoo.notice'),
+                stage("Overheard in the square, between the Kecleon shop and the TM shop: ambient chatter, over the speakers' heads."),
+                ...t4(KECLEON_BARGAIN).map(line => ({ ...line, bubble: true as const })),
+            ],
         },
         { id: 'revisit-calyrex', title: 'Calyrex, again', where: "Apple Woods boss floor, every visit after Act 4's scene.", dungeonId: 'apple-woods', entries: keeperSceneEntries(CALYREX_REVISIT, 'Calyrex') },
         { id: 'revisit-enamorus', title: 'Enamorus, again', where: "Tiny Meadow boss floor, every visit after Act 4's scene.", dungeonId: 'tiny-meadow', entries: keeperSceneEntries(ENAMORUS_REVISIT, 'Enamorus') },

@@ -347,10 +347,22 @@ export const MEWTWO_PAYOFF: KeeperSceneSpec = {
     reward: REVISIT_REWARD,
 };
 
-/** Every Western Cave visit after the pay-off: Mewtwo has its answer, and says so in one line. */
+/**
+ * Every Western Cave visit after the pay-off: Mewtwo has its answer, and says
+ * so in one line. Once the epilogue campaign is complete (A4-7e, doc 71 §10,
+ * #6497) that line is its last word on the thread instead: the hero came back
+ * from the Chasm, which it did not predict. Each client reads its own save.
+ */
 export const MEWTWO_HEARD: KeeperSceneSpec = {
     mood: 'solemn',
-    intro: [k('story.keeper.mewtwo.revisit.intro.1'), k('story.keeper.mewtwo.heard.intro.1')],
+    intro: [
+        k('story.keeper.mewtwo.revisit.intro.1'),
+        {
+            when: { beat: 'act4.epilogue.complete' },
+            lines: [k('story.keeper.mewtwo.returned.intro.1')],
+            otherwise: [k('story.keeper.mewtwo.heard.intro.1')],
+        },
+    ],
     challenge: [k('story.keeper.mewtwo.revisit.challenge.1')],
     outro: [k('story.keeper.mewtwo.heard.outro.1')],
     reward: REVISIT_REWARD,

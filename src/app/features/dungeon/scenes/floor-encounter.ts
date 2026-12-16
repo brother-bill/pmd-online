@@ -46,8 +46,10 @@ export interface FloorEncounterHost {
     dueOnOwnSave(beatId: string): Promise<boolean>;
     /**
      * What this save remembers, for a scene whose lines read it (Darkrai at
-     * the Chasm's mouth reads `darkrai-verdict`). Absent: every condition
-     * reads as unmet, and a variant says its `otherwise`.
+     * the Chasm's mouth reads `darkrai-verdict`), and who stands with the
+     * team (the Lost and Found counts Tyranitar, `{ guest }`), read as the
+     * scene plays. Absent: every condition reads as unmet, and a variant
+     * says its `otherwise`.
      */
     readConditions?(scene: KeeperSceneSpec): Promise<(condition: KeeperCondition) => boolean>;
     /** A key scene seen to its end that is not this save's to play (the director's `witnessed`). */

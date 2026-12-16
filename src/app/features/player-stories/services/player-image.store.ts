@@ -1,5 +1,5 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
-import { SCENE_PACK_LIMITS, toHex, type ScenePack } from '@singularity/pmd-contracts';
+import { SCENE_PACK_LIMITS, toHex, type ScenePack, type ScenePackImageSlot } from '@singularity/pmd-contracts';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { isQuotaExceededError } from '../../../core/services/database/save-storage-unavailable';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -70,8 +70,49 @@ export const PLAYER_STORY_IMAGE_BACKEND = new InjectionToken<PlayerStoriesRowBac
     factory: () => inject(PLAYER_STORIES_DATABASE)?.rows('images') ?? null,
 });
 
+/** The `bindings` store's rows (PS-11), beside the pictures' own. */
+export const PLAYER_STORY_BINDING_BACKEND = new InjectionToken<PlayerStoriesRowBackend | null>('PLAYER_STORY_BINDING_BACKEND', {
+    providedIn: 'root',
+    factory: () => inject(PLAYER_STORIES_DATABASE)?.rows('bindings') ?? null,
+});
+
 /**
- * The player's own pictures on this device (doc 90 §6, §8, PS-7). They
+ * One of this device's pictures filling a slot of somebody else's pack
+ * (doc 90 §6): an importer's or a guest's own choice for a picture that
+ * never travels. Keyed by the pack's id and the slot's, so the pack itself,
+ * and its hash, stay as they arrived. `hash` is the picture's key in the
+ * `images` store, and a binding costs nothing against its limit.
+ */
+export interface StoredBindingRow {
+    readonly hash: string;
+    readonly bytes: 0;
+    readonly packId: string;
+    readonly slotId: string;
+    readonly savedAt: number;
+}
+
+export interface SlotBinding {
+    readonly packId: string;
+    readonly slotId: string;
+    readonly hash: string;
+}
+
+/**
+ * Where a slot's picture on this device came from: `own` is the very
+ * picture the slot names (its maker's device, or a picture this device
+ * holds by the same hash), `bound` is one this device's player chose for it.
+ */
+export type SlotPictureSource = 'own' | 'bound';
+
+export type SlotPictureRead =
+    | { readonly ok: true; readonly image: StoredImage; readonly source: SlotPictureSource }
+    | { readonly ok: false; readonly reason: 'missing' | 'unavailable' };
+
+export type BindOutcome = { readonly ok: true } | { readonly ok: false; readonly reason: 'deviceFull' | 'unavailable' };
+
+/**
+ * The player's own pictures on this device (doc 90 §6, §8, PS-7), and
+ * which of them fills a slot of a pack made elsewhere (PS-11). They
  * never leave it: an export and a party carry the pack's slot, never these
  * bytes. Content-addressed, so the same picture in two packs is stored
  * once, and a slot's `hash` is the key it is read by.
@@ -85,6 +126,7 @@ export const PLAYER_STORY_IMAGE_BACKEND = new InjectionToken<PlayerStoriesRowBac
 @Injectable({ providedIn: 'root' })
 export class PlayerImageStore {
     private readonly backend = inject(PLAYER_STORY_IMAGE_BACKEND);
+    private readonly bindingBackend = inject(PLAYER_STORY_BINDING_BACKEND);
     private readonly reporter = new UnreadableReporter(inject(CrashReportService));
 
     get available(): boolean {
@@ -170,14 +212,105 @@ export class PlayerImageStore {
     async usage(): Promise<StoreUsage> {
         return { usedBytes: (await this.backend?.usedBytes()) ?? 0, limitBytes: BALANCE.playerStories.imageStoreBytes };
     }
+
+    // ── slots and bindings (PS-11) ─────────────────────────────────────
+
+    /**
+     * The picture this device shows for `slot` of pack `packId` (doc 90
+     * §6): the slot's own picture when this device holds it, else the one
+     * its player bound to the slot, else `missing`, which the stage draws
+     * as the empty frame with the slot's words. A picture whose row is
+     * unreadable counts as missing here, and is reported by `get`.
+     */
+    async forSlot(packId: string, slot: Pick<ScenePackImageSlot, 'id' | 'hash'>): Promise<SlotPictureRead> {
+        if (!this.backend) return { ok: false, reason: 'unavailable' };
+        const own = await this.get(slot.hash);
+        if (own.ok) return { ok: true, image: own.image, source: 'own' };
+        const bound = await this.boundHash(packId, slot.id);
+        if (bound === null || bound === slot.hash) return { ok: false, reason: 'missing' };
+        const read = await this.get(bound);
+        return read.ok ? { ok: true, image: read.image, source: 'bound' } : { ok: false, reason: 'missing' };
+    }
+
+    /**
+     * Fill slot `slotId` of pack `packId` with this device's picture `hash`
+     * (already `put`), replacing any picture bound there before. The pack is
+     * not touched.
+     */
+    async bind(packId: string, slotId: string, hash: string): Promise<BindOutcome> {
+        if (!this.bindingBackend) return { ok: false, reason: 'unavailable' };
+        const row: StoredBindingRow = { hash, bytes: 0, packId, slotId, savedAt: Date.now() };
+        try {
+            await this.bindingBackend.write(bindingKey(packId, slotId), row, { maxBytes: Number.MAX_SAFE_INTEGER });
+            return { ok: true };
+        } catch (error) {
+            if (isQuotaExceededError(error)) return { ok: false, reason: 'deviceFull' };
+            throw error;
+        }
+    }
+
+    /** Take this device's picture off slot `slotId` of pack `packId`; the picture itself stays stored. */
+    async unbind(packId: string, slotId: string): Promise<void> {
+        await this.bindingBackend?.delete(bindingKey(packId, slotId));
+    }
+
+    /** Every readable binding, or only pack `packId`'s; a row that is not one is skipped and reported. */
+    async bindings(packId?: string): Promise<SlotBinding[]> {
+        if (!this.bindingBackend) return [];
+        const found: SlotBinding[] = [];
+        const unreadable: UnreadableRecord[] = [];
+        for (const row of await this.bindingBackend.readAll()) {
+            const binding = readBindingRow(row.key, row.value);
+            if (!binding) unreadable.push({ store: 'bindings', key: row.key, reason: 'shape' });
+            else if (packId === undefined || binding.packId === packId) found.push(binding);
+        }
+        this.reporter.report(unreadable);
+        return found;
+    }
+
+    private async boundHash(packId: string, slotId: string): Promise<string | null> {
+        if (!this.bindingBackend) return null;
+        const key = bindingKey(packId, slotId);
+        const value = await this.bindingBackend.read(key);
+        if (value === undefined) return null;
+        const binding = readBindingRow(key, value);
+        if (!binding) this.reporter.report([{ store: 'bindings', key, reason: 'shape' }]);
+        return binding?.hash ?? null;
+    }
+}
+
+/** A binding's key: the pack's id (a UUID) and the slot's id, which neither holds a `/`. */
+export function bindingKey(packId: string, slotId: string): string {
+    return `${packId}/${slotId}`;
+}
+
+const SHA256_HEX = /^[0-9a-f]{64}$/;
+
+/** A stored binding back to its facts, or null when the row is not one or does not match its key. */
+export function readBindingRow(key: string, value: unknown): SlotBinding | null {
+    if (!isRecord(value)) return null;
+    const { hash, packId, slotId } = value;
+    if (typeof hash !== 'string' || !SHA256_HEX.test(hash)) return null;
+    if (typeof packId !== 'string' || typeof slotId !== 'string' || bindingKey(packId, slotId) !== key) return null;
+    return { packId, slotId, hash };
 }
 
 /**
- * The pictures no pack names in a slot: what the editor offers to delete
- * when the store is over its limit (doc 90 §6 step 6).
+ * The pictures no pack names in a slot, or fills a slot of through a
+ * binding: what the editor offers to delete when the store is over its
+ * limit (doc 90 §6 step 6). A binding counts only while its pack is
+ * stored, so a deleted pack's bindings free their pictures.
  */
-export function imagesNoPackUses<T extends { readonly hash: string }>(images: readonly T[], packs: readonly ScenePack[]): T[] {
-    const used = new Set(packs.flatMap(pack => pack.images.map(slot => slot.hash)));
+export function imagesNoPackUses<T extends { readonly hash: string }>(
+    images: readonly T[],
+    packs: readonly ScenePack[],
+    bindings: readonly SlotBinding[] = [],
+): T[] {
+    const packIds = new Set(packs.map(pack => pack.id));
+    const used = new Set([
+        ...packs.flatMap(pack => pack.images.map(slot => slot.hash)),
+        ...bindings.filter(binding => packIds.has(binding.packId)).map(binding => binding.hash),
+    ]);
     return images.filter(image => !used.has(image.hash));
 }
 

@@ -289,7 +289,12 @@ host's AI kept hitting at full strength.
 
 - **Goggle Specs** (traps on the minimap). The minimap has no trap marker
   family at all — no store field, no emitter, no draw — so this is a
-  minimap feature wearing an item's name, not an item.
+  minimap feature wearing an item's name, not an item. (Corrected
+  2026-12-15: still true, and the Gaggle Specs, Explorers of Sky's
+  lookalike of them, are in the registry without them. With no Goggle
+  Specs to borrow from, the Gaggle Specs wear the light-blue Specs icon,
+  and their Info text is our own sentence for what Goggle Specs do,
+  §3.12.)
 - **Blinker Seed, Silence/Blinder Orbs.** No blind or move-seal status
   exists (doc 07's set is closed), so there is nothing to apply.
   (Corrected 2026-12-03: the Blinker Seed and its cure, the Eyedrop Seed,
@@ -325,7 +330,12 @@ host's AI kept hitting at full strength.
 - **Heal Ribbon, Stamina Band, No-Stick Cap, Mobile Scarf, Detect Band.**
   Each needs a hook in a file this pass does not own (the turn engine's
   regen tick, the belly tick, the sticky-trap handler, per-entity
-  walkability, the damage calculator's evasion term).
+  walkability, the damage calculator's evasion term). (Corrected
+  2026-12-15: the Stamina Band shipped on 2026-12-06. The No-Stick Cap is
+  still out, and its lookalike, the No-Slip Cap, is in without it: the CDN
+  has no cap sprite, so it wears the gray crown, the only headwear there,
+  and its Info text is our own sentence for what a No-Stick Cap does,
+  §3.12.)
 - **Type-resist berries** (Occa, Passho, …). Same reason: the damage
   calculator is where a resist berry lives.
 - **Wands.** Not in Explorers of Sky at all — they are a Rescue Team DX and
@@ -903,6 +913,223 @@ Open item below.
   Scarlet and Violet TMs.
 - #6508 done: the band stays as it is, and every new disc is in its unique
   band, as every older one is.
+
+## §3.12 Lookalike items (2026-12-15, #6643)
+
+Explorers of Sky has a family of joke items: each has the icon of a real
+item and a name a letter or two away from it, and does something else. The
+owner wants them, and wants them faithful. This section is the block that
+lays down their data and the words every later block uses; it gives none of
+them an effect or a source.
+
+### The rows
+
+Eleven lookalikes and the Plain Seed, all in `item-registry.ts`. Sell
+prices are the ticket's (Explorers of Sky's). A buy price is Sky's where
+Sky sells the item and 0 where it never does; `item-registry.spec.ts`
+exempts exactly those rows from its buy > sell rule, since nothing sells
+them and a counter only ever buys one back.
+
+| Lookalike | Looks like | Category | What it really does | Buy | Sell |
+|---|---|---|---|---|---|
+| Dough Seed | Doom Seed | seed | more Poké on the next floor, never in Aegis Cave | 0 | 20 |
+| Gaggle Specs | Goggle Specs | held | foes target the holder first | 0 | 350 |
+| Gone Pebble | Geo Pebble | throwable | used: the user sobs, then Endures; thrown: 10 damage, lobbed | 0 | 2 |
+| Gravelyrock | Gravelerock | food | Sudowoodo and Bonsly: +10 IQ, +10 belly, max belly +5 when full | 50 | 5 |
+| Mix Elixir | Max Elixir | drink | all PP, for a Linoone only | 250 | 25 |
+| No-Slip Cap | No-Stick Cap | held | bag items turn sticky over time | 0 | 550 |
+| Oren Berry | Oran Berry | berry | the eater takes 10 damage | 50 | 5 |
+| Reviser Seed | Reviver Seed | seed | revives an Item Master knower, who faints laughing; leaves a Plain Seed | 0 | 80 |
+| Via Seed | Vile Seed | seed | "See-ya!", and the eater warps | 0 | 50 |
+| Wander Gummi | Wonder Gummi | food | Blinker | 0 | 60 |
+| Y-Ray Specs | X-Ray Specs | held | leader: items and foes hidden on the minimap; any other holder: Blinker | 0 | 900 |
+
+The counterparts are Explorers of Sky's own pairs. The ticket's texture
+examples read the Via Seed as a Warp Seed's and the Dough Seed as a Joy
+Seed's; Sky pairs them with the Vile Seed and the Doom Seed (the Mystery
+Dungeon Wiki's item pages and Bulbapedia's lookalike list agree), and both
+wear those seeds' icons. The Gone Pebble is a projectile in Sky and is used
+from the bag too, so `isThrowOnlyItem` is false for a lookalike. The
+Gravelyrock is food in Sky, not a rock. A seed or berry lookalike is thrown
+the way its counterpart is (`applyEffectOnHit`); the Reviser Seed, like the
+Reviver Seed, is not.
+
+The Plain Seed (`plain_seed`) is a real Sky item with no effect: eaten, it
+fills the belly by `BALANCE.eatenItemBelly`. Sky's prices for it are 6 and
+1. It is never sold or found, and only the Reviser Seed leaves one behind.
+It is not a lookalike, so it sits in the wiki's seed table, and it has an
+art order row of its own (`docs/art/orders/2026-12-04-berry-seed-icons.md`
+row 16) because it shares the Stun Seed's brown seed until then.
+
+The Dropeye Seed and the Slip Seed are not here: their statuses do not exist
+yet, and the lookalike-statuses block adds both.
+
+### The disguise
+
+Sky has no identify mechanic, so neither does this game:
+
+- The pun name is always shown, with the counterpart's icon: each row's
+  `texture` is its counterpart's (`berry-seed-icons.spec.ts` audits the
+  seeds and the berry as `disguise`).
+- `describeItem` shows the counterpart's Info text with its last full stop
+  turned into "...?". The Gaggle Specs and the No-Slip Cap have no
+  counterpart row, so `lookalike.disguise` holds that sentence in our own
+  words (no Sky text is copied).
+- The bag's target picker asks what the counterpart asks, and shows its
+  row, refusals included (`item-target.ts`, `LOOKALIKE_TARGETED`). The
+  Gravelyrock and the Gone Pebble imitate ammunition, so they follow their
+  effect: the Gravelyrock picks an eater, the Gone Pebble acts on its user.
+- The truth (`lookalike.truth`) is the wiki's alone: one "Lookalike items"
+  table (`LOOKALIKE_TABLE`), on the items page of both the in-game wiki and
+  the static site. No category table lists a lookalike, since there its row
+  would say what the disguise says.
+
+### The vocabulary
+
+Every later block reads these and edits neither `item-registry.ts` nor the
+language packs for lookalike text:
+
+- `ItemDef.lookalike` (`of` or `looksLike` + `disguise`, and `truth`), with
+  `isLookalike`, `isLookalikeFamily` (a lookalike or the Plain Seed),
+  `lookalikeCounterpart` and `lookalikeLooksLike`.
+- The `lookalike` effect kind, one variant per novel effect: `hurt-eater`,
+  `species-pp`, `species-iq`, `sob-endure`, `see-ya-warp`, `reviser`,
+  `dough`. A kind of its own so that no reader keyed on an existing kind
+  picks one up (`pp-restore.ts`, the juice bar, `reviveFromHeldSeed`,
+  `itemRevivesTeammate`, `isSupportiveEffect`, `hostResolvesItem`). The
+  Wander Gummi keeps `apply-status: blinker`, which already does what it
+  does. `executeEffect`'s `lookalike` case runs `lookalike-effects.ts`
+  (below); the Dough Seed is still refused there until its block lands.
+  `townUseKind` gives the kind no use in town.
+- `HeldBonuses`: `foesTargetFirst` (Gaggle), `bagTurnsSticky` (No-Slip),
+  `hidesOnMap` and `blindsNonLeader` (Y-Ray), with `minimapHidesFor()`
+  beside `minimapRevealsFor()`.
+- The log lines, `dungeon.log.lookalike.*` in en, es and ja, named in
+  `shared/config/lookalike-log.config.ts` (`LOOKALIKE_LOG`), and the Y-Ray
+  minimap notice `story.dungeon.status.y-ray-map` beside the Blinker's.
+  The Gone Pebble's Endure says the status's own `enduring.applied`.
+
+### Gaggle Specs (2026-12-15)
+
+Sky's item text says the holder stands out and is easier for enemies to
+hit; it says nothing about Decoy, Invisible or Klutz. `EnemyAI.findTarget`
+reads `foesTargetFirst` through `heldBonuses()`:
+
+- The nearest holder in sight is the target, over a nearer body and over
+  an ally's Efficiency Expert / Exp. Go-Getter priority.
+- A decoy (a Substitute body, Follow Me) still wins over a holder.
+- An Invisible holder is walked past like any Invisible body.
+- Klutz turns it off, as it does every passive held item.
+- On the floor host a party peer's mirror counts from the first strike
+  that peer makes there: its held item arrives in the `CombatSheet`, and
+  presence does not carry one.
+
+### Reviser Seed, No-Slip Cap and Y-Ray Specs (2026-12-15)
+
+Each reads the item through `heldBonuses()` / `workingHeldItem()`
+(`held-item-gate.ts`), so Klutz turns all three off.
+`lookalike-held.spec.ts` covers them, and the minimap's spec covers the
+Y-Ray map.
+
+- **Reviser Seed.** Held by an ally with Item Master when it faints
+  (`TurnEngine.reviseFromHeldSeed`, beside `reviveFromHeldSeed`): the
+  revive line, then the laugh, and the ally stays fainted. The seed in its
+  hand becomes a Plain Seed, held and not stuck, and is persisted through
+  `ITEM_GIVEN` (a dojo bout writes nothing home). A stuck seed does
+  nothing, as a stuck Reviver Seed does. Its effect is the `lookalike`
+  kind, so `reviveFromHeldSeed`, the leader's `tryReviverIntercept` and
+  the bag's ally prompt never spend one. After the laugh the bag's
+  Reviver Seed is not offered for that faint, because the ally stays down.
+  Without Item Master, nothing happens.
+- **No-Slip Cap.** While the leader or a local ally on its feet holds one,
+  each personal turn (`processPersonalWorldPhase`) rolls
+  `BALANCE.noSlipCapStickyChancePerTurn` on the seeded stream. A hit glues
+  one clean bag pile down through `makeRandomItemSticky` and says
+  `dungeon.log.lookalike.sticky`. Sky's rate is not in the repo's data, so
+  0.02 is an assumed value, and its comment says so. Nothing is drawn
+  while no cap is held, so a floor without one keeps its stream. The bag is
+  the player's own, so in a party only the holder's player rolls, as with
+  Collector's box.
+- **Y-Ray Specs.** On the leader, `markerShows` (the minimap's one
+  visibility rule) refuses every family in `minimapHidesFor`, which is
+  items and foes, on explored ground too, and the cursor's spoken line
+  follows it. The `y-ray-map` notice takes the Specs' place under the map,
+  and the Blinker's notice still wins over it. On anyone else (an ally, a
+  foe, but not a party peer, who leads a team of its own) `isBlinded` is
+  true while it holds them (`yRaySpecsBlind`). The AI walks it straight
+  and swings when it is stopped, the Blinker AI half. It is derived from
+  the hand rather than applied as a status, so taking the Specs off ends
+  it, an Eyedrop Seed cannot, and no status icon shows.
+
+### Where they come from: nowhere yet
+
+Every lookalike and the Plain Seed carries `shopWeight: 0` and
+`stallWeight: 0` and no `floorLoot`. `generate-market-items.ts` omits them
+from the market table (and `isVaultEligible` refuses them), so `TRADE_RULES`
+and `BOARD_REWARD_POOLS` are byte-identical. `features/wiki/lookalike-sources.spec.ts`
+reads every source the game draws an item from: both Kecleon counters'
+daily rolls, the dungeon stall and TM stall, Ursaring's shelf, Swalot's
+returns, the Wares, the juice bar, the café's dishes and meals, the craft
+outputs, the buried loot table, the deposit boxes, the market and board
+tables, and every floor pool and the treasure sub-pool.
+
+### The bag-use effects (2026-12-15)
+
+`features/dungeon/lib/turn-system/lookalike-effects.ts`, from
+`executeEffect`'s `lookalike` case. Each is Explorers of Sky's, read off
+the Mystery Dungeon Wiki's item pages. The +5 a berry, seed or drink gives
+as it is eaten from the bag stays `fillBellyFromEating`'s
+(`fillsBellyWhenEaten`), so no throw fills a belly.
+
+| Item | Eaten or used | Thrown |
+|---|---|---|
+| Oren Berry | the eater takes 10 (`lookalike.hurt`); +5 | the target takes 10; a knock-out is the thrower's, and on a party floor the host counts it as the hit's damage |
+| Via Seed | "See-ya!", then the Warp Seed's warp; +5 | the target says it and warps (not a host-owned foe on a puppet's board) |
+| Mix Elixir | a Linoone (a regional forme too): all PP; anyone else: `nothing-for`; +5 either way | not thrown |
+| Gravelyrock | +11 belly for anyone (Sky's Fullness +11; the row says 10), max belly +5 eaten full (the apples' rule); a Sudowoodo or Bonsly also gets +10 IQ, anyone else `nothing-for` | not thrown |
+| Gone Pebble | the three sobbing lines, then Endure; no belly | 10 damage, lobbed |
+| Wander Gummi | Blinker; no belly (Fullness 0), no IQ | not thrown |
+| Reviser Seed | eaten: +5, nothing else | not thrown |
+| Plain Seed | +5 (`heal-belly`) | caught |
+
+- **Faints.** An eater its own Oren Berry knocks out goes down in the
+  turn's `settleFaints`, as recoil does, and a Cheek Pouch does not heal
+  it back. A thrown one runs the defeat pipeline with the thrower as
+  killer.
+- **IQ.** The Gravelyrock emits `ITEM_IQ_GAIN` for its species only, and
+  `SaveService.gummiGainFor` asks the same gate (`speciesIqGain` in
+  `pmd-gummi.ts`, over `species-gate.ts`). `feedGummi` refuses anything but
+  a Gummi, so the home bag never feeds one. A seeded run writes nothing.
+- **The Reviser Seed** never stands in for a Reviver Seed:
+  `TurnEngine.nextReviverSeed` names its seeds by id.
+- **The picker.** The Mix Elixir keeps its disguise (owner, 2026-12-15):
+  every row is the Max Elixir's PP row, a Linoone's or not, as Explorers of
+  Sky shows nothing that would tell them apart.
+- **Where it resolves.** None is host-resolved (`hostResolvesItem`): the
+  HP, PP, belly, warp and Endure of a bag use are the owner's, as the
+  other non-host items' are.
+
+### Open items
+
+- #6643 done: the bag-use effects (the Oren Berry, Via Seed, Mix Elixir,
+  Gravelyrock, Gone Pebble and Reviser Seed eaten from the bag), below.
+- #6643 The Dough Seed's effect.
+- #6643 The Gravelyrock's `truth` and registry row say 10 belly, and
+  "nothing" for any other eater; the game fills 11 for anyone
+  (`GRAVELYROCK_BELLY`). The lookalike-data block owns the row's words.
+- #6643 done: the held lookalikes' readers (Gaggle targeting, No-Slip
+  stickiness, the Y-Ray Specs on the minimap and on a non-leader holder),
+  and the Reviser Seed held by an Item Master ally.
+- #6643 The No-Slip Cap's real Explorers of Sky rate, to replace the
+  assumed `BALANCE.noSlipCapStickyChancePerTurn`.
+- #6643 A party peer's held item on presence, so the floor host's mirror
+  draws attacks with Gaggle Specs before that peer's first strike.
+  Today the mirror learns the item only from a `CombatSheet`.
+- #6643 The lookalike-statuses block: the Dropeye Seed and the Slip Seed,
+  with the statuses they need.
+- #6643 Where the lookalikes are found (floor pools, stalls), which moves
+  `lookalike-sources.spec.ts` and every floor seed's loot.
+- #6643 The Plain Seed's own icon, art order row 16.
 
 ## §4 Effect execution
 

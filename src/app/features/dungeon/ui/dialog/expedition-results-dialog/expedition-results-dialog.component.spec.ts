@@ -211,3 +211,16 @@ describe('ExpeditionResultsDialogComponent — the boss reward is the first clea
         expect(lines(host)).toEqual(['💰 Boss reward: 1000 Poké (first clear)']);
     });
 });
+
+describe('ExpeditionResultsDialogComponent — a carried Egg on a collapse (doc 91 §2.4)', () => {
+    it('names the Egg the cut took on its own line, beside the item count it is part of', () => {
+        const { host } = render({ outcome: 'collapse', lootLostQty: 3, eggLost: true });
+        const losses = [...host.querySelectorAll('li.loss')].map(li => li.textContent?.replace(/\s+/g, ' ').trim());
+        expect(losses).toEqual(['📦 Lost 3 carried item(s)', '🥚 Lost your Egg']);
+    });
+
+    it('says nothing of an Egg when none was lost', () => {
+        const { host } = render({ outcome: 'collapse', lootLostQty: 2 });
+        expect(host.textContent).not.toMatch(/Egg/);
+    });
+});

@@ -4,6 +4,7 @@ import type {
     ScenePackAct,
     ScenePackBlock,
     ScenePackCastMember,
+    ScenePackImageSlot,
     ScenePackScene,
     ScenePackText,
 } from '@singularity/pmd-contracts';
@@ -403,6 +404,47 @@ export function updateCast(pack: ScenePack, id: string, patch: Partial<Omit<Scen
 /** Remove a cast member. Lines and directions naming it stay, and Check names each one. */
 export function removeCast(pack: ScenePack, id: string): ScenePack {
     return { ...pack, cast: pack.cast.filter(member => member.id !== id) };
+}
+
+// ── picture slots (PS-11) ─────────────────────────────────────────────────
+
+/** A picture as the store keeps it: what a slot names. */
+export interface SlotPicture {
+    readonly hash: string;
+    readonly width: number;
+    readonly height: number;
+}
+
+/**
+ * Add a slot for a picture just stored, its words `alt` (required by the
+ * contract: until the player writes them, Check says so); null when the
+ * pack holds `SCENE_PACK_LIMITS.images` already.
+ */
+export function addImageSlot(pack: ScenePack, picture: SlotPicture, alt: ScenePackText): { pack: ScenePack; id: string } | null {
+    if (pack.images.length >= SCENE_PACK_LIMITS.images) return null;
+    const id = uniqueId('picture', new Set(pack.images.map(slot => slot.id)));
+    const slot: ScenePackImageSlot = { id, hash: picture.hash, alt, width: picture.width, height: picture.height };
+    return { pack: { ...pack, images: [...pack.images, slot] }, id };
+}
+
+/** A slot's words, or its picture swapped for another (its id, and so every use of it, kept). */
+export function updateImageSlot(pack: ScenePack, id: string, patch: Partial<Omit<ScenePackImageSlot, 'id'>>): ScenePack {
+    return { ...pack, images: pack.images.map(slot => (slot.id === id ? { ...slot, ...patch } : slot)) };
+}
+
+/** Remove a slot. A stage or painting naming it stays, and Check names each one (as `removeCast` does). */
+export function removeImageSlot(pack: ScenePack, id: string): ScenePack {
+    return { ...pack, images: pack.images.filter(slot => slot.id !== id) };
+}
+
+/** How many scene stages and paintings name slot `id`: the Pictures tab's "used in" count. */
+export function imageSlotUses(pack: ScenePack, id: string): number {
+    let uses = 0;
+    for (const act of pack.acts) for (const scene of act.scenes) if ('image' in scene.stage && scene.stage.image === id) uses++;
+    forEachBlock(pack, block => {
+        if (block.kind === 'direction' && block.do === 'black' && block.painting && 'image' in block.painting && block.painting.image === id) uses++;
+    });
+    return uses;
 }
 
 /** An object without the fields a patch set to undefined, so the strict schema never sees `key: undefined`. */

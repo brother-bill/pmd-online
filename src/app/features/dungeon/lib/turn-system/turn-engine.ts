@@ -104,6 +104,8 @@ import {
     abilityClearsScreensOnFloorEntry,
     abilityNamed,
     abilityTeamHost,
+    abilityActsLast,
+    abilityQuickensMove,
     hasAbilityMechanic,
 } from './ability-engine';
 import {
@@ -174,7 +176,9 @@ import {
     type RegularOnlyMark,
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { LINK_BOX_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps } from '../../../../shared/config/item-registry';
+import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem } from '../../../../shared/config/item-registry';
+import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
+import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
 import type { CombatResult } from './combat-resolver';
 import { landedOnTarget } from './combat-result';
 import { EventBus, AppEvents } from '../../../../shared/events';
@@ -203,7 +207,7 @@ import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolve
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
-import { raiseTimedTravelSpeedTo, raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
+import { raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
 import { predictStrikeVfx } from './predicted-strike';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
@@ -911,6 +915,25 @@ export class TurnEngine implements TurnEngineContext {
     private attackedInSpeedSlot = false;
 
     /**
+     * Prankster and Triage (#6486): the bodies whose quick move this turn
+     * earned them one more action, not taken yet (`noteQuickMove`). The
+     * leader takes its own at once, in the player phase; the partners and
+     * foes take theirs in a round of their own after the one they earned it
+     * in (`runQuickActions`).
+     */
+    private readonly quickEarned = new Set<string>();
+
+    /** The bodies that have had their once-a-turn quick action this turn. */
+    private readonly quickSpent = new Set<string>();
+
+    /**
+     * The leader's quick move earned it another action: the next pass of
+     * the loop prompts it again in the same slot, without moving the speed
+     * sub-rounds on.
+     */
+    private holdLeaderSlot = false;
+
+    /**
      * The attack turn in progress, while the player branch runs it: the
      * action its first resolved strike carries onto the wire, and whether
      * one has (`resolveMirrored`). Null outside an attack turn, so no other
@@ -1094,6 +1117,13 @@ export class TurnEngine implements TurnEngineContext {
     onMoveTaught?: (entity: DungeonEntity) => void;
 
     /**
+     * A Dough Seed was eaten on the player's side (`runLookalikeEffect`):
+     * the scene arms the next floor's extra Poké. False where the seed does
+     * nothing (Aegis Cave) or the scene armed nothing.
+     */
+    onDoughSeedEaten?: () => boolean;
+
+    /**
      * A move switched a party body's forme (`changeForme`; Relic Song): the
      * scene redraws its sprite in the forme's art and keeps the forme for
      * the rest of the run. The body's numbers have already changed.
@@ -1133,6 +1163,14 @@ export class TurnEngine implements TurnEngineContext {
     ): Promise<void> {
         const itemName = getItemDef(itemKey)?.name ?? itemKey;
         const index = (await this.onFullBagPrompt?.(itemKey)) ?? null;
+        // The Egg is never the stack left on the tile (doc 91 §8): an Egg
+        // not carried out of the dungeon is lost.
+        const offered = index === null ? undefined : this.store.inventory()[index];
+        if (offered && isEggItem(offered.itemKey)) {
+            this.addMessage('dungeon.log.egg.kept', { item: getItemDef(offered.itemKey)?.name ?? offered.itemKey });
+            this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName, ...this.bagFill() });
+            return;
+        }
         // removeInventorySlot refuses a sticky slot, which is also the
         // enforcement point for "a sticky item can't be dropped"
         const slot = index === null ? null : this.store.removeInventorySlot(index);
@@ -1170,6 +1208,7 @@ export class TurnEngine implements TurnEngineContext {
             y: pos.y,
             itemKey: slot.itemKey,
             count: slot.count,
+            fromBag: true,
         });
     }
 
@@ -1271,6 +1310,12 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage('dungeon.log.shop.no-deal');
             return;
         }
+        // An Egg is never sold (doc 91 §8): it stays in the bag, asked about
+        // before the offer so no price is ever named for it.
+        if (isEggItem(itemKey)) {
+            this.addMessage('dungeon.log.shop.wont-buy', { item: name });
+            return;
+        }
         // Sticky items can't be got out of the bag at all (doc 30 §1.2 / G5).
         if (slot.sticky) {
             this.addMessage('dungeon.log.bag.sticky', { item: name });
@@ -1345,9 +1390,11 @@ export class TurnEngine implements TurnEngineContext {
      * and never lands on the stairs (#5850: a drop there could only be
      * taken by stepping onto the way down). Emits ITEM_DROPPED, which the
      * scene both re-renders and replicates to the party. False when every
-     * tile around was taken.
+     * tile around was taken. `fromBag` marks a drop that left OUR bag (the
+     * leader's Trip-trap fall, the debug drop) for a co-op refund (#6482);
+     * the Collector's box and an ally's or a foe's fall leave it off.
      */
-    private scatterItem(itemKey: string, from: GridPosition): boolean {
+    private scatterItem(itemKey: string, from: GridPosition, fromBag = false): boolean {
         const candidates: GridPosition[] = [from, ...ALL_OFFSETS.map(o => ({
             x: from.x + o.x,
             y: from.y + o.y,
@@ -1356,7 +1403,12 @@ export class TurnEngine implements TurnEngineContext {
             if (pos !== from && !this.isWalkable(pos)) continue;
             if (tileRefusesFloorItem(this.dungeonState.getTileStateAt(pos.x, pos.y))) continue;
             this.dungeonState.setItemAt(pos.x, pos.y, itemKey, 1);
-            EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey });
+            EventBus.emit(AppEvents.ITEM_DROPPED, {
+                x: pos.x,
+                y: pos.y,
+                itemKey,
+                ...(fromBag ? { fromBag: true as const } : {}),
+            });
             return true;
         }
         return false;
@@ -1634,7 +1686,8 @@ export class TurnEngine implements TurnEngineContext {
             // player allowance through intents; enemy speed steps belong to
             // the completed world round, never to a new input prompt.
             this.atStage('speed-sub-rounds');
-            if (!this.mpRoundMode?.()) await this.advanceSpeedTurn();
+            if (this.holdLeaderSlot) this.holdLeaderSlot = false;
+            else if (!this.mpRoundMode?.()) await this.advanceSpeedTurn();
             if (!this.running) break;
 
             // Player phase (normal round)
@@ -1958,6 +2011,18 @@ export class TurnEngine implements TurnEngineContext {
                 continue;
             }
 
+            // Prankster / Triage: the leader's quick move did not use up its
+            // action (`noteQuickMove`, solo only). Nobody else moves; the
+            // loop prompts the leader again in the same slot, as the one
+            // more speed level it stands for would have.
+            if (this.quickEarned.delete(this.playerAdapter.id)) {
+                if (playerAction.type === 'attack') this.attackedInSpeedSlot = true;
+                if (!(await this.settleFaints())) break;
+                this.holdLeaderSlot = true;
+                if (!this.roundSpannedFrame(roundFrame)) await this.yieldFrame();
+                continue;
+            }
+
             // A sub-round action (doubled speed, solo): the rest of that
             // sub-round runs, then the loop comes back for the next action.
             // The normal round's ally, enemy and world phases are the turn's
@@ -2054,6 +2119,8 @@ export class TurnEngine implements TurnEngineContext {
             // simulates shared mission escorts in this phase and relays their
             // movement/hits, so puppets stay out of their decision loop.
             const allyAttackThunks: (() => Promise<void>)[] = [];
+            /** Stall, Mycelium Might: partners' swings put off to the round's end (`abilityActsLast`). */
+            const lateAllyAttacks: (() => Promise<void>)[] = [];
             // Front to back (ally-order.ts): the ally nearest the leader
             // steps first, so the one behind it finds that tile vacated
             // instead of waiting on it and catching up a round late.
@@ -2070,7 +2137,7 @@ export class TurnEngine implements TurnEngineContext {
                 if (!this.actsThisTurn(ally)) continue;
                 await this.tracked(`ally-turn:${ally.id}`, this.processEntity(ally, {
                     deferMoveAnim: anim => movementPromises.push(anim),
-                    deferAttack: run => allyAttackThunks.push(run),
+                    deferAttack: (run, last) => (last ? lateAllyAttacks : allyAttackThunks).push(run),
                 }));
             }
             this.swappedAllies.clear();
@@ -2106,11 +2173,18 @@ export class TurnEngine implements TurnEngineContext {
 
             // Batch 2: Execute attackers sequentially (so damage/faint resolves in order)
             const attackers = enemyActions.filter(ea => ea.action.type === 'attack');
+            const lateEnemies = attackers.filter(ea => abilityActsLast(ea.enemy, ea.action.moveName));
+            let fought = true;
             for (const { enemy, action } of attackers) {
                 if (!this.running) break;
+                if (lateEnemies.some(late => late.enemy === enemy)) continue;
                 if (enemy.stats.hp <= 0) continue; // felled by an ally just now
-                if (!(await this.runEnemyAttack(enemy, action))) break;
+                if (!(await this.runEnemyAttack(enemy, action))) { fought = false; break; }
             }
+            // Stall, Mycelium Might: what was put off lands last, then the
+            // quick actions Prankster and Triage earned this round.
+            if (fought && this.running) fought = await this.runLateSwings(lateAllyAttacks, lateEnemies);
+            if (fought && this.running) await this.runQuickActions();
 
             }
 
@@ -2135,6 +2209,8 @@ export class TurnEngine implements TurnEngineContext {
             this.playerAttackedThisTurn = playerAction.type === 'attack' || this.attackedInSpeedSlot;
             this.attackedInSpeedSlot = false;
             this.speedTurn = null;
+            this.quickEarned.clear();
+            this.quickSpent.clear();
             await this.tracked('world-phase', this.processWorldPhase(this.activeExternalTick?.scope ?? this.worldScopeForRoundTick()));
             this.reportEndedEnemyStatuses();
             this.onRoundCompleted?.();
@@ -2200,6 +2276,7 @@ export class TurnEngine implements TurnEngineContext {
             }));
             animationHandled = true;
             this.checkWeatherMove(moveName);
+            this.noteQuickMove(enemy, moveName);
         } else {
             // No usable PP variant — still tell puppets the enemy swung
             this.onEnemyActed?.(enemy, action, []);
@@ -2242,6 +2319,11 @@ export class TurnEngine implements TurnEngineContext {
         const target = this.partyMember(targetId);
         const def = getItemDef(itemKey);
         if (!target || !def) return;
+        // The Egg is walked in the bag, never held (doc 91 §2.2, §8).
+        if (isEggItem(itemKey)) {
+            this.addMessage('dungeon.log.egg.kept', { item: def.name });
+            return;
+        }
         // A sticky pile can't be handed over either (doc 30 §1.4) — only a
         // loose copy counts, and being stuck is worth saying out loud.
         if (!this.store.inventory().some(i => i.itemKey === itemKey && i.count > 0 && !i.sticky)) {
@@ -2343,8 +2425,14 @@ export class TurnEngine implements TurnEngineContext {
         EventBus.emit(AppEvents.ITEM_TAKEN, { targetId, itemKey: held });
     }
 
+    /**
+     * A held item's flat stat bonus, added as it is given and taken away as
+     * it leaves, through the Klutz gate: a Klutz holder neither gains it nor
+     * loses it (`abilityDisablesHeldItem` reads the abilities the body has,
+     * so the two halves always agree).
+     */
     private applyHeldStatBonuses(entity: DungeonEntity, itemKey: string, sign: 1 | -1): void {
-        const held = getItemDef(itemKey)?.held;
+        const held = heldBonuses({ heldItem: itemKey, stats: entity.stats });
         if (!held) return;
         entity.stats.atk += sign * (held.atk ?? 0);
         entity.stats.def += sign * (held.def ?? 0);
@@ -2744,7 +2832,7 @@ export class TurnEngine implements TurnEngineContext {
             const leader = this.playerAdapter;
             const scale = bellyDrainScale(
                 iqBellyDrainSteps(leader) +
-                    heldBellyDrainSteps(leader.heldItem) +
+                    heldBellyDrainSteps(workingHeldItem(leader)) +
                     cafeMealBellyDrainSteps(this.cafeMeal?.buff ?? null) +
                     abilityBellyDrainSteps(leader),
             );
@@ -2816,12 +2904,37 @@ export class TurnEngine implements TurnEngineContext {
                 if (!(await this.handlePlayerDown())) return false;
             }
         }
+        // Cud Chew: a berry eaten last turn comes back at this turn's end.
+        if (this.playerAdapter.stats.hp > 0) this.itemHandler.chewCud(this.playerAdapter, this);
+
+        this.rollNoSlipCap();
 
         await this.tickAllyStatuses();
 
         if (!(await this.applyPartyWeatherChip())) return false;
         this.applyNaturalRegen();
         return true;
+    }
+
+    /**
+     * No-Slip Cap (a lookalike, doc 06 §3.12, #6643): while the leader or a
+     * local ally standing on the floor holds one, each personal turn has
+     * `BALANCE.noSlipCapStickyChancePerTurn` of gluing one clean bag pile
+     * down, through the Sticky Trap's own `makeRandomItemSticky`. The item
+     * is read through `heldBonuses`, so a Klutz holder's cap does nothing.
+     *
+     * Both draws ride the seeded stream (doc 10 §2), and nothing is drawn
+     * while nobody holds one, so every floor without a cap keeps the
+     * stream it had. The bag and the team are this client's own, so in a
+     * party only the holder's player rolls, the way Collector's box is
+     * rolled only on the KO'ing player's screen.
+     */
+    private rollNoSlipCap(): void {
+        const team = [this.playerAdapter, ...this.getAllAllies()];
+        if (!team.some(body => body.stats.hp > 0 && heldBonuses(body)?.bagTurnsSticky)) return;
+        if (gameplayRng() >= BALANCE.noSlipCapStickyChancePerTurn) return;
+        const stuck = this.store.makeRandomItemSticky();
+        if (stuck) this.addMessage(LOOKALIKE_LOG.sticky, { item: getItemDef(stuck)?.name ?? stuck });
     }
 
     /** Whether `entity` is standing on a wall tile (DmaType 0). */
@@ -2947,15 +3060,17 @@ export class TurnEngine implements TurnEngineContext {
                 (key, params) => this.addMessage(key, params),
                 this,
             );
-            if (damage <= 0) continue;
-
-            moved = true;
-            ally.stats.hp -= damage;
-            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
-                entityId: ally.id,
-                damage,
-                remainingHp: Math.max(0, ally.stats.hp),
-            });
+            if (damage > 0) {
+                moved = true;
+                ally.stats.hp -= damage;
+                EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                    entityId: ally.id,
+                    damage,
+                    remainingHp: Math.max(0, ally.stats.hp),
+                });
+            }
+            // Cud Chew, on the same personal clock as the statuses.
+            if (ally.stats.hp > 0 && this.itemHandler.chewCud(ally, this)) moved = true;
 
             if (ally.stats.hp <= 0) {
                 ally.stats.hp = 0;
@@ -3025,6 +3140,8 @@ export class TurnEngine implements TurnEngineContext {
                         if (!this.running) return false;
                     }
                 }
+                // Cud Chew: a foe fed a thrown berry chews it again too.
+                if (enemy.stats.hp > 0) this.itemHandler.chewCud(enemy, this);
             }
         }
 
@@ -3355,10 +3472,42 @@ export class TurnEngine implements TurnEngineContext {
      * Everyone but the leader who is fast enough for `threshold`, one full
      * action each, the normal round's phases in the normal round's order.
      * `walks` are the leader's own animations to play in the same batch.
+     * Then the quick actions Prankster and Triage earned in it
+     * (`runQuickActions`).
      */
     private async runSpeedSubRound(threshold: number, walks: Promise<void>[]): Promise<void> {
         const fast = (entity: DungeonEntity) =>
             (entity.stats.travelSpeed ?? 1) >= threshold && entity.stats.hp > 0;
+        if (await this.runSubRound(fast, walks, false)) await this.runQuickActions();
+    }
+
+    /**
+     * Prankster and Triage (#6486): every partner and foe whose quick move
+     * earned it one more action this turn (`noteQuickMove`) takes it now,
+     * in a round of its own run as a speed sub-round, since one more speed
+     * level is what the quick move stands for. The leader takes its own in
+     * the player phase, so it is never here. Nobody earns a second one in
+     * the same turn (`quickSpent`), so this never runs twice in a row.
+     */
+    private async runQuickActions(): Promise<void> {
+        const leaderId = this.playerAdapter.id;
+        const quick = new Set([...this.quickEarned].filter(id => id !== leaderId));
+        if (quick.size === 0) return;
+        for (const id of quick) this.quickEarned.delete(id);
+        await this.runSubRound(entity => quick.has(entity.id) && entity.stats.hp > 0, [], true);
+    }
+
+    /**
+     * One sub-round: every body but the leader that `fast` admits takes one
+     * full action, the normal round's phases in the normal round's order.
+     * A quick round (`runQuickActions`) leaves a swapped partner's claim on
+     * its next action alone. False when the run ended in it.
+     */
+    private async runSubRound(
+        fast: (entity: DungeonEntity) => boolean,
+        walks: Promise<void>[],
+        quickRound: boolean,
+    ): Promise<boolean> {
         const fastEnemies = this.isPuppet()
             ? []
             : this.getSortedEnemies().filter(enemy => fast(enemy) && !enemy.isPassive);
@@ -3368,8 +3517,8 @@ export class TurnEngine implements TurnEngineContext {
         // A partner the leader swapped with spent its next action on that
         // walk: this sub-round's, when it is fast enough to have one.
         const fastAllies = fastSquad.filter(ally => !this.swappedAllies.has(ally.id));
-        for (const ally of fastSquad) this.swappedAllies.delete(ally.id);
-        if (fastEnemies.length === 0 && fastAllies.length === 0 && walks.length === 0) return;
+        if (!quickRound) for (const ally of fastSquad) this.swappedAllies.delete(ally.id);
+        if (fastEnemies.length === 0 && fastAllies.length === 0 && walks.length === 0) return this.running;
 
         const movementPromises = [...walks];
 
@@ -3397,12 +3546,13 @@ export class TurnEngine implements TurnEngineContext {
 
         // Partners: a whole turn each, their swings queued behind the walks.
         const allyAttacks: (() => Promise<void>)[] = [];
+        const lateAllyAttacks: (() => Promise<void>)[] = [];
         this.store.setPhase('ally');
         for (const ally of fastAllies) {
             if (!this.running) break;
             await this.tracked(`speed-ally-turn:${ally.id}`, this.processEntity(ally, {
                 deferMoveAnim: anim => movementPromises.push(anim),
-                deferAttack: run => allyAttacks.push(run),
+                deferAttack: (run, last) => (last ? lateAllyAttacks : allyAttacks).push(run),
             }));
         }
 
@@ -3417,19 +3567,50 @@ export class TurnEngine implements TurnEngineContext {
         }
         // As the normal round: what the partners' blows and the walk's traps
         // felled goes down before the foes swing (`settleFaints`).
-        if (this.running && !(await this.settleFaints())) return;
+        if (this.running && !(await this.settleFaints())) return false;
 
         this.store.setPhase('enemy');
-        for (const { enemy, action } of enemyActions) {
+        const attackers = enemyActions.filter(ea => ea.action.type === 'attack');
+        const lateEnemies = attackers.filter(ea => abilityActsLast(ea.enemy, ea.action.moveName));
+        let fought = true;
+        for (const { enemy, action } of attackers) {
             if (!this.running) break;
-            if (action.type !== 'attack' || enemy.stats.hp <= 0) continue;
-            if (!(await this.runEnemyAttack(enemy, action))) break;
+            if (lateEnemies.some(late => late.enemy === enemy) || enemy.stats.hp <= 0) continue;
+            if (!(await this.runEnemyAttack(enemy, action))) { fought = false; break; }
         }
+        if (fought && this.running) fought = await this.runLateSwings(lateAllyAttacks, lateEnemies);
         for (const enemy of fastEnemies) {
             if (enemy.stats.hp > 0) enemy.returnToIdle?.();
         }
 
         this.store.syncEntities(this.snapshotEntities());
+        return fought && this.running;
+    }
+
+    /**
+     * Stall and Mycelium Might (#6486): the swings put off to the end of
+     * their round (`abilityActsLast`), the partners' first and then the
+     * foes', as the round itself orders them. False when the run ended.
+     */
+    private async runLateSwings(
+        allyAttacks: readonly (() => Promise<void>)[],
+        enemyAttacks: readonly { enemy: DungeonEntity; action: EntityAction }[],
+    ): Promise<boolean> {
+        if (allyAttacks.length > 0) {
+            this.store.setPhase('ally');
+            for (const runAttack of allyAttacks) {
+                if (!this.running) return false;
+                await this.tracked('late-ally-attack', runAttack());
+            }
+            this.store.setPhase('enemy');
+            if (this.running && !(await this.settleFaints())) return false;
+        }
+        for (const { enemy, action } of enemyAttacks) {
+            if (!this.running) return false;
+            if (enemy.stats.hp <= 0) continue;
+            if (!(await this.runEnemyAttack(enemy, action))) return false;
+        }
+        return this.running;
     }
 
     /**
@@ -3795,10 +3976,8 @@ export class TurnEngine implements TurnEngineContext {
         await this.awaitAnimation(animDone, 'player-attack');
         if (landed && moveName) {
             // Owner-local, as in the local branch: the floor's weather flips
-            // on every screen from its own copy of the event, and Double
-            // Team's speed is this body's.
+            // on every screen from its own copy of the event.
             this.checkWeatherMove(moveName);
-            await this.checkSpeedMove(moveName, adapter);
         }
         this.store.syncEntities(this.snapshotEntities());
         if (adapter.stats.hp <= 0) await this.handlePlayerDown();
@@ -3925,10 +4104,10 @@ export class TurnEngine implements TurnEngineContext {
                 }, repeat);
                 animationHandled = true;
                 cast = true;
+                if (deductPp && !repeat) this.noteQuickMove(this.playerAdapter, moveName);
             }
 
             this.checkWeatherMove(moveName);
-            await this.checkSpeedMove(moveName, this.playerAdapter);
         }
 
         // Wait for attack animation to finish if it hasn't already
@@ -4280,6 +4459,7 @@ export class TurnEngine implements TurnEngineContext {
         await this.playCombatStrikes(entity, action, animDone, results => {
             this.reportPeerFriendlyFire(entity, results, action.moveName);
         });
+        this.noteQuickMove(entity, action.moveName);
     }
 
     /**
@@ -4339,6 +4519,26 @@ export class TurnEngine implements TurnEngineContext {
      * team's PP) becomes the regular attack the AI would have picked, rather
      * than a free cast or a lost turn.
      */
+    /**
+     * Prankster and Triage (#6486): `entity` just used `moveName`. When its
+     * ability makes that move quick, and it has not had a quick action this
+     * turn, the move did not use up its action: it earns one more, as one
+     * more speed level would have given it (`quickEarned`). Nothing at the
+     * top speed level, which has no level above it, and nothing for a
+     * co-op leader, whose actions a round are the party's allowance
+     * (doc 10 §3), counted alike on every client. Reads no RNG.
+     */
+    private noteQuickMove(entity: DungeonEntity, moveName: string | undefined): void {
+        if (entity.stats.hp <= 0 || this.quickSpent.has(entity.id)) return;
+        if (entity.id === this.playerAdapter.id && this.mpRoundMode?.()) return;
+        if ((entity.stats.travelSpeed ?? 1) >= Math.max(...TurnEngine.SPEED_SUB_ROUNDS)) return;
+        const quick = abilityQuickensMove(entity, moveName);
+        if (!quick || !moveName) return;
+        this.quickSpent.add(entity.id);
+        this.quickEarned.add(entity.id);
+        this.addMessage('dungeon.log.ability.quick-move', { name: who(entity), ability: quick.name, move: moveName });
+    }
+
     private payEntityMovePp(entity: DungeonEntity, action: EntityAction): EntityAction {
         const moveName = action.moveName;
         if (action.type !== 'attack' || !moveName || action.chargedRelease) return action;
@@ -4551,8 +4751,10 @@ export class TurnEngine implements TurnEngineContext {
         opts?: {
             deferMoveAnim?: (anim: Promise<void>) => void;
             /** Queue the attack instead of running it — the round loop runs
-             *  the queued thunks after the shared movement batch. */
-            deferAttack?: (run: () => Promise<void>) => void;
+             *  the queued thunks after the shared movement batch. `last`:
+             *  Stall or Mycelium Might puts it off to the round's end
+             *  (`abilityActsLast`). */
+            deferAttack?: (run: () => Promise<void>, last: boolean) => void;
         },
     ): Promise<void> {
         const deferMoveAnim = opts?.deferMoveAnim;
@@ -4587,7 +4789,7 @@ export class TurnEngine implements TurnEngineContext {
             opts.deferAttack(async () => {
                 if (entity.stats.hp <= 0) return;
                 await this.performLinkedEntityAttack(entity, action);
-            });
+            }, abilityActsLast(entity, action.moveName));
         } else if (action.type === 'attack') {
             await this.performLinkedEntityAttack(entity, action);
         } else if (action.type === 'breakWall' && action.targetPosition) {
@@ -4641,6 +4843,8 @@ export class TurnEngine implements TurnEngineContext {
      */
     private reviveFromHeldSeed(ally: DungeonEntity): boolean {
         if (!ally.isAlly || ally.stats.hp > 0 || ally.heldItemSticky || !iqItemMaster(ally)) return false;
+        // Klutz: it will not eat a seed it is holding (`held-item-gate.ts`).
+        if (heldItemSilenced(ally)) return false;
         const itemKey = ally.heldItem;
         const def = itemKey ? getItemDef(itemKey) : undefined;
         if (!itemKey || def?.effect.kind !== 'revive') return false;
@@ -4650,6 +4854,36 @@ export class TurnEngine implements TurnEngineContext {
         EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: ally.id, itemKey });
         this.store.syncEntities(this.snapshotEntities());
         this.onAllyRevived?.(ally);
+        return true;
+    }
+
+    /**
+     * Reviser Seed (a lookalike, doc 06 §3.12, #6643), the faint half Item
+     * Master gives a held Reviver Seed, answered the Reviser's way: the
+     * revive line, then the ally bursts out laughing and faints again. It
+     * stays fainted, and the seed in its hand becomes a Plain Seed (held,
+     * not stuck), persisted through `ITEM_GIVEN` like any new item in a hand.
+     *
+     * The same guards as `reviveFromHeldSeed`: an ally with Item Master, a
+     * seed that is not stuck, and no Klutz (`workingHeldItem`). The seed is
+     * a `lookalike` effect, never a `revive`, so the real revive path, the
+     * leader's intercept and the bag's prompt all keep refusing it.
+     */
+    private reviseFromHeldSeed(ally: DungeonEntity): boolean {
+        if (!ally.isAlly || ally.stats.hp > 0 || ally.heldItemSticky || !iqItemMaster(ally)) return false;
+        const itemKey = workingHeldItem(ally);
+        const def = itemKey ? getItemDef(itemKey) : undefined;
+        if (def?.effect.kind !== 'lookalike' || def.effect.variant !== 'reviser') return false;
+        const name = who(ally);
+        this.addMessage(LOOKALIKE_LOG.reviser.revived, { name, item: def.name });
+        this.addMessage(LOOKALIKE_LOG.reviser.laughing, { name });
+        ally.heldItem = PLAIN_SEED_ITEM_ID;
+        ally.heldItemSticky = false;
+        this.addMessage(LOOKALIKE_LOG.reviser.plain, {
+            item: def.name,
+            result: getItemDef(PLAIN_SEED_ITEM_ID)?.name ?? PLAIN_SEED_ITEM_ID,
+        });
+        EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: ally.id, itemKey: PLAIN_SEED_ITEM_ID, returnedItemKey: null });
         return true;
     }
 
@@ -5262,8 +5496,12 @@ export class TurnEngine implements TurnEngineContext {
 
         // Trip trap: the knocked-out stack lands on the floor. Nothing
         // consumed `droppedItemKey` before 2026-07-27, so the item was
-        // announced and then deleted outright.
-        if (result.droppedItemKey) this.scatterItem(result.droppedItemKey, entity.position);
+        // announced and then deleted outright. The leader's stack came out
+        // of the bag (`TrapEffectHandler.trip`); an ally's or a foe's out of
+        // a hand, which no co-op refund pays back (#6482).
+        if (result.droppedItemKey) {
+            this.scatterItem(result.droppedItemKey, entity.position, entity.isPlayer);
+        }
         if (result.warp) this.warpEntity(entity);
         if (result.damage) {
             if (await this.applyTrapDamage(entity, result.damage, trapDisplayName(trapType))) return true;
@@ -7781,7 +8019,7 @@ export class TurnEngine implements TurnEngineContext {
     debugDropFloorItem(itemKey: string): boolean {
         if (this.store.looseCount(itemKey) < 1) return false;
         this.store.removeFromInventory(itemKey, 1);
-        this.scatterItem(itemKey, this.playerAdapter.position);
+        this.scatterItem(itemKey, this.playerAdapter.position, true);
         return true;
     }
 
@@ -8121,6 +8359,9 @@ export class TurnEngine implements TurnEngineContext {
         this.speedTurn = null;
         this.playerSpeedSlot = null;
         this.attackedInSpeedSlot = false;
+        this.quickEarned.clear();
+        this.quickSpent.clear();
+        this.holdLeaderSlot = false;
         this.playerAttackedThisTurn = false;
         this.regenCounters.delete(adapter.id);
         this.speedBoostCounters.delete(adapter.id);
@@ -8941,27 +9182,6 @@ export class TurnEngine implements TurnEngineContext {
         this.addMessage('dungeon.log.weather.condition.began', { condition: floorConditionLabel(condition) });
     }
 
-    private async checkSpeedMove(moveName: string, entity: DungeonEntity): Promise<void> {
-        // Only moves WITHOUT spe boost data belong here — Agility/Rock
-        // Polish/Autotomize (and every slow like String Shot) carry spe
-        // boosts and flow through combat-resolver's speed-level handling.
-        // Listing one in both places would double-step its speed level.
-        // (Tailwind was dropped 2026-07-22: isMoveImplemented blocks it from
-        // every moveset, so its entry here was unreachable.)
-        const SPEED_MOVES: Record<string, number> = {
-            'Double Team': 2,
-        };
-
-        const newSpeed = SPEED_MOVES[moveName];
-        if (newSpeed && raiseTimedTravelSpeedTo(entity.stats, newSpeed)) {
-            this.addMessage('dungeon.log.combat.speed-rose', { name: who(entity) });
-            // Play the "Double" speed-up animation if available
-            if (entity.playSpeedUpAnim) {
-                await entity.playSpeedUpAnim();
-            }
-        }
-    }
-
     /**
      * `standing`: bodies that keep their tiles while `enemies` decide (a
      * speed sub-round's slower foes). Their tiles are claimed like the
@@ -9079,6 +9299,7 @@ export class TurnEngine implements TurnEngineContext {
             learnLevelUpMoves: (entity, oldLevel, newLevel) =>
                 this.learnLevelUpMoves(entity, oldLevel, newLevel),
             moveTaught: entity => this.onMoveTaught?.(entity),
+            eatDoughSeed: () => this.onDoughSeedEaten?.() ?? false,
             stageRosterTeach: (entity, move) =>
                 this.onStageRosterTeach ? this.onStageRosterTeach(entity, move) : Promise.resolve(true),
         };
@@ -9244,11 +9465,15 @@ export class TurnEngine implements TurnEngineContext {
         // Item Master IQ: an ally's own held Reviver Seed goes first, and
         // asks nothing — it is the ally's to use.
         if (this.reviveFromHeldSeed(defeated)) return;
+        // A held Reviser Seed "revives" it, and it faints again laughing:
+        // it stays down, so the bag's seed is not offered for that faint.
+        const laughedOff = this.reviseFromHeldSeed(defeated);
 
         // Ally faint + a Reviver Seed in the bag: ASK before spending it
         // (the leader's own faint still auto-consumes, sync path). Solo-only
         // by construction — party runs are leader-only (doc 10 §1).
         if (
+            !laughedOff &&
             defeated.isAlly &&
             defeated.stats.hp <= 0 &&
             this.onConfirmAllyRevive &&
@@ -9329,7 +9554,7 @@ export class TurnEngine implements TurnEngineContext {
     leaderRecruitMods(): RecruitModifiers {
         return {
             rankBonus: this.recruitRankBonus,
-            itemBonus: getItemDef(this.playerAdapter.heldItem ?? '')?.held?.recruitBonus ?? 0,
+            itemBonus: heldBonuses(this.playerAdapter)?.recruitBonus ?? 0,
             iqBonus: iqFastFriendBonus(this.playerAdapter),
         };
     }

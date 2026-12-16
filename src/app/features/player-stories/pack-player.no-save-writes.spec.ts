@@ -21,7 +21,9 @@ import { builtCatalogScenes, catalogSceneToPack, catalogScenePack } from './lib/
 import { keeperSceneToPack, keeperSpeciesOf } from './lib/keeper-to-pack';
 import { packTemplates } from './lib/templates';
 import { SwitchingPackStage, type StandingStage } from './scenes/switching-pack-stage';
-import { PLAYER_STORY_IMAGE_BACKEND } from './services/player-image.store';
+import { PLAYER_STORY_BINDING_BACKEND, PLAYER_STORY_IMAGE_BACKEND, PlayerImageStore } from './services/player-image.store';
+import { MemoryRowBackend } from './services/player-stories-db';
+import { pngBytes } from './services/player-stories.testing';
 import { PACK_MAP_STAGES, PACK_STAGE_FACTORY, ScenePackPlayerService, type PackMapStages, type PackStageInput } from './services/scene-pack-player.service';
 
 /**
@@ -187,7 +189,7 @@ function translate(key: string, params?: Record<string, unknown>): string {
     }
 }
 
-function setup(opts: { company?: boolean } = {}) {
+function setup(opts: { company?: boolean; pictures?: { images: MemoryRowBackend; bindings: MemoryRowBackend } } = {}) {
     const profile = {
         id: 'main',
         teamName: 'Team Spec',
@@ -222,7 +224,10 @@ function setup(opts: { company?: boolean } = {}) {
         }),
     };
     const staged: string[] = [];
-    const scene = {} as Phaser.Scene;
+    /** What each picture stage drew: its texture and size, or `missing` (the empty frame and the slot's words). */
+    const pictures: string[] = [];
+    // A scene whose texture manager already holds every picture's texture: the load itself is the browser's.
+    const scene = { textures: { exists: () => true } } as unknown as Phaser.Scene;
     // The real switching stage over recording ones: a painted stage, or a
     // map stage once the sitting has travelled there.
     const recordingStage = (input: PackStageInput) => {
@@ -233,8 +238,9 @@ function setup(opts: { company?: boolean } = {}) {
                     const ref = scene.stage;
                     if ('image' in ref) {
                         const slot = input.pack.images.find(candidate => candidate.id === ref.image) ?? null;
-                        const key = slot ? await input.picture(slot) : null;
-                        return { missingPicture: key ? null : slot };
+                        const picture = slot ? await input.picture(slot) : null;
+                        pictures.push(picture ? `${picture.key} ${picture.width}x${picture.height}` : 'missing');
+                        return { missingPicture: picture ? null : slot };
                     }
                     return { missingPicture: null };
                 },
@@ -276,12 +282,13 @@ function setup(opts: { company?: boolean } = {}) {
             { provide: TranslationService, useValue: { instant: translate } },
             { provide: StorySayService, useValue: storySay },
             { provide: SceneService, useValue: { getCurrentScene: () => scene } },
-            { provide: PLAYER_STORY_IMAGE_BACKEND, useValue: null },
+            { provide: PLAYER_STORY_IMAGE_BACKEND, useValue: opts.pictures?.images ?? null },
+            { provide: PLAYER_STORY_BINDING_BACKEND, useValue: opts.pictures?.bindings ?? null },
             { provide: CrashReportService, useValue: { captureMessage: vi.fn() } },
             { provide: PACK_STAGE_FACTORY, useValue: recordingStage },
         ],
     });
-    return { service: TestBed.inject(ScenePackPlayerService), writes, box, staged, travel };
+    return { service: TestBed.inject(ScenePackPlayerService), writes, box, staged, travel, pictures };
 }
 
 describe('pack-player.no-save-writes: a player\'s story never writes the real save', () => {
@@ -342,6 +349,39 @@ describe('pack-player.no-save-writes: a player\'s story never writes the real sa
         expect(lines[4]!.choice?.options.map(option => [option.key, option.label, option.lang])).toEqual([['left', 'Left', 'en'], ['right', 'Right', 'en']]);
         expect(lines[5]!.speaker).toMatchObject({ name: 'Pikachu', who: 'hero', variant: { shiny: true } });
         expect(staged).toEqual(['scene:start', 'scene:left', 'scene:end', 'strike']);
+    });
+
+    it('draws a slot\'s own picture, else this device\'s picture bound to it, else the placeholder (PS-11)', async () => {
+        const backends = { images: new MemoryRowBackend(), bindings: new MemoryRowBackend() };
+        const { service, box, pictures, writes } = setup({ pictures: backends });
+        const store = TestBed.inject(PlayerImageStore);
+        const placeholder = 'A picture belongs here, but it is not on this device. Its words:';
+        const pack = forkPack().pack;
+        box.answering = 'last';
+
+        // An importer's device: the maker's picture is not here, so the frame and the words.
+        await service.play(pack);
+        expect(pictures).toEqual(['missing']);
+        expect(box.said.flat().map(line => line.text)).toContain(placeholder);
+
+        // The importer binds a picture of their own, of another size: the stage draws it at its own size.
+        const mine = await store.put(pngBytes(400, 300, 1));
+        if (!mine.ok) throw new Error(mine.reason);
+        await store.bind(PACK_ID, 'pic', mine.hash);
+        pictures.length = 0;
+        box.said.length = 0;
+        await service.play(pack);
+        expect(pictures).toEqual([`player-story-picture-${mine.hash} 400x300`]);
+        expect(box.said.flat().map(line => line.text)).not.toContain(placeholder);
+
+        // The maker's own picture, when this device holds it, comes first.
+        const own = await store.put(pngBytes(320, 180, 2));
+        if (!own.ok) throw new Error(own.reason);
+        const made = { ...pack, images: [{ ...pack.images[0]!, hash: own.hash }] };
+        pictures.length = 0;
+        await service.play(made);
+        expect(pictures).toEqual([`player-story-picture-${own.hash} 320x180`]);
+        expect(writes).toEqual([]);
     });
 
     it('holds the map stages around a sitting that stands on a map, and travels only when the map changes', async () => {

@@ -1,4 +1,4 @@
-import { fillsBellyWhenEaten, gummiDungeonBelly, getItemDef, isThrowOnlyItem } from '../../../../shared/config/item-registry';
+import { fillsBellyWhenEaten, gummiDungeonBelly, getItemDef, isEggItem, isThrowOnlyItem } from '../../../../shared/config/item-registry';
 import { addCombatBonus } from './entity-stats-factory';
 import type {
     ItemCategoryId,
@@ -23,6 +23,7 @@ import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
 import { hasAfflictingStatus, isEmbargoed, isHealBlocked, isMuzzled, statusBeamKey } from './status-engine';
 import { magicRoomActive } from './floor-conditions';
+import { heldBonuses, heldItemSilenced } from './held-item-gate';
 import { raiseTimedTravelSpeedTo } from './travel-speed';
 import {
     iqHealMultiplier,
@@ -45,7 +46,15 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { reachFor } from './movement-corners';
 import { CombatResolver } from './combat-resolver';
-import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import { logLine, type AddMessage, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import {
+    abilityBerryHealFraction,
+    abilityBerryRepeatTurns,
+    abilityBerryScalar,
+    abilityNamed,
+    abilityUnnervesEater,
+    type TeamAbility,
+} from './ability-engine';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import type { PeerItemFlight, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import { markSupport } from './replicated-hits';
@@ -54,6 +63,7 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import { who } from './log-ref';
 import { wholeFloorTiles } from './whole-floor-tiles';
 import { moveRankPpBonus } from './body-move-ranks';
+import { runLookalikeEffect } from './lookalike-effects';
 import type { ItemResolution } from '../../../multiplayer/lib/item-resolution';
 
 
@@ -98,13 +108,53 @@ const GRIMY_STATUSES: readonly StatusType[] = ['poison', 'sleep', 'muzzled'];
 const EATEN_CATEGORIES: readonly ItemCategoryId[] = ['food', 'berry', 'seed', 'drink'];
 
 /**
+ * How an item's effect reached a body, for the berry abilities (#6486):
+ * `eaten` from the bag, from its own hand or thrown into its mouth;
+ * `shared`, a share of the leader's berry (Nature Gifter), which is not a
+ * berry this body ate; `again`, Cud Chew's second helping.
+ */
+type EatenAs = 'eaten' | 'shared' | 'again';
+
+/**
+ * Unnerve: the foe whose nerve keeps `eater` from eating this item, or
+ * undefined. Berries and seeds only, as the main series' Berries; a food,
+ * a drink or a Gummi is eaten in spite of it.
+ */
+function unnervedBy(def: ItemDef, eater: DungeonEntity, context: TurnEngineContext): TeamAbility | undefined {
+    if (def.category !== 'berry' && def.category !== 'seed') return undefined;
+    return abilityUnnervesEater(eater, context.getFloorBodies?.() ?? []);
+}
+
+/**
+ * Cheek Pouch: the extra HP this berry gives `eater`, before the cap at its
+ * maximum: a share of its max HP, rounded down and at least 1. 0 for any
+ * other item, without the ability, and under Heal Block.
+ */
+function cheekPouchHeal(def: ItemDef, eater: DungeonEntity): number {
+    if (def.category !== 'berry' || isHealBlocked(eater)) return 0;
+    const fraction = abilityBerryHealFraction(eater);
+    return fraction > 0 ? Math.max(1, Math.floor(eater.stats.maxHp * fraction)) : 0;
+}
+
+/**
+ * Cud Chew: book the berry `eater` just ate to work again. Counted down at
+ * the end of each of its own turns, this one's included, so the tuned one
+ * turn lands at the end of the next. A later berry replaces the booking.
+ */
+function scheduleCudChew(def: ItemDef, eater: DungeonEntity): void {
+    if (def.category !== 'berry') return;
+    const afterTurns = abilityBerryRepeatTurns(eater);
+    if (afterTurns === undefined) return;
+    eater.cudChew = { itemKey: def.id, turnsLeft: afterTurns + 1 };
+}
+
+/**
  * Does this Pokémon's held item make everything it throws pierce?
  * (Pierce Band, doc 06 §2.) A lookup and never a stored flag, so the answer
- * changes the instant the item does.
+ * changes the instant the item does. Never for a Klutz holder (`heldBonuses`).
  */
 export function thrownPierceFromHeldItem(entity: DungeonEntity): boolean {
-    if (!entity.heldItem) return false;
-    return getItemDef(entity.heldItem)?.held?.thrownPierce === true;
+    return heldBonuses(entity)?.thrownPierce === true;
 }
 
 /**
@@ -114,6 +164,8 @@ export function thrownPierceFromHeldItem(entity: DungeonEntity): boolean {
  * is their decision (owner report 2026-09-25) — see `isCatchableThrow`.
  */
 export function isSupportiveEffect(kind: string): boolean {
+    // Never a `lookalike` (doc 06 §3.12): an Oren Berry looks like help and
+    // hurts, so a teammate's client is never handed one to apply as help.
     return kind === 'heal-hp' || kind === 'cure-status' || kind === 'restore-pp';
 }
 
@@ -158,7 +210,12 @@ export function thrownItemDamage(def: ItemDef, thrower: DungeonEntity): number {
 const usedItem = (user: DungeonEntity, item: string): LogLine =>
     logLine('dungeon.log.item.used', { name: who(user), item });
 
-/** Effects representable by itemUsed without owner-only bag/PP/save state. */
+/**
+ * Effects representable by itemUsed without owner-only bag/PP/save state.
+ * Never a `lookalike` (doc 06 §3.12): each variant's effect block decides
+ * where it resolves. The Wander Gummi is the one lookalike on an ordinary
+ * kind (`apply-status`), and the host resolves it as it would a Blinker Seed.
+ */
 export function hostResolvesItem(def: ItemDef): boolean {
     return def.effect.kind === 'heal-hp' || def.effect.kind === 'apply-status' ||
         (def.effect.kind === 'room-effect' && def.effect.effect in ROOM_STATUS);
@@ -300,9 +357,21 @@ export class ItemUseHandler {
             result.log.push(typeof key === 'string' ? logLine(key, params) : key);
         const effect = def.effect;
         if (resolve && effect.kind === 'heal-hp') {
-            const amount = Math.min(Math.round(effect.amount * iqHealMultiplier(user)), user.stats.maxHp - user.stats.hp);
-            result.self.heal = Math.max(0, amount);
+            // Ripen and Cheek Pouch, read off the eater's sheet as the
+            // owner's own board reads them (`executeSync`, `afterBerry`).
+            const ripen = this.berryScalar(def, user, 'eaten', say);
+            const missing = user.stats.maxHp - user.stats.hp;
+            const amount = Math.max(0, Math.min(Math.round(effect.amount * iqHealMultiplier(user) * ripen), missing));
             say('dungeon.log.item.heal-hp', { name: who(user), item: def.name, amount });
+            const pouch = Math.min(cheekPouchHeal(def, user), missing - amount);
+            if (pouch > 0) {
+                say('dungeon.log.ability.healed-by', {
+                    name: who(user),
+                    ability: abilityNamed(user, 'berryHeal'),
+                    amount: pouch,
+                });
+            }
+            result.self.heal = amount + Math.max(0, pouch);
         } else if (resolve && effect.kind === 'apply-status') {
             // The actor is a detached mirror, including for the host's own use.
             if (this.statusEngine?.apply(user, effect.status, say)) result.self.status = [effect.status];
@@ -400,6 +469,19 @@ export class ItemUseHandler {
             return false;
         }
 
+        // Unnerve (#6486): a foe's nerve is on the same mouth, and refused the
+        // same way, nothing spent.
+        const nerve = unnervedBy(def, target, context);
+        if (nerve) {
+            context.addMessage('dungeon.log.ability.unnerved', {
+                name: who(target),
+                item: def.name,
+                source: who(nerve.holder),
+                ability: nerve.ability,
+            });
+            return false;
+        }
+
         const sendUse = this.partyItemsEnabled?.() ? this.sendUse : undefined;
         if (sendUse && target === entity && hostResolvesItem(def)) {
             this.store.removeFromInventory(itemKey);
@@ -407,6 +489,8 @@ export class ItemUseHandler {
             // seed's status, never this team's belly, so it fills here.
             this.fillBellyFromEating(def, context);
             sendUse(itemKey, entity, true);
+            // The host resolved the berry; when it comes back is this body's.
+            scheduleCudChew(def, entity);
             await this.shareNatureGift(def, entity, entity, context);
             return true;
         }
@@ -469,7 +553,8 @@ export class ItemUseHandler {
         for (const ally of context.getAllAllies?.() ?? []) {
             if (ally === eater || ally.isRemotePeer || ally.stats.hp <= 0) continue;
             if (!this.itemNeeded(def.effect, ally, false)) continue;
-            await this.execute(def.effect, def, ally, ally, context);
+            // A share of the leader's berry, not a berry this ally ate.
+            await this.execute(def.effect, def, ally, ally, context, undefined, 'shared');
         }
     }
 
@@ -490,6 +575,9 @@ export class ItemUseHandler {
         if (!def || !EATEN_CATEGORIES.includes(def.category) || !isSupportiveEffect(def.effect.kind)) return false;
         if (!this.itemNeeded(def.effect, entity, true)) return false;
         if (isEmbargoed(entity) || isMuzzled(entity)) return false;
+        // Klutz will not eat what it holds, and a foe's Unnerve keeps it from
+        // eating at all (#6486); either way the berry stays in its hand.
+        if (heldItemSilenced(entity) || unnervedBy(def, entity, context)) return false;
         if (magicRoomActive(context.getFloorConditions?.() ?? [])) return false;
         // The heal and PP lines already say who ate what; a cure's lines
         // name only the condition, so the berry is named first.
@@ -572,6 +660,13 @@ export class ItemUseHandler {
         if (!this.hasItem(itemKey, context)) return false;
         const def = getItemDef(itemKey);
         if (!def) return false;
+        // The Egg stays in the bag (doc 91 §8): thrown, it lands on a floor
+        // the run leaves behind, and an Egg not carried out is lost. It is
+        // held on to, as a refused throw (Embargo's) holds on to its item.
+        if (isEggItem(itemKey)) {
+            context.addMessage('dungeon.log.egg.kept', { item: def.name });
+            return false;
+        }
 
         // Embargo covers the throw as well (doc 30 §1.1): a throw is the
         // other half of the bag menu's "use", and a Blast Seed hurled at a
@@ -676,21 +771,33 @@ export class ItemUseHandler {
             // Nothing in the flight path: the item lands on the last open
             // tile — for a straight throw that's the tile hugging the wall
             // it smacked into (doc 06 §3.6), not thin air.
-            if (rest) {
-                this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
-                EventBus.emit(AppEvents.ITEM_DROPPED, { ...rest, itemKey });
-            }
+            //
+            // Out of the bag and narrated BEFORE the drop is announced: in a
+            // party a drop the floor host can never receive is refunded by
+            // the ITEM_DROPPED listener (#6482), which needs the bag to have
+            // let go of it already and its line to follow the landing's.
+            this.store.removeFromInventory(itemKey);
             context.addMessage(
                 rest
                     ? logLine('dungeon.log.item.throw-landed', { item: itemName })
                     : logLine('dungeon.log.item.throw-vanished'),
             );
-            this.store.removeFromInventory(itemKey);
+            if (rest) {
+                this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
+                EventBus.emit(AppEvents.ITEM_DROPPED, { ...rest, itemKey, fromBag: true });
+            }
             return true;
         }
 
         if (catcher) return this.catchThrow(itemKey, itemName, catcher, path, context);
 
+        // The first teammate a supportive item reaches carries it (#6482):
+        // that hit's intent is the one a co-op refund pays it back on. A
+        // second teammate down a piercing line is reached by the same item.
+        // Out of the bag first, so such a refund (the scene's PEER_ITEM_HIT
+        // listener) finds the bag without it.
+        this.store.removeFromInventory(itemKey);
+        let carried = false;
         for (const target of targets) {
             // A remote teammate mirror is cosmetic — presence re-clamps it
             // within a tick, so local effects are lies. Supportive throws
@@ -698,7 +805,7 @@ export class ItemUseHandler {
             // effect (doc 10 §2 owner authority). Thrown damage at peers
             // stays out (friendly-fire policy undecided).
             if (target.isRemotePeer) {
-                this.throwAtTeammate(def, itemKey, target, context);
+                carried = this.throwAtTeammate(def, itemKey, target, context, !carried) || carried;
                 continue;
             }
             // Orbs activate through Use, not Throw. A hit used to consume the
@@ -725,8 +832,6 @@ export class ItemUseHandler {
                 }
             }
         }
-
-        this.store.removeFromInventory(itemKey);
         return true;
     }
 
@@ -740,22 +845,28 @@ export class ItemUseHandler {
         itemKey: string,
         target: DungeonEntity,
         context: TurnEngineContext,
-    ): void {
+        carries: boolean,
+    ): boolean {
         if (def.throwable?.applyEffectOnHit && isSupportiveEffect(def.effect.kind)) {
-            EventBus.emit(AppEvents.PEER_ITEM_HIT, {
-                peerEntityId: target.id,
-                itemKey,
-            });
+            // Narrated before the hit is announced: a hit the floor host can
+            // never receive is refunded by the scene's PEER_ITEM_HIT
+            // listener (#6482), and its line follows this one.
             context.addMessage('dungeon.log.item.throw-hit', {
                 item: def.name,
                 name: who(target),
             });
-        } else {
-            context.addMessage('dungeon.log.item.throw-bounced', {
-                item: def.name,
-                name: who(target),
+            EventBus.emit(AppEvents.PEER_ITEM_HIT, {
+                peerEntityId: target.id,
+                itemKey,
+                ...(carries ? { fromBag: true as const } : {}),
             });
+            return true;
         }
+        context.addMessage('dungeon.log.item.throw-bounced', {
+            item: def.name,
+            name: who(target),
+        });
+        return false;
     }
 
     /**
@@ -780,14 +891,23 @@ export class ItemUseHandler {
         send: NonNullable<ItemUseHandler['sendThrow']>,
     ): Promise<boolean> {
         this.store.removeFromInventory(itemKey);
+        // The throw's own intent carries the item, so no teammate hit does.
         for (const target of targets) {
-            if (target.isRemotePeer) this.throwAtTeammate(def, itemKey, target, context);
+            if (target.isRemotePeer) this.throwAtTeammate(def, itemKey, target, context, false);
         }
         const ticket = send({ itemKey, thrower: entity, direction: entity.direction, hitDelayMs: ITEM_THROW_LAUNCH_MS });
         const settled: HostThrowSettlement = ticket ? await ticket.settled : 'refused';
-        if (settled === 'refused') this.store.addToInventory(itemKey);
         if (settled !== 'drawn') {
             context.addMessage('dungeon.log.party.throw-lost', { name: who(entity), item: def.name });
+        }
+        // Refused (or never sent): the item comes back, and says so (#6482).
+        // A full bag cannot take it, and that is said too. Lost (no answer in
+        // time, or the floor ended) is not refunded here: a late outcome
+        // still lands, and the floor's end refunds what never reached the
+        // host (the scene's `refundUnsentItems`).
+        if (settled === 'refused') {
+            const back = this.store.addToInventory(itemKey);
+            context.addMessage(back ? 'dungeon.log.mp.refunded' : 'dungeon.log.mp.refund-full', { item: def.name });
         }
         return true;
     }
@@ -846,13 +966,22 @@ export class ItemUseHandler {
                 damage = thrownItemDamage(def, thrower);
                 this.woundWithItem(target, damage, thrower, context, def.name);
             }
-            const fainted = before.hp > 0 && target.stats.hp <= 0;
-            if (fainted) {
+            const faint = (): true => {
                 target.stats.hp = 0;
                 context.addMessage('dungeon.log.combat.fainted', { name: who(target) });
                 if (!target.isAlly) defeats.push(target.id);
-            } else if (def.throwable?.applyEffectOnHit && def.effect.kind !== 'damage' && def.effect.kind !== 'teach-move') {
+                return true;
+            };
+            let fainted = before.hp > 0 && target.stats.hp <= 0 && faint();
+            if (!fainted && def.throwable?.applyEffectOnHit && def.effect.kind !== 'damage' && def.effect.kind !== 'teach-move') {
+                const hp = target.stats.hp;
                 this.executeSync(def.effect, def, thrower, target, context);
+                // A lookalike's hurt (the Oren Berry) is part of the hit: its
+                // damage on the wire, and a knock-out the host's like any.
+                if (def.effect.kind === 'lookalike' && target.stats.hp < hp) {
+                    damage += hp - target.stats.hp;
+                    fainted = hp > 0 && target.stats.hp <= 0 && faint();
+                }
             }
             hits.push(hitFrom(target, before, damage, fainted));
         }
@@ -906,15 +1035,18 @@ export class ItemUseHandler {
             context.addMessage('dungeon.log.item.throw-vanished');
             return true;
         }
+        // Narrated before the drop is announced, whose refund line (a drop
+        // the floor host can never receive, #6482) follows it.
+        context.addMessage('dungeon.log.item.throw-passed', {
+            name: who(catcher),
+            item: itemName,
+        });
         this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
         EventBus.emit(AppEvents.ITEM_DROPPED, {
             ...rest,
             itemKey,
             catcherEntityId: catcher.id,
-        });
-        context.addMessage('dungeon.log.item.throw-passed', {
-            name: who(catcher),
-            item: itemName,
+            fromBag: true,
         });
         return true;
     }
@@ -1026,6 +1158,8 @@ export class ItemUseHandler {
         context: TurnEngineContext,
         /** The move the player chose for a single-move PP item, if they did. */
         chosenMove?: string,
+        /** How the effect reached `target` (`EatenAs`); an eat unless said. */
+        how: EatenAs = 'eaten',
     ): Promise<boolean> {
         const name = def.name;
         if (effect.kind === 'damage') {
@@ -1061,14 +1195,25 @@ export class ItemUseHandler {
             // first-clear cap a seed raises the banked level and leaves the
             // body at the cap, and those levels teach their moves too.
             const before = bankedLevel(target.stats);
-            const used = this.executeSync(effect, def, user, target, context, chosenMove);
+            const used = this.executeSync(effect, def, user, target, context, chosenMove, how);
             const after = bankedLevel(target.stats);
             if (after > before && (target.isPlayer || target.isAlly) && !target.isRemotePeer) {
                 await context.learnLevelUpMoves?.(target, before, after);
             }
             return used;
         }
-        return this.executeSync(effect, def, user, target, context, chosenMove);
+        if (effect.kind === 'lookalike') {
+            // An Oren Berry's hurt (`hurt-eater`) is shown as an item's hit
+            // is. Thrown, a knock-out is the thrower's, through the defeat
+            // pipeline; eaten, the eater goes down in the turn's
+            // `settleFaints`, as a body felled by its own recoil does.
+            const hp = target.stats.hp;
+            const used = this.executeSync(effect, def, user, target, context, chosenMove, how);
+            const lost = hp - target.stats.hp;
+            if (lost > 0) await this.afterItemWound(target, lost, user, context, target !== user);
+            return used;
+        }
+        return this.executeSync(effect, def, user, target, context, chosenMove, how);
     }
 
     /**
@@ -1085,8 +1230,99 @@ export class ItemUseHandler {
         target: DungeonEntity,
         context: TurnEngineContext,
         chosenMove?: string,
+        how: EatenAs = 'eaten',
+    ): boolean {
+        const used = this.executeEffect(effect, def, user, target, context, chosenMove, how);
+        if (used) this.afterBerry(def, target, context, how);
+        return used;
+    }
+
+    /**
+     * The berry abilities' after-effects, once a berry's own effect has
+     * landed on `eater` (#6486): Cheek Pouch's extra HP, then Cud Chew's
+     * second helping booked. Nothing for any other item, for a share of
+     * someone else's berry (Nature Gifter), and no second booking for the
+     * second helping itself. Reads no RNG.
+     */
+    private afterBerry(def: ItemDef, eater: DungeonEntity, context: TurnEngineContext, how: EatenAs): void {
+        // A body its own berry knocked out (an Oren Berry, doc 06 §3.12)
+        // eats nothing more: no pouch to heal it back, no second helping.
+        if (def.category !== 'berry' || how === 'shared' || eater.stats.hp <= 0) return;
+        const pouch = Math.min(cheekPouchHeal(def, eater), eater.stats.maxHp - eater.stats.hp);
+        if (pouch > 0) {
+            eater.stats.hp += pouch;
+            context.addMessage('dungeon.log.ability.healed-by', {
+                name: who(eater),
+                ability: abilityNamed(eater, 'berryHeal'),
+                amount: pouch,
+            });
+        }
+        if (how === 'eaten') scheduleCudChew(def, eater);
+    }
+
+    /**
+     * Ripen: what this berry's HP or PP is multiplied by for `eater`, with
+     * the line that says so when it is more than 1. 1 for any other item,
+     * and for a share of someone else's berry.
+     */
+    private berryScalar(def: ItemDef, eater: DungeonEntity, how: EatenAs, say: AddMessage): number {
+        if (def.category !== 'berry' || how === 'shared') return 1;
+        const scalar = abilityBerryScalar(eater);
+        if (scalar !== 1) {
+            say('dungeon.log.ability.ripen', {
+                name: who(eater),
+                ability: abilityNamed(eater, 'berryEffectScalar'),
+                item: def.name,
+            });
+        }
+        return scalar;
+    }
+
+    /**
+     * Cud Chew's second helping (#6486), at the end of each of the holder's
+     * own turns (`TurnEngine`'s status ticks): counts down the berry it
+     * booked, and when it is due the berry works again, read as eaten again
+     * (Ripen and Cheek Pouch apply) but never booked a third time. On a
+     * host-combat floor the leader's heal is the host's, so it goes there
+     * as the first helping did. True when a berry came back. Synchronous,
+     * and reads no RNG.
+     */
+    chewCud(entity: DungeonEntity, context: TurnEngineContext): boolean {
+        const pending = entity.cudChew;
+        if (!pending) return false;
+        pending.turnsLeft -= 1;
+        if (pending.turnsLeft > 0) return false;
+        delete entity.cudChew;
+        const def = getItemDef(pending.itemKey);
+        if (!def || entity.stats.hp <= 0) return false;
+        const effect = def.effect;
+        if (effect.kind === 'damage' || effect.kind === 'teach-move') return false;
+        context.addMessage('dungeon.log.ability.cud-chew', {
+            name: who(entity),
+            ability: abilityNamed(entity, 'berryRepeat'),
+            item: def.name,
+        });
+        const sendUse = this.partyItemsEnabled?.() ? this.sendUse : undefined;
+        if (sendUse && entity.isPlayer && hostResolvesItem(def)) {
+            sendUse(def.id, entity, true);
+            return true;
+        }
+        this.executeSync(effect, def, entity, entity, context, undefined, 'again');
+        return true;
+    }
+
+    /** `executeSync`'s effects, one executor per kind (doc 06 §4). */
+    private executeEffect(
+        effect: Exclude<ItemEffect, { kind: 'damage' | 'teach-move' }>,
+        def: ItemDef,
+        user: DungeonEntity,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+        chosenMove: string | undefined,
+        how: EatenAs,
     ): boolean {
         const name = def.name;
+        const say: AddMessage = (key, params) => context.addMessage(key, params);
         switch (effect.kind) {
             case 'heal-hp': {
                 // Heal Block (EoS, dungeon moves 2/2): the berry is eaten and
@@ -1095,8 +1331,10 @@ export class ItemUseHandler {
                     context.addMessage('dungeon.log.status.healBlock.blocked', { name: who(target) });
                     return true;
                 }
-                // Wise Healer IQ skill boosts healing by 15%.
-                const amount = Math.round(effect.amount * iqHealMultiplier(target));
+                // Wise Healer IQ skill boosts healing by 15%, and Ripen
+                // doubles a berry's.
+                const ripen = this.berryScalar(def, target, how, say);
+                const amount = Math.round(effect.amount * iqHealMultiplier(target) * ripen);
                 const healed = Math.min(amount, target.stats.maxHp - target.stats.hp);
                 target.stats.hp += healed;
                 context.addMessage('dungeon.log.item.heal-hp', {
@@ -1194,7 +1432,11 @@ export class ItemUseHandler {
                     context.addMessage('dungeon.log.item.pp-full');
                     return false;
                 }
-                this.ppTracker.restorePP(target.id, slot.name, effect.amount);
+                this.ppTracker.restorePP(
+                    target.id,
+                    slot.name,
+                    Math.round(effect.amount * this.berryScalar(def, target, how, say)),
+                );
                 context.addMessage('dungeon.log.item.pp-one', {
                     name: who(target),
                     item: name,
@@ -1490,6 +1732,12 @@ export class ItemUseHandler {
                 context.addMessage('dungeon.log.item.link-box', { item: name });
                 return false;
 
+            // An Egg is walked, not used (doc 91 §2.2): carried in the bag
+            // it counts steps. Refused like the Key, item and turn kept.
+            case 'egg':
+                context.addMessage('dungeon.log.item.egg', { item: name });
+                return false;
+
             case 'tunnel': {
                 // The Tunnel Wand (`digTunnel`). Nothing to dig is not a use:
                 // the wand stays in the bag and the turn is not spent, the
@@ -1507,6 +1755,16 @@ export class ItemUseHandler {
                 );
                 return true;
             }
+
+            // The lookalikes (doc 06 §3.12): `lookalike-effects.ts`. The
+            // Wander Gummi is `apply-status` above, and the Plain Seed
+            // `heal-belly`.
+            case 'lookalike':
+                return runLookalikeEffect(effect, def, user, target, context, {
+                    store: this.store,
+                    ppTracker: this.ppTracker,
+                    statusEngine: this.statusEngine,
+                });
 
             case 'none':
             default:
@@ -1818,12 +2076,27 @@ export class ItemUseHandler {
         itemName: string,
     ): Promise<void> {
         this.woundWithItem(target, damage, attacker, context, itemName);
+        await this.afterItemWound(target, damage, attacker, context, true);
+    }
+
+    /**
+     * What follows an item's hit once the HP is gone: the damage shown and,
+     * when `defeats` and the hit knocked it out, the faint. Without
+     * `defeats` the body is left at 0 HP for the turn's `settleFaints`.
+     */
+    private async afterItemWound(
+        target: DungeonEntity,
+        damage: number,
+        attacker: DungeonEntity,
+        context: TurnEngineContext,
+        defeats: boolean,
+    ): Promise<void> {
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
             entityId: target.id,
             damage,
             remainingHp: Math.max(0, target.stats.hp),
         });
-        if (target.stats.hp <= 0) {
+        if (defeats && target.stats.hp <= 0) {
             target.stats.hp = 0;
             context.addMessage('dungeon.log.combat.fainted', { name: who(target) });
             EventBus.emit(AppEvents.ENTITY_DEFEATED, {

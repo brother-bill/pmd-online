@@ -12,6 +12,11 @@ import {
     storyGuestAnimations,
     storyGuestBeats,
     storyGuestLoadAnimations,
+    storyGuestOnFloor,
+    TYRANITAR_CHASM_GUEST,
+    TYRANITAR_FOREST_PATH_GUEST,
+    TYRANITAR_ROCK_PATH_GUEST,
+    TYRANITAR_SIDE_PATH_GUEST,
     type StoryGuestBeat,
     type StoryGuestDef,
     type StoryGuestLine,
@@ -92,6 +97,10 @@ describe('story guests: the scenes as written', () => {
         expect(keys(CHIME_GUEST)).toEqual([1, 2, 3, 4, 5].map(n => `story.act2.chime.northern.join.${n}`));
         expect(keys(CHIME_SKY_TOWER_GUEST)).toEqual([1, 2, 3, 4].map(n => `story.act2.chime.sky.join.${n}`));
         expect(keys(JIRACHI_GUEST)).toEqual([1, 2, 3, 4].map(n => `story.act2.jirachi.day7.join.${n}`));
+        for (const guest of [TYRANITAR_ROCK_PATH_GUEST, TYRANITAR_SIDE_PATH_GUEST, TYRANITAR_FOREST_PATH_GUEST]) {
+            expect(keys(guest), guest.dungeonId).toEqual([1, 2, 3, 4, 5].map(n => `story.act4.tyranitar.paths.join.${n}`));
+        }
+        expect(keys(TYRANITAR_CHASM_GUEST)).toEqual([1, 2, 3, 4, 5].map(n => `story.act4.tyranitar.chasm.join.${n}`));
         for (const guest of STORY_GUESTS) {
             for (const entry of storyGuestBeats(guest)) {
                 if (isStoryGuestLine(entry)) expect(typeof lookup(entry.key), entry.key).toBe('string');
@@ -141,6 +150,71 @@ describe('story guests: the scenes as written', () => {
             'anim guest Sleep/Idle',
         ]);
         expect(shape(JIRACHI_GUEST.support?.firstHeal ?? [])).toEqual(['anim guest Wake/-', 'sparkle guest', 'guest:day7.heal']);
+    });
+
+    it('the Paths: the camera finds Tyranitar, a "…", the Partner turns to him with a "♪", and he turns to the hero for what they came for', () => {
+        for (const guest of [TYRANITAR_ROCK_PATH_GUEST, TYRANITAR_SIDE_PATH_GUEST, TYRANITAR_FOREST_PATH_GUEST]) {
+            expect(shape(guest.joinLines), guest.dungeonId).toEqual([
+                'pan guest',
+                'emote guest …',
+                'guest:join.1',
+                'face partner to guest',
+                'emote partner ♪',
+                'partner:join.2',
+                'guest:join.3',
+                'face guest to hero',
+                'guest:join.4',
+                'partner:join.5',
+            ]);
+        }
+    });
+
+    it('the Chasm: the Partner turns to Tyranitar to ask, a "…" over the spoon, and the hero turns to answer him', () => {
+        expect(shape(TYRANITAR_CHASM_GUEST.joinLines)).toEqual([
+            'pan guest',
+            'guest:join.1',
+            'face partner to guest',
+            'partner:join.2',
+            'emote guest …',
+            'guest:join.3',
+            'face guest to hero',
+            'guest:join.4',
+            'face hero to guest',
+            'hero:join.5',
+        ]);
+    });
+
+    it('Tyranitar (doc 71 §3, §15 item 5): one id and one body on all four runs, each while its own beat is due', () => {
+        const runs = {
+            'rock-path': [TYRANITAR_ROCK_PATH_GUEST, 'act4.okidogi', 'walks-in'],
+            'side-path': [TYRANITAR_SIDE_PATH_GUEST, 'act4.munkidori', 'walks-in'],
+            'forest-path': [TYRANITAR_FOREST_PATH_GUEST, 'act4.fezandipiti', 'walks-in'],
+            'silent-chasm': [TYRANITAR_CHASM_GUEST, 'act4.pecharunt', 'stays-above'],
+        } as const;
+        for (const [dungeonId, [guest, beat, keeperRoom]] of Object.entries(runs)) {
+            expect(guest).toMatchObject({ id: 'story-guest-tyranitar', species: 'Tyranitar', dexNo: 248, name: 'Tyranitar', dungeonId, beat, keeperRoom });
+            expect(STORY_GUESTS).toContain(guest);
+        }
+        expect(new Set(Object.values(runs).map(([guest]) => guest.flag)).size).toBe(4);
+        // One guest per dungeon: `storyGuestFor` takes the first it finds there.
+        const dungeons = STORY_GUESTS.map(guest => guest.dungeonId);
+        expect(new Set(dungeons).size).toBe(dungeons.length);
+    });
+});
+
+describe('storyGuestOnFloor (what `{ guest }` reads)', () => {
+    const tyranitar = (hp: number) => ({ id: TYRANITAR_CHASM_GUEST.id, stats: { hp } });
+    const partner = { id: 'ally-1', stats: { hp: 30 } };
+
+    it("finds the guest that set the flag among the team, on its feet, in its own dungeon only", () => {
+        const standing = tyranitar(40);
+        expect(storyGuestOnFloor(TYRANITAR_CHASM_GUEST.flag, 'silent-chasm', [partner, standing])).toBe(standing);
+        expect(storyGuestOnFloor(TYRANITAR_CHASM_GUEST.flag, 'silent-chasm', [partner, tyranitar(0)])).toBeNull();
+        expect(storyGuestOnFloor(TYRANITAR_CHASM_GUEST.flag, 'silent-chasm', [partner])).toBeNull();
+        // The same body on a Path answers that Path's flag, not the Chasm's.
+        expect(storyGuestOnFloor(TYRANITAR_CHASM_GUEST.flag, 'rock-path', [standing])).toBeNull();
+        expect(storyGuestOnFloor(TYRANITAR_ROCK_PATH_GUEST.flag, 'rock-path', [standing])).toBe(standing);
+        expect(storyGuestOnFloor('no-such-flag', 'silent-chasm', [standing])).toBeNull();
     });
 });
 

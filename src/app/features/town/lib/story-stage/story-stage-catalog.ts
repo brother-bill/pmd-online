@@ -16,7 +16,9 @@
 import { BOSS_ENCOUNTERS } from '../../../dungeon/config/boss-encounters.config';
 import { PLOT_GRANT_BEAT } from '../../../../shared/config/home.config';
 import { HOME_ARRIVAL_BEAT } from '../../../story/lib/home-arrival';
-import type { StoryBeatEffects } from './story-timeline';
+import { STORY_QUESTS, prerequisiteQuests, type StoryQuestDef } from '../../../story/config/story-quests';
+import type { Gate } from '../../../../shared/lib/progression-gate/gate';
+import type { StoryBeatEffects, TimelineQuestBeat } from './story-timeline';
 
 /**
  * What sets off a beat whose home is a MAP (`home.kind === 'district'`),
@@ -58,7 +60,7 @@ export const STORY_BEAT_TRIGGERS: Readonly<Record<string, StoryBeatTrigger>> = {
     'home.arrival': { does: "arriving at your camp for the first time, straight after the tutorial family's thanks" },
     'square.pond': { does: 'arriving on the Landing (south road) with the pond open', door: 'pond' },
     'square.yard': { station: 'yard', does: "walking up to the Play Yard's table on the Guild Grounds (north road)" },
-    'square.post-intro': { station: 'post', does: "walking up to Pelipper's Trade Post counter on the Landing (south road)" },
+    'square.post-intro': { station: 'postmaster', does: "walking up to the postmaster's window in the Pelipper Post Office, behind the Guild Grounds' Pelipper door (north road)" },
     'act2.sea-sound': { does: 'arriving on the Landing (south road)' },
     'act2.saltlight': { does: 'arriving on the Landing (south road)' },
     'act2.cafe-visitor': { does: 'arriving on the Guild Grounds (north road)' },
@@ -125,4 +127,30 @@ export function storySittings(): Record<string, readonly string[]> {
         if (story?.alsoPlays?.length) out[story.beat] = story.alsoPlays;
     }
     return out;
+}
+
+/**
+ * Every beat a story quest records when claimed (`setsBeat`), with the gate
+ * its quest chain is offered on, for `buildStoryTimeline` and `beatChain`:
+ * the quest's own `requires` and, through `requires.quest`, every earlier
+ * quest's (each of several, when it waits on more than one), since a natural player claims each as soon as it is offered.
+ * The board's other conditions (the mission's dungeon open, the tutorial
+ * settled) hold long before any such quest on the line.
+ */
+export function storyQuestBeats(quests: readonly StoryQuestDef[] = STORY_QUESTS): TimelineQuestBeat[] {
+    const byId = new Map(quests.map(quest => [quest.id, quest]));
+    const gateOf = (quest: StoryQuestDef, seen: ReadonlySet<string>): Gate => {
+        const r = quest.requires;
+        const of: Gate[] = [];
+        if (r.beat) of.push({ kind: 'beat', beat: r.beat });
+        if (r.dungeonCleared) of.push({ kind: 'cleared', dungeonId: r.dungeonCleared });
+        if (r.rankTier) of.push({ kind: 'rank', tier: r.rankTier });
+        // Every quest it waits on (A3-4b's shell waits on three).
+        for (const id of prerequisiteQuests(r)) {
+            const prior = byId.get(id);
+            if (prior && !seen.has(prior.id)) of.push(gateOf(prior, new Set([...seen, prior.id])));
+        }
+        return { kind: 'all', of };
+    };
+    return quests.flatMap(quest => (quest.setsBeat ? [{ beat: quest.setsBeat, requires: gateOf(quest, new Set([quest.id])) }] : []));
 }

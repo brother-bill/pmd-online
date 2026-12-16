@@ -239,6 +239,19 @@ describe('hub-chatter — content', () => {
         expect(chatterSpeakerAt(def({ lines: 3 }), 2)).toBe('shop');
     });
 
+    it("the Kecleon bargain waits for Act 4's epilogue and alternates shop, TM shop (A4-7e)", () => {
+        const bargain = HUB_CHATTER.find(entry => entry.id === 'act4-kecleon-bargain')!;
+        expect(chatterMatches(bargain, state())).toBe(false);
+        expect(chatterMatches(bargain, state({ beats: new Set(['act4.return', 'act4.two-seats']) }))).toBe(false);
+        expect(chatterMatches(bargain, state({ beats: new Set(['act4.epilogue.complete']) }))).toBe(true);
+        expect(eligibleChatter(state({ beats: new Set(['act4.epilogue.complete']) })).map(e => e.id))
+            .toContain('act4-kecleon-bargain');
+        // Every save hears the walk's "Eighty", so no Kecleon dinner gate.
+        expect(bargain.requires).toEqual({ beats: ['act4.epilogue.complete'] });
+        expect([0, 1, 2, 3].map(i => chatterSpeakerAt(bargain, i))).toEqual(['shop', 'tmshop', 'shop', 'tmshop']);
+        expect(chatterLineKeys(bargain).map(key => enNode(key))).toEqual(['Eighty.', 'Seventy-five.', '…Eighty, then.', 'Fine.']);
+    });
+
     it('line keys hang off the keyBase, 1-indexed', () => {
         expect(chatterLineKeys(def({ lines: 2 }))).toEqual([
             'story.chatter.test.1',

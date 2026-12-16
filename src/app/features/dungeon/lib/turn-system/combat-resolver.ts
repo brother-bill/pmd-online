@@ -52,7 +52,7 @@ import {
     type StrikeUse,
 } from './strike-inputs';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { heldBonuses } from './held-item-gate';
 import type { CombatEvent, DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
 import type { CombatResult } from './combat-result';
 import { moveUseFailed, recordMoveOutcome } from './move-outcome';
@@ -87,6 +87,7 @@ import {
     abilitySurvivesOHKO,
     abilityBlocksMoveFlag,
     abilityTurnsStatusMove,
+    abilityTurnsQuickMove,
     abilityBlocksSecondaries,
     abilityCritBonus,
     abilityCritsPoisoned,
@@ -2576,6 +2577,41 @@ export class CombatResolver {
             };
         }
 
+        // Armor Tail, Dazzling, Queenly Majesty: a quick move a foe aims at
+        // the holder or a teammate near it is turned away, beside the guards
+        // and for their reasons (before the accuracy roll, never a miss to
+        // profit from, nothing drawn). Prankster's quickened status move does
+        // nothing to a Dark-type foe here too.
+        const quickTurned = typeless
+            ? undefined
+            : abilityTurnsQuickMove(attacker, target, moveName, context.getFloorBodies?.() ?? []);
+        if (quickTurned) {
+            const blocked = quickTurned.kind === 'dark'
+                ? logLine('dungeon.log.ability.quick-move-dark', {
+                      name: who(target),
+                      source: who(attacker),
+                      ability: quickTurned.ability,
+                      move: moveName,
+                  })
+                : logLine('dungeon.log.ability.quick-move-turned', {
+                      name: who(target),
+                      source: who(quickTurned.holder),
+                      ability: quickTurned.ability,
+                      move: moveName,
+                  });
+            context.addMessage(blocked);
+            return {
+                hit: false,
+                damage: 0,
+                messages: [blocked],
+                targetDefeated: false,
+                targetId: target.id,
+                ...moveVfx(move),
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+            };
+        }
+
         // Soundproof: a sound move simply does not reach the holder. Placed
         // beside Protect rather than at the damage step, and for the same
         // reason — it has to hold against a status move (Sing, Growl,
@@ -3092,9 +3128,8 @@ export class CombatResolver {
         });
 
         // Joy Ribbon (doc 06 §2): the holder turns damage taken into XP
-        const xpPerDamage = context.isXpDisabled?.()
-            ? 0
-            : (getItemDef(target.heldItem ?? '')?.held?.xpFromDamage ?? 0);
+        // (never a Klutz holder's, `heldBonuses`)
+        const xpPerDamage = context.isXpDisabled?.() ? 0 : (heldBonuses(target)?.xpFromDamage ?? 0);
         const joyXp = finalDamage * xpPerDamage;
         if (joyXp > 0 && target.stats.hp > 0 && (target.isPlayer || target.isAlly)) {
             target.stats.xp = (target.stats.xp ?? 0) + joyXp;

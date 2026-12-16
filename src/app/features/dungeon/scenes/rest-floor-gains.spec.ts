@@ -73,7 +73,7 @@ describe('Save & leave leaves this floor\'s gains behind', () => {
             persistLeader: async () => {},
             crashReports: { reportRejection: () => () => undefined },
             syncService: { pushSuspendedRun: async () => true },
-            cleanupTurnSystem: vi.fn(),
+            cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(),
             changeScene: vi.fn(),
             leaderEntry: { id: 'leader-1', heldItem: 'power_band', heldItemSticky: false },
             playerAdapter: leader,

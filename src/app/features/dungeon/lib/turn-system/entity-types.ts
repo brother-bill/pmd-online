@@ -169,7 +169,9 @@ export interface EntityAction {
      * Confusion (doc 07 §1) rewrote this action's direction. Carried so the
      * resolver knows the swing is a flailing one: a confused attack ignores
      * the move's own side filter and hits whoever is standing there,
-     * teammates included.
+     * teammates included. A blinkered Pokémon's swing at whatever stopped
+     * its walk carries it too (`EnemyAI.blinkeredTurn`, #6643): it cannot
+     * see whose side the body in its way is on, so it treats it as a foe.
      */
     confused?: boolean;
     /**
@@ -518,6 +520,14 @@ export interface DungeonEntity {
      */
     heldItemSticky?: boolean;
     /**
+     * Cud Chew (#6486): the berry this body ate, waiting to work again, and
+     * how many of its own turn ends are left until it does, the current one
+     * included. Booked and spent by `ItemUseHandler` (`chewCud`, ticked by
+     * the turn engine beside the status tick); absent when nothing waits.
+     * Owner-local, like the statuses it ticks beside: never on the wire.
+     */
+    cudChew?: { itemKey: string; turnsLeft: number };
+    /**
      * Stands where it is and takes no turn (doc 30 §1.3): the Kecleon
      * shopkeeper minding his carpet. Still solid (the grid holds it), still
      * targetable by the player, but ignored by AI until provoked. Hitting
@@ -543,6 +553,13 @@ export interface DungeonEntity {
      * living party" or "the enemies left on the floor" need no decoy branch.
      */
     isDecoy?: boolean;
+    /**
+     * Blinker (#6643): this AI-driven body's last turn was the swing at
+     * whatever stopped its straight walk, so its next walk sets off in a
+     * new random direction (`EnemyAI.blinkeredTurn`). Owner-local AI
+     * memory, like `lastKnownPlayerPos`: never on the wire.
+     */
+    blinkerSwung?: boolean;
 
     waitForAction(engine: TurnEngineContext, movementOnly?: boolean): Promise<EntityAction>;
     executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void>;
@@ -947,6 +964,12 @@ export interface TurnEngineContext {
      * does, rather than at the next checkpoint (`persistLeader`).
      */
     moveTaught?(entity: DungeonEntity): void;
+    /**
+     * The player's side ate a Dough Seed (#6643): arm the run's extra Poké
+     * piles for the next floor. False when it does nothing here (an Aegis
+     * Cave) or nothing listens, and the item says so.
+     */
+    eatDoughSeed?(): boolean;
     /**
      * A TM is about to teach `entity` `move`, the body's own side already
      * settled and the disc not yet spent. A run copy (the Pit) asks the

@@ -139,14 +139,45 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * reaches the team around its holder reads it too. Telepathy needs no
  * reach: a teammate's hit passes it by wherever it comes from.
  *
+ * ## Held items and berries
+ *
+ * Klutz is read through `held-item-gate.ts`, the one door every passive
+ * held-item read in the dungeon goes through; a Mega Stone is not one, so
+ * it still works. Unnerve, Cheek Pouch, Ripen and Cud Chew are read on
+ * `ItemUseHandler`'s eat path (its `EATEN_CATEGORIES`). Unnerve reaches the
+ * foes within `BALANCE.abilities.unnerveRadius` tiles, the team abilities'
+ * reading turned round, and wild Pokémon never eat, so it is a foe's
+ * ability that bites. A berry thrown at a Pokémon is eaten by it, so the
+ * berry three read it too; Unnerve does not, because nobody chose to eat it.
+ *
+ * ## Priority
+ *
+ * A dungeon has no priority bracket: who acts when is the speed levels'
+ * business (`travel-speed.ts`, the turn engine's sub-rounds). So a "quick"
+ * move is one the dex gives a priority above 0, or one Prankster (status
+ * moves) or Triage (moves that restore HP) quickens, and quickness is read
+ * three ways. Prankster and Triage: once a turn, a quick move does not use
+ * up its user's action, which is what one more speed level would have
+ * given it (`TurnEngine.noteQuickMove`). Armor Tail, Dazzling and Queenly
+ * Majesty: a quick move a foe aims at the holder or a teammate near it is
+ * turned away, beside the guards' refusal (`abilityTurnsQuickMove`); they
+ * were calculator abilities until they had rows here. Stall and Mycelium
+ * Might read "goes last" instead: the holder's swing resolves after every
+ * other swing of its round (`abilityActsLast`). A leader acts when its
+ * player does, so neither ever holds a leader back. Explorers of Sky read
+ * Stall as "attacks only a foe right in front of it", a limit on the AI and
+ * no use to anyone; its line says so.
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
- * lists them by name as not implemented yet. Five of them are Explorers of
- * Sky's (Honey Gather, Klutz, Quick Feet, Slow Start, Stall): each needs a
- * piece this engine lacks (a timed or conditional travel speed on floor
- * entry, a held item switch, the AI's ranged-move choice, Treasure Box
- * contents). Leaf Guard made six until the status engine learned to read
- * the floor's sky where a status lands (`StatusEngine.getWeather`, #6486).
+ * lists them by name as not implemented yet. Three of them are Explorers of
+ * Sky's (Honey Gather, Quick Feet, Slow Start): each needs a piece this
+ * engine lacks (a timed or conditional travel speed on floor entry,
+ * Treasure Box contents). Leaf Guard made six until the status engine
+ * learned to read the floor's sky where a status lands
+ * (`StatusEngine.getWeather`, #6486), Klutz made five until every passive
+ * held-item read went through one gate (`held-item-gate.ts`), and Stall
+ * made four until it was read as acting last (see "Priority").
  * The rest came after Explorers of Sky. `docs/audit/ability-coverage.md`
  * (`pnpm run audit:abilities`) lists every one, most common first, with the
  * species that hold it.
@@ -403,7 +434,59 @@ export type PMDAbilityMechanic =
     /** The holder's and its nearby teammates' hit chance is multiplied by `scalar` (Victory Star). */
     | { kind: 'teamAccuracyScalar'; scalar: number }
     /** As a floor begins, every teammate near the holder gets back `fraction` of its maximum HP (Hospitality). */
-    | { kind: 'floorEntryTeamHeal'; fraction: number };
+    | { kind: 'floorEntryTeamHeal'; fraction: number }
+    /*
+     * Held items and berries (#6486, part 4). A berry is an item of the
+     * `berry` category, eaten on `ItemUseHandler`'s eat path: from the bag,
+     * from its own hand (Item Master), or thrown into its mouth.
+     */
+    /**
+     * Klutz: the holder's held item does nothing for it. Read through
+     * `held-item-gate.ts`, the one door every passive held-item read goes
+     * through. A Mega Stone still works: Mega Evolution reads the stone off
+     * the hand, not through the gate.
+     */
+    | { kind: 'heldItemInert' }
+    /**
+     * Unnerve: a body on the other side within `radius` tiles of the holder
+     * cannot eat a berry or a seed (`abilityUnnervesEater`).
+     */
+    | { kind: 'foesCannotEat'; radius: number }
+    /** Cheek Pouch: a berry the holder eats also gives back `fraction` of its maximum HP. */
+    | { kind: 'berryHeal'; fraction: number }
+    /** Ripen: the HP or PP a berry the holder eats gives is multiplied by `scalar`. */
+    | { kind: 'berryEffectScalar'; scalar: number }
+    /** Cud Chew: a berry the holder eats works again at the end of its turn `afterTurns` turns later. */
+    | { kind: 'berryRepeat'; afterTurns: number }
+    /*
+     * Priority (#6486, part 5). A dungeon has no priority bracket, so a
+     * "quick" move is read through speed levels instead: see "Priority" in
+     * the header.
+     */
+    /**
+     * Prankster (`status`), Triage (`heal`: the dex's heal flag, the
+     * draining moves included): the holder's moves of that kind are quick.
+     * Once a turn, using one does not use up the holder's action
+     * (`TurnEngine.noteQuickMove`), unless it already moves at the top
+     * speed level. With `darkImmune`, a quick status move it aims at a
+     * Dark-type foe has no effect on it (`abilityTurnsQuickMove`).
+     */
+    | { kind: 'quickMoves'; moves: 'status' | 'heal'; darkImmune?: boolean }
+    /**
+     * Armor Tail, Dazzling, Queenly Majesty: a quick move (dex priority
+     * above 0, or one a `quickMoves` ability quickens) that a foe aims at
+     * the holder or a teammate near it is turned away (`abilityTurnsQuickMove`).
+     */
+    | { kind: 'teamQuickMoveGuard' }
+    /**
+     * Stall (every move and the regular attack), Mycelium Might (`status`
+     * moves only): the holder's swing resolves after every other swing of
+     * the round it acts in (`abilityActsLast`). A leader acts when its
+     * player does, so it is never put off.
+     */
+    | { kind: 'actsLast'; moves?: 'status' }
+    /** Mycelium Might: the target's abilities do nothing against the holder's status moves (Mold Breaker's path, `withAbilitiesSuppressed`). */
+    | { kind: 'statusMoldBreaker' };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -425,6 +508,26 @@ export interface PMDAbilityEffect {
 
 /** The team abilities' reach in tiles, for the lines that print it (`teammatesNear`). */
 const TEAM_RADIUS = ABILITY_TUNING.teamAbilityRadius;
+
+/** Unnerve's reach in tiles, for its line (`abilityUnnervesEater`). */
+const UNNERVE_RADIUS = ABILITY_TUNING.unnerveRadius;
+
+/** When Cud Chew's berry comes back, in words: "its next turn" at the tuned one turn. */
+const CUD_CHEW_WHEN =
+    ABILITY_TUNING.cudChewDelayTurns === 1 ? 'its next turn' : `its turn ${ABILITY_TUNING.cudChewDelayTurns} turns later`;
+
+/** What a quick move buys its user (Prankster, Triage), for both lines (`TurnEngine.noteQuickMove`). */
+const QUICK_ACTION =
+    "Once a turn, using a quick move does not use up its turn: it gets one more action that turn, as a Pokémon one speed level faster would. At the top speed level it gains nothing. On a party floor a player's own leader does not get the extra action, because every player's actions in a round are counted alike.";
+
+/** The abilities that turn a quick move away, for the lines of the two that make one. */
+const QUICK_GUARDS = 'Armor Tail, Dazzling and Queenly Majesty turn them away.';
+
+/** Armor Tail, Dazzling and Queenly Majesty, one line for the three (`abilityTurnsQuickMove`). */
+const QUICK_GUARD_LINE = `A quick move a foe aims at it, or at a teammate within ${TEAM_RADIUS} tiles of it, is turned away and does nothing. A move is quick if it strikes first in the main series, such as Quick Attack, Sucker Punch or Fake Out, or if Prankster or Triage makes it quick. A foe with Mold Breaker gets through.`;
+
+/** Why a leader's Stall or Mycelium Might never holds it back (`abilityActsLast`). */
+const ACTS_LAST_LEADER = 'A team leader is never held back: it acts when its player does.';
 
 /** A share as a whole percentage, for a line that prints a tuned chance. */
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
@@ -1386,6 +1489,70 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Hospitality',
         description: `When a floor begins, every teammate within ${TEAM_RADIUS} tiles of it gets back a quarter of its maximum HP. It does not heal itself, and Heal Block stops it.`,
         mechanic: { kind: 'floorEntryTeamHeal', fraction: ABILITY_TUNING.hospitalityHealFraction },
+    },
+    Klutz: {
+        name: 'Klutz',
+        description:
+            'The item it holds does nothing for it: no stat bonus, no guard against a status, no help recruiting or earning EXP, no map reveal, no zoom, no pierce and no slower belly. It will not eat a berry or seed it is holding, and Natural Gift ignores one. A Mega Stone still lets it Mega Evolve.',
+        mechanic: { kind: 'heldItemInert' },
+    },
+    Unnerve: {
+        name: 'Unnerve',
+        description: `A Pokémon on the other side within ${UNNERVE_RADIUS} tiles of it is too nervous to eat a berry or a seed, from the bag or from its own hand. The item stays in the bag and no turn is spent. Wild Pokémon never eat, so it matters when a foe has it. A berry or seed thrown at a Pokémon still works, and so does a Reviver Seed.`,
+        mechanic: { kind: 'foesCannotEat', radius: UNNERVE_RADIUS },
+    },
+    'Cheek Pouch': {
+        name: 'Cheek Pouch',
+        description:
+            'Every berry it eats also gives it back a third of its maximum HP, after the berry has done its own work. A berry thrown at it counts. Heal Block stops the extra HP.',
+        mechanic: { kind: 'berryHeal', fraction: ABILITY_TUNING.cheekPouchHealFraction },
+    },
+    Ripen: {
+        name: 'Ripen',
+        description:
+            'A berry it eats gives double: an Oran or Sitrus Berry restores double the HP, and a Leppa Berry double the PP. A berry that cures a status cures it as before.',
+        mechanic: { kind: 'berryEffectScalar', scalar: ABILITY_TUNING.ripenBerryScalar },
+    },
+    'Cud Chew': {
+        name: 'Cud Chew',
+        description: `At the end of ${CUD_CHEW_WHEN} after it eats a berry, it chews the berry again and the berry works a second time, at no cost. Only the last berry it ate comes back.`,
+        mechanic: { kind: 'berryRepeat', afterTurns: ABILITY_TUNING.cudChewDelayTurns },
+    },
+    Prankster: {
+        name: 'Prankster',
+        description: `Its status moves are quick. ${QUICK_ACTION} A Dark-type foe is unaffected by its status moves, and ${QUICK_GUARDS}`,
+        mechanic: { kind: 'quickMoves', moves: 'status', darkImmune: true },
+    },
+    Triage: {
+        name: 'Triage',
+        description: `Its moves that restore HP are quick: Recover, Synthesis, Wish, Heal Pulse and the like, and the draining moves such as Giga Drain and Drain Punch. ${QUICK_ACTION} ${QUICK_GUARDS}`,
+        mechanic: { kind: 'quickMoves', moves: 'heal' },
+    },
+    'Armor Tail': {
+        name: 'Armor Tail',
+        description: QUICK_GUARD_LINE,
+        mechanic: { kind: 'teamQuickMoveGuard' },
+    },
+    Dazzling: {
+        name: 'Dazzling',
+        description: QUICK_GUARD_LINE,
+        mechanic: { kind: 'teamQuickMoveGuard' },
+    },
+    'Queenly Majesty': {
+        name: 'Queenly Majesty',
+        description: QUICK_GUARD_LINE,
+        mechanic: { kind: 'teamQuickMoveGuard' },
+    },
+    Stall: {
+        name: 'Stall',
+        description: `Its moves and its regular attack land after every other Pokémon's in the turn, the foes' included. ${ACTS_LAST_LEADER} Explorers of Sky gave it another meaning: a Pokémon with it attacked only a foe right in front of it.`,
+        mechanic: { kind: 'actsLast' },
+    },
+    'Mycelium Might': {
+        name: 'Mycelium Might',
+        description: `Its status moves land after every other Pokémon's in the turn, the foes' included, and the target's abilities do nothing against them, as against a Pokémon with Mold Breaker. Its damaging moves are not changed. ${ACTS_LAST_LEADER}`,
+        mechanic: { kind: 'actsLast', moves: 'status' },
+        also: [{ kind: 'statusMoldBreaker' }],
     },
 };
 

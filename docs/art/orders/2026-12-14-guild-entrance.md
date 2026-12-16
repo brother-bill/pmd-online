@@ -1,87 +1,76 @@
-# The guild entrance under the square: the art order (2026-12-14)
+# The guild entrance under the square: the art order (2026-12-14, the stairwell east of Ampharos's shop 2026-12-15)
 
 _For [doc 87](../../design/87-guild-redesign.md) §3.5, the Lampkeepers'
-Guild's way in at the hole by Ampharos's desk. **Nothing here is drawn
-before the owner picks a concept** (doc 87 §3.5.7, ticket G-2's gate). Then
-the build ticket (G-3) orders the rows of the picked concept only. Every
-piece already exists as a concept sheet, drawn in the square's own pixels
-by `scripts/guild-entrance/draw_entrance.py` and seen in the game on the
-pull request's captures; the order is to finish the picked one's sheets to
-shipping quality (by hand, or through PixelLab with the concept sheets as
-references), at the same size and place. The first round's 3D blockouts
-are doc 87 §3.5.8's appendix, kept for a 3D square later._
+Guild's way in, a stairwell to the right of Ampharos's shop on the open
+grass east of it (owner, 2026-12-15). **Approved (owner, 2026-12-15): H2
+with natural earth** (doc 87 §3.5, ticket G-2's gate, #6763). The build
+ticket (G-3, #6236) orders the "both variants" and H2 rows only; H1 was not
+taken. Every piece already
+exists, built from real tiles by `scripts/guild-entrance/tile_concepts.py`
+and seen in the game on the pull request's captures: the square's own art,
+PMDO's CanyonCamp tiles and Explorers of Sky's earth stairs, at
+1:1, held to square v5's palette and cleaned by hand in pixelart_workbench.
+The order is to ship the picked variant's pieces at the same size and place,
+with the colliders below; nothing is redrawn and nothing is painted lit
+(owner, 2026-12-15). Xatu's booth and dome are not touched. The first
+round's 3D blockouts are doc 87 §3.5.8's appendix, kept for a 3D square
+later._
 
 ## The style
 
-- **The square's own**: square v5's palette and outline, at its texel
-  density (16 px a cell). The style references are the pieces already on
-  the site: `objects/dome-body.png`, `objects/guild-ampharos.png`,
-  `objects/lamp-e-guild-s-824-393.png` and the lamp post the lanterns are
-  cut from, `objects/lamp-w-hedge-s-208-393.png`.
-- **Sizes are the concept sheets'** (doc 80's ruler, 1 L = 30 px, the
-  leader): a balustrade 12 px, a newel 14 px with its lantern, a signpost
-  46 px, the arch's lintel about 2.2 L.
-- **The Lampkeepers' mark**: a lamp with its flame in a gold ring, on navy
-  (`#24365e` and `#f2c14e` in the blockout). Original, not a main-series
-  emblem.
-- **The test that matters**: each piece read in the game at the square's
-  zoom, by day and at 22:00, with a walker in front of it and behind it.
-  An object that stands up (a post, a sign, the arch) has a foot line,
-  `footY`, so the walker sorts against it.
+- **The square's own**: square v5's palette (every pixel one of its 138
+  colors, which `tile_concepts.py audit` checks) at its texel density, the
+  hole on the native 8 px tile grid (x = 4, y = 0, mod 8).
+- **PMD's down-stairs, not a box**: the steps fall away from the player,
+  each narrower and a band darker, between rock walls that show more the
+  deeper the step, into a black arch. No frame, checker or block row.
+- **Shaded the square's way**: hard bands of three tones, in large clean
+  shapes; light from the upper left (the west wall dark, the east wall lit,
+  the west wall's hard shadow on the steps).
+- **Unlit**: no glow in any sheet. The night is the two lanterns over the
+  opening, station-light rows (doc 87 §3.5.5).
+- **The Lampkeepers' mark**: the banner, the square's lamp post with a
+  pennant cut from Xatu's carpet and the square's lantern on the cloth.
 
-## Every concept
+## Both variants
 
-| # | Piece | What changes |
-|---|---|---|
-| 0.1 | `base.png`, the ground under the dome's front | Xatu's carpet and the sand in front of the counter repainted as the concept's paving or stairwell |
-| 0.2 | The contract (`square-v5.json`) | `dome-counter`, `dome-fence-l` and `dome-fence-r` removed; the new objects below added with their `footY`; the colliders re-cut (a stairwell is walkable, its rim and posts are not) |
-| 0.3 | Xatu's spot | Moved off the hole (doc 87 §3.5.6). A counter of his own is new art only if the build gives him one |
-
-## Concept A, the lit door
-
-| # | Piece | Size (px), at | What it is |
+| # | Piece | Size (px), at | From |
 |---|---|---|---|
-| A.1 | `base.png`, the apron | 98×56 at (600, 472) | Cream stone flags on an 8 px grid over Xatu's enclosure |
-| A.2 | `objects/dome-body.png`, the door | 24×28 at (637, 444) | The dome's black opening redrawn as a stair going down inside, behind its gold grille |
-| A.3 | `objects/guild-banner.png` | 15×20 at (642, 420) | The Lampkeepers' banner on a rod over the door |
-| A.4 | `windows/guild-door.png` | 24×28 at (637, 444) | The door lit from below, at dusk |
-| A.5 | Two lamp posts | 27×51 | No new art: the square's own post, one mirrored |
+| 1 | `base.png`, the walls | the hole, 64×64 at (836, 440), where the steps are not | PMDO CanyonCamp cliff strata (0,96)-(128,160), three tones a face (west `#483830` `#685840` `#906830`, east `#906830` `#c89838` `#e8d088`, back `#685840` `#906830` `#c89838`) in organic shapes (7×7 majority), dark blobs off the rim lifted to the mid tone |
+| 2 | `base.png`, the steps | five, 48 to 24 wide, at (844, 496) up to (856, 464) | Explorers of Sky's earth stairs (p01p03a, treads x 192 to 240 from y 304), each flipped to fall away, its tread, worn edge and drop three tones a rung down the stone ramp a step (lone pixels merged, the stones kept), back corners worn round, the west wall's shadow 2 to 6 px, a dark line where it meets each wall |
+| 3 | `base.png`, the opening and the drop | a 20×18 arch at (858, 446); a line round the west, north and east edges | Flat `#202020`; `#483830` |
+| 4 | `objects/guild-portal-banner.png` | 27×50 at (908, 400), foot 449 | The banner; the opening's lanterns hang on it |
+| 5 | The contract | — | Plants on the new ground removed; colliders re-cut so the steps are walkable and the walls are not; the station at the stair head (doc 87 §3.2) |
 
-## Concept B, the grand stair
+## Variant H1, the sand rim
 
-| # | Piece | Size (px), at | What it is |
+| # | Piece | Size (px), at | From |
 |---|---|---|---|
-| B.1 | `base.png`, the stairwell and apron | 100×88 at (600, 472) | The apron along the dome's front; eight steps going down to the south, darker the deeper, into the dark under the near rim; the stone rims |
-| B.2 | `objects/guild-rail-w.png`, `guild-rail-e.png` | 8×77 each | The low stone balustrade down each side |
-| B.3 | `objects/guild-newel-w.png`, `guild-newel-e.png` | 9×24 each | A newel post at each rail's north end, a small lantern on it |
-| B.4 | `objects/guild-sign.png` | 17×47 at (690, 438) | A signpost at the apron's east end, the Lampkeepers' board hung from its arm |
-| B.5 | `windows/guild-stair-glow.png`, `guild-newel-*-glass.png` | 64×59, 5×3 | The lower steps lit from below, the newels' glass |
-| B.6 | Two lamp posts | 27×51 | No new art: the square's own post at the rails' south ends |
+| H1.1 | `base.png`, the rim | 84×84 at (826, 430), round the hole | Ampharos's sand pad (708,468)-(814,542), cut in nine: corners, edges, fill |
 
-## Concept C, the lamp arch
+## Variant H2, the grass lip
 
-| # | Piece | Size (px), at | What it is |
+| # | Piece | Size (px), at | From |
 |---|---|---|---|
-| C.1 | `base.png`, the stairwell and apron | 100×86 at (600, 472) | As B.1, 72 px wide, with a footlight set into each side wall at every step |
-| C.2 | `objects/guild-arch.png` | 102×69 at (597, 425) | Two stone pillars with the mark on a banner down each, a lintel, the brass cradle and the guild's lamp on top |
-| C.3 | `windows/guild-arch-lamp.png` | 13×13 at (642, 426) | The lamp lit, reach 96 |
-| C.4 | `windows/guild-footlights.png` | 72×61 at (612, 492) | The treads and footlights lit |
+| H2.1 | `base.png`, the lip | along the hole's north edge and both sides | The grass blades off the sand pad's top, left and right edges, without the sand, hanging over the earth |
 
 ## The guild hall's end
 
 The hall's painting is Explorers of Sky's (`feature/zone/eos/g01p03a-png-878/frame0.png`),
 not this game's. The stairs' foot in its ladder alcove is an overlay object
-the hall's scene draws, 60×190, in the picked concept's dressing (doc 87
-§3.5.4). It is drawn in the painting's style, not repainted into it.
+the hall's scene draws, built from the EoS guild stair in its own colors
+with walls and a tunnel mouth, drawn in G-3 for the picked variant (doc 87
+§3.5.4).
 
 ## Wiring, once the art is published
 
 1. Upload, then `pnpm run audit:asset-refs -- --write`, so
    `scripts/assets/cdn-keys.json` holds the new keys before code names them.
-2. The contract's new objects and windows come with the v5 export
-   (`square_v5_atlas.py` cuts the atlas), and the night's lanterns and
-   spills are rows in `square-v5-station-lights.ts` (doc 87 §3.5.5).
+2. The contract's new objects come with the v5 export (`square_v5_atlas.py`
+   cuts the atlas), and the opening's lanterns and spill are rows in
+   `square-v5-station-lights.ts` (doc 87 §3.5.5).
 3. The 5327 fallback takes none of it (doc 87 §3.5.6).
 
-Credit: original art for this game, recorded in `docs/asset-attribution.md`
-when it lands.
+Credit, in `docs/asset-attribution.md` when it lands: PMDO's CanyonCamp
+(PMDCollab/RawAsset) and Explorers of Sky's earth stairs (`p01p03a`), beside
+the square's own records.

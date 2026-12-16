@@ -1365,11 +1365,6 @@ export class SetOutDialogComponent {
     private readonly storyRuns = signal<readonly WaitingStoryRun[]>([]);
     /** The Team Log's Story page, as the director reads it: what the marker points at. */
     private readonly storyJournal = signal<readonly StoryJournalRow[]>([]);
-    /**
-     * In a party, as the square reads it (`launchRascalChase`): story runs
-     * are solo, so a story-run row says so and Enter stays off.
-     */
-    protected readonly inParty = computed(() => this.session.isActive() && this.session.hasCompany());
     /** Dungeon id → the story descent's floors, while one applies (doc 69 D16). */
     private readonly storyDescents = signal<ReadonlyMap<string, StoryDescentDef>>(new Map());
     protected readonly bagSummary = signal('');
@@ -1508,7 +1503,6 @@ export class SetOutDialogComponent {
         actStates: this.actStates(),
         storyDungeons: this.storyDungeons(),
         storyRuns: this.storyRuns(),
-        inParty: this.inParty(),
         requestCounts: this.counts(),
         noticesOnly: this.noticesOnly(),
         events: this.events(),
@@ -1804,7 +1798,7 @@ export class SetOutDialogComponent {
      */
     protected isInert(row: SetOutRow): boolean {
         if (this.layout() === 'narrow') return false;
-        return (row.kind === 'dungeon' && !row.unlocked) || (row.kind === 'story-run' && row.blocked);
+        return row.kind === 'dungeon' && !row.unlocked;
     }
 
     /**
@@ -2215,10 +2209,10 @@ export class SetOutDialogComponent {
         );
     });
 
-    /** The selected story run while it can be started (solo only), else null (R74). */
+    /** The selected story run, solo or in a party, else null (R74). */
     private readonly storyRunEntry = computed(() => {
         const row = this.selectedItem()?.row;
-        return row?.kind === 'story-run' && !row.blocked ? row : null;
+        return row?.kind === 'story-run' ? row : null;
     });
 
     /** The selected place's name while it can be entered, else ''. */
@@ -2525,9 +2519,11 @@ export class SetOutDialogComponent {
     }
 
     /**
-     * Enter the selected place. Under the recommended level it asks first;
-     * the confirm's focus opens on its safe answer (the old pane's
-     * focus-on-Back rule, kept inside the question it guards).
+     * Enter the selected place. While the party is in a run it asks first
+     * whether to set out alone; under the recommended level it asks too.
+     * Each confirm's focus opens on its safe answer (the old pane's
+     * focus-on-Back rule, kept inside the question it guards), and after
+     * each answer the selected place must still be the one asked about.
      */
     protected async enter(): Promise<void> {
         const run = this.storyRunEntry();
@@ -2537,6 +2533,8 @@ export class SetOutDialogComponent {
         }
         const info = this.info();
         if (!info) return;
+        if (!(await this.setOutAloneCleared())) return;
+        if (this.info()?.result !== info.result) return;
         if (this.underLevel()) {
             const go = await this.dialogs.confirm({
                 title: this.t('set_out.under_level.title', { place: info.title }),
@@ -2550,6 +2548,32 @@ export class SetOutDialogComponent {
         if (!(await this.carriedMoneyCleared(info.title))) return;
         if (this.info()?.result !== info.result) return;
         this.dialogRef.close(info.result);
+    }
+
+    /**
+     * Setting out while the party is underground (#6463's open question 2):
+     * a new run has a new seed, and the members already in a run ignore its
+     * start, so the party would split without a word. Ask first, naming
+     * where the party is; Join stays the one-press way in. True to set out.
+     */
+    private async setOutAloneCleared(): Promise<boolean> {
+        const runs = this.joinRuns();
+        if (runs.length === 0) return true;
+        const where = runs
+            .map(run => {
+                const floor = this.t('story.party.location.floor', { floor: run.floor });
+                return run.place
+                    ? this.t('set_out.alone.place', { place: run.place, floor })
+                    : this.t('set_out.alone.somewhere', { floor });
+            })
+            .join(this.t('set_out.footer.join.separator'));
+        return this.dialogs.confirm({
+            title: this.t('set_out.alone.title'),
+            body: this.t('set_out.alone.body', { where }),
+            confirmLabel: this.t('set_out.alone.go'),
+            cancelLabel: this.t('set_out.alone.back'),
+            defaultTo: 'cancel',
+        });
     }
 
     /**

@@ -3,6 +3,7 @@ import { rescueCodeMissionId, rescueMissionId } from '../services/rescue.service
 import { missionResultLabel } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { Mission } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { EGG_ITEM_ID } from '../../../shared/config/item-registry';
 import { PIT_NAME } from '../../../shared/config/pit-config';
 import {
     tutorialSettlement,
@@ -100,7 +101,31 @@ describe('expedition settlement', () => {
             expect(inventory).toEqual([{ itemId: 'apple', qty: 7, stickyQty: 3 }]);
             expect(lostQty).toBe(3);
             expect(rows).toEqual([{ itemId: 'apple', qty: 10, stickyQty: 5 }]);
-            expect(applyCollapseItemLoss([], 0.5)).toEqual({ inventory: [], lostQty: 0 });
+            expect(applyCollapseItemLoss([], 0.5)).toEqual({ inventory: [], lostQty: 0, eggLost: false });
+        });
+
+        // Doc 91 §2.4, §12 Q1: the owner's answer B (2026-12-14). A carried
+        // Egg is lost like any other item on a team collapse.
+        it('takes a carried Egg like any item, counts it, and says it went', () => {
+            const { inventory, lostQty, eggLost } = applyCollapseItemLoss([
+                { itemId: EGG_ITEM_ID, qty: 1, stickyQty: 0 },
+                { itemId: 'apple', qty: 4, stickyQty: 0 },
+            ]);
+            expect(inventory).toEqual([{ itemId: 'apple', qty: 2, stickyQty: 0 }]);
+            expect(lostQty).toBe(3);
+            expect(eggLost).toBe(true);
+        });
+
+        it('takes the Egg at any cut above nothing, and keeps it only when nothing is cut', () => {
+            const egg = [{ itemId: EGG_ITEM_ID, qty: 1, stickyQty: 0 }];
+            for (const pct of [0.01, 0.25, 0.5, 1]) {
+                expect(applyCollapseItemLoss(egg, pct)).toEqual({ inventory: [], lostQty: 1, eggLost: true });
+            }
+            expect(applyCollapseItemLoss(egg, 0)).toEqual({ inventory: egg, lostQty: 0, eggLost: false });
+        });
+
+        it('says no Egg went when none was carried', () => {
+            expect(applyCollapseItemLoss([{ itemId: 'apple', qty: 1, stickyQty: 0 }]).eggLost).toBe(false);
         });
     });
 

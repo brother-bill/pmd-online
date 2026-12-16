@@ -841,7 +841,6 @@ tell I was here?". `keeper-scenes.latias.spec.ts` holds all of it.
 - `act2.rascal.offer.ask-opt.later`: Not yet.
 - `act2.rascal.offer.go.1`: Right. Into the lanes.
 - `act2.rascal.offer.later.1`: Okay. Soon, though. Latias needs that back.
-- `act2.rascal.offer.company.1`: Team Rascal can wait until it's just us. That chase is ours.
 
 **The back lanes: Team Rascal's fight**
 
@@ -1616,6 +1615,29 @@ to the voice sheets. The Kecleon dinner pays off Jirachi's day 2.
 - `act2.epilogue.dinner.tmshop.1`: A table is a decision. I'm sitting down. That is not an apology.
 - `act2.epilogue.dinner.tmshop.2`: You still undersell the berries.
 
+*The Kecleon board quest, `kecleon-messages` (`story-quests.ts`, added
+2026-12-14, #6490; for review).* Two story quests on the square's board,
+written to the voice sheets: the green brother echoes himself ("Free.
+…Free."), the purple one calls things decisions, and each thinks out loud
+once. The green brother (provisions) sends first, to the purple one (TMs)
+on a buying trip up Mt. Thunder; the reply goes back to the green one,
+foraging in Tiny Woods so as not to be at the stall when his brother came
+home. Neither has to speak first. The "Thursday" is the dinner Act 3's
+"Same time Thursday?" (doc 70 A3-0a) looks back on. Under `story.quest.`:
+
+- `kecleon-messages-out` ("A Message for My Brother"): deliver an Apple to
+  the purple Kecleon on Mt. Thunder B4F.
+  - `intro.1`: Green Kecleon: "My brother has gone up Mt. Thunder to buy TMs. He went round by the bank, so as not to pass my counter."
+  - `intro.2`: Green Kecleon: "Take him an Apple. Tell him… Thursday. Dinner. Free. …Free. (Don't say it was my idea. Say it was the stall's.)"
+  - `outro.1`: On the mountain, the purple Kecleon turns the Apple over twice, then wraps it the way he wraps a TM.
+  - `outro.2`: Purple Kecleon: "Thursday. He has never once named a day. A day is a decision. …I'll think about it at my counter. That's where I think."
+- `kecleon-messages-back` ("The Reply"): deliver an Oran Berry to the green
+  Kecleon on Tiny Woods B2F. Claiming it records `quest.kecleon-messages`.
+  - `intro.1`: Purple Kecleon: "I came home and my brother went out. Tiny Woods, picking Oran Berries. He picks berries when he's nervous."
+  - `intro.2`: Purple Kecleon: "Take him an Oran Berry. Tell him yes. Tell him I'll bring the spicy apples. …No. Just the yes."
+  - `outro.1`: In Tiny Woods, the green Kecleon holds the Oran Berry up to the light, says it is bruised, and keeps it anyway.
+  - `outro.2`: Green Kecleon: "Yes. He said yes. …Yes. I'll need a second chair. And a table. Do I own a table?"
+
 *Ampharos goes to Saltlight (`district/act2-saltlight-epilogue.ts`)*
 
 - `act2.epilogue.saltlight.ampharos.1`: …I'll get there. I did get here. That was the first part.
@@ -2001,9 +2023,14 @@ screen with a flare). What is still missing (each under Open items):
   a wall meets the lane, wet cobbles, a canal for the secondary terrain;
   `~/pokemon-assets/pipeline/pixellab/art2/dtef.py`). Until it is on the CDN
   the run falls back to ConcealedRuins (`StoryRunDef.fallbackTileset`).
-- **Owed (item 5b, #6488): party story runs.** The chase is solo (a party gets the
-  Partner's "that chase is ours" line). A host-driven story run in a party
-  (§3.8) is the next step.
+- **Done (item 5b, #6488, 2026-12-15): party story runs.** A party can start,
+  follow and get credit for a story run (part 1, 2026-12-14), and both doors
+  are open to it (part 2): the square's chase and climb offers ask a party
+  the same choice they ask a player alone, and the Dungeon Gate's Story tab
+  starts a waiting story run for a party. The run's starter is the story
+  host (§3.8), so its save drives the boss scene. The Partner's old "that
+  chase is ours" and "just us two" lines are gone, with their keys. The
+  gate's story-run detail says only what still holds: no rescue requests.
 - **Done (item 5b, #6489, 2026-12-13): the fight's tells.** Each crew member
   of the Back Lanes run carries a `tell` (`story-runs.config.ts`), played by
   the boss floor (`lib/boss/crew-tells.ts`): Zangoose says one of four
@@ -2111,10 +2138,21 @@ half) and the old well ends on the act-complete card. The
   epilogue, so a save whose epilogue was stamped complete before it existed
   still has it due. The story line (`story-timeline.ts`) plays a due beat
   whose dungeon is already cleared on a revisit step.
-- **Owed (item 5c, #6490): the Kecleon board quest** (`kecleon-messages`) is not
-  built; when it is, gate the dinner on it (doc: "if the team carried both
-  messages"). Until then the dinner is gated on `square.post-intro`, the
-  save having opened Kecleon's trade post (2026-11-18).
+- **Done (item 5c, #6490, 2026-12-14): the Kecleon board quest**
+  (`kecleon-messages`). Two `deliver-item` story quests on the square's
+  board (`story-quests.ts`): `kecleon-messages-out`, the green brother's
+  message to the purple one (Mt. Thunder B4F, where the client wears the
+  purple coat, `StoryQuestDef.clientVariant`), and `kecleon-messages-back`,
+  the reply (Tiny Woods B2F), which needs the first claimed. The second
+  claim records `quest.kecleon-messages` (`setsBeat`), and the dinner is
+  gated on it (`KECLEON_CUSTOMER_GATE`). The first opens on Jirachi's day 2
+  (`act2.jirachi-day-2`, "Kecleon's wish"): the scene that opens the
+  brothers' arc (§2.6), a key beat every save plays in the square, and
+  always before `act2.complete`, so the whole act is left to carry both
+  messages before A3-0a plays. The story line (Dev tools → Story) takes a
+  quest the moment it is offered (`storyQuestBeats`). Lines: §2.7a.
+  Until then the dinner stood in on `square.post-intro` (2026-11-18); a save
+  that played it then keeps it.
 - **Done (§3.8, #6488, 2026-12-14): the skip for a witnessed scene.** When a
   save reaches a key scene it witnessed early as a guest (due, witnessed, not
   played), a solo run asks "Watch it again?" before the scene, in the story
@@ -2157,9 +2195,13 @@ plus reuse, 160 plan generations, $0 of credits):**
     cut by hand (`region-halfturn.json`); Hoothoot, Slowpoke, Lapras at the
     dock, the sundial and the ferry bell.
   - Presence is `zone` with `zoneId: region:<id>` and `placeKey: <id>`, so
-    party cards name the region and ghosts stay on their map. **Not a Zosma
-    world room yet**: that needs the region in `WORLD_PUBLIC_ROOMS`
-    (`libs/pmd-shared/pmd-contracts/src/world.ts`) and the relay.
+    party cards name the region and ghosts stay on their map. **Each map is
+    its region's Zosma world room** (#6491, doc 50 §5.1): `zoneId` is the
+    room key (`WORLD_REGION_ROOMS` in
+    `libs/pmd-shared/pmd-contracts/src/world.ts`), so strangers on the same
+    map are drawn and named there, and its chat is town chat (doc 84). A new
+    region map needs its id in `WORLD_REGION_IDS` and a relay deploy first;
+    `world-contract.spec.ts` fails until it is there.
   - **Since R85 (2026-11-28)** A2-1a and the epilogue are told on
     `SaltlightScene`: the Landing hands them over (`region-story-handoff.ts`),
     and tells them over the Saltlight backdrop only while the region's
@@ -2465,6 +2507,18 @@ even if the order differs between players.
   bespoke boss scenes (Mewtwo, Lugia, the birds, Mew) do not read the offer.
   Specs: `keeper-scene-skip.spec.ts`, `party-story-witness.spec.ts`,
   `floor-encounter.spec.ts`.
+- *Built (2026-12-14 and 2026-12-15, #6488): story runs in a party.* The
+  Back Lanes chase and the Skyreach climb (`story-runs.config.ts`) are the
+  party's run when a member starts one: the starter's run start goes out
+  under the run's id (`startPartyRun`), carrying the boss beat its own save
+  plays, every member builds the same run (`followPartyRun`), and each
+  guest's save is credited by `guestStoryOutcome` as on any boss floor.
+  Both doors are open to a party: the square's offer (`playRascalChaseOffer`,
+  `playChimeClimbOffer`, asked the same way solo or not, since the offer is
+  a hub scene each client plays from its own save) and the Dungeon Gate's
+  Story tab (`launchStoryRunFromGate`). *Behavior (decided by the planner,
+  the owner may revisit):* the starter's save drives, whoever in the party
+  pressed "go"; the old party refusal lines were removed, not kept unused.
 - *Not built:* hub scenes (the square, the Landing, the café) still play
   per client from each client's own save, so a guest sees their own; the
   missed-objective list on the Story page (a run's floors are the only
@@ -2708,8 +2762,9 @@ owner may revisit:
 - **Saltlight's home is the Landing**, after the sea sound, which hands
   the scene to Saltlight's own map since R85 (2026-11-28, §3.2); over the
   `saltlight-dusk` painting while that map's painting does not load.
-- **The chase is a story run** with its own id: solo, no quicksave, no SOS,
-  no clear record, no first-clear reward. The heist ends on "after them?"
+- **The chase is a story run** with its own id: no SOS, no clear record,
+  no first-clear reward (solo when decided; open to a party since #6488,
+  2026-12-15, §3.8, and resumed from its own quicksave since R73). The heist ends on "after them?"
   (now, or later); each square entry after a "later" asks again until the
   gang is beaten. The beat is recorded on their fall, whichever way the
   `rascal-report` choice goes.
@@ -2764,10 +2819,12 @@ the owner may revisit:
 - **The epilogue is its own campaign** ("The Toll: Epilogue", order 25) with
   no real-time wait: the dinner is the next square entry after the act card,
   Saltlight the next Landing arrival (nudged, never pushed).
-- **The Kecleon dinner plays for a Kecleon customer**: a save that has
-  opened the trade post (`square.post-intro`, Kecleon's counter), until the
-  `kecleon-messages` board quest exists to gate it (2026-11-18). It is
-  optional, and never due once Act 3's A3-0a has played without it.
+- **The Kecleon dinner plays if the team carried both messages**: the
+  `kecleon-messages` board quest's second claim (`quest.kecleon-messages`,
+  2026-12-14; from 2026-11-18 it stood in on `square.post-intro`, the
+  trade post opened, and a save that played it then keeps it). The quest
+  opens on Jirachi's day 2. The dinner is optional, and never due once Act
+  3's A3-0a has played without it.
 - **Ampharos at Saltlight is told from the Landing**, the A2-1a staging
   (over the `saltlight-dusk` painting), and the lamp holds past the second
   bell.
@@ -2794,11 +2851,15 @@ question.
   it; what each records is unchanged. The pen sound is a stand-in, the
   text crawl's blip (`vowPen`); generating the real one is #6495.
 - #6488 **Story in a party, the rest** (§3.8): a host-driven story run in a
-  party (the Back Lanes chase is solo). The skip for a key scene a guest
-  has already witnessed is built (2026-12-14, §3.8).
-- #6490 **The Kecleon board quest** (`kecleon-messages`, item 5c), with the
-  dinner gated on it instead of `square.post-intro`.
-- #6491 **Region maps, the rest** (§5): each region a Zosma world room
-  (`WORLD_PUBLIC_ROOMS` and the relay). The notice board and the trailhead
-  on each map are built (2026-12-14, §5); doors for the spine dungeons where
-  a map has room are a later add-on, if the owner asks for them.
+  party is built (2026-12-15: the Back Lanes chase and the Skyreach climb,
+  from the square and the gate), and so is the skip for a key scene a guest
+  has already witnessed (2026-12-14, §3.8). The bullet stays open for the
+  rest of #6488.
+- #6490 done **The Kecleon board quest** (`kecleon-messages`, item 5c),
+  with the dinner gated on it instead of `square.post-intro` (2026-12-14,
+  §3.2's built list).
+- #6491 **Region maps, the rest** (§5): each region map is a Zosma world
+  room since 2026-12-15 (`region:<id>`, doc 50 §5.1), and the notice board
+  and the trailhead on each map are built (2026-12-14, §5); doors for the
+  spine dungeons where a map has room are a later add-on, if the owner asks
+  for them.

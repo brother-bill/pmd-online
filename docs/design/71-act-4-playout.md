@@ -290,10 +290,10 @@ handwriting across the Hollow Crown to the World's Edge, with the eight
 doors of this act along it. Tyranitar joins as a guest ally (the doc 05
 path) for the Paths and the descent; Starly stays in the square and perches
 on the stone instead. If this is trimmed, Tyranitar stays on the stone and
-the scene ends on "Good. Read." As built (part 1), the guest ally is not
-built yet (§15 item 5), so the scene plays to the margin note ("Always
-does."), then the road line, and leaves out "Come with us" to "Yes. Come."
-(§21).
+the scene ends on "Good. Read." As built (part 1) the guest ally was not
+there and the scene left out "Come with us" to "Yes. Come." (§21 item 1);
+since §26 (2026-12-15) it plays them, after "Always does.", and Starly
+stays on his head for the whole scene.
 
 ---
 
@@ -1262,7 +1262,7 @@ heard again only as itself coming home (A4-6c).
 | `chime-verdict` | doc 70 A3-3d | A4-7b |
 | `faraway-ember` | A2-1b | A4-4b and A4-7d: the cracked bell at the Old Well |
 | `alakazam-charter` | doc 70 §10.1 | A4-6b |
-| `kecleon-messages` (no such choice is recorded; the beat `act2.epilogue.kecleon-dinner` stands in, §19) | Act 2 | A4-4a lanterns; A4-7e |
+| `kecleon-messages` (a board quest, not a choice; read as the dinner beat `act2.epilogue.kecleon-dinner`, which the quest's beat gates, §19) | Act 2 | A4-4a lanterns |
 | `latias-home` | A2-2b | A4-4a lanterns |
 | `raikou-wait` | Act 1 | A4-6c: Raikou's voice at the well |
 | `rascal-report` | A2-2c | not read again (its payoffs were Act 3's) |
@@ -1400,7 +1400,7 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       stages Tyranitar on the crossroads stone since 2026-11-20, Starly
       perched on him.
     - **Tyranitar as a guest ally** (item 5), and with it A4-0a's "Come
-      with us" to "Yes. Come."
+      with us" to "Yes. Come.": built 2026-12-15 (§26).
     - **The palette swap** (item 6): built 2026-12-14 (#6494). The chain
       itself is drawn since 2026-11-30 ("The chains", §23): it glows
       taut, breaks, re-forms link by link and pulls the friend away. Now
@@ -1541,12 +1541,40 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       (`BELL_RING_SFX`, `STORY_SFX.bell`) until the sourced ring lands.
       The "name returned" stinger at A4-7a is its own row since 2026-12-13
       (`STORY_SFX.nameReturned`), on a stand-in until it is made.
-    - **Tyranitar as a guest ally**, still: the Lost and Found's Chime
-      counts "One, two." (the without-Tyranitar line), and the walk's
-      "Tyranitar walks with the team" is not staged.
-    - **The ambient epilogue** (A4-7e): no chatter, board or revisit lines
-      yet (Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
-      bargain, the chalk star). Post-game slot 2 and campaign beacons are
+    - **Tyranitar as a guest ally**: built 2026-12-15 (§26). The Lost and
+      Found's Chime counts "One, two, three." with him beside the team and
+      "One, two." without, and the walk stages him a step behind the pair.
+    - **The ambient epilogue** (A4-7e): the chalk star is built since
+      2026-12-15 (#6497, `square-chalk-star.ts`). From
+      `act4.epilogue.complete` on, a small five-point star in chalk white
+      is drawn in code (Phaser Graphics, no art asset, no animation) on
+      the ground where Jirachi slept (`SquareLayout.jirachiStone`, on every
+      square), under every body, and hidden while a story scene holds the
+      square. Its walk-up prompt ("Chalk Star") narrates two lines with no
+      face, so what the mark means is in words too (WCAG 1.1.1). Nothing
+      wakes Jirachi. Mewtwo's revisit line is built too (2026-12-15):
+      every Western Cave visit after the A2-5e pay-off (`MEWTWO_HEARD`)
+      says "You came back." (its greeting) and then "That I did not
+      predict. …Interesting." once `act4.epilogue.complete` is on the save,
+      in place of `heard.intro.1`; each client reads its own save in a
+      party. Pecharunt stays in the square since 2026-12-15: a
+      `SQUARE_TOWNSFOLK` row (`square-pois.ts`) whose one line set holds
+      on `act4.epilogue.complete`, with no fallback, so it is not there
+      before. There is no lantern wall, so it stands by the Old Well
+      (§21 item 18), on the grass between the well and the plaza's
+      lantern post on v5, and cycles three lines with the lantern it
+      holds wrong told in each. It is not recruitable. Cubchoo's board
+      notice and the Kecleon bargain are built too (2026-12-15, §20):
+      from `act4.epilogue.complete` on, the board pins Cubchoo's note once
+      (`act4-cubchoo`, `board-notices.ts`), and the square's chatter can
+      draw the brothers' four-line haggle (`act4-kecleon-bargain`,
+      `hub-chatter.ts`, the green brother at `shop` first). The bargain
+      pays off the walk's "Eighty. When you're back. Eighty." (A4-4b),
+      which every save hears, so it is not gated on the Kecleon dinner
+      (`kecleon-messages`, §13.1). Corsola already minds her shell stall
+      at Saltlight (`region-maps.ts`). Still missing: the Loyal Three at
+      Lastlight (Okidogi guarding Kirlia's door), since Lastlight stands
+      only Kirlia and Spiritomb. Post-game slot 2 and campaign beacons are
       doc 68 §3.10 and §4's.
 
 ---
@@ -1787,9 +1815,13 @@ the text above was corrected:
    `loyal-mercy-munkidori` and `loyal-mercy-fezandipiti`, one per friend,
    each `kind` / `silent`. "All three kind" (A4-3a, A4-5c) is an `all` of
    the three.
-4. **`kecleon-messages` is not a recorded choice.** The build reads the
-   Kecleon dinner (`act2.epilogue.kecleon-dinner`) having played instead,
-   wherever this act reads it (A4-4a, A4-7e).
+4. **`kecleon-messages` is a board quest, not a recorded choice** (doc 68
+   §2.7, built 2026-12-14). Its second claim records
+   `quest.kecleon-messages`, and the Kecleon dinner
+   (`act2.epilogue.kecleon-dinner`) is gated on that beat. This act reads
+   the dinner having played, wherever it reads the brothers (A4-4a,
+   A4-7e): the dinner is what the messages came to, and a save that played
+   it while it stood in on `square.post-intro` (2026-11-18) keeps it.
 5. **Story descents are a new mechanism** (doc 68 §3.9 named them; nothing
    built them): `story-descents.config.ts` lists the eight, with the floor
    count (the Keeper's floor included) and a level index. A run of one of
@@ -1938,11 +1970,53 @@ subtree. The act card is `story.campaign.act4.card.*`.
 - `names.5` says `{{nib}}` for "[nickname]": the scene plays before the beat
   is recorded, so it is still the nickname there.
 
+**The ambient epilogue** (A4-7e, written by the builder; the owner may
+rewrite any of them): the chalk star's walk-up, `story.square.poi.chalk-star.name`
+("Chalk Star"), `.1` ("Someone has drawn a small star in chalk on the stone
+where Jirachi slept.") and `.2` ("Nobody says who drew it."), from §10's
+"Nobody says who drew it". The story browser lists them under "The days
+after" (`act4-ambient`).
+
+**A4-7e, the ambient epilogue** (#6497, 2026-12-15): Mewtwo's revisit line
+is said over two boxes, the playout's words verbatim: the revisit's own
+greeting `story.keeper.mewtwo.revisit.intro.1` ("You came back.") and then
+`story.keeper.mewtwo.returned.intro.1` ("That I did not predict.
+…Interesting."). The operator chose this split (option B) so that "You came
+back." is not said twice. The new key replaces
+`story.keeper.mewtwo.heard.intro.1` in `MEWTWO_HEARD`
+(`keeper-scenes.act1.ts`) once the beat `act4.epilogue.complete` has
+played. The challenge and the outro are unchanged. That ends §18's "who
+called you" thread.
+
+**Pecharunt in the square** (A4-7e, 2026-12-15, written by the builder; the
+owner may rewrite any of them): §10's one line, split over three talks,
+each opening on the lantern it holds wrong, since a talk plays one line
+(`pick: 'cycle'`): `story.square.townsfolk.pecharunt.1` ("(holding a lantern
+upside down) Is it mine?"), `.2` ("(turning the lantern over, the wrong way
+again) It's mine if I let it go? That's stupid.") and `.3` ("(not letting go
+of it) …Okay."). The story browser lists them under "The days after"
+(`act4-ambient`), after the chalk star.
+
+**Cubchoo's notice and the Kecleon bargain** (A4-7e, #6497, 2026-12-15;
+the notice is written by the builder from §10, and the owner may rewrite
+it): `story.act4.epilogue.cubchoo.notice` ("Vast Ice Mountain sings at
+night now. Its Refrain came home. Mister Ala-snf-kazam came back. I have
+a scarf. Unrelated. From Cubchoo"), pinned once on the board. A notice is
+plain text, so the sniffle is spelled into the word, as Cubchoo says it at
+the observatory (`story.region.observatory.cubchoo.1`). The bargain is
+§10's four words verbatim, as ambient chatter that alternates the brothers,
+the green one at the Kecleon shop first:
+`story.chatter.act4-kecleon-bargain.1` ("Eighty.", `shop`), `.2`
+("Seventy-five.", `tmshop`), `.3` ("…Eighty, then.", `shop`) and `.4`
+("Fine.", `tmshop`). The story browser lists both under "The days after"
+(`act4-ambient`), after Pecharunt.
+
 ## §21 Decisions taken by the builder (the owner may revisit)
 
-1. **A4-0a is trimmed** to the map, the margin note and the road: there is
-   no guest-ally support, so "Come with us" to "Yes. Come." waits for it.
-   Tyranitar and Starly speak in portraits; nobody is staged on the stone.
+1. **A4-0a was trimmed** to the map, the margin note and the road: there
+   was no guest-ally support, so "Come with us" to "Yes. Come." waited for
+   it. Superseded by §26 (2026-12-15): the guest ally is built and the
+   lines are back; the scene is staged on the stone since 2026-11-20.
 2. **Harrowfield, Lastlight and the masks are told from the square** (no
    region maps then): over black when decided, over the `harrowfield` and
    `lastlight` paintings since the art passes (all on the CDN since
@@ -2015,6 +2089,14 @@ subtree. The act card is `story.campaign.act4.card.*`.
     sourced sound lands; it is played in the farewell and on the hill.
 17. **Someone small** speaks as a Togekiss under the nameplate "Someone
     small" (§17 Q1).
+18. **Pecharunt stands by the Old Well, not at a lantern wall** (A4-7e,
+    2026-12-15). §10 puts it "in the square, by the lantern wall", but the
+    server-backed wall of doc 20 §6 was never built (its closed vocabulary
+    is #6496). So it stands on the verge beside the Old Well
+    (`OLD_WELL_POINT`): on v5, the grass between the well and the plaza's
+    lantern post, and the lantern it holds is told in the words of each
+    line ("(holding a lantern upside down) Is it mine?"), not drawn. When a
+    lantern wall exists, moving the row there is a change of its point.
 
 
 ## §22 The owner's dialogue pass (#5072 R30, R31, R60, R61; 2026-11-29)
@@ -2484,6 +2566,43 @@ hoard are built; §15 item 20 says what each does.
   glows). It is each client's own drawing, a pure function of the time, so
   a party sees the same hoard without sending it.
 
+## §26 Tyranitar, the guest ally, built (2026-12-15)
+
+Item 5. Tyranitar walks with the team on the story guest path
+(`story-guests.ts`, the path Chime and Jirachi walk in Act 2): he joins on
+floor 1, solo only, carries between floors and sits out the rest of a run
+once he faints. One guest each on `rock-path`, `side-path` and
+`forest-path` while that Path's Loyal Three is due, and one on
+`silent-chasm` while `act4.pecharunt` is, all with one id
+(`story-guest-tyranitar`) and a join flag per run.
+
+- A4-0a plays "Come with us." to "Yes. Come." after "Always does.", verbatim
+  from §3 (`story.act4.two-seats.come.*`): Tyranitar turns up to the bird on
+  "…Bird stays.", Starly answers with a "♪", and he turns back down.
+- A4-4b stages him a step behind the pair, to every stop and into the gate.
+- A4-5b reads `{ guest }` for him: three '…' and "One, two, three." with him
+  on his feet beside the team (`story.act4.lost-and-found.three`), two and
+  "One, two." without.
+- His join lines are new, in A4-0a's two-word voice:
+  `story.act4.tyranitar.paths.join.*` (the same five on all three Paths) and
+  `story.act4.tyranitar.chasm.join.*`. English only, as the rest of this act.
+
+### Behavior (decided)
+
+- **The Keeper's room.** On the Paths he walks in with the team and stands
+  in the Loyal Three's scene as a guest cast member with no lines
+  (`keeper-scenes.act4.ts`). In the Chasm he stays above the last floor
+  (`keeperRoom: 'stays-above'`): B40F is the pair's own, so Pecharunt's
+  per-client scene and the farewell (§16.1) hold nobody another client
+  cannot see. His Chasm join says so ("Bottom's yours.").
+- **Starly stays on his head** for the whole of A4-0a, rather than flying
+  off before the map: the narration already says he does not move, and
+  "…Bird stays." needs the bird there.
+- **Two levels under the floor**, as an escort, not one as Chime: a
+  600-stat Pokémon one level under would walk the Paths for the team.
+- **Solo only**, as every story guest: a party run fields no local allies,
+  so in a party Chime counts two.
+
 ## Open items
 
 Checked against the code on 2026-12-12. Act 4 is built and released;
@@ -2523,18 +2642,19 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   `_UNK_DUN_Twinkle` at A4-7a, and the rest are silent. What is left is
   generating (the bell sourced) and uploading the files, and flipping each
   row.
-- #6496 **Act 4's pieces left** (items 5, 6, 8, 9, 11, 13 and 15):
-  Tyranitar as a guest ally (A4-0a's "Come with us", the Lost and Found's
-  count); the bells ringing when their holder emotes (item 15; the masks,
+- #6496 **Act 4's pieces left** (items 6, 8, 9, 11, 13 and 15): the
+  bells ringing when their holder emotes (item 15; the masks,
   the lamp, the ribbon and the bells are listed as key items since
   2026-12-14); the little dance as a hero emote; the lantern wall's
   closed vocabulary (designed in doc 92); the Return's rising subtitles.
   The credits roll is built (2026-12-14, §9), item 3's dotted road on the
   Gate map is drawn (2026-12-14), and the choral oath box (§7,
   `StoryLine.chorus`) is built (2026-12-14).
-- #6497 **The ambient epilogue** (A4-7e, §10): chatter, board and revisit
-  lines for Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
-  bargain and the chalk star.
+- #6497 **The ambient epilogue** (A4-7e, §10): the Loyal Three at
+  Lastlight (Okidogi guarding Kirlia's door). The chalk star, Mewtwo's
+  revisit line, Pecharunt in the square (by the Old Well, §21 item 18),
+  Cubchoo's board notice and the Kecleon bargain are built (2026-12-15,
+  §15 item 20 and §20).
 - none (a builder's decision, §21 item 10, that the owner may revisit):
   rescue runs of a story descent are not capped.
 - none (a builder's decision, §21 item 11): the Totodile garnish is left

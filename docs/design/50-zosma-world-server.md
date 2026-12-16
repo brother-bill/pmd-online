@@ -251,10 +251,37 @@ listed under Open items.
 The server keys fan-out on a **room key** that the client sets with a
 `room` frame whenever its presence location changes:
 
-- Phase 1 rooms: `hub`, `north`, `south`, `club`, `restaurant`
-  (`WORLD_PUBLIC_ROOMS` in the contract, and a spec pins it as a subset of
-  `PresenceLocation`).
-- `dungeon` and `plot` map to **no room**. The socket stays connected, sends
+- Town rooms: `hub`, `north`, `south`, `club`, `restaurant`
+  (`WORLD_TOWN_ROOMS` in the contract, and `world-contract.spec.ts` pins
+  each as a `PresenceLocation`).
+- Region rooms (#6491, [doc 68 §5](68-four-act-spine.md)): one per region
+  map, `region:<id>` (`WORLD_REGION_ROOMS`, from the closed
+  `WORLD_REGION_IDS`). A region map's presence is `location: 'zone'` with
+  `zoneId: 'region:<id>'`, and that `zoneId` is the room key.
+  `WORLD_PUBLIC_ROOMS` is the town rooms, then the region rooms.
+- **The rule** (`worldRoomKeyFor(location, zoneId)`): a town location is its
+  own room; `zone` is a room only when its `zoneId` is a region room; every
+  other zone (the guild hall, a friend area), `dungeon` and `plot` are in
+  **no room**. Walking between the square and a region map sends exactly one
+  `room` frame each way. `world-contract.spec.ts` fails when a
+  `REGION_MAPS` entry has no id in `WORLD_REGION_IDS`, so a new region map
+  cannot ship before its room is in the contract and a relay deploy.
+- In a region room the world projection (§6) carries `zoneId` and
+  `placeKey` (the region id), so a stranger's ghost lands on that region's
+  map (`RegionScene.peersHere` filters on `zoneId`) and their location line
+  names the region. Anywhere else both go out as `''`: a friend area's or
+  the guild hall's ids stay with the party, and the `''` clears what the
+  relay's merge would otherwise keep.
+- A region room is **town chat** ([doc 84](84-chat-channels.md)), the
+  same as a town room: `chat` and `emote` fan out to it, and it has its own
+  `recent` replay.
+- **A tab built before region rooms** parses `room` in `peers`, `roster`
+  and `recent` with its older `WorldRoomKeySchema`, so it drops a whole
+  frame that names a region room until it reloads. It never enters one
+  itself, so it loses only the roster rows of peers in regions, and only
+  until that reload.
+- `dungeon`, `plot` and every zone that is not a region map are in **no
+  room**. The socket stays connected, sends
   nothing and receives nothing, so walking back out of a solo dungeon or your
   own plot drops you straight into the town again.
   - **Away (#1114).** Entering a dungeon sends `room { key: null, away:
@@ -721,9 +748,10 @@ or Team Talk needs.
   Zosma. Then party presence still shows each of you to the other (P2P),
   and strangers see only their own world. **Decided (#1114): no automatic
   world move.** Moving someone between worlds unasked is the kind of
-  surprise this design avoids. Since #6464 the Zosma row offers the move
-  and the player presses it ("Shipped (#6464)" below); nothing moves anyone
-  without a press.
+  surprise this design avoids. Since #6464 the Zosma row offers the move,
+  and a player standing in town is asked once whether to make it; either
+  way the player presses it ("Shipped (#6464)" below), and nothing moves
+  anyone without a press.
 - **Shipped (1b-9).** What the build settled beyond the text above:
   - `PartyInviteService` (`features/multiplayer/services/`) owns both ends and is
     built by `PhaserGameComponent`, like `PartyRejoinService`, because an
@@ -778,6 +806,36 @@ or Team Talk needs.
     got there; you're still in Zosma"; any other failure says it could not
     reach Chertan. Either outcome asks the directory again, so the offer
     reads today's counts.
+- **Shipped (#6464): the town asks once.** A player standing in another
+  world's town is asked "Your party is in Chertan", Move or Stay, without
+  opening anything. `PartyWorldOfferService` (`features/multiplayer/services/`)
+  is built by `PhaserGameComponent` beside `PartyInviteService`. What the
+  build settled:
+  - It asks only while every one of these holds: we are in a world and in a
+    party, `partyWorld()` names another world, no move is under way, we
+    stand in a public town room (`inTownRoom()`: not away in a dungeon, not
+    on a plot), and we are not busy (the invite's `injectActivityBusy`, with
+    cutscenes: a run, a spar, a table, a kitchen shift, a cutscene).
+  - The party's world has to hold for `BALANCE.partyWorldOfferSettleMs`
+    (two presence beats) first, because a party just joined hears its mates
+    one presence at a time. Then the online-play gate is read without asking
+    (`allowedWithoutAsking`, since the prompt starts by itself), and a fresh
+    `GET /worlds` has to list the world with room (`worldHasRoom`, now in
+    `features/multiplayer/lib/world-has-room.ts` so the row and the prompt
+    read one rule). A stale directory kept through a failed load does not
+    count.
+  - The prompt is `DialogService.ask` (the `confirm()` prompt, with its
+    `ConfirmGrace`), with focus on Stay, as the run's Follow / Stay. It is
+    opened closable, so ESC and B answer Stay, and so does a scene handoff
+    or the question no longer standing (a run starts, the party leaves).
+  - At most once per (party code, world) per session, whatever the answer.
+    A new party or another world asks again. A check that found no room is
+    not counted, and the same pair is checked again when the conditions
+    next come back (back in town, a run over).
+  - Move is `moveWorld(id)`, checked again first. A refused move is a
+    `ScreenNoticeService` line in the row's words (`story.zosma.row.move-full`,
+    `move-failed`); a move that lands says nothing, since the new world's
+    welcome is the news. The prompt's words are `story.zosma.party-world.*`.
 - **Shipped (#6461): Invite and Mute & hide on the player card.** The card on
   a stranger's ghost (`features/town/ui/player-card/`) offers the roster
   row's two actions, in the roster's words. What the build settled:
@@ -903,6 +961,14 @@ or Team Talk needs.
     dungeon names the place and floor too. So a member who chose Stay gets
     back in from the gate, not only through the rejoin after a reload
     (§7a.6).
+    Enter itself asks first while any Join is offered (#6691, the #6463
+    plan's open question 2): a run started then has a new seed, and the members already
+    underground ignore its start, so the party split without a word. The
+    question names where the party is ("Your party is in Tiny Woods (B3F)",
+    `set_out.alone.*`), answers "Set out alone" or "Back", opens on Back,
+    and comes before the under-level and carried-Poké questions, with the
+    same check that the selected place has not changed
+    (`SetOutDialogComponent.setOutAloneCleared`). Join asks nothing.
 - **Found by #1114 and not anticipated: the dungeon counts members who
   stayed in town.** Spawn ranks, boss arena slots, boss HP and raid-prize
   candidates read `peers()` (the whole party). Only floor sync's expected
@@ -1289,7 +1355,7 @@ Reports (audit WORLD-03, §10.4) add two things, neither of them the words:
 | Invite to someone away, busy or at a table | "is busy" in the inviter's roster | `pInviteRe{busy}` without a prompt (§7a.2) |
 | Invite accepted but the party is full | The invitee's prompt reads today's `story.party.full`; the inviter sees "party is full" | `refusedFull`, then `pInviteRe{full}` |
 | Invite from a muted player | Nothing, on either side | Silently declined (§10.3) |
-| A party-mate in another world (joined by code) | They appear as a party ghost; strangers here do not see them. The Zosma row says "Your party is in Chertan" and offers "Move to Chertan" when it has room, or says it is full; a move refused as full leaves the player where they were, and the row says so | §7a.2: `partyWorld()` and `moveWorld`, no automatic world move |
+| A party-mate in another world (joined by code) | They appear as a party ghost; strangers here do not see them. The Zosma row says "Your party is in Chertan" and offers "Move to Chertan" when it has room, or says it is full; standing in town, they are asked once, Move or Stay; a move refused as full leaves the player where they were, and the row (or the town's notice) says so | §7a.2: `partyWorld()` and `moveWorld`, no automatic world move |
 | A member elsewhere in town when the run starts | "Your party is entering Tiny Woods: Follow / Stay" | §7a.5 |
 | Join finds no run (the run ended, or nobody answers in time) | After "Asking your party where their run is…", the square says "Your party could not be reached, or is no longer in a run." (`story.hub.party.join.not_found`), and the player stays in the square | The gate's Join asks `locatePartyRun`, which resolves null after `partyWhereaboutsWaitMs` or as soon as the party is left (§7a.5, #6463) |
 | Reload mid-dungeon | Back in the party's run (today's rejoin), world away. At the run's end, back in Zosma | §7a.6 |
@@ -1387,7 +1453,7 @@ The contract also exports:
 | **1** (the tickets in §16) | Presence, Quick Chat and emotes (no free text, §10.4) in the five public town rooms; Zosma and its overflow worlds; mute & hide; the fallback | `worldUrl` set in prod, and the allow-list, first the owner's accounts, then `*` |
 | **1b** (#1114; ships **with** phase 1, before launch) | **Parties in Zosma** (§7a). Both rooms at once, with the dedupe; the world roster (pulled forward from phase 2) with away rows; invites; party tags; Team Talk inside a party; a run start honored anywhere in town; the dungeon counting its entrants; away while in a dungeon; the return to Zosma and rejoin; the cap as one BALANCE value | The same launch PR. Launch waits for ticket 1b-10 (the e2e) to be green |
 | 2b | Free text to strangers (§10.4 B): two flags, a per-profile opt-in, the filter already on receive | **Built 2026-10-21** (owner), without the per-profile opt-in (§10.4) |
-| 2 | What is left of the old phase 2 and 3 after 1b. Room population badges on the town map. A walk-up player card on a ghost, with Invite and Mute & hide on it (§7a.2). Joining a party's run already in progress from the gate (§7a.5). Moving to your party's world when it has room (§7a.2) | **Checked 2026-12-12:** the player card shipped (#4541), and carries Invite and Mute & hide since #6461, and the gate's Join for a party run in progress shipped (#6463); the rest is not built. Each is a bullet under Open items |
+| 2 | What is left of the old phase 2 and 3 after 1b. Room population badges on the town map. A walk-up player card on a ghost, with Invite and Mute & hide on it (§7a.2). Joining a party's run already in progress from the gate (§7a.5). Moving to your party's world when it has room (§7a.2) | **Checked 2026-12-15:** the player card shipped (#4541), and carries Invite and Mute & hide since #6461, the gate's Join for a party run in progress shipped (#6463), the move to the party's world (#6464), and room population as "N here" on the town menu's Travel page (#6462, the surface the operator chose on 2026-12-14 over the square's road signposts); all of phase 2 is built. Each is a bullet under Open items |
 | 4 | Table games visible in the world: spectating a Play Yard table from the room | Owner call |
 | — | A party larger than 8 (§7a.7): the party itself on a relay | Not planned |
 
@@ -1432,8 +1498,8 @@ deployment, not in this design.
 
 ## Open items
 
-Checked against the code on 2026-12-12, after Zosma's launch (#557). Phase 1,
-1b and 2b are built; what follows is what this design still leaves undone.
+Checked against the code on 2026-12-15, after Zosma's launch (#557). Phase 1,
+1b, 2b and 2 are built; what follows is what this design still leaves undone.
 
 - #4541 done: the walk-up player card on a ghost (§7a.2, phase 2): the
   figure, names, rank, the server's records and Add friend, opened by a
@@ -1442,21 +1508,39 @@ Checked against the code on 2026-12-12, after Zosma's launch (#557). Phase 1,
 - #6461 done: **Invite and Mute & hide on the player card** (§7a.2, phase 2),
   on a stranger's card, with the roster row's words (the §7a.2 "Shipped
   (#6461)" notes).
-- #6462 **Room population badges on the town map** (§15, phase 2). The relay
-  reports seats per world (`GET /worlds`, `GET /population`) and the
-  square's online badge reads the total; nothing counts players per room,
-  and no map shows a count.
+- #6462 done: **Room population badges on the town map** (§15, phase 2).
+  The surface is the town menu's Travel page (operator decision
+  2026-12-14), not the map: while the player is in a world
+  (`worldState` is `in`), each stop that is a public room shows "N here"
+  inside its row's button, so the count is part of the row's accessible
+  name, and it moves while the page is open as roster deltas arrive. The
+  count is `worldRoomCounts` (`features/multiplayer/lib/world-room-population.ts`)
+  over the §13 world roster, which the client already keeps
+  (`PartySessionService.worldRoster`): no relay or contract change. Every
+  roster entry in the room counts, the player themselves and anyone they
+  muted included, because it is the room's population, not who can be
+  seen there; an empty room reads "0 here", and an entry with `room: null`
+  (away in a dungeon, on a plot, in the Guild Hall) counts nowhere. A
+  stop names its room in `TownTravelStop.room` (`features/town/config/town-travel.ts`):
+  the square is `hub`, the Guild Grounds `north`, Spinda's Café
+  `restaurant` and the Landing `south`; the Guild Hall and the camp are in
+  no room and carry no count. Outside a world no row shows one.
+- none (owner's call: Travel page chosen 2026-12-14) What #6462 did not
+  build: a count on the square's road signposts, the alternative surface
+  that was not chosen; and the Stadium's count, since `club` has no Travel
+  row, so its population shows nowhere. The region rooms
+  (`region:<id>`) are counted by `worldRoomCounts` too, and no Travel row
+  shows those either.
 - #6463 done: **Joining a party's run already in progress from the gate**
   (§7a.5, phase 2). Set Out Exploring's footer offers a Join per party run
   in progress, and the square follows the chosen run through
   `PartyRejoinService.locatePartyRun` (the §7a.5 "Shipped (#6463)" bullet).
-- #6464 **Moving to your party's world when it has room** (§7a.2, phase 2).
-  Party presence carries which world each member is in (`wld`, §7.2),
-  `PartySessionService.partyWorld()` names the party's world, and the Zosma
-  row recommends it, counts the party on its entry and offers the move from
-  another world ("Shipped (#6464)" in §7a.2). What is left is the prompt in
-  town: a player standing in the square of another world is not told until
-  they open Play Together or Who's here.
+- #6464 done: **Moving to your party's world when it has room** (§7a.2,
+  phase 2). Party presence carries which world each member is in (`wld`,
+  §7.2), `PartySessionService.partyWorld()` names the party's world, the
+  Zosma row recommends it, counts the party on its entry and offers the move
+  from another world, and a player standing in town there is asked once,
+  Move or Stay (both "Shipped (#6464)" notes in §7a.2).
 - none (an owner call that has not been made, §15 phase 4) Table games
   visible in the world: spectating a Play Yard table from the room.
 - none (not needed while one pod holds every world, §3.4) Scaling the relay

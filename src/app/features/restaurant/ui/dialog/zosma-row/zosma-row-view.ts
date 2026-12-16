@@ -6,6 +6,10 @@ import {
 } from '@singularity/pmd-contracts';
 import type { WorldMove, WorldSessionState } from '../../../../multiplayer/services/party-session.service';
 import type { PartyWorld } from '../../../../multiplayer/lib/party-world';
+import { worldClosed, worldFull, worldHasRoom } from '../../../../multiplayer/lib/world-has-room';
+
+/** Full, closed and has room are the multiplayer lib's (`world-has-room.ts`), shared with the town's prompt. */
+export { worldClosed, worldFull, worldHasRoom };
 
 /**
  * What the Zosma row says (doc 50 §7.3, §12). Every refusal `worldState()`
@@ -107,11 +111,6 @@ export function autoWorld(directory: WorldDirectory): WorldDirectoryEntry | null
         (best, world) => (best === null || world.population > best.population ? world : best),
         null,
     );
-}
-
-/** A world that would let a player in now: below its cap and not closed (doc 50 §7a.2's "has room"). */
-export function worldHasRoom(world: WorldDirectoryEntry): boolean {
-    return world.population < world.capacity && !worldClosed(world);
 }
 
 /**
@@ -229,21 +228,6 @@ function partyWorldOffer(input: ZosmaRowInput): PartyWorldOffer | null {
     const world = input.directory?.find(entry => entry.id === party.worldId);
     if (!world || worldClosed(world)) return null;
     return { worldId: world.id, name: world.name, state: worldFull(world) ? 'full' : 'move' };
-}
-
-/**
- * A world is FULL at its cap, whatever `open` says: the relay reports a full
- * world as `open: false` (`WorldRegistry.directoryWith` in apps/pmd-world
- * sets `open` to "a hello naming it would be let in right now", which a
- * full world fails), so `open` alone cannot tell full from closed.
- */
-export function worldFull(world: WorldDirectoryEntry): boolean {
-    return world.population >= world.capacity;
-}
-
-/** CLOSED: not taking players for a reason other than being full (`WORLD_OPEN=false`). */
-export function worldClosed(world: WorldDirectoryEntry): boolean {
-    return !world.open && !worldFull(world);
 }
 
 /**

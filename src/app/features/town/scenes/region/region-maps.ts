@@ -21,9 +21,11 @@ import { REGION_PAINTINGS } from './region-paintings';
  *
  * Presence: a region map is a `zone` location whose `zoneId` is
  * `region:<id>`, so ghosts never cross into a friend area (or another
- * region), and `placeKey` names the region for party cards. Not a Zosma world
- * room yet: that needs the region in `WORLD_PUBLIC_ROOMS`
- * (`libs/pmd-shared/pmd-contracts/src/world.ts`) and the relay, a contracts change.
+ * region), and `placeKey` names the region for party cards. That `zoneId` is
+ * also the region's Zosma world room (doc 50 §5.1, `worldRoomKeyFor`), so
+ * strangers on the map are drawn and named here. A new region map needs its
+ * id in `WORLD_REGION_IDS` (`libs/pmd-shared/pmd-contracts/src/world.ts`) and
+ * a relay deploy before it ships: `world-contract.spec.ts` fails until then.
  *
  * Phaser-free, so specs read it directly.
  */

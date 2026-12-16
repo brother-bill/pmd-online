@@ -104,10 +104,12 @@ export {
     MAX_IQ,
     gummiIqGain,
     iqGainFor,
+    speciesIqGain,
     clampIq,
     iqStars,
     iqLabel,
 } from './pmd-gummi';
+export { isOneOfSpecies } from './species-gate';
 
 // IQ groups + skills
 export type { IqSkill } from './pmd-iq';
@@ -115,6 +117,9 @@ export { IQ_SKILLS, IQ_SKILLS_OFF_MAX, iqGroupFor, unlockedIqSkills, hasIqSkill,
 
 // Learnsets (PMD level-up moves, @pkmn fallback for gen 5+)
 export { pmdLevelUpMoves, pmdMovesLearnedAt, pmdDefaultMoveset, rollEosMoveset } from './pmd-learnset';
+// Modern level-up learnsets: the newest generation per species (#6785)
+export { levelUpLearnset, movesLearnedAt, defaultMovesetFrom } from './pmd-learnset';
+export type { LevelUpRow } from './pmd-learnset';
 export { EGG_MOVE_POOL } from './egg-moves.generated';
 
 // Move ranks (doc 87 §3): the rules combat and the move lists read

@@ -1,17 +1,29 @@
 import {
+    RETURN_TO_SENDER_BEAT,
+    RETURN_TO_SENDER_QUEST_IDS,
+    KECLEON_MESSAGES_OPENS,
     STORY_QUESTS,
     availableStoryQuests,
     getStoryQuest,
+    prerequisiteQuests,
     storyBeatIds,
     storyQuestBoard,
+    storyQuestClientVariant,
     storyQuestToMission,
     tutorialSettled,
     type StoryQuestDef,
 } from './story-quests';
+import { ACT2_CAMPAIGN } from '../lib/campaigns/act2.campaign';
+import { KECLEON_CUSTOMER_GATE, KECLEON_MESSAGES_BEAT } from '../lib/campaigns/act2-epilogue.campaign';
+import { jirachiDayBeat } from '../lib/jirachi-week';
+import { TM_KECLEON_COAT } from '../../../shared/config/shops/kecleon-shop.config';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
-import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
+import { ITEM_REGISTRY, KEEPSAKE_ITEMS } from '../../../shared/config/item-registry';
+import { getPMDSpecies } from '../../../shared/lib/pokemon-data';
+import { ACT3_CAMPAIGN } from '../lib/campaigns/act3.campaign';
 import { MissionSchema } from '@singularity/pmd-contracts';
 import { ACT4_BEATS } from '../lib/campaigns/act4.campaign';
+import { enText } from '../../../../testing/en-pack';
 
 describe('story quests (doc 05 §3)', () => {
     it('every quest references real dungeons, items, and prerequisite quests', () => {
@@ -23,8 +35,13 @@ describe('story quests (doc 05 §3)', () => {
                     `${quest.id} prereq dungeon`,
                 ).toBeDefined();
             }
-            if (quest.requires.quest) {
-                expect(getStoryQuest(quest.requires.quest), `${quest.id} prereq quest`).toBeDefined();
+            for (const prior of prerequisiteQuests(quest.requires)) {
+                expect(getStoryQuest(prior), `${quest.id} prereq quest`).toBeDefined();
+            }
+            // What a job hands over is what its delivery carries down.
+            if (quest.handsOver) {
+                expect(quest.mission.type, `${quest.id} hands over`).toBe('deliver-item');
+                expect(quest.handsOver, `${quest.id} hands over`).toBe(quest.mission.target);
             }
             if (quest.reward.item) {
                 expect(ITEM_REGISTRY[quest.reward.item], `${quest.id} reward item`).toBeDefined();
@@ -255,6 +272,170 @@ describe('story quests (doc 05 §3)', () => {
 
         it('takes a quest off its own board once accepted', () => {
             expect(ids({ board: 'lastlight', acceptedQuestIds: ['loyal-three-rumor'] })).toEqual([]);
+        });
+    });
+
+    // Doc 70 A3-4b (#6490): the stash goes home as four board jobs, one
+    // keepsake each, the job text Nib's label. The shell's claim records
+    // `act3.return-to-sender`.
+    describe("A3-4b's return jobs", () => {
+        const RETURNS = [...RETURN_TO_SENDER_QUEST_IDS];
+        const quests = RETURNS.map(id => getStoryQuest(id)!);
+        const input = {
+            tutorialSettled: true,
+            clearedIds: [] as string[],
+            unlockedIds: quests.map(q => q.mission.dungeonId),
+            rankTier: 1,
+            storyFlags: {} as Record<string, boolean>,
+            beats: new Set<string>(['act3.chime']),
+            claimedQuestIds: [] as string[],
+            acceptedQuestIds: [] as string[],
+        };
+        const offered = (over: Partial<typeof input> = {}) =>
+            availableStoryQuests({ ...input, ...over })
+                .map(q => q.id)
+                .filter(id => RETURNS.includes(id as (typeof RETURNS)[number]));
+        const afterNib = new Set(['act3.chime', 'act3.nib']);
+
+        it('posts none before A3-4a, and the three keepsakes once Nib is named', () => {
+            expect(offered()).toEqual([]);
+            expect(offered({ beats: afterNib })).toEqual(['return-ribbon', 'return-kite-string', 'return-teacup']);
+            for (const quest of quests) {
+                expect(quest.requires.beat, quest.id).toBe('act3.nib');
+                expect(storyQuestBoard(quest), quest.id).toBe('square');
+            }
+        });
+
+        it("posts Whiscash's shell only once the other three are claimed", () => {
+            const shell = getStoryQuest('return-shell')!;
+            expect(prerequisiteQuests(shell.requires)).toEqual(['return-ribbon', 'return-kite-string', 'return-teacup']);
+            expect(offered({ beats: afterNib, claimedQuestIds: ['return-ribbon', 'return-kite-string'] })).toEqual([
+                'return-teacup',
+            ]);
+            expect(offered({ beats: afterNib, claimedQuestIds: ['return-ribbon', 'return-kite-string', 'return-teacup'] })).toEqual([
+                'return-shell',
+            ]);
+            // A claimed quest's first flag counts as its claim, as for every chain.
+            expect(offered({
+                beats: afterNib,
+                storyFlags: { act3_returned_ribbon: true, act3_returned_kite_string: true, act3_returned_teacup: true },
+            })).toContain('return-shell');
+        });
+
+        it("records act3.return-to-sender on the shell's claim, and on no other", () => {
+            expect(RETURN_TO_SENDER_BEAT).toBe('act3.return-to-sender');
+            expect(quests.map(q => q.setsBeat)).toEqual([undefined, undefined, undefined, RETURN_TO_SENDER_BEAT]);
+            // The beat is Act 3's, trimmable and posted at the board: the
+            // square never pushes it, and nothing waits on it.
+            const beat = ACT3_CAMPAIGN.beats.find(b => b.id === RETURN_TO_SENDER_BEAT)!;
+            expect(beat.home).toEqual({ kind: 'board' });
+            expect(beat.pushAt).toEqual([]);
+            expect(beat.required).toBe(false);
+            expect(beat.excludes).toBeUndefined();
+            const waitsOnIt = ACT3_CAMPAIGN.beats.filter(b => JSON.stringify(b.requires ?? null).includes(RETURN_TO_SENDER_BEAT));
+            expect(waitsOnIt.map(b => b.id)).toEqual([]);
+        });
+
+        it('is never posted on a save whose square already played the montage', () => {
+            const played = new Set([...afterNib, RETURN_TO_SENDER_BEAT]);
+            expect(offered({ beats: played })).toEqual([]);
+            expect(offered({ beats: played, claimedQuestIds: ['return-ribbon', 'return-kite-string', 'return-teacup'] })).toEqual([]);
+        });
+
+        it('hands each keepsake over at acceptance and carries it down to its owner', () => {
+            expect(quests.map(q => q.handsOver)).toEqual([
+                KEEPSAKE_ITEMS.ribbon,
+                KEEPSAKE_ITEMS.kiteString,
+                KEEPSAKE_ITEMS.teacup,
+                KEEPSAKE_ITEMS.shell,
+            ]);
+            for (const quest of quests) {
+                expect(quest.mission.type, quest.id).toBe('deliver-item');
+                expect(getPMDSpecies(quest.mission.client), quest.id).toBeDefined();
+                const keepsake = ITEM_REGISTRY[quest.handsOver!]!;
+                // Nothing buys, sells, shelves, drops or trades a keepsake.
+                expect(keepsake.category, quest.id).toBe('key');
+                expect(keepsake.sellPrice, quest.id).toBe(0);
+                expect(keepsake.shopWeight, quest.id).toBe(0);
+                expect(keepsake.floorLoot ?? false, quest.id).toBe(false);
+                expect(keepsake.vaultEligible, quest.id).toBe(false);
+            }
+        });
+
+        it("says the label in Nib's own name, and the shell's outro is the pond's lines", () => {
+            const en = enText;
+            for (const quest of quests) expect(en(quest.intro[0]!), quest.id).toContain('{{nib}}');
+            const shell = getStoryQuest('return-shell')!;
+            expect(shell.outro.map(key => en(key))).toEqual([
+                'The last keepsake is home: a shell with an M scratched on it.',
+                'Whiscash: "Ho ho. M. She scratched it. With a tooth, I think. Small one, you\'ve brought me half a name."',
+                '{{nib}}: "That one was the hardest label. I didn\'t know her name either."',
+                '{{partner}}: "Whiscash got half a name back. We\'ll get yours back too. All of it, not half."',
+                expect.stringContaining('So where does a name go, when something takes it?'),
+            ]);
+        });
+    });
+
+    // Doc 68 §1 and §2.7 A2-5e: the Kecleon board quest (`kecleon-messages`),
+    // a message carried out and the reply carried back. The second claim is
+    // what the brothers' dinner waits on.
+    describe('the Kecleon board quest (kecleon-messages)', () => {
+        const LEGS = ['kecleon-messages-out', 'kecleon-messages-back'];
+        const input = {
+            tutorialSettled: true,
+            clearedIds: [] as string[],
+            unlockedIds: ['mt-thunder', 'tiny-woods'],
+            rankTier: 1,
+            storyFlags: {},
+            beats: new Set<string>(),
+            claimedQuestIds: [] as string[],
+            acceptedQuestIds: [] as string[],
+        };
+        const legs = (over: Partial<typeof input>) =>
+            availableStoryQuests({ ...input, ...over }).map(q => q.id).filter(id => LEGS.includes(id));
+
+        it('is two deliver-item legs to a Kecleon, on the square, the second after the first', () => {
+            const [out, back] = LEGS.map(id => getStoryQuest(id)!);
+            for (const leg of [out, back]) {
+                expect(leg.mission.type).toBe('deliver-item');
+                expect(leg.mission.client).toBe('Kecleon');
+                expect(storyQuestBoard(leg)).toBe('square');
+            }
+            expect(back.requires).toEqual({ quest: 'kecleon-messages-out' });
+            expect(out.setsBeat).toBeUndefined();
+            expect(back.setsBeat).toBe(KECLEON_MESSAGES_BEAT);
+            expect(KECLEON_CUSTOMER_GATE).toEqual({ kind: 'beat', beat: back.setsBeat });
+        });
+
+        it("opens on Jirachi's day 2, a key Act 2 beat that always plays before the act card", () => {
+            expect(KECLEON_MESSAGES_OPENS).toBe(jirachiDayBeat(2));
+            expect(getStoryQuest('kecleon-messages-out')!.requires).toEqual({ beat: KECLEON_MESSAGES_OPENS });
+            const day2 = ACT2_CAMPAIGN.beats.find(beat => beat.id === KECLEON_MESSAGES_OPENS)!;
+            expect(day2.key).toBe(true);
+            expect(day2.required).not.toBe(false);
+            // After the trade post, before the act card: Act 2 opens only once
+            // Act 1 is complete, which is long after the square's first doors.
+            expect(ACT2_CAMPAIGN.gate).toEqual({ kind: 'beat', beat: 'act1.complete' });
+        });
+
+        it('offers the message from day 2, the reply once the message is claimed', () => {
+            expect(legs({})).toEqual([]);
+            expect(legs({ beats: new Set(['square.post-intro', jirachiDayBeat(1)]) })).toEqual([]);
+            expect(legs({ beats: new Set([KECLEON_MESSAGES_OPENS]) })).toEqual(['kecleon-messages-out']);
+            expect(legs({ beats: new Set([KECLEON_MESSAGES_OPENS]), acceptedQuestIds: ['kecleon-messages-out'] })).toEqual([]);
+            expect(legs({ beats: new Set([KECLEON_MESSAGES_OPENS]), claimedQuestIds: ['kecleon-messages-out'] })).toEqual([
+                'kecleon-messages-back',
+            ]);
+            expect(legs({ claimedQuestIds: LEGS })).toEqual([]);
+        });
+
+        it('dresses the purple brother in his own coat on his floor, and no other client', () => {
+            const out = storyQuestToMission(getStoryQuest('kecleon-messages-out')!);
+            const back = storyQuestToMission(getStoryQuest('kecleon-messages-back')!);
+            expect(storyQuestClientVariant(out)).toEqual(TM_KECLEON_COAT);
+            expect(storyQuestClientVariant(back)).toBeUndefined();
+            expect(storyQuestClientVariant({ ...out, kind: 'daily' })).toBeUndefined();
+            expect(STORY_QUESTS.filter(q => q.clientVariant).map(q => q.id)).toEqual(['kecleon-messages-out']);
         });
     });
 });

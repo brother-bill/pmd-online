@@ -371,14 +371,47 @@ describe('host-resolved throws: the thrower’s own half', () => {
         expect(bag.inventory()[0].count).toBe(0);
     });
 
-    it('gets the item back when the host refuses, and not when the host goes quiet', async () => {
-        for (const [answer, left] of [['refused', 1], ['lost', 0]] as const) {
+    it('gets the item back when the host refuses, and says so once; not when the host goes quiet', async () => {
+        for (const [answer, left, lines] of [
+            ['refused', 1, ['dungeon.log.party.throw-lost', 'dungeon.log.mp.refunded']],
+            ['lost', 0, ['dungeon.log.party.throw-lost']],
+        ] as const) {
             const { bag, board, handler, me } = thrower();
             handler.partyItemsEnabled = () => true;
             handler.sendThrow = () => ({ settled: Promise.resolve(answer) });
             await handler.throwItem('blast_seed', me, board as unknown as TurnEngineContext);
             expect(bag.inventory()[0].count, answer).toBe(left);
-            expect(board.lines.map(line => line.key)).toEqual(['dungeon.log.party.throw-lost']);
+            expect(board.lines.map(line => line.key), answer).toEqual(lines);
+        }
+    });
+
+    it('a throw that could not be sent comes back the same way (#6482)', async () => {
+        const { bag, board, handler, me } = thrower();
+        handler.partyItemsEnabled = () => true;
+        handler.sendThrow = () => null;
+        await handler.throwItem('blast_seed', me, board as unknown as TurnEngineContext);
+        expect(bag.inventory()[0].count).toBe(1);
+        expect(board.lines.map(line => line.key)).toEqual([
+            'dungeon.log.party.throw-lost',
+            'dungeon.log.mp.refunded',
+        ]);
+        expect(board.lines[1].params).toEqual({ item: 'Blast Seed' });
+    });
+
+    it('a refused throw a full bag cannot take back says it is lost, and adds nothing', async () => {
+        for (const send of [() => ({ settled: Promise.resolve<HostThrowSettlement>('refused') }), () => null]) {
+            const { bag, board, handler, me } = thrower();
+            const added = vi.fn(() => false);
+            Object.assign(bag, { addToInventory: added });
+            handler.partyItemsEnabled = () => true;
+            handler.sendThrow = send;
+            await handler.throwItem('blast_seed', me, board as unknown as TurnEngineContext);
+            expect(added).toHaveBeenCalledOnce();
+            expect(bag.inventory()[0].count).toBe(0);
+            expect(board.lines.map(line => line.key)).toEqual([
+                'dungeon.log.party.throw-lost',
+                'dungeon.log.mp.refund-full',
+            ]);
         }
     });
 

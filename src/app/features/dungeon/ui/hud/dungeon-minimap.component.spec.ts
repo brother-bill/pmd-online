@@ -405,6 +405,36 @@ describe('DungeonMinimapComponent: walls layer + markers', () => {
             expect(flattened(h)).not.toEqual(legacyCalls(snapshot(h), true));
         });
 
+        it('with Y-Ray Specs held by the leader: no item or foe, explored ground or not (doc 06 §3.12)', () => {
+            const state = representativeState();
+            state.entities[0] = { ...state.entities[0], heldItem: 'yray_specs' };
+            const h = mount(state);
+            const seen = snapshot(h);
+            // The map the leader would have had with no items and no foes on
+            // the floor at all: the team, stairs, traps and walls are untouched.
+            const hidden = { ...seen, items: [], entities: seen.entities.filter(e => e.isPlayer || e.isAlly) };
+            expect(flattened(h)).toEqual(legacyCalls(hidden, true));
+            expect(flattened(h)).not.toEqual(legacyCalls(seen, true));
+            expect(flattened(h)).not.toContainEqual(['fillStyle', MARKER_COLOURS.item]);
+            expect(flattened(h)).not.toContainEqual(['fillStyle', MARKER_COLOURS.foe]);
+        });
+
+        it('Y-Ray Specs on an ally, or on a Klutz leader, hide nothing', () => {
+            const ally = representativeState();
+            ally.entities[1] = { ...ally.entities[1], heldItem: 'yray_specs' };
+            const onAlly = mount(ally);
+            expect(flattened(onAlly)).toEqual(legacyCalls(snapshot(onAlly), true));
+
+            const klutz = representativeState();
+            klutz.entities[0] = {
+                ...klutz.entities[0],
+                heldItem: 'yray_specs',
+                stats: { ability: 'Klutz' },
+            } as Entity;
+            const h = mount(klutz);
+            expect(flattened(h)).toEqual(legacyCalls(snapshot(h), true));
+        });
+
         it('blinded: a clear and nothing else', () => {
             const state = representativeState();
             state.entities[0] = { ...state.entities[0], statuses: [{ type: 'blinker' }] };
@@ -629,6 +659,28 @@ describe('DungeonMinimapComponent: the map plate', () => {
         expect(rule).toMatch(/line-height:\s*1\.2(?:;|\s|$)/);
         // Bare text needed a shadow to read; on a panel it does not.
         expect(rule).not.toMatch(/text-shadow/);
+    });
+
+    it('says why the items and foes are gone while the leader wears Y-Ray Specs', () => {
+        const state = representativeState();
+        state.entities[0] = { ...state.entities[0], heldItem: 'yray_specs' };
+        const h = mount(state);
+        const notice = host(h).querySelector('.xray-tag')!;
+        expect(notice.getAttribute('role')).toBe('status');
+        expect(notice.textContent?.trim()).toBe('story.dungeon.status.y-ray-map');
+        // The cursor never names what the map does not draw: a foe and an
+        // item on walked ground read as the floor under them.
+        const thingAt = (tile: { x: number; y: number }) =>
+            (h.fixture.componentInstance as never as {
+                thingAt(t: { x: number; y: number }, l: { x: number; y: number }): string;
+            }).thingAt(tile, { x: 5, y: 4 });
+        expect(thingAt({ x: 10, y: 10 })).toBe('floor');
+        expect(thingAt({ x: 4, y: 9 })).toBe('floor');
+        expect(thingAt({ x: 6, y: 4 })).toBe('ally');
+        // The Blinder's line wins over it: there is no map to explain.
+        h.store.entities.set([{ ...state.entities[0], statuses: [{ type: 'blinker' }] }, ...state.entities.slice(1)]);
+        h.flush();
+        expect(host(h).querySelector('.xray-tag')?.textContent?.trim()).toBe('story.dungeon.status.blinker-map');
     });
 
     it('no notice without the Specs or the Blinder', () => {

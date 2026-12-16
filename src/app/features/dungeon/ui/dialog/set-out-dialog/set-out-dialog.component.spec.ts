@@ -1306,21 +1306,21 @@ describe('SetOutDialogComponent', () => {
             expect(closed).toHaveBeenCalledWith({ kind: 'story-run', runId: RASCAL_CHASE_ID });
         });
 
-        it('in a party it stays solo: the row says so, is inert, and Enter stays off', async () => {
+        it('in a party it is open too: its own waiting line, not inert, and Enter starts it for the party (#6488)', async () => {
             heistNight();
             peers = [{ peerId: 'p1', species: 'Eevee', level: 20, name: 'Ann' }];
             const { closed } = await open();
             tab('set_out.tab.story.name').click();
             await settle();
             const run = storyRunRow()!;
-            expect(run.textContent).toContain(enText('set_out.story_run.party'));
-            expect(run.getAttribute('aria-disabled')).toBe('true');
+            expect(run.textContent).toContain("Team Rascal's trail is still warm.");
+            expect(run.getAttribute('aria-disabled')).toBeNull();
             run.click();
             await settle();
-            expect(enterButton().getAttribute('aria-disabled')).toBe('true');
+            expect(enterButton().getAttribute('aria-disabled')).not.toBe('true');
             enterButton().click();
             await settle();
-            expect(closed).not.toHaveBeenCalled();
+            expect(closed).toHaveBeenCalledWith({ kind: 'story-run', runId: RASCAL_CHASE_ID });
         });
 
         it('nothing due: no story-run row', async () => {
@@ -2538,6 +2538,100 @@ describe('SetOutDialogComponent', () => {
             pane().querySelector<HTMLButtonElement>('app-set-out-footer [data-set-out-join]')!.click();
             await settle();
             expect(closed).toHaveBeenCalledWith({ kind: 'join-run', dungeonId: null });
+        });
+
+        /**
+         * #6463's open question 2: a new run has a new seed and the members
+         * already underground ignore its start, so Enter asks before the
+         * party splits, naming where it is. Join stays the one-press way in.
+         */
+        describe('setting out alone while the party is underground', () => {
+            const woods = DUNGEON_REGISTRY[0];
+
+            function underground(): void {
+                peers = [
+                    { peerId: 'p1', species: 'Pikachu', level: 12, name: 'Ash', location: 'dungeon', dungeonId: woods.id, floor: 3 },
+                    { peerId: 'p2', species: 'Staryu', level: 11, name: 'Misty', location: 'dungeon', floor: 2 },
+                ];
+            }
+
+            it('Enter asks first, naming each run, and opens on Back', async () => {
+                underground();
+                const { closed } = await openFree();
+                row(/tiny woods/i).click();
+                await settle();
+                const confirm = vi.spyOn(service, 'confirm').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+                enterButton().click();
+                await settle();
+                const where = [
+                    enInstant('set_out.alone.place', {
+                        place: dungeonNameById(enInstant, woods.id)!,
+                        floor: enInstant('story.party.location.floor', { floor: 3 }),
+                    }),
+                    enInstant('set_out.alone.somewhere', { floor: enInstant('story.party.location.floor', { floor: 2 }) }),
+                ].join(enText('set_out.footer.join.separator'));
+                expect(confirm.mock.calls[0][0]).toEqual({
+                    title: enText('set_out.alone.title'),
+                    body: enInstant('set_out.alone.body', { where }),
+                    confirmLabel: enText('set_out.alone.go'),
+                    cancelLabel: enText('set_out.alone.back'),
+                    defaultTo: 'cancel',
+                });
+                expect(where).toBe('Tiny Woods (B3F), a dungeon (B2F)');
+                // Back: still in the gate, nothing chosen.
+                expect(closed).not.toHaveBeenCalled();
+                // Set out alone: the place itself, not a join.
+                enterButton().click();
+                await settle();
+                expect(confirm).toHaveBeenCalledTimes(2);
+                expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+            });
+
+            it('never asks with nobody in a run', async () => {
+                peers = [{ peerId: 'p1', species: 'Pikachu', level: 12, name: 'Ash', location: 'hub' }];
+                const { closed } = await openFree();
+                row(/tiny woods/i).click();
+                await settle();
+                const confirm = vi.spyOn(service, 'confirm');
+                enterButton().click();
+                await settle();
+                expect(confirm).not.toHaveBeenCalled();
+                expect(closed).toHaveBeenCalledWith(TINY_WOODS);
+            });
+
+            it('asks nothing more and sets out nowhere when the selected place changed while it asked', async () => {
+                underground();
+                unlockAll = true;
+                // Under-leveled everywhere, so a missed re-check would ask that next.
+                partyLevel = 1;
+                peers = peers.map(peer => ({ ...peer, level: 1 }));
+                const { closed } = await openFree();
+                row(/tiny woods/i).click();
+                await settle();
+                let answer!: (go: boolean) => void;
+                const confirm = vi
+                    .spyOn(service, 'confirm')
+                    .mockImplementation(() => new Promise<boolean>(resolve => (answer = resolve)));
+                enterButton().click();
+                await settle();
+                const other = rowButtons().find(b => !/tiny woods/i.test(b.textContent ?? ''))!;
+                other.click();
+                await settle();
+                answer(true);
+                await settle();
+                expect(confirm).toHaveBeenCalledTimes(1);
+                expect(closed).not.toHaveBeenCalled();
+            });
+
+            it('Join still goes straight in, with no question', async () => {
+                underground();
+                const { closed } = await openFree();
+                const confirm = vi.spyOn(service, 'confirm');
+                pane().querySelector<HTMLButtonElement>('app-set-out-footer [data-set-out-join]')!.click();
+                await settle();
+                expect(confirm).not.toHaveBeenCalled();
+                expect(closed).toHaveBeenCalledWith({ kind: 'join-run', dungeonId: woods.id });
+            });
         });
     });
 });

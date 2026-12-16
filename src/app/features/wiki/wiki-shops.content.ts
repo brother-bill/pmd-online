@@ -167,12 +167,12 @@ export const SHOP_ROWS: readonly ShopRow[] = [
         pays: 'carried',
     },
     {
-        id: 'import-stall', who: 'Pelipper’s Import stall', where: 'The Post, at the Landing',
+        id: 'import-stall', who: 'Pelipper’s Import stall', where: 'The Pelipper Post Office, Guild Grounds',
         what: 'Sells Post goods into your Vault, a new stock each day. Buys Post goods back from your Vault. Signed in only.',
         pays: 'post',
     },
     {
-        id: 'trade-post', who: 'Pelipper’s Trade Post', where: 'The Post, at the Landing',
+        id: 'trade-post', who: 'Pelipper’s Trade Post', where: 'The Pelipper Post Office, Guild Grounds',
         what: `Buys and sells between players: other players’ listings, and the goods in your Vault you list, for a fee of ${percent(MARKET_CONFIG.listingFeeRate)} of the price. Signed in only.`,
         pays: 'post',
     },

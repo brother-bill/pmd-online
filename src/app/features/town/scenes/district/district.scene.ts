@@ -187,6 +187,7 @@ import { parseAccessoryIds } from '../../../../shared/config/accessories.config'
 import { roomBoxToClient } from '../../../home/lib/piece-toolbar-anchor-2d';
 import { townGhostLabel, visibleTownPeers } from './town-peers';
 import type { GhostLabelView } from './town-peers';
+import type { GhostViewRect } from '../../lib/ghost-motion/ghost-view';
 import { resolveKeeperSwap } from './keeper-swap';
 import type { KeeperSwap } from './keeper-swap';
 import { angleToDir8, deltaToDir } from '../../../../shared/lib/grid/grid-util';
@@ -2717,7 +2718,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             ...exitSigns(this.descriptor.exits, this.exitRects, {
                 width: this.map.widthPx,
                 height: this.map.heightPx,
-            }),
+            }).filter(sign => this.exitSignShown(sign.name)),
             ...this.moreExitSigns(),
         ];
         this.exitMarkers = new DistrictExitMarkers(this, this.exitSignsHere, {
@@ -2725,6 +2726,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             assetUrl: relative => this.assetService.getAssetUrl(relative),
             alive,
         });
+    }
+
+    /**
+     * Whether a scene exit in `descriptor.exits` is drawn and prompted as a
+     * road (its sign, chevrons and walk-up prompt). An exit that is not still
+     * departs when walked into; it is a way out another prompt already names
+     * (the square's guild stairs, a station of their own). All are, by default.
+     */
+    protected exitSignShown(_name: string): boolean {
+        return true;
     }
 
     /**
@@ -3210,7 +3221,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * edges, accessory push, teardown — is `PeerGhostLayer`'s, shared with the
      * Stadium so there is one answer to "draw the people standing here".
      * What an outdoor map states is only what is outdoor-specific: the crisp
-     * world-text factory at this camera's zoom, and the feet y-sort.
+     * world-text factory at this camera's zoom, the feet y-sort, and the
+     * camera's view a ghost off it is culled against (`ghostViewRect`).
      */
     private ghosts(): PeerGhostLayer {
         this.ghostLayer ??= new PeerGhostLayer(this, this.pokemonLoader, {
@@ -3221,9 +3233,22 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                     .setDepth(DISTRICT_DEPTHS.ghostLabel),
             labelFor: peer => this.ghostLabel(peer),
             sort: (sprite, shadow) => void sortMonByFeet(sprite, shadow),
+            viewRect: () => this.ghostViewRect(),
             isActive: () => this.scene.isActive(),
         });
         return this.ghostLayer;
+    }
+
+    /**
+     * The view a ghost is culled against (#5460 step 2): the main camera's
+     * `worldView`, so a crowded Zosma district (`north`, `south`) holds and
+     * moves everyone in its room but draws and animates only who is near
+     * the screen, as the square does. Undefined draws every ghost: the plot
+     * says so, because its 3D views draw the ghosts (`peerGhostDrawn`) under
+     * a camera that is not this one.
+     */
+    protected ghostViewRect(): GhostViewRect | undefined {
+        return this.cameras?.main?.worldView;
     }
 
     protected destroyGhosts(): void {

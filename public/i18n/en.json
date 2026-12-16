@@ -414,6 +414,14 @@
             "go": "Enter anyway",
             "back": "Not yet"
         },
+        "alone": {
+            "title": "Set out alone?",
+            "body": "Your party is in {{where}}. Setting out here starts a run of your own. To go with them, choose Back, then Join.",
+            "place": "{{place}} ({{floor}})",
+            "somewhere": "a dungeon ({{floor}})",
+            "go": "Set out alone",
+            "back": "Back"
+        },
         "rail_label": "Places to go",
         "list_label": "{{tab}}: {{total}} entries",
         "tab": {
@@ -651,9 +659,8 @@
             "label": "Regions"
         },
         "story_run": {
-            "party": "Story runs are for your team alone. Leave the party to set out on this one.",
             "floors": "Floors: {{floors}}",
-            "solo": "A story run is your team alone: no party, and no rescue requests."
+            "solo": "A story run takes no rescue requests."
         },
         "carried_money": {
             "title": "Take {{money}} Poké into {{place}}?",
@@ -1809,7 +1816,7 @@
                 "chat-intro": "The guild keeps badges for teams that talk to each other. Yours is in a drawer.",
                 "pond": "Whiscash has surfaced every hour today and looked up the hill.",
                 "yard": "Munchlax has chalked a game board on the Guild Grounds. Twice. The rain got the first one.",
-                "post-intro": "There is mail for your team. It is down at the Landing, which is the opposite of mail.",
+                "post-intro": "There is mail for your team. It is up at the Pelipper Post Office on the Guild Grounds, where it is being sighed at.",
                 "festival": "Paper lanterns are going up down at the Landing. Jirachi keeps waking up to ask whether it's evening yet.",
                 "saltlight-epilogue": "Ampharos left the guild early tonight. Somebody saw him on the coast road, carrying a lamp.",
                 "long-walk": "{{partner}} wants to walk at sunset.",
@@ -1823,7 +1830,7 @@
                 "chat-intro": "Ampharos presses a chat badge into {{player}}’s paw. “I had a speech. You are being spared it.”",
                 "pond": "Word comes up from the Landing: Whiscash would like a word, and will not be climbing the hill for it.",
                 "yard": "Munchlax arrives in the square already mid-sentence about whose turn it was.",
-                "post-intro": "Pelipper finally delivers, having concluded that delivering is, on reflection, the job."
+                "post-intro": "Pelipper flies down from the Guild Grounds' post office, having concluded that delivering is, on reflection, the job."
             },
             "dismiss": {
                 "now": "Now",
@@ -2505,7 +2512,8 @@
                 },
                 "after": {
                     "1": "(They're getting up there in age, huh. No idea what that was about.)",
-                    "2": "Ampharos should hear about this. The guild's desk is over there, to the {{way}} of here."
+                    "2": "Ampharos should hear about this. The guild's desk is over there, to the {{way}} of here.",
+                    "3": "(Huh? Lamps just came on over that old hole beside the guild's desk. There are stairs in there, going down…)"
                 },
                 "way": {
                     "east": "east",
@@ -2557,7 +2565,7 @@
                         "skip": "Straight to the guild"
                     },
                     "skip": {
-                        "1": "STRAIGHT TO IT!! …Apologies. A team after my own lamp. The hall is up the north road, through the tree-hut door."
+                        "1": "STRAIGHT TO IT!! …Apologies. A team after my own lamp. The hall is down the stairs, right beside my desk."
                     },
                     "inside": "Go on in. Sentret has your forms. I will be along in a moment: I have to come in PROPERLY.",
                     "square": {
@@ -2567,7 +2575,8 @@
                         "board": "The job board. Pokémon who need help post here. Every notice is a name someone wants kept lit.",
                         "gate": "And the dungeon gate. The work is out there. Come back through it, too. That part matters most.",
                         "north": "Now, NORTH!! The Guild Grounds are up that road. …I said I would TRY.",
-                        "partner": "A whole town, and we get to be part of it! Come on, come on!"
+                        "partner": "A whole town, and we get to be part of it! Come on, come on!",
+                        "stairs": "And under the square, the guild itself! Those stairs beside my shop go down to the hall. We will come back to it."
                     },
                     "grounds": {
                         "intro": "The Guild Grounds! Where members train, eat, play, and sometimes nap on the lawn. Napping is not in the oath. It is not against it, either.",
@@ -2587,13 +2596,18 @@
                             "open": "The Play Yard. Games, tables, and Munchlax, who is not a game but wins at all of them.",
                             "soon": "The Play Yard goes there, when the town is ready for it. Games and tables. Bring snacks. Somebody always wants them."
                         },
-                        "hall": "And THERE is the guild! The tree-hut. It is bigger inside than it looks. Most things are, with enough lamps.",
-                        "partner": "That's it? That's the guild? …That's the GUILD!"
+                        "hall": "And the guild itself? Not up here! The Grounds are where members train. The guild is back down that road, UNDER the square.",
+                        "partner": "Under the square?! …The hole beside your shop! THAT's the guild!",
+                        "post": "And that is the post office: Pelipper and Pelipper. The mail, the market, and a great deal of sighing. Their counter opens to teams the town knows."
                     },
                     "news": {
                         "1": "Ampharos! Team Alakazam was just here, in the square! They said Tiny Woods had gone silent before we cleared it, and that silence like that spreads.",
                         "2": "Team Alakazam?! In OUR square?! …Apologies. If Alakazam came this far out to listen to a forest, that forest was worth listening to.",
                         "3": "A forest gone quiet, and you two brought its song back. That is lamp work, whatever the forms say. The guild's books are open to you."
+                    },
+                    "stairs": {
+                        "1": "And here we are again: the Lampkeepers' front door! It went dark when the town forgot, so we made do with the tree-hut for a while. The lamps are lit again now.",
+                        "partner": "Stairs going down, with lamps all the way! Come on, come on!"
                     }
                 }
             },
@@ -3091,9 +3105,6 @@
                     "later": {
                         "1": "Okay. Soon, though. Latias needs that back.",
                         "2": "The back lanes are on the Story tab at the Dungeon Gate. Whenever we're ready."
-                    },
-                    "company": {
-                        "1": "Team Rascal can wait until it's just us. That chase is ours."
                     }
                 },
                 "chase": {
@@ -3640,11 +3651,12 @@
         "square": {
             "post": {
                 "intro": {
-                    "1": "A Pelipper stands behind a wall of pigeonholes, one wing pinning a form flat.",
+                    "1": "Two Pelipper stand behind a long counter: one pinning a form flat with a wing, the other counting mailbags without enthusiasm.",
                     "2": "Trade Post. I'm Pelipper: postmaster, appraiser, and the reason none of this ends in tears.",
                     "3": "Postal regulation seven-C: I handle registered goods only. Whatever is in your pack stays in your pack.",
                     "4": "Anything you buy, anything sent to you: it lands in your vault here. Take it out when you want it.",
-                    "5": "It never goes back in. That's the whole trick: nothing leaves your pack, so nothing can be conjured out of it."
+                    "5": "It never goes back in. That's the whole trick: nothing leaves your pack, so nothing can be conjured out of it.",
+                    "sorter": "And I'm the other Pelipper. Vault and parcels are my side. Shift ends in four hours, nine minutes. Not that I'm counting."
                 },
                 "return": {
                     "1": "Back again? Vault's where you left it. Seven-C still applies."
@@ -3658,7 +3670,7 @@
                 "name": "The Trade Post",
                 "hint": "There was a trade post! Licensed! Fair prices! Eighty means eighty. …Eighty! When it comes back, I'll run it. Signed, Kecleon",
                 "open": "The trade post's shutters are up. The Kecleon brothers are already arguing about margins.",
-                "closed": "A shuttered stall with a faded price board. Somebody has crossed out 'seventy-five' and written 'EIGHTY'.",
+                "closed": "Counter's not open to you yet. Postal regulation 7-C: the Charter first, then a team the town has heard of. We'll be here. We're always here.",
                 "soon": "The trade post reopens for barter with a later expedition. All trades will be licensed. And eighty.",
                 "notice": "NOTICE: The trade post is BACK. All prices fair. All berries licensed. He knows who he is. Signed, Kecleon"
             },
@@ -3755,7 +3767,8 @@
                         "jirachi-tomorrow": "Next: Jirachi's day {{day}}. It comes on the next game day, or sooner once you clear a dungeon to the end.",
                         "tomorrow": "Next: the story picks up on the next game day. A new day starts at 2:00 AM New York time.",
                         "dusk": "Next: the story picks up at dusk.",
-                        "clears": "Next: clear the places this act still needs. The Dungeon Gate's Story tab lists them."
+                        "clears": "Next: clear the places this act still needs. The Dungeon Gate's Story tab lists them.",
+                        "post-office": "Next: a scene is waiting at the Pelipper Post Office, on the Guild Grounds."
                     },
                     "unlock": {
                         "after": "Opens when every scene of {{name}} has played. Clearing its dungeons is not enough on its own."
@@ -3826,7 +3839,8 @@
                 "party": "Play Together",
                 "team": "Team Register",
                 "guild": "Lampkeepers' Guild",
-                "appraisal": "Xatu"
+                "appraisal": "Xatu",
+                "stairs": "The Lampkeepers' Guild"
             },
             "restaurant": {
                 "name": "Spinda's Café",
@@ -3926,6 +3940,11 @@
                         "no": "Best of luck."
                     },
                     "legacy": "You told somebody your name was Anthony. I heard. We're not doing that again."
+                },
+                "pecharunt": {
+                    "1": "(holding a lantern upside down) Is it mine?",
+                    "2": "(turning the lantern over, the wrong way again) It's mine if I let it go? That's stupid.",
+                    "3": "(not letting go of it) …Okay."
                 }
             },
             "poi": {
@@ -3963,6 +3982,11 @@
                     "1": "Clear water rushes under the bridge on its way south. Smooth pebbles shine on the riverbed.",
                     "2": "The sound of the water drowns out the square's chatter for a moment.",
                     "name": "River"
+                },
+                "chalk-star": {
+                    "1": "Someone has drawn a small star in chalk on the stone where Jirachi slept.",
+                    "2": "Nobody says who drew it.",
+                    "name": "Chalk Star"
                 }
             },
             "sleeper": {
@@ -3979,6 +4003,9 @@
                 "place": "Set Out Exploring",
                 "prompt": "Set Out Exploring {{arrow}}",
                 "announce": "Set Out Exploring is here. Keep walking {{direction}} to choose a place."
+            },
+            "stairs": {
+                "dark": "Stairs. Going down. Dark all the way."
             }
         },
         "daily": {
@@ -7438,7 +7465,8 @@
                 "restaurant": "Spinda's Café",
                 "dungeonFloor": "{{dungeon}} B{{floor}}F",
                 "raid": "Weekly Raid",
-                "guildHall": "Lampkeepers' Guild"
+                "guildHall": "Lampkeepers' Guild",
+                "postOffice": "Pelipper Post Office"
             },
             "in-scene": "🎬 in a scene",
             "teammate": "teammate",
@@ -8452,6 +8480,12 @@
             },
             "smeargle-studio": {
                 "1": "New look? Come to the counter. I paint for free. Signed, Smeargle."
+            },
+            "act4-kecleon-bargain": {
+                "1": "Eighty.",
+                "2": "Seventy-five.",
+                "3": "…Eighty, then.",
+                "4": "Fine."
             }
         },
         "grant": {
@@ -8499,7 +8533,8 @@
                 "restaurant": "Spinda hands you a",
                 "yard": "Munchlax is handing you a",
                 "gift": "The Guild's gift includes a",
-                "sentry": "Sentret hands you a"
+                "sentry": "Sentret hands you a",
+                "egg": "Your hatchling brought a"
             },
             "aria": {
                 "throwAway": "Throw away {{item}}, {{n}} of them",
@@ -8686,6 +8721,27 @@
                 "emptyKind": "{{kind}}: nothing matches “{{query}}”.",
                 "count": "Matches: {{count}}",
                 "done": "Done"
+            },
+            "eggs": {
+                "tab": "Eggs",
+                "note": "Steps only count in your bag.",
+                "empty": "No Egg is waiting here.",
+                "inBag": "Your Egg is in your bag.",
+                "takeAlong": "Take along",
+                "takeAlongAria": "Take the Egg along in your bag",
+                "leaveHere": "Leave here",
+                "leaveHereAria": "Leave the Egg here with Kangaskhan",
+                "left": "Kangaskhan: “I'll keep your Egg safe.”",
+                "stayed": "The Egg stayed in your bag.",
+                "took": "The Egg is in your bag now.",
+                "state": {
+                    "steps": "Walked {{steps}} of {{goal}} steps",
+                    "due": "Can hatch from {{when}}",
+                    "time": "Waiting to hear the time",
+                    "ready": "Ready to hatch!"
+                },
+                "hatch": "Hatch",
+                "hatchAria": "Hatch the Egg"
             }
         },
         "bag": {
@@ -8876,7 +8932,8 @@
                 "throwable": "Throwing item",
                 "key": "Key item",
                 "box": "Box",
-                "item": "Item"
+                "item": "Item",
+                "egg": "Egg"
             },
             "emote": {
                 "who": "your {{species}}",
@@ -8948,7 +9005,8 @@
         "dungeon": {
             "status": {
                 "unaffected": "{{name}} is unaffected!",
-                "blinker-map": "You can't see the map: you've been blinded."
+                "blinker-map": "You can't see the map: you've been blinded.",
+                "y-ray-map": "The map is hard to read: items and Pokémon don't show up on it."
             },
             "item": {
                 "orb-no-effect": "The orb was used up, but it had no effect!",
@@ -9097,11 +9155,11 @@
         "district": {
             "north": {
                 "station": {
-                    "guildhall": "The Guild",
                     "megashop": "Mega Stones",
                     "quiz": "Quiz Tent",
                     "dojo": "Marowak Dojo",
-                    "studio": "{{name}}'s Look Studio"
+                    "studio": "{{name}}'s Look Studio",
+                    "postoffice": "Pelipper Post Office"
                 },
                 "quiz": {
                     "retake": "Retake the personality quiz? The result joins your roster as a new starter. Your progress is never reset.",
@@ -9156,9 +9214,9 @@
             },
             "south": {
                 "station": {
-                    "post": "Trade Post",
                     "spring": "Luminous Spring",
-                    "pond": "Whiscash Pond"
+                    "pond": "Whiscash Pond",
+                    "courier": "Courier"
                 },
                 "sign": {
                     "title": "↓ The Landing",
@@ -9196,6 +9254,11 @@
                         "2": "Shells, driftwood, a lost button... the tide leaves something different every morning.",
                         "name": "Tide Line"
                     }
+                },
+                "courier": {
+                    "1": "Looking for the Trade Post? Moved! Up north, on the Guild Grounds. The building shaped like a Pelipper. Subtle, they are not.",
+                    "2": "Pelipper still flies the sea route. He just sorts it up north now, with the other one. I carry the bags up the hill.",
+                    "3": "The Pelipper Post Office: north road, Guild Grounds, the Pelipper-shaped door. Two of them in there now. Same bird. Twice."
                 }
             },
             "exit": {
@@ -9220,6 +9283,36 @@
                         "1": "Welcome back! Two boards on the back wall: the LEFT one keeps your Team Log, the right one is the Guild Roll, where every Guild is registered. The pen comes back.",
                         "2": "Left board: your Team Log. Right board: the Guild Roll. That's the whole filing system. The gate's watch? Ask me. The pen comes back.",
                         "3": "Loudred shouted the answer before I wrote it down. Again. Your log is on the left board, the Guilds on the right. The pen comes back."
+                    }
+                }
+            },
+            "postOffice": {
+                "station": {
+                    "postmaster": "Postmaster (Market)",
+                    "sorter": "Sorter (Vault)"
+                },
+                "postmaster": {
+                    "name": "{{name}} the postmaster",
+                    "greeting": {
+                        "1": "Trade Post. I'm Pelipper. That's also Pelipper. We get each other's letters. We read them. It's the only fun mail.",
+                        "2": "Postal regulation 7-C: the counter is staffed at all times.",
+                        "3": "Sign here. …That's the straw bed. You signed the bed."
+                    },
+                    "reply": {
+                        "3": "The bags are never empty. Job security. Pass the tea."
+                    }
+                },
+                "sorter": {
+                    "name": "{{name}} the sorter",
+                    "reply": {
+                        "2": "By one of us. It doesn't say which. It doesn't say awake.",
+                        "3": "Leave it. It's a nice bed. It's theirs now. Three hours, twenty minutes."
+                    },
+                    "greeting": {
+                        "1": "Vault and parcels, this side. Market's his side. We split the room down the middle so we only have to talk at lunch.",
+                        "2": "Three hours, forty minutes. Then I go home and sit in a different straw bed, which is the dream.",
+                        "3": "We close when the bags are empty. Two hours, fifty-one minutes.",
+                        "4": "Guild's down the stairs by Ampharos. Bright. Loud. Inspiring. We're up here. With the bags. Four hours, two minutes. …It went up. How did it go up."
                     }
                 }
             }
@@ -9913,7 +10006,8 @@
                 "zoom": "The dungeon camera can be zoomed.",
                 "pierce": "Everything it throws travels the whole line.",
                 "none": "No passive effect while held.",
-                "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off."
+                "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off.",
+                "klutz": "Does nothing: its {{ability}} keeps it from working."
             },
             "reveal": {
                 "items": "items",
@@ -9973,7 +10067,7 @@
                 "disable": "{{move}} is sealed.",
                 "napping": "Asleep, and wakes at full HP with every status healed.",
                 "nightmare": "Asleep and bleeding {{damage}} HP every {{turns}} turns.",
-                "blinker": "Sees {{tiles}} tile around itself, and no map at all.",
+                "blinker": "Sees {{tiles}} tile around itself, and no map at all. A foe or partner walks straight ahead and attacks whatever blocks its way.",
                 "terrified": "Too frightened to attack: status moves only.",
                 "muzzled": "Cannot eat. Belly keeps falling.",
                 "exposed": "Seen: Normal- and Fighting-type moves hit it, and it no longer walks through walls.",
@@ -11701,6 +11795,10 @@
             },
             "travel": "Travel",
             "travel_here": "You are here",
+            "travel_population": {
+                "one": "{{count}} here",
+                "other": "{{count}} here"
+            },
             "travel_hint": "Choose a place to go there at once.",
             "travel_stop": {
                 "square": {
@@ -11717,7 +11815,7 @@
                 },
                 "guild": {
                     "name": "The Guild",
-                    "detail": "Outside the tree-hut door on the Guild Grounds."
+                    "detail": "At the top of the guild's stairs, beside Ampharos's shop in the square."
                 },
                 "cafe": {
                     "name": "Spinda's Café",
@@ -11731,6 +11829,13 @@
         },
         "zosma": {
             "menu": "Zosma",
+            "party-world": {
+                "title": "Your party is in {{world}}",
+                "body": "Move to {{world}} to be with them? You stay in your party, and leave {{here}}'s chat behind.",
+                "move": "Move",
+                "stay": "Stay",
+                "dismiss": "OK"
+            },
             "restart_notice": {
                 "line": {
                     "one": "{{world}} restarts in 1 second; you will be reconnected.",
@@ -12156,6 +12261,7 @@
             "materials": "🪵 Materials:",
             "money-lost": "💸 Lost {{amount}} carried Poké",
             "items-lost": "📦 Lost {{count}} carried item(s)",
+            "egg-lost": "🥚 Lost your Egg",
             "stolen": "🦎 Walked out with {{amount}} Poké of Kecleon's wares",
             "stolen-docked": "🦎 Walked out with {{amount}} Poké of Kecleon's wares, and the guild docked {{rp}} Rescue Points",
             "brought-home": "🎒 Brought home:",
@@ -12334,6 +12440,26 @@
                     "2": "Arcanine: \"So the legends live. Guard that knowledge, young team.\""
                 }
             },
+            "kecleon-messages-out": {
+                "intro": {
+                    "1": "Green Kecleon: \"My brother has gone up Mt. Thunder to buy TMs. He went round by the bank, so as not to pass my counter.\"",
+                    "2": "Green Kecleon: \"Take him an Apple. Tell him… Thursday. Dinner. Free. …Free. (Don't say it was my idea. Say it was the stall's.)\""
+                },
+                "outro": {
+                    "1": "On the mountain, the purple Kecleon turns the Apple over twice, then wraps it the way he wraps a TM.",
+                    "2": "Purple Kecleon: \"Thursday. He has never once named a day. A day is a decision. …I'll think about it at my counter. That's where I think.\""
+                }
+            },
+            "kecleon-messages-back": {
+                "intro": {
+                    "1": "Purple Kecleon: \"I came home and my brother went out. Tiny Woods, picking Oran Berries. He picks berries when he's nervous.\"",
+                    "2": "Purple Kecleon: \"Take him an Oran Berry. Tell him yes. Tell him I'll bring the spicy apples. …No. Just the yes.\""
+                },
+                "outro": {
+                    "1": "In Tiny Woods, the green Kecleon holds the Oran Berry up to the light, says it is bruised, and keeps it anyway.",
+                    "2": "Green Kecleon: \"Yes. He said yes. …Yes. I'll need a second chair. And a table. Do I own a table?\""
+                }
+            },
             "regi-cipher-rock": {
                 "intro": {
                     "1": "Baltoy: \"The rock golem's chamber is covered in dot-script nobody can read…\"",
@@ -12460,6 +12586,46 @@
                 "outro": {
                     "1": "Absol takes the ledger and walks into the fog.",
                     "2": "You did not read the last page. You are almost entirely sure you did not read the last page."
+                }
+            },
+            "return-ribbon": {
+                "intro": {
+                    "1": "A label in {{nib}}'s round handwriting: \"AZURILL. BY THE FOUNTAIN. HER RIBBON. (she cried for a week.)\"",
+                    "2": "Azurill went looking for it in Tiny Woods, and is still there. The ribbon goes in your bag."
+                },
+                "outro": {
+                    "1": "Azurill: \"My ribbon! It still smells like the fountain!\""
+                }
+            },
+            "return-kite-string": {
+                "intro": {
+                    "1": "A label in {{nib}}'s round handwriting: \"A KITE STRING. NOBODY'S, APPARENTLY. (somebody's.)\"",
+                    "2": "A Wingull up at Sky Tower is the likeliest somebody. The kite string goes in your bag."
+                },
+                "outro": {
+                    "1": "Wingull: \"Not mine. Never seen it before. …Can I keep it anyway?\""
+                }
+            },
+            "return-teacup": {
+                "intro": {
+                    "1": "A label in {{nib}}'s round handwriting: \"SPINDA'S CAFÉ. A TEACUP. THE GOOD ONE. (wash it first.)\"",
+                    "2": "Spinda is out in Foggy Forest picking tea leaves. The teacup goes in your bag."
+                },
+                "outro": {
+                    "1": "Spinda: \"My good cup! I've been pouring for the whole guild in the chipped ones!\""
+                }
+            },
+            "return-shell": {
+                "intro": {
+                    "1": "A label in {{nib}}'s round handwriting: \"WHISCASH. A SHELL WITH AN M ON IT. (he'll want it.)\"",
+                    "2": "Whiscash is down in Wish Cave, and won't say why. The shell goes in your bag."
+                },
+                "outro": {
+                    "1": "The last keepsake is home: a shell with an M scratched on it.",
+                    "2": "Whiscash: \"Ho ho. M. She scratched it. With a tooth, I think. Small one, you've brought me half a name.\"",
+                    "3": "{{nib}}: \"That one was the hardest label. I didn't know her name either.\"",
+                    "4": "{{partner}}: \"Whiscash got half a name back. We'll get yours back too. All of it, not half.\"",
+                    "5": "{{player}} wonders: Evensong's hour went to Dialga's shelves, and its room went to Palkia's rift. So where does a name go, when something takes it?"
                 }
             }
         },
@@ -13128,6 +13294,7 @@
                 "restaurant": "Spinda's Café",
                 "colosseum": "Marowak's Colosseum",
                 "guildHall": "Lampkeepers' Guild",
+                "postOffice": "Pelipper Post Office",
                 "hideout": "Team Rascal's Stash"
             },
             "status": {
@@ -13434,6 +13601,11 @@
                     },
                     "outro": {
                         "1": "Better. Go home. You have one now."
+                    }
+                },
+                "returned": {
+                    "intro": {
+                        "1": "That I did not predict. …Interesting."
                     }
                 }
             },
@@ -15660,9 +15832,6 @@
                 "later": {
                     "1": "…Okay. It isn't going anywhere. Neither is the bell.",
                     "2": "When we're ready, the Steps are on the Story tab at the Dungeon Gate."
-                },
-                "company": {
-                    "1": "This one's just us two. Chime counts heads."
                 }
             },
             "soul-dew": {
@@ -15794,21 +15963,6 @@
             },
             "dragon": {
                 "outro": "Go and tell Alakazam what I said, word for word. He won't like it. His loud friend will like it even less."
-            },
-            "returns": {
-                "open": {
-                    "1": "Over the next days the stash goes home, one keepsake at a time, each with {{nib}}'s label still on it.",
-                    "2": "A ribbon to the Azurill by the fountain. A kite string to nobody who will say whose. A teacup to the café."
-                },
-                "shell": {
-                    "0": "The last parcel goes down to the pond: a shell with an M scratched on it.",
-                    "1": "Ho ho. M. She scratched it. With a tooth, I think. Small one, you've brought me half a name."
-                },
-                "after": {
-                    "1": "That one was the hardest label. I didn't know her name either.",
-                    "2": "Whiscash got half a name back. We'll get yours back too. All of it, not half.",
-                    "3": "(Evensong's hour went to Dialga's shelves, and its room went to Palkia's rift. So where does a name go, when something takes it?)"
-                }
             },
             "oath": {
                 "1": "…I'll get there. Repeat after me. \"While one lamp is lit…\"",
@@ -16124,6 +16278,12 @@
                     "4": "This road goes where they all went: the Silent Chasm, at the edge of the world. We follow it down, and we bring them back up.",
                     "5": "Bring him back.",
                     "6": "We will."
+                },
+                "come": {
+                    "1": "Come with us.",
+                    "2": "(a long pause; he looks up, at the bird on his head) …Bird stays.",
+                    "3": "Chirp!",
+                    "4": "Yes. Come."
                 }
             },
             "harrowfield": {
@@ -16979,7 +17139,8 @@
                 "voice": {
                     "0": "From far below, up the stairs, comes a giggle: \"Ehehe~. Twenty more. I can hear you remembering, all the way down here. It's SO loud.\"",
                     "1": "That's the giggle from the hill. The night of the bell. It's been listening the whole time."
-                }
+                },
+                "three": "(no chime at all) One, two, three. Good."
             },
             "pecharunt": {
                 "first": {
@@ -17444,6 +17605,31 @@
                     "name": "Chime's Bell",
                     "desc": "Chime's own small bell, given to {{partner}} with an apology. It rings. Chime says that's a selling point."
                 }
+            },
+            "tyranitar": {
+                "paths": {
+                    "join": {
+                        "1": "Walking. Together.",
+                        "2": "You came! Is Starly minding the stone?",
+                        "3": "Bird counts.",
+                        "4": "Chains. Break.",
+                        "5": "Then let's go and break one."
+                    }
+                },
+                "chasm": {
+                    "join": {
+                        "1": "Down. Far.",
+                        "2": "It's forty floors to the bottom. …Are you sure?",
+                        "3": "(holding up the spoon) For Alakazam.",
+                        "4": "Bottom's yours.",
+                        "5": "Then we'll bring him up to you."
+                    }
+                }
+            },
+            "epilogue": {
+                "cubchoo": {
+                    "notice": "Vast Ice Mountain sings at night now. Its Refrain came home. Mister Ala-snf-kazam came back. I have a scarf. Unrelated. From Cubchoo"
+                }
             }
         },
         "region": {
@@ -17733,6 +17919,15 @@
             "lastlight": {
                 "title": "Lastlight Notice Board",
                 "empty-accepted": "You haven't accepted anything from this board."
+            },
+            "egg": {
+                "mystery": "+ 🎁 ???",
+                "mystery-name": "Mystery reward",
+                "one-only": "You can carry only one Egg.",
+                "received": "You received an Egg! Carry it through a dungeon to help it hatch.",
+                "received-storage": "You received an Egg! Your bag is full, so it is waiting in the Eggs tab of Kangaskhan Storage. Carry it through a dungeon to help it hatch.",
+                "not-received": "You can carry only one Egg, so this job paid no Egg.",
+                "unreadable": "The Egg on this job couldn't be looked at just now. Check your connection, then turn the job in again."
             }
         },
         "player-card": {
@@ -17828,7 +18023,7 @@
                 "square-plot": "The plot on the west road",
                 "square-pond": "Whiscash Pond opens",
                 "square-yard": "The Play Yard opens",
-                "square-post-intro": "Pelipper's post station",
+                "square-post-intro": "The Pelipper Post Office",
                 "act2-sea-sound": "The sea sound",
                 "act2-team-alakazam": "Team Alakazam, again",
                 "act2-jirachi-day-1": "A star that yawned",
@@ -18124,6 +18319,8 @@
             "beasts-thunder-relic": "What the Storm Left Behind",
             "beasts-crater-rescue": "Smoke over the Crater",
             "beasts-north-wind": "The Water That Purifies",
+            "kecleon-messages-out": "A Message for My Brother",
+            "kecleon-messages-back": "The Reply",
             "regi-cipher-rock": "The Braille on the Wall",
             "regi-cipher-ice": "A Scholar on Thin Ice",
             "regi-cipher-steel": "The Vault Robber",
@@ -18136,7 +18333,11 @@
             "tao-embers": "Truth in the Ashes",
             "tapu-offering": "The Guardian's Due",
             "moonlight-vigil": "Vigil in the Courtyard",
-            "ruin-treasures-warning": "Four Sins, One Ledger"
+            "ruin-treasures-warning": "Four Sins, One Ledger",
+            "return-ribbon": "Return to Sender: A Ribbon",
+            "return-kite-string": "Return to Sender: A Kite String",
+            "return-teacup": "Return to Sender: A Teacup",
+            "return-shell": "Return to Sender: Half a Name"
         },
         "runs": {
             "rascal-chase": {
@@ -18514,7 +18715,8 @@
                 "tab": {
                     "script": "Script",
                     "cast": "Cast",
-                    "check": "Check"
+                    "check": "Check",
+                    "pictures": "Pictures"
                 },
                 "loading": "Opening your story…",
                 "open": {
@@ -18548,7 +18750,8 @@
                 },
                 "stage": {
                     "blank": "the blank stage",
-                    "image": "your picture"
+                    "image": "your picture",
+                    "imageWords": "your picture, {{words}}"
                 },
                 "new": {
                     "pack": "My story",
@@ -18826,7 +19029,8 @@
                         "unknownSilhouette": "It names a silhouette, {{name}}, that is not on stage. Delete this row.",
                         "splitsParty": "A choice that goes to another scene cannot be played by a party. Move the \"Go to\" out of the choice.",
                         "unsafeText": "This text holds characters a story may not show. Write it again."
-                    }
+                    },
+                    "picturePlace": "Pictures, picture {{n}}"
                 },
                 "preview": {
                     "line": "Read it in the story box",
@@ -18860,7 +19064,58 @@
                     "yes": "Leave",
                     "no": "Keep editing"
                 },
-                "loadFailed": "The scene editor could not be loaded. Check your connection, then close this and open it again."
+                "loadFailed": "The scene editor could not be loaded. Check your connection, then close this and open it again.",
+                "pictures": {
+                    "hint": "Your pictures stay on this device. A story you export, or show to your party, carries each picture's words, never the picture.",
+                    "types": "A PNG, JPEG, WebP or GIF picture, up to 4 MB. It is resized to fit the stage, and what a file hides (like where a photo was taken) is left out.",
+                    "add": "Add a picture",
+                    "full": "This story holds {{n}} pictures, the most it can.",
+                    "working": "Reading the picture…",
+                    "slot": "Picture {{n}}",
+                    "size": "{{width}} by {{height}} pixels",
+                    "uses": "Used by {{n}} stages or paintings.",
+                    "unusedInStory": "No scene uses it yet. Pick it as a scene's stage on the Script tab.",
+                    "alt": "The picture's words (read aloud, and shown wherever the picture is not)",
+                    "source": {
+                        "loading": "Looking for the picture…",
+                        "own": "On this device.",
+                        "bound": "Your own picture fills this slot on this device. The story keeps the one its maker chose.",
+                        "missing": "Picture missing: pick one for this slot."
+                    },
+                    "replace": "Replace",
+                    "pick": "Pick one",
+                    "pickAnother": "Pick another",
+                    "unbind": "Show no picture",
+                    "remove": "Remove from the story",
+                    "empty": "No pictures yet.",
+                    "added": "Picture added. Write its words below it.",
+                    "replaced": "Picture replaced.",
+                    "bound": "Your picture fills this slot on this device. The story itself is not changed.",
+                    "unbound": "This slot shows its words again.",
+                    "removed": "Picture removed from the story. It stays on this device until you delete it.",
+                    "deleted": "Picture deleted from this device.",
+                    "refused": {
+                        "tooLarge": "That file is over 4 MB. Pick a smaller one.",
+                        "empty": "That file is empty.",
+                        "svg": "An SVG drawing cannot be used. Save it as a PNG and pick that.",
+                        "notAPicture": "That file is not a PNG, JPEG, WebP or GIF picture.",
+                        "damaged": "That picture is damaged and cannot be read.",
+                        "polyglot": "That file holds something besides a picture, so it cannot be used. Save the picture again as a plain PNG or JPEG.",
+                        "tooManyPixels": "That picture is too big to open. Make it smaller first.",
+                        "undecodable": "That picture could not be opened on this device."
+                    },
+                    "store": {
+                        "quota": "There is no room for more pictures on this device. Delete some that no story uses.",
+                        "deviceFull": "This device is out of space.",
+                        "unavailable": "This device cannot keep pictures."
+                    },
+                    "unusedTitle": "Pictures no story uses",
+                    "unusedRow": "Unused picture {{n}}, {{width}} by {{height}}",
+                    "unusedNone": "Every picture on this device is in a story.",
+                    "usage": "Pictures on this device: {{used}} MB of {{limit}} MB.",
+                    "delete": "Delete",
+                    "unreadableStories": "A story on this device cannot be read by this version of the game, so a picture it uses may be listed here. Update the game before you delete one you are not sure of."
+                }
             },
             "premise": {
                 "happened": "Already happened",
@@ -18973,6 +19228,31 @@
                     "peachShadow": "A peach-shaped shadow",
                     "erased": "▯▯▯"
                 }
+            }
+        },
+        "eggs": {
+            "notice": {
+                "moving": "Your Egg is moving! It's about to hatch. Hatch it at Kangaskhan Storage.",
+                "dismiss": "OK"
+            },
+            "hatch": {
+                "title": "The Egg is hatching!",
+                "ok": "OK",
+                "cracking": "Oh? The Egg is moving…",
+                "hatched": "{{species}} hatched from the Egg!",
+                "hatched-shiny": "A shiny {{species}} hatched from the Egg!",
+                "gender-male": "It's male, at level {{level}}.",
+                "gender-female": "It's female, at level {{level}}.",
+                "gender-none": "It has no gender. It's at level {{level}}.",
+                "egg-move": "It knows the egg move {{move}}.",
+                "item": "It came with a {{item}}. It helps only this {{species}}.",
+                "item-later": "The {{item}} will reach your bag once it can be used.",
+                "storage": "{{species}} is waiting in storage. Add it to your team from Team in the menu.",
+                "roster-full": "Your roster is full ({{cap}} Pokémon), so the Egg can't hatch yet. It will wait until you make room.",
+                "register-not-yet": "The Guild Register says it isn't time for this Egg yet. It will wait.",
+                "register-unreachable": "The Guild Register can't be reached right now, so the Egg can't hatch yet. It will wait. Try again soon.",
+                "not-ready": "The Egg isn't ready to hatch yet.",
+                "none": "There is no Egg here to hatch."
             }
         }
     },
@@ -19173,7 +19453,8 @@
                 "kept": "You kept the {{item}}.",
                 "sold": "Sold the {{item}} for {{amount}} Poké.",
                 "reclaimed": "Kecleon: “I’ll be taking those back, friend.”",
-                "still-owed": "Kecleon: “Not so fast! The {{item}} isn’t all here. You’ll have to pay for it.”"
+                "still-owed": "Kecleon: “Not so fast! The {{item}} isn’t all here. You’ll have to pay for it.”",
+                "wont-buy": "Kecleon won't buy the {{item}}."
             },
             "iq": {
                 "counter-basher": "{{name}} countered with full force!",
@@ -19218,7 +19499,13 @@
                 "terrified": "{{name}}'s {{ability}} got the better of it. It's terrified!",
                 "avoided-teammate": "{{name}}'s {{ability}} read its teammate's move. It wasn't hurt!",
                 "cured-teammate": "{{source}}'s {{ability}} cured {{name}}'s condition!",
-                "healed-teammate": "{{source}}'s {{ability}} restored {{amount}} HP to {{name}}!"
+                "healed-teammate": "{{source}}'s {{ability}} restored {{amount}} HP to {{name}}!",
+                "unnerved": "{{source}}'s {{ability}} has {{name}} too nervous to eat the {{item}}!",
+                "ripen": "{{name}}'s {{ability}} ripened the {{item}}!",
+                "cud-chew": "{{name}}'s {{ability}} brought the {{item}} back up. It ate it again!",
+                "quick-move-turned": "{{source}}'s {{ability}} turned the quick {{move}} away from {{name}}!",
+                "quick-move-dark": "{{name}} is Dark-type, so the {{move}} that {{source}}'s {{ability}} quickened had no effect!",
+                "quick-move": "{{name}}'s {{ability}} made {{move}} quick. It can act again!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",
@@ -19340,7 +19627,6 @@
                 "took-damage-plain": "{{name}} took {{damage}} damage!",
                 "unleashed": "{{name}} unleashed {{move}}!",
                 "destroyed": "{{name}} was destroyed!",
-                "speed-rose": "{{name}}'s movement speed rose!",
                 "speed-normal": "{{name}}'s movement speed returned to normal!",
                 "speed-boost-faded": "{{name}}'s extra speed wore off!",
                 "speed-slow-faded": "{{name}} is no longer slowed down!",
@@ -19455,7 +19741,8 @@
                 "tunnel-one": "A tunnel opened through 1 wall!",
                 "tunnel-many": "A tunnel opened through {{count}} walls!",
                 "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through.",
-                "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}."
+                "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}.",
+                "egg": "The {{item}} can't be used. Carry it in your bag through dungeons to help it hatch."
             },
             "status": {
                 "poison": {
@@ -19896,6 +20183,8 @@
                 "resynced": "Multiplayer floor resynced from the host. Resuming.",
                 "rejoin-hint": "This floor is still out of sync. Reload the page to rejoin your party.",
                 "reconnecting": "Your actions haven't reached the host yet. Reconnecting…",
+                "refunded": "Your {{item}} never reached the host. It's back in your bag.",
+                "refund-full": "Your {{item}} never reached the host, but your bag is too full to take it back! It's lost.",
                 "desync-reason": {
                     "scene-replay": "a floor event failed to play back",
                     "own-gap": "the host lost track of its own floor events",
@@ -19978,6 +20267,31 @@
             },
             "seeded": {
                 "reached-end": "The last floor's stairs lead out. The descent is done!"
+            },
+            "egg": {
+                "moved": "Your Egg moved!",
+                "kept": "You hold on to the {{item}}."
+            },
+            "lookalike": {
+                "hurt": "{{name}} ate the {{item}}! Ouch! {{name}} took {{amount}} damage!",
+                "see-ya": "{{name}}: “See-ya!”",
+                "sob": {
+                    "look": "{{name}} stared at the {{item}}...",
+                    "tears": "Something about it moved {{name}} to tears!",
+                    "resolve": "{{name}} cried it all out, and found new resolve!"
+                },
+                "nothing-for": "The {{item}} did nothing for {{name}}...",
+                "reviser": {
+                    "revived": "{{name}} was revived by the {{item}}!",
+                    "laughing": "...but {{name}} burst out laughing and fainted again!",
+                    "plain": "The {{item}} turned into a {{result}}."
+                },
+                "dough": {
+                    "eaten": "{{name}} ate the {{item}}! It smelled like money...",
+                    "next-floor": "There is more Poké on this floor than usual!",
+                    "aegis": "The {{item}} had no effect in this dungeon..."
+                },
+                "sticky": "Huh? The {{item}} in the bag turned sticky!"
             }
         },
         "hud": {

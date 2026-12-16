@@ -11,7 +11,7 @@ vi.mock('phaser', async () =>
 import { describe, expect, it } from 'vitest';
 import { ItemUseHandler, isSupportiveEffect } from './item-use-handler';
 import { StatusEngine } from './status-engine';
-import { ITEM_REGISTRY, getItemDef, tmItemId } from '../../../../shared/config/item-registry';
+import { ITEM_REGISTRY, KEEPSAKE_ITEMS, getItemDef, tmItemId } from '../../../../shared/config/item-registry';
 import type { ItemDef } from '../../../../shared/config/item-registry';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { isMoveImplemented } from './move-support';
@@ -301,7 +301,10 @@ describe('item registry — data invariants', () => {
         // the interaction without it). Neither is an effect anything eats,
         // and an `ItemEffect` kind for them would be a handler that can
         // never fire from the bag, which is a worse lie than this rule.
-        const allowed = new Set(['luminous_ribbon']);
+        //
+        // A3-4b's keepsakes (`KEEPSAKE_ITEMS`) are carried, never used: a
+        // deliver job's client takes them on its floor, which is their verb.
+        const allowed = new Set(['luminous_ribbon', ...Object.values(KEEPSAKE_ITEMS)]);
         for (const item of ALL_ITEMS) {
             if (item.effect.kind === 'none') {
                 const ok =
@@ -510,6 +513,14 @@ describe('item registry — every effect kind behaves as documented', () => {
             expect(await h.handler.useItem(item.id, entity, h.context), item.id).toBe(false);
             expect(h.messages.join(' '), item.id).toMatch(/Xatu/);
         }
+    });
+
+    it('egg: refuses direct use and says the Egg is walked (doc 91 §2.2)', async () => {
+        const item = firstOfKind('egg');
+        const entity = makeEntity();
+        const h = makeHarness([item.id], entity);
+        expect(await h.handler.useItem(item.id, entity, h.context)).toBe(false);
+        expect(h.messages.join(' ')).toMatch(/hatch/i);
     });
 
     it('revive: refuses direct use with an explanation (auto-trigger only)', async () => {
