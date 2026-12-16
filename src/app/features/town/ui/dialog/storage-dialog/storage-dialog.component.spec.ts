@@ -1675,6 +1675,20 @@ describe('StorageDialogComponent', () => {
             expect(eggService().stampArrival).toHaveBeenCalled();
         });
 
+        it("draws EG-8's Egg, and the Egg's item icon when that cannot be loaded", async () => {
+            waitingEgg = egg();
+            const el = await render();
+            await openEggs(el);
+            const art = el.querySelector<HTMLImageElement>('.egg-art img.egg-tab-art')!;
+            expect(art.getAttribute('src')).toMatch(/feature\/eggs\/v1\/egg\.png$/);
+            expect(art.getAttribute('alt')).toBe('');
+            expect(el.querySelector('.egg-art')!.getAttribute('aria-hidden')).toBe('true');
+            art.dispatchEvent(new Event('error'));
+            await settle();
+            expect(el.querySelector('.egg-art img.egg-tab-art')).toBeNull();
+            expect(el.querySelector('.egg-art app-item-icon')).not.toBeNull();
+        });
+
         it('says when the stored Egg can hatch, in the player\'s own time', async () => {
             waitingEgg = egg({ receivedAt: Date.parse('2026-12-15T14:00:00Z'), steps: 250 });
             const el = await render();
