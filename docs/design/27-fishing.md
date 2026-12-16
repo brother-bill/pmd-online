@@ -532,7 +532,7 @@ A catch goes through the shipped path, with nothing added to the protocol:
 
 ```ts
 await save.addToRoster(species, 5, {
-  moves: pmdDefaultMoveset(species, 5) ?? [],   // pmd-learnset.ts:32 — level-5 learnset, up to 4
+  moves: await getDefaultMoveset(species, 5),   // level-5 level-up moves, up to 4 (modern lists since #6785)
   shiny,
   toStorage: true,                              // catches land in Kangaskhan's, never in the party
 });

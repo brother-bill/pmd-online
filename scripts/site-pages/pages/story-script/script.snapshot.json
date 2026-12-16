@@ -3069,8 +3069,8 @@
             {"kind":"direction","depth":0,"text":"Phione is gone."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.keeper.phione.first.after.1"}
         ]},
-        {"id": "act3-hour-before", "title": "The Hour Before", "where": "The square, the entry after both Movement 1 Keepers, handed to the Temporal Tower summit set and told there with the lit door (A3-2a, key scene, personal; region/summit-set-cutscene.ts); over the door-of-dusk painting on the square while the set's painting will not load (act3-square-cutscenes.ts).", "rows": [
-            {"kind":"direction","depth":0,"text":"Black. The top of Temporal Tower at dusk. No music while they argue."},
+        {"id": "act3-hour-before", "title": "The Hour Before", "where": "The square, the entry after both Movement 1 Keepers (A3-2a, key scene, personal). The square hands it to the Temporal Tower summit set, which tells it at dusk with the lit door, records the refusal and the beat, and sends the player back to where they stood (region/summit-set-cutscene.ts). Told on the square over the door-of-dusk painting, Palkia folding in with a flash, only when the set's painting will not load (act3-square-cutscenes.ts). Music: the story score's, from the first line.", "rows": [
+            {"kind":"direction","depth":0,"text":"The square fades out; the top of Temporal Tower at dusk. The door of dusk stands shut on the clock face, Dialga beside it on the rim. The pair come up the stair to their marks before it, and on the first line Palkia fades in on the rim's other side."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.open.1"},
             {"kind":"line","depth":0,"speaker":"Dialga","key":"story.act3.offer.1"},
             {"kind":"line","depth":0,"speaker":"Palkia","key":"story.act3.offer.2"},
@@ -3103,10 +3103,10 @@
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.17c"},
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act3.offer.17d","thought":true},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.17e"},
-            {"kind":"direction","depth":0,"text":"An amber glow comes up in the dark: the door of dusk."},
+            {"kind":"direction","depth":0,"text":"\"Goodnight\" starts. Everyone turns to the door: its amber light comes up, and the Partner's town at dusk shows through its opening, and only there."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.door.1"},
             {"kind":"line","depth":0,"speaker":"Dialga","key":"story.act3.offer.visit.0"},
-            {"kind":"direction","depth":0,"text":"The town's dusk painting comes up over the summit: the pair on Evensong's lane, below the tower."},
+            {"kind":"direction","depth":0,"text":"The pair walk up to the door and fade into its light; the camera rests on the door, the town in it."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.visit.1"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.visit.2"},
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act3.offer.visit.3"},
@@ -3116,10 +3116,10 @@
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.visit.7"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.visit.8"},
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act3.offer.visit.9","thought":true},
-            {"kind":"direction","depth":0,"text":"The town lifts; the summit again."},
+            {"kind":"direction","depth":0,"text":"The pair come back out of the light and walk to their marks; the summit again."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.visit.10"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.door.2"},
-            {"kind":"direction","depth":0,"text":"Four seconds of silence, no box."},
+            {"kind":"direction","depth":0,"text":"Four seconds of silence, no box. The Partner walks up to the threshold."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.18"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.19"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.20"},
@@ -3135,7 +3135,9 @@
             {"kind":"direction","depth":2,"text":"(offered when the hero answered the well \"sit\", well-reply)"},
             {"kind":"option","depth":1,"key":"story.act3.offer.refusal.ask-opt.door"},
             {"kind":"direction","depth":2,"text":"The Partner says nothing at all."},
+            {"kind":"direction","depth":0,"text":"The door's light goes out, and the town in it with it."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.shut.1"},
+            {"kind":"direction","depth":0,"text":"Dialga and Palkia face each other again; the score's opening comes back under them."},
             {"kind":"line","depth":0,"speaker":"Dialga","key":"story.act3.offer.22"},
             {"kind":"line","depth":0,"speaker":"Palkia","key":"story.act3.offer.23"},
             {"kind":"line","depth":0,"speaker":"Dialga","key":"story.act3.offer.24"},
@@ -3143,7 +3145,9 @@
             {"kind":"line","depth":0,"speaker":"Dialga","key":"story.act3.offer.26"},
             {"kind":"line","depth":0,"speaker":"Palkia","key":"story.act3.offer.26b"},
             {"kind":"line","depth":0,"speaker":"Dialga","key":"story.act3.offer.26c"},
-            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.close.1"}
+            {"kind":"direction","depth":0,"text":"The Partner fades out down the stair; the hero turns to follow."},
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.close.1"},
+            {"kind":"direction","depth":0,"text":"The set fades out; back in the square, where the player stood."}
         ]},
         {"id": "act3-long-walk", "title": "The Long Walk", "where": "The Skyreach waystation, on the Skyreach Steps map (A3-2b, key scene; skyreach-long-walk-cutscene.ts). The square hands it off at the first entry at or after the next dusk (the real-time wait, doc 70 §15.3): a fade, and the scene plays on arrival.", "rows": [
             {"kind":"direction","depth":0,"text":"A dusk grade on the Steps (night after 21:00). Chime stands beside Bronzong at the bell at the top."},
@@ -3208,19 +3212,22 @@
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act3.empty-post.wrapper.2","thought":true},
             {"kind":"direction","depth":0,"text":"Zangoose stays behind the counter."}
         ]},
-        {"id": "act3-stash", "title": "The stash", "where": "Team Rascal's hideout behind the old mill, told over its painting from the square (A3-3b, key scene). No walkable hideout set.", "rows": [
-            {"kind":"direction","depth":0,"text":"Black."},
+        {"id": "act3-stash", "title": "The stash", "where": "Team Rascal's hideout behind the old mill (A3-3b, key scene). The square hands it to the hideout set, which tells it by day and sends the player back to where they stood (region/hideout-set-cutscenes.ts). Until the set's painting is on the CDN (it waits on its upload), and whenever it will not load, the square tells it over the hideout painting instead, the labels' panel standing in for the camera (act3-square-cutscenes.ts).", "rows": [
+            {"kind":"direction","depth":0,"text":"The square fades out; the hideout by day. The pair just inside the door, Sableye and Zangoose by the middle shelf, Nib floating by its own handwriting."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.open.2"},
-            {"kind":"direction","depth":0,"text":"The labels' panel comes up: four paper tags, each a face and Nib's words (none for the old dear on Canal Street). Each is singled out as it is read, and the panel goes after the last."},
+            {"kind":"direction","depth":0,"text":"Sableye and Zangoose go to the shelves. The labels' panel comes up: four paper tags, each a face and Nib's words (none for the old dear on Canal Street). The camera goes to each label on the shelves as it is read, its tag singled out, and the panel goes after the last."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.label.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.label.2"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.label.3"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.label.4"},
+            {"kind":"direction","depth":0,"text":"Sableye goes to the Partner's cushion, where the bell is; Nib drifts above it."},
             {"kind":"line","depth":0,"speaker":"Sableye","key":"story.act3.stash.1"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.stash.2"},
             {"kind":"line","depth":0,"speaker":"Sableye","key":"story.act3.stash.3"},
+            {"kind":"direction","depth":0,"text":"Sableye walks over to the Partner: \"!\"."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.give.1"},
+            {"kind":"direction","depth":0,"text":"The pair step closer; the gang stand together by the middle shelf."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.stash.4"},
             {"kind":"line","depth":0,"speaker":"Sableye","key":"story.act3.stash.5"},
             {"kind":"line","depth":0,"speaker":"Zangoose","key":"story.act3.stash.6"},
@@ -3243,11 +3250,13 @@
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.stash.18b"},
             {"kind":"line","depth":0,"speaker":"Sableye","key":"story.act3.stash.19"},
             {"kind":"condition","depth":0,"text":"If the team reported Team Rascal (rascal-report = report)"},
+            {"kind":"direction","depth":1,"text":"Magnemite floats in the doorway, and everyone turns to it."},
             {"kind":"line","depth":1,"speaker":"Magnemite","key":"story.act3.stash.report.1"},
             {"kind":"line","depth":1,"speaker":"Sableye","key":"story.act3.stash.report.2"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.stash.20"},
             {"kind":"line","depth":0,"speaker":"Sableye","key":"story.act3.stash.21"},
-            {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.stash.22"}
+            {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.stash.22"},
+            {"kind":"direction","depth":0,"text":"The set fades out; back in the square, where the player stood."}
         ]},
         {"id": "act3-soul-dew", "title": "The Soul Dew", "where": "Spinda's Café in the Guild Grounds, on arrival after the stash (A3-3c, trimmable; act3-soul-dew-cutscene.ts). Never pushed; the square nudges.", "rows": [
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.soul-dew.open.1"},
@@ -3334,11 +3343,11 @@
             {"kind":"direction","depth":0,"text":"Chime is gone."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.chime.bell.after.1"}
         ]},
-        {"id": "act3-nib", "title": "Nib", "where": "The square, the morning after Chime, told over the hideout painting and gray (A3-4a, key scene). Music: the story score's (story-score.config.ts).", "rows": [
-            {"kind":"direction","depth":0,"text":"Black, a graypatch gray through it."},
+        {"id": "act3-nib", "title": "Nib", "where": "The square, the morning after Chime (A3-4a, key scene). The square hands it to the hideout set, which tells it by day, records nib-nickname and the beat, and sends the player back to where they stood (region/hideout-set-cutscenes.ts). Until the set's painting is on the CDN (it waits on its upload), and whenever it will not load, the square tells it over the hideout painting and gray instead (act3-square-cutscenes.ts). Music: the story score's (story-score.config.ts).", "rows": [
+            {"kind":"direction","depth":0,"text":"The square fades out; the hideout by day. ▯▯▯ on its perch on the top shelf, Sableye and Zangoose below it looking up, the pair in from the door."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.nib.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.nib.open.2"},
-            {"kind":"direction","depth":0,"text":"Between the far shelves, in the gray, a peach-shaped shadow fades in (the Pecharunt sprite, tinted black)."},
+            {"kind":"direction","depth":0,"text":"A gray comes up over the shelves (a graypatch), holds and goes. Between the far shelves, in the gray, a peach-shaped shadow fades in (the Pecharunt sprite, tinted black)."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.nib.shadow.1"},
             {"kind":"direction","depth":0,"text":"The shadow fades; \"!\" over the hero."},
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act3.nib.shadow.2","thought":true},
@@ -3364,7 +3373,8 @@
             {"kind":"line","depth":2,"speaker":"Sableye","key":"story.act3.nib.hey-you.1"},
             {"kind":"line","depth":0,"speaker":"▯▯▯","key":"story.act3.nib.8"},
             {"kind":"direction","depth":0,"text":"From here the nameplate reads \"▯ \" and the nickname."},
-            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.nib.after.1"}
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.nib.after.1"},
+            {"kind":"direction","depth":0,"text":"The set fades out; back in the square, where the player stood."}
         ]},
         {"id": "revisit-dialga", "title": "Dialga, again", "where": "Temporal Tower boss floor, every visit after Act 3's scene (DIALGA_REVISIT).", "rows": [
             {"kind":"direction","depth":0,"text":"Dialga arrives (loud)."},
@@ -3430,7 +3440,7 @@
             {"kind":"condition","depth":0,"text":"Rascal-report = report"},
             {"kind":"line","depth":1,"speaker":"Magnemite","key":"story.act3.oath.report.1"}
         ]},
-        {"id": "act3-giratina", "title": "Giratina", "where": "World Abyss boss floor (A3-4d, key scene; yveltal-question).", "rows": [
+        {"id": "act3-giratina", "title": "Giratina", "where": "World Abyss boss floor (A3-4d, key scene; yveltal-question). The fight is on Giratina's inverted arena: its colors turned negative, the view turned 90° at two thirds of Giratina's HP and 180° at one third and back on the last hit (the keys turn with it), a door and three paper lanterns hanging in the walls' dark (inverted-arena.config.ts). Under Reduce motion only the colors change. The kite, the teapot and the swing are only in the lines.", "rows": [
             {"kind":"direction","depth":0,"text":"Giratina arrives (solemn)."},
             {"kind":"direction","depth":0,"text":"Black screen, the inverted-world painting in it."},
             {"kind":"direction","depth":0,"text":"Giratina appears in the painting."},
@@ -3619,13 +3629,13 @@
             {"kind":"line","depth":1,"speaker":"Darkrai","key":"story.keeper.darkrai.first.outro.condemn"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.keeper.darkrai.first.reward"}
         ]},
-        {"id": "act3-arceus", "title": "Arceus", "where": "Hidden Land boss floor (A3-6a, key scene; Vow 2).", "rows": [
+        {"id": "act3-arceus", "title": "Arceus", "where": "Hidden Land boss floor (A3-6a, key scene; Vow 2). The sky of wells is drawn over the top of the view, the same authored sky on every client and every visit; online, a few of its lights pulse for the players playing now (sky-of-wells.ts).", "rows": [
             {"kind":"direction","depth":0,"text":"Arceus arrives (calm)."},
             {"kind":"direction","depth":0,"text":"The hero turns to Arceus."},
             {"kind":"direction","depth":0,"text":"The Partner turns to Arceus."},
             {"kind":"line","depth":0,"speaker":"Arceus","key":"story.keeper.arceus.first.intro.1"},
             {"kind":"line","depth":0,"speaker":"Arceus","key":"story.keeper.arceus.first.intro.2"},
-            {"kind":"direction","depth":0,"text":"The camera tilts up: a night sky full of small lit well mouths, flickering (still under Reduce motion)."},
+            {"kind":"direction","depth":0,"text":"The camera tilts up: a night sky full of small lit well mouths, flickering (still under Reduce motion). Online, a few of them pulse, one for each player playing now, up to a handful."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.keeper.arceus.first.intro.3"},
             {"kind":"line","depth":0,"speaker":"Arceus","key":"story.keeper.arceus.first.intro.4"},
             {"kind":"line","depth":0,"speaker":"Arceus","key":"story.keeper.arceus.first.intro.5"},
@@ -3882,7 +3892,7 @@
             {"kind":"option","depth":1,"key":"story.act3.charter.ask-opt.leave"},
             {"kind":"line","depth":2,"speaker":"Persian","key":"story.act3.charter.leave.1"}
         ]},
-        {"id": "revisit-giratina", "title": "Giratina, again", "where": "World Abyss boss floor, every visit after Act 3's scene.", "rows": [
+        {"id": "revisit-giratina", "title": "Giratina, again", "where": "World Abyss boss floor, every visit after Act 3's scene. The fight is on the same inverted, turning arena as the first.", "rows": [
             {"kind":"direction","depth":0,"text":"Giratina arrives (solemn)."},
             {"kind":"line","depth":0,"speaker":"Giratina","key":"story.keeper.giratina.revisit.intro.1"},
             {"kind":"line","depth":0,"speaker":"Giratina","key":"story.keeper.giratina.revisit.challenge.1"},
@@ -4818,7 +4828,7 @@
             {"kind":"direction","depth":0,"text":"Played by Pecharunt's scene above: the farewell, Vow 3, the hero rising out of the Chasm as a light (a fade under Reduce motion), the bell, a quiet beat, then the white, the credits, and the results titled \"The bell rang\" (never \"Dungeon cleared!\"). Its last line:"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.pecharunt.first.bell.3"}
         ]},
-        {"id": "act4-three-seats", "title": "Three seats", "where": "The square, the first entry after the farewell, on the square's own hill at dusk, A1-6's set (A4-6b, key scene). A player gets the Return straight on when it is due; it is the next point.", "rows": [
+        {"id": "act4-three-seats", "title": "Three seats", "where": "The square, the first entry after the farewell, on the square's own hill at evening, A1-6's set: the live map, not a painting (A4-6b, key scene; playThreeSeats, hill-set.ts). A player gets the Return straight on when it is due; it is the next point.", "rows": [
             {"kind":"direction","depth":0,"text":"The square fades to its hill at evening, as A1-6 set it; the walker hides. Tyranitar sits facing the town with Starly on his head, two empty places beside him. At the footsteps Alakazam walks up the slope to the middle one."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.three-seats.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.three-seats.open.2"},
@@ -4840,7 +4850,7 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.three-seats.close.2"},
             {"kind":"direction","depth":0,"text":"The hill fades back to the square."}
         ]},
-        {"id": "act4-return", "title": "The Return", "where": "The Old Well at dusk, then the hill (A4-6c, key scene, personal; return-crossing is this client's own). Then the act card.", "rows": [
+        {"id": "act4-return", "title": "The Return", "where": "The square's own Old Well at dusk, then the square's own hill at evening, A1-6's set (A4-6c, key scene, personal; return-crossing is this client's own; playReturn, hill-set.ts). Then the act card.", "rows": [
             {"kind":"direction","depth":0,"text":"Black. The walker hides; the Partner sits alone on the rim of the Old Well. Dusk tint; the black lifts on the well."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.return.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.return.open.2"},
@@ -4911,13 +4921,16 @@
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.return.dance.3"},
             {"kind":"direction","depth":0,"text":"The act card: Act 4: The Silent Chasm."}
         ]},
-        {"id": "act4-names", "title": "Names, out loud", "where": "The square, the first entry after the act card (A4-7a, key scene). The square hands it to the guild hall, which tells it on its own floor and sends the player back to where they stood (guild-hall-names-cutscene.ts). Told on the square over the guild hall painting only when the hall's painting will not load (act4-square-cutscenes.ts). Nib is \"Nib\" from here on.", "rows": [
+        {"id": "act4-names", "title": "Names, out loud", "where": "The square, the first entry after the act card (A4-7a, key scene). The square hands it to the guild hall, the room under the guild's stairs beside Ampharos's shop, which tells it on its own floor, records the beat and sends the player back to where they stood (guild-hall-story.ts, guild-hall-names-cutscene.ts). Told on the square over the guild hall painting only when the hall's painting will not load (act4-square-cutscenes.ts). Nib is \"Nib\" from here on.", "rows": [
             {"kind":"direction","depth":0,"text":"The square fades out; the guild hall. Ampharos with his list at the foot of the ladder, Sentret by its board, Team Rascal either side of the pair on the cobbles, Nib floating between."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.names.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.names.open.2"},
             {"kind":"line","depth":0,"speaker":"Ampharos","key":"story.act4.names.1"},
+            {"kind":"direction","depth":0,"text":"Everyone turns to Nib."},
             {"kind":"line","depth":0,"speaker":"Everyone","key":"story.act4.names.2","voice":"story.speaker.everyone"},
+            {"kind":"direction","depth":0,"text":"The name rings: a ♪ over Nib, and the \"name returned\" stinger."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.names.3"},
+            {"kind":"direction","depth":0,"text":"Nib starts: a hop (none under Reduce motion) and a \"!\"."},
             {"kind":"line","depth":0,"speaker":"Nib","key":"story.act4.names.4"},
             {"kind":"line","depth":0,"speaker":"Sableye","key":"story.act4.names.4b"},
             {"kind":"condition","depth":0,"text":"If Nib had a nickname (nib-nickname)"},
@@ -4954,7 +4967,7 @@
             {"kind":"line","depth":0,"speaker":"Chime","key":"story.act4.post.7"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.post.close.1"}
         ]},
-        {"id": "act4-evensong", "title": "Evensong", "where": "The Partner's town at dusk, told over its painting: no Evensong district yet (A4-7c, key scene).", "rows": [
+        {"id": "act4-evensong", "title": "Evensong", "where": "The Partner's town at dusk, told from the square over its painting (A4-7c, key scene; playEvensong, act4-square-cutscenes.ts). Evensong is a walkable district, which this scene's beat opens on the Set Out gate's region strip, but the scene itself is not told on it yet.", "rows": [
             {"kind":"direction","depth":0,"text":"Black."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.evensong.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.evensong.open.2"},
