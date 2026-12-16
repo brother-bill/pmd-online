@@ -9333,10 +9333,11 @@ export class DungeonScene extends BaseScene {
      * Force a Monster House around the leader (`?debug` / e2e), the exact
      * counterpart of `forceKecleonShop` above.
      *
-     * The generator rolls a house on ~20% of floors and refuses one on any
-     * floor that already has a Kecleon shop, so until this existed the
-     * ambush was simply not reachable from a probe: 35 floors were walked
-     * with a Trigger trap under the leader without meeting one. Nothing
+     * The generator rolls a house on a share of floors set by dungeon level
+     * (`BALANCE.floorHazardsByDL`, none before DL 6) and refuses one on any
+     * floor that already has a Kecleon shop. Until generator 18 it built
+     * none at all (every floor was a "fixed" one), which is why 35 floors
+     * walked with a Trigger trap under the leader never met one. Nothing
      * here fakes the ambush — the tiles are marked and then the ORDINARY
      * trigger event is raised, so every client runs its real handler (flash,
      * BGM, banner, wave, drop-in).

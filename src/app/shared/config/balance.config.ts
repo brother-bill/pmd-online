@@ -4850,6 +4850,18 @@ export const BALANCE = {
     monsterHouseMinAmbushMs: 3000,
 
     /**
+     * Longest the leader's next turn waits, in ms, for a sprung Monster
+     * House's wave to land (`TurnEngine.waitForHouseWave`). The wave loads a
+     * sprite per member, about 1.8s on a warm CDN. Before this hold the
+     * leader kept walking through that load and could be out of the room
+     * before anything arrived. As in Explorers of Sky, the house now springs
+     * and its Pokémon are there before you act again. The bound is what a
+     * stalled CDN costs: a pause, then the turn goes on and the wave lands
+     * when its sprites do, as it always did.
+     */
+    monsterHouseWaveHoldMs: 4000,
+
+    /**
      * The ambush drop-in (`monster-house-drop.ts`): the wave falls into the
      * room instead of appearing in it.
      *
