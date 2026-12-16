@@ -18,12 +18,20 @@ import { BALANCE } from '../../config/balance.config';
  *   comes with a hint on how to meet anyone (`POPULATION_KEYS.badgeHint`,
  *   `soloHint`).
  *
+ * - `playedToday`: distinct tabs that sent a heartbeat since the game day
+ *   began (02:00 America/New_York), or null when api-time could not count
+ *   them; absent from a server older than the field. Shown to nobody: only
+ *   the sky of wells reads it (`BossFloor.skyPulses`, doc 13 §9: "one for
+ *   each answerer who played today"). The badge, the Zosma row and the
+ *   title keep reading `online`.
+ *
  * `inTown` (seats held in Zosma) is not read: the Zosma row, where these
  * counts are shown, already says "In Zosma: 23 of 50" for the world itself.
  */
 export interface Population {
     rescueTeams: number;
     online: number | null;
+    playedToday?: number | null;
 }
 
 /**
@@ -35,7 +43,22 @@ export interface Population {
 export function parsePopulation(body: unknown): Population | null {
     const parsed = PopulationResponseSchema.safeParse(body);
     if (!parsed.success) return null;
-    return { rescueTeams: parsed.data.totalTrainers, online: parsed.data.online };
+    const population: Population = { rescueTeams: parsed.data.totalTrainers, online: parsed.data.online };
+    const playedToday = playedTodayOf(parsed.data);
+    if (playedToday !== undefined) population.playedToday = playedToday;
+    return population;
+}
+
+/**
+ * `playedToday` from a body the contract accepted, or undefined when it has
+ * none. The contract validates the field; read through `in` because a
+ * pinned `@singularity/pmd-contracts` from before it (pmd-shared dba7a8f)
+ * strips it, and then a body never has it.
+ */
+function playedTodayOf(data: object): number | null | undefined {
+    if (!('playedToday' in data)) return undefined;
+    const value = data.playedToday;
+    return typeof value === 'number' || value === null ? value : undefined;
 }
 
 /** Every key the counts use, spelled out so the i18n key check sees them. */

@@ -329,7 +329,9 @@ The game spawns them at Lv 7, 9 and 10 (`DungeonRunService.bossLevel` →
 `dungeonBossLevel`). The kits happen to match for Articuno and Mewtwo; for
 Moltres the spec's Safeguard is not in the kit the player meets. The
 registry's comments still say these guardians use "their EoS level kit".
-Proposal `level-kit-spec-levels`.
+Proposal `level-kit-spec-levels`, since done: the spec spawns each at
+`dungeonBossLevel` (Moltres as Gust, Leer, Ember), and the comments describe
+the modern list.
 
 ## 4. Enemy move power against the cap
 
@@ -443,10 +445,10 @@ The full list of the 286 is the appendix.
   10246, no id of its own yet): bring Western Cave's Mewtwo back to doc 01's
   measured ease, measured with `sim:opening` (§3), after
   `learnset-tie-order` if that lands.
-- #6785 (FLEET_TICKET proposal `level-kit-spec-levels`, fleet job 10246,
-  no id of its own yet): `boss-level-kit.spec.ts` asserts the level-kit
-  guardians at the level they spawn at, and the registry's comments stop
-  calling the kit "EoS" (§3).
+- #6785 done (FLEET_TICKET proposal `level-kit-spec-levels`, fleet job
+  10246, done in fleet job 10300): `boss-level-kit.spec.ts` asserts the
+  level-kit guardians at the level they spawn at, and the registry's
+  comments stop calling the kit "EoS" (§3).
 
 ## Appendix: the 286 generation 5+ species whose list changed
 
