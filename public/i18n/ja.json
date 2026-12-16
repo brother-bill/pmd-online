@@ -11471,7 +11471,8 @@
                 "restaurant": "パッチールのカフェ",
                 "colosseum": "ガラガラのコロシアム",
                 "guildHall": "ともしびギルド",
-                "postOffice": "ペリッパー ゆうびんきょく"
+                "postOffice": "ペリッパー ゆうびんきょく",
+                "hideout": "チーム・ワルガキの隠し場所"
             },
             "status": {
                 "loading": "よみこみちゅう…",

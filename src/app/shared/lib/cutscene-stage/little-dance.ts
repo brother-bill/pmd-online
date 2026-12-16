@@ -74,13 +74,15 @@ export interface LittleDanceOptions {
     facing: Direction8;
     /** Reduce motion: the two-step only, no hop. */
     reducedMotion: boolean;
+    /** Stop halfway: the first held step, then at rest (no hop). */
+    halfway?: boolean;
     /** The scene's clock (`CutsceneDirector.wait`, a `delayedCall`). */
     wait(ms: number): Promise<void>;
     /** False once the body is gone: the dance stops where it is. */
     alive?(): boolean;
 }
 
-/** What the dance did: whether it hopped (false under Reduce motion, with no Hop, or once the body was gone before the hop). */
+/** What the dance did: whether it hopped (false under Reduce motion, halfway, with no Hop, or once the body was gone before the hop). */
 export interface LittleDanceResult {
     hopped: boolean;
 }
@@ -89,15 +91,17 @@ export interface LittleDanceResult {
 export async function littleDance(driver: LittleDanceDriver, opts: LittleDanceOptions): Promise<LittleDanceResult> {
     const alive = opts.alive ?? (() => true);
     const tuning = BALANCE.littleDance;
-    const wanted = opts.reducedMotion ? LITTLE_DANCE_ANIMATIONS.filter(name => name !== LITTLE_DANCE_HOP) : LITTLE_DANCE_ANIMATIONS;
+    const twoStepOnly = opts.reducedMotion || opts.halfway === true;
+    const wanted = twoStepOnly ? LITTLE_DANCE_ANIMATIONS.filter(name => name !== LITTLE_DANCE_HOP) : LITTLE_DANCE_ANIMATIONS;
     void driver.preloadAnimations?.(wanted).catch(() => undefined);
-    for (const step of littleDanceSteps(driver.getWalkFrameCount?.() ?? 4)) {
+    const steps = littleDanceSteps(driver.getWalkFrameCount?.() ?? 4);
+    for (const step of opts.halfway ? steps.slice(0, 1) : steps) {
         if (!alive()) return { hopped: false };
         if (!driver.holdFrame?.(LITTLE_DANCE_WALK, step.facing, step.frame)) driver.setIdle(step.facing);
         await opts.wait(tuning.stepMs);
     }
     if (!alive()) return { hopped: false };
-    if (opts.reducedMotion) {
+    if (twoStepOnly) {
         driver.setIdle(opts.facing);
         return { hopped: false };
     }

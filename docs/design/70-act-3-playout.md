@@ -1286,17 +1286,32 @@ pass:
   `partner-town-dusk` painting cropped to the door's opening and fading up
   with its light, Palkia fading in on the rim (a fade on the map until a
   title animation exists, #6494), and the pair stepping through the door
-  for the visit. The set saves the refusal before the beat and sends the
-  player back. The square keeps the painted telling above for when the
+  for the visit. The scene resolves with the refusal, which the set saves
+  before the beat (`RegionScene.tellRegionStory`, as A3-4a's nickname), and
+  sends the player back. The square keeps the painted telling above for when the
   set's painting will not load.
 - **Choice in the Partner's voice** (item 5): built with the existing choice
   box, the Partner as the prompt's speaker (portrait and name).
-- **Hideout set and stash panel** (item 7): A3-3b and A3-4a play over the
-  `hideout` painting; no walkable set in a scene. The set is painted and
+- **Hideout set and stash panel** (item 7): the set is painted and
   collision-mapped since 2026-12-15 (`feature/set/hideout.png`,
   `public/maps/set-hideout.json`: the shelf labels, the door, the cushion and
   Nib's perch as points; `docs/reference/story-sets/`), staged for upload.
-  The labels are narrated lines and,
+  Since 2026-12-15 A3-3b and A3-4a are told on it: the square, where both
+  beats are still raised, hands them to `HideoutSetScene` through the R85
+  hand-off (`region-story-handoff.ts`, `hideout-set-cutscenes.ts`), as it
+  hands A3-1a to Halfturn. The set is a region scene with no region behind
+  it (`region/story-sets.ts`): the gate's Visit never offers it, it has no board, trailhead
+  or Spring, and only the hand-off and the dev `enterRegion` hook reach it.
+  A3-3b carries `rascal-report` in the hand-off, for Magnemite in the
+  doorway. A3-4a resolves with `nib-nickname`, which the set records before
+  the beat, as the square does (`RegionScene.tellRegionStory` records a
+  scene's choice since then; the summit set reuses it for A3-2a's refusal). On the set the
+  camera goes to each label on the shelves as it is read, with the panel up
+  beside it; Nib sits on its perch on the top shelf for A3-4a, and the
+  buyer's shadow shows between the far shelves. Until the painting answers
+  on the CDN (it is on `PENDING_UPLOAD`), the square tells both over the
+  `hideout` painting as before, which is what follows. The labels are
+  narrated lines and,
   since 2026-12-14, a panel too (`StashLabelsOverlayComponent`, rows from
   `stash-labels.ts`): four paper tags, a face and the label each (Latias,
   Whiscash, none for the old dear on Canal Street, the Partner in their own
@@ -1908,7 +1923,7 @@ shipped `en.json` lines that are NOT in the doc, by key, for review.
 - `act3.empty-post.open.1`: Morning. For the first time since you came to town, there is no Chimecho at the party post. The slip box is empty. The town has gathered, which it never does.
 - `act3.empty-post.nib.0`: Nib drifts down from the post's roof.
 
-**A3-3b, the stash (told over the `hideout` painting)**
+**A3-3b, the stash (told on the hideout set, or over the `hideout` painting)**
 
 - `act3.stash.open.1`: Nib leads you through the back lanes, by day this time, to a door behind the old mill.
 - `act3.stash.open.2`: Inside: shelves, floor to ceiling. Every stolen thing, and every one labeled in Nib's round handwriting.
@@ -2333,8 +2348,8 @@ question in doc 68's Open items (#5072).
   Charizard's letter and the OVERDUE charter are board notices with actions
   since 2026-12-14 (§14.1, "Board").
 - #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the hideout
-  (its stash panel is built, §14.1; the summit is walkable since
-  2026-12-16, §14.1), and the sky of wells'
+  and the summit are walked (§14.1; the hideout since 2026-12-15, waiting on
+  its upload, the summit since 2026-12-16), and the sky of wells'
   online pulses (the sky itself is drawn since 2026-12-14,
   `sky-of-wells.ts`). Giratina's arena (item 11) is turned and inverted
   since 2026-12-14; of its hanging things only the kite, the teapot and

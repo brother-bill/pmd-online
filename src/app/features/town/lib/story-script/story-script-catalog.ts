@@ -70,7 +70,7 @@ import { STORY_GUESTS } from '../../../dungeon/scenes/story-guests';
 import { CHIME_NAME, CHIMECHO, JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene';
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../scenes/hub-world/act2-square-cutscenes';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../scenes/district/act2-landing-cutscenes';
-import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../scenes/district/act2-cafe-cutscene';
+import { ACT2_CAFE_CAST, ACT2_CAFE_LINES, CAFE_DANCE_LINE } from '../../scenes/district/act2-cafe-cutscene';
 import {
     GROUNDS_TOUR_STOPS,
     GUILD_DESK_NEWS,
@@ -127,7 +127,7 @@ import {
     ACT2_FESTIVAL_WAVES,
     BLANK_LANTERN_CHOICE,
 } from '../../scenes/district/act2-festival-cutscene';
-import { ACT2_DINNER_CAST, ACT2_DINNER_LINES } from '../../scenes/hub-world/act2-kecleon-dinner';
+import { ACT2_DINNER_CAST, ACT2_DINNER_LINES, DINNER_DANCE_LINE } from '../../scenes/hub-world/act2-kecleon-dinner';
 import { ACT2_SALTLIGHT_EPILOGUE_CAST, ACT2_SALTLIGHT_EPILOGUE_LINES } from '../../scenes/district/act2-saltlight-epilogue';
 import { KECLEON_DINNER_BEAT, MEWTWO_PAYOFF_BEAT, SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../../story/config/story-runs.config';
@@ -165,8 +165,8 @@ import {
     ACT3_KEEPER_SCENES,
 } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../scenes/hub-world/act3-north-cutscenes';
-import { ACT4_RETURN_VOICE_CAST, ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE, ACT4_SQUARE_VOICES, RETURN_CROSSING_CHOICE } from '../../scenes/hub-world/act4-square-cutscenes';
-import { ACT4_FESTIVAL_LINES, ACT4_FESTIVAL_SPEAKERS } from '../../scenes/district/act4-festival-cutscene';
+import { ACT4_RETURN_VOICE_CAST, ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE, ACT4_SQUARE_VOICES, EVENSONG_DANCE_LINE, RETURN_CROSSING_CHOICE } from '../../scenes/hub-world/act4-square-cutscenes';
+import { ACT4_FESTIVAL_DANCE_LINES, ACT4_FESTIVAL_LINES, ACT4_FESTIVAL_SPEAKERS } from '../../scenes/district/act4-festival-cutscene';
 import { CHALK_STAR_LINES } from '../../scenes/hub-world/square-chalk-star';
 import {
     CALYREX_FIRST,
@@ -1860,7 +1860,9 @@ const ACT2: ScriptSection = {
             beatId: 'act2.cafe-visitor',
             entries: [
                 stage('The camera pans to the café. Latias sits at the front table, in plain sight; Spinda is at the door.'),
-                ...table(L_CAFE.open, ACT2_CAFE_CAST),
+                ...table(L_CAFE.open.slice(0, CAFE_DANCE_LINE), ACT2_CAFE_CAST),
+                stage('The hero does the little dance where they stand: a two-step wiggle and a hop.'),
+                ...table(L_CAFE.open.slice(CAFE_DANCE_LINE), ACT2_CAFE_CAST),
                 stage('Latias turns to the door and hums (a ♪ over her head).'),
                 ...table(L_CAFE.ask, ACT2_CAFE_CAST),
                 stage('Latias lifts off and flies away over the trees behind the café.'),
@@ -2137,10 +2139,14 @@ const ACT2: ScriptSection = {
             where: 'The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Only for a save whose team carried both messages, the Kecleon board quest (kecleon-messages: claiming the second leg records quest.kecleon-messages), and never once A3-0a has played.',
             beatId: KECLEON_DINNER_BEAT,
             entries: [
-                stage("Dusk. The camera on the green Kecleon's counter; one table in front of the brothers' stall."),
+                stage("Dusk. The camera on the green Kecleon's counter; one table in front of the brothers' stall, the hero and the Partner sitting at it, facing the stall."),
                 ...table(ACT2_DINNER_LINES.open, ACT2_DINNER_CAST),
                 ...table(ACT2_DINNER_LINES.table, ACT2_DINNER_CAST),
-                ...table(ACT2_DINNER_LINES.meal, ACT2_DINNER_CAST),
+                ...table(ACT2_DINNER_LINES.meal.slice(0, DINNER_DANCE_LINE), ACT2_DINNER_CAST),
+                stage('The hero does the little dance at the table: a two-step wiggle and a hop.'),
+                ...table(ACT2_DINNER_LINES.meal.slice(DINNER_DANCE_LINE, DINNER_DANCE_LINE + 1), ACT2_DINNER_CAST),
+                stage('The Partner turns to the hero.'),
+                ...table(ACT2_DINNER_LINES.meal.slice(DINNER_DANCE_LINE + 1), ACT2_DINNER_CAST),
                 stage('The dusk lifts: the next morning.'),
                 ...table(ACT2_DINNER_LINES.morning, ACT2_DINNER_CAST),
                 ...table(ACT2_DINNER_LINES.close, ACT2_DINNER_CAST),
@@ -2468,6 +2474,7 @@ const ACT3: ScriptSection = {
                 when('yveltal-question = deny', n3(N.grief.deny)),
                 when('yveltal-question = silent', n3(N.grief.silent)),
                 ...n3(N.grief.talk),
+                stage('The hero does the little dance where they sit, and stops halfway: one step of the two-step, then still.'),
                 ...n3(N.grief.dance.slice(0, 1)),
                 stage('The Partner turns to the hero.'),
                 ...n3(N.grief.dance.slice(1, 3)),
@@ -2844,8 +2851,12 @@ const ACT4: ScriptSection = {
                 when('blank-lantern = song', t4f(F4.song)),
                 when('blank-lantern = fit (or unanswered)', t4f(F4.fit)),
                 when('if the team has the ribbon (act4.enamorus)', t4f(F4.ribbon)),
-                stage('The pair turn to each other; each pops a ♪ and dances (a hop).'),
-                ...t4f(F4.dance),
+                stage('The pair turn to each other, each with a ♪.'),
+                ...t4f(F4.dance.slice(0, ACT4_FESTIVAL_DANCE_LINES.hero)),
+                stage('The hero does the little dance: a two-step wiggle and a hop.'),
+                ...t4f(F4.dance.slice(ACT4_FESTIVAL_DANCE_LINES.hero, ACT4_FESTIVAL_DANCE_LINES.partner)),
+                stage('The Partner does the little dance, badly: two rounds, and a stumble on the third (it stops after one step).'),
+                ...t4f(F4.dance.slice(ACT4_FESTIVAL_DANCE_LINES.partner)),
                 ...t4f(F4.hero),
                 stage("The Partner's full lantern lights brightest on the water."),
                 stage('The Lamp oath. The cast turns to the pond, a glyph running along the row; then everyone on stage says it in one box, every face in a row (Bidoof and the two Lati only when they stand on the bank).'),
@@ -2973,7 +2984,9 @@ const ACT4: ScriptSection = {
                 when('vow-3 = remember', t4(A4.return.remember)),
                 when('vow-3 = thanks', t4(A4.return.thanks)),
                 when('vow-3 = count', t4(A4.return.count)),
-                ...t4(A4.return.dance),
+                ...t4(A4.return.dance.slice(0, 1)),
+                stage('The hero does the little dance where they sit: a two-step wiggle and a hop. The Partner leans in.'),
+                ...t4(A4.return.dance.slice(1)),
                 stage('The act card: Act 4: The Silent Chasm.'),
             ],
         },
@@ -3018,7 +3031,10 @@ const ACT4: ScriptSection = {
             entries: [
                 stage('Black.'),
                 ...t4(A4.evensong.open),
-                ...t4(A4.evensong.lane),
+                stage('The pair stand on the lane below the tower, the Partner facing down it, toward the bakery.'),
+                ...t4(A4.evensong.lane.slice(0, EVENSONG_DANCE_LINE)),
+                stage('The Partner does the little dance: a two-step wiggle and a hop.'),
+                ...t4(A4.evensong.lane.slice(EVENSONG_DANCE_LINE)),
                 ...t4(A4.evensong.lamps),
                 ...t4(A4.evensong.step),
                 stage('"Goodnight", from the tower.'),

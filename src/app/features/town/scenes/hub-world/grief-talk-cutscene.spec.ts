@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CutsceneStage, StageActor } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { StoryScript } from '../../../story/lib/story-script';
+import { LITTLE_DANCE_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { playOnSquare, SQUARE_CASES, squareSceneFaults, type SquareCase } from '../../../../../testing/square-stage-cases';
 import { GRIEF_GLYPHS, GRIEF_STAGING, griefTalkAnimations, playGriefTalk } from './act3-north-cutscenes';
@@ -26,6 +27,7 @@ interface Said {
 async function run(question: string | null, square: SquareCase = SQUARE_CASES[0]) {
     const said: Said[] = [];
     const emotes: { species: string | undefined; glyph: string }[] = [];
+    const dances: { species: string | undefined; at: string | undefined; opts: object }[] = [];
     const actors: StageActor[] = [];
     const setPlayerVisible = vi.fn();
     const removed: string[] = [];
@@ -47,6 +49,10 @@ async function run(question: string | null, square: SquareCase = SQUARE_CASES[0]
             emote: vi.fn(async (target: object, glyph: string) => {
                 emotes.push({ species: actors.find(actor => actor.sprite === target)?.cast.species, glyph });
             }),
+            dance: vi.fn(async (actor: StageActor, opts: object) => {
+                dances.push({ species: actor.cast.species, at: said.at(-1)?.key, opts });
+                return { hopped: false };
+            }),
         };
         const say = async (lines: (string | StoryLine)[]): Promise<StoryTextResult> => {
             for (const line of lines) {
@@ -59,7 +65,7 @@ async function run(question: string | null, square: SquareCase = SQUARE_CASES[0]
         };
         await playGriefTalk({ ...ctx, director, say, setPlayerVisible } as unknown as Act2SquareContext, { question });
     });
-    return { ...result, said, emotes, actors, setPlayerVisible, removed };
+    return { ...result, said, emotes, dances, actors, setPlayerVisible, removed };
 }
 
 const facingAt = (said: Said[], key: string) => said.find(line => line.key === key)?.facing;
@@ -145,19 +151,30 @@ describe('playGriefTalk — A3-4e on the square’s hill at night', () => {
         expect(actors.find(actor => actor.cast.species === 'Eevee')?.direction).toBe('up');
     });
 
+    it('has the hero do the little dance on the berries, and stop halfway', async () => {
+        const { dances } = await run(null);
+        // The square's context reads Reduce motion as on; halfway is the same either way.
+        expect(dances).toEqual([{ species: 'Pikachu', at: `${LINE}.dance.0`, opts: { facing: 'up', reducedMotion: true, halfway: true } }]);
+    });
+
     it('strikes the pair at the end', async () => {
         const { removed } = await run('deny');
         expect(removed.sort()).toEqual(['Eevee', 'Pikachu']);
     });
 
-    it('declares the pair it stages, standing (nobody walks)', () => {
+    it('declares the pair it stages, standing (nobody walks), and the little dance for the hero', () => {
         const script = new StoryScript({ instant: (key: string) => key }, {
             hero: { species: 'Pikachu', dexNo: 25, name: 'Hero' },
             partner: { species: 'Eevee', dexNo: 133, name: 'Partner' },
         });
         expect(griefTalkAnimations(script)).toEqual([
-            { species: 'Pikachu', animations: ['Idle'] },
+            { species: 'Pikachu', animations: ['Idle', ...LITTLE_DANCE_ANIMATIONS] },
             { species: 'Eevee', animations: ['Idle'] },
         ]);
+        const same = new StoryScript({ instant: (key: string) => key }, {
+            hero: { species: 'Eevee', dexNo: 133, name: 'Hero' },
+            partner: { species: 'Eevee', dexNo: 133, name: 'Partner' },
+        });
+        expect(griefTalkAnimations(same)).toEqual([{ species: 'Eevee', animations: ['Idle', ...LITTLE_DANCE_ANIMATIONS] }]);
     });
 });

@@ -119,7 +119,12 @@ describe('Act 4 dialogue: the little dance is a thread, not a moment (R61)', () 
         expect(ids.indexOf('dance')).toBe(ids.indexOf('hero') - 1);
         expect(said(ACT4_FESTIVAL_LINES.dance)).toContain("That's my job now");
         const dance = act4FestivalBeats(BARE).find(beat => beat.id === 'dance');
-        expect(dance?.react?.filter(reaction => reaction.hop).map(reaction => reaction.who).sort()).toEqual(['hero', 'partner']);
+        // Both do the little dance on their own lines (no hop stand-in): the Partner badly.
+        expect(dance?.react?.some(reaction => reaction.hop)).toBe(false);
+        expect(dance?.dances?.map(entry => [entry.who, ACT4_FESTIVAL_LINES.dance[entry.line]?.key, entry.badly ?? false])).toEqual([
+            ['hero', 'story.act4.festival.dance.2', false],
+            ['partner', 'story.act4.festival.dance.6', true],
+        ]);
     });
 
     it('is promised at the farewell, kept at the Return, and danced in Evensong', () => {

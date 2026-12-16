@@ -13298,7 +13298,8 @@
                 "restaurant": "Spinda's Café",
                 "colosseum": "Marowak's Colosseum",
                 "guildHall": "Lampkeepers' Guild",
-                "postOffice": "Pelipper Post Office"
+                "postOffice": "Pelipper Post Office",
+                "hideout": "Team Rascal's Stash"
             },
             "status": {
                 "loading": "Loading…",
