@@ -10249,6 +10249,7 @@
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidate weakens physical moves against it: ×{{factor}} = {{value}}.",
                         "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",
+                        "supreme-overlord": "Supreme Overlord, for each teammate fallen on this floor: ×{{factor}} = {{value}}.",
                         "attack-stage": "The attacking stat's stage: ×{{factor}} = {{value}}.",
                         "defense-stage": "The defending stat's stage: ×{{factor}} = {{value}}.",
                         "move-rule": "The move's own rule: ×{{factor}} = {{value}}.",
@@ -19765,7 +19766,10 @@
                 "regenerator": "{{name}}'s {{ability}} restored {{amount}} HP!",
                 "pinch-warp": "{{name}}'s {{ability}} sent it fleeing to another part of the floor!",
                 "pinch-warp-held": "{{name}}'s {{ability}} tried to send it fleeing, but it stayed where it was!",
-                "hit-stats": "{{name}}'s {{ability}} took effect!"
+                "hit-stats": "{{name}}'s {{ability}} took effect!",
+                "knockout-stats": "{{name}}'s {{ability}} drew strength from the knockout!",
+                "faint-stats": "{{name}}'s {{ability}} drew strength from a fallen Pokémon!",
+                "innards-out": "{{name}} was hurt by {{source}}'s {{ability}}!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",

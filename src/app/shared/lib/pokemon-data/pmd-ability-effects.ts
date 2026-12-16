@@ -227,6 +227,31 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * which this engine reads as a flat cut to physical damage, so its line
  * says Intimidate does not set it off.
  *
+ * ## Knockouts
+ *
+ * Seven abilities answer a faint. Moxie, Chilling Neigh, Grim Neigh and
+ * Beast Boost (`knockoutStatRise`) raise a stat of a holder whose move or
+ * regular attack knocked a Pokémon out, through the stage path every move
+ * takes, read in the faint handler with the knocker-out known
+ * (`TurnEngine.defeatEntity`, for the strikes `handleDefeatedEntities`
+ * settles; a thrown item is not a strike, so it does not count). A party
+ * member's strike is resolved by the floor host (`resolvePartyStrike`),
+ * which credits the mirror there, so the rise rides the strike's `self`
+ * back to its owner. Soul-Heart (`faintStatRise`) and Supreme Overlord's
+ * tally read every fainted body as it leaves the board
+ * (`TurnEngine.removeEntity`, beside Retaliate's rally), so a teammate's
+ * KO on a party floor counts on every screen. A team leader's fall never
+ * passes there (it ends a solo run, and in a party the leader stays a
+ * spectator), so neither counts it, and both lines say so. Supreme
+ * Overlord (`faintedTeamPower`) is a pmd-damage step off the count the
+ * strike passes in (`attackerFaintedTeammates`); the engine is rebuilt for
+ * each floor, so the count is the floor's. Innards Out
+ * (`knockoutHurtsAttacker`) is read where the strike that knocked its
+ * holder out is resolved (`CombatResolver.resolveSingleTarget`), because
+ * only there is the HP the hit took known, and outside Mold Breaker's
+ * reach, as Emergency Exit is. Magic Guard keeps the HP; Damp does not
+ * stop it, as it does not in the main series.
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
  * lists them by name as not implemented yet. Three of them are Explorers of
@@ -589,7 +614,42 @@ export type PMDAbilityMechanic =
           target: 'holder' | 'attacker' | 'around';
           radius?: number;
           crossesHp?: number;
-      };
+      }
+    /*
+     * Knockouts (#6486, part 9): see "Knockouts" in the header.
+     */
+    /**
+     * When the holder's move or regular attack knocks another Pokémon out
+     * and the holder is still standing, `stat` rises by one stage (`spe`:
+     * one movement-speed level for a while). `'highest'` is the holder's
+     * highest of Attack, Defense, Special Attack, Special Defense and Speed
+     * as its stats stand (Beast Boost), the first in that order on a tie.
+     * Read in the faint handler (`TurnEngine.defeatEntity`, through
+     * `abilityKnockoutStages`), and for a party member's strike where the
+     * floor host resolves it (`resolvePartyStrike`). Reads no RNG.
+     */
+    | { kind: 'knockoutStatRise'; stat: HitStat | 'highest' }
+    /**
+     * When any other Pokémon on the floor faints, `stat` rises by one stage
+     * (Soul-Heart). Read where a fainted body leaves the board
+     * (`TurnEngine.removeEntity`, beside Retaliate's rally). Reads no RNG.
+     */
+    | { kind: 'faintStatRise'; stat: HitStat }
+    /**
+     * The holder's attacks deal `step` more damage for each Pokémon on its
+     * side that has fainted on this floor, up to `max` of them (Supreme
+     * Overlord). A pmd-damage step off the count the caller passes
+     * (`PMDDamageContext.attackerFaintedTeammates`); the floor's tally is
+     * the turn engine's (`faintedTeammates`).
+     */
+    | { kind: 'faintedTeamPower'; step: number; max: number }
+    /**
+     * When a move or a regular attack knocks the holder out, its user loses
+     * the HP the hit took from the holder (Innards Out), unless Magic Guard
+     * keeps it; Damp does not stop it. Read once the strike is over
+     * (`CombatResolver.resolveSingleTarget`), outside Mold Breaker's reach.
+     */
+    | { kind: 'knockoutHurtsAttacker' };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -649,6 +709,16 @@ const PINCH_STATS_WHEN = 'When a hit takes it from above half its maximum HP to 
 
 /** A speed change an on-hit ability makes, as its lines say it (one level, timed). */
 const FOR_A_WHILE = 'for a while';
+
+/** What sets off Moxie and its kin (`knockoutStatRise`), in words. */
+const KNOCKOUT_WHEN = 'When its move or its regular attack knocks out another Pokémon and it is still standing';
+
+/**
+ * Why Soul-Heart and Supreme Overlord never count a team leader's fall: it
+ * ends a solo run, and in a party the leader goes down as a spectator on
+ * its own player's game, never through the faint that counts here.
+ */
+const LEADER_FALL_UNCOUNTED = "A team leader's fall is not counted.";
 
 /** A share as a whole percentage, for a line that prints a tuned chance. */
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
@@ -1777,6 +1847,46 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
             target: 'holder',
             crossesHp: ABILITY_TUNING.pinchStatsHpFraction,
         },
+    },
+    Moxie: {
+        name: 'Moxie',
+        description: `${KNOCKOUT_WHEN}, its Attack rises by one stage.`,
+        mechanic: { kind: 'knockoutStatRise', stat: 'atk' },
+    },
+    'Chilling Neigh': {
+        name: 'Chilling Neigh',
+        description: `${KNOCKOUT_WHEN}, its Attack rises by one stage.`,
+        mechanic: { kind: 'knockoutStatRise', stat: 'atk' },
+    },
+    'Grim Neigh': {
+        name: 'Grim Neigh',
+        description: `${KNOCKOUT_WHEN}, its Special Attack rises by one stage.`,
+        mechanic: { kind: 'knockoutStatRise', stat: 'spa' },
+    },
+    'Beast Boost': {
+        name: 'Beast Boost',
+        description: `${KNOCKOUT_WHEN}, its highest stat of Attack, Defense, Special Attack, Special Defense and Speed rises by one stage, the first of them in that order on a tie. Speed rising means it moves one level faster ${FOR_A_WHILE}.`,
+        mechanic: { kind: 'knockoutStatRise', stat: 'highest' },
+    },
+    'Soul-Heart': {
+        name: 'Soul-Heart',
+        description: `When any other Pokémon on the floor faints, on either side, its Special Attack rises by one stage. ${LEADER_FALL_UNCOUNTED}`,
+        mechanic: { kind: 'faintStatRise', stat: 'spa' },
+    },
+    'Supreme Overlord': {
+        name: 'Supreme Overlord',
+        description: `Its moves and its regular attack deal ${pct(ABILITY_TUNING.supremeOverlordStep)} more damage for each Pokémon on its own side that has fainted on this floor, counting up to ${ABILITY_TUNING.supremeOverlordMaxFainted} of them. ${LEADER_FALL_UNCOUNTED}`,
+        mechanic: {
+            kind: 'faintedTeamPower',
+            step: ABILITY_TUNING.supremeOverlordStep,
+            max: ABILITY_TUNING.supremeOverlordMaxFainted,
+        },
+    },
+    'Innards Out': {
+        name: 'Innards Out',
+        description:
+            'When a move or a regular attack knocks it out, the Pokémon that used it loses as much HP as the hit took from it. Magic Guard keeps that HP from being lost; Damp does not stop it.',
+        mechanic: { kind: 'knockoutHurtsAttacker' },
     },
 };
 

@@ -370,6 +370,30 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
                 out.push(`within ${mechanic.radius ?? BALANCE.abilities.cottonDownRadius} tiles of it`, /A team's leader is never slowed/);
             }
             break;
+        case 'knockoutStatRise':
+            out.push(/^When its move or its regular attack knocks out another Pokémon and it is still standing/, /rises by one stage/);
+            if (mechanic.stat === 'highest') {
+                out.push(/its highest stat of Attack, Defense, Special Attack, Special Defense and Speed/, /moves one level faster for a while/);
+            } else if (mechanic.stat === 'spe') {
+                out.push(/moves one level faster for a while/);
+            } else {
+                out.push(new RegExp(`its ${HIT_STAT_WORDS[mechanic.stat].source} rises`));
+            }
+            break;
+        case 'faintStatRise':
+            out.push(/^When any other Pokémon on the floor faints/, /A team leader's fall is not counted/);
+            if (mechanic.stat !== 'spe') out.push(new RegExp(`its ${HIT_STAT_WORDS[mechanic.stat].source} rises by one stage`));
+            break;
+        case 'faintedTeamPower':
+            out.push(
+                `${pct(mechanic.step)} more damage for each Pokémon on its own side that has fainted on this floor`,
+                `counting up to ${mechanic.max} of them`,
+                /A team leader's fall is not counted/,
+            );
+            break;
+        case 'knockoutHurtsAttacker':
+            out.push(/^When a move or a regular attack knocks it out/, /loses as much HP as the hit took from it/, /Magic Guard/, /Damp does not stop it/);
+            break;
         default:
             break;
     }

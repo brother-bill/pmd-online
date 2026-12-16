@@ -3539,6 +3539,14 @@ export const BALANCE = {
          * changes its stats. The main series' half.
          */
         pinchStatsHpFraction: 0.5,
+        /**
+         * Supreme Overlord (#6486, part 9): the holder's attacks deal this
+         * much more damage for each Pokémon on its side that has fainted on
+         * the floor, up to `supremeOverlordMaxFainted` of them. The main
+         * series' tenth more power per fainted ally, up to five.
+         */
+        supremeOverlordStep: 0.1,
+        supremeOverlordMaxFainted: 5,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

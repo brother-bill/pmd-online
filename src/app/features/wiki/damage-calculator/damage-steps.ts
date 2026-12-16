@@ -61,6 +61,7 @@ const MODIFIER_KEYS: Readonly<Record<PMDDamageModifierId, string>> = {
     weather: 'story.wiki.calculator.step.mod.weather',
     intimidate: 'story.wiki.calculator.step.mod.intimidate',
     'plus-minus': 'story.wiki.calculator.step.mod.plus-minus',
+    'supreme-overlord': 'story.wiki.calculator.step.mod.supreme-overlord',
     'attack-stage': 'story.wiki.calculator.step.mod.attack-stage',
     'defense-stage': 'story.wiki.calculator.step.mod.defense-stage',
     'move-rule': 'story.wiki.calculator.step.mod.move-rule',

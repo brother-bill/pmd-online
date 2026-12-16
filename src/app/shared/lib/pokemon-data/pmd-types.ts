@@ -286,6 +286,14 @@ export interface PMDDamageContext {
      */
     pairSpecialScalar?: number;
     /**
+     * Supreme Overlord (#6486, part 9): how many Pokémon on the attacker's
+     * side have fainted on this floor. A count of the board, which the calc
+     * cannot keep, so the caller passes it (the turn engine's
+     * `faintedTeammates`) and pmd-damage scales the hit by the ability's
+     * row. Absent or 0 is exactly no change.
+     */
+    attackerFaintedTeammates?: number;
+    /**
      * The floor conditions the calc itself has to know (dungeon moves 2/2):
      * Gravity grounds the defender (Flying types and Levitate lose their
      * Ground immunity), Wonder Room trades every Defense with its Sp. Def,

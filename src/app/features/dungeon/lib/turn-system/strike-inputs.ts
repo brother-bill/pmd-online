@@ -43,6 +43,7 @@ import {
     abilityIgnoresAccuracyStages,
     abilityNormalizes,
     abilityPairSpecialScalar,
+    abilityCountsFaintedTeam,
     abilityStatusMoveAccuracyScalar,
     activeAbilities,
     activeAbility,
@@ -324,6 +325,13 @@ export function cheerleaderAdjustedStages(
  * the context offers neither hook, which is the right answer for a bare
  * spec harness: no partner, no boost.
  */
+/** Supreme Overlord's count for a holder's strike, or nothing (`attackerFaintedTeammates`). */
+function faintedTeamOf(attacker: DungeonEntity, context: TurnEngineContext): Pick<PMDDamageContext, 'attackerFaintedTeammates'> {
+    if (!abilityCountsFaintedTeam(attacker)) return {};
+    const fallen = context.faintedTeammates?.(attacker) ?? 0;
+    return fallen > 0 ? { attackerFaintedTeammates: fallen } : {};
+}
+
 export function floorCompanionsOf(
     entity: DungeonEntity,
     context: TurnEngineContext,
@@ -467,6 +475,10 @@ export function strikeDamageContext(
         // Plus / Minus: live only while the other half of the pair is
         // on the floor, which is a board question the calc can't ask.
         pairSpecialScalar: abilityPairSpecialScalar(attacker, floorCompanionsOf(attacker, context)),
+        // Supreme Overlord (#6486, part 9): its side's fallen on this floor,
+        // a count only the engine keeps. Written only for a holder with a
+        // count, so every other strike's context is what it always was.
+        ...faintedTeamOf(attacker, context),
         // The floor conditions the calc has to know (floor-conditions.ts).
         ...(conditions.includes('gravity') ? { gravity: true } : {}),
         ...(wonderRoomActive(conditions) ? { wonderRoom: true } : {}),

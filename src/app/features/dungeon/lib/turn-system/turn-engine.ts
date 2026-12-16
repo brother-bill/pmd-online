@@ -56,6 +56,7 @@ import {
     isWalkingPartyAlly,
     swapsPastShopkeeper,
 } from './entity-queries';
+import { onPlayerTeam } from './strike-inputs';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import type { ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
@@ -109,6 +110,8 @@ import {
     abilityActsLast,
     abilityQuickensMove,
     hasAbilityMechanic,
+    abilityFaintStages,
+    abilityKnockoutStages,
 } from './ability-engine';
 import {
     applyLevelUps,
@@ -5944,6 +5947,7 @@ export class TurnEngine implements TurnEngineContext {
         const wasEnemy = this.enemies.includes(entity);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
         if (onBoard) this.rallyRetaliators(entity);
+        if (onBoard) this.answerFaint(entity);
         if (!opts.keepBody) entity.destroy();
         if (wasEnemy) this.onEnemyLeftBoard?.(entity);
         this.checkAnnihilationVictory();
@@ -5970,6 +5974,73 @@ export class TurnEngine implements TurnEngineContext {
             CombatResolver.applyStatStageDeltas(mate, { ...RETALIATE_ATTACK_DELTA }, lines, this);
         }
         for (const line of lines) this.addMessage(line);
+    }
+
+    /**
+     * How many bodies on each side have fainted on this floor (Supreme
+     * Overlord, #6486 part 9). The engine is rebuilt for every floor, so
+     * these start at 0 on each. `team` is the leader's side, a party
+     * member's body included; `foes` the other.
+     */
+    private readonly faintedOnFloor = { team: 0, foes: 0 };
+
+    /** TurnEngineContext: Supreme Overlord's count for `entity`'s side (`faintedOnFloor`). */
+    faintedTeammates(entity: DungeonEntity): number {
+        return this.faintedOnFloor[onPlayerTeam(entity) ? 'team' : 'foes'];
+    }
+
+    /**
+     * A body that FAINTED left the board (#6486, part 9): its side's tally
+     * for Supreme Overlord, and Soul-Heart's rise on every other body on the
+     * floor. Read where Retaliate's rally is, so it hears every faint that
+     * leaves the board: our own KOs, a teammate's on a party floor
+     * (`removeReplicatedEnemy`), the upkeep deaths. The leader's fall never
+     * comes here (`removeEntity` returns first), so neither counts it. A
+     * puppet raises no enemy (the floor host owns enemy stages); a host
+     * tells its party what landed on one, as a move's change is told.
+     */
+    private answerFaint(fallen: DungeonEntity): void {
+        if (fallen.stats.hp > 0 || fallen.isDecoy || fallen.isRemotePeer) return;
+        this.faintedOnFloor[onPlayerTeam(fallen) ? 'team' : 'foes']++;
+        const puppet = this.isPuppet();
+        const bodies: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies(), ...this.enemies];
+        for (const holder of bodies) {
+            if (holder.isRemotePeer || holder.isDecoy) continue;
+            const foe = isEnemy(holder);
+            if (foe && puppet) continue;
+            for (const change of abilityFaintStages(holder, fallen)) {
+                const landed = CombatResolver.applyAbilityStages(
+                    this,
+                    holder,
+                    change.stages,
+                    logLine('dungeon.log.ability.faint-stats', { name: who(holder), ability: change.ability }),
+                );
+                if (foe && Object.keys(landed).length > 0) this.onEnemyEffectApplied?.(holder.id, [], landed);
+            }
+        }
+    }
+
+    /**
+     * TurnEngineContext: Moxie, Chilling Neigh, Grim Neigh and Beast Boost
+     * (#6486, part 9). `knocker`'s strike knocked `defeated` out: each of
+     * its knockout abilities raises a stat through the stage path. Called
+     * by the faint handler (`defeatEntity`) for our own strikes, and by
+     * `resolvePartyStrike` for a party member's, whose mirror carries the
+     * rise back to its owner in the strike's `self`. A puppet raises no
+     * enemy; a host tells its party what landed on one. No draw.
+     */
+    creditKnockout(knocker: DungeonEntity, defeated: DungeonEntity): void {
+        const foe = isEnemy(knocker) && !knocker.isRemotePeer;
+        if (foe && this.isPuppet()) return;
+        for (const change of abilityKnockoutStages(knocker, defeated)) {
+            const landed = CombatResolver.applyAbilityStages(
+                this,
+                knocker,
+                change.stages,
+                logLine('dungeon.log.ability.knockout-stats', { name: who(knocker), ability: change.ability }),
+            );
+            if (foe && Object.keys(landed).length > 0) this.onEnemyEffectApplied?.(knocker.id, [], landed);
+        }
     }
 
     /** Read live replicas for the two-browser probe, independent of UI snapshots. */
@@ -9483,7 +9554,7 @@ export class TurnEngine implements TurnEngineContext {
             if (!result.targetDefeated || !result.targetId) continue;
             const defeated = this.getEntitiesById(result.targetId);
             if (!defeated) continue;
-            await this.defeatEntity(defeated, killer, killingMove);
+            await this.defeatEntity(defeated, killer, killingMove, true);
         }
     }
 
@@ -9568,6 +9639,12 @@ export class TurnEngine implements TurnEngineContext {
         defeated: DungeonEntity,
         killer?: DungeonEntity,
         killingMove?: string,
+        /**
+         * The blow was `killer`'s strike, a move or its regular attack
+         * (`handleDefeatedEntities`): what Moxie and its kin answer. A
+         * thrown item, a trap or the floor's clock is not one.
+         */
+        byStrike = false,
     ): Promise<void> {
         // Remote-peer mirrors never die locally — the owning client is
         // authoritative for its own faint (doc 10 §5)
@@ -9628,6 +9705,10 @@ export class TurnEngine implements TurnEngineContext {
         // branch (a Reviver Seed means nothing fell) and after the
         // double-defeat guard, so one body can only take one move with it.
         this.collectGrudge(defeated, killer, killingMove);
+        // Moxie, Chilling Neigh, Grim Neigh, Beast Boost (#6486, part 9):
+        // here, past the revives and the double-defeat guard, so one faint
+        // earns one rise.
+        if (byStrike && killer) this.creditKnockout(killer, defeated);
 
         if (killer && (killer.isPlayer || killer.isAlly)) {
             await this.tracked('experience', this.awardExperience(defeated));
