@@ -47,7 +47,7 @@ export type LanternWriteOutcome =
  * player's lantern.
  *
  * - **Writing is local first.** `write` keeps the lantern in this slot's
- *   `story.lantern`, pending, offline and for a guest too. It never waits on
+ *   story save (its `lantern` field), pending, offline and for a guest too. It never waits on
  *   the network.
  * - **The queue rides a landed save push**, beside the unlock ledger's flush
  *   (`SavePushedEvents`): that PUT has already proved a live session, a
