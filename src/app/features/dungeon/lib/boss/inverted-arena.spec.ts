@@ -31,11 +31,22 @@ const ART_TEXTURE: Record<InvertedArenaPropArt, string> = {
     lantern: LANTERN_ART.texture,
     kite: 'inverted-arena-kite',
     teapot: 'inverted-arena-teapot',
+    swing: 'inverted-arena-swing',
 };
 const ART_SHEET: Partial<Record<InvertedArenaPropArt, string>> = {
     lantern: 'Lantern_Paper.None',
     kite: 'Toys_Kite.None',
     teapot: 'Extra_Teapot.None',
+    swing: 'Swing_Rope.None',
+};
+/**
+ * The frame of a sheet the objects-manifest fixture does not list yet. The
+ * swing's is the uploaded file's (24x38, one frame, the ropes meeting at
+ * its top center), as `docs/art/orders/2026-12-16-inverted-arena-swing.md`
+ * ordered it (24 wide, 36 to 40 tall).
+ */
+const UNLISTED_FRAMES: Readonly<Record<string, { frame_width: number; frame_height: number }>> = {
+    'Swing_Rope.None': { frame_width: 24, frame_height: 38 },
 };
 
 function imageStub(key: string, x: number, y: number) {
@@ -150,9 +161,9 @@ describe('the inverted arena config', () => {
         }
     });
 
-    it('turns 90° and then 180°, and hangs the props that have art: the door, the lantern, the kite and the teapot', () => {
+    it('turns 90° and then 180°, and hangs all five props: the door, the lantern, the kite, the teapot and the swing', () => {
         expect(ROW.quarterTurnAt).toEqual([0.66, 0.33]);
-        expect(new Set(ROW.props.map(p => p.art))).toEqual(new Set(['door', 'lantern', 'kite', 'teapot']));
+        expect(new Set(ROW.props.map(p => p.art))).toEqual(new Set(['door', 'lantern', 'kite', 'teapot', 'swing']));
         // No two swing together.
         expect(new Set(ROW.props.map(p => p.swayPhase)).size).toBe(ROW.props.length);
     });
@@ -177,7 +188,7 @@ describe('the inverted arena config', () => {
 
             const sheetKey = ART_SHEET[prop.art];
             if (!sheetKey) continue;
-            const sheet = OBJECTS.sheets.find(s => s.key === sheetKey);
+            const sheet = OBJECTS.sheets.find(s => s.key === sheetKey) ?? UNLISTED_FRAMES[sheetKey];
             expect(sheet, `${sheetKey} in the objects manifest`).toBeDefined();
             if (!sheet) continue;
             const halfWidth = (sheet.frame_width * prop.scale) / 2;
@@ -302,7 +313,7 @@ describe('InvertedArena', () => {
         expect(h.lastInput()).toBe(0);
     });
 
-    it('hangs the door, the paper lantern, the kite and the teapot from their tiles, swinging from the top edge', async () => {
+    it('hangs the door, the paper lantern, the kite, the teapot and the swing from their tiles, swinging from the top edge', async () => {
         const h = arena();
         await h.subject.propsHung;
         expect(h.images).toHaveLength(ROW.props.length);
@@ -326,6 +337,7 @@ describe('InvertedArena', () => {
         const asked = new Map((h.scene.load.image as unknown as ReturnType<typeof vi.fn>).mock.calls.map(([key, url]) => [key, url]));
         expect(asked.get('inverted-arena-kite')).toBe('https://cdn.test/objects/Toys_Kite.None.png');
         expect(asked.get('inverted-arena-teapot')).toBe('https://cdn.test/objects/Extra_Teapot.None.png');
+        expect(asked.get('inverted-arena-swing')).toBe('https://cdn.test/objects/Swing_Rope.None.png');
         expect(asked.get(LANTERN_ART.texture)).toBe(`https://cdn.test/${LANTERN_ART.path}`);
         expect(asked.get(storyPropTextureKey('doorDusk'))).toBe(`https://cdn.test/objects/${STORY_PROPS.doorDusk}.png`);
         h.subject.destroy();
