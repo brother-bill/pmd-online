@@ -3041,12 +3041,11 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-evensong',
             title: 'Evensong',
-            where: "The Partner's town at dusk, told from the square over its painting (A4-7c, key scene; playEvensong, act4-square-cutscenes.ts). Evensong is a walkable district, which this scene's beat opens on the Set Out gate's region strip, but the scene itself is not told on it yet.",
+            where: "The square, the entry after the post (A4-7c, key scene). The square hands it to Evensong, the Partner's town, a walkable district this scene's beat opens on the Set Out gate's region strip, which tells it at dusk and sends the player back to where they stood (evensong-region-cutscene.ts). Told on the square over its painting only when the district's painting will not load (playEvensong, act4-square-cutscenes.ts).",
             beatId: 'epilogue.evensong',
             entries: [
-                stage('Black.'),
+                stage('The square fades out; Evensong at dusk. The pair walk in by the lane from the square to the bakery, where Slurpuff stands at the door.'),
                 ...t4(A4.evensong.open),
-                stage('The pair stand on the lane below the tower, the Partner facing down it, toward the bakery.'),
                 ...t4(A4.evensong.lane.slice(0, EVENSONG_DANCE_LINE)),
                 stage('The Partner does the little dance: a two-step wiggle and a hop.'),
                 ...t4(A4.evensong.lane.slice(EVENSONG_DANCE_LINE)),
@@ -3058,7 +3057,7 @@ const ACT4: ScriptSection = {
                 when('blank-lantern = song', t4(A4.evensong.song)),
                 when('blank-lantern = fit', t4(A4.evensong.fit)),
                 ...t4(A4.evensong.river),
-                stage('The black lifts.'),
+                stage('The screen fades, and the player is back in the square.'),
             ],
         },
         {

@@ -2154,9 +2154,11 @@ export const EVENSONG_DANCE_LINE = ACT4_SQUARE_LINES.evensong.lane.findIndex(lin
 export type BlankLanternAnswer = 'name' | 'song' | 'fit';
 
 /**
- * A4-7c: the Partner's town at dusk. No Evensong district yet (doc 71 §15
- * item 14): told over the town's dusk painting (`partner-town-dusk`), to
- * "Goodnight" from the tower. The pair stand on the lane
+ * A4-7c: the Partner's town at dusk, as the square tells it when Evensong's
+ * own painting will not load. The square hands the scene to the district
+ * (`evensong-region-cutscene.ts`, R85), which tells these lines on its map;
+ * this is the fallback: told over the town's dusk painting
+ * (`partner-town-dusk`), to "Goodnight" from the tower. The pair stand on the lane
  * (`EVENSONG_STAGING`), and at Slurpuff's bakery the Partner bites the bun
  * and does the little dance (R61; the two-step alone under Reduce motion).
  * On plain black nobody is staged and the lines play as they are.
