@@ -1618,6 +1618,21 @@ export const BALANCE = {
     },
 
     /**
+     * The player's own story suggestions in the scene ledger (#6273 part 4,
+     * `StorySuggestionService.mine`). The author's list
+     * (`GET /pmd/story/suggestions/mine`) is keyset-paged with no status
+     * filter, newest first, so the Lines dialog reads pages of `pageSize`
+     * (the contract's `PAGE_LIMIT_MAX`) until it ends or `maxPages` have
+     * been read. 200 may wait at once (`STORY_SUGGESTION_LIMITS.openPerUser`),
+     * so five pages hold every waiting one unless a player also has hundreds
+     * of reviewed ones newer than it. A give-up bound, not balance.
+     */
+    storySuggestionsMine: {
+        pageSize: 100,
+        maxPages: 5,
+    },
+
+    /**
      * The player's issue report (doc 51 §6): the most characters the message
      * box takes, and how long a send may wait for Sentry to answer — the
      * loader, its SDK bundle and the upload together — before the dialog
