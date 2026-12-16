@@ -225,6 +225,19 @@ describe('versioning refuses cleanly (doc 16: "so a code reproduces byte-identic
         expect(result.message).toMatch(/\b17\b/);
     });
 
+    it('refuses a v17 code on v18 by name: the same Pokémon know other moves', () => {
+        // v18 also carries #6785: wild movesets roll over the modern level-up
+        // lists, so a v17 code's floors hold the same bodies with other moves.
+        expect(GENERATOR_VERSION).toBe(18);
+        const v17 = encodeRescueCode({ ...SAMPLE, generator: 17 });
+        const result = decodeRescueCode(v17);
+        expect(result.ok).toBe(false);
+        if (result.ok) return;
+        expect(result.error).toBe('generator');
+        expect(result.code?.dungeonIndex).toBe(SAMPLE.dungeonIndex);
+        expect(result.message).toMatch(/\b17\b/);
+    });
+
     it('accepts the stale code when asked to read that generation', () => {
         const stale = encodeRescueCode({ ...SAMPLE, generator: 9 });
         expect(decodeRescueCode(stale, 9).ok).toBe(true);

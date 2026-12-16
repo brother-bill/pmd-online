@@ -3,6 +3,7 @@ import { firstValueFrom } from 'rxjs';
 import {
     EvolutionSceneDialogComponent,
     type EvolutionSceneData,
+    type EvolutionSceneKind,
     type EvolutionSceneResult,
 } from '../ui/dialog/evolution-scene-dialog/evolution-scene-dialog.component';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -30,11 +31,20 @@ export class EvolutionSceneService {
         return firstValueFrom(ref.closed);
     }
 
-    /** A roster member's evolution, before and after, each in its own coat. */
-    playRoster(before: PmdRosterEntry, after: PmdRosterEntry): Promise<EvolutionSceneResult | undefined> {
+    /**
+     * A roster member's evolution, before and after, each in its own coat.
+     * `kind: 'form'` words it as a change of form (#6651); the default is an
+     * evolution.
+     */
+    playRoster(
+        before: PmdRosterEntry,
+        after: PmdRosterEntry,
+        kind: EvolutionSceneKind = 'evolution',
+    ): Promise<EvolutionSceneResult | undefined> {
         return this.play({
             from: { species: before.species, variant: spriteVariantFor(before) },
             to: { species: after.species, variant: spriteVariantFor(after) },
+            ...(kind === 'form' ? { kind } : {}),
         });
     }
 }

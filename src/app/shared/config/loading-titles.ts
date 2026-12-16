@@ -47,6 +47,8 @@ export const LOADING_PLACE_KEYS: Readonly<Record<Scenes, string | null>> = {
     [Scenes.RegionObservatory]: 'story.loading.place.zone',
     [Scenes.RegionHarrowfield]: 'story.loading.place.zone',
     [Scenes.RegionLastlight]: 'story.loading.place.zone',
+    // A story set is reached only by a story's hand-off, under its fade: a plain curtain.
+    [Scenes.SetTemporalSummit]: null,
 };
 
 /**

@@ -466,7 +466,116 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
         it('shows no clock line when nobody on the roster evolves by the hour', async () => {
             const el = await open([member('skitty', 'Skitty', 300)], [{ itemId: 'moon_stone', qty: 1 }]);
             expect(el.querySelector('[data-testid="spring-clock"]')).toBeNull();
+            expect(el.querySelector('[data-testid="spring-form-rule"]')).toBeNull();
             expect(el.querySelector('li.hour')).toBeNull();
+        });
+    });
+
+    /**
+     * Owner 2026-12-15 (#6651): a Lycanroc may change into the form of the
+     * current hour at the Spring, free and as often as wanted, and only
+     * when it is not already that form. The Spring says the rule.
+     */
+    describe('a Lycanroc and the form of the hour', () => {
+        const at = (iso: string) => new Date(iso);
+        const local = (instant: string) =>
+            new Intl.DateTimeFormat(documentLocale(), { hour: 'numeric', minute: '2-digit' }).format(at(instant));
+        const lycanroc = (species = 'Lycanroc', extra: Partial<PmdRosterEntry> = {}) =>
+            member('lycanroc', species, 745, { level: 32, moves: ['Bite', 'Rock Throw', 'Howl'], iq: 60, ...extra });
+        const settle = async () => {
+            for (let i = 0; i < 3; i++) {
+                await new Promise(resolve => setTimeout(resolve, 0));
+                fixture.detectChanges();
+            }
+        };
+        /** The stand-ins `open` provides, as spies. */
+        const spy = <T>(token: new (...args: never[]) => T) => TestBed.inject(token) as unknown as Record<string, ReturnType<typeof vi.fn>>;
+        const RULE = 'A Lycanroc may change to the form of the hour, free, as often as you like.';
+        // 00:00 in New York: the night window is 21:00 to 05:00.
+        const MIDNIGHT = '2026-12-15T05:00:00Z';
+        const nightWindow = () => `Night: ${local('2026-12-15T02:00:00Z')} to ${local('2026-12-15T10:00:00Z')}`;
+
+        it('offers a Midday Lycanroc at night Lycanroc-Midnight, free, spends nothing, and keeps its moves', async () => {
+            springNow = at(MIDNIGHT);
+            const el = await open([lycanroc()], [{ itemId: 'luminous_ribbon', qty: 1 }]);
+            const button = el.querySelector<HTMLButtonElement>('[data-testid="spring-form-change"]');
+            expect(button?.getAttribute('aria-label')).toBe(`Change Lycanroc into Lycanroc-Midnight, ${nightWindow()}, free`);
+            expect(text(button)).toBe(`→ Lycanroc-Midnight Rock ${nightWindow()} Free`);
+            expect(el.querySelectorAll('button.action')).toHaveLength(1);
+            expect(text(el.querySelector('[data-testid="spring-form-rule"]'))).toBe(RULE);
+
+            button!.click();
+            await settle();
+            const save = TestBed.inject(SaveService);
+            expect(await save.getRoster()).toEqual([
+                expect.objectContaining({
+                    id: 'lycanroc',
+                    species: 'Lycanroc-Midnight',
+                    dexNo: 745,
+                    level: 32,
+                    iq: 60,
+                    moves: ['Bite', 'Rock Throw', 'Howl'],
+                    heldItem: 'power_band',
+                }),
+            ]);
+            // Free: the Ribbon is still in the bag, and the held item still held.
+            expect((await save.getBag()).find(entry => entry.itemId === 'luminous_ribbon')?.qty).toBe(1);
+            expect(spy(SyncService)['markDirty']).toHaveBeenCalled();
+            // The scene says a change of form, not an evolution.
+            expect(spy(EvolutionSceneService)['playRoster']).toHaveBeenCalledWith(
+                expect.objectContaining({ species: 'Lycanroc' }),
+                expect.objectContaining({ species: 'Lycanroc-Midnight' }),
+                'form',
+            );
+            // Now in the hour's form: the quiet line, no button.
+            expect(el.querySelector('[data-testid="spring-form-change"]')).toBeNull();
+            expect(el.querySelector('[data-testid="spring-form-current"]')).not.toBeNull();
+        });
+
+        it('gives a Lycanroc-Midnight at night a quiet line naming its form and when the next opens, and no button', async () => {
+            springNow = at(MIDNIGHT);
+            const el = await open([lycanroc('Lycanroc-Midnight')]);
+            expect(el.querySelector('button.action')).toBeNull();
+            expect(text(el.querySelector('[data-testid="spring-form-current"]'))).toBe(
+                `Already Lycanroc-Midnight, the form of this hour. It can become Lycanroc from ${local('2026-12-15T10:00:00Z')} (Day).`,
+            );
+            // The rule still reads, and the clock beside it.
+            expect(text(el.querySelector('[data-testid="spring-form-rule"]'))).toBe(RULE);
+            expect(el.querySelector('[data-testid="spring-clock"]')).not.toBeNull();
+            expect(text(el)).not.toContain('Nobody on the roster is ready to evolve yet.');
+        });
+
+        it('shows the clock line for a roster holding only a Lycanroc', async () => {
+            const el = await open([lycanroc()]); // noon: already Midday
+            expect(text(el.querySelector('[data-testid="spring-clock"]'))).toContain('Town time: ');
+            expect(el.querySelector('li.hour')).toBeNull();
+        });
+
+        it('when the hour turns between reading the rows and pressing, changes nothing and shows the new hour', async () => {
+            springNow = at('2026-12-15T01:59:00Z'); // 20:59, dusk
+            const el = await open([lycanroc()]);
+            const dusk = el.querySelector<HTMLButtonElement>('[data-testid="spring-form-change"]');
+            expect(dusk?.getAttribute('aria-label')).toContain('into Lycanroc-Dusk,');
+
+            springNow = at('2026-12-15T02:00:00Z'); // 21:00, night
+            dusk!.click();
+            await settle();
+            expect(await TestBed.inject(SaveService).getRoster()).toEqual([
+                expect.objectContaining({ id: 'lycanroc', species: 'Lycanroc' }),
+            ]);
+            expect(spy(EvolutionSceneService)['playRoster']).not.toHaveBeenCalled();
+            expect(text(el)).toContain('The hour has turned: the Spring now offers a different form.');
+            expect(el.querySelector('[data-testid="spring-form-change"]')?.getAttribute('aria-label')).toContain(
+                'into Lycanroc-Midnight,',
+            );
+        });
+
+        it('offers a registered Lycanroc the change: the Guild Register accepts a form of the hour', async () => {
+            springNow = at(MIDNIGHT);
+            const el = await open([lycanroc('Lycanroc-Dusk', { registered: true })]);
+            const button = el.querySelector<HTMLButtonElement>('[data-testid="spring-form-change"]');
+            expect(button?.getAttribute('aria-label')).toBe(`Change Lycanroc-Dusk into Lycanroc-Midnight, ${nightWindow()}, free`);
+            expect(el.querySelector('.need')).toBeNull();
         });
     });
 });

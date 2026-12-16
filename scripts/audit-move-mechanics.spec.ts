@@ -323,6 +323,33 @@ test('renderAudit with no candidates says so in both sections', async () => {
     assert.deepEqual(await docFollowups(text), []);
 });
 
+test('classify reads the three moves modern learnsets put in an enemy kit (#6785), and Freeze-Dry, as their reference rows say', async () => {
+    // Hawlucha, Primeape and Tauros spawn knowing the three since the dungeon
+    // reads modern level-up lists. Flying Press and Freeze-Dry share one
+    // type-effectiveness seam no category owns, so each has its own tracking row.
+    const differs: Record<string, string> = {
+        'Flying Press': 'none',
+        'Freeze-Dry': 'none',
+        'Rage Fist': 'fixed-damage',
+        'Raging Bull': 'protection',
+    };
+    const usage = new Map<string, MoveUsage>();
+    for (const name of Object.keys(differs)) {
+        usage.set(name, { learnset: new Set(['Alpha']), egg: new Set(), tm: false, enemies: new Set(['Alpha']), bosses: new Set(), dojo: new Set(), starters: new Set() });
+    }
+    const rows = classify(usage);
+    for (const row of rows) {
+        assert.equal(row.priority, true, row.name);
+        assert.equal(row.unchecked, null, `${row.name} has its MD_REFERENCE row`);
+        assert.deepEqual(row.gaps.map(gap => gap.owner), [differs[row.name]], `${row.name} differs, owned by ${differs[row.name]}`);
+    }
+    for (const id of ['flyingpress', 'freezedry']) assert.ok('ticket' in AUDIT_TRACKING[id], `${id} is tracked by a ticket`);
+    const open = section(renderAudit(rows), 'Open items');
+    assert.match(open, /\n- #\d+ \*\*Flying Press\*\*: /);
+    assert.match(open, /\n- #\d+ \*\*Freeze-Dry\*\*: /);
+    assert.deepEqual(await docFollowups(renderAudit(rows)), []);
+});
+
 test('every shipped tracking row opens with a ticket id or a reason', () => {
     for (const [key, row] of [...Object.entries(AUDIT_TRACKING), ...Object.entries(CATEGORY_TICKETS)]) {
         if ('ticket' in row) assert.match(row.ticket, /^(?:[A-Za-z][\w-]*)?#\d+$/, key);

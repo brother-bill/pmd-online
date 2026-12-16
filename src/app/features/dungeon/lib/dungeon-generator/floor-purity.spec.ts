@@ -116,6 +116,9 @@ const PINNED: Record<string, number> = {
     // did not move. Surrounded Sea failed it and built another layout, so
     // every field moved. Sky Tower B5F rolled a Monster House, and with it
     // every field moved too.
+    // v18 also carries #6785 (wild movesets roll over each species' modern
+    // level-up list instead of the Explorers table). The fingerprint's probe
+    // moveset is a fixed list, so that half moved no hash below.
     'tiny-woods@3#123456789': 1312936078,
     'surrounded-sea@1#-42': 592182592,
     'sky-tower@5#1592594996': 4229074423,

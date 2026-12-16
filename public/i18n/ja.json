@@ -11492,7 +11492,9 @@
             "done": "おめでとう！ {{from}}は {{to}}に しんかした！",
             "skip": "スキップ",
             "tapToSkip": "タップで スキップ",
-            "continue": "つぎへ"
+            "continue": "つぎへ",
+            "form-start": "{{from}}の すがたが かわっていく……！",
+            "form-done": "{{from}}は {{to}}に すがたを かえた！"
         },
         "board": {
             "notices": "おしらせ ({{count}})",
@@ -16804,7 +16806,11 @@
             "hour-opens": "{{time}}から",
             "hour-level": "レベル{{level}}が必要",
             "hour-passed": "時間帯が変わったので、いずみがしめす姿も変わりました。",
-            "evolve-hour-aria": "{{species}}を{{into}}に進化させる（{{window}}）"
+            "evolve-hour-aria": "{{species}}を{{into}}に進化させる（{{window}}）",
+            "form-rule": "ルガルガンは、いまの時間帯のすがたに、むりょうで何度でもかえられます。",
+            "form-free": "むりょう",
+            "form-aria": "{{species}}を{{into}}にすがたがえする（{{window}}、むりょう）",
+            "form-current": "いまの時間帯のすがた（{{form}}）です。{{time}}から（{{window}}）は{{next}}になれます。"
         },
         "quest-title": {
             "whismur-lost-sibling": "ちいさなもりからの さけび",
