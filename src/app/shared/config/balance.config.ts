@@ -1935,10 +1935,11 @@ export const BALANCE = {
     /**
      * How many of the sky of wells' lights pulse at most (doc 70 §9, doc 13
      * §9: "online, a few of the lights pulse, one for each answerer who
-     * played today"). The count is `GET /api/pmd/population`'s `online`
-     * (tabs past the title in the last 90 s, standing in for "played
-     * today"), capped here so the sky stays a handful of pulses over the
-     * authored one, never a field of them.
+     * played today"). The count is `GET /api/pmd/population`'s
+     * `playedToday` (distinct tabs that heartbeat during the game day), or
+     * its `online` (tabs past the title in the last 90 s) when it has none,
+     * capped here so the sky stays a handful of pulses over the authored
+     * one, never a field of them.
      */
     skyOfWellsMaxPulses: 7,
 
