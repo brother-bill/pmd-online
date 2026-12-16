@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { PopulationResponseSchema } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 import { POPULATION_KEYS, parsePopulation, populationLine, populationStats } from './population';
 import type { Translate } from './population';
@@ -23,6 +24,18 @@ describe('parsePopulation', () => {
 
     it('takes a null online count as null', () => {
         expect(parsePopulation({ ...WIRE, online: null })).toEqual({ rescueTeams: 1234, online: null });
+    });
+
+    it('reads playedToday when the pinned contract carries it, and leaves it off when the body has none', () => {
+        // pmd-shared dba7a8f adds the field; a contract pinned before it strips it.
+        const carried = 'playedToday' in PopulationResponseSchema.shape;
+        expect(parsePopulation({ ...WIRE, playedToday: 52 })).toEqual(
+            carried ? { rescueTeams: 1234, online: 37, playedToday: 52 } : { rescueTeams: 1234, online: 37 },
+        );
+        expect(parsePopulation({ ...WIRE, playedToday: null })).toEqual(
+            carried ? { rescueTeams: 1234, online: 37, playedToday: null } : { rescueTeams: 1234, online: 37 },
+        );
+        expect(parsePopulation(WIRE)).not.toHaveProperty('playedToday');
     });
 
     it('refuses a body without a rescue team count', () => {
