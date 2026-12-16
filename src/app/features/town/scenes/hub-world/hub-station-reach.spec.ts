@@ -12,6 +12,8 @@ import { rosterBodies } from '../../../../../testing/sprite-frames';
 import { walkerBodyBox } from '../../../../shared/class/walker-body';
 import type { SpriteFrameSizes } from '../../../../../testing/sprite-frames';
 import { HUB_DESCRIPTOR, SQUARE_ROADS, SQUARE_STATIONS, VISITOR_POINT } from './square-stations';
+import { SQUARE_GUILD_STAIRS_ARRIVAL } from './square-guild-stairs';
+import { Scenes } from '../../../../shared/enums/scenes';
 
 /**
  * Pokémon Square's stations are reachable on foot (doc 08), after doc 32 §3's
@@ -96,14 +98,29 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // opens the deposit boxes an expedition carried home, so he belongs
         // where the expedition ends, not on a district nobody walks back
         // through.
+        //
+        // `stairs` is the newest (doc 87 §3): the Lampkeepers' Guild's way
+        // down into its hall, which has no keeper.
         expect(SQUARE_STATIONS.map(station => station.key).sort()).toEqual(
             [
                 'appraisal', 'bank', 'board', 'gate', 'guild', 'party',
-                'plot', 'shop', 'storage', 'team', 'tmshop',
+                'plot', 'shop', 'stairs', 'storage', 'team', 'tmshop',
             ].sort(),
         );
-        expect(SQUARE_STATIONS).toHaveLength(12 - 1); // the visitor is the 12th
-        expect(ALL_STATIONS).toHaveLength(12);
+        expect(SQUARE_STATIONS).toHaveLength(13 - 1); // the visitor is the 13th
+        expect(ALL_STATIONS).toHaveLength(13);
+    });
+
+    it("stands the guild's stairs 64px or more from Ampharos's desk, and lands coming up them on ground a step away (doc 87 §3.2)", () => {
+        const at = (key: string) => SQUARE_STATIONS.find(station => station.key === key)!;
+        const stairs = at('stairs');
+        const desk = at('guild');
+        expect(Math.hypot(stairs.x - desk.x, stairs.y - desk.y)).toBeGreaterThanOrEqual(64);
+        const arrival = HUB_DESCRIPTOR.spawnFallbacks![Scenes.GuildHall]!;
+        expect(arrival).toEqual(SQUARE_GUILD_STAIRS_ARRIVAL);
+        expect(REACH.standable(arrival)).toBe(true);
+        // Inside the stairs' own prompt, so the way back down is right there.
+        expect(Math.hypot(arrival.x - stairs.x, arrival.y - stairs.y)).toBeLessThan(STATION_RADIUS);
     });
 
     it.each(ALL_STATIONS.map(station => [station.key, station] as const))(
@@ -155,8 +172,13 @@ describe('hub stations are reachable on foot (doc 08)', () => {
         // on the fallback painting, that house stands in a fenced yard, so
         // he is on its doorstep and served across the fence from the sand
         // to the south-west.
+        //
+        // The guild's stairs are the tenth (doc 87 §3.5.6): this painting has
+        // forest where v5 has the grass east of the house, so the stairs
+        // stand on the trees' edge and are reached from the gate road north
+        // of them, never from the trees' side.
         const acrossACounter = new Set([
-            'shop', 'tmshop', 'bank', 'team', 'storage', 'appraisal', 'board', 'guild',
+            'shop', 'tmshop', 'bank', 'team', 'storage', 'appraisal', 'board', 'guild', 'stairs',
         ]);
         for (const station of ALL_STATIONS) {
             const { octants, closest } = REACH.approach(station);

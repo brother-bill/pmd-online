@@ -1816,7 +1816,7 @@
                 "chat-intro": "The guild keeps badges for teams that talk to each other. Yours is in a drawer.",
                 "pond": "Whiscash has surfaced every hour today and looked up the hill.",
                 "yard": "Munchlax has chalked a game board on the Guild Grounds. Twice. The rain got the first one.",
-                "post-intro": "There is mail for your team. It is down at the Landing, which is the opposite of mail.",
+                "post-intro": "There is mail for your team. It is up at the Pelipper Post Office on the Guild Grounds, where it is being sighed at.",
                 "festival": "Paper lanterns are going up down at the Landing. Jirachi keeps waking up to ask whether it's evening yet.",
                 "saltlight-epilogue": "Ampharos left the guild early tonight. Somebody saw him on the coast road, carrying a lamp.",
                 "long-walk": "{{partner}} wants to walk at sunset.",
@@ -1830,7 +1830,7 @@
                 "chat-intro": "Ampharos presses a chat badge into {{player}}’s paw. “I had a speech. You are being spared it.”",
                 "pond": "Word comes up from the Landing: Whiscash would like a word, and will not be climbing the hill for it.",
                 "yard": "Munchlax arrives in the square already mid-sentence about whose turn it was.",
-                "post-intro": "Pelipper finally delivers, having concluded that delivering is, on reflection, the job."
+                "post-intro": "Pelipper flies down from the Guild Grounds' post office, having concluded that delivering is, on reflection, the job."
             },
             "dismiss": {
                 "now": "Now",
@@ -2512,7 +2512,8 @@
                 },
                 "after": {
                     "1": "(They're getting up there in age, huh. No idea what that was about.)",
-                    "2": "Ampharos should hear about this. The guild's desk is over there, to the {{way}} of here."
+                    "2": "Ampharos should hear about this. The guild's desk is over there, to the {{way}} of here.",
+                    "3": "(Huh? Lamps just came on over that old hole beside the guild's desk. There are stairs in there, going down…)"
                 },
                 "way": {
                     "east": "east",
@@ -2564,7 +2565,7 @@
                         "skip": "Straight to the guild"
                     },
                     "skip": {
-                        "1": "STRAIGHT TO IT!! …Apologies. A team after my own lamp. The hall is up the north road, through the tree-hut door."
+                        "1": "STRAIGHT TO IT!! …Apologies. A team after my own lamp. The hall is down the stairs, right beside my desk."
                     },
                     "inside": "Go on in. Sentret has your forms. I will be along in a moment: I have to come in PROPERLY.",
                     "square": {
@@ -2574,7 +2575,8 @@
                         "board": "The job board. Pokémon who need help post here. Every notice is a name someone wants kept lit.",
                         "gate": "And the dungeon gate. The work is out there. Come back through it, too. That part matters most.",
                         "north": "Now, NORTH!! The Guild Grounds are up that road. …I said I would TRY.",
-                        "partner": "A whole town, and we get to be part of it! Come on, come on!"
+                        "partner": "A whole town, and we get to be part of it! Come on, come on!",
+                        "stairs": "And under the square, the guild itself! Those stairs beside my shop go down to the hall. We will come back to it."
                     },
                     "grounds": {
                         "intro": "The Guild Grounds! Where members train, eat, play, and sometimes nap on the lawn. Napping is not in the oath. It is not against it, either.",
@@ -2594,13 +2596,18 @@
                             "open": "The Play Yard. Games, tables, and Munchlax, who is not a game but wins at all of them.",
                             "soon": "The Play Yard goes there, when the town is ready for it. Games and tables. Bring snacks. Somebody always wants them."
                         },
-                        "hall": "And THERE is the guild! The tree-hut. It is bigger inside than it looks. Most things are, with enough lamps.",
-                        "partner": "That's it? That's the guild? …That's the GUILD!"
+                        "hall": "And the guild itself? Not up here! The Grounds are where members train. The guild is back down that road, UNDER the square.",
+                        "partner": "Under the square?! …The hole beside your shop! THAT's the guild!",
+                        "post": "And that is the post office: Pelipper and Pelipper. The mail, the market, and a great deal of sighing. Their counter opens to teams the town knows."
                     },
                     "news": {
                         "1": "Ampharos! Team Alakazam was just here, in the square! They said Tiny Woods had gone silent before we cleared it, and that silence like that spreads.",
                         "2": "Team Alakazam?! In OUR square?! …Apologies. If Alakazam came this far out to listen to a forest, that forest was worth listening to.",
                         "3": "A forest gone quiet, and you two brought its song back. That is lamp work, whatever the forms say. The guild's books are open to you."
+                    },
+                    "stairs": {
+                        "1": "And here we are again: the Lampkeepers' front door! It went dark when the town forgot, so we made do with the tree-hut for a while. The lamps are lit again now.",
+                        "partner": "Stairs going down, with lamps all the way! Come on, come on!"
                     }
                 }
             },
@@ -3644,11 +3651,12 @@
         "square": {
             "post": {
                 "intro": {
-                    "1": "A Pelipper stands behind a wall of pigeonholes, one wing pinning a form flat.",
+                    "1": "Two Pelipper stand behind a long counter: one pinning a form flat with a wing, the other counting mailbags without enthusiasm.",
                     "2": "Trade Post. I'm Pelipper: postmaster, appraiser, and the reason none of this ends in tears.",
                     "3": "Postal regulation seven-C: I handle registered goods only. Whatever is in your pack stays in your pack.",
                     "4": "Anything you buy, anything sent to you: it lands in your vault here. Take it out when you want it.",
-                    "5": "It never goes back in. That's the whole trick: nothing leaves your pack, so nothing can be conjured out of it."
+                    "5": "It never goes back in. That's the whole trick: nothing leaves your pack, so nothing can be conjured out of it.",
+                    "sorter": "And I'm the other Pelipper. Vault and parcels are my side. Shift ends in four hours, nine minutes. Not that I'm counting."
                 },
                 "return": {
                     "1": "Back again? Vault's where you left it. Seven-C still applies."
@@ -3662,7 +3670,7 @@
                 "name": "The Trade Post",
                 "hint": "There was a trade post! Licensed! Fair prices! Eighty means eighty. …Eighty! When it comes back, I'll run it. Signed, Kecleon",
                 "open": "The trade post's shutters are up. The Kecleon brothers are already arguing about margins.",
-                "closed": "A shuttered stall with a faded price board. Somebody has crossed out 'seventy-five' and written 'EIGHTY'.",
+                "closed": "Counter's not open to you yet. Postal regulation 7-C: the Charter first, then a team the town has heard of. We'll be here. We're always here.",
                 "soon": "The trade post reopens for barter with a later expedition. All trades will be licensed. And eighty.",
                 "notice": "NOTICE: The trade post is BACK. All prices fair. All berries licensed. He knows who he is. Signed, Kecleon"
             },
@@ -3759,7 +3767,8 @@
                         "jirachi-tomorrow": "Next: Jirachi's day {{day}}. It comes on the next game day, or sooner once you clear a dungeon to the end.",
                         "tomorrow": "Next: the story picks up on the next game day. A new day starts at 2:00 AM New York time.",
                         "dusk": "Next: the story picks up at dusk.",
-                        "clears": "Next: clear the places this act still needs. The Dungeon Gate's Story tab lists them."
+                        "clears": "Next: clear the places this act still needs. The Dungeon Gate's Story tab lists them.",
+                        "post-office": "Next: a scene is waiting at the Pelipper Post Office, on the Guild Grounds."
                     },
                     "unlock": {
                         "after": "Opens when every scene of {{name}} has played. Clearing its dungeons is not enough on its own."
@@ -3830,7 +3839,8 @@
                 "party": "Play Together",
                 "team": "Team Register",
                 "guild": "Lampkeepers' Guild",
-                "appraisal": "Xatu"
+                "appraisal": "Xatu",
+                "stairs": "The Lampkeepers' Guild"
             },
             "restaurant": {
                 "name": "Spinda's Café",
@@ -3993,6 +4003,9 @@
                 "place": "Set Out Exploring",
                 "prompt": "Set Out Exploring {{arrow}}",
                 "announce": "Set Out Exploring is here. Keep walking {{direction}} to choose a place."
+            },
+            "stairs": {
+                "dark": "Stairs. Going down. Dark all the way."
             }
         },
         "daily": {
@@ -7452,7 +7465,8 @@
                 "restaurant": "Spinda's Café",
                 "dungeonFloor": "{{dungeon}} B{{floor}}F",
                 "raid": "Weekly Raid",
-                "guildHall": "Lampkeepers' Guild"
+                "guildHall": "Lampkeepers' Guild",
+                "postOffice": "Pelipper Post Office"
             },
             "in-scene": "🎬 in a scene",
             "teammate": "teammate",
@@ -9141,11 +9155,11 @@
         "district": {
             "north": {
                 "station": {
-                    "guildhall": "The Guild",
                     "megashop": "Mega Stones",
                     "quiz": "Quiz Tent",
                     "dojo": "Marowak Dojo",
-                    "studio": "{{name}}'s Look Studio"
+                    "studio": "{{name}}'s Look Studio",
+                    "postoffice": "Pelipper Post Office"
                 },
                 "quiz": {
                     "retake": "Retake the personality quiz? The result joins your roster as a new starter. Your progress is never reset.",
@@ -9200,9 +9214,9 @@
             },
             "south": {
                 "station": {
-                    "post": "Trade Post",
                     "spring": "Luminous Spring",
-                    "pond": "Whiscash Pond"
+                    "pond": "Whiscash Pond",
+                    "courier": "Courier"
                 },
                 "sign": {
                     "title": "↓ The Landing",
@@ -9240,6 +9254,11 @@
                         "2": "Shells, driftwood, a lost button... the tide leaves something different every morning.",
                         "name": "Tide Line"
                     }
+                },
+                "courier": {
+                    "1": "Looking for the Trade Post? Moved! Up north, on the Guild Grounds. The building shaped like a Pelipper. Subtle, they are not.",
+                    "2": "Pelipper still flies the sea route. He just sorts it up north now, with the other one. I carry the bags up the hill.",
+                    "3": "The Pelipper Post Office: north road, Guild Grounds, the Pelipper-shaped door. Two of them in there now. Same bird. Twice."
                 }
             },
             "exit": {
@@ -9264,6 +9283,36 @@
                         "1": "Welcome back! Two boards on the back wall: the LEFT one keeps your Team Log, the right one is the Guild Roll, where every Guild is registered. The pen comes back.",
                         "2": "Left board: your Team Log. Right board: the Guild Roll. That's the whole filing system. The gate's watch? Ask me. The pen comes back.",
                         "3": "Loudred shouted the answer before I wrote it down. Again. Your log is on the left board, the Guilds on the right. The pen comes back."
+                    }
+                }
+            },
+            "postOffice": {
+                "station": {
+                    "postmaster": "Postmaster (Market)",
+                    "sorter": "Sorter (Vault)"
+                },
+                "postmaster": {
+                    "name": "{{name}} the postmaster",
+                    "greeting": {
+                        "1": "Trade Post. I'm Pelipper. That's also Pelipper. We get each other's letters. We read them. It's the only fun mail.",
+                        "2": "Postal regulation 7-C: the counter is staffed at all times.",
+                        "3": "Sign here. …That's the straw bed. You signed the bed."
+                    },
+                    "reply": {
+                        "3": "The bags are never empty. Job security. Pass the tea."
+                    }
+                },
+                "sorter": {
+                    "name": "{{name}} the sorter",
+                    "reply": {
+                        "2": "By one of us. It doesn't say which. It doesn't say awake.",
+                        "3": "Leave it. It's a nice bed. It's theirs now. Three hours, twenty minutes."
+                    },
+                    "greeting": {
+                        "1": "Vault and parcels, this side. Market's his side. We split the room down the middle so we only have to talk at lunch.",
+                        "2": "Three hours, forty minutes. Then I go home and sit in a different straw bed, which is the dream.",
+                        "3": "We close when the bags are empty. Two hours, fifty-one minutes.",
+                        "4": "Guild's down the stairs by Ampharos. Bright. Loud. Inspiring. We're up here. With the bags. Four hours, two minutes. …It went up. How did it go up."
                     }
                 }
             }
@@ -10045,7 +10094,9 @@
                 "wideGuard": "Moves that reach more than one body are turned away.",
                 "quickGuard": "Moves used from more than a tile away are turned away.",
                 "craftyShield": "Status moves from other Pokémon are turned away.",
-                "matBlock": "Damaging moves from other Pokémon are turned away."
+                "matBlock": "Damaging moves from other Pokémon are turned away.",
+                "dropeye": "Sees {{tiles}} tiles around itself, even in a room (on a dark floor, that floor's own distance). The map still works.",
+                "slip": "Walks on water. Lava and chasms stay closed."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -10191,6 +10242,8 @@
                         "sniper": "Sniper on a critical hit: ×{{factor}} = {{value}}.",
                         "dry-skin": "Dry Skin against Fire: ×{{factor}} = {{value}}.",
                         "thick-fat": "Thick Fat against Fire or Ice: ×{{factor}} = {{value}}.",
+                        "heatproof": "Heatproof against Fire: ×{{factor}} = {{value}}.",
+                        "download": "Download raises the stat this move attacks with, after reading the target's two defenses: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidate weakens physical moves against it: ×{{factor}} = {{value}}.",
                         "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",
@@ -11766,7 +11819,7 @@
                 },
                 "guild": {
                     "name": "The Guild",
-                    "detail": "Outside the tree-hut door on the Guild Grounds."
+                    "detail": "At the top of the guild's stairs, beside Ampharos's shop in the square."
                 },
                 "cafe": {
                     "name": "Spinda's Café",
@@ -13244,7 +13297,8 @@
                 "club": "The Stadium",
                 "restaurant": "Spinda's Café",
                 "colosseum": "Marowak's Colosseum",
-                "guildHall": "Lampkeepers' Guild"
+                "guildHall": "Lampkeepers' Guild",
+                "postOffice": "Pelipper Post Office"
             },
             "status": {
                 "loading": "Loading…",
@@ -17972,7 +18026,7 @@
                 "square-plot": "The plot on the west road",
                 "square-pond": "Whiscash Pond opens",
                 "square-yard": "The Play Yard opens",
-                "square-post-intro": "Pelipper's post station",
+                "square-post-intro": "The Pelipper Post Office",
                 "act2-sea-sound": "The sea sound",
                 "act2-team-alakazam": "Team Alakazam, again",
                 "act2-jirachi-day-1": "A star that yawned",
@@ -18108,7 +18162,9 @@
                     "use-named": "Start a story from {{title}}",
                     "lines": "Lines from the story ({{n}})",
                     "missing": "That template cannot be used on this save."
-                }
+                },
+                "import": "Import a story",
+                "imported": "Imported “{{title}}”."
             },
             "lines": {
                 "open": "Lines",
@@ -19064,6 +19120,18 @@
                     "usage": "Pictures on this device: {{used}} MB of {{limit}} MB.",
                     "delete": "Delete",
                     "unreadableStories": "A story on this device cannot be read by this version of the game, so a picture it uses may be listed here. Update the game before you delete one you are not sure of."
+                },
+                "export": {
+                    "heading": "Export",
+                    "file": "Export to a file",
+                    "copy": "Copy as text",
+                    "hint": "A file you can keep as a backup, or give a friend to import. Your own pictures stay on this device.",
+                    "checking": "Checking the story…",
+                    "fixFirst": "Fix the {{n}} things Check found first, so the file can be imported.",
+                    "done": "Downloaded {{name}}.",
+                    "copied": "Copied the story to the clipboard.",
+                    "copyRefused": "The browser would not copy. Use Export to a file instead.",
+                    "refused": "This story cannot be written to a file yet. Look on the Check tab."
                 }
             },
             "premise": {
@@ -19176,6 +19244,48 @@
                     "nib": "Nib",
                     "peachShadow": "A peach-shaped shadow",
                     "erased": "▯▯▯"
+                }
+            },
+            "import": {
+                "title": "Import a story",
+                "hint": "Pick a story file (.pmdstory.json), or paste a story's text. It is checked first: nothing is kept unless all of it can be read.",
+                "pick": "Choose a file",
+                "paste": {
+                    "label": "Or paste the story's text here",
+                    "read": "Import the pasted text"
+                },
+                "reading": "Reading the story…",
+                "problem": "{{where}}: {{what}}",
+                "where": {
+                    "story": "The story",
+                    "cast": "Cast member {{n}}",
+                    "act": "Act {{act}}",
+                    "scene": "Act {{act}}, scene {{scene}}",
+                    "row": "Act {{act}}, scene {{scene}}, row {{row}}"
+                },
+                "refused": {
+                    "tooLarge": "This file is too large to be a story. Nothing was kept.",
+                    "notJson": "This is not a story file: the game could not read it as one. Nothing was kept.",
+                    "notAPack": "This is not a story file. Nothing was kept.",
+                    "newer": "This story was made by a newer version of the game. Update the game, then import it again. Nothing was kept.",
+                    "invalid": "This story is not written the way a story can hold. Nothing was kept. What is wrong:",
+                    "hashMismatch": "This file was changed after it was exported, so it cannot be trusted. Export it again. Nothing was kept.",
+                    "unknownName": "This story names things this version of the game does not have. Nothing was kept. What is missing:",
+                    "brokenReference": "Parts of this story point to things that are not in it. Nothing was kept. What is wrong:",
+                    "unsafeText": "This story holds text a story may not show. Nothing was kept. Where it is:",
+                    "unreadable": "The file could not be read. Try picking it again. Nothing was kept.",
+                    "noWords": "The game's own words have not loaded yet, so the story cannot be checked. Try again once you are online. Nothing was kept.",
+                    "more": "…and {{n}} more."
+                },
+                "same": "“{{title}}” is already on this device, exactly as in the file. Nothing was changed.",
+                "differs": "You already have a different version of “{{title}}” on this device. Keep both, or replace yours with the one from the file?",
+                "keepBoth": "Keep both",
+                "replace": "Replace mine",
+                "saved": {
+                    "conflict": "Another tab kept this story just now. Try again.",
+                    "full": "There is no room left for stories on this device. Delete one, then try again.",
+                    "unavailable": "This device cannot keep stories: its browser storage is turned off.",
+                    "invalid": "This story could not be kept. Nothing was changed."
                 }
             }
         },
@@ -19952,6 +20062,14 @@
                 "matBlock": {
                     "applied": "{{name}} is sheltered behind a mat!",
                     "expired": "{{name}}'s Mat Block wore off!"
+                },
+                "dropeye": {
+                    "applied": "{{name}}'s vision went dim!",
+                    "expired": "{{name}} can see clearly again!"
+                },
+                "slip": {
+                    "applied": "{{name}} can walk on water!",
+                    "expired": "{{name}} can no longer walk on water."
                 }
             },
             "move": {
@@ -20620,7 +20738,9 @@
                 "wideGuard": "Wide Guard",
                 "quickGuard": "Quick Guard",
                 "craftyShield": "Crafty Shield",
-                "matBlock": "Mat Block"
+                "matBlock": "Mat Block",
+                "dropeye": "Dropeye",
+                "slip": "Slip"
             }
         },
         "pit": {

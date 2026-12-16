@@ -146,7 +146,7 @@
             {"kind":"line","depth":2,"speaker":"Bidoof","key":"story.act1.bidoof.outro.refuse.1"},
             {"kind":"line","depth":2,"speaker":"Bidoof","key":"story.act1.bidoof.outro.refuse.2"}
         ]},
-        {"id": "team-alakazam", "title": "Team Alakazam passes through", "where": "The square, the first entry after Tiny Woods falls. The clerk is whichever of Chansey, Kangaskhan or Persian is standing there; the scene ends on the guild desk, the way from the player in words (team-alakazam-cutscene.ts).", "rows": [
+        {"id": "team-alakazam", "title": "Team Alakazam passes through", "where": "The square, the first entry after Tiny Woods falls. The clerk is whichever of Chansey, Kangaskhan or Persian is standing there; the scene ends on the guild desk and the stairs beside it, whose lamps come on (team-alakazam-cutscene.ts, doc 87 §3.3).", "rows": [
             {"kind":"direction","depth":0,"text":"A flash at the dungeon gate: three famous Pokémon. The townsfolk notice first."},
             {"kind":"line","depth":0,"speaker":"Chansey","key":"story.act1.alakazam.react.1"},
             {"kind":"direction","depth":0,"text":"The team walks into the square, talking."},
@@ -166,9 +166,11 @@
             {"kind":"direction","depth":0,"text":"Gone between two flashes."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act1.alakazam.after.1"},
             {"kind":"direction","depth":0,"text":"The camera goes to Ampharos at the guild desk, his house in the square's south-east corner; a \"!\" over him."},
-            {"kind":"line","depth":0,"speaker":"partner","key":"story.act1.alakazam.after.2"}
+            {"kind":"line","depth":0,"speaker":"partner","key":"story.act1.alakazam.after.2"},
+            {"kind":"direction","depth":0,"text":"The camera holds on the desk and the dark stairwell east of Ampharos's shop together. The two lamps over its opening come on; a \"!\" over the stairs."},
+            {"kind":"line","depth":0,"speaker":"partner","key":"story.act1.alakazam.after.3"}
         ]},
-        {"id": "guild-induction", "title": "The Lampkeepers' Guild induction", "where": "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts).", "rows": [
+        {"id": "guild-induction", "title": "The Lampkeepers' Guild induction", "where": "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then down the guild's stairs beside his shop into the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts, doc 87 §4).", "rows": [
             {"kind":"direction","depth":0,"text":"At his desk in the square, the Partner tells Ampharos about Team Alakazam first."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act1.guild.tour.news.1"},
             {"kind":"line","depth":0,"speaker":"Ampharos","key":"story.act1.guild.tour.news.2"},
@@ -185,6 +187,8 @@
             {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.square.board"},
             {"kind":"direction","depth":2,"text":"The camera pans to the dungeon gate."},
             {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.square.gate"},
+            {"kind":"direction","depth":2,"text":"The camera pans to the guild's stairs east of Ampharos's shop."},
+            {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.square.stairs"},
             {"kind":"direction","depth":2,"text":"The camera goes to the north road."},
             {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.square.north"},
             {"kind":"line","depth":2,"speaker":"partner","key":"story.act1.guild.tour.square.partner"},
@@ -210,14 +214,18 @@
             {"kind":"line","depth":3,"speaker":"Ampharos","key":"story.act1.guild.tour.grounds.yard.open"},
             {"kind":"condition","depth":2,"text":"Otherwise"},
             {"kind":"line","depth":3,"speaker":"Ampharos","key":"story.act1.guild.tour.grounds.yard.soon"},
-            {"kind":"direction","depth":2,"text":"The camera goes to the tree-hut door."},
+            {"kind":"direction","depth":2,"text":"The camera goes to the road back down to the square."},
             {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.grounds.hall"},
             {"kind":"line","depth":2,"speaker":"partner","key":"story.act1.guild.tour.grounds.partner"},
+            {"kind":"direction","depth":2,"text":"The Grounds fade; the square comes up at the north road's landing, and the camera pans down to the guild's stairs."},
+            {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.stairs.1"},
+            {"kind":"line","depth":2,"speaker":"partner","key":"story.act1.guild.tour.stairs.partner"},
             {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.inside"},
             {"kind":"option","depth":1,"key":"story.act1.guild.tour.ask-opt.skip"},
+            {"kind":"direction","depth":2,"text":"The camera goes to the guild's stairs beside the desk."},
             {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.skip.1"},
             {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.inside"},
-            {"kind":"direction","depth":0,"text":"The guild hall. Sentret, the hero and the Partner on the floor; Ampharos is not at the ladder yet."},
+            {"kind":"direction","depth":0,"text":"Down the stairs: the guild hall, arrived in at their foot. Sentret, the hero and the Partner on the floor; Ampharos is not at the ladder yet."},
             {"kind":"line","depth":0,"speaker":"Sentret","key":"story.act1.guild.forms.1"},
             {"kind":"line","depth":0,"speaker":"Sentret","key":"story.act1.guild.forms.2"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act1.guild.forms.3"},
@@ -287,14 +295,28 @@
             {"kind":"line","depth":1,"speaker":"Alakazam","key":"story.yard.opening.4"},
             {"kind":"line","depth":0,"speaker":"Munchlax","key":"story.yard.opening.5"}
         ]},
-        {"id": "square-post", "title": "Pelipper's post station", "where": "The Landing (south road), at the Trade Post counter, the first visit (post-intro-cutscene.ts).", "rows": [
+        {"id": "square-post", "title": "The Pelipper Post Office", "where": "The Pelipper Post Office (the Guild Grounds' Pelipper door), at either window of the counter, the first time the Post is open (post-intro-cutscene.ts).", "rows": [
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.square.post.intro.1"},
             {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.2"},
             {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.3"},
             {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.4"},
             {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.5"},
-            {"kind":"condition","depth":0,"text":"Every visit after the first"},
-            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.square.post.return.1"}
+            {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.sorter"},
+            {"kind":"condition","depth":0,"text":"A later walk-up to the postmaster, one turn each time"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.square.post.return.1"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.postmaster.greeting.1"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.postmaster.greeting.2"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.reply.2"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.postmaster.greeting.3"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.reply.3"},
+            {"kind":"condition","depth":0,"text":"A later walk-up to the sorter, one turn each time"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.greeting.1"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.greeting.2"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.greeting.3"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.postmaster.reply.3"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.greeting.4"},
+            {"kind":"condition","depth":0,"text":"While the Post is not open yet, either bird"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.square.post.closed"}
         ]}
     ]},
     {"id": "act1-keepers", "title": "Act 1 · The Keepers", "scenes": [

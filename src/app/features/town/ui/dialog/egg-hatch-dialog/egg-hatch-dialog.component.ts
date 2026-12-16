@@ -3,7 +3,9 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
+import { AssetService } from '../../../../../core/services/asset.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { EGG_ART, EGG_HATCH_FRAMES } from '../../../../../shared/config/egg-art.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { prefersReducedMotion } from '../../../../../shared/lib/motion/reduced-motion';
@@ -12,14 +14,23 @@ import { loadSpeciesPortraitUrl, portraitOf } from '../../../../../shared/lib/po
 import { eggItemRow } from '../../../lib/eggs/egg-hatch';
 import { EggHatchService, type EggHatchOutcome } from '../../../services/egg-hatch.service';
 
-/** How long the Egg wobbles and cracks before the hatchling shows; none under reduced motion. */
-const CRACK_MS = 1600;
+/** How long the Egg wobbles at least, while the hatch is written; none under reduced motion. */
+const WOBBLE_MS = 1000;
+/** How long the crack takes to open, once the Egg has hatched; none under reduced motion. */
+const OPEN_MS = 600;
+/** A strip frame's width in CSS px (`EGG_ART.hatch`, drawn at `scale`); the styles below carry the same numbers. */
+const FRAME_W = EGG_ART.hatch.frameWidth * EGG_ART.hatch.scale;
 
 /**
- * The hatch (doc 91 §4): the Egg wobbles and cracks, then the Pokémon that
- * came out, its name, its gender in words, its level, each egg move it
- * knows and the egg item it brought. Under reduced motion the Egg is a
- * still frame and the words come at once.
+ * The hatch (doc 91 §4): the Egg wobbles while the hatch is written, and
+ * only an Egg that did hatch cracks open; then the Pokémon that came out,
+ * its name, its gender in words, its level, each egg move it knows and the
+ * egg item it brought. Under reduced motion the Egg is a still frame (EG-8's
+ * cracked Egg) and the words come at once. A refusal shows the Egg whole.
+ *
+ * The frames are EG-8's strip (`EGG_ART.hatch`, `EGG_HATCH_FRAMES`), stepped
+ * by CSS. Until the CDN carries it, or if it fails, the drawn Egg below
+ * stands in, wobbling the same way.
  *
  * It hatches on open (`EggHatchService.hatch`), so it is opened only from
  * the Egg's Hatch button. Every outcome is a sentence, the refusals too (a
@@ -36,16 +47,29 @@ const CRACK_MS = 1600;
         <app-pmd-dialog-frame [label]="t('story.eggs.hatch.title')">
             <h2 class="title" pmdDialogHeader>{{ t('story.eggs.hatch.title') }}</h2>
             <div class="stage" aria-hidden="true">
-                @if (phase() === 'cracking') {
-                <span class="egg" [class.still]="still"><span class="crack"></span></span>
-                } @else if (hatched()) {
+                @if (hatched() && phase() === 'done') {
                 @if (portrait(); as src) {
                 <img class="face" alt="" [src]="src" />
                 } @else {
                 <span class="face placeholder">?</span>
                 }
+                } @else if (!stripFailed()) {
+                <span class="frames">
+                    <img
+                        class="strip"
+                        alt=""
+                        [src]="strip"
+                        [class.wobble]="motion() === 'wobble'"
+                        [class.open]="motion() === 'open'"
+                        [style.transform]="restingFrame()"
+                        (error)="stripFailed.set(true)" />
+                </span>
                 } @else {
-                <span class="egg still"></span>
+                <span class="egg" [class.still]="motion() !== 'wobble'">
+                    @if (phase() !== 'done') {
+                    <span class="crack"></span>
+                    }
+                </span>
                 }
             </div>
             <div class="words" role="status">
@@ -58,7 +82,7 @@ const CRACK_MS = 1600;
                     type="button"
                     libGameBtn
                     class="ok"
-                    [attr.aria-disabled]="phase() === 'cracking'"
+                    [attr.aria-disabled]="phase() !== 'done'"
                     (click)="close()">
                     {{ t('story.eggs.hatch.ok') }}
                 </button>
@@ -80,11 +104,57 @@ const CRACK_MS = 1600;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                height: 112px;
+                height: 128px;
                 margin: 4px 0 8px;
             }
 
-            /* The Egg, drawn: an oval shell with two spots, until EG-8's art. */
+            /* EG-8's strip: a window one frame wide, the strip slid behind it
+               a whole frame at a time (96 by 120 px: 32 by 40 at 3x). */
+            .frames {
+                display: block;
+                width: 96px;
+                height: 120px;
+                overflow: hidden;
+            }
+
+            .strip {
+                display: block;
+                width: 768px;
+                max-width: none;
+                height: 120px;
+                image-rendering: pixelated;
+            }
+
+            /* Rest, lean left, rest, lean right, round and round. */
+            .strip.wobble {
+                animation: egg-strip-wobble 0.8s steps(4) infinite;
+            }
+
+            /* The short crack, all the way round, the top lifted: held there. */
+            .strip.open {
+                animation: egg-strip-open 0.6s steps(3, jump-none) forwards;
+            }
+
+            @keyframes egg-strip-wobble {
+                from {
+                    transform: translateX(0);
+                }
+                to {
+                    transform: translateX(-384px);
+                }
+            }
+
+            @keyframes egg-strip-open {
+                from {
+                    transform: translateX(-384px);
+                }
+                to {
+                    transform: translateX(-576px);
+                }
+            }
+
+            /* The stand-in while the strip is not on the CDN: an oval shell
+               with two spots, drawn. */
             .egg {
                 position: relative;
                 display: block;
@@ -124,7 +194,8 @@ const CRACK_MS = 1600;
             }
 
             @media (prefers-reduced-motion: reduce) {
-                .egg {
+                .egg,
+                .strip {
                     animation: none;
                 }
             }
@@ -172,8 +243,15 @@ export class EggHatchDialogComponent {
     /** A still frame, never a wobble (the in-game setting, or the OS's). */
     protected readonly still = prefersReducedMotion();
 
-    /** The Egg cracking while the hatch is written, then what came of it. */
-    protected readonly phase = signal<'cracking' | 'done'>('cracking');
+    /** EG-8's hatch strip, and whether it failed to load (the drawn Egg stands in). */
+    protected readonly strip = inject(AssetService).getAssetUrl(EGG_ART.hatch.path);
+    protected readonly stripFailed = signal(false);
+
+    /**
+     * The Egg wobbling while the hatch is written (`cracking`), cracking
+     * open once it has hatched (`opening`), then what came of it.
+     */
+    protected readonly phase = signal<'cracking' | 'opening' | 'done'>('cracking');
     protected readonly outcome = signal<EggHatchOutcome | null>(null);
     protected readonly portrait = signal<string | null>(null);
     protected readonly hatched = computed(() => {
@@ -181,10 +259,26 @@ export class EggHatchDialogComponent {
         return outcome?.kind === 'hatched' ? outcome : null;
     });
 
+    /** Which run of frames plays, or none (a still frame, `restingFrame`). */
+    protected readonly motion = computed<'wobble' | 'open' | null>(() => {
+        if (this.still) return null;
+        const phase = this.phase();
+        return phase === 'cracking' ? 'wobble' : phase === 'opening' ? 'open' : null;
+    });
+
+    /**
+     * The frame shown when none plays: under reduced motion the cracked
+     * still while the hatch is written, and the whole Egg after a refusal.
+     */
+    protected readonly restingFrame = computed(() => {
+        const frame = this.phase() === 'done' ? EGG_HATCH_FRAMES.wobble[0] : EGG_HATCH_FRAMES.still;
+        return `translateX(${-frame * FRAME_W}px)`;
+    });
+
     /** Every state in words (doc 91 §4, §9), never the picture alone. */
     protected readonly lines = computed<string[]>(() => {
         const outcome = this.outcome();
-        if (this.phase() === 'cracking' || !outcome) return [this.t('story.eggs.hatch.cracking')];
+        if (this.phase() !== 'done' || !outcome) return [this.t('story.eggs.hatch.cracking')];
         switch (outcome.kind) {
             case 'hatched':
                 return this.hatchedLines(outcome);
@@ -206,7 +300,7 @@ export class EggHatchDialogComponent {
     }
 
     private async start(): Promise<void> {
-        const wait = this.still ? Promise.resolve() : new Promise<void>(resolve => setTimeout(resolve, CRACK_MS));
+        const wait = this.still ? Promise.resolve() : delay(WOBBLE_MS);
         let outcome: EggHatchOutcome;
         try {
             outcome = await this.hatching.hatch();
@@ -217,6 +311,11 @@ export class EggHatchDialogComponent {
         if (outcome.kind === 'hatched') await this.loadPortrait(outcome);
         await wait;
         if (this.destroyRef.destroyed) return;
+        if (outcome.kind === 'hatched' && !this.still) {
+            this.phase.set('opening');
+            await delay(OPEN_MS);
+            if (this.destroyRef.destroyed) return;
+        }
         this.outcome.set(outcome);
         this.phase.set('done');
     }
@@ -257,7 +356,7 @@ export class EggHatchDialogComponent {
      * ready (aria-disabled, so it keeps the focus it holds) and does nothing.
      */
     protected close(): void {
-        if (this.phase() === 'cracking') return;
+        if (this.phase() !== 'done') return;
         this.dialogRef.close(this.outcome() ?? undefined);
     }
 
@@ -265,4 +364,8 @@ export class EggHatchDialogComponent {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
+}
+
+function delay(ms: number): Promise<void> {
+    return new Promise<void>(resolve => setTimeout(resolve, ms));
 }

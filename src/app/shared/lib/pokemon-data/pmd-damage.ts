@@ -84,6 +84,7 @@ export function calculatePMDDamage(
 export type PMDDamageModifierId =
     | 'not-team' | 'typeless-stab' | 'pinch' | 'guts' | 'marvel-scale'
     | 'huge-power' | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin' | 'thick-fat'
+    | 'heatproof' | 'download'
     | 'weather' | 'intimidate' | 'plus-minus' | 'attack-stage' | 'defense-stage'
     | 'move-rule' | 'move-rank';
 
@@ -565,6 +566,21 @@ function computePMDDamage(
             penalizedDamage *= ABILITY_TUNING.thickFatScalar;
             traced('thick-fat', ABILITY_TUNING.thickFatScalar);
         }
+        // Heatproof likewise: Bronzor's line holds Levitate AND Heatproof,
+        // both on the hits it takes, and the calc, given Levitate, never
+        // halved a Fire hit (ability audit, #6486). The calc's own number.
+        if (defenderHas('heatproof') && attackType === 'Fire') {
+            penalizedDamage *= ABILITY_TUNING.heatproofFireScalar;
+            traced('heatproof', ABILITY_TUNING.heatproofFireScalar);
+        }
+    }
+    // Download, the calc's own rule by hand for the same reason: Porygon-Z
+    // holds Adaptability AND Download, both on its own attacks, and the
+    // calc, given Adaptability, never raised a thing (ability audit, #6486).
+    // A stat, not a type, so a typeless swing gets it too.
+    if (attackerHas('download') && downloadReaches(move, defender, context.wonderRoom ?? false)) {
+        penalizedDamage *= ABILITY_TUNING.downloadScalar;
+        traced('download', ABILITY_TUNING.downloadScalar);
     }
     if (attackerHas('sniper') && (context.isCritical ?? false)) {
         const sniper = ABILITY_TUNING.sniperCritScalar / CALC_CRIT_SCALAR;
@@ -867,6 +883,10 @@ const APPLIED_HERE: ReadonlySet<string> = new Set([
     // the wiki's calculator and the calc's one slot stays free for a
     // partner ability (ability audit, 2026-12-07).
     'thickfat',
+    // The same again for two more pairs on ONE side of a hit, where the slot
+    // could not be shared: Porygon-Z's Download behind Adaptability, and
+    // Bronzor's and Bronzong's Heatproof behind Levitate (#6486).
+    'download', 'heatproof',
     // Turned away by the combat resolver (`abilityTurnsQuickMove`, #6486):
     // a quick move a foe aims at the holder or a teammate near it does
     // nothing at all. The calc's own rule zeroed only the damage of a
@@ -903,10 +923,10 @@ const CALC_ABILITY_SIDE: Readonly<Record<string, 'attacker' | 'defender'>> = {
  * attacks Thick Fat over Huge Power (player report, 2026-12-05). Huge Power
  * and Pure Power have since left the calc (`APPLIED_HERE`: Explorers of
  * Sky's 33% roll at ×1.5, applied by hand off the whole list), and so has
- * Thick Fat, so their rows below are never consulted; the side rule still
- * decides between any other calc pair. Two calc abilities on the
- * SAME side still lose the second (Porygon-Z's Download behind
- * Adaptability, Bronzong's Heatproof behind Levitate);
+ * Thick Fat, Download and Heatproof, so their rows below are never
+ * consulted; the side rule still decides between any other calc pair. Two
+ * calc abilities on the SAME side would still lose the second. None is left
+ * (Porygon-Z's Download and Bronzong's Heatproof were the last, #6486);
  * `pmd-damage-abilities.spec.ts` lists every such species, and
  * `pnpm run audit:abilities` reports them.
  */
@@ -957,6 +977,21 @@ export function isCalcAbility(name: string): boolean {
     if (APPLIED_HERE.has(normalizeAbility(name))) return false;
     const kind = getPMDAbilityMechanic(name)?.kind;
     return kind === undefined || kind === 'smogonDamage' || kind === 'none';
+}
+
+/**
+ * Does Download raise the stat `move` strikes with against `target`? The
+ * calc's own rule (`checkDownload`): Sp. Atk when the target's Sp. Def is no
+ * higher than its Defense, Attack otherwise, the two traded under Wonder
+ * Room, and the target's stats are the body's live ones (`BodyPokemon`).
+ * Body Press strikes with the user's Defense and Foul Play with the
+ * target's Attack, so a raise of the user's own reaches neither.
+ */
+function downloadReaches(move: Move, target: Pokemon, wonderRoom: boolean): boolean {
+    if (move.category === 'Status' || move.named('Body Press', 'Foul Play')) return false;
+    const [def, spd] = wonderRoom ? [target.stats.spd, target.stats.def] : [target.stats.def, target.stats.spd];
+    const raised = spd <= def ? 'Special' : 'Physical';
+    return move.category === raised;
 }
 
 /** HP fraction → @smogon/calc curHP (clamped, at least 1). */

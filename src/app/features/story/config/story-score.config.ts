@@ -110,7 +110,7 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
     },
     'square.post-intro': {
         kind: 'map',
-        why: 'Pelipper introduces the Trade Post at its counter: the harbor\'s theme.',
+        why: 'Pelipper introduces the Trade Post at the post office\'s counter: the Guild Grounds\' theme, which the room plays.',
     },
 
     // ─── Act 2 ───

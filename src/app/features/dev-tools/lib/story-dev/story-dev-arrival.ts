@@ -31,6 +31,7 @@ export const STORY_MAP_NAMES: Readonly<Record<string, string>> = {
     [Scenes.HubWorld]: 'the square',
     [Scenes.DistrictNorth]: 'the Guild Grounds (north road)',
     [Scenes.DistrictSouth]: 'the Landing (south road)',
+    [Scenes.PostOffice]: "the Pelipper Post Office (the Guild Grounds' Pelipper door)",
     [Scenes.BeachIntro]: 'the beach',
     [Scenes.Plot]: 'your camp',
 };

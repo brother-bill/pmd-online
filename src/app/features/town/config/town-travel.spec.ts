@@ -6,7 +6,8 @@ import { readDistrictMap, type TiledMapJson } from '../../../core/scenes/distric
 import { arrivalPoint } from '../../../core/scenes/district-kit/district-descriptor';
 import { Scenes } from '../../../shared/enums/scenes';
 import { CAMPS } from '../../../shared/config/terrain-registry';
-import { SQUARE_ROADS } from '../scenes/hub-world/square-stations';
+import { HUB_DESCRIPTOR, SQUARE_ROADS } from '../scenes/hub-world/square-stations';
+import { SQUARE_GUILD_STAIRS_ARRIVAL } from '../scenes/hub-world/square-guild-stairs';
 import { NORTH_DESCRIPTOR } from '../scenes/district/guild-grounds-stations';
 import { SOUTH_DESCRIPTOR } from '../scenes/district/landing-stations';
 import { SQUARE_SPAWN_DEFAULT } from './town-arrivals';
@@ -35,8 +36,12 @@ describe('TOWN_TRAVEL_STOPS', () => {
         // The camp: the square's west road arrival, on every ground.
         const camp = townTravelStop('camp')!;
         for (const ground of CAMPS) expect(ground.descriptor.spawns?.[camp.from]).toBeDefined();
-        // The Guild Grounds: the north road's arrival, and the hall's and the café's doors.
-        for (const id of ['grounds', 'guild', 'cafe'] as const) {
+        // The guild: the top of its stairs in the square, as coming up out of the hall lands (doc 87 §3.2).
+        const guild = townTravelStop('guild')!;
+        expect(guild).toMatchObject({ scene: Scenes.HubWorld, from: Scenes.GuildHall });
+        expect(HUB_DESCRIPTOR.spawnFallbacks?.[guild.from]).toEqual(SQUARE_GUILD_STAIRS_ARRIVAL);
+        // The Guild Grounds: the north road's arrival, and the café's door.
+        for (const id of ['grounds', 'cafe'] as const) {
             const stop = townTravelStop(id)!;
             expect(stop.scene).toBe(Scenes.DistrictNorth);
             const named = NORTH_DESCRIPTOR.spawns?.[stop.from];
@@ -51,13 +56,11 @@ describe('TOWN_TRAVEL_STOPS', () => {
         expect(south.anchors.has(SOUTH_DESCRIPTOR.spawns![landing.from])).toBe(true);
     });
 
-    it('stands the three Guild Grounds stops in three different places, each where its road or door lands', () => {
-        const at = (id: 'grounds' | 'guild' | 'cafe') => arrivalPoint(NORTH_DESCRIPTOR, north, townTravelStop(id)!.from);
+    it('stands the two Guild Grounds stops in two different places, each where its road or door lands', () => {
+        const at = (id: 'grounds' | 'cafe') => arrivalPoint(NORTH_DESCRIPTOR, north, townTravelStop(id)!.from);
         expect(at('grounds')).toEqual(arrivalPoint(NORTH_DESCRIPTOR, north, 'hub'));
-        expect(at('guild')).toEqual(arrivalPoint(NORTH_DESCRIPTOR, north, Scenes.GuildHall));
         expect(at('cafe')).toEqual(arrivalPoint(NORTH_DESCRIPTOR, north, Scenes.Restaurant));
-        const spots = new Set((['grounds', 'guild', 'cafe'] as const).map(id => `${at(id).spawn.x},${at(id).spawn.y}`));
-        expect(spots.size).toBe(3);
+        expect(at('grounds')).not.toEqual(at('cafe'));
     });
 
     it('gates a stop as its road or door is gated: the camp on the west road\'s beat, the café on its feature', () => {

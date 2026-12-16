@@ -303,8 +303,11 @@ function sceneObjectKeys(object: unknown): string[] {
  * Deliberately NOT keyed by map. Doc 32 §3 moved `megashop`, `dojo`, `yard`
  * and `rps` onto the Guild Grounds and `pond` and `post` onto the Landing,
  * and every one of them opens the identical dialog there; `team` went north
- * with them and came back to the square with the owner's 2026-09-15 playtest
- * without this table noticing either trip. It is the DIALOG, not the counter,
+ * with them and came back to the square with the owner's 2026-09-15 playtest,
+ * and `post` went on to the Pelipper Post Office behind the Guild Grounds'
+ * Pelipper door (doc 87 §2), without this table noticing any trip. `post`
+ * opens the Post on the Market, as the postmaster does; the sorter's opening
+ * counter is `openDistrictStation('sorter')` in the post office itself. It is the DIALOG, not the counter,
  * so a move costs it nothing. What it cannot do — and never could — is prove
  * the station is walkable, which is what the per-map reach specs are for.
  */

@@ -2295,6 +2295,12 @@ export const BALANCE = {
     playerStories: {
         /** Every pack's canonical JSON, summed: 64 packs at the contract's ceiling. */
         packStoreBytes: 16 * 1024 * 1024,
+        /**
+         * The problems a refused import lists under its reason (doc 90 §7,
+         * PS-10); past this it says how many more. A hostile file can hold
+         * thousands, and a list that long reads as nothing at all.
+         */
+        importProblemsShown: 20,
         /** Every picture's re-encoded PNG, summed (doc 90 §6: 32 MiB in the store). */
         imageStoreBytes: 32 * 1024 * 1024,
         /**
@@ -3343,6 +3349,13 @@ export const BALANCE = {
         recklessScalar: 1.5,
         /** Thick Fat: Fire- and Ice-type damage taken, the main series' half. */
         thickFatScalar: 0.5,
+        /** Heatproof: Fire-type damage taken, the main series' half. */
+        heatproofFireScalar: 0.5,
+        /**
+         * Download: the damage of a hit whose attacking stat it raises, the
+         * main series' one stage (×1.5) laid on the damage.
+         */
+        downloadScalar: 1.5,
         /** Dry Skin: Fire-type damage taken, EoS's ×1.5. */
         drySkinFireScalar: 1.5,
         /**
@@ -3722,6 +3735,20 @@ export const BALANCE = {
      */
     blinkerTurns: 15,
     blinkerSightTiles: 1,
+    /**
+     * Dropeye (the Dropeye Seed, a lookalike, doc 06 §3.12): the leader's
+     * sight is the hallway box everywhere, rooms included, for Explorers of
+     * Sky's 40-49 turns (`DROPEYE_TURN_RANGE`, [40, 50)). On a dark floor
+     * the box is the floor's own (`darknessSightTiles`); on a floor with no
+     * darkness it is `dropeyeSightTiles`, Sky's 2 for a floor whose range is
+     * unset (`GetVisibilityRange`). The map stays: Sky blacks the minimap
+     * out for Blinker alone.
+     *
+     * Slip (the Slip Seed) has no number here: Sky's `SLIP_TURN_RANGE` is
+     * 127, its "infinite", so it lasts until the floor ends.
+     */
+    dropeyeTurns: { min: 40, max: 49 },
+    dropeyeSightTiles: 2,
     /**
      * Terrified: the holder is too frightened to attack. Status moves still
      * work, which is the exact inverse of Taunt and folds into the same gate.

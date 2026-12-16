@@ -126,7 +126,8 @@ function writeOpen(open: ReadonlySet<string>): void {
  * Under the list, "Start from a template" (doc 90 §5) lists the templates
  * the shelf offers this save (one from the story only once its scene is
  * seen), with "Lines from the story" folded, as it holds a row per scene;
- * Use opens the editor on a copy, as New story does.
+ * Use opens the editor on a copy, as New story does. Import a story (doc 90
+ * §7) opens the importer beside New story, and names the story it kept.
  */
 @Component({
     selector: 'app-scene-ledger-dialog',
@@ -151,8 +152,12 @@ function writeOpen(open: ReadonlySet<string>): void {
                         <p class="ledger-hint" data-testid="player-stories-unavailable">{{ t('story.ledger.stories.unavailable') }}</p>
                     } @else {
                         <p class="ledger-hint">{{ t('story.ledger.stories.hint') }}</p>
-                        <button type="button" libGameBtn class="new-story" data-testid="player-story-new" [disabled]="storyBusy()"
-                            (click)="newStory()">{{ t('story.ledger.stories.new') }}</button>
+                        <span class="story-starts">
+                            <button type="button" libGameBtn class="new-story" data-testid="player-story-new" [disabled]="storyBusy()"
+                                (click)="newStory()">{{ t('story.ledger.stories.new') }}</button>
+                            <button type="button" libGameBtn variant="secondary" class="new-story" data-testid="player-story-import"
+                                [disabled]="storyBusy()" (click)="importStory()">{{ t('story.ledger.stories.import') }}</button>
+                        </span>
                         @if (stories(); as listing) {
                             @if (listing.entries.length === 0) {
                                 <p class="ledger-hint" data-testid="player-stories-empty">{{ t('story.ledger.stories.empty') }}</p>
@@ -484,8 +489,14 @@ function writeOpen(open: ReadonlySet<string>): void {
                 gap: 6px;
             }
 
-            .new-story {
+            .story-starts {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
                 align-self: flex-start;
+            }
+
+            .new-story {
                 min-height: var(--ui-target-min, 24px);
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.4;
@@ -673,6 +684,21 @@ export class SceneLedgerDialogComponent {
                 this.loadStories();
             })
             .catch(this.crashReports.reportRejection('scene-ledger/story-template'))
+            .finally(() => this.storyBusy.set(false));
+    }
+
+    /** The importer over the ledger (doc 90 §7); the list is read again once it closes, and a story kept is named. */
+    protected importStory(): void {
+        if (this.storyBusy()) return;
+        this.storyBusy.set(true);
+        this.status.set('');
+        void this.shelf
+            .importStory()
+            .then(outcome => {
+                if (outcome) this.status.set(this.t('story.ledger.stories.imported', { title: textOf(outcome.imported, key => this.t(key)) }));
+                this.loadStories();
+            })
+            .catch(this.crashReports.reportRejection('scene-ledger/import-story'))
             .finally(() => this.storyBusy.set(false));
     }
 

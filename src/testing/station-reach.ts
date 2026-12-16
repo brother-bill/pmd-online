@@ -109,7 +109,7 @@ import type { ColliderSpec, Facing, MapPoint, MapRect } from '../app/core/scenes
  *
  * **It is a placement tool, not a standing invariant, and that is not a
  * shortcut.** There is no true map-wide "every station has a clear lane": the
- * Guild Grounds' juice bar, music shop and locator are behind the guildhall
+ * Guild Grounds' juice bar, music shop and locator are behind the post office
  * from every door the map has, and walking round a painted building is the
  * route, not a bug. What `lane` is for is the question the Stadium's own
  * comment says "a human has to" answer — *is the lane in from the road clear at

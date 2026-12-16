@@ -20,8 +20,9 @@ import {
     tab,
     withdrawalsStub,
 } from '../../../../../../testing/trade-post-harness';
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { TradePostStore } from './trade-post-store';
-import { POST_TABS } from './trade-post-dialog.component';
+import { POST_TABS, openingPostTab } from './trade-post-dialog.component';
 import type { TradePostDialogComponent } from './trade-post-dialog.component';
 
 /**
@@ -270,6 +271,33 @@ describe('Trade Post dialog (doc 24 §8)', () => {
         element.querySelector<HTMLButtonElement>(
             `app-pmd-cursor-rail button[aria-label="${enText('list_nav.next_page')}"]`,
         )!;
+
+    describe('the counter it opens on (doc 87 §2.1: the postmaster and the sorter)', () => {
+        it('opens on the Market with no data, as every other caller opens it', () => {
+            expect(openingPostTab(undefined)).toBe('market');
+            expect(openingPostTab(null)).toBe('market');
+            expect(openingPostTab({})).toBe('market');
+            expect(tab(host, 'market').getAttribute('aria-selected')).toBe('true');
+        });
+
+        it('takes each of the five it is handed, and nothing else', () => {
+            for (const key of POST_TABS) expect(openingPostTab({ tab: key })).toBe(key);
+            expect(openingPostTab({ tab: 'counter' as never })).toBe('market');
+        });
+
+        it('opens on the Vault for the sorter, with all five tabs still in the strip', async () => {
+            const fixture = await render(marketStub({ signedIn: true }), false, withdrawalsStub(), 0, [
+                { provide: DIALOG_DATA, useValue: { tab: 'vault' } },
+            ]);
+            const element = fixture.nativeElement as HTMLElement;
+            const tabs = [...element.querySelectorAll('[role="tab"]')];
+            expect(tabs).toHaveLength(POST_TABS.length);
+            const selected = tabs.filter(t => t.getAttribute('aria-selected') === 'true');
+            expect(selected).toEqual([tab(element, 'vault')]);
+            expect(element.querySelector('app-trade-post-vault-counter')).not.toBeNull();
+            expect(element.querySelector('app-trade-post-market-counter')).toBeNull();
+        });
+    });
 
     it('keeps each counter where the player left it across a tab switch', async () => {
         // The counters are components that come and go with their tab, so

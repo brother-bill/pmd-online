@@ -2718,7 +2718,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             ...exitSigns(this.descriptor.exits, this.exitRects, {
                 width: this.map.widthPx,
                 height: this.map.heightPx,
-            }),
+            }).filter(sign => this.exitSignShown(sign.name)),
             ...this.moreExitSigns(),
         ];
         this.exitMarkers = new DistrictExitMarkers(this, this.exitSignsHere, {
@@ -2726,6 +2726,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             assetUrl: relative => this.assetService.getAssetUrl(relative),
             alive,
         });
+    }
+
+    /**
+     * Whether a scene exit in `descriptor.exits` is drawn and prompted as a
+     * road (its sign, chevrons and walk-up prompt). An exit that is not still
+     * departs when walked into; it is a way out another prompt already names
+     * (the square's guild stairs, a station of their own). All are, by default.
+     */
+    protected exitSignShown(_name: string): boolean {
+        return true;
     }
 
     /**

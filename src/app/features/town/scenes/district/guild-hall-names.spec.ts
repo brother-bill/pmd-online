@@ -52,8 +52,8 @@ function script(): StoryScript {
 describe('the hand-off from the square (guild-hall-story.ts)', () => {
     it('carries the beat, the nickname fact and the way back, and reads them back', () => {
         const data = guildHallStoryHandOffData({ story: NAMES, back: BACK });
-        // Arrives as through the tree-hut door: the hall's own spawn.
-        expect(data.from).toBe(Scenes.DistrictNorth);
+        // Arrives as down the stairs from the square: the hall's own spawn at their foot.
+        expect(data.from).toBe(Scenes.HubWorld);
         expect(GUILD_HALL_DESCRIPTOR.spawns?.[data.from]).toBe('spawn');
         expect(readGuildHallStoryHandOff(data)).toEqual({ story: NAMES, back: BACK });
         expect(readGuildHallStoryHandOff(guildHallStoryHandOffData({ story: { ...NAMES, hadNickname: false }, back: null }))).toEqual({
