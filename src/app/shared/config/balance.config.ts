@@ -3522,6 +3522,19 @@ export const BALANCE = {
          * switches out.
          */
         pinchWarpHpFraction: 0.5,
+        /**
+         * Cotton Down (#6486, part 8): a hit the holder survives slows every
+         * other Pokémon within this many tiles, Chebyshev, either side. A
+         * dungeon has no "field", so the reading is the bodies around the
+         * holder, at the team abilities' reach. Our pick.
+         */
+        cottonDownRadius: 2,
+        /**
+         * Anger Shell and Berserk (#6486, part 8): a hit that takes the
+         * holder from above this share of its max HP to this share or less
+         * changes its stats. The main series' half.
+         */
+        pinchStatsHpFraction: 0.5,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

@@ -2,7 +2,7 @@ import type { DungeonEntity } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
-import type { MoveFlagImmunity, WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
+import type { HitStat, MoveFlagImmunity, WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { getPMDAbilityMechanics, moveIgnoresAbilities, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { PMD_NEUTRAL } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -1117,6 +1117,117 @@ export function resolveFloorWeatherSetter(
     return resolveWeatherVerdicts(weatherSetterVerdicts(entities));
 }
 
+/*
+ * Stat changes when hit (#6486, part 8): Weak Armor, Stamina, Wind Rider,
+ * Rattled, Thermal Exchange, Water Compaction, Cotton Down, Gooey,
+ * Justified, Steam Engine, Anger Shell and Berserk, one `hitStatChange`
+ * kind (pmd-ability-effects.ts, "Stat changes when hit").
+ */
+
+/** What a strike was, for the on-hit reactions that read more than the move (`hitStatChange`). */
+export interface HitFacts {
+    /** The type it struck with (`strikeMoveType`'s); absent for a typeless swing. */
+    type?: TypeName;
+    /** The holder's HP before the hit (Anger Shell, Berserk). */
+    hpBefore?: number;
+    /** Everybody on the floor, both sides (Cotton Down's reach). */
+    bodies?: readonly DungeonEntity[];
+    /**
+     * False when Hit-and-Runner slipped the attacker away: nothing lands on
+     * the attacker, and nothing else that counters (Run Away). The holder's
+     * own stat changes and Cotton Down's still happen. Default true.
+     */
+    counters?: boolean;
+}
+
+/** The dex's flags for a move, by name (contact, wind). */
+function dexFlags(move: Pick<PMDMove, 'name'> | null | undefined): Readonly<Record<string, unknown>> | undefined {
+    return move ? (pmdGenerations.get(9).moves.get(move.name)?.flags as Readonly<Record<string, unknown>> | undefined) : undefined;
+}
+
+/** Does this hit set off a `hitStatChange` row? No RNG. */
+function hitSetsOff(
+    mechanic: MechanicOf<'hitStatChange'>,
+    defender: DungeonEntity,
+    move: PMDMove | null,
+    facts: HitFacts | undefined,
+): boolean {
+    if (mechanic.crossesHp !== undefined) {
+        const line = defender.stats.maxHp * mechanic.crossesHp;
+        const before = facts?.hpBefore;
+        if (before === undefined || before <= line || defender.stats.hp > line) return false;
+    }
+    const on = mechanic.on;
+    switch (on) {
+        case 'any':
+            return true;
+        case 'physical':
+            return move?.category === 'Physical';
+        case 'contact':
+            // The regular attack is a blow (the guards read it so), and it
+            // borrows Tackle, a contact move.
+            return !move || !!dexFlags(move)?.['contact'];
+        case 'wind':
+            return !!dexFlags(move)?.['wind'];
+        default: {
+            const type = facts ? facts.type : move?.type;
+            return type !== undefined && on.types.includes(type);
+        }
+    }
+}
+
+/** The bodies a firing `hitStatChange` row changes. */
+function statChangeBodies(
+    mechanic: MechanicOf<'hitStatChange'>,
+    attacker: DungeonEntity,
+    defender: DungeonEntity,
+    facts: HitFacts | undefined,
+): DungeonEntity[] {
+    switch (mechanic.target) {
+        case 'holder':
+            return [defender];
+        case 'attacker':
+            return attacker.stats.hp > 0 ? [attacker] : [];
+        case 'around': {
+            // Cotton Down: every other body in reach, either side, but a
+            // team's leader, ours or a party member's, whose speed only its
+            // own player's game decides (its line says so).
+            const radius = mechanic.radius ?? BALANCE.abilities.cottonDownRadius;
+            return (facts?.bodies ?? [attacker]).filter(
+                body =>
+                    body.id !== defender.id &&
+                    !body.isPlayer &&
+                    !body.isRemotePeer &&
+                    !body.isDecoy &&
+                    (body.stats?.hp ?? 0) > 0 &&
+                    chebyshev(body.position, defender.position) <= radius,
+            );
+        }
+    }
+}
+
+/** One on-hit stat change for the caller to apply: the ability, and the stages. */
+export interface TurnedMoveStatChange {
+    ability: string;
+    stages: Partial<Record<HitStat, number>>;
+}
+
+/**
+ * Wind Rider: the stat changes `holder` makes when its immunity turns a
+ * move with these dex `flags` away (a `wind` row beside a `wind`
+ * `moveFlagImmunity`). Such a move never lands, so `reactToHit` never sees
+ * it; the caller applies these where it turns the move away. Reads no RNG.
+ */
+export function abilityStatChangesOnTurnedMove(
+    holder: DungeonEntity,
+    flags: Partial<Record<MoveFlagImmunity, unknown>> | undefined,
+): TurnedMoveStatChange[] {
+    if (!flags?.wind || !abilityBlocksMoveFlag(holder, flags)) return [];
+    return mechanicsOf(holder)
+        .filter(h => h.mechanic.kind === 'hitStatChange' && h.mechanic.on === 'wind' && h.mechanic.target === 'holder')
+        .map(h => ({ ability: h.name, stages: (h.mechanic as MechanicOf<'hitStatChange'>).stages }));
+}
+
 /** Injected effects the on-hit reactions need — keeps this module combat-free. */
 export interface AbilityHitHooks {
     /** Seeded, host-authoritative gameplay RNG (same stream as crit/secondaries). */
@@ -1132,6 +1243,13 @@ export interface AbilityHitHooks {
     dealRecoil(entity: DungeonEntity, amount: number): void;
     /** Queue a combat-log line (a `dungeon.log.*` key + params). */
     addMessage: AddMessage;
+    /**
+     * Change `body`'s stats by main-series `stages` through the move stage
+     * path (Simple, Contrary, Clear Body, Mist; `spe` one speed level, timed),
+     * the holder `source` as the one who changed them (`hitStatChange`).
+     * Absent in a harness that never reads those rows.
+     */
+    changeStats?(body: DungeonEntity, stages: Partial<Record<HitStat, number>>, source: DungeonEntity): void;
 }
 
 /**
@@ -1139,6 +1257,9 @@ export interface AbilityHitHooks {
  * landed and the defender survived (Static/Poison Point/Flame Body contact
  * status, Effect Spore's random status, Rough Skin recoil). The reaction lands
  * on the ATTACKER.
+ *
+ * The on-hit stat changes (`hitStatChange`: Weak Armor, Gooey, Cotton
+ * Down …) are read here too, from `facts`.
  *
  * @param damageDealt post-tuning damage the defender actually took (Rough Skin scales off it).
  */
@@ -1148,14 +1269,19 @@ export function resolveDefenderOnHit(
     move: PMDMove | null,
     damageDealt: number,
     hooks: AbilityHitHooks,
+    facts?: HitFacts,
 ): void {
-    if (attacker.stats.hp <= 0 || attacker.id === defender.id || damageDealt <= 0) return;
+    if (attacker.id === defender.id || damageDealt <= 0) return;
+    const counters = facts?.counters ?? true;
     // Each of the defender's abilities reacts in slot order (a Pokémon has
     // both, Explorers of Sky's rule), so a one-ability body draws exactly
-    // what it drew before.
+    // what it drew before. What lands on the attacker, or counters it,
+    // waits for a living attacker that did not slip away; a stat change on
+    // the holder or around it does not.
     for (const { name, mechanic } of mechanicsOf(defender)) {
-        if (attacker.stats.hp <= 0) return;
-        reactToHit(attacker, defender, move, damageDealt, hooks, name, mechanic);
+        const answers = !(mechanic.kind === 'hitStatChange' && mechanic.target !== 'attacker');
+        if (answers && (!counters || attacker.stats.hp <= 0)) continue;
+        reactToHit(attacker, defender, move, damageDealt, hooks, name, mechanic, facts);
     }
 }
 
@@ -1167,6 +1293,7 @@ function reactToHit(
     hooks: AbilityHitHooks,
     ability: string,
     mechanic: PMDAbilityMechanic,
+    facts?: HitFacts,
 ): void {
     switch (mechanic.kind) {
         case 'contactStatus':
@@ -1255,6 +1382,16 @@ function reactToHit(
                     ability,
                 });
             }
+            break;
+        }
+        case 'hitStatChange': {
+            // Weak Armor, Stamina, Gooey, Cotton Down, Anger Shell … (#6486,
+            // part 8). No draw: the gate is the hit itself.
+            if (!hooks.changeStats || !hitSetsOff(mechanic, defender, move, facts)) break;
+            const bodies = statChangeBodies(mechanic, attacker, defender, facts);
+            if (bodies.length === 0) break;
+            hooks.addMessage('dungeon.log.ability.hit-stats', { name: who(defender), ability });
+            for (const body of bodies) hooks.changeStats(body, mechanic.stages, defender);
             break;
         }
         default:

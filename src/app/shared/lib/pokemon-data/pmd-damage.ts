@@ -923,6 +923,15 @@ const APPLIED_HERE: ReadonlySet<string> = new Set([
     'armortail',
     'dazzling',
     'queenlymajesty',
+    // Changed for real by the combat resolver when a hit lands
+    // (`hitStatChange`, #6486 part 8). The calc's own rule changed the
+    // stat between the strikes of one multi-strike roll, which the dungeon
+    // never asks for (each strike is its own roll, `hitsOverride`), and
+    // Wind Rider's zeroed wind hit is turned away before any roll.
+    'weakarmor',
+    'stamina',
+    'watercompaction',
+    'windrider',
 ]);
 
 /**

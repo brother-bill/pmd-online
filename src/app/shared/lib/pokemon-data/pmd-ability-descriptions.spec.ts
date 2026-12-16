@@ -70,12 +70,37 @@ const SCALAR_WORDS: Record<string, Record<number, string>> = {
     berryEffectScalar: { 2: 'double' },
     leaveHeal: { [1 / 3]: 'a third of its maximum HP' },
     pinchWarp: { 0.5: 'above half its maximum HP to half or less' },
+    hitStatChange: { 0.5: 'from above half its maximum HP to half or less' },
 };
 
 /** How a line names the team abilities' reach (`teammatesNear`). */
 const TEAM_REACH = `within ${BALANCE.abilities.teamAbilityRadius} tiles of it`;
 
 const STAT_WORDS: Record<'atk' | 'def' | 'spa', string> = { atk: 'Attack', def: 'Defense', spa: 'Special Attack' };
+
+/** How an on-hit stat change's line names each stat it moves (`hitStatChange`). */
+const HIT_STAT_WORDS: Record<'atk' | 'def' | 'spa' | 'spd', RegExp> = {
+    atk: /\bAttack\b/,
+    def: /\bDefense\b/,
+    spa: /\bSpecial Attack\b/,
+    spd: /\bSpecial Defense\b/,
+};
+
+/** How an on-hit stat change's line names the hits that set it off. */
+function hitTriggerWords(on: Extract<PMDAbilityMechanic, { kind: 'hitStatChange' }>['on']): (string | RegExp)[] {
+    switch (on) {
+        case 'any':
+            return [/another Pokémon's attack damages it|When a hit takes it/];
+        case 'physical':
+            return [/physical move or a regular attack damages it/];
+        case 'contact':
+            return [/contact move or a regular attack damages it/];
+        case 'wind':
+            return [/Wind moves/];
+        default:
+            return on.types.map(type => `${type}-type`);
+    }
+}
 
 function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
     switch (mechanic.kind) {
@@ -107,6 +132,8 @@ function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
             return mechanic.fraction;
         case 'pinchWarp':
             return mechanic.hpFraction;
+        case 'hitStatChange':
+            return mechanic.crossesHp;
         default:
             return undefined;
     }
@@ -324,6 +351,24 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         case 'pinchWarp':
             out.push(/^The first time on a floor that a hit/, /Warp Trap/, /Suction Cups or Ingrain/, /A team's leader is never affected/);
+            break;
+        case 'hitStatChange':
+            out.push(...hitTriggerWords(mechanic.on));
+            if (mechanic.on !== 'wind') out.push(/and it survives/);
+            for (const [stat, stages] of Object.entries(mechanic.stages)) {
+                if (!stages) continue;
+                if (stat === 'spe') {
+                    // One level, however many stages: the dungeon's speed rule.
+                    const who = mechanic.target === 'holder' ? 'it' : mechanic.target === 'attacker' ? 'the attacker' : 'moves';
+                    out.push(new RegExp(`${who === 'moves' ? '' : who + ' '}moves one level ${stages > 0 ? 'faster' : 'slower'} for a while`));
+                    continue;
+                }
+                out.push(HIT_STAT_WORDS[stat as 'atk' | 'def' | 'spa' | 'spd'], stages > 0 ? /\brises?\b/ : /\bfalls?\b/);
+                out.push(`by ${STAGE_WORDS[Math.abs(stages)]} stage${Math.abs(stages) === 1 ? '' : 's'}`);
+            }
+            if (mechanic.target === 'around') {
+                out.push(`within ${mechanic.radius ?? BALANCE.abilities.cottonDownRadius} tiles of it`, /A team's leader is never slowed/);
+            }
             break;
         default:
             break;

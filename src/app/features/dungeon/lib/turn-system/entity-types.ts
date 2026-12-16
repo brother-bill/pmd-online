@@ -690,6 +690,12 @@ export interface TurnEngineContext {
      *  without this a non-host's thrown seed slept the enemy on their
      *  screen only while the host's authoritative AI kept attacking. */
     reportEnemyItemEffect?(enemyId: string, statuses: string[]): void;
+    /**
+     * MP: replicate stat changes an ABILITY put on an enemy that was not
+     * the strike's target (Cotton Down's reach, #6486 part 8): the target's
+     * own ride the hit's result.
+     */
+    reportEnemyBoosts?(enemyId: string, boosts: Record<string, number>): void;
     /** MP: true on a non-host client (enemy state is host-authoritative). */
     isMpPuppet?(): boolean;
     /**
