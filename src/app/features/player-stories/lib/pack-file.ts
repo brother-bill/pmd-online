@@ -135,12 +135,16 @@ export async function readStoryText(text: string, registries: ScenePackRegistrie
 /**
  * Where a problem in an imported story is, as a key under the importer's
  * `where` subtree and its numbers (counted from 1), for a story the player
- * has not opened yet: the story itself, a cast member, an act, a scene, or
- * a row of a scene (a nested row is named by the scene's row that holds it).
+ * has not opened yet: the story itself, a cast member, a picture, an act, a
+ * scene, or a row of a scene (a nested row is named by the scene's row that holds it).
  */
-export function storyFilePlace(place: FindingPlace): { readonly where: 'story' | 'cast' | 'act' | 'scene' | 'row'; readonly params: Record<string, string> } {
+export function storyFilePlace(place: FindingPlace): {
+    readonly where: 'story' | 'cast' | 'picture' | 'act' | 'scene' | 'row';
+    readonly params: Record<string, string>;
+} {
     if (place.tab === 'pack') return { where: 'story', params: {} };
     if (place.tab === 'cast') return { where: 'cast', params: { n: String(place.member + 1) } };
+    if (place.tab === 'pictures') return { where: 'picture', params: { n: String(place.slot + 1) } };
     const act = String(place.act + 1);
     if (place.scene === null) return { where: 'act', params: { act } };
     const scene = String(place.scene + 1);
