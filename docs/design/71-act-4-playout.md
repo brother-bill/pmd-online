@@ -2251,8 +2251,9 @@ section is what the build says now, scene by scene.
     dance stops halfway (`halfway`: the first held step, then still); the
     crossing's remembered shape does it in its chair; Calyrex's meal and the
     crossing reply "(Do the little dance.)" have the hero do it on the
-    floor; and Evensong stands the pair on its painting's lane, clear of the
-    lamps, for the Partner's. Under Reduce motion each is the two-step
+    floor; and Evensong stands the pair at Slurpuff's bakery on the town's
+    own lane (#6903; on the fallback painting's lane, clear of the lamps),
+    for the Partner's. Under Reduce motion each is the two-step
     alone. **Behavior (decided)**: at the festival the Partner's "badly" is
     two rounds and a stumble, a third round that breaks off after its first
     step (`ACT4_PARTNER_DANCE`), not the plain dance, so the line is seen
