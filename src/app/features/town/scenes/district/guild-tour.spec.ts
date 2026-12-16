@@ -15,7 +15,9 @@ import {
     readGuildTourHandOff,
 } from './guild-tour-handoff';
 import {
+    GROUNDS_POST_STOP,
     GROUNDS_TOUR_STOPS,
+    GUILD_STAIRS_STOP,
     GUILD_TOUR_CHOICE,
     GUILD_TOUR_PAN_MS,
     SQUARE_TOUR_STOPS,
@@ -25,6 +27,7 @@ import {
     groundsStopLine,
     playGroundsTour,
     playSquareTour,
+    playStairsTour,
     playTourSkip,
     type GroundsTourPlace,
     type GuildTourContext,
@@ -32,10 +35,11 @@ import {
 import { SQUARE_STATIONS } from '../hub-world/square-stations';
 
 /**
- * A1-4's town tour (R84): Ampharos's desk in the square asks Tour or Skip,
- * the tour pans the square's stalls and then the Guild Grounds' places, and
- * the induction plays in the guild hall, which is the only place the beat is
- * recorded. What is under test here is the route and the bookkeeping: which
+ * A1-4's town tour (R84, doc 87 §4): Ampharos's desk in the square asks Tour
+ * or Skip, the tour pans the square's stalls (the guild's stairs among them),
+ * then the Guild Grounds' places, then comes back to the square for the
+ * stairs, and the induction plays in the guild hall at the stairs' foot,
+ * which is the only place the beat is recorded. What is under test here is the route and the bookkeeping: which
  * map hands what to which, that a tour left halfway records nothing, and that
  * a failing leg still lands the player in the hall. The induction's own
  * staging is `guild-induction-cutscene.spec.ts`'s.
@@ -64,7 +68,7 @@ function tourContext(options: { reducedMotion?: boolean; answer?: string; missin
         centerOn: vi.fn((x: number, y: number) => void looked.push({ how: 'cut', x, y })),
     };
     const places: Record<string, { x: number; y: number }> = {};
-    [...SQUARE_TOUR_STOPS.map(s => s.station), ...GROUNDS_TOUR_STOPS.map(s => s.station)].forEach((station, i) => {
+    [...SQUARE_TOUR_STOPS.map(s => s.station), ...GROUNDS_TOUR_STOPS.map(s => s.station), GROUNDS_POST_STOP.station].forEach((station, i) => {
         places[station] = { x: 100 + i * 10, y: 200 + i };
     });
     for (const gone of options.missing ?? []) delete places[gone];
@@ -98,13 +102,18 @@ describe('the hand-off between the tour legs', () => {
         expect(grounds).toEqual({ from: 'hub', guildTour: { beat: GUILD_TOUR_BEAT, leg: 'grounds' } });
         expect(readGuildTourHandOff(grounds, 'grounds')).toEqual({ beat: 'act1.guild-induction', leg: 'grounds' });
         expect(readGuildTourHandOff(grounds, 'hall')).toBeNull();
-        expect(readGuildTourHandOff(guildTourHandOffData('hall', Scenes.DistrictNorth), 'hall')?.leg).toBe('hall');
+        expect(readGuildTourHandOff(guildTourHandOffData('hall', Scenes.HubWorld), 'hall')?.leg).toBe('hall');
+        const stairs = guildTourHandOffData('stairs', 'north');
+        expect(readGuildTourHandOff(stairs, 'stairs')).toEqual({ beat: GUILD_TOUR_BEAT, leg: 'stairs' });
+        expect(readGuildTourHandOff(stairs, 'hall')).toBeNull();
+        expect(readGuildTourHandOff(stairs, 'grounds')).toBeNull();
     });
 
     it('an ordinary arrival, or data of another shape, carries no tour', () => {
         for (const data of [undefined, {}, { from: 'hub' }, { guildTour: 'hall' }, { guildTour: { beat: 'act2.x', leg: 'hall' } }, { guildTour: { beat: GUILD_TOUR_BEAT } }]) {
             expect(readGuildTourHandOff(data, 'hall')).toBeNull();
             expect(readGuildTourHandOff(data, 'grounds')).toBeNull();
+            expect(readGuildTourHandOff(data, 'stairs')).toBeNull();
         }
     });
 });
@@ -113,9 +122,12 @@ describe('the tour lines', () => {
     it('stops at stations both maps really have', () => {
         const square = new Set(SQUARE_STATIONS.map(station => station.key as string));
         for (const stop of SQUARE_TOUR_STOPS) expect(square.has(stop.station), stop.station).toBe(true);
+        // The guild's stairs are the square's last stop before the north road (doc 87 §4).
+        expect(SQUARE_TOUR_STOPS.at(-1)).toEqual({ station: GUILD_STAIRS_STOP, line: 'story.act1.guild.tour.square.stairs' });
         const north = new Set(NORTH_STATIONS.map(station => station.key as string));
         for (const stop of GROUNDS_TOUR_STOPS) expect(north.has(stop.station), stop.station).toBe(true);
-        expect(north.has('guildhall')).toBe(true);
+        // The Pelipper Post Office's door (doc 87 §4, G-5): the leg's last stop before the road home.
+        expect(north.has(GROUNDS_POST_STOP.station)).toBe(true);
         expect(GROUNDS_TOUR_STOPS.map(stop => stop.place)).toEqual(['cafe', 'dojo', 'colosseum', 'yard']);
     });
 
@@ -143,11 +155,16 @@ describe('the tour lines', () => {
         expect(lines.some(line => line.choice)).toBe(false);
     });
 
-    it('the skip says its word and goes nowhere by itself', async () => {
-        const { ctx, said, looked } = tourContext();
+    it('the skip looks at the stairs beside the desk, says its word and goes nowhere by itself', async () => {
+        const { ctx, said, looked, places } = tourContext();
         await playTourSkip(ctx);
         expect(said).toEqual(['story.act1.guild.tour.skip.1', 'story.act1.guild.tour.inside']);
-        expect(looked).toEqual([]);
+        expect(looked).toEqual([{ how: 'pan', ...places[GUILD_STAIRS_STOP], ms: GUILD_TOUR_PAN_MS }]);
+        // A square with no stairs station: the word alone.
+        const bare = tourContext({ missing: [GUILD_STAIRS_STOP] });
+        await playTourSkip(bare.ctx);
+        expect(bare.looked).toEqual([]);
+        expect(bare.said).toEqual(['story.act1.guild.tour.skip.1', 'story.act1.guild.tour.inside']);
     });
 
     it('pans the square stall by stall, one line each, then to the north road', async () => {
@@ -181,9 +198,9 @@ describe('the tour lines', () => {
         expect(said).toContain('story.act1.guild.tour.square.board');
     });
 
-    it('says each Grounds place as open or as something to come, by its own gate, then the tree-hut', async () => {
+    it('says each Grounds place as open or as something to come, by its own gate, then the post office, then the road back to the square', async () => {
         const open: Record<GroundsTourPlace, boolean> = { cafe: false, dojo: false, colosseum: false, yard: true };
-        const { ctx, said, looked } = tourContext();
+        const { ctx, said, looked, places } = tourContext();
         await playGroundsTour(ctx, place => open[place]);
         expect(said).toEqual([
             'story.act1.guild.tour.grounds.intro',
@@ -191,12 +208,35 @@ describe('the tour lines', () => {
             'story.act1.guild.tour.grounds.dojo.soon',
             'story.act1.guild.tour.grounds.colosseum.soon',
             'story.act1.guild.tour.grounds.yard.open',
+            GROUNDS_POST_STOP.line,
             'story.act1.guild.tour.grounds.hall',
             'story.act1.guild.tour.grounds.partner',
+        ]);
+        expect(looked).toHaveLength(GROUNDS_TOUR_STOPS.length + 2);
+        // The post office's door, then the leg's way on (the road home).
+        expect(looked.at(-2)).toEqual({ how: 'pan', ...places[GROUNDS_POST_STOP.station], ms: GUILD_TOUR_PAN_MS });
+        expect(looked.at(-1)).toEqual({ how: 'pan', x: 9, y: 9, ms: GUILD_TOUR_PAN_MS });
+        expect(groundsStopLine('cafe', true)).toBe('story.act1.guild.tour.grounds.cafe.open');
+    });
+});
+
+describe("the square's last leg (playStairsTour)", () => {
+    it('pans to the stairs, then Ampharos, the Partner and in', async () => {
+        const { ctx, said, looked, places } = tourContext();
+        await playStairsTour(ctx);
+        expect(looked).toEqual([{ how: 'pan', ...places[GUILD_STAIRS_STOP], ms: GUILD_TOUR_PAN_MS }]);
+        expect(said).toEqual([
+            'story.act1.guild.tour.stairs.1',
+            'story.act1.guild.tour.stairs.partner',
             'story.act1.guild.tour.inside',
         ]);
-        expect(looked).toHaveLength(GROUNDS_TOUR_STOPS.length + 1);
-        expect(groundsStopLine('cafe', true)).toBe('story.act1.guild.tour.grounds.cafe.open');
+    });
+
+    it('cuts to the stairs under reduced motion', async () => {
+        const { ctx, looked, places } = tourContext({ reducedMotion: true });
+        await playStairsTour(ctx);
+        expect(looked).toEqual([{ how: 'cut', ...places[GUILD_STAIRS_STOP] }]);
+        expect(ctx.director.panTo).not.toHaveBeenCalled();
     });
 });
 
@@ -216,6 +256,7 @@ function hubStandIn(options: { answer?: string; fail?: boolean; leaveDuringTour?
         storyState: { markBeat: vi.fn(async (beat: string) => void marked.push(beat)), speciesName: (s: string) => s },
         storyDirector: { played: vi.fn(), playedBeat: vi.fn() },
         guildTourContext: () => tour.ctx,
+        buildStoryScript: async () => script(),
         runStoryScene: vi.fn(async (_script: unknown, _dex: number[], play: () => Promise<unknown>) => {
             if (options.fail) throw new Error('story box gone');
             const result = await play();
@@ -275,14 +316,15 @@ describe('the desk starts the tour (HubWorldScene.startGuildTour)', () => {
         expect(scene.storyDirector.played).not.toHaveBeenCalled();
     });
 
-    it('Skip: straight into the hall, arriving as through the tree-hut door', async () => {
+    it("Skip: straight down the stairs into the hall, arriving at the stairs' foot", async () => {
         const { scene, marked, said } = hubStandIn({ answer: 'skip' });
         await call(HubWorldScene.prototype, scene, 'startGuildTour', script());
         expect(said).not.toContain('story.act1.guild.tour.square.intro');
         expect(scene.transitionToLazy).toHaveBeenCalledExactlyOnceWith(
             Scenes.GuildHall,
-            guildTourHandOffData('hall', Scenes.DistrictNorth),
+            guildTourHandOffData('hall', Scenes.HubWorld),
         );
+        expect(scene.player.inputLocked).toBe(true);
         expect(scene.transitionTo).not.toHaveBeenCalled();
         expect(marked).toEqual([]);
     });
@@ -291,7 +333,7 @@ describe('the desk starts the tour (HubWorldScene.startGuildTour)', () => {
         const { scene, crashReports } = hubStandIn({ fail: true });
         await call(HubWorldScene.prototype, scene, 'startGuildTour', script());
         expect(crashReports.reported.length).toBe(1);
-        expect(scene.transitionToLazy).toHaveBeenCalledExactlyOnceWith(Scenes.GuildHall, guildTourHandOffData('hall', Scenes.DistrictNorth));
+        expect(scene.transitionToLazy).toHaveBeenCalledExactlyOnceWith(Scenes.GuildHall, guildTourHandOffData('hall', Scenes.HubWorld));
     });
 
     it('a square visit that ended during the tour goes nowhere', async () => {
@@ -299,6 +341,43 @@ describe('the desk starts the tour (HubWorldScene.startGuildTour)', () => {
         await call(HubWorldScene.prototype, scene, 'startGuildTour', script());
         expect(scene.transitionTo).not.toHaveBeenCalled();
         expect(scene.transitionToLazy).not.toHaveBeenCalled();
+    });
+});
+
+describe("back in the square, down the stairs (HubWorldScene.continueGuildTour)", () => {
+    it('tells the stairs leg inside a story scene, then goes down into the hall with the tour', async () => {
+        const { scene, said, camera, marked } = hubStandIn();
+        await call(HubWorldScene.prototype, scene, 'continueGuildTour');
+        expect(scene.runStoryScene).toHaveBeenCalledOnce();
+        expect(said).toEqual([
+            'story.act1.guild.tour.stairs.1',
+            'story.act1.guild.tour.stairs.partner',
+            'story.act1.guild.tour.inside',
+        ]);
+        expect(scene.player.inputLocked).toBe(true);
+        expect(scene.transitionToLazy).toHaveBeenCalledExactlyOnceWith(Scenes.GuildHall, guildTourHandOffData('hall', Scenes.HubWorld));
+        // The curtain goes down on the stairs, where the leg left the camera.
+        expect({ x: camera.scrollX, y: camera.scrollY }).toEqual({ x: 300, y: 120 });
+        expect(marked).toEqual([]);
+    });
+
+    it('a stairs leg that fails is reported and still lands in the hall; a visit that ended goes nowhere', async () => {
+        const failed = hubStandIn({ fail: true });
+        await call(HubWorldScene.prototype, failed.scene, 'continueGuildTour');
+        expect(failed.crashReports.reported.length).toBe(1);
+        expect(failed.scene.transitionToLazy).toHaveBeenCalledExactlyOnceWith(Scenes.GuildHall, guildTourHandOffData('hall', Scenes.HubWorld));
+
+        const left = hubStandIn({ leaveDuringTour: true });
+        await call(HubWorldScene.prototype, left.scene, 'continueGuildTour');
+        expect(left.scene.transitionToLazy).not.toHaveBeenCalled();
+    });
+
+    it('reads the stairs leg off the Grounds hand-off at entry, and nothing else', () => {
+        const scene = Object.create(HubWorldScene.prototype) as Record<string, unknown>;
+        void call(HubWorldScene.prototype, scene, 'onInit', guildTourHandOffData('stairs', 'north'));
+        expect(scene['arrivalGuildTour']).toEqual({ beat: GUILD_TOUR_BEAT, leg: 'stairs' });
+        void call(HubWorldScene.prototype, scene, 'onInit', { from: 'north' });
+        expect(scene['arrivalGuildTour']).toBeNull();
     });
 });
 
@@ -334,13 +413,16 @@ function groundsStandIn(options: { remembered?: string[]; colosseum?: boolean; f
             camera.refollowWalker();
             return result;
         }),
+        exitRects: new Map([['hub', { x: 112, y: 680, w: 96, h: 16 }]]),
+        fadeOut: vi.fn(async () => undefined),
+        transitionTo: vi.fn(async () => undefined),
         transitionToLazy: vi.fn(async () => undefined),
     });
     return { scene, crashReports, said, camera };
 }
 
 describe('the Guild Grounds tell their half (GuildGroundsScene.continueGuildTour)', () => {
-    it("tells each place by its own door's gate, then goes on into the hall with the tour", async () => {
+    it("tells each place by its own door's gate, then goes back to the square with the tour, for the stairs", async () => {
         const { scene, said, camera } = groundsStandIn({ remembered: ['restaurant'] });
         await call(GuildGroundsScene.prototype, scene, 'continueGuildTour');
         expect(said).toContain('story.act1.guild.tour.grounds.cafe.open');
@@ -349,13 +431,15 @@ describe('the Guild Grounds tell their half (GuildGroundsScene.continueGuildTour
         expect(said).toContain('story.act1.guild.tour.grounds.yard.soon');
         // The Colosseum's gate is not up before the arena launches: the camera still goes to its spot.
         expect(scene.sceneDirector.panTo).toHaveBeenCalledWith({ x: 770, y: 352 }, GUILD_TOUR_PAN_MS);
+        // The last look: up the road home from its mouth, on the road.
+        expect(scene.sceneDirector.panTo).toHaveBeenLastCalledWith({ x: 160, y: 632 }, GUILD_TOUR_PAN_MS);
         expect(scene.player.inputLocked).toBe(true);
-        expect(scene.transitionToLazy).toHaveBeenCalledExactlyOnceWith(
-            Scenes.GuildHall,
-            guildTourHandOffData('hall', Scenes.DistrictNorth),
-        );
+        expect(scene.fadeOut).toHaveBeenCalledOnce();
+        // Down the road, landing where walking it lands (`spawns.north`).
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, guildTourHandOffData('stairs', 'north'));
+        expect(scene.transitionToLazy).not.toHaveBeenCalled();
         expect(scene.storyDirector.played).not.toHaveBeenCalled();
-        // The curtain goes down on the door, where the tour left the camera.
+        // The curtain goes down on the road, where the tour left the camera.
         expect({ x: camera.scrollX, y: camera.scrollY }).toEqual({ x: 300, y: 120 });
     });
 
@@ -369,11 +453,11 @@ describe('the Guild Grounds tell their half (GuildGroundsScene.continueGuildTour
         expect(dark.said).toContain('story.act1.guild.tour.grounds.colosseum.soon');
     });
 
-    it('a Grounds leg that fails is reported and still lands in the hall', async () => {
+    it('a Grounds leg that fails is reported and still goes on to the stairs', async () => {
         const { scene, crashReports } = groundsStandIn({ fail: true });
         await call(GuildGroundsScene.prototype, scene, 'continueGuildTour');
         expect(crashReports.reported.length).toBe(1);
-        expect(scene.transitionToLazy).toHaveBeenCalledExactlyOnceWith(Scenes.GuildHall, guildTourHandOffData('hall', Scenes.DistrictNorth));
+        expect(scene.transitionTo).toHaveBeenCalledExactlyOnceWith(Scenes.HubWorld, guildTourHandOffData('stairs', 'north'));
     });
 });
 

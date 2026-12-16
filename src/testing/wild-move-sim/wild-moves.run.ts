@@ -8,7 +8,8 @@
  *     floor, as `OpeningRunSim` levels it), WILD_MOVE_SIM_SPAWNS bodies
  *     (default 1,000) take their moves from `spawnMovesetFor` with that
  *     floor's seed, ids `enemy-0` onward, as a run's floor gives them. Columns:
- *     the pairs (and how many have an EoS level-up table rather than @pkmn's),
+ *     the pairs (and how many fall back to Tackle, their modern level-up
+ *     list teaching no implemented move by that level, #6785),
  *     the pairs whose spawns know more than one moveset, the median count of
  *     distinct movesets per pair, and the median share of a pair's spawns that
  *     got its commonest moveset.
@@ -55,7 +56,8 @@ import { describe, it } from 'vitest';
 import { dungeonEnemyLevel, dungeonLevel, getDungeonById } from '../../app/shared/config/dungeon-registry';
 import { spawnMovesetFor } from '../../app/features/dungeon/lib/turn-system/enemy-spawner';
 import type { DungeonEntity } from '../../app/features/dungeon/lib/turn-system/entity-types';
-import { pmdDefaultMoveset } from '../../app/shared/lib/pokemon-data/pmd-learnset';
+import { isMoveImplemented } from '../../app/features/dungeon/lib/turn-system/move-support';
+import { levelUpLearnset } from '../../app/shared/lib/pokemon-data/pmd-learnset';
 import { floorSeedFrom } from '../../app/shared/lib/util/rng';
 import { OpeningRunSim, floorPool, spawnLevelFor } from '../opening-sim/opening-run-sim';
 
@@ -86,7 +88,8 @@ const ranked = (m: Map<string, number>) => [...m.entries()].sort((a, b) => b[1] 
 
 interface PairStats {
     pairs: number;
-    eosTable: number;
+    /** Pairs whose modern list teaches no implemented move by their level: Tackle only. */
+    tackleOnly: number;
     varied: number;
     distinct: number[];
     commonest: number[];
@@ -95,7 +98,7 @@ interface PairStats {
 /** (a): every pool entry of every regular floor, SPAWNS bodies each. */
 async function movesetVariety(id: string): Promise<PairStats> {
     const def = getDungeonById(id)!;
-    const out: PairStats = { pairs: 0, eosTable: 0, varied: 0, distinct: [], commonest: [] };
+    const out: PairStats = { pairs: 0, tackleOnly: 0, varied: 0, distinct: [], commonest: [] };
     for (let floor = 1; floor <= def.floors; floor++) {
         const floorSeed = floorSeedFrom(SEED, floor);
         const floorLevel = dungeonEnemyLevel(def, floor);
@@ -107,7 +110,8 @@ async function movesetVariety(id: string): Promise<PairStats> {
                 bump(sets, [...moves].sort().join(', '));
             }
             out.pairs++;
-            if (pmdDefaultMoveset(entry.species, level)) out.eosTable++;
+            const listed = (await levelUpLearnset(entry.species)).some(([lv, move]) => lv <= level && isMoveImplemented(move));
+            if (!listed) out.tackleOnly++;
             if (sets.size > 1) out.varied++;
             out.distinct.push(sets.size);
             out.commonest.push(Math.max(...sets.values()) / SPAWNS);
@@ -154,10 +158,10 @@ function report(id: string, pairs: PairStats, turns: TurnStats): string {
     lines.push('');
     lines.push(`### (a) Distinct movesets per species and floor (${SPAWNS} spawns each, run seed ${SEED})`);
     lines.push('');
-    lines.push('| Species-floor pairs (EoS table / @pkmn) | Pairs with more than one moveset | Median distinct movesets | Median share of the commonest |');
+    lines.push('| Species-floor pairs (Tackle only) | Pairs with more than one moveset | Median distinct movesets | Median share of the commonest |');
     lines.push('|---|---|---|---|');
     lines.push(
-        `| ${pairs.pairs} (${pairs.eosTable} / ${pairs.pairs - pairs.eosTable}) | ${pairs.varied} of ${pairs.pairs} | ${median(pairs.distinct)} | ${pct(median(pairs.commonest), 1)} |`,
+        `| ${pairs.pairs} (${pairs.tackleOnly}) | ${pairs.varied} of ${pairs.pairs} | ${median(pairs.distinct)} | ${pct(median(pairs.commonest), 1)} |`,
     );
     lines.push('');
     const named = ranked(turns.byMove).filter(([k]) => k !== REGULAR && k !== 'Struggle');

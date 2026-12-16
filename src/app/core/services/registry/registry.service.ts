@@ -21,6 +21,7 @@ import {
     ReleaseResponseSchema,
     pmdRegister,
     type PrizeSource,
+    type RegisteredPokemon,
     type RunEntryKind,
     type RunLoadout,
 } from '@singularity/pmd-contracts';
@@ -201,6 +202,27 @@ export type RedemptionOutcome =
     | 'pending'
     /** Settled without a seal: refused, expired, or the entry is no longer the grant's. */
     | 'unsealed';
+
+/**
+ * The register's answer to an Egg's hatch (doc 91 §2.1, `pmdMintEgg`).
+ *
+ * - `minted`: the row, new or a replay's. Its id is the hatchling's roster
+ *   id and its coat is the one shown (the register rolls it).
+ * - `refused`: the register will never mint this Egg (400: no Egg on the
+ *   notice; 404: the notice was turned in on no account of this player's,
+ *   as when a guest turned it in). It hatches unregistered, as a guest's.
+ * - `not-yet`: 409, before the Egg's due instant on the server's clock, or
+ *   the account is at the roster cap. Nothing changed; it hatches later.
+ * - `unreachable`: no answer, a 5xx, a 429 or a session to renew. It hatches
+ *   later, so its seal and its coat are the register's.
+ * - `signed-out`: a guest, never asked.
+ */
+export type EggMint =
+    | { kind: 'minted'; pokemon: RegisteredPokemon }
+    | { kind: 'refused' | 'not-yet' | 'unreachable' | 'signed-out' };
+
+/** The register's egg route (`pmdMintEgg`). */
+const EGG_MINT_PATH = '/pmd/registry/egg';
 
 /** Acquisition facts needed by the shipped mint routes, persisted for replay. */
 export interface RegistrationContext {
@@ -725,6 +747,51 @@ export class RegistryService {
         if (parsed.data.alreadyMinted) return { verdict: 'taken' };
         this.setFailure(path, { key: 'story.register.sync.invalid_response' });
         return { verdict: 'retry' };
+    }
+
+    /**
+     * Ask the register to mint the Pokémon an Egg hatched into (doc 91
+     * §2.1, EG-2's `POST /pmd/registry/egg`). Asked BEFORE the roster write,
+     * unlike the other mints: the register rolls the coat, and the hatchling
+     * shows the register's coat, never one of its own. Never queued: an Egg
+     * that cannot be minted now waits as an Egg (`EggMint`).
+     */
+    async mintEgg(missionId: string, species: string): Promise<EggMint> {
+        if (!this.auth.isSignedIn()) return { kind: 'signed-out' };
+        const send = pmdRouteSend(this.http, pmdRegister.pmdMintEgg, { body: { missionId, species } });
+        const res = await this.write<unknown>(EGG_MINT_PATH, send);
+        if (res.data === null) {
+            // An answer the hatch reads, not a fault for the Register page.
+            if (res.status === 409 || res.status === 400 || res.status === 404) this.setFailure(EGG_MINT_PATH, null);
+            if (res.status === 409) return { kind: 'not-yet' };
+            if (res.status === 400 || res.status === 404) return { kind: 'refused' };
+            return { kind: 'unreachable' };
+        }
+        const parsed = MintResponseSchema.safeParse(res.data);
+        const pokemon = parsed.success ? parsed.data.pokemon : null;
+        // A row that is not this Egg's hatchling (another origin or species, a
+        // released or traded one) is an answer this client cannot act on.
+        if (
+            !pokemon?.id ||
+            pokemon.origin !== 'egg' ||
+            pokemon.species !== species ||
+            pokemon.status !== 'active' ||
+            !['roster', 'vault'].includes(pokemon.holder)
+        ) {
+            this.setFailure(EGG_MINT_PATH, { key: 'story.register.sync.invalid_response' });
+            return { kind: 'unreachable' };
+        }
+        return { kind: 'minted', pokemon };
+    }
+
+    /**
+     * The unlock audit's row for a register mint the caller wrote to the
+     * roster itself (an Egg's hatchling, `mintEgg`), as `applyReceipt`
+     * records one for the queued mints.
+     */
+    async recordMinted(id: string): Promise<void> {
+        const snapshot = await this.unlockLedger.snapshot(await this.save.getProfile());
+        await this.unlockLedger.record('register-mint', id, snapshot);
     }
 
     private isMintable(origin: RosterOrigin): boolean {

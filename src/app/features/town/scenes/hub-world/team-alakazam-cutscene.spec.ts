@@ -1,5 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GUILD_POINTER_WAYS, guildPointerWay, playTeamAlakazamIntro, type TeamAlakazamContext } from './team-alakazam-cutscene';
+import {
+    GUILD_POINTER_WAYS,
+    GUILD_STAIRS_FRAME_MS,
+    GUILD_STAIRS_LIT_LINE,
+    guildPointerWay,
+    guildStairsFrame,
+    playTeamAlakazamIntro,
+    type TeamAlakazamContext,
+} from './team-alakazam-cutscene';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
@@ -10,7 +18,9 @@ import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story
  * `hub-story-moments.spec.ts`; this is WHAT it plays and that it always
  * hands the square back.
  */
-function context(options: { spawns?: boolean; npcs?: string[]; desk?: { x: number; y: number } } = {}) {
+function context(
+    options: { spawns?: boolean; npcs?: string[]; desk?: { x: number; y: number }; stairs?: { x: number; y: number } | null } = {},
+) {
     const log: string[] = [];
     const said: string[] = [];
     const npcs = new Set(options.npcs ?? ['team', 'quiz', 'storage', 'guild']);
@@ -53,6 +63,10 @@ function context(options: { spawns?: boolean; npcs?: string[]; desk?: { x: numbe
         playSting: vi.fn(() => void log.push('sting')),
         endSting: vi.fn(() => void log.push('endSting')),
         restoreCamera: vi.fn(() => void log.push('restoreCamera')),
+        // No stairs unless a case asks: the cases above them are about the desk.
+        stairsAt: () => options.stairs ?? null,
+        lightStairs: vi.fn(() => void log.push('lightStairs')),
+        frameOn: vi.fn(async (point: { x: number; y: number }) => void log.push(`frame:${point.x},${point.y}`)),
     };
     return { ctx, log, said, spawn };
 }
@@ -96,7 +110,8 @@ describe('playTeamAlakazamIntro — the gold-rank team in the square', () => {
         expect(ctx.director.panTo).toHaveBeenCalledTimes(1);
         expect(ctx.director.panTo).toHaveBeenCalledWith({ x: 760, y: 479 }, 900);
         expect(ctx.playSting).not.toHaveBeenCalled();
-        expect(log.slice(-3)).toEqual(['destroyAll', 'say', 'restoreCamera']);
+        // With no stairs on this square they are opened unseen, last.
+        expect(log.slice(-4)).toEqual(['destroyAll', 'say', 'lightStairs', 'restoreCamera']);
     });
 
     it('still names the team when the register has moved districts', async () => {
@@ -113,7 +128,7 @@ describe('playTeamAlakazamIntro — the gold-rank team in the square', () => {
         expect(ctx.director.emote).toHaveBeenLastCalledWith({ x: 760, y: 479 }, '!');
         // From the player at (300,260) the desk is down and to the right.
         expect(said.at(-1)).toBe('story.act1.alakazam.after.2:story.act1.alakazam.way.southeast');
-        expect(log.slice(-2)).toEqual(['say', 'restoreCamera']);
+        expect(log.slice(-3)).toEqual(['say', 'lightStairs', 'restoreCamera']);
     });
 
     it('points wherever the square stands the desk: the live contract still has it on the crossroads', async () => {
@@ -128,6 +143,42 @@ describe('playTeamAlakazamIntro — the gold-rank team in the square', () => {
         const { ctx, said } = context({ npcs: ['team'] });
         await playTeamAlakazamIntro(ctx);
         expect(said.at(-1)).toBe('story.act1.alakazam.after.1');
+    });
+
+    it("lights the guild's stairs last: the camera on desk and stairs together, the lamps, a '!', the Partner's word (doc 87 §3.3)", async () => {
+        const stairs = { x: 868, y: 508 };
+        const { ctx, log, said } = context({ stairs });
+        await playTeamAlakazamIntro(ctx);
+        const frame = guildStairsFrame({ x: 760, y: 479 }, stairs);
+        expect(frame).toEqual({ x: 814, y: 494 });
+        expect(ctx.frameOn).toHaveBeenCalledExactlyOnceWith(frame, GUILD_STAIRS_FRAME_MS);
+        // The desk first, then the lamps come on with both in view.
+        expect(log.indexOf(`frame:${frame.x},${frame.y}`)).toBeLessThan(log.indexOf('lightStairs'));
+        expect(ctx.lightStairs).toHaveBeenCalledOnce();
+        expect(ctx.director.emote).toHaveBeenLastCalledWith(stairs, '!');
+        expect(said.slice(-2)).toEqual(['story.act1.alakazam.after.2:story.act1.alakazam.way.southeast', GUILD_STAIRS_LIT_LINE]);
+        expect(log.slice(-2)).toEqual(['say', 'restoreCamera']);
+    });
+
+    it('lights the stairs on the stairs alone with no desk, and with no stairs opens them unseen', async () => {
+        const stairs = { x: 850, y: 440 };
+        const noDesk = context({ npcs: ['team'], stairs });
+        await playTeamAlakazamIntro(noDesk.ctx);
+        expect(noDesk.ctx.frameOn).toHaveBeenCalledExactlyOnceWith(stairs, GUILD_STAIRS_FRAME_MS);
+        expect(noDesk.said.at(-1)).toBe(GUILD_STAIRS_LIT_LINE);
+
+        const none = context();
+        await playTeamAlakazamIntro(none.ctx);
+        expect(none.ctx.lightStairs).toHaveBeenCalledOnce();
+        expect(none.ctx.frameOn).not.toHaveBeenCalled();
+        expect(none.said).not.toContain(GUILD_STAIRS_LIT_LINE);
+    });
+
+    it('lights the stairs even when the leader sprite fails to load', async () => {
+        const { ctx, said } = context({ spawns: false, stairs: { x: 868, y: 508 } });
+        await playTeamAlakazamIntro(ctx);
+        expect(ctx.lightStairs).toHaveBeenCalledOnce();
+        expect(said.at(-1)).toBe(GUILD_STAIRS_LIT_LINE);
     });
 
     it('names the eight ways clockwise from east, a sector of 45 degrees each', () => {

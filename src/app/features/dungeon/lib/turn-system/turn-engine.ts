@@ -69,10 +69,11 @@ import {
     countsAsAsleep,
     isAsleep,
     isBlinded,
-    isExposed,
+    hasDropeye,
     isHealBlocked,
     isRooted,
     statusBeamKey,
+    statusTraversal,
     walkBlocker,
     statusUnaffectedMessage,
     tauntBlocksMove,
@@ -176,7 +177,8 @@ import {
     type RegularOnlyMark,
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { LINK_BOX_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem } from '../../../../shared/config/item-registry';
+import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem } from '../../../../shared/config/item-registry';
+import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
 import type { CombatResult } from './combat-resolver';
 import { landedOnTarget } from './combat-result';
@@ -1129,6 +1131,13 @@ export class TurnEngine implements TurnEngineContext {
     onMoveTaught?: (entity: DungeonEntity) => void;
 
     /**
+     * A Dough Seed was eaten on the player's side (`runLookalikeEffect`):
+     * the scene arms the next floor's extra Poké. False where the seed does
+     * nothing (Aegis Cave) or the scene armed nothing.
+     */
+    onDoughSeedEaten?: () => boolean;
+
+    /**
      * A move switched a party body's forme (`changeForme`; Relic Song): the
      * scene redraws its sprite in the forme's art and keeps the forme for
      * the rest of the run. The body's numbers have already changed.
@@ -1457,6 +1466,8 @@ export class TurnEngine implements TurnEngineContext {
     private spawnerTiles?: Tile[][];
     private spawnerLoader?: PokemonLoaderService;
     private spawnerPool?: PokemonConfig[];
+    /** A sprung Monster House's wave, while its sprites load (`springMonsterHouseWave`). */
+    private houseWaveLanding: Promise<void> | null = null;
     private spawnerOptions?: SpawnOptions;
 
     constructor(
@@ -1693,6 +1704,12 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
 
         while (this.running && this.store.dungeonActive()) {
+            // A Monster House that sprang on the last turn: its wave lands
+            // before anyone acts again (`waitForHouseWave`, bounded).
+            if (this.houseWaveLanding) {
+                await this.waitForHouseWave();
+                if (!this.running) break;
+            }
             // Solo runs speed prompts before the action. MP already reports
             // player allowance through intents; enemy speed steps belong to
             // the completed world round, never to a new input prompt.
@@ -2919,11 +2936,34 @@ export class TurnEngine implements TurnEngineContext {
         // Cud Chew: a berry eaten last turn comes back at this turn's end.
         if (this.playerAdapter.stats.hp > 0) this.itemHandler.chewCud(this.playerAdapter, this);
 
+        this.rollNoSlipCap();
+
         await this.tickAllyStatuses();
 
         if (!(await this.applyPartyWeatherChip())) return false;
         this.applyNaturalRegen();
         return true;
+    }
+
+    /**
+     * No-Slip Cap (a lookalike, doc 06 §3.12, #6643): while the leader or a
+     * local ally standing on the floor holds one, each personal turn has
+     * `BALANCE.noSlipCapStickyChancePerTurn` of gluing one clean bag pile
+     * down, through the Sticky Trap's own `makeRandomItemSticky`. The item
+     * is read through `heldBonuses`, so a Klutz holder's cap does nothing.
+     *
+     * Both draws ride the seeded stream (doc 10 §2), and nothing is drawn
+     * while nobody holds one, so every floor without a cap keeps the
+     * stream it had. The bag and the team are this client's own, so in a
+     * party only the holder's player rolls, the way Collector's box is
+     * rolled only on the KO'ing player's screen.
+     */
+    private rollNoSlipCap(): void {
+        const team = [this.playerAdapter, ...this.getAllAllies()];
+        if (!team.some(body => body.stats.hp > 0 && heldBonuses(body)?.bagTurnsSticky)) return;
+        if (gameplayRng() >= BALANCE.noSlipCapStickyChancePerTurn) return;
+        const stuck = this.store.makeRandomItemSticky();
+        if (stuck) this.addMessage(LOOKALIKE_LOG.sticky, { item: getItemDef(stuck)?.name ?? stuck });
     }
 
     /** Whether `entity` is standing on a wall tile (DmaType 0). */
@@ -3263,6 +3303,10 @@ export class TurnEngine implements TurnEngineContext {
      * authority). Spawns onto the house's own tiles from the spawner
      * context; each new enemy fires onReinforcementSpawned so the scene's
      * existing MP announcement (enemyReinforced) replicates it to puppets.
+     *
+     * Until the wave has landed the loop holds the leader's next turn
+     * (`waitForHouseWave`), so the house's Pokémon are in the room before
+     * the leader acts again, as in Explorers of Sky.
      */
     async springMonsterHouseWave(houseTiles: GridPosition[]): Promise<void> {
         if (
@@ -3274,7 +3318,9 @@ export class TurnEngine implements TurnEngineContext {
         ) {
             return;
         }
-        const wave = await EnemySpawner.spawnMonsterHouseWave(
+        // Started before anything is awaited, so the spawner's placement and
+        // species draws still come off the stream at the trigger, as before.
+        const landing = EnemySpawner.spawnMonsterHouseWave(
             this.spawnerScene,
             houseTiles,
             this.spawnerTiles,
@@ -3282,9 +3328,43 @@ export class TurnEngine implements TurnEngineContext {
             this.spawnerLoader,
             this.spawnerPool,
             this.spawnerOptions,
-        );
-        for (const enemy of wave) {
-            if (this.addEnemy(enemy)) this.onReinforcementSpawned?.(enemy);
+        ).then(wave => {
+            for (const enemy of wave) {
+                if (this.addEnemy(enemy)) this.onReinforcementSpawned?.(enemy);
+            }
+        });
+        this.houseWaveLanding = landing;
+        try {
+            await landing;
+        } finally {
+            if (this.houseWaveLanding === landing) this.houseWaveLanding = null;
+        }
+    }
+
+    /**
+     * Whether a sprung Monster House's wave is still loading
+     * (`springMonsterHouseWave`), which holds the leader's next turn.
+     */
+    houseWaveLoading(): boolean {
+        return this.houseWaveLanding !== null;
+    }
+
+    /**
+     * Hold the loop until a sprung Monster House's wave has landed, at most
+     * `BALANCE.monsterHouseWaveHoldMs`. Past the bound the turn goes on and
+     * the wave still lands when its sprites do; a failed load holds nothing.
+     */
+    private async waitForHouseWave(): Promise<void> {
+        const landing = this.houseWaveLanding;
+        if (!landing) return;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const bound = new Promise<void>(resolve => {
+            timer = setTimeout(resolve, BALANCE.monsterHouseWaveHoldMs);
+        });
+        try {
+            await Promise.race([landing.catch(() => undefined), bound]);
+        } finally {
+            clearTimeout(timer);
         }
     }
 
@@ -4847,6 +4927,36 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Reviser Seed (a lookalike, doc 06 §3.12, #6643), the faint half Item
+     * Master gives a held Reviver Seed, answered the Reviser's way: the
+     * revive line, then the ally bursts out laughing and faints again. It
+     * stays fainted, and the seed in its hand becomes a Plain Seed (held,
+     * not stuck), persisted through `ITEM_GIVEN` like any new item in a hand.
+     *
+     * The same guards as `reviveFromHeldSeed`: an ally with Item Master, a
+     * seed that is not stuck, and no Klutz (`workingHeldItem`). The seed is
+     * a `lookalike` effect, never a `revive`, so the real revive path, the
+     * leader's intercept and the bag's prompt all keep refusing it.
+     */
+    private reviseFromHeldSeed(ally: DungeonEntity): boolean {
+        if (!ally.isAlly || ally.stats.hp > 0 || ally.heldItemSticky || !iqItemMaster(ally)) return false;
+        const itemKey = workingHeldItem(ally);
+        const def = itemKey ? getItemDef(itemKey) : undefined;
+        if (def?.effect.kind !== 'lookalike' || def.effect.variant !== 'reviser') return false;
+        const name = who(ally);
+        this.addMessage(LOOKALIKE_LOG.reviser.revived, { name, item: def.name });
+        this.addMessage(LOOKALIKE_LOG.reviser.laughing, { name });
+        ally.heldItem = PLAIN_SEED_ITEM_ID;
+        ally.heldItemSticky = false;
+        this.addMessage(LOOKALIKE_LOG.reviser.plain, {
+            item: def.name,
+            result: getItemDef(PLAIN_SEED_ITEM_ID)?.name ?? PLAIN_SEED_ITEM_ID,
+        });
+        EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: ally.id, itemKey: PLAIN_SEED_ITEM_ID, returnedItemKey: null });
+        return true;
+    }
+
+    /**
      * Collector IQ (`iqCollector`): a foe the holder knocked out may leave a
      * tier-1 deposit box where it fell. Only the KO'ing Pokémon's own client
      * gets here with a local killer (a teammate's KO arrives with their
@@ -5286,12 +5396,15 @@ export class TurnEngine implements TurnEngineContext {
      * Which liquid a dungeon's secondary tiles are is set by the scene
      * (fire-themed → lava, everything else → water).
      *
-     * Exposed (doc 30 §1.1, G4d) is the one STATUS that reaches terrain: a
-     * Ghost that has been seen stops phasing through walls. It is applied to
-     * the traversal here rather than written into `stats.traversal`, because
-     * that field is memoized off species and ability and is meant to outlive
-     * any one floor — a status must never be able to bake itself into it.
-     * Only `walls` moves; a Ghost keeps its water and its lava.
+     * Two STATUSES reach terrain, both through `statusTraversal`: Exposed
+     * (doc 30 §1.1, G4d), a Ghost that has been seen stops phasing through
+     * walls (only `walls` moves; it keeps its water and its lava), and Slip
+     * (the Slip Seed, doc 06 §3.12) lets its holder onto water, never lava
+     * or a chasm. They are applied over the traversal rather than written
+     * into `stats.traversal`, because that field is memoized off species
+     * and ability and is meant to outlive any one floor — a status must
+     * never be able to bake itself into it. The scene's check on the
+     * leader's own step reads the same function.
      *
      * An Absolute Mover's walls are solid here (no `breakable` is passed to
      * `canEnterTile`): it breaks a wall rather than standing in one, so
@@ -5301,11 +5414,9 @@ export class TurnEngine implements TurnEngineContext {
     isWalkableFor(entity: DungeonEntity, pos: GridPosition): boolean {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
         if (!tile) return false;
-        const traversal = traversalOf(entity.stats);
-        const seen = isExposed(entity) && traversal.walls;
         return canEnterTile(
             tile.type,
-            seen ? { ...traversal, walls: false } : traversal,
+            statusTraversal(entity),
             this.secondaryTerrain,
             false,
             tile.impassable,
@@ -8617,13 +8728,18 @@ export class TurnEngine implements TurnEngineContext {
         // `visibleTiles` takes a single viewer position because the party
         // sees what the leader sees, so a blinded ally has nothing to hide.
         const blinded = isBlinded(this.playerAdapter);
-        if (!blinded && (darkness === 'none' || this.store.floorLit?.())) return null;
+        // Dropeye (the Dropeye Seed, doc 06 §3.12) is the same kind of rule,
+        // milder: the hallway box everywhere, the lit room gone, a lit or
+        // undarkened floor darkened. It too is the leader's alone.
+        const dropeye = hasDropeye(this.playerAdapter);
+        if (!blinded && !dropeye && (darkness === 'none' || this.store.floorLit?.())) return null;
         const terrain = this.store.terrainData();
         if (!terrain) return null;
         return visibleTiles(
             {
                 darkness,
                 blinded,
+                dropeye,
                 lit: this.store.floorLit?.(),
                 width: terrain.length,
                 height: terrain[0]?.length ?? 0,
@@ -9266,6 +9382,7 @@ export class TurnEngine implements TurnEngineContext {
             learnLevelUpMoves: (entity, oldLevel, newLevel) =>
                 this.learnLevelUpMoves(entity, oldLevel, newLevel),
             moveTaught: entity => this.onMoveTaught?.(entity),
+            eatDoughSeed: () => this.onDoughSeedEaten?.() ?? false,
             stageRosterTeach: (entity, move) =>
                 this.onStageRosterTeach ? this.onStageRosterTeach(entity, move) : Promise.resolve(true),
         };
@@ -9431,11 +9548,15 @@ export class TurnEngine implements TurnEngineContext {
         // Item Master IQ: an ally's own held Reviver Seed goes first, and
         // asks nothing — it is the ally's to use.
         if (this.reviveFromHeldSeed(defeated)) return;
+        // A held Reviser Seed "revives" it, and it faints again laughing:
+        // it stays down, so the bag's seed is not offered for that faint.
+        const laughedOff = this.reviseFromHeldSeed(defeated);
 
         // Ally faint + a Reviver Seed in the bag: ASK before spending it
         // (the leader's own faint still auto-consumes, sync path). Solo-only
         // by construction — party runs are leader-only (doc 10 §1).
         if (
+            !laughedOff &&
             defeated.isAlly &&
             defeated.stats.hp <= 0 &&
             this.onConfirmAllyRevive &&

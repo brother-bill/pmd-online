@@ -47,7 +47,7 @@ const SPAWN_ONLY = ['spawn'] as const;
 
 /** Every map stage's published anchors, `spawn` first, then the map's own points in map order. */
 export const MAP_STAGE_ANCHOR_NAMES: Readonly<Record<string, readonly string[]>> = {
-    square: ['spawn', 'gate', 'board', 'shop', 'tmshop', 'storage', 'bank', 'party', 'team', 'guild', 'appraisal', 'plot'],
+    square: ['spawn', 'gate', 'board', 'shop', 'tmshop', 'storage', 'bank', 'party', 'team', 'guild', 'appraisal', 'plot', 'stairs'],
     north: ['spawn', 'stump_table', 'mission_board', 'shop', 'appraisal', 'swap', 'tutor', 'locator', 'juice', 'music', 'entrance_west', 'entrance_north', 'entrance_post_office', 'spawn-south', 'dojo', 'quiz', 'yard', 'yard-chess', 'yard-gummi', 'yard-memory', 'rps', 'casino', 'stadium', 'stadium-door', 'restaurant', 'restaurant-door', 'colosseum', 'colosseum-gate'],
     south: ['spawn', 'sign', 'assembly', 'storage', 'west_logpile', 'east_logpile', 'statue_center', 'statue_left', 'statue_right', 'ferry', 'entrance_center', 'entrance_east', 'entrance_west', 'entrance_north'],
     forest: ['spawn', 'assembly', 'storage', 'campfire', 'entrance_south', 'entrance_center', 'entrance_north', 'entrance_tent', 'house', 'sign'],

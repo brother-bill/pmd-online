@@ -6,6 +6,7 @@ import {
     readSaveImport,
 } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob, PmdSaveFile } from '@singularity/pmd-contracts';
+import { fileNameSlug } from '../../../shared/lib/page/download-text-file';
 import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
@@ -86,13 +87,7 @@ export function localDay(date: Date): string {
  * with nothing left is just the game and the day.
  */
 export function saveFileName(teamName: string, date: Date): string {
-    const team = teamName
-        .normalize('NFC')
-        .toLowerCase()
-        .replace(/[^\p{L}\p{N}]+/gu, '-')
-        .replace(/^-+|-+$/g, '')
-        .slice(0, 40)
-        .replace(/-+$/, '');
+    const team = fileNameSlug(teamName, 40);
     return team ? `pmd-online-${team}-${localDay(date)}.json` : `pmd-online-${localDay(date)}.json`;
 }
 
@@ -135,36 +130,4 @@ function isNewer(file: Record<string, unknown>): boolean {
 
 function isWholeNumber(value: unknown): value is number {
     return typeof value === 'number' && Number.isInteger(value);
-}
-
-/**
- * Hand `text` to the browser as a download named `name`: a Blob behind an
- * object URL and a link with `download`, the one way that works on a phone
- * as well as a desktop (Safari on iOS shows its download sheet for it, and
- * Chrome on Android saves to Downloads). The URL is revoked only after
- * `revokeAfterMs`, not at once: Safari reads the blob after the click
- * returns, and a URL revoked under it saves nothing.
- */
-export function downloadTextFile(
-    doc: Document,
-    text: string,
-    name: string,
-    revokeAfterMs: number,
-): void {
-    const view = doc.defaultView;
-    const urls = view?.URL ?? URL;
-    const url = urls.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const link = doc.createElement('a');
-    link.href = url;
-    link.download = name;
-    link.rel = 'noopener';
-    link.hidden = true;
-    // In the document for the click: Firefox ignores a click on a detached link.
-    doc.body.appendChild(link);
-    try {
-        link.click();
-    } finally {
-        link.remove();
-        (view ?? globalThis).setTimeout(() => urls.revokeObjectURL(url), revokeAfterMs);
-    }
 }

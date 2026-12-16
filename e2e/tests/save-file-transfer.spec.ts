@@ -116,7 +116,11 @@ test('a guest downloads their save, loses all storage, loads the file, and the t
         expect(file).toMatchObject({ format: 'pmd-online-save', formatVersion: 1, teamName: TEAM });
         expect(file['schemaVersion']).toBe(file['save'].schemaVersion);
         expect(file['save'].roster.map((entry: { species: string }) => entry.species)).toEqual(['Charmander']);
-        await expect(settings.locator('app-save-slots-section [role="status"]')).toContainText(`Your save was downloaded as ${download.suggestedFilename()}.`);
+        // A guest's file is this device's copy: only an account signed in
+        // online gets the server's signature on it (a161e6ca5, #5944).
+        await expect(settings.locator('app-save-slots-section [role="status"]')).toContainText(
+            `Your save was downloaded as ${download.suggestedFilename()} from this device's copy.`,
+        );
         await page.keyboard.press('Escape');
         await expect(settings).toHaveCount(0);
 

@@ -60,7 +60,7 @@ export const STORY_BEAT_TRIGGERS: Readonly<Record<string, StoryBeatTrigger>> = {
     'home.arrival': { does: "arriving at your camp for the first time, straight after the tutorial family's thanks" },
     'square.pond': { does: 'arriving on the Landing (south road) with the pond open', door: 'pond' },
     'square.yard': { station: 'yard', does: "walking up to the Play Yard's table on the Guild Grounds (north road)" },
-    'square.post-intro': { station: 'post', does: "walking up to Pelipper's Trade Post counter on the Landing (south road)" },
+    'square.post-intro': { station: 'postmaster', does: "walking up to the postmaster's window in the Pelipper Post Office, behind the Guild Grounds' Pelipper door (north road)" },
     'act2.sea-sound': { does: 'arriving on the Landing (south road)' },
     'act2.saltlight': { does: 'arriving on the Landing (south road)' },
     'act2.cafe-visitor': { does: 'arriving on the Guild Grounds (north road)' },

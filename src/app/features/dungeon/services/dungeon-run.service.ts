@@ -35,6 +35,7 @@ import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
 import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
+import { doughSeedWorksIn } from '../lib/floor-dressing';
 import { SEEDED_REFUSAL_KEYS, SEEDED_RUN_ID, seededKit, seededRunRefusal, seededSegmentDef } from '../lib/seeded-run';
 import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
@@ -373,6 +374,15 @@ export class DungeonRunService implements RunInPlay {
      */
     private _moveRanks = new MoveRankLedger();
     private readonly _cafeMeal = signal<{ dish: string; lastFloor: number } | null>(null);
+    /**
+     * The floor a Dough Seed was eaten on (#6643), or null: the next floor
+     * built past it lays extra Poké piles (`takeDoughSeed`). Held as the
+     * floor it was eaten on, the café meal's way, so rebuilding THAT floor
+     * spends nothing. Run-scoped only: any run start or end clears it, and
+     * a resume does not carry it (persisting it would be a `pmdRunState`
+     * schema bump, deliberately not made).
+     */
+    private _doughEatenOn: number | null = null;
     /**
      * A seed the NEXT seedless run start must take, then forget (e2e).
      *
@@ -1066,6 +1076,7 @@ export class DungeonRunService implements RunInPlay {
      */
     setResume(resume: RunResume): void {
         this._resume = resume;
+        this._doughEatenOn = null;
         this._restedArmed = false;
         this._mealArmed = false;
         const expedition = this.capRunKind() === 'expedition';
@@ -1120,7 +1131,34 @@ export class DungeonRunService implements RunInPlay {
         this._restedBellyBonus = 0;
         this._mealArmed = armed;
         this._cafeMeal.set(null);
+        this._doughEatenOn = null;
         this._moveRanks = new MoveRankLedger();
+    }
+
+    /**
+     * A Dough Seed was eaten on `floor`, by us or (off its `itemUsed`) a
+     * teammate: the next floor gets extra Poké piles. False, arming
+     * nothing, in a dungeon where the seed does nothing (the Aegis Caves,
+     * `doughSeedWorksIn`). A second seed before the floor is left adds
+     * nothing: the flag is one bonus, not a count.
+     */
+    armDoughSeed(floor: number): boolean {
+        if (!doughSeedWorksIn(this._dungeon()?.id)) return false;
+        this._doughEatenOn = floor;
+        return true;
+    }
+
+    /**
+     * Spend the Dough Seed for the floor being built, `floor`: true, once,
+     * when a seed was eaten on an earlier floor. The scene calls it on an
+     * ordinary floor build only, so a detour floor (the treasure room, the
+     * Secret Bazaar) leaves it for the ordinary floor after.
+     */
+    takeDoughSeed(floor: number): boolean {
+        const eaten = this._doughEatenOn;
+        if (eaten === null || floor <= eaten) return false;
+        this._doughEatenOn = null;
+        return true;
     }
 
     /**

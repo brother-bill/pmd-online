@@ -31,6 +31,13 @@ export interface LampLightLayerOptions {
      * what is drawn, never the schedule: `levels()` stays the flame's own.
      */
     presence?(): number;
+    /**
+     * Read every frame: a lamp held dark whatever the hour (its level 0,
+     * drawn and reported so), and lit on its schedule again the frame it is
+     * let go. The square's guild stairs before the guild's books open (doc
+     * 87 §3.3). Absent, none is.
+     */
+    held?(id: string): boolean;
 }
 
 /** What a probe reads back (`__pmdTestApi.squareV4`). */
@@ -121,7 +128,9 @@ export class LampLightLayer {
     private update(time: number): void {
         if (this.dead) return;
         const { head, pool } = BALANCE.lampLights;
-        this.states = this.schedule.update(this.opts.duskMix(), time, this.opts.reducedMotion());
+        const held = this.opts.held;
+        const states = this.schedule.update(this.opts.duskMix(), time, this.opts.reducedMotion());
+        this.states = held ? states.map(state => (held(state.id) ? { ...state, lit: false, igniting: false, level: 0 } : state)) : states;
         const presence = this.opts.presence?.() ?? 1;
         for (const [index, lamp] of this.mounted.entries()) {
             const level = (this.states[index]?.level ?? 0) * presence;

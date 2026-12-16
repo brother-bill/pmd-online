@@ -1,4 +1,4 @@
-import { SCENE_PACK_DIRECTIONS, readScenePack, scenePackHash } from '@singularity/pmd-contracts';
+import { SCENE_PACK_DIRECTIONS, checkScenePack, readScenePack, scenePackHash } from '@singularity/pmd-contracts';
 import type {
     ScenePack,
     ScenePackBlock,
@@ -219,6 +219,48 @@ export function applyKeyMoves(pack: ScenePack, moves: readonly ScenePackKeyMove[
     };
     const rewritten = walk(pack, '') as ScenePack;
     return renamed.length === 0 ? { pack, renamed } : { pack: rewritten, renamed };
+}
+
+/** A pack with our removed lines kept as its own words (doc 90 §13.4), and where each was. */
+export interface RemovedKeysInlined {
+    readonly pack: ScenePack;
+    /** Paths of the lines turned into the pack's own text, as `path: key`. */
+    readonly inlined: readonly string[];
+}
+
+/**
+ * Turn every key the key-moves map names as a `remove` with its last words
+ * into inline text (doc 90 §13.4, the importer's half): the words in the
+ * pack's language when the map kept them, else in English with that
+ * language named, so a player's pack never shows a raw key because we
+ * tidied our own. A removal with no last words stays a key, for the
+ * validator to report (`keyRemoved`). Pure: the pack handed in is not
+ * touched. The result is unchecked: last words longer than a title may hold
+ * are the contract's to refuse.
+ */
+export function inlineRemovedKeys(pack: ScenePack, moves: readonly ScenePackKeyMove[]): RemovedKeysInlined {
+    const removed = new Map(moves.filter(move => move.kind === 'remove' && move.lastText).map(move => [move.from, move.lastText!]));
+    if (removed.size === 0) return { pack, inlined: [] };
+    const base = pack.lang.split('-')[0]!.toLowerCase();
+    const inlined: string[] = [];
+    const walk = (value: unknown, path: string): unknown => {
+        if (Array.isArray(value)) return value.map((item, i) => walk(item, `${path}[${i}]`));
+        if (typeof value !== 'object' || value === null) return value;
+        const record = value as Record<string, unknown>;
+        const keys = Object.keys(record);
+        if (keys.length === 1 && keys[0] === 'key' && typeof record['key'] === 'string') {
+            const last = removed.get(record['key']);
+            if (!last) return value;
+            inlined.push(`${path}: ${record['key']}`);
+            const own = base === 'es' ? last.es : base === 'ja' ? last.ja : base === 'en' ? last.en : undefined;
+            return own !== undefined ? { text: own } : { text: last.en, lang: 'en' };
+        }
+        const out: Record<string, unknown> = {};
+        for (const key of keys) out[key] = walk(record[key], path ? `${path}.${key}` : key);
+        return out;
+    };
+    const rewritten = walk(pack, '') as ScenePack;
+    return inlined.length === 0 ? { pack, inlined } : { pack: rewritten, inlined };
 }
 
 // ── the validator ──────────────────────────────────────────────────────────
@@ -578,6 +620,8 @@ export type ValidatedScenePackRead =
     | (Extract<ScenePackRead, { ok: true }> & {
           /** The keys `applyKeyMoves` rewrote, as `path: from → to`; `hash` is the rewritten pack's. */
           readonly renamed: readonly string[];
+          /** The removed lines `inlineRemovedKeys` kept as the pack's own words (with `keepRemovedLines`), as `path: key`. */
+          readonly inlined: readonly string[];
       })
     | {
           readonly ok: false;
@@ -589,21 +633,50 @@ export type ValidatedScenePackRead =
           readonly findings: readonly ScenePackFinding[];
       };
 
+export interface ReadAndValidateOptions {
+    /**
+     * Keep our removed lines as the pack's own words (`inlineRemovedKeys`,
+     * doc 90 §13.4): what a player's import does. A party offer leaves it
+     * off, since its hash must stay the one every client was offered.
+     */
+    readonly keepRemovedLines?: boolean;
+}
+
 /**
  * The whole import (doc 90 §7) for a picked file, a pasted text or a party
  * offer: the contract's reader for shape, size, version and hash, then the
- * key-moves map's renames, then this validator for meaning. Paths in a file
- * are under `pack.`, as the contract writes them.
+ * key-moves map's renames (and, asked, its removals kept as words), then
+ * this validator for meaning. Paths in a file are under `pack.`, as the
+ * contract writes them.
  */
-export async function readAndValidateScenePack(text: string, registries: ScenePackRegistries): Promise<ValidatedScenePackRead> {
+export async function readAndValidateScenePack(
+    text: string,
+    registries: ScenePackRegistries,
+    options: ReadAndValidateOptions = {},
+): Promise<ValidatedScenePackRead> {
     const read = await readScenePack(text);
     if (!read.ok) return { ...read, findings: [] };
+    const at = read.source === 'file' ? 'pack' : '';
     const moved = applyKeyMoves(read.pack, registries.keyMoves);
-    const findings = validateScenePack(moved.pack, registries, read.source === 'file' ? { at: 'pack' } : {});
+    const kept = options.keepRemovedLines ? inlineRemovedKeys(moved.pack, registries.keyMoves) : { pack: moved.pack, inlined: [] };
+    let pack = kept.pack;
+    if (kept.inlined.length > 0) {
+        // Our last words now stand where a key did: the contract reads them as the player's own.
+        const checked = checkScenePack(pack);
+        if (!checked.ok) return { ok: false, reason: checked.reason, issues: checked.issues.map(issue => under(at, issue)), findings: [] };
+        pack = checked.pack;
+    }
+    const findings = validateScenePack(pack, registries, at ? { at } : {});
     if (findings.length > 0) {
         const headline = findings.some(finding => finding.code === 'unsafeText') ? 'unsafeText' : findingRefusal(findings[0]!.code);
         return { ok: false, reason: headline, issues: findings.map(describeScenePackFinding), findings };
     }
-    const hash = moved.renamed.length > 0 ? await scenePackHash(moved.pack) : read.hash;
-    return { ...read, pack: moved.pack, hash, renamed: moved.renamed };
+    const hash = pack !== read.pack ? await scenePackHash(pack) : read.hash;
+    return { ...read, pack, hash, renamed: moved.renamed, inlined: kept.inlined };
+}
+
+/** A contract issue about a pack put under `at` (`pack` in a file), as the contract's own reader writes one. */
+function under(at: string, issue: string): string {
+    if (!at) return issue;
+    return issue.startsWith('(') ? `${at}${issue.slice(issue.indexOf(')') + 1)}` : `${at}.${issue}`;
 }

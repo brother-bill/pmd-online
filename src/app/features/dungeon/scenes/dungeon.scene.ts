@@ -49,6 +49,7 @@ import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import { storyRun } from '../../story/config/story-runs.config';
 import { storyQuestClientVariant } from '../../story/config/story-quests';
 import { AppEvents, EventBus } from '../../../shared/events';
+import type { EventMap } from '../../../shared/events';
 import {
     DungeonGenerator,
     floorHasHiddenStairs,
@@ -123,7 +124,7 @@ import {
     addCombatBonus,
     getDefaultMoveset,
     canEnterTile,
-    traversalOf,
+    statusTraversal,
     resolveWeatherVerdicts,
     weatherSetterVerdicts,
     hasStatus,
@@ -341,7 +342,7 @@ import {
     WeatherOverlayLayer,
     ensureWeatherTexture,
 } from '../lib/weather/weather-overlay';
-import { canTarget, DarknessLayer, isVisible } from '../lib/visibility';
+import { canTarget, cutsSight, DarknessLayer, isVisible } from '../lib/visibility';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { StoryDirectorService } from '../../story/services/story-director.service';
 import { STORY_GUESTS, storyGuestFor, storyGuestLoadAnimations, storyGuestOnFloor, type StoryGuestBeat, type StoryGuestDef } from './story-guests';
@@ -447,7 +448,8 @@ import {
     isPurpleStall,
 } from '../../../shared/config/shops/kecleon-shop.config';
 import { commitShopTheft, putBackShopItems } from '../lib/kecleon-shop';
-import { layBonusWonderTile, layShopWares, sealedStairsSite } from '../lib/floor-dressing';
+import { isDoughSeed, layBonusWonderTile, layDoughSeedPiles, layShopWares, sealedStairsSite } from '../lib/floor-dressing';
+import { LOOKALIKE_LOG } from '../../../shared/config/lookalike-log.config';
 import type { ShopCheckoutChoice } from '../lib/kecleon-shop';
 import {
     KecleonCheckoutDialogComponent,
@@ -2258,6 +2260,12 @@ export class DungeonScene extends BaseScene {
             for (const line of item.log) this.dungeonTurnStore.addMessage(line);
         }
         const def = getItemDef(item.itemKey);
+        // A teammate ate a Dough Seed (#6643): our copy of the next floor
+        // lays the same extra Poké piles as theirs. Our own was armed as we
+        // ate it.
+        if (!own && isDoughSeed(item.itemKey)) {
+            this.run.armDoughSeed(this.dungeonTurnStore.floorNumber());
+        }
         const ghost = this.partyPresence.ghosts.get(item.peerId);
         if (!own && ghost && def) {
             ghost.driver.playNamed(['food', 'berry', 'seed', 'drink'].includes(def.category) ? 'Eat' : 'Special0', ghost.direction);
@@ -2920,6 +2928,125 @@ export class DungeonScene extends BaseScene {
             ? back ? 'story.party.log.revive-unanswered' : 'story.party.log.revive-unanswered-full'
             : back ? 'dungeon.log.party.revive-refunded' : 'dungeon.log.party.revive-refund-full';
         this.dungeonTurnStore.addMessage(key, { item, name });
+    }
+
+    /**
+     * An item hit the floor (full-bag swap, Trip trap, a throw's landing or
+     * hand-off) — re-render, and in a party tell everyone else, or the stack
+     * would exist on our client alone and nobody could pick it up (doc 10
+     * §2).
+     *
+     * A drop that left OUR bag (`fromBag`) is owed back if the floor host
+     * never gets it (doc 39 §3.1 step 11, #6482): one that could not even be
+     * queued is refunded here, one still in the outbox when the floor ends
+     * by `refundUnsentItems`. A hand-off that was not queued sends no cue.
+     */
+    private onItemDropped(data: EventMap[typeof AppEvents.ITEM_DROPPED]): void {
+        this.redrawFloorItems();
+        if (!this.session.isActive() || data.replicated || data.shopReturn) return;
+        const catcher = data.catcherEntityId?.replace(/^peer-/, '');
+        const count = data.count ?? 1;
+        const queued = this.floorSync.reportItemDropped(
+            { x: data.x, y: data.y },
+            data.itemKey,
+            count,
+            catcher,
+            data.fromBag === true,
+        );
+        if (!queued) {
+            if (data.fromBag) this.refundUnqueuedDrop({ x: data.x, y: data.y }, data.itemKey, count);
+            return;
+        }
+        // A throw a teammate caught is a hand-off (doc 55 §4.8).
+        if (catcher) {
+            this.floorSync.submitIntent({ kind: 'peerCue', cue: 'give', itemKey: data.itemKey, targetPeerId: catcher });
+        }
+    }
+
+    /**
+     * A thrown supportive item struck a teammate mirror — route the real
+     * effect to its owner (doc 10 §2 owner authority). A hit that carries
+     * the item (`fromBag`) and could not even be queued (no floor, or a
+     * desync) will never reach the host, so the item comes back now (#6482).
+     */
+    private onPeerItemHit(data: EventMap[typeof AppEvents.PEER_ITEM_HIT]): void {
+        if (!this.session.isActive()) return;
+        const peerId = data.peerEntityId.replace(/^peer-/, '');
+        const owed = data.fromBag === true;
+        if (!this.floorSync.reportItemHitPeer(peerId, data.itemKey, owed) && owed) {
+            this.refundOwedItem(data.itemKey, 1);
+        }
+    }
+
+    /**
+     * An item that left our bag on an intent the floor host never received
+     * comes back (doc 39 §3.1 step 11; owner 2026-12-15, #6482), with one
+     * line: `mp.refunded`, or `mp.refund-full` when the bag cannot take it
+     * and it is lost. Only for an intent that could not be queued or was
+     * still in the outbox when the floor ended. Never at the outbox's
+     * give-up or on a strike outcome timeout: a given-up intent is resent,
+     * and one that arrives late would make this refund a duplicate.
+     */
+    private refundOwedItem(itemKey: string, count: number): boolean {
+        const item = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+        const back = this.dungeonTurnStore.addToInventory(itemKey, count);
+        this.dungeonTurnStore.addMessage(back ? 'dungeon.log.mp.refunded' : 'dungeon.log.mp.refund-full', { item });
+        return back;
+    }
+
+    /**
+     * A drop out of our bag that could not even be queued (no floor, or a
+     * desync): nobody else will ever have it, so it comes back now. Off
+     * our own floor FIRST, which is not cosmetic: `reconcileFloorItems`
+     * never removes a local item the ledger lacks, and the floor host grants
+     * a claim on a tile with no ledger entry, so a copy left lying would be
+     * picked up again and saved to the bag at the run's end. A bag that
+     * cannot take it back leaves it lying where it fell, unannounced, for
+     * the pickup that still works.
+     */
+    private refundUnqueuedDrop(at: GridPosition, itemKey: string, count: number): void {
+        if (!this.owedDropLying(at, itemKey) || !this.dungeonTurnStore.hasRoomFor(itemKey, count)) return;
+        this.takeOwedDropOffFloor(at);
+        this.refundOwedItem(itemKey, count);
+    }
+
+    /** An unclaimed drop of `itemKey` still lies at `at` on our board. */
+    private owedDropLying(at: GridPosition, itemKey: string): boolean {
+        const lying = this.dungeonState?.getTileStateAt(at.x, at.y)?.hasItem;
+        return !!lying && !lying.pickedUp && lying.itemKey === itemKey;
+    }
+
+    private takeOwedDropOffFloor(at: GridPosition): void {
+        this.dungeonState.pickUpItem(at.x, at.y);
+        this.redrawFloorItems();
+    }
+
+    /**
+     * The floor (or this build of it) is ending: every item still in the
+     * outbox, its intent never received by the floor host, comes back
+     * (`FloorSyncService.takeUnsentItems`, which hands each one over once).
+     * Called just before `stopFloor`, and earlier where the bag is saved
+     * before the teardown (the run's settlement, a Rest).
+     *
+     * A drop is owed only while it still lies on our board: one that is
+     * gone was picked up again, by us (no teammate's copy of the floor ever
+     * had it), so it is in the bag already. `sameFloor` (a mid-floor
+     * rebuild) keeps this board, so a refunded drop is taken off it first,
+     * for `refundUnqueuedDrop`'s reason, and a drop the bag cannot take
+     * stays lying there unannounced. Any other end takes the board with it,
+     * so a full bag loses the item, and says so.
+     */
+    private refundUnsentItems(sameFloor = false): void {
+        for (const owed of this.floorSync.takeUnsentItems()) {
+            if (owed.at) {
+                if (!this.owedDropLying(owed.at, owed.itemKey)) continue;
+                if (sameFloor) {
+                    if (!this.dungeonTurnStore.hasRoomFor(owed.itemKey, owed.count)) continue;
+                    this.takeOwedDropOffFloor(owed.at);
+                }
+            }
+            this.refundOwedItem(owed.itemKey, owed.count);
+        }
     }
 
     /**
@@ -3880,7 +4007,10 @@ export class DungeonScene extends BaseScene {
             // `adapter`, never `this.playerAdapter`: the body outlives a
             // teardown (a leader switch, the results), and a step tried in
             // that gap read the stats of no leader at all
-            canEnterTile(tileType, traversalOf(adapter.stats), secondaryKind, breakable, impassable),
+            // `statusTraversal`, the engine's own read: a Slipped leader
+            // steps onto water and an Exposed Ghost leader into no wall,
+            // exactly as `isWalkableFor` lets its allies and foes.
+            canEnterTile(tileType, statusTraversal(adapter), secondaryKind, breakable, impassable),
         );
 
         if (bossFloor) {
@@ -4245,6 +4375,9 @@ export class DungeonScene extends BaseScene {
         // Keep-4 move learning (doc 03 §5): ask which move to forget
         this.turnEngine.onMoveReplacePrompt = (entity, newMove) =>
             this.promptMoveReplace(entity, newMove, entity.moves);
+
+        // A Dough Seed eaten on our side arms the next floor's extra Poké
+        this.turnEngine.onDoughSeedEaten = () => this.run.armDoughSeed(this.dungeonTurnStore.floorNumber());
 
         // A TM's move is the roster's the moment the disc is spent
         this.turnEngine.onMoveTaught = entity => {
@@ -5619,6 +5752,8 @@ export class DungeonScene extends BaseScene {
         this.closeSparResult();
         this.retireLeavingQuestion();
         this.clearStairsVote();
+        // Read before `stopFloor` clears the outbox they are still in.
+        this.refundUnsentItems(sameFloor);
         this.floorSync.stopFloor(preserveMissionItemClaims);
         // Bubble anchors (ghosts + player) die with the floor — the bubbles
         // must die with them, and never leak across scene visits (doc 23 §2)
@@ -5983,8 +6118,12 @@ export class DungeonScene extends BaseScene {
             //
             // Never written in a seeded run (doc 87 §4.1): its kit came from
             // nowhere and its team are copies, so a write would hand a real
-            // roster member an item the save never had.
-            const persist = !this.run.isSeeded?.();
+            // roster member an item the save never had. Nor in a dojo bout
+            // (doc 25 §5), whose entrants are copies too: a bout has no bag
+            // to give from, but an Item Master entrant's held Reviser Seed
+            // turns into a Plain Seed there (doc 06 §3.12), and the real
+            // roster member keeps its Reviser Seed.
+            const persist = !(this.run.isDojo() || !!this.run.isSeeded?.());
             if (data.targetId === 'player') {
                 if (this.leaderEntry) {
                     // RxDB docs are frozen — clone, never mutate in place
@@ -6115,25 +6254,8 @@ export class DungeonScene extends BaseScene {
             }
         });
 
-        // An item hit the floor (full-bag swap, Trip trap) — re-render, and
-        // in a party tell everyone else, or the stack would exist on our
-        // client alone and nobody could pick it up (doc 10 §2)
-        this.onBus(AppEvents.ITEM_DROPPED, data => {
-            this.redrawFloorItems();
-            if (this.session.isActive() && !data.replicated && !data.shopReturn) {
-                const catcher = data.catcherEntityId?.replace(/^peer-/, '');
-                this.floorSync.reportItemDropped(
-                    { x: data.x, y: data.y },
-                    data.itemKey,
-                    data.count ?? 1,
-                    catcher,
-                );
-                // A throw a teammate caught is a hand-off (doc 55 §4.8).
-                if (catcher) {
-                    this.floorSync.submitIntent({ kind: 'peerCue', cue: 'give', itemKey: data.itemKey, targetPeerId: catcher });
-                }
-            }
-        });
+        // An item hit the floor: `onItemDropped`.
+        this.onBus(AppEvents.ITEM_DROPPED, data => this.onItemDropped(data));
 
         // Arc/pierce throw visual (doc 06 §3.6)
         this.onBus(AppEvents.ITEM_THROWN, data => {
@@ -6310,6 +6432,9 @@ export class DungeonScene extends BaseScene {
                         .catch(this.crashReports.reportRejection('dungeon/rest-floor-gains'));
                 }
             }
+            // The parked bag holds what never reached the floor host (#6482);
+            // `cleanupTurnSystem` below would refund it after the park.
+            this.refundUnsentItems();
             const parked = await this.quicksaveRun();
             await this.saveService.unstickAll()
                 .catch(this.crashReports.reportRejection('dungeon/unstick-on-rest'));
@@ -6566,13 +6691,7 @@ export class DungeonScene extends BaseScene {
             );
         });
 
-        this.onBus(AppEvents.PEER_ITEM_HIT, data => {
-            // Thrown supportive item struck a teammate mirror — route the
-            // real effect to its owner (doc 10 §2 owner authority)
-            if (!this.session.isActive()) return;
-            const peerId = data.peerEntityId.replace(/^peer-/, '');
-            this.floorSync.reportItemHitPeer(peerId, data.itemKey);
-        });
+        this.onBus(AppEvents.PEER_ITEM_HIT, data => this.onPeerItemHit(data));
 
         this.onBus(AppEvents.PEER_REVIVE_REQUEST, data => {
             // A Reviver Seed was spent on a fallen teammate from the bag's
@@ -6767,6 +6886,10 @@ export class DungeonScene extends BaseScene {
         commitShopTheft(this.dungeonTurnStore, (key, params) =>
             this.dungeonTurnStore.addMessage(key, params),
         );
+        // Items whose intents never reached the floor host come back BEFORE
+        // the bag is read (#6482): `cleanupTurnSystem` would refund them
+        // too, but only after the settlement had banked the bag without them.
+        this.refundUnsentItems();
         // Stacks fold back into saved rows here (doc 30 §1.4): the bag
         // that walked out as slots is stored as "how many, how many of
         // them stuck".
@@ -8375,6 +8498,13 @@ export class DungeonScene extends BaseScene {
         // items have already taken.
         if (!tutorial) this.placeSealedStairs(floorNumber);
 
+        // A Dough Seed eaten on an earlier floor (#6643): extra Poké piles,
+        // last, on tiles nothing above has taken, so the rest of the floor
+        // is laid exactly as it would be without one.
+        if (!tutorial) this.layDoughSeedPiles(floorNumber, lastStep.dungeon_data.list_tiles, {
+            x: hiddenAt.player_spawn_x, y: hiddenAt.player_spawn_y,
+        });
+
         if (this.itemManager) {
             await this.itemManager.ensureItemTexturesLoaded(this.dungeonState.getItemLocations().map(loc => loc.itemKey));
             this.itemManager.clear();
@@ -8465,6 +8595,23 @@ export class DungeonScene extends BaseScene {
         if (this.secretRoom || this.dojoArena || this.run.onBossFloor() || this.run.isDojo()) return;
         const seed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
         layBonusWonderTile(listTiles, this.dungeonState, seed, spawn);
+    }
+
+    /**
+     * A Dough Seed's extra Poké piles (#6643), when one was eaten on an
+     * earlier floor of this run (`DungeonRunService.takeDoughSeed`), by us
+     * or a teammate. Never on a boss floor, a dojo mat or a detour floor:
+     * those leave the seed armed for the next ordinary floor. The seed is
+     * spent here, so the piles land once. Every peer builds the floor from
+     * the same seed and so lays the same piles.
+     */
+    private layDoughSeedPiles(floorNumber: number, listTiles: Tile[][], spawn: GridPosition): void {
+        if (this.secretRoom || this.dojoArena || this.run.onBossFloor() || this.run.isDojo()) return;
+        if (!this.run.takeDoughSeed(floorNumber)) return;
+        const seed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
+        if (layDoughSeedPiles(listTiles, this.dungeonState, seed, spawn).length > 0) {
+            this.dungeonTurnStore.addMessage(LOOKALIKE_LOG.dough.nextFloor);
+        }
     }
 
     /**
@@ -9202,10 +9349,11 @@ export class DungeonScene extends BaseScene {
      * Force a Monster House around the leader (`?debug` / e2e), the exact
      * counterpart of `forceKecleonShop` above.
      *
-     * The generator rolls a house on ~20% of floors and refuses one on any
-     * floor that already has a Kecleon shop, so until this existed the
-     * ambush was simply not reachable from a probe: 35 floors were walked
-     * with a Trigger trap under the leader without meeting one. Nothing
+     * The generator rolls a house on a share of floors set by dungeon level
+     * (`BALANCE.floorHazardsByDL`, none before DL 6) and refuses one on any
+     * floor that already has a Kecleon shop. Until generator 18 it built
+     * none at all (every floor was a "fixed" one), which is why 35 floors
+     * walked with a Trigger trap under the leader never met one. Nothing
      * here fakes the ambush — the tiles are marked and then the ORDINARY
      * trigger event is raised, so every client runs its real handler (flash,
      * BGM, banner, wave, drop-in).
@@ -11145,7 +11293,8 @@ export class DungeonScene extends BaseScene {
             }
             if (resting) {
                 this.dungeonState.setItemAt(resting.x, resting.y, item.itemKey, 1);
-                EventBus.emit(AppEvents.ITEM_DROPPED, { ...resting, itemKey: item.itemKey });
+                // It left our bag when the throw was sent (`throwViaHost`).
+                EventBus.emit(AppEvents.ITEM_DROPPED, { ...resting, itemKey: item.itemKey, fromBag: true });
             }
             settle?.('drawn');
         });
@@ -14814,17 +14963,16 @@ export class DungeonScene extends BaseScene {
         const terrain = this.dungeonTurnStore.terrainData();
         // Two ways to need a mask, and the second is about the POKÉMON rather
         // than the floor: Blinker (doc 30 §1.1, G4d) cuts the leader's sight
-        // to one tile on a floor with no darkness at all, so the mask has to
-        // mount for it and come down again when it wears off. Read off the
-        // leader's snapshot for the same reason the minimap reads it there —
-        // the party sees what the leader sees, so nobody else's blindness
-        // can mount one. Still a store signal either way, which is what keeps
-        // "is there a mask" answerable without a floor rebuild.
-        const blinded = this.dungeonTurnStore
-            .entities()
-            .find(e => e.isPlayer)
-            ?.statuses?.some(status => status.type === 'blinker') === true;
-        const dark = blinded || this.dungeonTurnStore.floorDarkness() !== 'none';
+        // to one tile on a floor with no darkness at all, and Dropeye (the
+        // Dropeye Seed, doc 06 §3.12) to the hallway box, so the mask has to
+        // mount for either and come down again when it wears off
+        // (`cutsSight`). Read off the leader's snapshot for the same reason
+        // the minimap reads it there — the party sees what the leader sees,
+        // so nobody else's blindness can mount one. Still a store signal
+        // either way, which is what keeps "is there a mask" answerable
+        // without a floor rebuild.
+        const eyesCut = cutsSight(this.dungeonTurnStore.entities().find(e => e.isPlayer)?.statuses);
+        const dark = eyesCut || this.dungeonTurnStore.floorDarkness() !== 'none';
         const size = terrain ? `${terrain.length}x${terrain[0]?.length ?? 0}` : null;
 
         if (!dark || !terrain || !size) {

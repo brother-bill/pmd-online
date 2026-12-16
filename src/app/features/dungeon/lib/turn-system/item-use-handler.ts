@@ -63,6 +63,7 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import { who } from './log-ref';
 import { wholeFloorTiles } from './whole-floor-tiles';
 import { moveRankPpBonus } from './body-move-ranks';
+import { runLookalikeEffect } from './lookalike-effects';
 import type { ItemResolution } from '../../../multiplayer/lib/item-resolution';
 
 
@@ -163,6 +164,8 @@ export function thrownPierceFromHeldItem(entity: DungeonEntity): boolean {
  * is their decision (owner report 2026-09-25) — see `isCatchableThrow`.
  */
 export function isSupportiveEffect(kind: string): boolean {
+    // Never a `lookalike` (doc 06 §3.12): an Oren Berry looks like help and
+    // hurts, so a teammate's client is never handed one to apply as help.
     return kind === 'heal-hp' || kind === 'cure-status' || kind === 'restore-pp';
 }
 
@@ -207,7 +210,12 @@ export function thrownItemDamage(def: ItemDef, thrower: DungeonEntity): number {
 const usedItem = (user: DungeonEntity, item: string): LogLine =>
     logLine('dungeon.log.item.used', { name: who(user), item });
 
-/** Effects representable by itemUsed without owner-only bag/PP/save state. */
+/**
+ * Effects representable by itemUsed without owner-only bag/PP/save state.
+ * Never a `lookalike` (doc 06 §3.12): each variant's effect block decides
+ * where it resolves. The Wander Gummi is the one lookalike on an ordinary
+ * kind (`apply-status`), and the host resolves it as it would a Blinker Seed.
+ */
 export function hostResolvesItem(def: ItemDef): boolean {
     return def.effect.kind === 'heal-hp' || def.effect.kind === 'apply-status' ||
         (def.effect.kind === 'room-effect' && def.effect.effect in ROOM_STATUS);
@@ -763,21 +771,33 @@ export class ItemUseHandler {
             // Nothing in the flight path: the item lands on the last open
             // tile — for a straight throw that's the tile hugging the wall
             // it smacked into (doc 06 §3.6), not thin air.
-            if (rest) {
-                this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
-                EventBus.emit(AppEvents.ITEM_DROPPED, { ...rest, itemKey, fromBag: true });
-            }
+            //
+            // Out of the bag and narrated BEFORE the drop is announced: in a
+            // party a drop the floor host can never receive is refunded by
+            // the ITEM_DROPPED listener (#6482), which needs the bag to have
+            // let go of it already and its line to follow the landing's.
+            this.store.removeFromInventory(itemKey);
             context.addMessage(
                 rest
                     ? logLine('dungeon.log.item.throw-landed', { item: itemName })
                     : logLine('dungeon.log.item.throw-vanished'),
             );
-            this.store.removeFromInventory(itemKey);
+            if (rest) {
+                this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
+                EventBus.emit(AppEvents.ITEM_DROPPED, { ...rest, itemKey, fromBag: true });
+            }
             return true;
         }
 
         if (catcher) return this.catchThrow(itemKey, itemName, catcher, path, context);
 
+        // The first teammate a supportive item reaches carries it (#6482):
+        // that hit's intent is the one a co-op refund pays it back on. A
+        // second teammate down a piercing line is reached by the same item.
+        // Out of the bag first, so such a refund (the scene's PEER_ITEM_HIT
+        // listener) finds the bag without it.
+        this.store.removeFromInventory(itemKey);
+        let carried = false;
         for (const target of targets) {
             // A remote teammate mirror is cosmetic — presence re-clamps it
             // within a tick, so local effects are lies. Supportive throws
@@ -785,7 +805,7 @@ export class ItemUseHandler {
             // effect (doc 10 §2 owner authority). Thrown damage at peers
             // stays out (friendly-fire policy undecided).
             if (target.isRemotePeer) {
-                this.throwAtTeammate(def, itemKey, target, context);
+                carried = this.throwAtTeammate(def, itemKey, target, context, !carried) || carried;
                 continue;
             }
             // Orbs activate through Use, not Throw. A hit used to consume the
@@ -812,8 +832,6 @@ export class ItemUseHandler {
                 }
             }
         }
-
-        this.store.removeFromInventory(itemKey);
         return true;
     }
 
@@ -827,22 +845,28 @@ export class ItemUseHandler {
         itemKey: string,
         target: DungeonEntity,
         context: TurnEngineContext,
-    ): void {
+        carries: boolean,
+    ): boolean {
         if (def.throwable?.applyEffectOnHit && isSupportiveEffect(def.effect.kind)) {
-            EventBus.emit(AppEvents.PEER_ITEM_HIT, {
-                peerEntityId: target.id,
-                itemKey,
-            });
+            // Narrated before the hit is announced: a hit the floor host can
+            // never receive is refunded by the scene's PEER_ITEM_HIT
+            // listener (#6482), and its line follows this one.
             context.addMessage('dungeon.log.item.throw-hit', {
                 item: def.name,
                 name: who(target),
             });
-        } else {
-            context.addMessage('dungeon.log.item.throw-bounced', {
-                item: def.name,
-                name: who(target),
+            EventBus.emit(AppEvents.PEER_ITEM_HIT, {
+                peerEntityId: target.id,
+                itemKey,
+                ...(carries ? { fromBag: true as const } : {}),
             });
+            return true;
         }
+        context.addMessage('dungeon.log.item.throw-bounced', {
+            item: def.name,
+            name: who(target),
+        });
+        return false;
     }
 
     /**
@@ -867,14 +891,23 @@ export class ItemUseHandler {
         send: NonNullable<ItemUseHandler['sendThrow']>,
     ): Promise<boolean> {
         this.store.removeFromInventory(itemKey);
+        // The throw's own intent carries the item, so no teammate hit does.
         for (const target of targets) {
-            if (target.isRemotePeer) this.throwAtTeammate(def, itemKey, target, context);
+            if (target.isRemotePeer) this.throwAtTeammate(def, itemKey, target, context, false);
         }
         const ticket = send({ itemKey, thrower: entity, direction: entity.direction, hitDelayMs: ITEM_THROW_LAUNCH_MS });
         const settled: HostThrowSettlement = ticket ? await ticket.settled : 'refused';
-        if (settled === 'refused') this.store.addToInventory(itemKey);
         if (settled !== 'drawn') {
             context.addMessage('dungeon.log.party.throw-lost', { name: who(entity), item: def.name });
+        }
+        // Refused (or never sent): the item comes back, and says so (#6482).
+        // A full bag cannot take it, and that is said too. Lost (no answer in
+        // time, or the floor ended) is not refunded here: a late outcome
+        // still lands, and the floor's end refunds what never reached the
+        // host (the scene's `refundUnsentItems`).
+        if (settled === 'refused') {
+            const back = this.store.addToInventory(itemKey);
+            context.addMessage(back ? 'dungeon.log.mp.refunded' : 'dungeon.log.mp.refund-full', { item: def.name });
         }
         return true;
     }
@@ -933,13 +966,22 @@ export class ItemUseHandler {
                 damage = thrownItemDamage(def, thrower);
                 this.woundWithItem(target, damage, thrower, context, def.name);
             }
-            const fainted = before.hp > 0 && target.stats.hp <= 0;
-            if (fainted) {
+            const faint = (): true => {
                 target.stats.hp = 0;
                 context.addMessage('dungeon.log.combat.fainted', { name: who(target) });
                 if (!target.isAlly) defeats.push(target.id);
-            } else if (def.throwable?.applyEffectOnHit && def.effect.kind !== 'damage' && def.effect.kind !== 'teach-move') {
+                return true;
+            };
+            let fainted = before.hp > 0 && target.stats.hp <= 0 && faint();
+            if (!fainted && def.throwable?.applyEffectOnHit && def.effect.kind !== 'damage' && def.effect.kind !== 'teach-move') {
+                const hp = target.stats.hp;
                 this.executeSync(def.effect, def, thrower, target, context);
+                // A lookalike's hurt (the Oren Berry) is part of the hit: its
+                // damage on the wire, and a knock-out the host's like any.
+                if (def.effect.kind === 'lookalike' && target.stats.hp < hp) {
+                    damage += hp - target.stats.hp;
+                    fainted = hp > 0 && target.stats.hp <= 0 && faint();
+                }
             }
             hits.push(hitFrom(target, before, damage, fainted));
         }
@@ -993,16 +1035,18 @@ export class ItemUseHandler {
             context.addMessage('dungeon.log.item.throw-vanished');
             return true;
         }
+        // Narrated before the drop is announced, whose refund line (a drop
+        // the floor host can never receive, #6482) follows it.
+        context.addMessage('dungeon.log.item.throw-passed', {
+            name: who(catcher),
+            item: itemName,
+        });
         this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
         EventBus.emit(AppEvents.ITEM_DROPPED, {
             ...rest,
             itemKey,
             catcherEntityId: catcher.id,
             fromBag: true,
-        });
-        context.addMessage('dungeon.log.item.throw-passed', {
-            name: who(catcher),
-            item: itemName,
         });
         return true;
     }
@@ -1158,6 +1202,17 @@ export class ItemUseHandler {
             }
             return used;
         }
+        if (effect.kind === 'lookalike') {
+            // An Oren Berry's hurt (`hurt-eater`) is shown as an item's hit
+            // is. Thrown, a knock-out is the thrower's, through the defeat
+            // pipeline; eaten, the eater goes down in the turn's
+            // `settleFaints`, as a body felled by its own recoil does.
+            const hp = target.stats.hp;
+            const used = this.executeSync(effect, def, user, target, context, chosenMove, how);
+            const lost = hp - target.stats.hp;
+            if (lost > 0) await this.afterItemWound(target, lost, user, context, target !== user);
+            return used;
+        }
         return this.executeSync(effect, def, user, target, context, chosenMove, how);
     }
 
@@ -1190,7 +1245,9 @@ export class ItemUseHandler {
      * second helping itself. Reads no RNG.
      */
     private afterBerry(def: ItemDef, eater: DungeonEntity, context: TurnEngineContext, how: EatenAs): void {
-        if (def.category !== 'berry' || how === 'shared') return;
+        // A body its own berry knocked out (an Oren Berry, doc 06 §3.12)
+        // eats nothing more: no pouch to heal it back, no second helping.
+        if (def.category !== 'berry' || how === 'shared' || eater.stats.hp <= 0) return;
         const pouch = Math.min(cheekPouchHeal(def, eater), eater.stats.maxHp - eater.stats.hp);
         if (pouch > 0) {
             eater.stats.hp += pouch;
@@ -1699,6 +1756,16 @@ export class ItemUseHandler {
                 return true;
             }
 
+            // The lookalikes (doc 06 §3.12): `lookalike-effects.ts`. The
+            // Wander Gummi is `apply-status` above, and the Plain Seed
+            // `heal-belly`.
+            case 'lookalike':
+                return runLookalikeEffect(effect, def, user, target, context, {
+                    store: this.store,
+                    ppTracker: this.ppTracker,
+                    statusEngine: this.statusEngine,
+                });
+
             case 'none':
             default:
                 context.addMessage('dungeon.log.item.unusable', { item: name });
@@ -2009,12 +2076,27 @@ export class ItemUseHandler {
         itemName: string,
     ): Promise<void> {
         this.woundWithItem(target, damage, attacker, context, itemName);
+        await this.afterItemWound(target, damage, attacker, context, true);
+    }
+
+    /**
+     * What follows an item's hit once the HP is gone: the damage shown and,
+     * when `defeats` and the hit knocked it out, the faint. Without
+     * `defeats` the body is left at 0 HP for the turn's `settleFaints`.
+     */
+    private async afterItemWound(
+        target: DungeonEntity,
+        damage: number,
+        attacker: DungeonEntity,
+        context: TurnEngineContext,
+        defeats: boolean,
+    ): Promise<void> {
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
             entityId: target.id,
             damage,
             remainingHp: Math.max(0, target.stats.hp),
         });
-        if (target.stats.hp <= 0) {
+        if (defeats && target.stats.hp <= 0) {
             target.stats.hp = 0;
             context.addMessage('dungeon.log.combat.fainted', { name: who(target) });
             EventBus.emit(AppEvents.ENTITY_DEFEATED, {

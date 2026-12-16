@@ -59,11 +59,13 @@ export {
     evolutionHourOf,
     evolutionNeedsFor,
     evolutionOptionsFor,
+    hourFormGroups,
+    hourFormSwapFor,
     LUMINOUS_RIBBON_ID,
     regionalEvolutionTargets,
     spendableHeldItem,
 } from './evolution';
-export type { EvolutionNeed, EvolutionOption, EvolutionSite, ItemEvolutionFit } from './evolution';
+export type { EvolutionNeed, EvolutionOption, EvolutionSite, HourFormSwap, ItemEvolutionFit } from './evolution';
 export { EVOLUTION_HOURS, evolutionHourAt, evolutionHourAtMinute, evolutionHourSpan, evolutionHourWindow } from './evolution-hours';
 export type { EvolutionHour, EvolutionHourSpan, EvolutionHourWindow } from './evolution-hours';
 export { REGIONAL_SPRINGS, formRegionOf, regionalSpringAt, regionalSpringFor } from './regional-evolution';

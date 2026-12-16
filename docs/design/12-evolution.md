@@ -43,6 +43,30 @@ are met and evolves them on confirm.
 - **Uniqueness guard**: a boss recruit evolving is fine (Kubfu → Urshifu is
   the only legendary chain in range and stays unique by species-line).
 
+## The hour: Rockruff and Lycanroc
+
+A few evolutions depend on the hour on the town clock, the clock the town
+sky follows (New York time; `HOUR_EVOLUTIONS` in `evolution.ts`, windows in
+`evolution-hours.ts`). Owner 2026-12-14: a Rockruff becomes Lycanroc
+(Midday Form) by day, Lycanroc-Dusk at dusk and Lycanroc-Midnight at
+night. The Spring lists all three forms with each window written out in
+the player's own time, and only the form of the current hour can be
+picked.
+
+Owner 2026-12-15 (#6651): a Lycanroc may change into the form of the
+current hour at the Spring, free and as often as wanted, and only when it
+is not already that form (`hourFormSwapFor`). The Spring offers it as a
+button on the Lycanroc's row ("Free"); a Lycanroc already in the hour's
+form gets a quiet line naming its form and when the next window opens, and
+one hint line states the rule. The change is saved as an evolution is
+(`SaveService.applyEvolution`: id, level, moves, IQ, held item and nickname
+kept), needs no Ribbon and no save-schema change, and plays the evolution
+scene worded as a change of form (`kind: 'form'`). Any Lycanroc may take
+it, not only one evolved before the hour rule, because the save does not
+record which ones did. A registered Lycanroc is offered only a change the
+Guild Register accepts (`registerSpeciesChange`, whose
+`REGISTER_FORM_SWAPS` must hold the same groups as `hourFormGroups`).
+
 ## Where evolution items come from
 
 Owner ruling 2026-12-04 (#5498), after a player could not work out how to

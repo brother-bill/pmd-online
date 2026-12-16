@@ -13,19 +13,22 @@ import {
     getDungeonById,
     type DungeonDef,
 } from '../../../shared/config/dungeon-registry';
-import { pmdLevelUpMoves } from '../../../shared/lib/pokemon-data/pmd-learnset';
+import { levelUpLearnset } from '../../../shared/lib/pokemon-data/pmd-learnset';
 import { getPMDMove } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
 import { CHIME_BELL_MOVES, SKYREACH_BELL_ID, STORY_RUNS, storyRun } from '../../story/config/story-runs.config';
 
 /**
- * Frosty Forest's Articuno, held to Explorers of Sky (owner 2026-12-06,
- * Discord: "hail plus a room-wide area attack feels unfair"). EoS teaches
- * Articuno Gust and Powder Snow at 1 and Mist at 8, and nothing else before
- * Ice Shard at 15, so a Lv-9 guardian knows those three. It used to fight
- * with `getBossMoveset`'s pick from the gen-9 learnset: Ancient Power, Gust,
- * Ice Shard and Powder Snow. Powder Snow keeps EoS's room range, and the
- * hail stays milder than EoS's, so neither changes.
+ * Frosty Forest's Articuno, held to its level kit (owner 2026-12-06,
+ * Discord: "hail plus a room-wide area attack feels unfair"). It used to
+ * fight with `getBossMoveset`'s pick from the gen-9 learnset: Ancient Power,
+ * Gust, Ice Shard and Powder Snow. Powder Snow keeps EoS's room range, and
+ * the hail stays milder than EoS's, so neither changes.
+ *
+ * The level kit reads the modern list since #6785: Scarlet/Violet teaches
+ * Articuno Gust and Mist at 1 and Powder Snow at 5, and Reflect next at 10,
+ * so the Lv-9 guardian knows the same three moves EoS gave it (Gust and
+ * Powder Snow at 1, Mist at 8), in the list's order.
  */
 
 const FROSTY = getDungeonById('frosty-forest')!;
@@ -64,7 +67,7 @@ function spawn(def: DungeonDef, where: { raid?: boolean; pit?: boolean; level?: 
     return (scene as unknown as { bossFloor: BossFloor }).bossFloor.spawnBosses();
 }
 
-describe('Frosty Forest\'s Articuno fights with its EoS kit (owner 2026-12-06)', () => {
+describe('Frosty Forest\'s Articuno fights with its level kit (owner 2026-12-06)', () => {
     afterEach(() => vi.restoreAllMocks());
 
     it('is a Lv 9 guardian whose registry row holds it to the level kit', () => {
@@ -75,12 +78,12 @@ describe('Frosty Forest\'s Articuno fights with its EoS kit (owner 2026-12-06)',
     it('stands up knowing Gust, Powder Snow and Mist: no Ancient Power, no Ice Shard', async () => {
         const [boss] = await spawn(FROSTY);
         expect(boss.speciesName).toBe('Articuno');
-        expect(boss.moves).toEqual(['Gust', 'Powder Snow', 'Mist']);
+        expect(boss.moves).toEqual(['Gust', 'Mist', 'Powder Snow']);
     });
 
-    it('knows only moves EoS has taught Articuno by its level', async () => {
+    it('knows only moves its level-up list has taught Articuno by its level', async () => {
         const [boss] = await spawn(FROSTY);
-        const taught = (pmdLevelUpMoves('Articuno') ?? []).filter(([lv]) => lv <= LEVEL).map(([, move]) => move);
+        const taught = (await levelUpLearnset('Articuno')).filter(([lv]) => lv <= LEVEL).map(([, move]) => move);
         expect(taught.length).toBeGreaterThan(0);
         for (const move of boss.moves) expect(taught).toContain(move);
     });
@@ -111,6 +114,32 @@ describe('Frosty Forest\'s Articuno fights with its EoS kit (owner 2026-12-06)',
     });
 });
 
+describe('Moltres and Mewtwo fight with their modern level kits (#6785)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    // Their Explorers kits were Wing Attack / Ember / Fire Spin (Moltres,
+    // Lv 11) and Disable / Confusion / Barrier (Mewtwo, Lv 12). Scarlet/Violet
+    // teaches Moltres Gust and Leer at 1, Ember at 5 and Safeguard at 10, and
+    // Mewtwo Confusion, Disable, Life Dew and Swift at 1 and Ancient Power at
+    // 8: the last four distinct of those drop Confusion.
+    const KITS: { id: string; species: string; level: number; moves: string[] }[] = [
+        { id: 'mt-blaze', species: 'Moltres', level: 11, moves: ['Gust', 'Leer', 'Ember', 'Safeguard'] },
+        { id: 'western-cave', species: 'Mewtwo', level: 12, moves: ['Disable', 'Life Dew', 'Swift', 'Ancient Power'] },
+    ];
+
+    for (const { id, species, level, moves } of KITS) {
+        it(`${species} stands up at Lv ${level} knowing ${moves.join(', ')}`, async () => {
+            const def = getDungeonById(id)!;
+            expect(def.boss).toMatchObject({ species, kit: 'level' });
+            const bossLv = bossLevel(dungeonLevel(def.index));
+            expect(bossLv).toBe(level);
+            const [boss] = await spawn(def, { level: bossLv });
+            expect(boss.speciesName).toBe(species);
+            expect(boss.moves).toEqual(moves);
+        });
+    }
+});
+
 describe('Chime rings Heal Bell under the Skyreach bell (doc 70 §14 item 8)', () => {
     afterEach(() => vi.restoreAllMocks());
 
@@ -132,8 +161,8 @@ describe('Chime rings Heal Bell under the Skyreach bell (doc 70 §14 item 8)', (
         );
     });
 
-    it('knows only moves that exist, from Chimecho\'s own learnset, under the run\'s boss BP cap', () => {
-        const learnset = (pmdLevelUpMoves('Chimecho') ?? []).map(([, move]) => move);
+    it('knows only moves that exist, from Chimecho\'s own learnset, under the run\'s boss BP cap', async () => {
+        const learnset = (await levelUpLearnset('Chimecho')).map(([, move]) => move);
         const cap = Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(dungeonLevel(SKYREACH.index)));
         expect(CHIME_BELL_MOVES).toHaveLength(4);
         for (const move of CHIME_BELL_MOVES) {

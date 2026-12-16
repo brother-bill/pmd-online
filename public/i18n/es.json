@@ -591,7 +591,7 @@
                 "chat-intro": "El gremio guarda insignias para los equipos que se hablan entre sí. La tuya está en un cajón.",
                 "pond": "Whiscash ha salido a la superficie cada hora hoy y ha mirado colina arriba.",
                 "yard": "Munchlax ha pintado con tiza un tablero de juego en el Recinto del Gremio. Dos veces. La lluvia se llevó el primero.",
-                "post-intro": "Hay correo para tu equipo. Está abajo, en el Embarcadero, que es justo lo contrario del correo.",
+                "post-intro": "Hay correo para tu equipo. Está arriba, en la Oficina de Correos Pelipper del Recinto del Gremio, donde le están suspirando.",
                 "festival": "Están colgando farolillos de papel abajo, en el Embarcadero. Jirachi no para de despertarse para preguntar si ya es de noche.",
                 "long-walk": "{{partner}} quiere pasear al atardecer.",
                 "saltlight-epilogue": "Ampharos se ha ido pronto del gremio esta noche. Alguien lo ha visto en el camino de la costa, con un farol.",
@@ -605,7 +605,7 @@
                 "chat-intro": "Ampharos pone una insignia de chat en la pata de {{player}}. “Tenía un discurso. Te lo ahorro.”",
                 "pond": "Llega recado desde el Embarcadero: Whiscash querría hablar contigo, y no piensa subir la colina para ello.",
                 "yard": "Munchlax llega a la plaza ya a media frase sobre a quién le tocaba.",
-                "post-intro": "Pelipper por fin hace la entrega, tras concluir que entregar es, pensándolo bien, su trabajo."
+                "post-intro": "Pelipper baja volando desde la oficina de correos del Recinto del Gremio, tras concluir que entregar es, pensándolo bien, su trabajo."
             },
             "dismiss": {
                 "now": "Ahora",
@@ -1300,7 +1300,8 @@
                 },
                 "after": {
                     "1": "(Ya van teniendo una edad, ¿eh? Ni idea de a qué venía todo eso.)",
-                    "2": "Ampharos tiene que enterarse de esto. El mostrador del gremio está por allí, al {{way}} de aquí."
+                    "2": "Ampharos tiene que enterarse de esto. El mostrador del gremio está por allí, al {{way}} de aquí.",
+                    "3": "(¿Eh? Acaban de encenderse unos faroles sobre ese viejo agujero junto al mostrador del gremio. Ahí dentro hay escaleras que bajan…)"
                 },
                 "way": {
                     "east": "este",
@@ -1352,7 +1353,7 @@
                         "skip": "Directos al gremio"
                     },
                     "skip": {
-                        "1": "¡¡DIRECTOS AL GRANO!! …Disculpad. Un equipo de los que me gustan. La sala está subiendo por el camino del norte, tras la puerta de la casa del árbol."
+                        "1": "¡¡DIRECTOS AL GRANO!! …Disculpad. Un equipo de los que me gustan. La sala está bajando las escaleras, justo al lado de mi mostrador."
                     },
                     "inside": "Pasad. Sentret tiene vuestros formularios. Yo iré enseguida: tengo que entrar COMO ES DEBIDO.",
                     "square": {
@@ -1362,7 +1363,8 @@
                         "board": "El tablón de trabajos. Aquí publican los Pokémon que necesitan ayuda. Cada aviso es un nombre que alguien quiere mantener encendido.",
                         "gate": "Y la puerta de las mazmorras. El trabajo está ahí fuera. Y volved por ella, también. Esa es la parte más importante.",
                         "north": "¡¡Y ahora, al NORTE!! Los Terrenos del Gremio están subiendo por ese camino. …Dije que lo INTENTARÍA.",
-                        "partner": "¡Un pueblo entero, y vamos a formar parte de él! ¡Vamos, vamos!"
+                        "partner": "¡Un pueblo entero, y vamos a formar parte de él! ¡Vamos, vamos!",
+                        "stairs": "¡Y bajo la plaza, el gremio en persona! Esas escaleras junto a mi tienda bajan a la sala. Volveremos a ellas."
                     },
                     "grounds": {
                         "intro": "¡Los Terrenos del Gremio! Donde los miembros entrenan, comen, juegan y a veces echan la siesta en el césped. La siesta no está en el juramento. Tampoco está en contra.",
@@ -1382,13 +1384,18 @@
                             "open": "El Patio de juegos. Juegos, mesas y Munchlax, que no es un juego pero los gana todos.",
                             "soon": "Ahí irá el Patio de juegos, cuando el pueblo esté listo. Juegos y mesas. Traed algo de picar. Siempre hay quien lo quiere."
                         },
-                        "hall": "¡Y AHÍ está el gremio! La casa del árbol. Por dentro es más grande de lo que parece. Casi todo lo es, con suficientes faroles.",
-                        "partner": "¿Eso es? ¿Ese es el gremio? …¡Es el GREMIO!"
+                        "hall": "¿Y el gremio en sí? ¡Aquí arriba no! Los Terrenos son donde entrenan los miembros. El gremio está bajando ese camino, DEBAJO de la plaza.",
+                        "partner": "¿¡Debajo de la plaza!? …¡El agujero junto a tu tienda! ¡ESE es el gremio!",
+                        "post": "Y esa es la oficina de correos: Pelipper y Pelipper. El correo, el mercado y muchísimos suspiros. Su mostrador se abre a los equipos que el pueblo conoce."
                     },
                     "news": {
                         "1": "¡Ampharos! ¡El Equipo Alakazam acaba de estar aquí, en la plaza! Dijeron que el Bosque Diminuto se había quedado en silencio antes de que lo despejáramos, y que un silencio así se extiende.",
                         "2": "¡¿El Equipo Alakazam?! ¡¿En NUESTRA plaza?! …Disculpad. Si Alakazam vino hasta aquí para escuchar un bosque, ese bosque merecía ser escuchado.",
                         "3": "Un bosque en silencio, y vosotros dos le devolvisteis su canción. Eso es trabajo de farero, digan lo que digan los formularios. Los libros del gremio están abiertos para vosotros."
+                    },
+                    "stairs": {
+                        "1": "Y aquí estamos otra vez: ¡la puerta principal de los Fareros! Se quedó a oscuras cuando el pueblo olvidó, así que nos apañamos un tiempo con la casa del árbol. Ahora sus faroles vuelven a estar encendidos.",
+                        "partner": "¡Escaleras que bajan, con faroles hasta el fondo! ¡Vamos, vamos!"
                     }
                 }
             },
@@ -1854,11 +1861,12 @@
         "square": {
             "post": {
                 "intro": {
-                    "1": "Un Pelipper aguarda tras una pared de casilleros, sujetando un formulario con un ala.",
+                    "1": "Dos Pelipper aguardan tras un largo mostrador: uno sujeta un formulario con un ala; el otro cuenta sacas de correo sin ningún entusiasmo.",
                     "2": "Oficina de trueque. Soy Pelipper: jefe de correos, tasador y la razón de que nada de esto acabe en lágrimas.",
                     "3": "Reglamento postal siete-C: solo manejo mercancía registrada. Lo que llevas en la mochila se queda en la mochila.",
                     "4": "Todo lo que compres y todo lo que te envíen llega a tu cámara, aquí. Sácalo cuando lo quieras.",
-                    "5": "Nunca vuelve a entrar. Ese es todo el truco: nada sale de tu mochila, así que nada puede sacarse de ella por arte de magia."
+                    "5": "Nunca vuelve a entrar. Ese es todo el truco: nada sale de tu mochila, así que nada puede sacarse de ella por arte de magia.",
+                    "sorter": "Y yo soy el otro Pelipper. La cámara y los paquetes son de mi lado. El turno acaba en cuatro horas y nueve minutos. No es que las cuente."
                 },
                 "return": {
                     "1": "¿Otra vez por aquí? La cámara está donde la dejaste. El siete-C sigue vigente."
@@ -1872,7 +1880,7 @@
                 "name": "La Oficina de trueque",
                 "hint": "¡Aquí había una oficina de trueque! ¡Con licencia! ¡Precios justos! Ochenta es ochenta. …¡Ochenta! Cuando vuelva, la llevaré yo. Firmado: Kecleon",
                 "open": "Las persianas de la oficina de trueque están subidas. Los hermanos Kecleon ya están discutiendo sobre márgenes.",
-                "closed": "Un puesto cerrado con un tablero de precios descolorido. Alguien ha tachado “setenta y cinco” y ha escrito “OCHENTA”.",
+                "closed": "El mostrador aún no está abierto para ti. Reglamento postal 7-C: primero la Carta, luego un equipo del que el pueblo haya oído hablar. Aquí estaremos. Siempre estamos aquí.",
                 "soon": "La oficina de trueque volverá a abrir con una expedición futura. Todos los intercambios tendrán licencia. Y serán a ochenta.",
                 "notice": "AVISO: La oficina de trueque HA VUELTO. Todos los precios, justos. Todas las bayas, con licencia. Él ya sabe quién es. Firmado: Kecleon"
             },
@@ -1969,7 +1977,8 @@
                         "jirachi-tomorrow": "Siguiente: el día {{day}} de Jirachi. Llega el próximo día de juego, o antes si completas una mazmorra hasta el final.",
                         "tomorrow": "Siguiente: la historia sigue el próximo día de juego. Cada día empieza a las 2:00 de la madrugada, hora de Nueva York.",
                         "dusk": "Siguiente: la historia sigue al atardecer.",
-                        "clears": "Siguiente: supera los lugares que este acto aún necesita. La pestaña Historia de la Puerta de la mazmorra los muestra."
+                        "clears": "Siguiente: supera los lugares que este acto aún necesita. La pestaña Historia de la Puerta de la mazmorra los muestra.",
+                        "post-office": "Siguiente: una escena te espera en la Oficina de Correos Pelipper, en el Recinto del Gremio."
                     },
                     "unlock": {
                         "after": "Se abre cuando hayan pasado todas las escenas de {{name}}. Superar sus mazmorras no basta por sí solo."
@@ -2040,7 +2049,8 @@
                 "party": "Jugar juntos",
                 "team": "Registro del equipo",
                 "guild": "Gremio de los Fareros",
-                "appraisal": "Xatu"
+                "appraisal": "Xatu",
+                "stairs": "El Gremio de los Fareros"
             },
             "restaurant": {
                 "name": "Café de Spinda",
@@ -2140,6 +2150,11 @@
                         "no": "Buena suerte."
                     },
                     "legacy": "Dijiste a alguien que te llamabas Anthony. Me enteré. No lo repetiremos."
+                },
+                "pecharunt": {
+                    "1": "(sujetando un farol al revés) ¿Es mío?",
+                    "2": "(dándole la vuelta al farol, otra vez mal) ¿Es mío si lo suelto? Qué tontería.",
+                    "3": "(sin soltarlo) …Vale."
                 }
             },
             "poi": {
@@ -2198,6 +2213,9 @@
                 "name": "El Viejo Pozo",
                 "notice": "AVISO: El Viejo Pozo, pasada la Piedra del cruce, ha quedado inscrito en la Carta. Los derechos de agua constan en el banco, en la A. Se ruega no pedirle deseos. (Firmado: Persian.)",
                 "open": "El Viejo Pozo, en la esquina pasada la Piedra del cruce. Derechos de agua archivados en la A. El agua está muy fría y es muy profunda, y es mía. Bueno. Del pueblo. Casi toda mía."
+            },
+            "stairs": {
+                "dark": "Escaleras. Bajan. Oscuras hasta el fondo."
             }
         },
         "daily": {
@@ -5656,7 +5674,8 @@
                 "restaurant": "Café de Spinda",
                 "guildHall": "Gremio de los Fareros",
                 "dungeonFloor": "{{dungeon}} B{{floor}}F",
-                "raid": "Incursión semanal"
+                "raid": "Incursión semanal",
+                "postOffice": "Oficina de Correos Pelipper"
             },
             "in-scene": "🎬 en una escena",
             "teammate": "un compañero",
@@ -6670,6 +6689,12 @@
             "bidoof-savings-taken": {
                 "1": "Se llevaron los ahorros de toda la vida de un Bidoof. …Sensato. Yo se lo habría aconsejado.",
                 "2": "¡Todos sus ahorros! Todos. Y ni un Poké gastado en mi puesto."
+            },
+            "act4-kecleon-bargain": {
+                "1": "Ochenta.",
+                "2": "Setenta y cinco.",
+                "3": "…Ochenta, entonces.",
+                "4": "Vale."
             }
         },
         "grant": {
@@ -6717,7 +6742,8 @@
                 "restaurant": "Spinda te da un",
                 "yard": "Munchlax te entrega un",
                 "gift": "El regalo del Gremio incluye un",
-                "sentry": "Sentret te entrega un"
+                "sentry": "Sentret te entrega un",
+                "egg": "Tu cría traía un"
             },
             "aria": {
                 "throwAway": "Tirar {{item}}, {{n}} unidades",
@@ -6922,7 +6948,9 @@
                     "due": "Puede eclosionar a partir del {{when}}",
                     "time": "Esperando a saber la hora",
                     "ready": "¡Listo para eclosionar!"
-                }
+                },
+                "hatch": "Eclosionar",
+                "hatchAria": "Hacer eclosionar el Huevo"
             }
         },
         "bag": {
@@ -7186,7 +7214,8 @@
         "dungeon": {
             "status": {
                 "unaffected": "¡No afecta a {{name}}!",
-                "blinker-map": "No puedes ver el mapa: te han cegado."
+                "blinker-map": "No puedes ver el mapa: te han cegado.",
+                "y-ray-map": "Cuesta leer el mapa: los objetos y los Pokémon no aparecen en él."
             },
             "item": {
                 "orb-no-effect": "¡El orbe se consumió, pero no tuvo ningún efecto!",
@@ -7335,11 +7364,11 @@
         "district": {
             "north": {
                 "station": {
-                    "guildhall": "El Gremio",
                     "megashop": "Megapiedras",
                     "quiz": "Carpa del test",
                     "dojo": "Dojo de Marowak",
-                    "studio": "Estudio de imagen de {{name}}"
+                    "studio": "Estudio de imagen de {{name}}",
+                    "postoffice": "Oficina de Correos Pelipper"
                 },
                 "quiz": {
                     "retake": "¿Repetir el test de personalidad? El resultado se une a tu equipo como nuevo inicial. Tu progreso nunca se reinicia.",
@@ -7394,9 +7423,9 @@
             },
             "south": {
                 "station": {
-                    "post": "Oficina de trueque",
                     "spring": "Manantial Lumínico",
-                    "pond": "Estanque de Whiscash"
+                    "pond": "Estanque de Whiscash",
+                    "courier": "Mensajero"
                 },
                 "sign": {
                     "title": "↓ El Embarcadero",
@@ -7434,6 +7463,11 @@
                         "2": "Conchas, madera a la deriva, un botón perdido... la marea deja algo distinto cada mañana.",
                         "name": "Línea de marea"
                     }
+                },
+                "courier": {
+                    "1": "¿Buscas la Oficina de trueque? ¡Se ha mudado! Al norte, en el Recinto del Gremio. El edificio con forma de Pelipper. Discretos, no son.",
+                    "2": "Pelipper sigue volando la ruta del mar. Solo que ahora lo clasifica todo en el norte, con el otro. Yo subo las sacas por la cuesta.",
+                    "3": "La Oficina de Correos Pelipper: camino del norte, Recinto del Gremio, la puerta con forma de Pelipper. Ahora hay dos ahí dentro. El mismo pájaro. Dos veces."
                 }
             },
             "exit": {
@@ -7458,6 +7492,36 @@
                         "1": "¡Bienvenido de nuevo! Dos tablones en la pared del fondo: el de la IZQUIERDA guarda tu Diario del equipo; el de la derecha, el Registro de Gremios, donde se inscribe cada Gremio. La pluma vuelve.",
                         "2": "Tablón izquierdo: tu Diario del equipo. Tablón derecho: el Registro de Gremios. Ese es todo el sistema de archivo. ¿La guardia de la puerta? Pregúntame. La pluma vuelve.",
                         "3": "Loudred gritó la respuesta antes de que yo la apuntara. Otra vez. Tu diario está en el tablón izquierdo; los Gremios, en el derecho. La pluma vuelve."
+                    }
+                }
+            },
+            "postOffice": {
+                "station": {
+                    "postmaster": "Jefe de correos (Mercado)",
+                    "sorter": "Clasificador (Cámara)"
+                },
+                "postmaster": {
+                    "name": "{{name}}, jefe de correos",
+                    "greeting": {
+                        "1": "Oficina de trueque. Soy Pelipper. Ese también es Pelipper. Nos llegan las cartas del otro. Las leemos. Es el único correo divertido.",
+                        "2": "Reglamento postal 7-C: el mostrador está atendido en todo momento.",
+                        "3": "Firma aquí. …Eso es la cama de paja. Has firmado la cama."
+                    },
+                    "reply": {
+                        "3": "Las sacas nunca están vacías. Trabajo asegurado. Pásame el té."
+                    }
+                },
+                "sorter": {
+                    "name": "{{name}}, clasificador",
+                    "reply": {
+                        "2": "Por uno de los dos. No dice cuál. No dice despierto.",
+                        "3": "Déjalo. Es una buena cama. Ahora es suya. Tres horas y veinte minutos."
+                    },
+                    "greeting": {
+                        "1": "Cámara y paquetes, de este lado. El mercado, del suyo. Partimos la sala por la mitad para solo tener que hablar a la hora de comer.",
+                        "2": "Tres horas y cuarenta minutos. Luego me voy a casa y me siento en otra cama de paja, que es el sueño.",
+                        "3": "Cerramos cuando las sacas están vacías. Dos horas y cincuenta y un minutos.",
+                        "4": "El gremio está bajando las escaleras junto a Ampharos. Luminoso. Ruidoso. Inspirador. Nosotros estamos aquí arriba. Con las sacas. Cuatro horas y dos minutos. …Ha subido. ¿Cómo ha subido?"
                     }
                 }
             }
@@ -8201,7 +8265,7 @@
                 "disable": "{{move}} está sellado.",
                 "napping": "Dormido; se despertará con los PS al máximo y sin problemas de estado.",
                 "nightmare": "Dormido y perdiendo {{damage}} PS cada {{turns}} turnos.",
-                "blinker": "Solo ve {{tiles}} casilla a su alrededor y no tiene mapa.",
+                "blinker": "Solo ve {{tiles}} casilla a su alrededor y no tiene mapa. Un enemigo o compañero camina en línea recta y ataca lo que le cierre el paso.",
                 "terrified": "Demasiado asustado para atacar: solo movimientos de estado.",
                 "muzzled": "No puede comer. La barriga sigue bajando.",
                 "exposed": "Descubierto: los movimientos de tipo Normal y Lucha lo alcanzan, y ya no atraviesa las paredes.",
@@ -8228,7 +8292,9 @@
                 "wideGuard": "Rechaza los movimientos que alcanzan a más de un Pokémon.",
                 "quickGuard": "Rechaza los movimientos usados a más de una casilla.",
                 "craftyShield": "Rechaza los movimientos de estado de otros Pokémon.",
-                "matBlock": "Rechaza los movimientos que causan daño de otros Pokémon."
+                "matBlock": "Rechaza los movimientos que causan daño de otros Pokémon.",
+                "dropeye": "Ve {{tiles}} casillas a su alrededor, incluso en una sala (en un piso oscuro, la distancia de ese piso). El mapa sigue funcionando.",
+                "slip": "Camina sobre el agua. La lava y los abismos siguen cerrados."
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
@@ -8375,6 +8441,8 @@
                         "sniper": "Francotirador con un golpe crítico: ×{{factor}} = {{value}}.",
                         "dry-skin": "Piel Seca contra Fuego: ×{{factor}} = {{value}}.",
                         "thick-fat": "Sebo contra Fuego o Hielo: ×{{factor}} = {{value}}.",
+                        "heatproof": "Ignífugo contra Fuego: ×{{factor}} = {{value}}.",
+                        "download": "Descarga sube la estadística con la que ataca este movimiento, tras comparar las dos defensas del objetivo: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidación debilita los movimientos físicos contra él: ×{{factor}} = {{value}}.",
                         "plus-minus": "Más o Menos con su compañero en el piso: ×{{factor}} = {{value}}.",
@@ -8431,7 +8499,7 @@
                 "notesHeading": "Conviene saber",
                 "note": {
                     "ranges": "Un rango significa que cada piso sortea su propio número dentro de él.",
-                    "shopFirst": "Cada piso sortea primero una Tienda de Kecleon, y un piso con tienda nunca tiene Casa Monstruo. Una Casa Monstruo guarda sus propios objetos y trampas, además de las cantidades de arriba.",
+                    "shopFirst": "Cada piso sortea primero una Tienda de Kecleon, y un piso con tienda nunca tiene Casa Monstruo. Una Casa Monstruo es una sala con sus propios objetos, además de las cantidades de arriba, y también trampas donde el piso pone trampas, así que una sala llena de objetos es la señal. Entra en ella y sus Pokémon caen desde arriba.",
                     "money": "Más o menos el {{percent}}% de lo que hay en el suelo son montones de Poké.",
                     "terrain": "Los lagos y ríos son el agua, la lava o el abismo de la propia mazmorra. Solo sustituyen roca, así que nunca inundan una sala ni el camino a la escalera.",
                     "hiddenStairs": "Nunca hay escalera oculta en el piso anterior a un jefe.",
@@ -9923,6 +9991,10 @@
             "rank": "Rango {{rank}}",
             "travel": "Viajar",
             "travel_here": "Estás aquí",
+            "travel_population": {
+                "one": "{{count}} aquí",
+                "other": "{{count}} aquí"
+            },
             "travel_hint": "Elige un lugar para ir allí al instante.",
             "travel_stop": {
                 "square": {
@@ -9939,7 +10011,7 @@
                 },
                 "guild": {
                     "name": "El Gremio",
-                    "detail": "Frente a la puerta de la casa del árbol, en el Recinto del Gremio."
+                    "detail": "En lo alto de las escaleras del gremio, junto a la tienda de Ampharos en la plaza."
                 },
                 "cafe": {
                     "name": "Café de Spinda",
@@ -11398,7 +11470,8 @@
                 "club": "El Estadio",
                 "restaurant": "Café de Spinda",
                 "colosseum": "Coliseo de Marowak",
-                "guildHall": "Gremio de los Fareros"
+                "guildHall": "Gremio de los Fareros",
+                "postOffice": "Oficina de Correos Pelipper"
             },
             "status": {
                 "loading": "Cargando…",
@@ -11419,7 +11492,9 @@
             "done": "¡Enhorabuena! ¡{{from}} ha evolucionado a {{to}}!",
             "skip": "Saltar",
             "tapToSkip": "Toca para saltar",
-            "continue": "Continuar"
+            "continue": "Continuar",
+            "form-start": "¡{{from}} está cambiando de forma!",
+            "form-done": "¡{{from}} ha cambiado a {{to}}!"
         },
         "board": {
             "notices": "Avisos ({{count}})",
@@ -11603,7 +11678,7 @@
                 "square-plot": "La parcela del camino del oeste",
                 "square-pond": "Abre el Estanque de Whiscash",
                 "square-yard": "Abre el patio de juegos",
-                "square-post-intro": "La estación de correo de Pelipper",
+                "square-post-intro": "La Oficina de Correos Pelipper",
                 "act2-sea-sound": "El sonido del mar",
                 "act2-team-alakazam": "El Equipo Alakazam, otra vez",
                 "act2-jirachi-day-1": "Una estrella que bostezó",
@@ -11739,7 +11814,9 @@
                     "use-named": "Empezar una historia con {{title}}",
                     "lines": "Diálogos de la historia ({{n}})",
                     "missing": "Esa plantilla no se puede usar en esta partida."
-                }
+                },
+                "import": "Importar una historia",
+                "imported": "Se importó «{{title}}»."
             },
             "lines": {
                 "open": "Líneas",
@@ -11839,9 +11916,6 @@
                     "ask-opt": {
                         "go": "Vamos.",
                         "later": "Todavía no."
-                    },
-                    "company": {
-                        "1": "El Equipo Granuja puede esperar a que estemos solos. Esa persecución es nuestra."
                     },
                     "go": {
                         "1": "Bien. A los callejones."
@@ -12381,9 +12455,6 @@
                 "ask-opt": {
                     "go": "Subir los Escalones.",
                     "later": "Todavía no."
-                },
-                "company": {
-                    "1": "Esto es cosa de nosotros dos. Chime cuenta cabezas."
                 },
                 "go": {
                     "1": "Entonces subimos. Los dos."
@@ -16630,6 +16701,11 @@
                     "1": "La campana agrietada de Ho-Oh cuelga junto al viejo pozo.",
                     "2": "Es de Ho-Oh, de la torre que ardió. {{partner}} la colgó allí la mañana en que bajasteis al Barranco."
                 }
+            },
+            "epilogue": {
+                "cubchoo": {
+                    "notice": "El Monte Glacial Gigante ahora canta de noche. Su Estribillo volvió a casa. El señor Ala-snf-kazam ha vuelto. Tengo una bufanda. No tiene nada que ver. De: Cubchoo"
+                }
             }
         },
         "expeditions": {
@@ -16725,7 +16801,11 @@
             "hour-opens": "Empieza a las {{time}}",
             "hour-level": "Necesita Nv {{level}}",
             "hour-passed": "Ha cambiado la hora: el Manantial ofrece ahora otra forma.",
-            "evolve-hour-aria": "Evolucionar a {{species}} en {{into}}, {{window}}"
+            "evolve-hour-aria": "Evolucionar a {{species}} en {{into}}, {{window}}",
+            "form-rule": "Un Lycanroc puede cambiar a la forma de la hora, gratis, tantas veces como quieras.",
+            "form-free": "Gratis",
+            "form-aria": "Cambiar a {{species}} en {{into}}, {{window}}, gratis",
+            "form-current": "Ya es {{form}}, la forma de esta hora. Puede pasar a {{next}} desde las {{time}} ({{window}})."
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",
@@ -16762,6 +16842,29 @@
             "return-shell": "Devolver al remitente: medio nombre"
         },
         "region": {
+            "evensong": {
+                "name": "Canto de Vísperas",
+                "slurpuff": {
+                    "1": "Tienes hambre de algo calentito. Un bollo, con azúcar por encima. Te lo olí desde la puerta.",
+                    "2": "Soy demasiado mayor para abrir. Abro igual. El horno nuevo está encendido cada mañana. Nadie se acuerda de encenderlo."
+                },
+                "small": {
+                    "1": "Buenas tardes. Hay sitio en el escalón, si quieres. El mismo escalón.",
+                    "2": "Antes esperaba aquí la canción. Ahora solo me siento a escucharla. Cada anochecer. El mismo escalón."
+                },
+                "whiscash": {
+                    "1": "Jo, jo. Ahora subo por el río casi todas las tardes. Ella se sentaba más o menos aquí.",
+                    "2": "El agua es la misma agua. Jo, jo. Es lo único del pueblo que no se ha hecho viejo."
+                },
+                "chime": {
+                    "1": "(un tintineo suave) Al anochecer subo y la canto. Una, dos, tres estrofas. Luego el pueblo se va a dormir. Bien.",
+                    "2": "Cada farol de la calle lleva un nombre. Los cuento antes de cantar. Todos. Cada tarde."
+                },
+                "lamp": {
+                    "1": "Un farol de hierro junto a una puerta a oscuras, con un nombre pintado en pequeño en el cristal. El gremio encendió uno por cada nombre que ya no está.",
+                    "name": "Farol de la puerta"
+                }
+            },
             "halfturn": {
                 "bell": {
                     "1": "Una campanita en un poste junto al muelle. Lleva atada una nota que dice: TOCAD UNA VEZ. EL FERRI YA OS HA OÍDO.",
@@ -17740,6 +17843,18 @@
                     "usage": "Imágenes en este dispositivo: {{used}} MB de {{limit}} MB.",
                     "delete": "Borrar",
                     "unreadableStories": "Hay una historia en este dispositivo que esta versión del juego no puede leer, así que una imagen que use puede aparecer aquí. Actualiza el juego antes de borrar una de la que no estés seguro."
+                },
+                "export": {
+                    "heading": "Exportar",
+                    "file": "Exportar a un archivo",
+                    "copy": "Copiar como texto",
+                    "hint": "Un archivo que puedes guardar como copia o dar a un amigo para que lo importe. Tus propias imágenes se quedan en este dispositivo.",
+                    "checking": "Revisando la historia…",
+                    "fixFirst": "Primero arregla las {{n}} cosas que encontró Revisar, para que el archivo se pueda importar.",
+                    "done": "Descargado {{name}}.",
+                    "copied": "La historia se copió al portapapeles.",
+                    "copyRefused": "El navegador no quiso copiar. Usa Exportar a un archivo.",
+                    "refused": "Esta historia aún no se puede escribir en un archivo. Mira la pestaña Revisar."
                 }
             },
             "premise": {
@@ -17853,6 +17968,74 @@
                     "peachShadow": "Una sombra con forma de melocotón",
                     "erased": "▯▯▯"
                 }
+            },
+            "import": {
+                "title": "Importar una historia",
+                "hint": "Elige un archivo de historia (.pmdstory.json) o pega el texto de una historia. Primero se revisa: no se guarda nada a menos que se pueda leer entera.",
+                "pick": "Elegir un archivo",
+                "paste": {
+                    "label": "O pega aquí el texto de la historia",
+                    "read": "Importar el texto pegado"
+                },
+                "reading": "Leyendo la historia…",
+                "problem": "{{where}}: {{what}}",
+                "where": {
+                    "story": "La historia",
+                    "cast": "Reparto, n.º {{n}}",
+                    "picture": "Imagen n.º {{n}}",
+                    "act": "Acto {{act}}",
+                    "scene": "Acto {{act}}, escena {{scene}}",
+                    "row": "Acto {{act}}, escena {{scene}}, fila {{row}}"
+                },
+                "refused": {
+                    "tooLarge": "Este archivo es demasiado grande para ser una historia. No se guardó nada.",
+                    "notJson": "Esto no es un archivo de historia: el juego no pudo leerlo como tal. No se guardó nada.",
+                    "notAPack": "Esto no es un archivo de historia. No se guardó nada.",
+                    "newer": "Esta historia se hizo con una versión más nueva del juego. Actualiza el juego e impórtala otra vez. No se guardó nada.",
+                    "invalid": "Esta historia no está escrita como una historia puede guardarse. No se guardó nada. Lo que está mal:",
+                    "hashMismatch": "Este archivo cambió después de exportarse, así que no es de fiar. Expórtalo otra vez. No se guardó nada.",
+                    "unknownName": "Esta historia nombra cosas que esta versión del juego no tiene. No se guardó nada. Lo que falta:",
+                    "brokenReference": "Partes de esta historia apuntan a cosas que no están en ella. No se guardó nada. Lo que está mal:",
+                    "unsafeText": "Esta historia tiene texto que una historia no puede mostrar. No se guardó nada. Dónde está:",
+                    "unreadable": "No se pudo leer el archivo. Prueba a elegirlo otra vez. No se guardó nada.",
+                    "noWords": "Los textos del juego aún no se han cargado, así que la historia no se puede revisar. Inténtalo otra vez con conexión. No se guardó nada.",
+                    "more": "…y {{n}} más."
+                },
+                "same": "«{{title}}» ya está en este dispositivo, igual que en el archivo. No se cambió nada.",
+                "differs": "Ya tienes en este dispositivo otra versión de «{{title}}». ¿Conservar las dos, o reemplazar la tuya por la del archivo?",
+                "keepBoth": "Conservar las dos",
+                "replace": "Reemplazar la mía",
+                "saved": {
+                    "conflict": "Otra pestaña acaba de guardar esta historia. Inténtalo otra vez.",
+                    "full": "No queda espacio para historias en este dispositivo. Borra una e inténtalo otra vez.",
+                    "unavailable": "Este dispositivo no puede guardar historias: su almacenamiento del navegador está desactivado.",
+                    "invalid": "Esta historia no se pudo guardar. No se cambió nada."
+                }
+            }
+        },
+        "eggs": {
+            "notice": {
+                "moving": "¡Tu Huevo se mueve! Está a punto de eclosionar. Hazlo eclosionar en el almacén de Kangaskhan.",
+                "dismiss": "Vale"
+            },
+            "hatch": {
+                "title": "¡El Huevo está eclosionando!",
+                "ok": "Vale",
+                "cracking": "¿Eh? El Huevo se mueve…",
+                "hatched": "¡Del Huevo ha salido {{species}}!",
+                "hatched-shiny": "¡Del Huevo ha salido un {{species}} variocolor!",
+                "gender-male": "Es macho, de nivel {{level}}.",
+                "gender-female": "Es hembra, de nivel {{level}}.",
+                "gender-none": "No tiene género. Es de nivel {{level}}.",
+                "egg-move": "Conoce el movimiento huevo {{move}}.",
+                "item": "Traía un objeto: {{item}}. Solo ayuda a este {{species}}.",
+                "item-later": "El objeto {{item}} llegará a tu bolsa cuando se pueda usar.",
+                "storage": "{{species}} te espera en el almacén. Añádelo a tu equipo desde Equipo en el menú.",
+                "roster-full": "Tu plantilla está llena ({{cap}} Pokémon), así que el Huevo aún no puede eclosionar. Esperará hasta que hagas sitio.",
+                "register-not-yet": "El Registro del Gremio dice que aún no es el momento para este Huevo. Esperará.",
+                "register-unreachable": "Ahora no se puede contactar con el Registro del Gremio, así que el Huevo aún no puede eclosionar. Esperará. Inténtalo de nuevo pronto.",
+                "not-ready": "El Huevo aún no está listo para eclosionar.",
+                "none": "Aquí no hay ningún Huevo que eclosionar."
             }
         }
     },
@@ -19399,6 +19582,14 @@
                 "matBlock": {
                     "applied": "¡{{name}} se resguarda tras un tatami!",
                     "expired": "¡El Escudo Tatami de {{name}} se desvaneció!"
+                },
+                "dropeye": {
+                    "applied": "¡La vista de {{name}} se nubló!",
+                    "expired": "¡{{name}} vuelve a ver con claridad!"
+                },
+                "slip": {
+                    "applied": "¡{{name}} puede caminar sobre el agua!",
+                    "expired": "{{name}} ya no puede caminar sobre el agua."
                 }
             },
             "move": {
@@ -19579,6 +19770,8 @@
                 "resynced": "Piso multijugador resincronizado desde el anfitrión. Se reanuda.",
                 "rejoin-hint": "Este piso sigue desincronizado. Recarga la página para volver con tu grupo.",
                 "reconnecting": "Tus acciones aún no han llegado al anfitrión. Reconectando…",
+                "refunded": "Tu {{item}} nunca llegó al anfitrión. Vuelve a estar en tu bolsa.",
+                "refund-full": "Tu {{item}} nunca llegó al anfitrión, ¡pero tu bolsa está demasiado llena para recuperarlo! Se ha perdido.",
                 "desync-reason": {
                     "scene-replay": "un evento del piso no se pudo reproducir",
                     "own-gap": "el anfitrión perdió la pista de sus propios eventos del piso",
@@ -19665,6 +19858,27 @@
             "egg": {
                 "moved": "¡Tu Huevo se movió!",
                 "kept": "No sueltas {{item}}."
+            },
+            "lookalike": {
+                "hurt": "¡{{name}} se comió {{item}}! ¡Ay! ¡{{name}} recibió {{amount}} de daño!",
+                "see-ya": "{{name}}: «¡Hasta luego!»",
+                "sob": {
+                    "look": "{{name}} se quedó mirando {{item}}...",
+                    "tears": "¡Algo en ello hizo llorar a {{name}}!",
+                    "resolve": "¡{{name}} lloró todo lo que tenía que llorar y encontró nuevas fuerzas!"
+                },
+                "nothing-for": "{{item}} no le hizo nada a {{name}}...",
+                "reviser": {
+                    "revived": "¡{{name}} revivió gracias a {{item}}!",
+                    "laughing": "...¡pero {{name}} se echó a reír y volvió a debilitarse!",
+                    "plain": "{{item}} se convirtió en {{result}}."
+                },
+                "dough": {
+                    "eaten": "¡{{name}} se comió {{item}}! Olía a dinero...",
+                    "next-floor": "¡En este piso hay más Poké de lo normal!",
+                    "aegis": "{{item}} no tuvo efecto en esta mazmorra..."
+                },
+                "sticky": "¿Eh? ¡{{item}} de la bolsa se volvió pegajoso!"
             }
         },
         "hud": {
@@ -20044,7 +20258,9 @@
                 "wideGuard": "Vasta Guardia",
                 "quickGuard": "Anticipo",
                 "craftyShield": "Truco Defensa",
-                "matBlock": "Escudo Tatami"
+                "matBlock": "Escudo Tatami",
+                "dropeye": "Vista nublada",
+                "slip": "Caminaguas"
             }
         },
         "name": {
@@ -20795,9 +21011,8 @@
             }
         },
         "story_run": {
-            "party": "Las expediciones de historia son solo para tu equipo. Deja el grupo para emprender esta.",
             "floors": "Pisos: {{floors}}",
-            "solo": "Una expedición de historia es solo para tu equipo: sin grupo y sin peticiones de rescate."
+            "solo": "Una expedición de historia no admite peticiones de rescate."
         },
         "dialog_label": "Salir a explorar: elige un lugar",
         "event": {

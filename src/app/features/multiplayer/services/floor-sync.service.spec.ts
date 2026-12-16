@@ -2550,7 +2550,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             followFloor('aaa-host');
             (sync as unknown as { _desync: { set(v: string): void } })._desync.set('test');
             expect(sync.reportItemDropped(AT, 'apple_red', 2, undefined, true)).toBe(false);
-            expect(sync.reportItemHitPeer(PEER, 'oran_berry')).toBe(false);
+            expect(sync.reportItemHitPeer(PEER, 'oran_berry', true)).toBe(false);
             expect(sync.submitThrow(throwIntent)).toBeNull();
             expect(session.intentsSent).toEqual([]);
             expect(sync.takeUnsentItems()).toEqual([]);
@@ -2558,13 +2558,13 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
 
         it('returns false off a floor too', () => {
             expect(sync.reportItemDropped(AT, 'apple_red', 1, undefined, true)).toBe(false);
-            expect(sync.reportItemHitPeer(PEER, 'oran_berry')).toBe(false);
+            expect(sync.reportItemHitPeer(PEER, 'oran_berry', true)).toBe(false);
         });
 
         it('an acknowledged drop, hit report and host throw are owed nothing', () => {
             followFloor('aaa-host');
             expect(sync.reportItemDropped(AT, 'apple_red', 2, undefined, true)).toBe(true);
-            expect(sync.reportItemHitPeer(PEER, 'oran_berry')).toBe(true);
+            expect(sync.reportItemHitPeer(PEER, 'oran_berry', true)).toBe(true);
             expect(sync.submitThrow(throwIntent)).toBe(3);
             seen(3);
             expect(sync.outboxPending()).toBe(false);
@@ -2574,7 +2574,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         it('one still in the outbox when the floor ends is returned exactly once', () => {
             followFloor('aaa-host');
             sync.reportItemDropped(AT, 'apple_red', 2, undefined, true);
-            sync.reportItemHitPeer(PEER, 'oran_berry');
+            sync.reportItemHitPeer(PEER, 'oran_berry', true);
             sync.submitThrow({ ...throwIntent, itemKey: 'iron_thorn' });
             // The host has only the first.
             seen(1);
@@ -2627,11 +2627,18 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             expect(sync.takeUnsentItems()).toEqual([]);
         });
 
+        it('a hit report that does not carry the item is never tracked', () => {
+            followFloor('aaa-host');
+            expect(sync.reportItemHitPeer(PEER, 'oran_berry')).toBe(true);
+            expect(sync.outboxPending()).toBe(true);
+            expect(sync.takeUnsentItems()).toEqual([]);
+        });
+
         it('a report held behind a strike counts as queued, and is owed once it is sent', () => {
             followFloor('aaa-host');
             sync.holdStrikeReports();
             expect(sync.reportItemDropped(AT, 'apple_red', 1, undefined, true)).toBe(true);
-            expect(sync.reportItemHitPeer(PEER, 'oran_berry')).toBe(true);
+            expect(sync.reportItemHitPeer(PEER, 'oran_berry', true)).toBe(true);
             expect(session.intentsSent).toEqual([]);
             sync.releaseStrikeReports();
             expect(sync.takeUnsentItems()).toEqual([
@@ -2643,7 +2650,7 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
         it("the floor host's own reports, handled inline, are never returned", () => {
             hostFloor();
             expect(sync.reportItemDropped(AT, 'apple_red', 1, undefined, true)).toBe(true);
-            expect(sync.reportItemHitPeer(PEER, 'oran_berry')).toBe(true);
+            expect(sync.reportItemHitPeer(PEER, 'oran_berry', true)).toBe(true);
             expect(sync.submitThrow(throwIntent)).not.toBeNull();
             expect(sync.takeUnsentItems()).toEqual([]);
         });

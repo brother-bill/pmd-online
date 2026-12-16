@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { playHubGhostMove, updateHubGhostAnimation } from './hub-ghost-animation';
+import { playHubGhostMove, showHubGhostNow, updateHubGhostAnimation } from './hub-ghost-animation';
 import type { HubGhostAnimation } from './hub-ghost-animation';
 
 function ghost(): HubGhostAnimation {
@@ -44,5 +44,16 @@ describe('hub ghost move animations', () => {
         expect(peer.driver.setIdle).not.toHaveBeenCalled();
         updateHubGhostAnimation(peer, false, 'left', 200 + BALANCE.hubMoveFlourishHoldMs);
         expect(peer.driver.setIdle).toHaveBeenCalledExactlyOnceWith('left');
+    });
+
+    it('a ghost back in view replays its walk or idle even when nothing changed, and drops a stale flourish', () => {
+        const peer = ghost();
+        peer.flourishUntil = 10_000;
+        showHubGhostNow(peer, true, 'left');
+        expect(peer.driver.playWalk).toHaveBeenCalledExactlyOnceWith('left');
+        expect(peer.flourishUntil).toBe(0);
+        showHubGhostNow(peer, false, 'up');
+        expect(peer.driver.setIdle).toHaveBeenCalledExactlyOnceWith('up');
+        expect(peer).toMatchObject({ walking: false, direction: 'up' });
     });
 });

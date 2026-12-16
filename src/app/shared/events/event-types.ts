@@ -195,7 +195,18 @@ export interface EventMap {
     /** Poké value of the goods walked off with (the run-end penalty rides it). */
     [AppEvents.KECLEON_THEFT]: { value: number };
     /** Arc/pierce throw visual (doc 06 §3.6): scene tweens the item sprite. */
-    [AppEvents.PEER_ITEM_HIT]: { peerEntityId: string; itemKey: string };
+    [AppEvents.PEER_ITEM_HIT]: {
+        peerEntityId: string;
+        itemKey: string;
+        /**
+         * This hit carries the item that left OUR bag (doc 39 §3.1, #6482):
+         * the first supportive hit of a throw we resolved ourselves. A co-op
+         * refund for a hit that never reached the floor host pays back only
+         * a marked one. Absent on a second teammate down a piercing line,
+         * and beside a host-resolved throw, whose own intent carries it.
+         */
+        fromBag?: true;
+    };
     /**
      * Spend `itemKey` to bring `peerId` back (doc 10 §5). `thrown` only
      * changes the line in the log — the intent, the spend and the refund are

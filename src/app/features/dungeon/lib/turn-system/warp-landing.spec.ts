@@ -141,8 +141,10 @@ describe('a warp never lands in a sealed region', () => {
         }
     });
 
-    it('a walker on DL 1 seed 210 (11 ground tiles walled off) never lands in that pocket', () => {
-        const { tiles, spawn, stairs } = realFloor(1, 210);
+    it('a walker on DL 1 seed 48 (4 ground tiles walled off) never lands in that pocket', () => {
+        // Seed 210 had an 11-tile pocket until generator 18, whose own stairs
+        // check rebuilt that layout.
+        const { tiles, spawn, stairs } = realFloor(1, 48);
         const walkable = groundRegion(tiles.length, (x, y) => isGround(tiles, x, y), [stairs]);
         const pocket: GridPoint[] = [];
         for (let x = 0; x < tiles.length; x++) {
@@ -150,7 +152,7 @@ describe('a warp never lands in a sealed region', () => {
                 if (isGround(tiles, x, y) && !walkable.has(x, y)) pocket.push({ x, y });
             }
         }
-        expect(pocket.length).toBe(11);
+        expect(pocket.length).toBe(4);
 
         const { engine, player } = makeEngine(tiles, spawn, 'Pikachu');
         for (const at of landings(engine, player, 300)) {

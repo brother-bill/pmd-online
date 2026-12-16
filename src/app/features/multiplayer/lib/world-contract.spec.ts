@@ -113,16 +113,15 @@ const QUICK_CHAT = { k: 'q', p: 'greet.hello', t: '', ts: 1_727_600_000_000, seq
 
 /**
  * Region rooms the contract lists ahead of their map (doc 68 §5): each a
- * `REGIONS` id with no `REGION_MAPS` entry yet, or Evensong, a story place
- * that is not a `REGIONS` row. A map that ships for one takes it off this
- * list (the spec below fails until it does).
+ * `REGIONS` id with no `REGION_MAPS` entry yet. A map that ships for one takes
+ * it off this list (the spec below fails until it does). Evensong, a story
+ * place that is not a `REGIONS` row, was here until its map shipped (#6491).
  */
 const REGION_ROOMS_AHEAD_OF_THEIR_MAP: readonly string[] = [
     'the-hometown-wilds',
     'the-lantern-marches',
     'the-riftfall-isles',
     'the-sunless-span',
-    'evensong',
 ];
 
 describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
@@ -142,7 +141,7 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             const regionIds = new Set(REGIONS.map(region => region.id));
             for (const id of REGION_ROOMS_AHEAD_OF_THEIR_MAP) {
                 expect(mapped.has(id), `${id} has a map now: take it off the list`).toBe(false);
-                expect(regionIds.has(id) || id === 'evensong', id).toBe(true);
+                expect(regionIds.has(id), id).toBe(true);
                 expect(WORLD_REGION_IDS, id).toContain(id);
             }
         });

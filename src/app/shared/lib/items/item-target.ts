@@ -1,5 +1,5 @@
 import { BALANCE } from '../../config/balance.config';
-import type { ItemDef, ItemEffect } from '../../config/item-registry';
+import { lookalikeCounterpart, type ItemDef, type ItemEffect, type LookalikeVariant } from '../../config/item-registry';
 import { logLine, type LogLine } from '../log-line/log-line';
 import { statLabel } from '../log-line/stat-label';
 import { chebyshev } from '../grid/grid-util';
@@ -52,9 +52,33 @@ const PARTY_TARGETED_EFFECTS: ReadonlySet<ItemEffect['kind']> = new Set([
     'iq-gain',
 ]);
 
+/**
+ * Which lookalikes (doc 06 §3.12) ask "who?". A lookalike asks the question
+ * its counterpart asks, so the bag menu never gives the disguise away: the
+ * Oren Berry asks like the Oran Berry, the Mix Elixir like the Max Elixir,
+ * the Via Seed like the Vile Seed and the Dough Seed like the Doom Seed. The
+ * Reviser Seed asks what the Reviver Seed asks, which is nothing here: it is
+ * deliberately not `itemRevivesTeammate`, so no body list ever offers it.
+ * Two counterparts are never used from the bag (the Gravelerock and the
+ * Geo Pebble are ammunition), so those two follow their effect: the
+ * Gravelyrock's species check needs an eater, and the Gone Pebble's tears
+ * are its user's own. A mapped record, so a new variant decides.
+ */
+const LOOKALIKE_TARGETED: Readonly<Record<LookalikeVariant, boolean>> = {
+    'hurt-eater': true,
+    'species-pp': true,
+    'species-iq': true,
+    'sob-endure': false,
+    'see-ya-warp': true,
+    reviser: false,
+    dough: true,
+};
+
 /** Does using this item mean choosing WHICH party member it lands on? */
 export function itemNeedsPartyTarget(def: ItemDef | undefined): boolean {
-    return !!def && PARTY_TARGETED_EFFECTS.has(def.effect.kind);
+    if (!def) return false;
+    if (def.effect.kind === 'lookalike') return LOOKALIKE_TARGETED[def.effect.variant];
+    return PARTY_TARGETED_EFFECTS.has(def.effect.kind);
 }
 
 /**
@@ -260,6 +284,19 @@ export function partyTargetRow(
         case 'teach-move': {
             const { fact, disabled } = tmTargetFact(effect.move, member.moves, learnable[member.id]);
             return row(fact, disabled);
+        }
+
+        // A lookalike shows its counterpart's row, fact and refusal alike:
+        // an Oren Berry offered to a Pokémon at full HP is refused as an
+        // Oran Berry would be. With no targeted counterpart (the Gravelyrock
+        // looks like ammunition) it is the level, the row's plain glance.
+        // The Mix Elixir too: every row is the Max Elixir's, a Linoone's or
+        // not, as Explorers of Sky shows nothing (owner, 2026-12-15).
+        case 'lookalike': {
+            const counterpart = lookalikeCounterpart(def);
+            return counterpart && itemNeedsPartyTarget(counterpart)
+                ? partyTargetRow(counterpart, member, learnable)
+                : row(logLine('story.bag.target.level', { level: member.stats.level }));
         }
 
         // `stat-stage` (Violent / Vile Seed) moves a stage on whoever eats it

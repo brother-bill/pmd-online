@@ -1,3 +1,4 @@
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -53,6 +54,23 @@ const TAB_TEXT: Readonly<Record<PostTab, { readonly label: string; readonly subt
  * stall or parcels, so a guest gets the sign-in state there instead.
  */
 export const GUEST_BROWSABLE_TABS: ReadonlySet<PostTab> = new Set<PostTab>(['market', 'imports']);
+
+/**
+ * What the Post is opened with: the counter it opens on (doc 87 §2.1). The
+ * Pelipper Post Office has two birds behind one counter, and each opens the
+ * Post on his own side: the postmaster on the Market, the sorter on the
+ * Vault. The strip still shows all five, so nothing is behind the wrong
+ * bird. No data (every other caller) opens on the Market.
+ */
+export interface TradePostDialogData {
+    readonly tab?: PostTab;
+}
+
+/** The counter a `TradePostDialogData` opens on: its own when it names one of the five, else the Market. */
+export function openingPostTab(data: TradePostDialogData | null | undefined): PostTab {
+    const tab = data?.tab;
+    return tab && POST_TABS.includes(tab) ? tab : 'market';
+}
 
 let nextId = 0;
 
@@ -474,7 +492,8 @@ export class TradePostDialogComponent {
     /** Labels resolved once: the strip prints strings, not keys. */
     protected readonly tabs = POST_TABS.map(key => ({ key, label: this.t(TAB_TEXT[key].label) }));
 
-    protected readonly tab = signal<PostTab>('market');
+    private readonly data = inject<TradePostDialogData | null>(DIALOG_DATA, { optional: true });
+    protected readonly tab = signal<PostTab>(openingPostTab(this.data));
     private readonly strip = viewChild<PmdTabStripComponent<PostTab>>('strip');
     protected readonly notice = this.store.notice;
     protected readonly source = this.store.source;
@@ -543,7 +562,8 @@ export class TradePostDialogComponent {
         // Recovery starts with the visit, but is narrated only once the first
         // load is in: that load clears the notice when it lands, and would
         // otherwise wipe the line saying what arrived. The first load is the
-        // Market counter's, which starts it as it opens.
+        // opening counter's (the Market's, or the one `TradePostDialogData`
+        // names), which starts it as it opens.
         const recovering = this.withdrawals.recover();
         void this.store.firstLoad.then(async () => this.narrateRecovery(await recovering));
         // Dialog-scoped polling (doc 24 §6): the Post is a live market, but it

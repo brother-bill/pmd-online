@@ -94,6 +94,29 @@ describe('EvolutionSceneService', () => {
         expect(document.querySelector('[data-evolution-advance]')).toBeNull();
     });
 
+    it("words a roster member's change of form as one (#6651), and an evolution by default", async () => {
+        const lycanroc: PmdRosterEntry = { ...charmander, species: 'Lycanroc', dexNo: 745 };
+        const scene = TestBed.inject(EvolutionSceneService);
+        const line = () => document.querySelector('cdk-dialog-container .line')?.textContent?.trim();
+
+        const changed = scene.playRoster(lycanroc, { ...lycanroc, species: 'Lycanroc-Dusk' }, 'form');
+        tick();
+        await wait(0);
+        await wait(0);
+        expect(line()).toBe('Lycanroc is changing form!');
+        TestBed.inject(DialogService).closeAll();
+        await changed;
+        tick();
+
+        const evolved = scene.playRoster(charmander, { ...charmander, species: 'Charmeleon', dexNo: 5 });
+        tick();
+        await wait(0);
+        await wait(0);
+        expect(line()).toBe('What? Charmander is evolving!');
+        TestBed.inject(DialogService).closeAll();
+        await evolved;
+    });
+
     it("is driven to the end by the pad alone: B skips, A continues", async () => {
         const done = TestBed.inject(EvolutionSceneService).play({ from: { species: 'Bulbasaur' }, to: { species: 'Ivysaur' } });
         tick();

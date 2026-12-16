@@ -221,7 +221,9 @@ describe('the counts are the generator\'s draws', () => {
                     if (tile.spawn_or_visibility_flags.f_monster) monsters++;
                 }
             }
-            seen.traps = widen(seen.traps, traps);
+            // The floor's own traps can fall inside its house (the trap step
+            // passes over house tiles), so they are tallied on floors without one.
+            if (!status.has_monster_house) seen.traps = widen(seen.traps, traps);
             seen.items = widen(seen.items, items);
             seen.buried = widen(seen.buried, buried);
             seen.wild = widen(seen.wild, Math.min(monsters, BALANCE.maxEnemiesPerFloor));

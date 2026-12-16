@@ -372,6 +372,70 @@ has both. A species with one gender, or none, keeps its own.
   button, `libGameBtn`, inside `PmdDialogFrameComponent`; keyboard, pad and
   touch alike; text in `public/i18n` (en, es, ja).
 
+**As built (EG-6, #6572, 2026-12-15).**
+
+- **The rules** are `features/town/lib/eggs/egg-hatch.ts`, every draw a
+  stream of its own off `eggSeed(egg id)`: `hatchMoves` (the level-1 moves
+  from `getDefaultMoveset(species, 1)`, then every empty slot a different
+  egg move from `eggMovesFor`, or one in the last slot for a Pokémon with
+  four), `hatchItem` (§6), `hatchShiny` (`BALANCE.shinySpawnChance`, the
+  recruit's coat) and `hatchRosterId`, one roster id per Egg. The due check
+  is `eggReady` (`egg-state.ts`): the steps, and a trusted instant past
+  `eggHatchDueAt`; an untrusted clock is never due.
+- **The hatch** is `EggHatchService.hatch` (`features/town/services/`). It
+  hatches only an Egg in the town bag or the Eggs tab (one in a parked
+  run's bag is with that team). It refuses at the roster cap and keeps the
+  Egg. For a signed-in player it asks `RegistryService.mintEgg` first
+  (`POST /pmd/registry/egg`). The row's uuid is the roster id and its coat is
+  the one shown. A 409 or no answer keeps the Egg ("try again soon"), never
+  queued, because the coat is the register's to roll. A 400 or 404 (a
+  guest turned the notice in) hatches it unregistered, as a guest's. It
+  writes the roster first (in storage, level 1, the Egg's gender), then the
+  record (`EggService.markHatched`: dropped without an item, kept as the
+  binding with one), then takes the `egg` item out of the bag. A cut-off
+  hatch retried lands on the same roster entry.
+- **Behavior (decided): the save's roster origin is `unfiled`.** The save
+  contract's `origin` is a closed enum with no `egg`, and api-time refuses a
+  blob with a value it has not heard of. The register's row says `egg`;
+  the save says what `rosterOriginFor` says for a register `recruit`.
+- **The egg item.** Drawn at the hatch and bound in the record. It is handed
+  over through `ItemGrantService` under `<egg id>:item` once the item has a
+  registry row (`itemGiven` marks it), at the hatch or at a later hub
+  entry (`deliverOwedItems`). No egg item has a row yet: EG-7 adds them
+  under `exclusiveItemId(name)` (`thundershard`, `fallen_star`), and until
+  then the dialog says the item will reach the bag once it can be used.
+- **Where the player meets it.** Back in the square with a ready Egg, one
+  notice a session per Egg (`noticeIfReady`, `ScreenNoticeService`) says it
+  is about to hatch, at Kangaskhan Storage. The Eggs tab's row and the bag
+  tab's Egg tile get **Hatch** (first, the tile's F / Y move) once it is
+  ready. `EggHatchDialogComponent` wobbles a drawn Egg (a still frame under
+  reduced motion) while the hatch is written, then says everything in
+  words: species, gender and level, each egg move, the item, where it went,
+  or why it waits.
+- **The wiki** has an Eggs entry, and the relearner's note no longer says
+  Explorers of Sky has no egg moves.
+
+**As built (EG-8, #6574, 2026-12-16).**
+
+- **The art** is one Egg drawn at three sizes, staged under
+  `docs/art/eggs/cdn/` until it is published (`docs/art/eggs/README.md`,
+  which records the PixelLab runs, the palette and the previews in the
+  game). The keys are `EGG_ART` (`shared/config/egg-art.config.ts`): the
+  16 px item icon `item/Egg_Spotted.None.png`, the Eggs tab's 24 px
+  `feature/eggs/v1/egg.png`, and the hatch strip
+  `feature/eggs/v1/hatch.png`, eight 32×40 frames (`EGG_HATCH_FRAMES`).
+  `scripts/egg-art/draw-eggs.mjs` draws all three.
+- **The hatch dialog** wobbles frames 0 to 3 while the hatch is written (at
+  least a second) and plays the crack, frames 4 to 6, only once the Egg has
+  hatched, so an Egg the hatch refuses is shown whole (decided: the drawn
+  stand-in cracked every Egg). Under reduced motion it holds frame 7, the
+  cracked still, and a refusal shows frame 0.
+- **Fallbacks**, so the code ships before the files: the item icon is first
+  in `itemIconChain` with PMDO's `Egg.None` behind it, the Eggs tab falls
+  back to the item icon, and the dialog to its drawn Egg. The Eggs tab's
+  item icon had no size of its own (its host is a size container), so the
+  tab drew no Egg at all before this; it now fills the 48 px box.
+
 ## §5 Egg moves
 
 ### 5.1 The list
@@ -474,6 +538,49 @@ plan does not change. §13 lists the difference for the owner.
   Smoochum, Mime Jr.), one `thrownBounce` (Togepi) and one `regenScale`
   (Mantyke), which wait on EX-6. Each lowers `EXCLUSIVE_ITEMS_NOT_BUILT`
   as it lands.
+
+**As built (EG-7 part 1, #6573, 2026-12-16).** EX-1 has not landed: no
+registry row carries `exclusive` and `EXCLUSIVE_EFFECT_KINDS_WIRED` is
+empty. So this part builds what the egg items need from EG-7 itself, for
+EX-1's hook to call, and no row yet; `EXCLUSIVE_ITEMS_NOT_BUILT` stays 910.
+
+- `exclusiveItemId` moved from the town's `egg-hatch.ts` to
+  `shared/config/exclusive-items/exclusive-item-id.ts`, beside
+  `EXCLUSIVE_ITEMS_BY_ID` (every source item by its bag id, the Egg not
+  among them) and `eggItemSourceRow`.
+- `shared/lib/items/egg-item-binding.ts`, pure:
+  - `exclusiveBagEntries(bag, bindings, team)` builds a player's exclusive
+    set. A non-egg exclusive item is one `{ item }`; an egg item is one
+    `{ item, rosterId }` per binding to a Pokémon on the team, and nothing
+    when it binds none.
+  - `eggItemHelps(item, member, ownerSet)` is the group `egg` test: the
+    owner's set binds the item to the member's roster id, and the member's
+    species is in `appliesTo`.
+- `shared/lib/items/exclusive-bag-set.ts` holds the wire shape and its
+  bound (`MAX_EXCLUSIVE_BAG_ENTRIES`, 128). `parseExclusiveBagSet` in
+  `multiplayer/lib/parse.ts` reads it: labels and the bound, refused whole
+  on a malformed entry. It does not check names against the source table,
+  as `CombatSheet.heldItem` does not: the table is 213 KB and would land in
+  the party's chunk, and an unknown name helps nobody.
+- `CARRIED_EGG` gains `itemBindings()`, which `EggService` answers from the
+  hatched Eggs' records, so the dungeon reaches the bindings without
+  importing the town.
+
+Behavior (decided):
+
+- **One copy serves every bound Pokémon.** Two hatched Pichus, each bound
+  to a Thundershard, are both helped by one Thundershard in the bag, as one
+  copy of any exclusive item helps every compatible member (doc 88 §3).
+- **The test reads the member's own player's set, never the party's
+  union.** Roster ids are unique only within one save: a guest's hatchling
+  id comes from its Egg's id (`hatchRosterId`), and a shared notice gives
+  two players the same Egg id. So another player's binding never reaches
+  this member.
+- **The owner's own bag must hold the item.** The binding is in the owner's
+  save, so only the owner can name it; a copy in another player's bag
+  helps the owner's Pokémon only if the owner carries one too.
+- **A member with no roster id** (an escort client) is never helped by an
+  egg item.
 
 ## §7 The Marine Cache (doc 88 §11.2)
 
@@ -661,9 +768,18 @@ children of EX-8 (#6449), keyed EG-1 to EG-9, as #6567 to #6575.
 - #6575 done A trap that scatters the bag (the Trip trap) can leave a carried
   Egg on the floor, where it is lost at the run's end like a collapsed one.
   Q1's answer B keeps it so (§2.4).
-- #6572 EG-6, the hatch.
-- #6573 EG-7, the 15 egg items.
-- #6574 EG-8, the art.
+- #6572 done EG-6, the hatch (§4, "As built").
+- none (proposed as a fleet ticket by job 10153) The save contract's roster `origin` has no `egg`, so a hatchling is saved as `unfiled` (§4, "As built"). Adding it is a pmd-contracts change that api-time must deploy before any client sends it.
+- #6573 EG-7, the 15 egg items. Part 1 is built (§6, "As built"): the
+  binding test, the exclusive set and its validator, and the dungeon's read
+  of the bindings. Left: EX-1's hook calling `exclusiveBagEntries` and
+  `eggItemHelps`, the set sent on the party channel, and the 15 registry
+  rows as their kinds are wired (five with EX-1, five after EX-4, five
+  after EX-6).
+- #6574 EG-8, the art: drawn and wired with its fallbacks (§4, "As built
+  (EG-8)"). Left: publishing the three files, their attribution rows, and
+  the registry `texture` switched to `Egg_Spotted` for the dungeon floor
+  (`docs/art/eggs/README.md`, Open items).
 - #6575 done Q1, a carried Egg on a team collapse (§2.4, §12): the owner
   answered B on 2026-12-14, and EG-9 built it.
 - #6449 EoS's chance for an egg item, the notices EoS lets carry "???", and

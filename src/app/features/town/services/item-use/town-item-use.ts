@@ -42,6 +42,11 @@ export function townUseKind(def: ItemDef | undefined): TownUseKind | null {
             return 'gummi';
         case 'teach-move':
             return 'tm';
+        // A lookalike (doc 06 §3.12) acts on a run: a floor's HP, PP, belly,
+        // Poké or map. Nothing in town for it to act on, even the Gravelyrock,
+        // whose IQ comes with the dungeon's belly.
+        case 'lookalike':
+            return null;
         default:
             return def?.category === 'held' ? 'give' : null;
     }

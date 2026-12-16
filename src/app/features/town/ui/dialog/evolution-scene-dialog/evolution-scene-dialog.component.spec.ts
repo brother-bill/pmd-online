@@ -52,13 +52,13 @@ describe('EvolutionSceneDialogComponent', () => {
         document.dispatchEvent(new KeyboardEvent('keyup', { key: name, bubbles: true }));
     }
 
-    async function open(reduced = false): Promise<void> {
+    async function open(reduced = false, data: EvolutionSceneData = DATA): Promise<void> {
         close = vi.fn();
         sfx = { play: vi.fn(async () => undefined), playAsset: vi.fn(async () => undefined) };
         TestBed.configureTestingModule({
             imports: [EvolutionSceneDialogComponent],
             providers: [
-                { provide: DIALOG_DATA, useValue: DATA },
+                { provide: DIALOG_DATA, useValue: data },
                 { provide: DialogRef, useValue: { close } },
                 { provide: TranslationService, useValue: { instant: enInstant } },
                 { provide: BattleSfxService, useValue: sfx },
@@ -135,6 +135,25 @@ describe('EvolutionSceneDialogComponent', () => {
         key('Enter');
         expect(close).toHaveBeenCalledWith('watched');
         expect(sfx.playAsset).toHaveBeenCalledTimes(1);
+    });
+
+    // #6651: a Lycanroc taking the form of the hour at the Spring.
+    it("words a change of form as one, and an evolution by default", async () => {
+        await open(false, {
+            from: { species: 'Lycanroc' },
+            to: { species: 'Lycanroc-Midnight' },
+            kind: 'form',
+        });
+        expect(line()).toBe('Lycanroc is changing form!');
+        await wait(BALANCE.confirmGraceMs + 50);
+        key('Enter');
+        fixture.detectChanges();
+        expect(line()).toBe('Lycanroc changed into Lycanroc-Midnight!');
+        fixture.destroy();
+        TestBed.resetTestingModule();
+
+        await open(false, { ...DATA, kind: 'evolution' });
+        expect(line()).toBe('What? Bulbasaur is evolving!');
     });
 
     it('skips to the last line on Enter, and the next press closes it only after the grace', async () => {

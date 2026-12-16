@@ -258,8 +258,8 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
      */
     { key: Scenes.Colosseum, world: false },
     /**
-     * The Lampkeepers' Guild's hall (R83), down the Guild Grounds' tree-hut
-     * door. A town map like the districts: the menu, Escape, the clock and
+     * The Lampkeepers' Guild's hall (R83), down the guild's stairs in the
+     * square (doc 87 §3). A town map like the districts: the menu, Escape, the clock and
      * ghosts. Its presence is a `zone` location whose `zoneId` is
      * `guild-hall` (`GUILD_HALL_ZONE_ID`), the region maps' shape, because a
      * presence tag of its own is a `pmd-contracts` change
@@ -269,6 +269,21 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
      */
     {
         key: Scenes.GuildHall,
+        world: true,
+        townClock: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
+    },
+    /**
+     * The Pelipper Post Office (doc 87 §2), behind the Guild Grounds'
+     * Pelipper door: the guild hall's shape for the reason given there. A
+     * `zone` location whose `zoneId` is `post-office` (`POST_OFFICE_ZONE_ID`),
+     * named on a party card by its `placeKey`.
+     */
+    {
+        key: Scenes.PostOffice,
         world: true,
         townClock: true,
         presence: 'zone',
@@ -323,6 +338,28 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
     },
     {
         key: Scenes.RegionLastlight,
+        world: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
+    },    /** Evensong (doc 71 A4-7c): a story place walked like a region map, `zoneId` `region:evensong`. */
+    {
+        key: Scenes.RegionEvensong,
+        world: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
+    },
+    /**
+     * The story sets (doc 70 §14.1, `region/story-sets.ts`): region scenes
+     * with no region. A `zone` location whose `zoneId` is `set:<id>`, so no
+     * world room and no region's ghosts; the menu and Escape as on a region,
+     * for a player left standing on one when its scene could not be told.
+     */
+    {
+        key: Scenes.SetTemporalSummit,
         world: true,
         presence: 'zone',
         locationKey: 'story.party.location.zone',

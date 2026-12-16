@@ -1278,7 +1278,17 @@ pass:
   The set itself is painted and collision-mapped since 2026-12-15
   (`feature/set/temporal-summit.png`, `public/maps/set-temporal-summit.json`
   with the door, Dialga, Palkia and the pair as points;
-  `docs/reference/story-sets/`), staged for upload; no scene loads it yet.
+  `docs/reference/story-sets/`). Since 2026-12-16 A3-2a is told on it: the
+  square hands the beat to `TemporalSummitScene` (R85, a region scene with
+  no region, `region/story-sets.ts`) with the well's reply, and the set
+  tells it (`region/summit-set-cutscene.ts`) under the dusk grade with
+  `Door_Dusk.None` stood on the clock face and lit, the
+  `partner-town-dusk` painting cropped to the door's opening and fading up
+  with its light, Palkia fading in on the rim (a fade on the map until a
+  title animation exists, #6494), and the pair stepping through the door
+  for the visit. The set saves the refusal before the beat and sends the
+  player back. The square keeps the painted telling above for when the
+  set's painting will not load.
 - **Choice in the Partner's voice** (item 5): built with the existing choice
   box, the Partner as the prompt's speaker (portrait and name).
 - **Hideout set and stash panel** (item 7): A3-3b and A3-4a play over the
@@ -1428,9 +1438,13 @@ Still owed (everything below is staged on the square or over a painting):
   finish; a press reads on (during the crawl it brings the cut at once),
   and the new name is announced as any speaker change is. The ▯▯▯ name is
   the cue that is not color (WCAG 1.4.1). Then the gray takes him from the
-  feet up (`GrayDrain`) and he fades. The act card is the held dialog over
-  the square, after Tyranitar walks off the painting: item 14's act card
-  over a moving shot is not built.
+  feet up (`GrayDrain`) and he fades. The act card is over a moving shot
+  since 2026-12-15 (#6780): it opens as Tyranitar starts walking home,
+  over the summit painting in its blizzard, and the painting stays up
+  until the card closes (`playMap`'s `actCard`, which the square hands it).
+  A reader who outlasts the walk keeps the falling snow behind the card,
+  never the square. Under reduced motion it is a still frame of the summit,
+  Tyranitar already gone from his mark.
 - **Board** (item 15): the mechanism is built (#6490): a notice may carry
   one `action` (`read` or `pay`, `board-notices.ts`), a button that hands
   the board to a board-home beat through the wrongness note's handoff, its
@@ -1915,7 +1929,6 @@ shipped `en.json` lines that are NOT in the doc, by key, for review.
 - `act3.climb.ask-opt.later`: Not yet.
 - `act3.climb.go.1`: Then we go up. Both of us.
 - `act3.climb.later.1`: …Okay. It isn't going anywhere. Neither is the bell.
-- `act3.climb.company.1`: This one's just us two. Chime counts heads.
 
 **A3-3d, under the waystation bell**
 
@@ -2319,8 +2332,9 @@ question in doc 68's Open items (#5072).
   are four board jobs since 2026-12-15 (§14.1, "Return jobs"), and
   Charizard's letter and the OVERDUE charter are board notices with actions
   since 2026-12-14 (§14.1, "Board").
-- #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the summit
-  and the hideout (its stash panel is built, §14.1), and the sky of wells'
+- #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the hideout
+  (its stash panel is built, §14.1; the summit is walkable since
+  2026-12-16, §14.1), and the sky of wells'
   online pulses (the sky itself is drawn since 2026-12-14,
   `sky-of-wells.ts`). Giratina's arena (item 11) is turned and inverted
   since 2026-12-14; of its hanging things only the kite, the teapot and
@@ -2329,6 +2343,9 @@ question in doc 68's Open items (#5072).
   Heal Bell moveset, Palkia's arrival (a flash and an unfold), Alakazam cut
   off mid-line, and the square's rare repeat stutter until A3-2a, all built
   2026-12-14 (§14.1).
+- #6780 done **The act card over the walk home** (item 14): Act 3's card
+  opens over Tyranitar walking off the summit painting, not over the
+  square, since 2026-12-15 (§14.1, the summit).
 - #6495 **Sound** (item 18): wired since 2026-12-13, not generated. Each
   loop is a `shipped: false` row in `ambience-registry.ts` with its brief
   and prompt, held under its scene's music (ducked, never replacing it):

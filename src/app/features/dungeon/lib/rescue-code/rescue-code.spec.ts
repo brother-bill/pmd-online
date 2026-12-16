@@ -203,7 +203,7 @@ describe('versioning refuses cleanly (doc 16: "so a code reproduces byte-identic
     it('refuses a v16 code on v17 by name: the layout salt moved what every public seed names', () => {
         // v17 (doc 87 §9.2.4): a v16 expedition code's seed was its layout
         // seed; here it is a public seed the server salts into other floors.
-        expect(GENERATOR_VERSION).toBe(17);
+        expect(GENERATOR_VERSION).toBeGreaterThanOrEqual(17);
         const v16 = encodeRescueCode({ ...SAMPLE, generator: 16 });
         const result = decodeRescueCode(v16);
         expect(result.ok).toBe(false);
@@ -211,6 +211,31 @@ describe('versioning refuses cleanly (doc 16: "so a code reproduces byte-identic
         expect(result.error).toBe('generator');
         expect(result.code?.dungeonIndex).toBe(SAMPLE.dungeonIndex);
         expect(result.message).toMatch(/\b16\b/);
+    });
+
+    it('refuses a v17 code on v18 by name: its floors were built with no Monster House', () => {
+        // v18 (Discord 2026-12-11): the profile stopped marking every floor
+        // as a fixed floor, so a floor can now hold a Monster House and the
+        // generator's own stairs check rebuilds layouts it refuses.
+        expect(GENERATOR_VERSION).toBe(18);
+        const result = decodeRescueCode(encodeRescueCode({ ...SAMPLE, generator: 17 }));
+        expect(result.ok).toBe(false);
+        if (result.ok) return;
+        expect(result.error).toBe('generator');
+        expect(result.message).toMatch(/\b17\b/);
+    });
+
+    it('refuses a v17 code on v18 by name: the same Pokémon know other moves', () => {
+        // v18 also carries #6785: wild movesets roll over the modern level-up
+        // lists, so a v17 code's floors hold the same bodies with other moves.
+        expect(GENERATOR_VERSION).toBe(18);
+        const v17 = encodeRescueCode({ ...SAMPLE, generator: 17 });
+        const result = decodeRescueCode(v17);
+        expect(result.ok).toBe(false);
+        if (result.ok) return;
+        expect(result.error).toBe('generator');
+        expect(result.code?.dungeonIndex).toBe(SAMPLE.dungeonIndex);
+        expect(result.message).toMatch(/\b17\b/);
     });
 
     it('accepts the stale code when asked to read that generation', () => {
