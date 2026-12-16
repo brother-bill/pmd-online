@@ -339,6 +339,12 @@ describe('battle calculations', () => {
     });
 });
 
+/** The abilities that change a stat when hit (#6486, part 8). */
+const HIT_STAT_ABILITIES = [
+    'Weak Armor', 'Stamina', 'Wind Rider', 'Rattled', 'Thermal Exchange', 'Water Compaction',
+    'Cotton Down', 'Gooey', 'Justified', 'Steam Engine', 'Anger Shell', 'Berserk',
+];
+
 describe('player wiki derived tables', () => {
     it('describes exactly the traps the trap table can lay', () => {
         expect(Object.keys(WIKI_CURATED.trapEffects).sort()).toEqual(TRAP_DEFS.map(def => def.type).sort());
@@ -447,6 +453,8 @@ describe('player wiki derived tables', () => {
         }
         // And the abilities that act as their holder leaves the fight (#6486, part 7).
         for (const name of ['Regenerator', 'Emergency Exit', 'Wimp Out']) expect(row(name), name).toBeUndefined();
+        // And the stat changes when hit (#6486, part 8), Weak Armor and Rattled first.
+        for (const name of HIT_STAT_ABILITIES) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper (built since) and

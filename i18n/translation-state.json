@@ -687,6 +687,7 @@
         "dungeon.log.ability.endured": ["896b5a16d9546ac3","896b5a16d9546ac3"],
         "dungeon.log.ability.healed-by": ["b6f1ff789aeac39f","b6f1ff789aeac39f"],
         "dungeon.log.ability.healed-teammate": ["de2ef803d588841f","de2ef803d588841f"],
+        "dungeon.log.ability.hit-stats": ["db3c773d04a02226","db3c773d04a02226"],
         "dungeon.log.ability.hurt": ["e914af0216546891","e914af0216546891"],
         "dungeon.log.ability.hydration": ["95dda76f5018d551","95dda76f5018d551"],
         "dungeon.log.ability.immobilized": ["4669859819b3f3bf","4669859819b3f3bf"],

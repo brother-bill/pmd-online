@@ -14,7 +14,27 @@ const ABILITY_TUNING = BALANCE.abilities;
 export type WeatherAbilityVerdict = 'rain' | 'sun' | 'sandstorm' | 'hail' | 'clear';
 
 /** The dex move flags an ability can make its holder immune to (`moveFlagImmunity`). */
-export type MoveFlagImmunity = 'sound' | 'bullet' | 'powder';
+export type MoveFlagImmunity = 'sound' | 'bullet' | 'powder' | 'wind';
+
+/**
+ * The stats an on-hit stat change moves (`hitStatChange`), keyed as the
+ * dex's boosts. `spe` is movement speed: one level, timed, whatever the
+ * count, as every speed change in a dungeon is.
+ */
+export type HitStat = 'atk' | 'def' | 'spa' | 'spd' | 'spe';
+
+/** Which hits set off an on-hit stat change (`hitStatChange`). */
+export type HitStatTrigger =
+    /** Any damaging hit another Pokémon lands on the holder. */
+    | 'any'
+    /** A physical one: a physical move, or the regular attack. */
+    | 'physical'
+    /** A contact move, or the regular attack (a blow, as the guards read it). */
+    | 'contact'
+    /** A wind move (the dex's `wind` flag), which the holder's own immunity turns away. */
+    | 'wind'
+    /** A hit of one of these types: the type it struck with, so a typeless regular attack is none. */
+    | { types: readonly TypeName[] };
 
 /**
  * Every major status (status-engine's `STATUS_META` rows marked `major`),
@@ -182,6 +202,30 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * through the Warp Trap's path (`TurnEngine.warpEntity`), so Suction Cups
  * and Ingrain hold it there too; the team leader is exempt, as Run Away's
  * is, and both lines say so.
+ *
+ * ## Stat changes when hit
+ *
+ * Twelve abilities change a stat when a hit lands on their holder, and they
+ * share one kind, `hitStatChange`: a trigger (any hit, a physical one, a
+ * contact one, a type, or a wind move), the stages, and who they land on
+ * (the holder; the attacker, Gooey's; or every other body within
+ * `BALANCE.abilities.cottonDownRadius` tiles, Cotton Down's). It is read in
+ * `reactToHit` (ability-engine.ts) on a hit the holder survives, through the
+ * stage path every move takes (`CombatResolver.applyStatStages`), so Simple,
+ * Contrary, Clear Body and Mist read it as they read a move. A speed change
+ * is one movement-speed level for a while, as Motor Drive's is, however many
+ * stages the main series gives (Steam Engine's six). Anger Shell and Berserk
+ * add `crossesHp`: only the hit that takes the holder across half its HP.
+ * Wind Rider's change comes where its immunity turns the wind move away, since
+ * such a move never lands. Cotton Down never slows a team's leader, whose
+ * speed only its own player's game decides on a party floor. Weak Armor,
+ * Stamina, Water Compaction and Wind Rider were calculator abilities before:
+ * the calculator changed the stat between the strikes of a multi-strike
+ * move, which the dungeon resolves one strike at a time, so it never held
+ * them in a dungeon, and `pmd-damage.ts` hands it none of them now
+ * (`APPLIED_HERE`). Rattled's other half answers Intimidate's entry drop,
+ * which this engine reads as a flat cut to physical damage, so its line
+ * says Intimidate does not set it off.
  *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
@@ -523,7 +567,29 @@ export type PMDAbilityMechanic =
      * resolves (`CombatResolver.resolveSingleTarget`, `abilityPinchWarp`),
      * outside Mold Breaker's reach, as in the main series.
      */
-    | { kind: 'pinchWarp'; hpFraction: number };
+    | { kind: 'pinchWarp'; hpFraction: number }
+    /*
+     * Stat changes when hit (#6486, part 8): see "Stat changes when hit" in
+     * the header.
+     */
+    /**
+     * A hit of the `on` kind that the holder survives changes `stages`
+     * (main-series stages; `spe` is one movement-speed level for a while)
+     * on `target`: the holder, the attacker, or every other body within
+     * `radius` tiles but a team's leader (Cotton Down). With `crossesHp`,
+     * only a hit that takes the holder from above that share of its max HP
+     * to that share or less (Anger Shell, Berserk). Read in `reactToHit`;
+     * a `wind` one where the immunity beside it turns the move away
+     * (`abilityStatChangesOnTurnedMove`). Reads no RNG.
+     */
+    | {
+          kind: 'hitStatChange';
+          on: HitStatTrigger;
+          stages: Partial<Record<HitStat, number>>;
+          target: 'holder' | 'attacker' | 'around';
+          radius?: number;
+          crossesHp?: number;
+      };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -573,6 +639,16 @@ const ACTS_LAST_LEADER = 'A team leader is never held back: it acts when its pla
  */
 const PINCH_WARP_LINE =
     "The first time on a floor that a hit takes it from above half its maximum HP to half or less, it warps to a random spot on the floor, as a Warp Trap would send it. Suction Cups or Ingrain keeps it where it is. A team's leader is never affected.";
+
+/**
+ * Anger Shell and Berserk's trigger, in words (`hitStatChange`'s
+ * `crossesHp`). "half" is `pinchStatsHpFraction`; the descriptions spec
+ * fails when a retune leaves it behind.
+ */
+const PINCH_STATS_WHEN = 'When a hit takes it from above half its maximum HP to half or less and it survives';
+
+/** A speed change an on-hit ability makes, as its lines say it (one level, timed). */
+const FOR_A_WHILE = 'for a while';
 
 /** A share as a whole percentage, for a line that prints a tuned chance. */
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
@@ -1620,6 +1696,87 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Wimp Out',
         description: PINCH_WARP_LINE,
         mechanic: { kind: 'pinchWarp', hpFraction: ABILITY_TUNING.pinchWarpHpFraction },
+    },
+    'Weak Armor': {
+        name: 'Weak Armor',
+        description: `When a physical move or a regular attack damages it and it survives, its Defense falls by one stage and it moves one level faster ${FOR_A_WHILE}.`,
+        mechanic: { kind: 'hitStatChange', on: 'physical', stages: { def: -1, spe: 2 }, target: 'holder' },
+    },
+    Stamina: {
+        name: 'Stamina',
+        description: "When another Pokémon's attack damages it and it survives, its Defense rises by one stage.",
+        mechanic: { kind: 'hitStatChange', on: 'any', stages: { def: 1 }, target: 'holder' },
+    },
+    'Wind Rider': {
+        name: 'Wind Rider',
+        description:
+            'Wind moves, such as Gust, Hurricane and Whirlwind, have no effect on it: each one used on it makes its Attack rise by one stage instead.',
+        mechanic: { kind: 'moveFlagImmunity', flag: 'wind' },
+        also: [{ kind: 'hitStatChange', on: 'wind', stages: { atk: 1 }, target: 'holder' }],
+    },
+    Rattled: {
+        name: 'Rattled',
+        description: `When a Bug-type, Dark-type or Ghost-type attack damages it and it survives, it moves one level faster ${FOR_A_WHILE}. Intimidate here is a flat cut to the damage of physical hits, not a drop when a foe arrives, so it does not set Rattled off.`,
+        mechanic: { kind: 'hitStatChange', on: { types: ['Bug', 'Dark', 'Ghost'] }, stages: { spe: 1 }, target: 'holder' },
+    },
+    'Thermal Exchange': {
+        name: 'Thermal Exchange',
+        description: 'When a Fire-type attack damages it and it survives, its Attack rises by one stage. It cannot be burned.',
+        mechanic: { kind: 'hitStatChange', on: { types: ['Fire'] }, stages: { atk: 1 }, target: 'holder' },
+        also: [{ kind: 'statusImmunity', statuses: ['burn'] }],
+    },
+    'Water Compaction': {
+        name: 'Water Compaction',
+        description: 'When a Water-type attack damages it and it survives, its Defense rises by two stages.',
+        mechanic: { kind: 'hitStatChange', on: { types: ['Water'] }, stages: { def: 2 }, target: 'holder' },
+    },
+    'Cotton Down': {
+        name: 'Cotton Down',
+        description: `When another Pokémon's attack damages it and it survives, every other Pokémon within ${ABILITY_TUNING.cottonDownRadius} tiles of it, on either side, moves one level slower ${FOR_A_WHILE}. A team's leader is never slowed by it.`,
+        mechanic: {
+            kind: 'hitStatChange',
+            on: 'any',
+            stages: { spe: -1 },
+            target: 'around',
+            radius: ABILITY_TUNING.cottonDownRadius,
+        },
+    },
+    Gooey: {
+        name: 'Gooey',
+        description: `When a contact move or a regular attack damages it and it survives, the attacker moves one level slower ${FOR_A_WHILE}.`,
+        mechanic: { kind: 'hitStatChange', on: 'contact', stages: { spe: -1 }, target: 'attacker' },
+    },
+    Justified: {
+        name: 'Justified',
+        description: 'When a Dark-type attack damages it and it survives, its Attack rises by one stage.',
+        mechanic: { kind: 'hitStatChange', on: { types: ['Dark'] }, stages: { atk: 1 }, target: 'holder' },
+    },
+    'Steam Engine': {
+        name: 'Steam Engine',
+        description: `When a Fire-type or Water-type attack damages it and it survives, it moves one level faster ${FOR_A_WHILE}. One change moves a Pokémon's speed one level here, however large it is in the main series.`,
+        mechanic: { kind: 'hitStatChange', on: { types: ['Fire', 'Water'] }, stages: { spe: 6 }, target: 'holder' },
+    },
+    'Anger Shell': {
+        name: 'Anger Shell',
+        description: `${PINCH_STATS_WHEN}, its Attack and Special Attack rise by one stage, its Defense and Special Defense fall by one stage, and it moves one level faster ${FOR_A_WHILE}.`,
+        mechanic: {
+            kind: 'hitStatChange',
+            on: 'any',
+            stages: { atk: 1, spa: 1, spe: 1, def: -1, spd: -1 },
+            target: 'holder',
+            crossesHp: ABILITY_TUNING.pinchStatsHpFraction,
+        },
+    },
+    Berserk: {
+        name: 'Berserk',
+        description: `${PINCH_STATS_WHEN}, its Special Attack rises by one stage.`,
+        mechanic: {
+            kind: 'hitStatChange',
+            on: 'any',
+            stages: { spa: 1 },
+            target: 'holder',
+            crossesHp: ABILITY_TUNING.pinchStatsHpFraction,
+        },
     },
 };
 

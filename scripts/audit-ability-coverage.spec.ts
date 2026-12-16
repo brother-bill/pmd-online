@@ -74,6 +74,16 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
         assert.equal(row(name).state, 'works', name);
     }
     assert.ok(!row('Cotton Down').reliant.some(body => body.name === 'Gossifleur'));
+    // And the stat changes when hit (#6486, part 8): Weak Armor had only
+    // its damage half before, and Gimmighoul held Rattled alone and the
+    // Wiglett line Rattled and Gooey.
+    for (const name of [
+        'Weak Armor', 'Stamina', 'Wind Rider', 'Rattled', 'Thermal Exchange', 'Water Compaction',
+        'Cotton Down', 'Gooey', 'Justified', 'Steam Engine', 'Anger Shell', 'Berserk',
+    ]) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    for (const name of ['Gimmighoul', 'Wiglett']) assert.ok(!row('Rattled').reliant.some(body => body.name === name), name);
     // Not built yet: Moxie, the most common ability left that does nothing.
     assert.equal(row('Moxie').state, 'inert');
 });
@@ -103,7 +113,7 @@ function abilityRow(name: string, state: AbilityState, held: Holder[], extra: Pa
 
 const alpha = body('Alpha', ['Leaf Guard']);
 const beta = body('Beta', ['Healer', 'Klutz']);
-const gamma = body('Gamma', ['Weak Armor', 'Stamina'], false);
+const gamma = body('Gamma', ['Refrigerate', 'Pixilate'], false);
 const fixtureBodies = [alpha, beta, gamma];
 const probe = { side: 'defender', move: 'Tackle', hp: 1, ratio: 1.5 } as const;
 /** Three inert abilities, two damage halves on one body (a collision), and one that works. */
@@ -111,8 +121,8 @@ const fixtureRows: AbilityRow[] = [
     abilityRow('Leaf Guard', 'inert', [alpha], { reliant: [alpha] }),
     abilityRow('Healer', 'inert', [beta]),
     abilityRow('Klutz', 'inert', [beta]),
-    abilityRow('Weak Armor', 'calc-only', [gamma], { probe }),
-    abilityRow('Stamina', 'calc-only', [gamma], { probe }),
+    abilityRow('Refrigerate', 'calc-only', [gamma], { probe }),
+    abilityRow('Pixilate', 'calc-only', [gamma], { probe }),
     abilityRow('Blaze', 'works', [body('Delta', ['Blaze'])]),
 ];
 
@@ -121,7 +131,7 @@ const fixtureTracking: Record<string, Tracking> = {
     'calc-only': { ticket: '#7002' },
     'calc-collision': { ticket: '#7003' },
     Healer: { none: 'Explorers of Sky has no allies to cure in a switch' },
-    Stamina: { ticket: 'api-time#620' },
+    Pixilate: { ticket: 'api-time#620' },
 };
 
 /** The section of `text` under `## heading`, up to the next H2. */
@@ -146,22 +156,22 @@ test('renderAudit lists every candidate under Needs a decision, name first, in t
     const needs = bulletsOf(renderAudit(fixtureRows, fixtureBodies, fixtureTracking), 'Needs a decision');
     assert.deepEqual(
         needs.map(line => /^- \*\*(.+?)\*\*/.exec(line)?.[1]),
-        ['Leaf Guard', 'Healer', 'Klutz', 'Weak Armor', 'Stamina', 'Gamma'],
+        ['Leaf Guard', 'Healer', 'Klutz', 'Refrigerate', 'Pixilate', 'Gamma'],
         'the inert abilities, the damage halves, then the collision; never an ability that works',
     );
     assert.match(needs[0], /does nothing; held by 1 species met in game \(1 in the dex, 1 of them with no other ability that works\)/);
     assert.match(needs[3], /only its damage half works \(into it: Tackle ×1\.50\)/);
-    assert.match(needs[5], /holds only Weak Armor, so Stamina's damage half never happens \(not met in game\)/);
+    assert.match(needs[5], /holds only Refrigerate, so Pixilate's damage half never happens \(not met in game\)/);
 });
 
 test('renderAudit tracks every candidate under Open items: own rows first, then one bullet per kind', async () => {
     const text = renderAudit(fixtureRows, fixtureBodies, fixtureTracking);
     assert.deepEqual(bulletsOf(text, 'Open items'), [
         '- none (Explorers of Sky has no allies to cure in a switch) **Healer**: build it (it does nothing today).',
-        '- api-time#620 **Stamina**: give it a row and build the rest (only its damage half works today).',
+        '- api-time#620 **Pixilate**: give it a row and build the rest (only its damage half works today).',
         '- #7001 Build the 2 abilities that do nothing, most common first: Leaf Guard, Klutz.',
-        '- #7002 Give the 1 ability with only their damage half a row of their own, and build the rest of each: Weak Armor.',
-        '- #7003 Apply the second damage ability the calculator never sees: Gamma (Stamina).',
+        '- #7002 Give the 1 ability with only their damage half a row of their own, and build the rest of each: Refrigerate.',
+        '- #7003 Apply the second damage ability the calculator never sees: Gamma (Pixilate).',
     ]);
     assert.deepEqual(await docFollowups(text), [], 'lint:doc-followups passes on a fully tracked audit');
 });
@@ -170,14 +180,14 @@ test('renderAudit renders a candidate with no tracking row as a bullet with no t
     const text = renderAudit(fixtureRows, fixtureBodies, { inert: { ticket: '#7001' } });
     const open = bulletsOf(text, 'Open items');
     assert.deepEqual(open.slice(1), [
-        '- **Weak Armor** (only its damage half) has no tracking row: add its ticket id, or none (<reason>), under its name or `calc-only` in `AUDIT_TRACKING` (`scripts/audit-ability-coverage.ts`).',
-        '- **Stamina** (only its damage half) has no tracking row: add its ticket id, or none (<reason>), under its name or `calc-only` in `AUDIT_TRACKING` (`scripts/audit-ability-coverage.ts`).',
+        '- **Refrigerate** (only its damage half) has no tracking row: add its ticket id, or none (<reason>), under its name or `calc-only` in `AUDIT_TRACKING` (`scripts/audit-ability-coverage.ts`).',
+        '- **Pixilate** (only its damage half) has no tracking row: add its ticket id, or none (<reason>), under its name or `calc-only` in `AUDIT_TRACKING` (`scripts/audit-ability-coverage.ts`).',
         '- **Gamma** (a second damage ability the calculator never sees) has no tracking row: add its ticket id, or none (<reason>), under its name or `calc-collision` in `AUDIT_TRACKING` (`scripts/audit-ability-coverage.ts`).',
     ]);
     const lines = text.split('\n');
     assert.deepEqual(
         (await docFollowups(text)).map(f => `${f.rule} ${/\*\*(.+?)\*\*/.exec(lines[f.line - 1])?.[1]}`),
-        ['a Weak Armor', 'a Stamina', 'a Gamma'],
+        ['a Refrigerate', 'a Pixilate', 'a Gamma'],
         'each untracked bullet fails rule (a), and every candidate is still named (no rule c)',
     );
 });

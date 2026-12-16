@@ -19139,7 +19139,8 @@
                 "quick-move": "{{name}}の {{ability}}で {{move}}が すばやく でた！ もういちど うごける！",
                 "regenerator": "{{name}}の {{ability}}で HPが {{amount}} かいふくした！",
                 "pinch-warp": "{{name}}の {{ability}}で フロアの べつの ばしょへ にげだした！",
-                "pinch-warp-held": "{{name}}の {{ability}}で にげだそうとしたが その ばから うごけなかった！"
+                "pinch-warp-held": "{{name}}の {{ability}}で にげだそうとしたが その ばから うごけなかった！",
+                "hit-stats": "{{name}}の {{ability}}が はつどうした！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",
