@@ -6,18 +6,22 @@
  * boss arena that has it, keyed by registry dungeon id. Every other arena
  * mounts nothing.
  *
- * Of the five props the doc names (a kite, a teapot, a swing, a lantern,
- * the door) only the lantern and the door have art: `Lantern_Paper.None`
- * (the festival lanterns' stand-in, `story-lantern-art.ts`) and
- * `Door_Dusk.None` (`STORY_PROPS.doorDusk`). The kite, the teapot and the
- * swing stay in Giratina's lines, as the intro's painting already says them.
+ * All five props the doc names (a kite, a teapot, a swing, a lantern, the
+ * door) hang. The lantern, the kite and the teapot come from the furniture
+ * pack's objects sheet (`Lantern_Paper.None`, furniture row
+ * `lantern_paper`, the festival lanterns' stand-in in
+ * `story-lantern-art.ts`; `Toys_Kite.None`, row `toys_kite`;
+ * `Extra_Teapot.None`, row `extra_teapot`), the swing is
+ * `Swing_Rope.None` (painted for this arena,
+ * `docs/art/orders/2026-12-16-inverted-arena-swing.md`), and the door is
+ * `Door_Dusk.None` (`STORY_PROPS.doorDusk`).
  *
  * Timings (one quarter turn, the inversion's fade, the props' sway) are
  * `BALANCE.invertedArena`.
  */
 
 /** A prop the arena hangs: the art it is drawn with. */
-export type InvertedArenaPropArt = 'door' | 'lantern';
+export type InvertedArenaPropArt = 'door' | 'lantern' | 'kite' | 'teapot' | 'swing';
 
 export interface InvertedArenaProp {
     art: InvertedArenaPropArt;
@@ -25,7 +29,9 @@ export interface InvertedArenaProp {
      * The tile it hangs from (`buildBossArena`'s 21x17 grid; the room is
      * columns 4 to 16, rows 3 to 13): the prop's top edge sits on the
      * tile's center, and it hangs down from there. Every prop here hangs in
-     * the walls' dark, off the room the fight is on.
+     * the walls' dark, off the room the fight is on and its one-tile wall
+     * (columns 3 to 17, rows 2 to 14): its whole drawn extent, not just its
+     * tile.
      */
     tile: { x: number; y: number };
     /** Drawn at this scale of its art. */
@@ -49,10 +55,13 @@ export const INVERTED_ARENAS: Readonly<Record<string, InvertedArenaRow>> = {
     'world-abyss': {
         quarterTurnAt: [0.66, 0.33],
         props: [
-            { art: 'door', tile: { x: 2, y: 6 }, scale: 1, swayPhase: 0 },
-            { art: 'lantern', tile: { x: 18, y: 4 }, scale: 1.5, swayPhase: 0.3 },
-            { art: 'lantern', tile: { x: 7, y: 0 }, scale: 1.25, swayPhase: 0.55 },
-            { art: 'lantern', tile: { x: 14, y: 14 }, scale: 1.25, swayPhase: 0.8 },
+            { art: 'door', tile: { x: 1, y: 6 }, scale: 1, swayPhase: 0 },
+            { art: 'lantern', tile: { x: 19, y: 4 }, scale: 1.5, swayPhase: 0.3 },
+            { art: 'lantern', tile: { x: 7, y: 0 }, scale: 1, swayPhase: 0.55 },
+            { art: 'lantern', tile: { x: 14, y: 15 }, scale: 1, swayPhase: 0.8 },
+            { art: 'kite', tile: { x: 1, y: 11 }, scale: 1.5, swayPhase: 0.15 },
+            { art: 'teapot', tile: { x: 19, y: 12 }, scale: 1.5, swayPhase: 0.42 },
+            { art: 'swing', tile: { x: 19, y: 8 }, scale: 1.5, swayPhase: 0.67 },
         ],
     },
 };

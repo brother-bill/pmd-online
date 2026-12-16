@@ -79,7 +79,7 @@ function fixture() {
         stockKecleonShop: vi.fn(), placeSealedStairs: vi.fn(),
         placeStairSprites: vi.fn(), drawVisibleTraps: vi.fn(),
         entityGrid: new EntityGrid(), pokemonLoader: {}, enemies: [],
-        turnEngine: { setSpawnerContext: vi.fn(), setExperienceYieldLevel: vi.fn(), setFloorEntryPickupDisabled: vi.fn(), refreshMinimap: vi.fn() },
+        turnEngine: { setSpawnerContext: vi.fn(), setExperienceYieldLevel: vi.fn(), setFloorEntryPickupDisabled: vi.fn(), refreshMinimap: vi.fn(), regenerateOnLeaving: vi.fn() },
         dungeonTurnStore: {
             turnNumber: () => turn, phase: () => phase,
             groundMenuOpen: () => false, moveWheelOpen: () => false, hudFocusActive: () => false, mapWalkRequest: () => null,
@@ -309,6 +309,9 @@ describe('DungeonScene scripted tutorial floor', () => {
         await call(scene, 'performFloorAdvance');
         expect(advance).toHaveBeenCalledOnce();
         expect((scene as unknown as { run: { endRun: () => void } }).run.endRun).not.toHaveBeenCalled();
+        // Regenerator (#6486, part 7): the team heals as it takes the stairs.
+        const engine = (scene as unknown as { turnEngine: { regenerateOnLeaving: ReturnType<typeof vi.fn> } }).turnEngine;
+        expect(engine.regenerateOnLeaving).toHaveBeenCalledWith('team');
     });
 
     it('rebuilds into floor 2 and arms its room through the existing advance path', async () => {

@@ -606,7 +606,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.restaurant.station.tag.*': one(STATION_TAGS),
     // How one of the player's stories played, when it went wrong (the scene
     // ledger's Your stories tab, `storyResultKey`; doc 90 §3).
-    'story.ledger.stories.result.*': one(members<Exclude<PlayerStoryPlayOutcome, 'played'>>()(['missing', 'unreadable', 'solo', 'unavailable'])),
+    'story.ledger.stories.result.*': one(members<Exclude<PlayerStoryPlayOutcome, 'played'>>()(['missing', 'unreadable', 'solo', 'nobody', 'alone', 'unavailable'])),
     'story.restaurant.tutorial.coach.*': one(COACH_STEPS),
     'story.restaurant.prompt.*': one(promptWords()),
     'story.restaurant.prompt.key.*': one(

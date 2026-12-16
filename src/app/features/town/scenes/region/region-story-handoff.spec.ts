@@ -38,6 +38,9 @@ import { playHalfturnOnMap } from './halfturn-region-cutscene';
 import { playObservatoryOnMap } from './observatory-region-cutscenes';
 import { playLastlightOnMap, playMasksOnMap } from './lastlight-region-cutscenes';
 import { playNibOnSet } from './hideout-set-cutscenes';
+import { evensongMapAnimations } from './evensong-region-cutscene';
+import { ACT4_SQUARE_LINES } from '../hub-world/act4-square-cutscenes';
+import { EVENSONG_MAP } from './region-maps';
 
 /**
  * R85: the story scenes a town map hands to the region map they happen on.
@@ -52,8 +55,8 @@ import { playNibOnSet } from './hideout-set-cutscenes';
  *   and does nothing without it.
  * - **The homes:** the Landing hands over A2-1a and A2-5e; the square A3-1a,
  *   A3-3b (with `rascal-report`), A3-4a, A3-7a, A3-7c (with its dragon),
- *   A4-1a, A4-2a and Kirlia's masks talk; each tells its painted version when
- *   the hand-off does not happen.
+ *   A4-1a, A4-2a, Kirlia's masks talk and A4-7c (with `blank-lantern`); each
+ *   tells its painted version when the hand-off does not happen.
  * - **The region:** it tells the scene, records the choice the scene asked
  *   (once, before the beat), records the beat, and sends the player back
  *   where they stood; a failed scene records nothing and sends nobody
@@ -81,6 +84,8 @@ const storyOf = (beat: RegionStoryBeat): RegionStory =>
             ? { beat, rascalReport: 'report' }
             : beat === ACT3_BEATS.offer
               ? { beat, wellReply: null }
+              : beat === 'epilogue.evensong'
+                ? { beat, lantern: 'song' }
             : { beat };
 const BACK: RegionStoryBack = { scene: Scenes.DistrictSouth, at: { x: 312, y: 248 }, facing: 'up-left' };
 const HIDEOUT_ANCHORS = regionCase(HIDEOUT_SET).anchors;
@@ -102,7 +107,9 @@ describe('the region story table', () => {
         expect(REGION_STORIES[ACT3_BEATS.nib]).toEqual(painted(Scenes.SetHideout));
         // A3-2a on the Temporal Tower summit, a story set (doc 70 §14 item 4).
         expect(REGION_STORIES[ACT3_BEATS.offer]).toEqual(painted(Scenes.SetTemporalSummit));
-        expect(Object.keys(REGION_STORIES)).toHaveLength(12);
+        // A4-7c in the Partner's town, a story place walked like a region (#6903).
+        expect(REGION_STORIES['epilogue.evensong']).toEqual(painted(Scenes.RegionEvensong));
+        expect(Object.keys(REGION_STORIES)).toHaveLength(13);
     });
 
     it('loads the region map\'s own painting under the region map\'s own texture key', () => {
@@ -111,13 +118,15 @@ describe('the region story table', () => {
             expect(regionStoryPainting(beat), beat).toBe(map.descriptor.image);
             expect(regionPaintingTextureKey(beat), beat).toBe(belowTextureKey(map.descriptor));
         }
+        expect(regionPaintingTextureKey('epilogue.evensong')).toBe(belowTextureKey(EVENSONG_MAP.descriptor));
+        expect(regionStoryPainting('epilogue.evensong')).toBe(EVENSONG_MAP.descriptor.image);
     });
 
     it('leaves every beat\'s home where it was: the director still raises it at the town map', () => {
         const homeOf = (id: string) => BUILT_IN_STORY_CAMPAIGNS.flatMap(campaign => campaign.beats).find(beat => beat.id === id)?.home;
         expect(homeOf('act2.saltlight')).toEqual({ kind: 'district', id: Scenes.DistrictSouth });
         expect(homeOf(SALTLIGHT_EPILOGUE_BEAT)).toEqual({ kind: 'district', id: Scenes.DistrictSouth });
-        for (const beat of [ACT4_BEATS.harrowfield, ACT3_BEATS.halfturn, ACT3_BEATS.stash, ACT3_BEATS.nib, ACT3_BEATS.offer, ACT3_BEATS.theRoadNorth, ACT3_BEATS.charizardGoes, ACT4_BEATS.lastlight, ACT4_BEATS.masks]) {
+        for (const beat of [ACT4_BEATS.harrowfield, ACT3_BEATS.halfturn, ACT3_BEATS.stash, ACT3_BEATS.nib, ACT3_BEATS.offer, ACT3_BEATS.theRoadNorth, ACT3_BEATS.charizardGoes, ACT4_BEATS.lastlight, ACT4_BEATS.masks, 'epilogue.evensong']) {
             expect(homeOf(beat), beat).toEqual({ kind: 'hub' });
         }
         expect(homeOf(ACT3_BEATS.longWalk)).toEqual(expect.objectContaining({ kind: 'hub' }));
@@ -182,6 +191,24 @@ describe('the hand-off data', () => {
         expect(readRegionStoryHandOff(bent({ beat: ACT3_BEATS.offer, wellReply: 'met' }), Scenes.RegionSkyreach)).toBeNull();
         const data = regionStoryHandOffData({ story: { beat: ACT3_BEATS.offer, wellReply: 'sit', extra: 1 } as unknown as RegionStory, back: null });
         expect(data.regionStory.story).toEqual({ beat: ACT3_BEATS.offer, wellReply: 'sit' });
+    });
+
+    it('carries `blank-lantern` with A4-7c to Evensong, unanswered included, and nothing that is not an answer', () => {
+        for (const lantern of ['name', 'song', 'fit', null] as const) {
+            const handOff: RegionStoryHandOff = { story: { beat: 'epilogue.evensong', lantern }, back: BACK };
+            const data = regionStoryHandOffData(handOff);
+            expect(data.from).toBe('gate');
+            expect(readRegionStoryHandOff(data, Scenes.RegionEvensong)).toEqual(handOff);
+        }
+        const bent = (story: unknown) => ({ regionStory: { story, back: null } });
+        // A missing field is not the shape; null is a carried answer.
+        expect(readRegionStoryHandOff(bent({ beat: 'epilogue.evensong' }), Scenes.RegionEvensong)).toBeNull();
+        expect(readRegionStoryHandOff(bent({ beat: 'epilogue.evensong', lantern: 'bell' }), Scenes.RegionEvensong)).toBeNull();
+        expect(readRegionStoryHandOff(bent({ beat: 'epilogue.evensong', lantern: 1 }), Scenes.RegionEvensong)).toBeNull();
+        // Only its own fields cross, and only Evensong reads it.
+        const data = regionStoryHandOffData({ story: { beat: 'epilogue.evensong', lantern: 'fit', extra: 1 } as unknown as RegionStory, back: null });
+        expect(data.regionStory.story).toEqual({ beat: 'epilogue.evensong', lantern: 'fit' });
+        expect(readRegionStoryHandOff(data, Scenes.RegionLastlight)).toBeNull();
     });
 
     it('is read only by the region that tells it, and only in its own shape', () => {
@@ -457,6 +484,23 @@ describe('the square hands Halfturn, the Observatory and Lastlight to their maps
     });
 });
 
+describe('the square hands A4-7c to Evensong', () => {
+    it.each([['name'], ['song'], ['fit'], [null]] as const)('hands it off with `blank-lantern` = %s, and neither tells nor records it here', async said => {
+        const run = square(true, 'epilogue.evensong', said ? { 'blank-lantern': said } : {});
+        expect(await run.enter()).toBe('epilogue.evensong');
+        expect(run.scene['handOffRegionStory']).toHaveBeenCalledWith({ beat: 'epilogue.evensong', lantern: said }, expect.any(Function));
+        expect(run.scene['playAct2Square']).not.toHaveBeenCalled();
+        expect(run.scene['recordStoryBeat']).not.toHaveBeenCalled();
+    });
+
+    it('tells it over the `partner-town-dusk` painting and records it, as before, when the town\'s painting will not load', async () => {
+        const run = square(false, 'epilogue.evensong', { 'blank-lantern': 'song' });
+        expect(await run.enter()).toBe('epilogue.evensong');
+        expect(run.scene['playAct2Square']).toHaveBeenCalledTimes(1);
+        expect(run.scene['recordStoryBeat']).toHaveBeenCalledWith(run.due, 'epilogue.evensong');
+    });
+});
+
 describe('the square hands the stash and Nib to Team Rascal\'s hideout', () => {
     it.each([['report'], ['let'], [null]] as const)('hands A3-3b off with `rascal-report` = %s, and neither tells nor records it here', async said => {
         const run = square(true, ACT3_BEATS.stash, said ? { 'rascal-report': said } : {});
@@ -585,6 +629,29 @@ describe('the region tells a handed-over scene', () => {
             const run = regionStoryStaging({ anchor });
             await expect(telling.play(run.ctx)).resolves.toBe(true);
             expect(run.said.includes('story.act3.stash.report.1'), String(rascalReport)).toBe(rascalReport === 'report');
+        }
+    });
+
+    it('Evensong tells A4-7c, with the `blank-lantern` it was handed, and nothing else', async () => {
+        const tell = (story: RegionStory) => regionProto(EvensongScene.prototype)['regionStory'].call({}, story) as {
+            where: string;
+            play: (ctx: RegionStoryContext) => Promise<unknown>;
+        } | null;
+        for (const beat of Object.keys(REGION_STORIES) as RegionStoryBeat[]) {
+            if (beat !== 'epilogue.evensong') expect(tell(storyOf(beat)), beat).toBeNull();
+        }
+        const anchors = regionCase(EVENSONG_MAP).anchors;
+        const L = ACT4_SQUARE_LINES.evensong;
+        for (const lantern of ['name', 'song', 'fit', null] as const) {
+            const telling = tell({ beat: 'epilogue.evensong', lantern })!;
+            expect(telling.where).toBe('evensong/evensong');
+            // On the map (`playEvensongOnMap`): its own cast declared, every line, the answer's alone.
+            const run = regionStoryStaging({ anchor: name => anchors.get(name) ?? null });
+            await expect(telling.play(run.ctx)).resolves.toBe(true);
+            expect(run.stage.ensureLoaded).toHaveBeenCalledWith(evensongMapAnimations(run.raw.script));
+            for (const answer of ['name', 'song', 'fit'] as const) {
+                expect(run.said.includes(L[answer][0].key), `${lantern}: ${answer}`).toBe(answer === lantern);
+            }
         }
     });
 

@@ -568,7 +568,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'epilogue.evensong': {
         chapter: 'A4-7c',
         title: 'Evensong',
-        scene: 'Square entry, over the Partner\'s town at dusk; blank-lantern.',
+        scene: "Square entry after the post: handed to Evensong's own map, which tells it at dusk and sends the player back; blank-lantern. Over the Partner's town painting only when the district's painting will not load.",
     },
     'epilogue.well': {
         chapter: 'A4-7d',

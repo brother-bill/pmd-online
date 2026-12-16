@@ -26,10 +26,11 @@ import type { InvertedArenaPropArt, InvertedArenaRow } from '../../config/invert
  *   and world point stay world-space, so the dungeon's follow, its room
  *   clamp and `BossSceneCamera`'s framing work unchanged under it, and a
  *   click walk's target (`getWorldPoint`) already undoes the turn.
- * - **Props hang on nothing.** The door and the paper lantern, loaded
- *   through `loadStoryImage`, hung from tiles in the walls' dark, swinging
- *   slowly from their top edge (held still under Reduce motion). The kite,
- *   the teapot and the swing have no art and stay in the lines.
+ * - **Props hang on nothing.** The door, the paper lanterns, the kite, the
+ *   teapot (those three from the furniture pack's objects sheet) and the
+ *   swing (`Swing_Rope.None`, painted for it), loaded through
+ *   `loadStoryImage`, hung from tiles in the walls' dark, swinging slowly
+ *   from their top edge (held still under Reduce motion).
  *
  * Each frame the leader's input is told how many quarter turns the view
  * shows (`InvertedArenaHost.turnInput`, `DungeonPlayer.setViewQuarterTurns`),
@@ -87,6 +88,9 @@ const PROP_LOAD_TIMEOUT_MS = 6000;
 const PROP_ART: Readonly<Record<InvertedArenaPropArt, { key: string; path: string }>> = {
     door: { key: storyPropTextureKey('doorDusk'), path: `objects/${STORY_PROPS.doorDusk}.png` },
     lantern: { key: LANTERN_ART.texture, path: LANTERN_ART.path },
+    kite: { key: 'inverted-arena-kite', path: 'objects/Toys_Kite.None.png' },
+    teapot: { key: 'inverted-arena-teapot', path: 'objects/Extra_Teapot.None.png' },
+    swing: { key: 'inverted-arena-swing', path: 'objects/Swing_Rope.None.png' },
 };
 
 /**

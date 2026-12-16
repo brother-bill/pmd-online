@@ -1388,8 +1388,9 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     painting with narrated subtitles), a Zosma room after the epilogue;
     lamps that light door by door; the tower's song as a district cue at
     every dusk. The district, the room, the lamps and the dusk cue are
-    built (#6491, §28); A4-7c's telling still plays over its painting in
-    the square (Open items).
+    built (#6491, §28), and A4-7c is told on the district since
+    2026-12-16 (#6903, §28), over its painting in the square only when the
+    district's painting will not load.
 15. **Party post swap back** to Chime at `epilogue.post`; Chime's bell (the
     Partner's) and the Partner's bell (the hero's) as key items. Each rings
     when its holder emotes, as a small cosmetic.
@@ -1511,7 +1512,7 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **The Totodile garnish** at Calyrex's table (A4-1b) is not staged.
 
     **Left open by part 2** (2026-11-03):
-    - **Maps and sets** (#6493's, done 2026-12-16, but for A4-7c):
+    - **Maps and sets** (#6493's and #6903's, done 2026-12-16):
       - **The guild hall** (A4-7a): told over the `guild-hall` painting
         until 2026-12-14; the square hands it to the walkable hall now
         (#6734, `GuildHallScene`, `guild-hall-story.ts`), as Lastlight's
@@ -1540,10 +1541,12 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
         `STORY_BACKDROPS` with it. The Return's well half plays at the
         square's own Old Well at dusk.
       - **Evensong** (item 14, A4-7c): a visitable district and a Zosma
-        room since 2026-12-16 (#6491, §28, `EvensongScene`), but A4-7c is
-        still told over the `partner-town-dusk` painting in the square
-        (art pass 2, doc 68 §3.2), not on the map. Handing it to the
-        district is the one piece of the sets left (Open items).
+        room since 2026-12-16 (#6491, §28, `EvensongScene`), and since the
+        same day the square hands A4-7c to it (#6903, R85,
+        `evensong-region-cutscene.ts`), which tells it on the town's own
+        lane at dusk and sends the player back to the square. The
+        `partner-town-dusk` painting (art pass 2, doc 68 §3.2) is kept for
+        when the district's painting will not load.
     - **The lantern wall's closed vocabulary** (item 8): the lanterns are
       still the authored set. The wall is designed in
       [doc 92](92-lantern-wall.md) (#6712, 2026-12-14): beside the Old
@@ -2136,8 +2139,9 @@ the green one at the Kecleon shop first:
 13. **Part 2's staging** (§15 item 20): the Lantern Festival is at the
     Landing pond under the night grade, to the festival's night track; the
     walk and the epilogue's post play in the square by day; the well and
-    the Return's first half at dusk; Evensong over a painting
-    (`partner-town-dusk`; over black when decided), and Names in the
+    the Return's first half at dusk; Evensong on its own district since
+    2026-12-16 (#6903, over `partner-town-dusk` only when the district's
+    painting will not load), and Names in the
     walkable guild hall since 2026-12-14 (over the `guild-hall` painting
     only when the hall's will not load). Three
     seats and the Return's hill were over `hill-dusk` too; since 2026-12-14
@@ -2247,8 +2251,9 @@ section is what the build says now, scene by scene.
     dance stops halfway (`halfway`: the first held step, then still); the
     crossing's remembered shape does it in its chair; Calyrex's meal and the
     crossing reply "(Do the little dance.)" have the hero do it on the
-    floor; and Evensong stands the pair on its painting's lane, clear of the
-    lamps, for the Partner's. Under Reduce motion each is the two-step
+    floor; and Evensong stands the pair at Slurpuff's bakery on the town's
+    own lane (#6903; on the fallback painting's lane, clear of the lamps),
+    for the Partner's. Under Reduce motion each is the two-step
     alone. **Behavior (decided)**: at the festival the Partner's "badly" is
     two rounds and a stumble, a third round that breaks off after its first
     step (`ACT4_PARTNER_DANCE`), not the plain dance, so the line is seen
@@ -2815,6 +2820,23 @@ A4-7c's closing line, "Evensong stays on the map as a visitable district
   `story.region.evensong.locked` ("Opens in Act 4's epilogue, The Answered
   Wish."), and an open one's empty list says `set_out.regions.place_empty`.
 
+- **A4-7c, told here** (#6903, 2026-12-16). The square hands the scene to
+  the district (R85), as it hands A4-2a to Lastlight, and plays it over
+  `partner-town-dusk` only when the district's painting will not load. The
+  district grades itself to dusk whatever the hour, and the pair walk in by
+  the lane to Slurpuff at the bakery (the little dance there), then on to
+  the blue step. The lamps light door by door on the lamps lines, each a
+  glow the scene owns over the painted lantern (`mapLamp`, at
+  `EVENSONG_LAMPS`' flame points); `LampLightLayer` is not touched, so at a
+  real dusk a door it has already lit glows a little brighter for the
+  scene. Persian stands in the gap north of the lane by the bakery, a mark
+  of the scene's own (the map has no point for Persian). The score's cue
+  ("Goodnight") comes before the tower's line, over the score's own
+  opening, which is what plays while the scene is told at any hour; the
+  tower's `duskBgm` is the map's music outside the scene. Then the camera
+  goes to Chime at the tower and Whiscash at the river. The player goes
+  back to the square afterwards, though Evensong is visitable.
+
 ### Behavior (decided)
 
 - **A story place, not a region.** Evensong has no dungeons and no
@@ -2871,19 +2893,19 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   §28): `EvensongScene` on the walkable painting, its room
   `region:evensong`, the lamps at the doors and "Goodnight" at every dusk.
   A player gets there from the gate's region strip once `epilogue.evensong`
-  is stamped (§28, "The way in"). Moving A4-7c onto the map is still open
-  (below).
+  is stamped (§28, "The way in").
 - #6493 done **Sets now told over paintings** (items 13, 14, 20): the
   guild hall's A4-7a (#6734) and the hill set for A4-6b and the Return
   (#6735), the Chasm's dark floors lit by the Stellar Lamp (#6737) and its
   graypatch floors, B25F to B39F (#6736), all built 2026-12-14 (§15 item
-  20). A4-7c on the Evensong district is the bullet below.
-- none (proposed as a fleet ticket by job 10281) **A4-7c on the Evensong
-  district** (item 14): the district is built (#6491, §28), but the square
-  still tells A4-7c over the `partner-town-dusk` painting. The scene is to
-  be handed to `EvensongScene` the way the square hands A4-7a to the guild
-  hall and A3-2a to the summit set (R85), with the painting kept for when
-  the district's will not load.
+  20). Item 14's last piece, A4-7c on the Evensong district, is #6903
+  (below).
+- #6903 done **A4-7c on the Evensong district** (item 14, §28): the square
+  hands A4-7c to `EvensongScene` (R85, `region-story-handoff.ts`), which
+  tells it on the town's own map (`evensong-region-cutscene.ts`), records
+  the beat and sends the player back to where they stood. The
+  `partner-town-dusk` painting is kept for when the district's will not
+  load.
 - #6494 done **Keeper staging** (items 6, 7, 10): the palette swap to
   "free", Ogerpon's Hiding floor (three peeks, the boss on the third),
   Phase 1 as three waves, and the hoard visibly lifting, all built

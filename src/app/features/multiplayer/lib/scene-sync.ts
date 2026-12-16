@@ -153,6 +153,12 @@ export interface SceneWaitNotice {
     names: string;
     /** The wait is past its bound: offer Return to town. */
     canLeave: boolean;
+    /**
+     * i18n key of the way-out button, when it is not Return to town
+     * (`story.party.scene-wait.leave`): a story shown to the party offers
+     * Stop watching (doc 90 §9).
+     */
+    leaveKey?: string;
 }
 
 export function sceneWaitNotice(input: SceneWaitInput, bounds: SceneWaitBounds): SceneWaitNotice {
