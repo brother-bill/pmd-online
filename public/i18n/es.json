@@ -17953,6 +17953,7 @@
                 "where": {
                     "story": "La historia",
                     "cast": "Reparto, n.º {{n}}",
+                    "picture": "Imagen n.º {{n}}",
                     "act": "Acto {{act}}",
                     "scene": "Acto {{act}}, escena {{scene}}",
                     "row": "Acto {{act}}, escena {{scene}}, fila {{row}}"

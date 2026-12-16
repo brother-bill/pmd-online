@@ -19259,6 +19259,7 @@
                 "where": {
                     "story": "The story",
                     "cast": "Cast member {{n}}",
+                    "picture": "Picture {{n}}",
                     "act": "Act {{act}}",
                     "scene": "Act {{act}}, scene {{scene}}",
                     "row": "Act {{act}}, scene {{scene}}, row {{row}}"

@@ -17953,6 +17953,7 @@
                 "where": {
                     "story": "物語全体",
                     "cast": "登場人物{{n}}",
+                    "picture": "画像{{n}}",
                     "act": "第{{act}}幕",
                     "scene": "第{{act}}幕・シーン{{scene}}",
                     "row": "第{{act}}幕・シーン{{scene}}・{{row}}行目"
