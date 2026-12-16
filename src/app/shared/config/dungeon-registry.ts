@@ -79,10 +79,10 @@ export interface BossDef {
      */
     phases?: readonly string[];
     /**
-     * `level`: the guardian fights with its Explorers of Sky level-up kit at
-     * its level (`getDefaultMoveset`, the four moves EoS's table has taught
-     * it by then), not `getBossMoveset`'s strongest moves from anywhere in
-     * the gen-9 learnset. Set with `levelKit` and read only through
+     * `level`: the guardian fights with its level-up kit at its level
+     * (`getDefaultMoveset`, the four latest moves its modern level-up list
+     * has taught it by then, #6785), not `getBossMoveset`'s strongest moves
+     * from anywhere in the gen-9 learnset. Set with `levelKit` and read only through
      * `bossUsesLevelKit`, which says where it holds.
      */
     kit?: 'level';
@@ -594,7 +594,7 @@ export function halfwayAt(dungeon: DungeonDef, halfway: DungeonHalfway): Dungeon
     return { ...dungeon, halfway };
 }
 
-/** Wrap a registry row so its guardian fights with its EoS level-up kit (`BossDef.kit`), as `darkened` does darkness. */
+/** Wrap a registry row so its guardian fights with its level-up kit (`BossDef.kit`), as `darkened` does darkness. */
 export function levelKit(dungeon: DungeonDef): DungeonDef {
     return { ...dungeon, boss: { ...dungeon.boss, kit: 'level' } };
 }
@@ -681,15 +681,20 @@ function def(
 /** Doc 02 §4 — the full boss ↔ dungeon mapping, strict National Dex order. */
 export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(1, 'Tiny Woods', 'TinyWoods', 'Bidoof', 399, ['forest'], 2),
-    // Articuno is held to Explorers of Sky (owner 2026-12-06, after "hail
-    // plus a room-wide attack feels unfair"): at Lv 9 EoS has taught it Gust,
-    // Powder Snow and Mist, so Ancient Power (EoS Lv 29) and Ice Shard (Lv 15)
-    // come off. Powder Snow's room range and the hail are EoS's or milder.
+    // Articuno is held to its level kit (owner 2026-12-06, after "hail plus
+    // a room-wide attack feels unfair"): by the Lv 7 it is met at
+    // (`dungeonBossLevel`) its modern level-up list (`levelUpLearnset`, #6785)
+    // has taught it Gust, Mist and Powder Snow, so Ancient Power and Ice
+    // Shard, the guardian kit's picks, come off. Powder Snow's room range and
+    // the hail are EoS's or milder.
     levelKit(def(2, 'Frosty Forest', 'FrostyForest', 'Articuno', 144, ['ice', 'forest'])),
     def(3, 'Mt. Thunder', 'MtThunder', 'Zapdos', 145, ['electric', 'mountain']),
     // Moltres and Mewtwo are eased as Articuno is (owner 2026-12-09,
     // docs/audit/early-xp.md): two levels off, half the HP wall, and the
-    // moves EoS teaches them by their Lv 9 and 10 instead of the guardian kit.
+    // moves their modern level-up list (`levelUpLearnset`, #6785; Explorers
+    // of Sky's when this was decided) teaches them by their Lv 9 and 10
+    // instead of the guardian kit: Gust, Leer and Ember for Moltres, Disable,
+    // Life Dew, Swift and Ancient Power for Mewtwo.
     levelKit(def(4, 'Mt. Blaze', 'MtBlaze', 'Moltres', 146, ['fire', 'mountain'])),
     levelKit(def(5, 'Western Cave', 'WesternCave1', 'Mewtwo', 150, ['cave'])),
     buried(def(6, 'Buried Relic', 'BuriedRelic1', 'Mew', 151, ['ruin']), 12),

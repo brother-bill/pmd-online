@@ -426,24 +426,23 @@ function onCdn(num: number, form: string): string {
 }
 
 /**
- * Where a forme's starting moves come from in game (`getDefaultMoveset`):
- * 'eos' when the Explorers of Sky table has its id
- * (pmd-learnset.generated.ts), 'own' when @pkmn has level-up moves under its
- * own id, else 'tackle': the game starts it on Tackle alone (Rotom-Wash,
- * Unown-B, Vivillon-Polar). @pkmn keeps a forme's moves under the forme's
- * id and the game does not fall back to the base species there.
+ * Where a forme's starting moves come from in game (`getDefaultMoveset`,
+ * which reads `levelUpLearnset`): 'own' when @pkmn has level-up moves under
+ * the forme's own id, 'base' when it has none and its base species
+ * (`changesFrom`, else `baseSpecies`) has some, as Rotom-Wash reads Rotom's,
+ * else 'tackle': the game starts it on Tackle alone. The Explorers of Sky
+ * table this used to check first was deleted in #6785 part 5.
  */
-const eosLearnset = readFileSync(
-    join(APP, 'src/app/shared/lib/pokemon-data/pmd-learnset.generated.ts'),
-    'utf8',
-);
-async function learnsetOf(forme: string): Promise<'eos' | 'own' | 'tackle'> {
-    const id = idOf(forme);
-    if (eosLearnset.includes(`"${id}":`)) return 'eos';
-    const learnset = (await Dex.learnsets.get(id))?.learnset ?? {};
-    return Object.values(learnset).some(sources => sources.some(source => /^\dL\d+$/.test(source)))
-        ? 'own'
-        : 'tackle';
+function hasLevelUpMoves(learnset: Record<string, string[]> | undefined): boolean {
+    return Object.values(learnset ?? {}).some(sources => sources.some(source => /^\dL\d+$/.test(source)));
+}
+async function learnsetOf(forme: string): Promise<'own' | 'base' | 'tackle'> {
+    if (hasLevelUpMoves((await Dex.learnsets.get(idOf(forme)))?.learnset)) return 'own';
+    const species = Dex.species.get(forme);
+    const base = species.changesFrom ?? species.baseSpecies;
+    if (base && base !== species.name && hasLevelUpMoves((await Dex.learnsets.get(idOf(base)))?.learnset))
+        return 'base';
+    return 'tackle';
 }
 
 interface ScannedForme {
@@ -451,7 +450,7 @@ interface ScannedForme {
     status: Status;
     sources: string[];
     /** Where its starting moves come from (`learnsetOf`). */
-    moves: 'eos' | 'own' | 'tackle';
+    moves: 'own' | 'base' | 'tackle';
 }
 
 interface ScannedRow extends Omit<FormRow, 'formes'> {

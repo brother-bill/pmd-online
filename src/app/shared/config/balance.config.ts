@@ -1482,7 +1482,8 @@ export const BALANCE = {
      *
      * Mt. Blaze's Moltres and Western Cave's Mewtwo are eased the same way
      * (owner 2026-12-09, docs/audit/early-xp.md): two levels off (Lv 11 → 9,
-     * 12 → 10), half the HP wall and their EoS level kit (`levelKit`). At
+     * 12 → 10), half the HP wall and their level kit (`levelKit`: the moves
+     * their modern level-up list, `levelUpLearnset`, teaches by then). At
      * Lv 11 and 12 with a 4.5× wall, no team in the opening sim cleared
      * either from the level it arrives with, and a solo team still cleared
      * Mt. Blaze 9% of the time from Lv 12.
@@ -1951,10 +1952,11 @@ export const BALANCE = {
     /**
      * How many of the sky of wells' lights pulse at most (doc 70 §9, doc 13
      * §9: "online, a few of the lights pulse, one for each answerer who
-     * played today"). The count is `GET /api/pmd/population`'s `online`
-     * (tabs past the title in the last 90 s, standing in for "played
-     * today"), capped here so the sky stays a handful of pulses over the
-     * authored one, never a field of them.
+     * played today"). The count is `GET /api/pmd/population`'s
+     * `playedToday` (distinct tabs that heartbeat during the game day), or
+     * its `online` (tabs past the title in the last 90 s) when it has none,
+     * capped here so the sky stays a handful of pulses over the authored
+     * one, never a field of them.
      */
     skyOfWellsMaxPulses: 7,
 
@@ -2872,8 +2874,10 @@ export const BALANCE = {
      * the mob cap exists to stop lvl-8 Zubats spamming Sludge Bomb, but a
      * guardian using its 40-BP filler forever is why Articuno tickled.
      * 60 keeps early guardians at Shock Wave-class moves, not Discharge.
-     * Articuno itself no longer reads it: Frosty Forest holds it to its EoS
-     * level kit (`levelKit` in the dungeon registry, owner 2026-12-06).
+     * Articuno's, Moltres's and Mewtwo's kits are not picked under it: their
+     * dungeons hold them to their level kit (`levelKit` in the dungeon
+     * registry, the moves their modern level-up list teaches by their level;
+     * owner 2026-12-06 and 2026-12-09).
      */
     bossMoveBpCap: 60,
     /**
