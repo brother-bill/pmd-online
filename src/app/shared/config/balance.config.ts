@@ -3343,6 +3343,13 @@ export const BALANCE = {
         recklessScalar: 1.5,
         /** Thick Fat: Fire- and Ice-type damage taken, the main series' half. */
         thickFatScalar: 0.5,
+        /** Heatproof: Fire-type damage taken, the main series' half. */
+        heatproofFireScalar: 0.5,
+        /**
+         * Download: the damage of a hit whose attacking stat it raises, the
+         * main series' one stage (×1.5) laid on the damage.
+         */
+        downloadScalar: 1.5,
         /** Dry Skin: Fire-type damage taken, EoS's ×1.5. */
         drySkinFireScalar: 1.5,
         /**

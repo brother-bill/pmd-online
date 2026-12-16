@@ -10240,6 +10240,8 @@
                         "sniper": "Sniper on a critical hit: ×{{factor}} = {{value}}.",
                         "dry-skin": "Dry Skin against Fire: ×{{factor}} = {{value}}.",
                         "thick-fat": "Thick Fat against Fire or Ice: ×{{factor}} = {{value}}.",
+                        "heatproof": "Heatproof against Fire: ×{{factor}} = {{value}}.",
+                        "download": "Download raises the stat this move attacks with, after reading the target's two defenses: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidate weakens physical moves against it: ×{{factor}} = {{value}}.",
                         "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",
