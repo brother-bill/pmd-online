@@ -4228,6 +4228,16 @@ export const BALANCE = {
      */
     moneyPileMin: 5,
     /**
+     * The Dough Seed's extra Poké piles (#6643): eaten, the NEXT floor gets
+     * this many more, each worth an ordinary pile of that floor
+     * (`layDoughSeedPiles`, floor-dressing.ts). An ordinary floor holds
+     * about 0.7 piles (density ~3 items at `moneyPileChance` 0.22), so four
+     * is a floor that plainly pays: about 240 Poké at DL 10 (piles of ~60),
+     * just under that dungeon's clear (`clearMoneyPerDL`, 250). Fewer when
+     * the floor has too few free room tiles.
+     */
+    doughSeedPiles: 4,
+    /**
      * Victory money for a dungeon clear (`clearMoney`, doc 03 §1): this times
      * the dungeon level, paid on every clear. It was 50 + 25·DL, and the flat
      * 50 was 40% of a Tiny Woods clear (125), the bonus a 4-floor dungeon
