@@ -353,7 +353,7 @@ export const ACT3_CAMPAIGN = defineCampaign({
         {
             // A3-2a (S, core, key, PERSONAL): the offer at the top of the
             // tower, and the refusal in the Partner's words (`refusal`).
-            // Staged from the square over the door-of-dusk painting (no summit set).
+            // Raised at the square, told on the Temporal Tower summit set (R85, `TemporalSummitScene`).
             id: B.offer,
             requires: M1_DONE,
             home: { kind: 'hub' },

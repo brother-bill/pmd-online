@@ -8,10 +8,12 @@ because no map exists for them (doc 70 §14.1):
 | Team Rascal's stash behind the old mill, by day (§6 A3-3b) | A3-3b, A3-4a | `hideout` | `feature/set/hideout.png` | `public/maps/set-hideout.json` |
 | The top of Temporal Tower at dusk | A3-2a | `door-of-dusk` | `feature/set/temporal-summit.png` | `public/maps/set-temporal-summit.json` |
 
-**Status: staged, not uploaded, and no scene loads either map yet.** The
-paintings are here for review and for the operator's upload (below). Moving
-A3-2a, A3-3b and A3-4a onto the sets is the scene work that follows; until
-then the beats keep their `STORY_BACKDROPS` paintings.
+**Status: staged; the summit loads.** The paintings are here for review and
+for the operator's upload (below). A3-2a is told on the summit since
+2026-12-16 (`TemporalSummitScene`, `region/summit-set-cutscene.ts`), and
+falls back to its `door-of-dusk` painting on the square while
+`feature/set/temporal-summit.png` does not load. A3-3b and A3-4a keep the
+`hideout` painting until the hideout's scene work lands.
 
 - [`staging/feature/set/`](staging/feature/set/) holds the two paintings,
   byte for byte as PixelLab returned them and as the CDN is to serve them.
