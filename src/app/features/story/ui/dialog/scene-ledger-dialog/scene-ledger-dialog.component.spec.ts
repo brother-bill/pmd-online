@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { pressActivationKey } from '@singularity/ngx-ui';
@@ -15,6 +16,7 @@ import type {
     PlayerStoryTemplateOutcome,
 } from '../../../services/scene-ledger.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { LEDGER_ACT_KEY } from '../../../lib/scene-ledger';
 import type { SceneLedgerAct } from '../../../lib/scene-ledger';
 import { enText } from '../../../../../../testing/en-pack';
@@ -62,8 +64,8 @@ const ACTS: SceneLedgerAct[] = [
 
 const LISTING: PlayerStoryShelfListing = {
     entries: [
-        { id: 'pack-a', title: { text: 'Nib and the well', lang: 'en' }, scenes: 2, savedAt: 2 },
-        { id: 'pack-b', title: { key: 'story.playerStories.editor.new.pack' }, scenes: 1, savedAt: 1 },
+        { id: 'pack-a', title: { text: 'Nib and the well', lang: 'en' }, scenes: 2, savedAt: 2, solo: false },
+        { id: 'pack-b', title: { key: 'story.playerStories.editor.new.pack' }, scenes: 1, savedAt: 1, solo: true },
     ],
     unreadable: 1,
 };
@@ -79,12 +81,16 @@ function shelfStub(available = true, templates: readonly PlayerStoryTemplateEntr
         available: () => available,
         list: vi.fn(async () => LISTING),
         play: vi.fn(async () => 'unreadable' as const),
+        show: vi.fn(async () => 'nobody' as const),
         edit: vi.fn(async () => undefined),
         templates: vi.fn(async () => templates),
         fromTemplate: vi.fn(async (_id: string): Promise<PlayerStoryTemplateOutcome> => 'opened'),
         importStory: vi.fn(async (): Promise<PlayerStoryImportOutcome> => ({ imported: { text: 'The lantern', lang: 'en' } })),
     } satisfies PlayerStoryShelf;
 }
+
+/** Who else is in the party: the ledger's Show the party reads it. */
+const partyPeers = signal<{ peerId: string }[]>([]);
 
 async function render(acts: SceneLedgerAct[], data: SceneLedgerDialogData | null = null, shelf = shelfStub()) {
     let finish: (value: LedgerReplayResult) => void = () => undefined;
@@ -100,6 +106,7 @@ async function render(acts: SceneLedgerAct[], data: SceneLedgerDialogData | null
             { provide: SceneLedgerService, useValue: { acts: async () => acts, replay } },
             { provide: DialogService, useValue: { open, closeAll, drivesInput: () => true, hasOpenDialogs: () => true } },
             { provide: PLAYER_STORY_SHELF, useValue: shelf },
+            { provide: PartySessionService, useValue: { peers: partyPeers } },
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(SceneLedgerDialogComponent);
@@ -113,7 +120,10 @@ async function render(acts: SceneLedgerAct[], data: SceneLedgerDialogData | null
 }
 
 describe('SceneLedgerDialogComponent', () => {
-    beforeEach(() => localStorage.removeItem(SCENE_LEDGER_OPEN_KEY));
+    beforeEach(() => {
+        localStorage.removeItem(SCENE_LEDGER_OPEN_KEY);
+        partyPeers.set([]);
+    });
     afterEach(() => TestBed.resetTestingModule());
 
     it('folds the list by act and chapter, each heading a lib button with its count and aria-expanded', async () => {
@@ -301,6 +311,32 @@ describe('SceneLedgerDialogComponent', () => {
             expect(again.el.querySelector('[data-testid="scene-ledger-status"]')?.textContent).toContain(enText('story.ledger.stories.result.unreadable'));
         });
 
+        it('offers Show the party only in a party, says why a map story cannot be shown, and shows one', async () => {
+            const alone = await stories();
+            expect(alone.el.querySelector('[data-story-show]')).toBeNull();
+            TestBed.resetTestingModule();
+
+            partyPeers.set([{ peerId: 'ana' }]);
+            const { el, shelf, closeAll, open } = await stories();
+            const show = el.querySelector<HTMLButtonElement>('[data-story="pack-a"] [data-story-show]')!;
+            expect(show.hasAttribute('libgamebtn')).toBe(true);
+            expect(show.getAttribute('aria-label')).toBe('Show Nib and the well to the party');
+            expect(el.querySelector('[data-story="pack-a"] [data-story-solo]')).toBeNull();
+            // The map story: its Show is off, and the row says why in words.
+            expect(el.querySelector<HTMLButtonElement>('[data-story="pack-b"] [data-story-show]')!.disabled).toBe(true);
+            expect(el.querySelector('[data-story="pack-b"] [data-story-solo]')?.textContent?.trim()).toBe(enText('story.ledger.stories.show-solo'));
+
+            show.click();
+            await new Promise(resolve => setTimeout(resolve));
+            expect(closeAll).toHaveBeenCalled();
+            expect(shelf.show).toHaveBeenCalledWith('pack-a');
+            expect(shelf.play).not.toHaveBeenCalled();
+            expect(open).toHaveBeenCalledWith(SceneLedgerDialogComponent, { data: { tab: 'stories', storyResult: 'nobody' } });
+            TestBed.resetTestingModule();
+            const again = await stories({ tab: 'stories', storyResult: 'nobody' });
+            expect(again.el.querySelector('[data-testid="scene-ledger-status"]')?.textContent).toContain(enText('story.ledger.stories.result.nobody'));
+        });
+
         it('says so on a device that keeps no stories', async () => {
             const { el } = await stories({ tab: 'stories' }, shelfStub(false));
             expect(el.querySelector('[data-testid="player-stories-unavailable"]')?.textContent).toContain(enText('story.ledger.stories.unavailable'));
@@ -365,6 +401,8 @@ describe('SceneLedgerDialogComponent', () => {
         it('words a play that went wrong, and nothing for one that played', () => {
             expect(storyResultKey('played')).toBeNull();
             expect(storyResultKey('missing')).toBe('story.ledger.stories.result.missing');
+            expect(storyResultKey('nobody')).toBe('story.ledger.stories.result.nobody');
+            expect(storyResultKey('alone')).toBe('story.ledger.stories.result.alone');
         });
     });
 });

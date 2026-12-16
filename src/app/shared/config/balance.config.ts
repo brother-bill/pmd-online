@@ -650,6 +650,15 @@ export const BALANCE = {
      */
     partyMaxInboundBytes: 1024 * 1024,
     /**
+     * The largest story a party member may show the party (doc 90 §9,
+     * PS-12): an `spPack`'s canonical JSON, judged from its length before it
+     * is parsed (`parseScenePackOffer`). The contract's own ceiling for a
+     * pack (`SCENE_PACK_LIMITS.packBytes`, 256 KiB), well inside
+     * `partyMaxInboundBytes` even with the JSON escaping a string carried in
+     * a message adds. `story-share.spec.ts` holds the two equal.
+     */
+    scenePackMaxBytes: 256 * 1024,
+    /**
      * Per-peer receive budgets on the party room, per channel name: tokens
      * a second (`rate`) and the largest burst after a quiet spell (`burst`),
      * a bucket for each sender and channel (`receive-budget.ts`, the twin of
@@ -677,6 +686,11 @@ export const BALANCE = {
      *   intents up to it carry a whole round or tick at once, so their burst
      *   is far above any round; they exist to stop a flood, not to shape.
      * - `rhythm` (the Stadium): the world relay's coordinator row, with room.
+     * - a story shown to the party (doc 90 §9): `spPack` is the story
+     *   itself, up to 256 KiB, and an honest host sends one a sitting, so
+     *   it is the tightest row there is; `spHave` is one answer a guest an
+     *   offer; `spPhase` is the host's stream, a message at each scene and
+     *   choice and a resend every `partyPhaseResendMs`, modest.
      * - `default`: every other channel (votes, spar, trade, tables' hello,
      *   answers like `snap` and `homeSnap`), all of them a few a second at
      *   most.
@@ -703,6 +717,9 @@ export const BALANCE = {
         ckIntent: { rate: 40, burst: 120 },
         ckFrame: { rate: 40, burst: 120 },
         rhythm: { rate: 10, burst: 30 },
+        spPack: { rate: 0.05, burst: 2 },
+        spHave: { rate: 0.5, burst: 4 },
+        spPhase: { rate: 4, burst: 20 },
     } satisfies ReceiveBudgetTable,
     partyReceiveStrikeLimit: 20,
     partyReceiveStrikeWindowMs: 60_000,
@@ -2394,6 +2411,27 @@ export const BALANCE = {
         editorAutosaveMs: 800,
         /** Undo steps the scene editor keeps (doc 90 §4.2); the oldest goes first. */
         editorUndoSteps: 200,
+        /**
+         * A story shown to the party (doc 90 §9, PS-12). The host asks the
+         * party and waits this long for each guest's Watch or Not now; one
+         * that has not answered by then (a build without the channels, a
+         * player away from the keys) is not watching, and the sitting starts
+         * with whoever said Watch. The host may start sooner.
+         */
+        partyOfferMs: 30_000,
+        /**
+         * A guest who said Watch waits this long for the story itself, and
+         * then for the host's start, before giving up on the sitting.
+         */
+        partyPackWaitMs: 20_000,
+        /** The host says again where its sitting has got to this often, for a guest that missed a phase. */
+        partyPhaseResendMs: 3_000,
+        /**
+         * A guest held at a scene or a choice until the host's stream gets
+         * there (`sceneWaitNotice`'s bound): after this, the notice offers
+         * Stop watching.
+         */
+        partyWaitLeaveAfterMs: 20_000,
     },
 
     /**

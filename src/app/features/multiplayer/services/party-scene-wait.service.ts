@@ -32,7 +32,8 @@ export class PartySceneWaitService {
         if (
             current?.messageKey !== notice.messageKey ||
             current.names !== notice.names ||
-            current.canLeave !== notice.canLeave
+            current.canLeave !== notice.canLeave ||
+            current.leaveKey !== notice.leaveKey
         ) {
             this._notice.set({ ...notice });
         }
