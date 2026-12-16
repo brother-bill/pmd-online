@@ -6,22 +6,22 @@
  * boss arena that has it, keyed by registry dungeon id. Every other arena
  * mounts nothing.
  *
- * Of the five props the doc names (a kite, a teapot, a swing, a lantern,
- * the door) four have art. The lantern, the kite and the teapot come from
- * the furniture pack's objects sheet (`Lantern_Paper.None`, furniture row
+ * All five props the doc names (a kite, a teapot, a swing, a lantern, the
+ * door) hang. The lantern, the kite and the teapot come from the furniture
+ * pack's objects sheet (`Lantern_Paper.None`, furniture row
  * `lantern_paper`, the festival lanterns' stand-in in
  * `story-lantern-art.ts`; `Toys_Kite.None`, row `toys_kite`;
- * `Extra_Teapot.None`, row `extra_teapot`), and the door is
- * `Door_Dusk.None` (`STORY_PROPS.doorDusk`). The swing has none yet: it is
- * ordered in `docs/art/orders/2026-12-16-inverted-arena-swing.md`, and
- * stays in Giratina's lines until it lands.
+ * `Extra_Teapot.None`, row `extra_teapot`), the swing is
+ * `Swing_Rope.None` (painted for this arena,
+ * `docs/art/orders/2026-12-16-inverted-arena-swing.md`), and the door is
+ * `Door_Dusk.None` (`STORY_PROPS.doorDusk`).
  *
  * Timings (one quarter turn, the inversion's fade, the props' sway) are
  * `BALANCE.invertedArena`.
  */
 
 /** A prop the arena hangs: the art it is drawn with. */
-export type InvertedArenaPropArt = 'door' | 'lantern' | 'kite' | 'teapot';
+export type InvertedArenaPropArt = 'door' | 'lantern' | 'kite' | 'teapot' | 'swing';
 
 export interface InvertedArenaProp {
     art: InvertedArenaPropArt;
@@ -61,6 +61,7 @@ export const INVERTED_ARENAS: Readonly<Record<string, InvertedArenaRow>> = {
             { art: 'lantern', tile: { x: 14, y: 15 }, scale: 1, swayPhase: 0.8 },
             { art: 'kite', tile: { x: 1, y: 11 }, scale: 1.5, swayPhase: 0.15 },
             { art: 'teapot', tile: { x: 19, y: 12 }, scale: 1.5, swayPhase: 0.42 },
+            { art: 'swing', tile: { x: 19, y: 8 }, scale: 1.5, swayPhase: 0.67 },
         ],
     },
 };
