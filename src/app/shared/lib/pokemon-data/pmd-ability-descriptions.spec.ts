@@ -454,6 +454,29 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
                 /on a party floor it does nothing/,
             );
             break;
+        case 'dropAnswer':
+            out.push(
+                `For each of its stats a foe lowers, its ${STAT_WORDS[mechanic.stat]} rises by ${STAGE_WORDS[mechanic.stages] ?? `<${mechanic.stages}>`} stage`,
+                /movement speed counts/,
+                /Contrary turns into a drop/,
+                /A drop it makes itself does not, nor one that is kept off/,
+                /Intimidate here is a flat cut .* so it does not set it off/,
+            );
+            break;
+        case 'copyFoeRaise':
+            out.push(
+                /^In a solo run, /,
+                `when a foe within ${mechanic.radius} tiles of it has a stat raised, it gets the same raise, once`,
+                /never copied in turn/,
+                /On a party floor it does nothing\./,
+            );
+            break;
+        case 'intimidateImmunity':
+            out.push(/Intimidate does not cut the damage of its physical hits/);
+            break;
+        case 'moveAnchor':
+            out.push(/Another Pokémon's Roar, Whirlwind, Dragon Tail, Circle Throw or Fling cannot move it from its tile/, /warp trap/);
+            break;
         default:
             break;
     }

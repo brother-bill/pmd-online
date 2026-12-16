@@ -19261,7 +19261,9 @@
                 "entry-stats": "¡{{ability}} de {{name}} surtió efecto al llegar!",
                 "slow-start": "¡{{ability}} de {{name}} le impide arrancar!",
                 "syrup": "¡{{name}} quedó atrapado en el aroma de {{ability}} de {{source}}!",
-                "toxic-debris": "¡{{ability}} de {{name}} dejó {{trap}} bajo {{target}}!"
+                "toxic-debris": "¡{{ability}} de {{name}} dejó {{trap}} bajo {{target}}!",
+                "drop-answer": "¡{{ability}} de {{name}} respondió a la bajada de características!",
+                "opportunist": "¡{{ability}} de {{name}} copió la subida de características de {{source}}!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",

@@ -1661,3 +1661,63 @@ export function abilityFloorEntryFoeDrop(
     }
     return undefined;
 }
+
+/*
+ * Answers to a stat change (#6486, part 12): pmd-ability-effects.ts, "Answers
+ * to a stat change". Each reads what LANDED in the stage path
+ * (`CombatResolver.applyStageSteps`); none reads the RNG.
+ */
+
+/** One stat rise an ability makes, in main-series stages, for the stage path. */
+export interface AbilityStatAnswer {
+    ability: string;
+    stages: Partial<Record<'atk' | 'spa', number>>;
+}
+
+/**
+ * Defiant, Competitive: the rises `target` makes because `dropped` of its
+ * stats were lowered by `source`, a foe (a body on the other side). None
+ * for a drop of its own making, a teammate's, or no drop at all.
+ */
+export function abilityDropAnswers(
+    target: DungeonEntity,
+    source: DungeonEntity | undefined,
+    dropped: number,
+): AbilityStatAnswer[] {
+    if (dropped <= 0 || !source || source.id === target.id || isEnemy(source) === isEnemy(target)) return [];
+    if ((target.stats?.hp ?? 0) <= 0) return [];
+    const out: AbilityStatAnswer[] = [];
+    for (const { name, mechanic } of mechanicsOf(target)) {
+        if (mechanic.kind === 'dropAnswer') out.push({ ability: name, stages: { [mechanic.stat]: mechanic.stages * dropped } });
+    }
+    return out;
+}
+
+/**
+ * Opportunist: the bodies among `bodies` that copy a stat raise `raised`
+ * just got: its foes (the other side) within their row's reach
+ * (Chebyshev), standing, and no decoy. The caller keeps to the holders it
+ * owns and to a solo floor.
+ */
+export function abilityRaiseCopiers(raised: DungeonEntity, bodies: readonly DungeonEntity[]): TeamAbility[] {
+    const out: TeamAbility[] = [];
+    for (const holder of bodies) {
+        if (holder.id === raised.id || holder.isDecoy || (holder.stats?.hp ?? 0) <= 0) continue;
+        if (isEnemy(holder) === isEnemy(raised)) continue;
+        const copier = held(holder, 'copyFoeRaise');
+        if (copier && chebyshev(holder.position, raised.position) <= copier.mechanic.radius) {
+            out.push({ holder, ability: copier.name });
+        }
+    }
+    return out;
+}
+
+/**
+ * Guard Dog: the ability that keeps another Pokémon's move (Roar,
+ * Whirlwind, Dragon Tail, Circle Throw, Fling) from moving `entity` off
+ * its tile, or undefined. A warp trap, an item and its own moves are not
+ * held (`abilityResistsWarp` is Suction Cups', which holds them all).
+ */
+export function abilityHoldsAgainstMoves(entity: DungeonEntity): string | undefined {
+    return held(entity, 'moveAnchor')?.name;
+}
