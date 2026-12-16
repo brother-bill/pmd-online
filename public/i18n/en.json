@@ -2512,7 +2512,8 @@
                 },
                 "after": {
                     "1": "(They're getting up there in age, huh. No idea what that was about.)",
-                    "2": "Ampharos should hear about this. The guild's desk is over there, to the {{way}} of here."
+                    "2": "Ampharos should hear about this. The guild's desk is over there, to the {{way}} of here.",
+                    "3": "(Huh? Lamps just came on over that old hole beside the guild's desk. There are stairs in there, going down…)"
                 },
                 "way": {
                     "east": "east",
@@ -2564,7 +2565,7 @@
                         "skip": "Straight to the guild"
                     },
                     "skip": {
-                        "1": "STRAIGHT TO IT!! …Apologies. A team after my own lamp. The hall is up the north road, through the tree-hut door."
+                        "1": "STRAIGHT TO IT!! …Apologies. A team after my own lamp. The hall is down the stairs, right beside my desk."
                     },
                     "inside": "Go on in. Sentret has your forms. I will be along in a moment: I have to come in PROPERLY.",
                     "square": {
@@ -2574,7 +2575,8 @@
                         "board": "The job board. Pokémon who need help post here. Every notice is a name someone wants kept lit.",
                         "gate": "And the dungeon gate. The work is out there. Come back through it, too. That part matters most.",
                         "north": "Now, NORTH!! The Guild Grounds are up that road. …I said I would TRY.",
-                        "partner": "A whole town, and we get to be part of it! Come on, come on!"
+                        "partner": "A whole town, and we get to be part of it! Come on, come on!",
+                        "stairs": "And under the square, the guild itself! Those stairs beside my shop go down to the hall. We will come back to it."
                     },
                     "grounds": {
                         "intro": "The Guild Grounds! Where members train, eat, play, and sometimes nap on the lawn. Napping is not in the oath. It is not against it, either.",
@@ -2594,13 +2596,17 @@
                             "open": "The Play Yard. Games, tables, and Munchlax, who is not a game but wins at all of them.",
                             "soon": "The Play Yard goes there, when the town is ready for it. Games and tables. Bring snacks. Somebody always wants them."
                         },
-                        "hall": "And THERE is the guild! The tree-hut. It is bigger inside than it looks. Most things are, with enough lamps.",
-                        "partner": "That's it? That's the guild? …That's the GUILD!"
+                        "hall": "And the guild itself? Not up here! The Grounds are where members train. The guild is back down that road, UNDER the square.",
+                        "partner": "Under the square?! …The hole beside your shop! THAT's the guild!"
                     },
                     "news": {
                         "1": "Ampharos! Team Alakazam was just here, in the square! They said Tiny Woods had gone silent before we cleared it, and that silence like that spreads.",
                         "2": "Team Alakazam?! In OUR square?! …Apologies. If Alakazam came this far out to listen to a forest, that forest was worth listening to.",
                         "3": "A forest gone quiet, and you two brought its song back. That is lamp work, whatever the forms say. The guild's books are open to you."
+                    },
+                    "stairs": {
+                        "1": "And here we are again: the Lampkeepers' front door! It went dark when the town forgot, so we made do with the tree-hut for a while. The lamps are lit again now.",
+                        "partner": "Stairs going down, with lamps all the way! Come on, come on!"
                     }
                 }
             },
@@ -3830,7 +3836,8 @@
                 "party": "Play Together",
                 "team": "Team Register",
                 "guild": "Lampkeepers' Guild",
-                "appraisal": "Xatu"
+                "appraisal": "Xatu",
+                "stairs": "The Lampkeepers' Guild"
             },
             "restaurant": {
                 "name": "Spinda's Café",
@@ -3993,6 +4000,9 @@
                 "place": "Set Out Exploring",
                 "prompt": "Set Out Exploring {{arrow}}",
                 "announce": "Set Out Exploring is here. Keep walking {{direction}} to choose a place."
+            },
+            "stairs": {
+                "dark": "Stairs. Going down. Dark all the way."
             }
         },
         "daily": {
@@ -11766,7 +11776,7 @@
                 },
                 "guild": {
                     "name": "The Guild",
-                    "detail": "Outside the tree-hut door on the Guild Grounds."
+                    "detail": "At the top of the guild's stairs, beside Ampharos's shop in the square."
                 },
                 "cafe": {
                     "name": "Spinda's Café",

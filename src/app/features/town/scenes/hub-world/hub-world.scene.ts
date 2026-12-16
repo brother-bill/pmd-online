@@ -295,15 +295,23 @@ import {
     TEAM_ALAKAZAM_DEX_NOS,
 } from './team-alakazam-cutscene';
 import { INTRO_BEAT, TUTORIAL_BEAT, beachOwed } from '../../../story/scenes/beach-intro/intro-owed';
-import { GUILD_TOUR_BEAT, guildTourHandOffData } from '../district/guild-tour-handoff';
+import { GUILD_TOUR_BEAT, guildTourHandOffData, readGuildTourHandOff, type GuildTourHandOff } from '../district/guild-tour-handoff';
 import {
     askGuildTour,
     playDeskNews,
     GUILD_TOUR_DEX_NOS,
     playSquareTour,
+    playStairsTour,
     playTourSkip,
     type GuildTourContext,
 } from '../district/guild-tour-cutscene';
+import {
+    GUILD_STAIRS_BEAT,
+    GUILD_STAIRS_DARK_LINE,
+    GUILD_STAIRS_EXIT,
+    GUILD_STAIRS_STATION,
+    guildStairsLampHeld,
+} from './square-guild-stairs';
 import {
     loadVignetteBell,
     playVignetteBell,
@@ -863,9 +871,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     private arrivalSetOut: SetOutResult | null = null;
 
+    /**
+     * A1-4's tour back from the Guild Grounds for its last leg, down the
+     * guild's stairs (doc 87 §4, `playStairsTour`), taken at entry like a
+     * follow. Read per entry, as the follow is.
+     */
+    private arrivalGuildTour: GuildTourHandOff | null = null;
+
     protected override onInit(data?: object): void {
         this.arrivalFollow = followRunIn(data);
         this.arrivalSetOut = setOutIn(data);
+        this.arrivalGuildTour = readGuildTourHandOff(data, 'stairs');
         this.pleaUnanswered = (data as { pleaUnanswered?: unknown } | undefined)?.pleaUnanswered === true;
     }
 
@@ -883,6 +899,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     protected override resetVisitState(): void {
         this.tutorialPartyDeferred = false;
+        this.guildStairsLit = false;
+        this.guildStairsDarkShown = false;
         this.guildLight?.destroy();
         this.guildLight = undefined;
         this.hubVisitId++;
@@ -1012,6 +1030,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.remembered = await this.featureGates.refresh();
         if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
         void this.refreshGuildWaiting().catch(this.crashReports.reportRejection('hub/guild-waiting'));
+        // Lit or dark before the lamps are staged, so the stairs' lanterns
+        // are right on the first frame the fade-in shows (doc 87 §3.3).
+        this.guildStairsLit = await this.readGuildStairsLit();
+        if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
 
         this.particleLoader.initFromCache(this);
         this.sheetLoader.initFromCache(this);
@@ -1279,7 +1301,53 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             case 'appraisal':
                 this.openSimpleDialog(AppraisalDialogComponent);
                 return;
+            // The Lampkeepers' Guild's stairs (doc 87 §3): down into the hall,
+            // or, before Team Alakazam's scene opens the guild's books, the
+            // dark hole's line (§3.3).
+            case GUILD_STAIRS_STATION:
+                await this.useGuildStairs();
+                return;
         }
+    }
+
+    /**
+     * Whether the guild's stairs are lit and open this visit (doc 87 §3.3):
+     * from the end of Team Alakazam's scene on (`GUILD_STAIRS_BEAT`). Read at
+     * entry (`onDistrictCreate`), and set by that scene's ending as the lamps
+     * come on. Before, the hole is dark, its lanterns are held out of the lamp
+     * layer and nothing goes down it.
+     */
+    private guildStairsLit = false;
+
+    /** Read whether the guild's stairs are lit (`guildStairsLit`); an unreadable save keeps them dark. */
+    private async readGuildStairsLit(): Promise<boolean> {
+        try {
+            return await this.storyState.hasBeat(GUILD_STAIRS_BEAT);
+        } catch {
+            return false;
+        }
+    }
+
+    /** The dark hole's line has been said on this approach (re-armed as the player walks off, like a shut road's). */
+    private guildStairsDarkShown = false;
+
+    /**
+     * The stairs' `[E]` / pad X: down into the hall, arriving at the stairs'
+     * foot (`GUILD_HALL_DESCRIPTOR.spawns[HubWorld]`); dark, its line.
+     */
+    private async useGuildStairs(): Promise<void> {
+        if (!this.guildStairsLit) {
+            this.guildStairsDarkShown = true;
+            await this.sayStory([this.storyText(GUILD_STAIRS_DARK_LINE)]);
+            return;
+        }
+        await this.goDownGuildStairs();
+    }
+
+    /** Down the stairs into the hall (a lazy scene), the walker held under the fade. */
+    private async goDownGuildStairs(data: object = { from: Scenes.HubWorld }): Promise<void> {
+        if (this.player) this.player.inputLocked = true;
+        await this.transitionToLazy(Scenes.GuildHall, data);
     }
 
     /**
@@ -1450,11 +1518,14 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /**
      * A1-4 at the desk (R84): Ampharos asks whether to see the town on the
-     * way. The tour pans the square's stalls and hands off to the Guild
-     * Grounds, which tell their half and hand off to the hall; Skip goes
-     * straight to the hall. Either way the hall plays the induction. A tour
-     * that fails here still lands in the hall, so the player is never left
-     * at a desk that has already started; one whose visit ended goes nowhere.
+     * way. The tour pans the square's stalls (the guild's stairs among them)
+     * and hands off to the Guild Grounds, which tell their half and hand
+     * back to the square for the stairs (`continueGuildTour`), down them into
+     * the hall; Skip looks at the stairs and goes straight down them (doc 87
+     * §4). Either way the hall plays the induction, arrived in at the stairs'
+     * foot. A tour that fails here still lands in the hall, so the player is
+     * never left at a desk that has already started; one whose visit ended
+     * goes nowhere.
      */
     private async startGuildTour(script: StoryScript): Promise<void> {
         const visitId = this.hubVisitId;
@@ -1487,13 +1558,48 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         holdCameraAt(this.cameras.main, left);
         if (this.player) this.player.inputLocked = true;
         if (next === 'hall') {
-            // Straight into the hall, by the door's curtain, as if up the north road and in.
-            await this.transitionToLazy(Scenes.GuildHall, guildTourHandOffData('hall', Scenes.DistrictNorth));
+            // Straight down the stairs beside the desk, arriving at their foot.
+            await this.goDownGuildStairs(guildTourHandOffData('hall', Scenes.HubWorld));
             return;
         }
         await this.fadeOut(500);
         if (!alive()) return;
         await this.transitionTo(Scenes.DistrictNorth, guildTourHandOffData('grounds', 'hub'));
+    }
+
+    /**
+     * The tour's last leg (doc 87 §4), back from the Guild Grounds at the
+     * north road's landing: the camera pans down to the guild's stairs (a cut
+     * under reduced motion), Ampharos's word, and down them into the hall,
+     * arriving at the stairs' foot with the tour. Told or not (no cast, a
+     * failure, reported), the tour goes on into the hall, as long as this
+     * visit is still the player's; nothing is recorded here.
+     */
+    private async continueGuildTour(): Promise<void> {
+        const visitId = this.hubVisitId;
+        const alive = () => this.scene.isActive() && visitId === this.hubVisitId;
+        if (this.player) this.player.inputLocked = true;
+        // Where the tour left the camera (on the stairs): the scene's end
+        // re-follows the walker, and that follow snaps the scroll there.
+        let left: { x: number; y: number } | null = null;
+        try {
+            const script = await this.buildStoryScript();
+            if (script && alive()) {
+                await this.runStoryScene(
+                    script,
+                    [...GUILD_TOUR_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                    async () => {
+                        await playStairsTour(this.guildTourContext(script));
+                        left = { x: this.cameras.main.scrollX, y: this.cameras.main.scrollY };
+                    },
+                );
+            }
+        } catch (error) {
+            this.crashReports.reportRejection('hub/guild-tour-stairs')(error);
+        }
+        if (!alive()) return;
+        holdCameraAt(this.cameras.main, left);
+        await this.goDownGuildStairs(guildTourHandOffData('hall', Scenes.HubWorld));
     }
 
     /** What the tour needs from the square, inside `runStoryScene`. */
@@ -1947,6 +2053,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             smooth: Boolean(v5),
             // A flame shows in any twilight, at full by night (`nightGlowPresence`).
             ...(v5 ? { presence: () => nightGlowPresence(this.outdoorLightingFrame().duskMix) } : {}),
+            // The guild stairs' lanterns stay dark until the guild's books open (doc 87 §3.3).
+            held: id => guildStairsLampHeld(id, this.guildStairsLit),
         });
         if (v5) await this.createSquareV5Extras(current, reducedMotion);
     }
@@ -2339,6 +2447,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                     state.closedShown = false;
                 }
             }
+            // …and the dark stairs' line, once the player walks off the hole.
+            const stairs = this.guildStairsDarkShown ? this.stationAt(GUILD_STAIRS_STATION) : null;
+            if (stairs && Math.hypot(sprite.x - stairs.x, sprite.y - stairs.y) > this.layout.roadRearmDistance) {
+                this.guildStairsDarkShown = false;
+            }
         });
     }
 
@@ -2399,6 +2512,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * (owner playtest 2026-11-22, `square-gate-sign.ts`), on a square that
      * has one.
      */
+    /**
+     * The guild's stairs are a station with its own prompt ("The Lampkeepers'
+     * Guild"), not a road: walking down into them is a way out, but no road
+     * sign, chevron or second prompt is drawn on the steps.
+     */
+    protected override exitSignShown(name: string): boolean {
+        return name !== GUILD_STAIRS_EXIT;
+    }
+
     protected override moreExitSigns(): ExitSign[] {
         const sign = squareGateSign(this.layout.gateTrigger, { width: this.map.widthPx, height: this.map.heightPx });
         return sign ? [sign] : [];
@@ -2436,6 +2558,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     protected override canDepart(name: string): boolean {
         if (this.hubMenu.open()) return false;
+        // Down the guild's stairs (doc 87 §3.2), where the square draws them:
+        // open once they are lit; dark, the hole says so once per approach.
+        if (name === GUILD_STAIRS_EXIT) {
+            if (this.guildStairsLit) return true;
+            if (!this.guildStairsDarkShown) {
+                this.guildStairsDarkShown = true;
+                void this.sayStory([this.storyText(GUILD_STAIRS_DARK_LINE)]);
+            }
+            return false;
+        }
         const state = this.roads.get(name);
         if (!state) return false;
         if (state.remembered) return true;
@@ -2454,6 +2586,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     protected override departTo(exit: DistrictExit): Promise<void> {
         switch (exit.to) {
+            // Down the guild's stairs: the hall is its own chunk.
+            case Scenes.GuildHall:
+                return this.transitionToLazy(Scenes.GuildHall, { from: exit.spawnOnArrival });
             case Scenes.Plot:
                 return this.transitionTo(Scenes.Plot, { from: exit.spawnOnArrival });
             case Scenes.DistrictSouth:
@@ -3269,6 +3404,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (loading && loading.curtain()?.target === this.scene.key) {
             await loading.whenClear(this.scene.key);
             if (!alive()) return;
+        }
+        // Back from the Guild Grounds with A1-4's tour (doc 87 §4): its last
+        // leg, down the guild's stairs into the hall, is this entry's story,
+        // and the hall's induction plays next. Nothing else is offered over it.
+        const guildTour = this.arrivalGuildTour;
+        this.arrivalGuildTour = null;
+        if (guildTour) {
+            await this.continueGuildTour();
+            return;
         }
         // Walked here to follow the party (doc 50 §7a.5): that comes first,
         // before anything else in this sequence can own the screen. A follow
@@ -4660,9 +4804,23 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         }),
                     endSting: () => this.musicService.crossfadeTo(this.mapMusic(), 900),
                     restoreCamera: () => this.restoreCameraFollow(),
+                    stairsAt: () => this.stationAt(GUILD_STAIRS_STATION),
+                    lightStairs: () => { this.guildStairsLit = true; },
+                    frameOn: (point, ms) => this.frameCameraOn(point, ms),
                 }),
             teamAlakazamAnimations(),
         );
+    }
+
+    /** A story's camera to a point: a pan, or a cut under reduced motion (the tour's rule). */
+    private async frameCameraOn(point: StagePoint, ms: number): Promise<void> {
+        if (this.effectiveReducedMotion()) {
+            const camera = this.cameras.main;
+            camera.stopFollow();
+            camera.centerOn(point.x, point.y);
+            return;
+        }
+        await this.sceneDirector?.panTo(point, ms);
     }
 
     /** A1-6 vignette #1: hub entry after dungeon 4, plays once. */

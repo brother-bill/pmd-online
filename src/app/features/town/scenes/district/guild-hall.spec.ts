@@ -25,6 +25,9 @@ import {
     GUILD_HALL_ZONE_ID,
     SENTRET_GREETINGS,
 } from './guild-hall-stations';
+import { HUB_DESCRIPTOR } from '../hub-world/square-stations';
+import { SQUARE_GUILD_STAIRS_ARRIVAL, SQUARE_V5_GUILD_STAIRS } from '../hub-world/square-guild-stairs';
+import { v5Stations } from '../hub-world/square-v5-layout';
 
 /**
  * The guild hall (R83): the induction's room, walkable, behind the Guild
@@ -131,9 +134,9 @@ describe('the tree-hut door leads in and back out (R83)', () => {
         expect(facing).toBe('up');
     });
 
-    it('walks down off the front of the hall onto the Grounds', () => {
+    it('walks down off the front of the hall, up the stairs to the square (doc 87 §3.2)', () => {
         const exit = GUILD_HALL_DESCRIPTOR.exits['grounds'];
-        expect(exit.to).toBe(Scenes.DistrictNorth);
+        expect(exit.to).toBe(Scenes.HubWorld);
         expect(exit.intent).toBe('down');
         // The map's own rect, the descriptor's fallback the same one.
         const rects = districtExitRects(GUILD_HALL_DESCRIPTOR, hall);
@@ -147,7 +150,27 @@ describe('the tree-hut door leads in and back out (R83)', () => {
         expect(spawn.x).toBeLessThanOrEqual(rect.x + rect.w);
     });
 
-    it('the Grounds put the player back outside the door, out of its prompt, facing away', () => {
+    it("the square stands the player at the stairs' top, facing out into it, on each square's own point", () => {
+        const back = GUILD_HALL_DESCRIPTOR.exits['grounds'].spawnOnArrival;
+        expect(back).toBe(Scenes.GuildHall);
+        // The shipped square (no map point by that name): on the gate road a step north of the station.
+        expect(HUB_DESCRIPTOR.spawns?.[back]).toBe('guild-stairs-arrival');
+        expect(HUB_DESCRIPTOR.spawnFallbacks?.[back]).toEqual(SQUARE_GUILD_STAIRS_ARRIVAL);
+        expect(HUB_DESCRIPTOR.spawnFacings?.[back]).toBe('up');
+        // v5 (and v4): the stair head the square places from code.
+        const stations = v5Stations({ stations: {} });
+        expect(stations['stairs']).toEqual(SQUARE_V5_GUILD_STAIRS);
+    });
+
+    it('coming down the stairs from the square, or through the door, lands on the hall\'s spawn at their foot', () => {
+        for (const from of [Scenes.HubWorld, Scenes.DistrictNorth]) {
+            const { spawn, facing } = arrivalPoint(GUILD_HALL_DESCRIPTOR, hall, from);
+            expect(spawn).toEqual(hall.anchors.get('spawn'));
+            expect(facing).toBe('up');
+        }
+    });
+
+    it('the Grounds still put a player who came out of the door outside it, out of its prompt, facing away', () => {
         const back = GUILD_HALL_DESCRIPTOR.exits['grounds'].spawnOnArrival;
         expect(back).toBe(Scenes.GuildHall);
         const { spawn, facing } = arrivalPoint(NORTH_DESCRIPTOR, north, back);

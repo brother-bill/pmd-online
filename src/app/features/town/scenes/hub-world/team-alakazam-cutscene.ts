@@ -33,6 +33,12 @@ export interface TeamAlakazamContext {
     endSting(): void;
     /** Re-follow the player when the camera comes back. */
     restoreCamera(): void;
+    /** Where the guild's stairs stand on this square (`SQUARE_STATIONS`' `stairs`, doc 87 §3), null on a map without them. */
+    stairsAt(): StagePoint | null;
+    /** The stairs' lamps come on: the guild's books are open (doc 87 §3.3). Idempotent. */
+    lightStairs(): void;
+    /** Hold the camera on a point: a pan, or a cut under reduced motion. */
+    frameOn(point: StagePoint, ms: number): Promise<void>;
 }
 
 const TEAM = {
@@ -169,6 +175,7 @@ export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<v
         ]);
         stage.destroyAll();
         await pointToGuild(ctx);
+        await lightGuildStairs(ctx);
         ctx.restoreCamera();
         return;
     }
@@ -228,6 +235,7 @@ export async function playTeamAlakazamIntro(ctx: TeamAlakazamContext): Promise<v
     await ctx.say([script.partner('story.act1.alakazam.after.1')]);
 
     await pointToGuild(ctx);
+    await lightGuildStairs(ctx);
     ctx.restoreCamera();
 }
 
@@ -272,4 +280,37 @@ async function pointToGuild(ctx: TeamAlakazamContext): Promise<void> {
     await ctx.director.panTo(desk, 900);
     void ctx.director.emote(desk, '!');
     await ctx.say([ctx.script.partner('story.act1.alakazam.after.2', 'Determined', { way })]);
+}
+
+/** How long the camera takes to the desk-and-stairs frame (`lightGuildStairs`). */
+export const GUILD_STAIRS_FRAME_MS = 900;
+
+/** The stairs' line at the end of the scene (doc 87 §3.3): the Partner's inside voice. */
+export const GUILD_STAIRS_LIT_LINE = 'story.act1.alakazam.after.3';
+
+/**
+ * The guild's books open (doc 87 §3.3): this is the scene A1-4 waits on, and
+ * the hole beside Ampharos's shop is the Lampkeepers' old front door, dark
+ * while the town forgot. So the scene's last beat is its lamps coming on.
+ * The camera holds on the desk and the stairs together (between the two; on
+ * the stairs alone with no desk), the lamps are lit, a "!" goes up over the
+ * stairs, and the Partner says what just happened. A square with no stairs
+ * station still opens them, with nothing to show.
+ */
+async function lightGuildStairs(ctx: TeamAlakazamContext): Promise<void> {
+    const stairs = ctx.stairsAt();
+    if (!stairs) {
+        ctx.lightStairs();
+        return;
+    }
+    const desk = ctx.npcAt(GUILD_POINTER_STATION);
+    await ctx.frameOn(desk ? guildStairsFrame(desk, stairs) : stairs, GUILD_STAIRS_FRAME_MS);
+    ctx.lightStairs();
+    void ctx.director.emote(stairs, '!');
+    await ctx.say([ctx.script.partner(GUILD_STAIRS_LIT_LINE, 'Surprised')]);
+}
+
+/** The point between the desk and the stairs, where the camera holds both (doc 87 §4). */
+export function guildStairsFrame(desk: StagePoint, stairs: StagePoint): StagePoint {
+    return { x: Math.round((desk.x + stairs.x) / 2), y: Math.round((desk.y + stairs.y) / 2) };
 }
