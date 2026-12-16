@@ -209,6 +209,9 @@ import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDo
 import { isSeededWeek, seededCopyOf, seededPresetEntry, seededPresetId } from '../lib/seeded-run';
 import { seededEndOf } from '../lib/seeded-entry';
 import { SeededAttemptsService } from '../services/seeded-attempts.service';
+import { SeededInputRecorder } from '../lib/seeded-input-log/seeded-input-recorder';
+import { keepSeededLog, keptSeededLog } from '../lib/seeded-input-log/seeded-log-store';
+import type { PlayerInput } from '../lib/turn-system/player-input';
 import {
     seededWeeklyBest,
     type SeededCheckpoint,
@@ -791,6 +794,13 @@ export class DungeonScene extends BaseScene {
     private readonly parkedSave = inject(StoryDevStateService);
     private readonly townRecords = inject(TownRecordsService);
     private readonly seededAttempts = inject(SeededAttemptsService);
+    /**
+     * A recorded seeded attempt's input log (doc 87 §5.3, SR-6), across its
+     * floors: the scene is reused for every floor, the engine is not.
+     */
+    private seededRecorder: SeededInputRecorder | null = null;
+    /** This entry picked a seeded attempt up from its record (a reload): its first floor is a resume. */
+    private seededResumedEntry = false;
     private readonly musicService = inject(MusicService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly phoneLayout = inject(PhoneLayoutService);
@@ -3614,6 +3624,7 @@ export class DungeonScene extends BaseScene {
             this.dungeonTurnStore.startDungeon(this.runDungeonName() ?? null);
             if (savedRunNote) this.dungeonTurnStore.addMessage('dungeon.log.floor.parked-returned', savedRunNote);
             const resume = this.run.consumeResume();
+            this.seededResumedEntry = resume !== null && this.run.isSeeded?.() === true;
             if (resume) {
                 // Quicksave resume (doc 05 §4): the saved floor, belly and
                 // run bag, stack for stack. The home bag joins it below.
@@ -4353,7 +4364,12 @@ export class DungeonScene extends BaseScene {
             // board's time. Nobody waits on it. A resume reports its floor
             // again, which the server answers with the first receipt.
             const attemptKey = this.run.seededAttemptKey?.();
-            if (attemptKey) this.seededAttempts.checkpoint(attemptKey, this.dungeonTurnStore.floorNumber());
+            if (attemptKey) {
+                this.seededAttempts.checkpoint(attemptKey, this.dungeonTurnStore.floorNumber());
+                // Its input log (SR-6): the floor marked, the log kept as it
+                // stands on arrival, and every command from here heard.
+                this.turnEngine.onPlayerInput = this.recordSeededArrival(attemptKey, this.dungeonTurnStore.floorNumber());
+            }
         }
 
         // Keep-4 move learning (doc 03 §5): ask which move to forget
@@ -15443,6 +15459,23 @@ export class DungeonScene extends BaseScene {
      * run kept nothing and staked nothing. The record a phase 1 run does
      * keep (`townRecords`, the result screen) is SR-3's.
      */
+    /**
+     * A recorded seeded attempt reached `floor` (doc 87 §5.3, SR-6): mark it
+     * in the attempt's input log, keep the log on the device as it stands on
+     * arrival (what a reload on this floor reopens), and hand back what the
+     * engine calls for each command it accepts. The first floor of an entry
+     * that resumed the attempt reopens the kept copy (`SeededInputRecorder`).
+     */
+    private recordSeededArrival(attemptKey: string, floor: number): (input: PlayerInput) => void {
+        const resumed = this.seededResumedEntry;
+        this.seededResumedEntry = false;
+        if (this.seededRecorder?.attemptKey !== attemptKey) this.seededRecorder = new SeededInputRecorder(attemptKey);
+        const recorder = this.seededRecorder;
+        recorder.arrive(floor, resumed, resumed ? keptSeededLog(attemptKey) : null);
+        keepSeededLog(attemptKey, recorder.log());
+        return input => recorder.hear(input);
+    }
+
     private async finishSeededRun(): Promise<void> {
         const run = this.run.seededRun();
         // Everything read before the run ends: its end, the deepest floor
@@ -15462,6 +15495,10 @@ export class DungeonScene extends BaseScene {
             // still sends it (`SeededAttemptsService.sendPendingEnds`).
             ...(attemptKey ? { recording: { attemptKey, state: 'pending' as const } } : {}),
         };
+        // The whole input log (SR-6), kept before the end goes: the end, and
+        // a resend of it after a reload, carry it (`SeededAttemptsService.end`).
+        if (attemptKey && this.seededRecorder?.attemptKey === attemptKey) keepSeededLog(attemptKey, this.seededRecorder.log());
+        this.seededRecorder = null;
         this.carriedBagCustody?.release();
         this.run.endRun();
         this.cleanupTurnSystem();
