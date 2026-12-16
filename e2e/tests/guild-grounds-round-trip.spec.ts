@@ -55,10 +55,8 @@ function currentScene(page: Page): Promise<string | null> {
     return page.evaluate(() => (window as any).__pmdTestApi.currentScene());
 }
 
-/** The guild hall's `spawn` point (`guild-hall.json`), at the front of the room. */
+/** The guild hall's `spawn` point (`guild-hall.json`), at the front of the room: the foot of the stairs. */
 const HALL_SPAWN = { x: 352, y: 300 };
-/** `NORTH_DESCRIPTOR.spawnFallbacks[GuildHall]`: outside the tree-hut door. */
-const GUILD_DOOR = { x: 416, y: 240 };
 
 function waitForScene(page: Page, key: string): Promise<unknown> {
     return page.waitForFunction(
@@ -178,16 +176,33 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         }).toPass({ timeout: 30_000 });
     });
     /**
-     * R83: the tree-hut door leads into the guild hall (the A1-4 induction's
-     * room, walkable), whose notice board opens the Team Log the door used
-     * to, and walking down off the front of the hall puts the player back
-     * outside the door. The door is opened through the scene's real handler
-     * (`openDistrictStation`); that every station in the hall can be walked
-     * to is `district-station-reach.spec.ts`'s. The walk OUT is real input.
+     * R83 and doc 87 §3: the tree-hut door still leads into the guild hall
+     * (the A1-4 induction's room, walkable) until the post office takes it
+     * (G-5), and the hall's notice board opens the Team Log. Walking down off
+     * the front of the hall now goes UP the guild's stairs, into the square
+     * at their top, east of Ampharos's shop; and with the guild's books open
+     * (A1-3 recorded), the stairs' prompt takes the player back down,
+     * arriving at their foot. The door and the stairs are opened through the
+     * scenes' real handlers (`openDistrictStation`); that every station can
+     * be walked to is `district-station-reach.spec.ts`'s and the square's
+     * reach specs'. The walk OUT of the hall is real input.
      */
-    test('the tree-hut door → the guild hall → its notice board → back out', async ({ game }) => {
+    test('the tree-hut door → the guild hall → its notice board → up the stairs to the square → back down them', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png', 'feature/zone/eos/g01p03a-png-878/frame0.png']);
+
+        // Act 1's opening beat must not own the square's input when we come
+        // up into it, and the stairs are lit only once Team Alakazam's scene
+        // has opened the guild's books (A1-3, doc 87 §3.3). The square reads
+        // that at entry, so it holds by the time we come up the stairs.
+        await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            await api.arrange(async () => {
+                await api.markStoryBeat('act1.awakening');
+                await api.markStoryBeat('act1.lugia');
+                await api.markStoryBeat('act1.alakazam-sighting');
+            });
+        });
 
         await enterNorth(page);
         await waitForStations(page);
@@ -218,13 +233,31 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         await expect(page.locator('app-team-log-dialog')).toBeHidden({ timeout: 15_000 });
         expect(await currentScene(page)).toBe('GuildHallScene');
 
-        // ── and back out, walking down off the front of the hall ───────────
+        // ── up the stairs, walking down off the front of the hall ──────────
         await waitForPlayerControl(page, 30_000);
-        await walkIntoExit(page, 'ArrowDown', 'DistrictNorthScene');
+        await walkIntoExit(page, 'ArrowDown', 'HubWorldScene');
+        // At the stairs' top, inside their own walk-up prompt: v5 lands on the
+        // stair head itself, the fallback square on the gate road a step north.
+        await waitForStations(page);
+        const stairs: { x: number; y: number } | undefined = await page.evaluate(
+            () => (window as any).__pmdTestApi.districtStations()?.stations?.find((station: { key: string }) => station.key === 'stairs'),
+        );
+        expect(stairs).toBeDefined();
         await expect(async () => {
             const pos = await playerPos(page);
             expect(pos).not.toBeNull();
-            expect(Math.hypot(pos!.x - GUILD_DOOR.x, pos!.y - GUILD_DOOR.y)).toBeLessThan(32);
+            expect(Math.hypot(pos!.x - stairs!.x, pos!.y - stairs!.y)).toBeLessThan(BALANCE.walkUpPromptRadiusPx);
+            expect(Math.hypot(pos!.x - HUB_SPAWN.x, pos!.y - HUB_SPAWN.y)).toBeGreaterThan(100);
+        }).toPass({ timeout: 30_000 });
+
+        // ── and back down them, lit ────────────────────────────────────────
+        await waitForPlayerControl(page, 30_000);
+        void page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('stairs'));
+        await waitForScene(page, 'GuildHallScene');
+        await expect(async () => {
+            const pos = await playerPos(page);
+            expect(pos).not.toBeNull();
+            expect(Math.hypot(pos!.x - HALL_SPAWN.x, pos!.y - HALL_SPAWN.y)).toBeLessThan(16);
         }).toPass({ timeout: 30_000 });
     });
 });

@@ -1,7 +1,6 @@
 import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import type { DistrictExit } from '../../../../core/scenes/district-kit/district-descriptor';
 import { Scenes } from '../../../../shared/enums/scenes';
-import type { SquareV5Contract, SquareV5Object } from './square-v5-contract';
 
 /**
  * The Lampkeepers' Guild's way in from the square (doc 87 §3, ticket G-3,
@@ -32,8 +31,19 @@ import type { SquareV5Contract, SquareV5Object } from './square-v5-contract';
  *   on the forest's edge south of the gate road, north-east of the shop,
  *   where the road can reach its prompt (`SQUARE_GUILD_STAIRS`).
  *
- * Phaser-free: the reach specs and the layout read it directly.
+ * Phaser-free: the reach specs and the layout read it directly. It names the
+ * contract's shapes structurally (`ContractObjectSpot`) rather than
+ * importing them: `square-stations.ts` imports this file, and the contract's
+ * module imports that one.
  */
+
+/** A contract object's identity and place, as the v5 contract carries it (`SquareV5Object`'s fields). */
+export interface ContractObjectSpot {
+    readonly id: string;
+    readonly x: number;
+    readonly y: number;
+    readonly footY: number;
+}
 
 /** The station's key in `SQUARE_STATIONS`, and its presence anchor's name. */
 export const GUILD_STAIRS_STATION = 'stairs' as const;
@@ -84,7 +94,7 @@ export const SQUARE_V5_GUILD_STAIRS: MapPoint = { x: 868, y: 508 };
  * export put it, is how the square knows the stairwell is drawn: the banner
  * and the hole come in the same base and atlas.
  */
-export const SQUARE_V5_GUILD_BANNER: Pick<SquareV5Object, 'id' | 'x' | 'y' | 'footY'> = {
+export const SQUARE_V5_GUILD_BANNER: ContractObjectSpot = {
     id: 'guild-portal-banner',
     x: 908,
     y: 400,
@@ -92,7 +102,7 @@ export const SQUARE_V5_GUILD_BANNER: Pick<SquareV5Object, 'id' | 'x' | 'y' | 'fo
 };
 
 /** Does this contract draw the stairwell (the H2 export's banner, where it put it)? */
-export function v5GuildStairsDrawn(contract: Pick<SquareV5Contract, 'objects'>): boolean {
+export function v5GuildStairsDrawn(contract: { readonly objects: readonly ContractObjectSpot[] }): boolean {
     const b = SQUARE_V5_GUILD_BANNER;
     return contract.objects.some(o => o.id === b.id && o.x === b.x && o.y === b.y && o.footY === b.footY);
 }
