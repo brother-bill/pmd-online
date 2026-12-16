@@ -8,7 +8,9 @@ only: no code was changed. Part 1 of the build (Movements 0 to 3, the map
 road, story descents) and part 2 (Movements 4 to 7, the credits, the
 epilogue, the release) landed 2026-11-03; §19 to §21 record what the build
 changed, the lines it wrote, and the decisions it took. §22 is the owner's
-dialogue pass of 2026-11-29 (#5072 R30, R31, R60, R61)._
+dialogue pass of 2026-11-29 (#5072 R30, R31, R60, R61). §23 to §27 record
+the later passes and builds; §27 is Act 4's last pieces (#6496,
+2026-12-14), and only the lantern wall's build is still open._
 
 **Status: approved by the owner 2026-11-03** ("I like the writeup… begin
 working on Act 4"). The §17 questions are taken as recommended, as the
@@ -290,10 +292,13 @@ handwriting across the Hollow Crown to the World's Edge, with the eight
 doors of this act along it. Tyranitar joins as a guest ally (the doc 05
 path) for the Paths and the descent; Starly stays in the square and perches
 on the stone instead. If this is trimmed, Tyranitar stays on the stone and
-the scene ends on "Good. Read." As built (part 1) the guest ally was not
-there and the scene left out "Come with us" to "Yes. Come." (§21 item 1);
-since §26 (2026-12-15) it plays them, after "Always does.", and Starly
-stays on his head for the whole scene.
+the scene ends on "Good. Read." As built, the scene plays whole: part 1
+left out "Come with us" to "Yes. Come." for want of a guest ally (§21 item
+1), and since §26 (2026-12-15) it plays them after "Always does.", with
+Starly on Tyranitar's head for the whole scene rather than on the stone.
+The road it opens is on the Dungeon Gate's map since 2026-12-14 (#6702):
+Act 4's segment of `CAMPAIGN_ROUTE`, drawn as the dotted red line in
+Alakazam's hand once the act is open (§27).
 
 ---
 
@@ -709,9 +714,15 @@ edge. The Partner's blank lantern for Jirachi and then the full one go in off
 the pier's end, the full one lit brightest (`bright`). For the oath the cast
 turns to the pond and a glyph runs along the row, then everyone on stage
 says it in one box, every face in a row and the words typed once
-(`StoryLine.chorus`, `act4OathChorus`; built 2026-12-14). Nobody walks;
+(`StoryLine.chorus`, `act4OathChorus`; built 2026-12-14, #6709): the hero,
+the Partner, Whiscash and whoever this save put on the bank. Nobody walks;
 reduced motion drops the dip, pans and hops, and sets every lantern lit at
-rest.
+rest. The lanterns on the water are the authored set: the lantern wall, a
+player's own word from a closed list, is designed in
+[doc 92](92-lantern-wall.md), and of its build only the contract has
+landed (#6713); api-time's half (#6714) and the client's (#6715) have not,
+and Open items holds it. This festival is also where the little dance is
+earned as an emote (`act4.festival`, §27).
 
 **A4-4b, "The walk to the gate"** (E, trimmable, the square, the next
 morning; beat `act4.walk`). Doc 13's "the whole town walks the team to the
@@ -1046,6 +1057,22 @@ The hero does the little dance, sitting down. The Partner leans on them.
 Hold. The card: **ACT 4: THE SILENT CHASM. Complete.**, then **THE ANSWERED
 WISH**, then "The lamps stay lit." The Story page marks the campaign
 Complete once the epilogue's three key scenes are seen (§10).
+
+*Built (2026-12-14).* The well half is staged at the Old Well at dusk
+(§24 item 4), and the voices rise as the design asks (#6710,
+`rising-voices.ts`): lines of readable canvas text come up out of the well
+one after another, every 1.5 s, each climbing for 2.6 s, so two or three
+move at once and the ones already up dim while the next comes. Each line
+is its speaker's name and words ("Whiscash: Ho ho…"), which keeps §24's
+attribution with no box and no face. When the last is up every line comes
+back to full strength and stays, over the lighthouse line, until the
+player continues (WCAG 2.2.1, 2.2.2); each is announced politely as it
+appears, and under Reduce motion they appear in place, still one after
+another. The narration, Uxie, the kitchen and the bell keep their boxes.
+The hill half is the square's own hill, A1-6's set (#6735, `hill-set.ts`,
+§21 item 13), and so is A4-6b before it. On "You do the little dance,
+sitting down" the seated hero hops twice: the scene keeps its hops rather
+than the dance's choreography, which plays as the emote (§27).
 
 ---
 
@@ -1433,7 +1460,7 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       A revisit, the wild pair and free play keep the ordinary floor.
     - **The three masks, the Stellar Lamp and Enamorus's ribbon as key
       items**: still each is the beat having played (§21 item 6), and since
-      2026-12-14 that is what the Team Log lists: `STORY_KEY_ITEMS`
+      2026-12-14 (#6704) that is what the Team Log lists: `STORY_KEY_ITEMS`
       (`shared/config/story-key-items.config.ts`) names each item, who
       carries it, the beat that hands it over and the beat that ends it,
       and `heldKeyItems` reads them off the played beats with no save
@@ -1442,10 +1469,23 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       two bells of item 15 are rows there too. They never feed
       `GateSnapshot.keys`: a key that comes and goes is what doc 21 forbids.
       Since art pass 2 the masks and the lamp are also on screen as the
-      lines say them (staged props). The bells' ring on an emote is not
-      built.
-    - **The little dance emote** (item 9). The crossing's own music cue
-      shipped with ticket #5223 (`KEEPER_CUE_BGM.crossing`).
+      lines say them (staged props). The bells' ring on an emote is built
+      too (2026-12-14, #6705, `emote-bell.ts`): in town, an emote on the
+      player's own walker rings the Partner's bell once the hero holds it,
+      once as the emote starts, with THE bell's sound (its stand-in until
+      #6495's file ships). Chime's bell rings on nobody, because the
+      Partner has no emote of their own in town (§27).
+    - **The little dance** (item 9): built 2026-12-14 (#6706, #6708). One
+      choreography any species can do (`little-dance.ts`): one stride frame
+      of the Walk cycle held facing left, the other foot's held facing
+      right, then a Hop, and under Reduce motion the two-step alone. A
+      cutscene, a Keeper scene (`{ dance: id }`) and a memory shade
+      (`{ shade, dance: true }`) can all play it, and it is an emote on the
+      wheel (`anim.little-dance`), earned at the second festival
+      (`act4.festival`) and never sold. The story scenes that show the
+      dance (the crossing's shade, the Return's hill) still play their
+      hops. The crossing's own music cue shipped with ticket #5223
+      (`KEEPER_CUE_BGM.crossing`).
     - **The Gate's "Story: N of M floors"** and the dotted road line (items
       3 and 4): the Dungeon Gate is the UI lane's. The floor count is on
       the Gate since 2026-11-04 (doc 69 G11), beside the Keeper floor's log
@@ -1472,24 +1512,32 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       over a painting (`partner-town-dusk`; art pass 2, doc 68 §3.2), not
       a set; the Return's well half plays in the square at dusk. The guild
       hall (A4-7a) was told over the `guild-hall` painting too until
-      2026-12-14; the square hands it to the walkable hall now
-      (`GuildHallScene`, `guild-hall-story.ts`), as Lastlight's scenes go
+      2026-12-14; the square hands it to the walkable hall now (#6734,
+      `GuildHallScene`, `guild-hall-story.ts`), as Lastlight's scenes go
       to their region: the hall tells it on its own floor
       (`guild-hall-names-cutscene.ts`: Ampharos with his list at the foot
       of the ladder, the guild's Sentret by its board, Team Rascal either
       side of the pair, Nib floating between), records the beat and sends
       the player back to where they stood. The square tells it over the
       painting only while the hall's own will not load, and the credits
-      keep that painting (Pecharunt's Keeper scene, #6496). Evensong is not a visitable
-      district or a Zosma room yet. The hill (A4-6b, A4-6c's second half)
-      was told over `hill-dusk` too until 2026-12-14; it is the square's own
-      hill now, the set from A1-6 (item 13, `hill-set.ts`).
+      keep that painting (Pecharunt's Keeper scene, §9). Evensong is not a
+      visitable district or a Zosma room yet (#6491). The hill (A4-6b,
+      A4-6c's second half) was told over `hill-dusk` too until 2026-12-14;
+      it is the square's own hill now, the set from A1-6 (item 13, #6735,
+      `hill-set.ts`).
     - **The lantern wall's closed vocabulary** (item 8): the lanterns are
-      the authored set. The festival's choral oath box (every portrait in a
-      row, letter by letter in unison) was built on 2026-12-14
-      (`StoryLine.chorus`).
-    - **The Return's rising subtitles** (item 13): the voices are story
-      boxes, one after another, not several drifting on screen at once.
+      still the authored set. The wall is designed in
+      [doc 92](92-lantern-wall.md) (#6712, 2026-12-14): beside the Old
+      Well, one lantern per account, one word from a closed list of 40.
+      Its contract is in pmd-contracts (#6713, `lanterns.ts`); api-time's
+      half (#6714) and the client's (#6715) have not landed. The
+      festival's choral oath box (every portrait in a row, letter by
+      letter in unison) was built on 2026-12-14 (#6709,
+      `StoryLine.chorus`).
+    - **The Return's rising subtitles** (item 13): built 2026-12-14
+      (#6710). The voices rise out of the well as lines of readable canvas
+      text, several moving at once, each with its speaker's name, and stay
+      until the player continues (§9's A4-6c, `rising-voices.ts`).
     - **Phase 1 as three waves** (item 11): built 2026-12-14 (#6494).
       `CHASM_CREW`'s Loyal Three carry `wave: 1` to `3`
       (`story-descents.config.ts`, `boss-waves.ts`). Pecharunt opens beside
@@ -1530,7 +1578,7 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       motion nothing sways, no motes rise, and each thing fades where it
       hangs. Only what has art hangs: the mountain's song, a little one's
       name and the town stay in the lines, and a scene pack has no hoard.
-    - **The credits** are a roll since 2026-12-14 (#6496): Pecharunt's
+    - **The credits** are a roll since 2026-12-14 (#6711): Pecharunt's
       scene opens it with a `{ credits }` Keeper direction over the guild
       hall painting (`CreditsRollDialogComponent`), and §9's A4-6a says
       what it shows. The stills are the act cards' moments over their
@@ -2016,7 +2064,10 @@ the green one at the Kecleon shop first:
 1. **A4-0a was trimmed** to the map, the margin note and the road: there
    was no guest-ally support, so "Come with us" to "Yes. Come." waited for
    it. Superseded by §26 (2026-12-15): the guest ally is built and the
-   lines are back; the scene is staged on the stone since 2026-11-20.
+   lines are back; the scene is staged on the stone since 2026-11-20. The
+   road it opens was only the Gate's door list until 2026-12-14, when the
+   Gate map drew it as the dotted line in Alakazam's hand (#6702, §27), so
+   nothing of A4-0a is trimmed now.
 2. **Harrowfield, Lastlight and the masks are told from the square** (no
    region maps then): over black when decided, over the `harrowfield` and
    `lastlight` paintings since the art passes (all on the CDN since
@@ -2037,11 +2088,15 @@ the green one at the Kecleon shop first:
    after its snap; a `kind` answer adds the friend's one reply line, back
    in the bound voice, then the chain pulls it away.
 6. **The masks, the Stellar Lamp and the ribbon are beats, not items.**
-   The Team Log's Key items page (2026-12-14) lists them, and the two
-   bells, from the beats a save played (`heldKeyItems`), never stored and
-   never a gate key. A key scene only witnessed in another player's party
-   hands that save nothing. A save keeps no order between beats, so a
-   ribbon won after the festival is listed as tied to the lantern too.
+   The Team Log's Key items page (2026-12-14, #6704) lists them, and the
+   two bells, from the beats a save played (`heldKeyItems`), never stored
+   and never a gate key. A key scene only witnessed in another player's
+   party hands that save nothing. A save keeps no order between beats, so a
+   ribbon won after the festival is listed as tied to the lantern too. The
+   same read (`StoryDirectorService.keyItems`) is what rings a bell on an
+   emote in town (#6705); the Chasm's dark floors read the Lamp's beat
+   (`act4.terapagos`) directly. No key item is ever spent, dropped or
+   traded.
 7. **Descent levels**: level indices 52 (Apple Woods, Tiny Meadow), 54 (the
    Paths), 56 (Uproar Forest), 58 (Crystal Cave Depths), 60 (the Chasm), a
    step above the Northern Reach as §1 proposes. The descent's enemies are
@@ -2086,13 +2141,16 @@ the green one at the Kecleon shop first:
     HP (`BALANCE.loyalMercyHpScale`) in a solo run, the nearest the one
     fight gets to "breaks one turn sooner". A party plays full HP.
 16. **The bell's ring is a stand-in** (`EVT_Assembly_Bell`) until the
-    sourced sound lands; it is played in the farewell and on the hill.
+    sourced sound lands; it is played in the farewell, on the hill and,
+    since 2026-12-14, when the hero emotes in town holding the Partner's
+    bell (#6705).
 17. **Someone small** speaks as a Togekiss under the nameplate "Someone
     small" (§17 Q1).
 18. **Pecharunt stands by the Old Well, not at a lantern wall** (A4-7e,
     2026-12-15). §10 puts it "in the square, by the lantern wall", but the
-    server-backed wall of doc 20 §6 was never built (its closed vocabulary
-    is #6496). So it stands on the verge beside the Old Well
+    server-backed wall of doc 20 §6 is not built (designed in doc 92, which
+    puts it beside the Old Well too; its client is #6715). So it stands on
+    the verge beside the Old Well
     (`OLD_WELL_POINT`): on v5, the grass between the well and the plaza's
     lantern post, and the lantern it holds is told in the words of each
     line ("(holding a lantern upside down) Is it mine?"), not drawn. When a
@@ -2475,9 +2533,10 @@ the hero's kitchen on a blank stage.
    before the first line, for the whole scene; the camera is on the Old
    Well, with the Partner alone on its rim (`OLD_WELL_MARKS.partnerSeat`).
    The Partner looks into the well for the voices and for Uxie. Each voice
-   is its speaker's, by name and face (`ACT4_RETURN_VOICE_CAST` beside the
-   square's own cast; their portraits warm for this scene only,
-   `ACT4_RETURN_DEX_NOS`). After the kitchen the bell is heard first (doc 13
+   is its speaker's, by name (`ACT4_RETURN_VOICE_CAST` beside the
+   square's own cast). They were boxes with faces at first; since
+   2026-12-14 (#6710) they rise out of the well as lines on screen, each
+   after its speaker's name, with no face (§9's A4-6c). After the kitchen the bell is heard first (doc 13
    §9), the Partner turns round with a "!", and then the hero comes down
    the hill path to the well, faded in, with a ♪ for the bell ringing in
    their paw (`return.bell.2`). Then the hill, as before. The score was
@@ -2497,7 +2556,7 @@ the hero's kitchen on a blank stage.
 | A4-6c | `story.act4.return.across.reply.wait` | (none) | "You wait one more day. At dusk the bell rings in your paw again, a little louder, as if somebody had leaned further over a well." |
 | A4-6c | `story.act4.return.bell.2` | (none) | "You come down the hill path into the square, the bell still ringing in your paw." |
 | A4-6c | `story.act4.return.hill.1` | "The hill above town. You are there, the bell in your paw. You sit down together, where you sat once before." | "The hill above town. The two of you, and the bell in your paw. You sit down together, where you sat once before." |
-| A4-6c (the voices) | `story.act4.return.voice.1` to `.13`, Raikou's two | said by the narrator | the same words, each said by its speaker: Whiscash, Kecleon, Magnemite, Lapras, Hoothoot, Pachirisu, Sableye, Chime, Miltank, Lugia, Raikou, Okidogi, Ogerpon, Jirachi |
+| A4-6c (the voices) | `story.act4.return.voice.1` to `.13`, Raikou's two | said by the narrator | the same words, each said by its speaker (a rising line after the speaker's name since 2026-12-14): Whiscash, Kecleon, Magnemite, Lapras, Hoothoot, Pachirisu, Sableye, Chime, Miltank, Lugia, Raikou, Okidogi, Ogerpon, Jirachi |
 
 Every other line of the Return, §22 and §23 included, is kept as it was.
 es and ja do not carry these scenes yet, so no key moved there.
@@ -2603,9 +2662,92 @@ once he faints. One guest each on `rock-path`, `side-path` and
 - **Solo only**, as every story guest: a party run fields no local allies,
   so in a party Chime counts two.
 
+## §27 Act 4's last pieces, built (#6496, 2026-12-14)
+
+Eleven pieces closed #6496, each its own ticket and pull request; §15 item
+20 says what each does in the game. Only the lantern wall's build is left
+(Open items).
+
+| Piece | Ticket | Where |
+|---|---|---|
+| Act 4's road on the Gate map | #6702 | `campaign-route.ts`, `alakazam-hand.styles.ts` |
+| Key items, from beats | #6704 | `story-key-items.config.ts`, the Team Log's Key items page |
+| The held bell rings on an emote | #6705 | `emote-bell.ts` |
+| The little dance, one choreography | #6706 | `little-dance.ts` |
+| The little dance on the emote wheel | #6708 | `emote-registry.ts` (`anim.little-dance`) |
+| The choral oath box | #6709 | `StoryLine.chorus`, `act4-festival-cutscene.ts` |
+| The Return's rising voices | #6710 | `rising-voices.ts`, `playReturn` |
+| The credits roll | #6711 | `CreditsRollDialogComponent`, `keeper-credits.ts` |
+| The lantern wall, designed | #6712 | [doc 92](92-lantern-wall.md) |
+| A4-7a in the walkable guild hall | #6734 | `guild-hall-story.ts`, `guild-hall-names-cutscene.ts` |
+| A4-6b and the Return's hill on A1-6's set | #6735 | `hill-set.ts` |
+
+### Behavior (decided)
+
+- **The road is Act 4's alone.** `CAMPAIGN_ROUTE` holds four acts, and
+  `act4-epilogue` is not on it: it has no dungeons. The road's line is the
+  cutscene map's, one shared style, and it differs from the other acts'
+  trail in dash and weight as well as color (WCAG 1.4.1). Locked, it is
+  the plain locked trail.
+- **Key items are read, never stored.** `heldKeyItems` derives them from
+  the played beats with no save field, and they never feed
+  `GateSnapshot.keys`, because a key that comes and goes is what doc 21
+  §3.5 forbids (§21 item 6). Their names and lines are Act 4 story text,
+  English only, as the rest of this act; the page's UI strings are in all
+  three packs.
+- **Only the player's own walker rings.** The Partner's bell rings on the
+  hero's emote in town, once as the emote starts, never on its loop.
+  Chime's bell rings on nobody: the Partner has no emote of their own in
+  town (no walker, never a chat speaker), so it stays a listed item until
+  a town map stands the Partner up as a speaker. A peer's ghost never
+  rings (no wire field for a cosmetic), and the dungeon's emote stage is
+  not given the hook.
+- **One dance, any species.** The little dance uses only Walk and Hop,
+  which every sprite has, loaded as `LITTLE_DANCE_ANIMATIONS`, never a
+  full variant. Under Reduce motion it is the two-step with no lift. A
+  body that cannot hold a frame turns left and right instead, and one
+  with no Hop skips the hop.
+- **The dance is earned the night the Partner learns it.** The emote's
+  source is the beat `act4.festival`, read through the `PLAYED_BEATS`
+  seam; it is never sold. Peers receive only its id (an older build drops
+  it as unknown), and a surface that cannot play a choreography (the
+  club, the Wares preview) plays its chain, a Hop.
+- **The story scenes keep their hops.** The crossing's memory shade and
+  the Return's seated hero still hop twice; the choreography is there for
+  them, and moving a scene onto it is a staging change, not new work.
+- **A chorus is whoever is on stage.** The oath's box draws the hero, the
+  Partner, Whiscash and the bank this save stands, each in their own coat,
+  in one row whose faces shrink to fit, wrapping onto even rows only at the
+  smallest size; the line types once,
+  and the name tag and the screen reader both say "Everyone"
+  (`story.box.chorus`, in all three packs). A chorus face never takes the
+  bound or free voice.
+- **The voices stay until the player moves on.** The Return's rising lines
+  never leave on a timer (WCAG 2.2.1, 2.2.2), each is announced politely,
+  and each carries its speaker's name, so §24's attribution holds with no
+  face. They use the same keys as the boxes did, with no new text.
+- **The credits are this save's.** The roll reads this client's own save:
+  the finished act cards' moments on their scenes' paintings (Act 4's card
+  opens after the Return, so it never rolls), the vows in the player's own
+  words (one never answered is left out), and the generated name list
+  Settings shows. It pauses by keyboard, pad or touch, and pages under
+  Reduce motion. The scene's music cues stay where they were.
+- **The guild hall hands back.** The square hands A4-7a to the hall only
+  when the hall can load, and plays it over the `guild-hall` painting
+  otherwise. The credits keep that painting, so it stays in
+  `STORY_BACKDROPS`.
+- **The live hill replaces the painting.** `hill-dusk` left
+  `STORY_BACKDROPS` and its allowlist (the CDN keeps the file), and the
+  painting-px staging for the two scenes went with it. Under Reduce motion
+  there are no walks and no fades.
+- **The lantern wall is doc 92's.** Its choices (beside the Old Well, one
+  lantern per account, one word from a closed list, anonymous to others)
+  are that doc's §10, approved by merging it.
+
 ## Open items
 
-Checked against the code on 2026-12-12. Act 4 is built and released;
+Checked against the code on 2026-12-12; the #6496 and lantern wall rows on
+2026-12-16. Act 4 is built and released;
 §15 item 20 lists what the build approximated, and this is what is still
 undone. The Chasm's real-time wait (§16.3, `ACT4_WALK_CLOCK`) is built;
 whether to keep it is the owner's question in doc 68's Open items (#5072).
@@ -2642,14 +2784,19 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   `_UNK_DUN_Twinkle` at A4-7a, and the rest are silent. What is left is
   generating (the bell sourced) and uploading the files, and flipping each
   row.
-- #6496 **Act 4's pieces left** (items 6, 8, 9, 11, 13 and 15): the
-  bells ringing when their holder emotes (item 15; the masks,
-  the lamp, the ribbon and the bells are listed as key items since
-  2026-12-14); the little dance as a hero emote; the lantern wall's
-  closed vocabulary (designed in doc 92); the Return's rising subtitles.
-  The credits roll is built (2026-12-14, §9), item 3's dotted road on the
-  Gate map is drawn (2026-12-14), and the choral oath box (§7,
-  `StoryLine.chorus`) is built (2026-12-14).
+- #6496 done **Act 4's pieces left** (items 3, 6, 8, 9, 11, 13 and 15):
+  the key items and the bell ringing on an emote, the little dance and
+  its emote, the choral oath box, the Return's rising voices, the credits
+  roll, the road on the Gate map, the walkable guild hall's A4-7a and the
+  hill set, all built 2026-12-14, and the lantern wall designed (doc 92);
+  §27 lists each with its ticket.
+- #6714 #6715 **The lantern wall's build** (item 8, A4-4a, A4-7e):
+  [doc 92](92-lantern-wall.md)'s blocks 12 to 14. Block 12, the contract
+  (#6713), is in pmd-contracts; block 13, api-time's routes, table and
+  sweep (#6714), and block 14, the wall in the square, its picker and
+  panel and the festival's offer (#6715), have not landed. Until they do,
+  both festivals float the authored lanterns and Pecharunt stands by the
+  Old Well with no wall (§21 item 18).
 - #6497 **The ambient epilogue** (A4-7e, §10): the Loyal Three at
   Lastlight (Okidogi guarding Kirlia's door). The chalk star, Mewtwo's
   revisit line, Pecharunt in the square (by the Old Well, §21 item 18),
