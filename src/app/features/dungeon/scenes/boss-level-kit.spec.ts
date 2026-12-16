@@ -11,10 +11,12 @@ import {
     dungeonBossLevel,
     dungeonLevel,
     getDungeonById,
+    WESTERN_CAVE_MEWTWO_KIT,
     type DungeonDef,
 } from '../../../shared/config/dungeon-registry';
 import { levelUpLearnset } from '../../../shared/lib/pokemon-data/pmd-learnset';
 import { getPMDMove } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
+import { isMoveImplemented } from '../lib/turn-system/move-support';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
 import { CHIME_BELL_MOVES, SKYREACH_BELL_ID, STORY_RUNS, storyRun } from '../../story/config/story-runs.config';
 
@@ -111,43 +113,69 @@ describe('Frosty Forest\'s Articuno fights with its level kit (owner 2026-12-06)
         expect(pit.moves).toContain('Ancient Power');
     });
 
-    it('changes no other guardian: only Frosty Forest, Mt. Blaze and Western Cave carry the flag, and a swarm keeps the level kit', () => {
+    it('changes no other guardian: only Frosty Forest, Mt. Blaze and Western Cave carry a kit, and a swarm keeps the level kit', () => {
         // Moltres and Mewtwo joined Articuno on 2026-12-09 (owner, docs/audit/early-xp.md).
-        const flagged = DUNGEON_REGISTRY.filter(def => def.boss.kit === 'level').map(def => def.id);
+        const flagged = DUNGEON_REGISTRY.filter(def => def.boss.kit !== undefined).map(def => def.id);
         expect(flagged).toEqual(['frosty-forest', 'mt-blaze', 'western-cave']);
         expect(bossUsesLevelKit({ count: 2 }, { crew: false, raid: true, pit: true })).toBe(true);
         expect(bossUsesLevelKit({}, { crew: false, raid: false, pit: false })).toBe(false);
     });
 });
 
-describe('Moltres and Mewtwo fight with their modern level kits (#6785)', () => {
+describe('Moltres fights with its modern level kit (#6785), Mewtwo with its Explorers kit', () => {
     afterEach(() => vi.restoreAllMocks());
 
     // They are met at Lv 9 and 10 (`dungeonBossLevel`, eased two levels off
     // `bossLevel` by `BALANCE.openingBossLevelEase`). Their Explorers kits
     // there were Wing Attack / Ember / Fire Spin (Moltres) and Disable /
     // Confusion / Barrier (Mewtwo). Scarlet/Violet teaches Moltres Gust and
-    // Leer at 1 and Ember at 5 (Safeguard not until 10), and Mewtwo
-    // Confusion, Disable, Life Dew and Swift at 1 and Ancient Power at 8.
-    // Within a level the list puts status moves first (Leer before Gust;
-    // Disable, Life Dew, then Confusion, Swift), so Mewtwo's last four
-    // distinct drop Disable (docs/audit/modern-learnsets.md §2.3).
-    const KITS: { id: string; species: string; level: number; moves: string[] }[] = [
-        { id: 'mt-blaze', species: 'Moltres', level: 9, moves: ['Leer', 'Gust', 'Ember'] },
-        { id: 'western-cave', species: 'Mewtwo', level: 10, moves: ['Life Dew', 'Confusion', 'Swift', 'Ancient Power'] },
-    ];
+    // Leer at 1 and Ember at 5 (Safeguard not until 10). Within a level the
+    // list puts status moves first, so Leer comes before Gust
+    // (docs/audit/modern-learnsets.md §2.3).
+    it('Moltres stands up at Lv 9 knowing Leer, Gust, Ember', async () => {
+        const def = getDungeonById('mt-blaze')!;
+        expect(def.boss).toMatchObject({ species: 'Moltres', kit: 'level' });
+        const bossLv = dungeonBossLevel(def);
+        expect(bossLv).toBe(9);
+        const [boss] = await spawn(def, { level: bossLv });
+        expect(boss.speciesName).toBe('Moltres');
+        expect(boss.moves).toEqual(['Leer', 'Gust', 'Ember']);
+    });
 
-    for (const { id, species, level, moves } of KITS) {
-        it(`${species} stands up at Lv ${level} knowing ${moves.join(', ')}`, async () => {
-            const def = getDungeonById(id)!;
-            expect(def.boss).toMatchObject({ species, kit: 'level' });
-            const bossLv = dungeonBossLevel(def);
-            expect(bossLv).toBe(level);
-            const [boss] = await spawn(def, { level: bossLv });
-            expect(boss.speciesName).toBe(species);
-            expect(boss.moves).toEqual(moves);
-        });
-    }
+    // The modern list's Lv 10 kit (Life Dew, Confusion, Swift, Ancient
+    // Power) took a played party's Western Cave clear to 76%; the registry
+    // names the Explorers kit instead (doc 01, "Western Cave's Mewtwo
+    // retuned", 2026-12-16).
+    const WESTERN_CAVE = getDungeonById('western-cave')!;
+
+    it('Mewtwo stands up at Lv 10 knowing Disable, Confusion, Barrier: no Swift, no Ancient Power, no Life Dew', async () => {
+        expect(WESTERN_CAVE.boss).toMatchObject({ species: 'Mewtwo', kit: WESTERN_CAVE_MEWTWO_KIT });
+        const bossLv = dungeonBossLevel(WESTERN_CAVE);
+        expect(bossLv).toBe(10);
+        const [boss] = await spawn(WESTERN_CAVE, { level: bossLv });
+        expect(boss.speciesName).toBe('Mewtwo');
+        expect(boss.moves).toEqual(['Disable', 'Confusion', 'Barrier']);
+    });
+
+    it('knows only moves the game plays, with one attack under the boss cap', async () => {
+        const attacks = WESTERN_CAVE_MEWTWO_KIT.filter(move => (getPMDMove(move)?.basePower ?? 0) > 0);
+        expect(attacks).toEqual(['Confusion']);
+        for (const move of WESTERN_CAVE_MEWTWO_KIT) {
+            const data = getPMDMove(move);
+            expect(data, move).toBeDefined();
+            expect(data!.basePower, move).toBeLessThanOrEqual(BALANCE.bossMoveBpCap);
+            expect(isMoveImplemented(move), move).toBe(true);
+        }
+        // Disable and Confusion are still on the modern list at Lv 1. Barrier
+        // is the Explorers list's Lv 8 move, which the modern list dropped.
+        const modern = (await levelUpLearnset('Mewtwo')).filter(([lv]) => lv <= dungeonBossLevel(WESTERN_CAVE)).map(([, move]) => move);
+        expect(WESTERN_CAVE_MEWTWO_KIT.filter(move => !modern.includes(move))).toEqual(['Barrier']);
+    });
+
+    it('keeps the guardian kit in the Pit, where the level kit never held', async () => {
+        const [pit] = await spawn(WESTERN_CAVE, { pit: true, level: dungeonBossLevel(WESTERN_CAVE) });
+        expect(pit.moves).not.toEqual([...WESTERN_CAVE_MEWTWO_KIT]);
+    });
 });
 
 describe('Chime rings Heal Bell under the Skyreach bell (doc 70 §14 item 8)', () => {

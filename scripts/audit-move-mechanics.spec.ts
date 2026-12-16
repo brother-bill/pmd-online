@@ -135,6 +135,21 @@ test('mainQuestShape gives Frosty Forest\'s Articuno its EoS level kit, as the b
     );
 });
 
+test('mainQuestShape gives Western Cave\'s Mewtwo the kit its registry row names, as the boss floor does', () => {
+    const def = getDungeonById('western-cave')!;
+    assert.deepEqual(
+        mainQuestShape(def, []).bosses.map(boss => `${boss.species} ${boss.kit} ${boss.moves?.join('/')}`),
+        ['Mewtwo named Disable/Confusion/Barrier'],
+    );
+});
+
+test('enumerateMoves takes a named boss kit as written', async () => {
+    const sources = fixtureSources([{ species: 'Gamma', level: 10, kit: 'named', moves: ['Barrier'], boss: true }]);
+    const usage = await enumerateMoves(sources);
+    assert.deepEqual([...usage.get('Barrier')!.bosses], ['Gamma']);
+    assert.ok(!sources.calls.some(call => call.includes('Gamma 10')), 'no kit was built for it');
+});
+
 test('enumerateMoves records every route: learnsets, eggs, TMs, enemies, bosses, the dojo and starters', async () => {
     const sources = fixtureSources([
         { species: 'Alpha', level: 12, kit: 'default', boss: false },
