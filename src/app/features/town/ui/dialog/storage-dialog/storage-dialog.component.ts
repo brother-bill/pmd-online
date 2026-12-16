@@ -33,6 +33,8 @@ import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { EGG_ITEM_ID, describeItem, isEggItem } from '../../../../../shared/config/item-registry';
 import { isStackable, rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { EGG_ART } from '../../../../../shared/config/egg-art.config';
+import { AssetService } from '../../../../../core/services/asset.service';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
@@ -667,7 +669,9 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 @if (storedEgg()) {
                 <div class="egg-row">
                     <span class="egg-art" aria-hidden="true">
-                        @if (hasIcon(eggItemId)) {
+                        @if (!eggTabArtFailed()) {
+                        <img class="egg-tab-art" alt="" [src]="eggTabArt" (error)="eggTabArtFailed.set(true)" />
+                        } @else if (hasIcon(eggItemId)) {
                         <app-item-icon [itemId]="eggItemId" (failed)="iconFailed(eggItemId)" />
                         } @else { ? }
                     </span>
@@ -1125,6 +1129,17 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 height: 48px;
             }
 
+            /* EG-8's Egg, 24 px drawn at 2x: whole pixels in its 48 px box.
+               The item icon behind it needs the box given too: its host is
+               a size container, so it has no size of its own. */
+            .egg-tab-art,
+            .egg-art app-item-icon {
+                display: block;
+                width: 48px;
+                height: 48px;
+                image-rendering: pixelated;
+            }
+
             .egg-words {
                 flex: 1 1 12em;
                 min-width: 0;
@@ -1371,6 +1386,12 @@ export class StorageDialogComponent {
     /** The server's trusted instant at the last read, or null: the Egg's day is never read off the device. */
     private readonly eggNow = signal<number | null>(null);
     protected readonly eggItemId = EGG_ITEM_ID;
+    /**
+     * The Eggs tab's own Egg (EG-8, `EGG_ART.tab`). Until the CDN carries it
+     * (or if it fails), the tab draws the Egg's item icon instead.
+     */
+    protected readonly eggTabArt = inject(AssetService).getAssetUrl(EGG_ART.tab);
+    protected readonly eggTabArtFailed = signal(false);
     protected readonly eggName = this.itemName(EGG_ITEM_ID);
     /** The waiting Egg's state in words (doc 91 §9), one string a line. */
     protected readonly eggLines = computed(() => {

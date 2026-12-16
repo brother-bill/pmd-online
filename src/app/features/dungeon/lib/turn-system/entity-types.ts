@@ -965,6 +965,12 @@ export interface TurnEngineContext {
      */
     moveTaught?(entity: DungeonEntity): void;
     /**
+     * The player's side ate a Dough Seed (#6643): arm the run's extra Poké
+     * piles for the next floor. False when it does nothing here (an Aegis
+     * Cave) or nothing listens, and the item says so.
+     */
+    eatDoughSeed?(): boolean;
+    /**
      * A TM is about to teach `entity` `move`, the body's own side already
      * settled and the disc not yet spent. A run copy (the Pit) asks the
      * roster member it copies here, so the move outlasts the run: false =

@@ -3,7 +3,8 @@ import MANIFEST from '../../../../testing/fixtures/objects-manifest.json';
 import { realFramesPerRow } from '../../../../testing/objects-manifest-stills';
 import { FLOWER_STAGE_STRIP_SHEETS } from '../../config/flower-genetics';
 import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
-import { getItemDef } from '../../config/item-registry';
+import { EGG_ART } from '../../config/egg-art.config';
+import { EGG_ITEM_ID, getItemDef } from '../../config/item-registry';
 import { SWATCH_LIST } from '../../config/swatch-registry';
 import { hasItemIcon, itemIconChain } from './item-icon';
 
@@ -54,6 +55,13 @@ describe('itemIconChain', () => {
     it('leaves a dungeon item exactly as it was', () => {
         expect(itemIconChain('oran_berry')).toEqual([
             { path: `item/${getItemDef('oran_berry')!.texture}.png`, strip: false },
+        ]);
+    });
+
+    it("draws the Egg from its own icon, with the registry's sprite behind it until that is published", () => {
+        expect(itemIconChain(EGG_ITEM_ID)).toEqual([
+            { path: EGG_ART.icon, strip: false },
+            { path: `item/${getItemDef(EGG_ITEM_ID)!.texture}.png`, strip: false },
         ]);
     });
 
