@@ -68,8 +68,9 @@ export const ACT4_EPILOGUE_CAMPAIGN = defineCampaign({
         },
         {
             // A4-7c (S, core, key): Evensong at dusk, someone small on the
-            // blue step, the tower singing. No Evensong district yet (doc 71
-            // §15 item 14): its fallback is the Act 3 door painting.
+            // blue step, the tower singing. Raised in the square, told in
+            // Evensong itself (R85, `evensong-region-cutscene.ts`); over the
+            // `partner-town-dusk` painting only when the town's will not load.
             id: E.evensong,
             requires: beat(E.post),
             home: { kind: 'hub' },

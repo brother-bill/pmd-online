@@ -4967,11 +4967,10 @@
             {"kind":"line","depth":0,"speaker":"Chime","key":"story.act4.post.7"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.post.close.1"}
         ]},
-        {"id": "act4-evensong", "title": "Evensong", "where": "The Partner's town at dusk, told from the square over its painting (A4-7c, key scene; playEvensong, act4-square-cutscenes.ts). Evensong is a walkable district, which this scene's beat opens on the Set Out gate's region strip, but the scene itself is not told on it yet.", "rows": [
-            {"kind":"direction","depth":0,"text":"Black."},
+        {"id": "act4-evensong", "title": "Evensong", "where": "The square, the entry after the post (A4-7c, key scene). The square hands it to Evensong, the Partner's town, a walkable district this scene's beat opens on the Set Out gate's region strip, which tells it at dusk and sends the player back to where they stood (evensong-region-cutscene.ts). Told on the square over its painting only when the district's painting will not load (playEvensong, act4-square-cutscenes.ts).", "rows": [
+            {"kind":"direction","depth":0,"text":"The square fades out; Evensong at dusk. The pair walk in by the lane from the square to the bakery, where Slurpuff stands at the door."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.evensong.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.evensong.open.2"},
-            {"kind":"direction","depth":0,"text":"The pair stand on the lane below the tower, the Partner facing down it, toward the bakery."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.evensong.lane.1"},
             {"kind":"line","depth":0,"speaker":"Slurpuff","key":"story.act4.evensong.slurpuff.1"},
             {"kind":"direction","depth":0,"text":"The Partner does the little dance: a two-step wiggle and a hop."},
@@ -5002,7 +5001,7 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.evensong.river.1"},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.act4.evensong.whiscash.1"},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.act4.evensong.whiscash.2"},
-            {"kind":"direction","depth":0,"text":"The black lifts."}
+            {"kind":"direction","depth":0,"text":"The screen fades, and the player is back in the square."}
         ]},
         {"id": "act4-well", "title": "The well", "where": "The Old Well in the square, at dusk (A4-7d, trimmable; act4-square-cutscenes.ts). Played only when faraway-ember = take; recorded either way.", "rows": [
             {"kind":"direction","depth":0,"text":"A dusk grade. The hero and the Partner stand before the Old Well, where the cracked bell hangs, and the camera pans to it."},

@@ -10,6 +10,7 @@ import { fakeCrashReports } from './fake-crash-reports';
  * (`region-story-staging.ts`'s context): what each beat did, in order, as
  * `events` (`spawn:<species>`, `walk:<species>`, `place:<species>`,
  * `turn:<species>`, `emote:<species>:<glyph>`, `sparkle:<species|point>`,
+ * `dance:<species>`,
  * `say:<key>`, `sfx:<key>`, `pan`, `cut`, `fade-out`, `lamp:<alpha>`,
  * `prop:<texture key>@<x>,<y>`, `player:shown|hidden`, `restore-camera`),
  * the keys said, the bodies stood up and struck, the props laid, and the
@@ -65,7 +66,7 @@ export interface RegionStoryStaging {
     props: FakeRegionProp[];
     camera: { stopFollow: Mock; centerOn: Mock; fadeOut: Mock; fadeIn: Mock };
     stage: { ensureLoaded: Mock; spawn: Mock; place: Mock; remove: Mock };
-    director: { panTo: Mock; wait: Mock; emote: Mock; sparkle: Mock };
+    director: { panTo: Mock; wait: Mock; emote: Mock; sparkle: Mock; dance: Mock };
     find(species: string): FakeRegionActor | undefined;
     /** The index of the first event matching, or -1. */
     at(event: string): number;
@@ -197,6 +198,7 @@ export function regionStoryStaging(opts: {
         wait: vi.fn(async () => undefined),
         emote: vi.fn(async (target: { x: number; y: number }, glyph: string) => void events.push(`emote:${over(target)}:${glyph}`)),
         sparkle: vi.fn(async (target: { x: number; y: number }) => void events.push(`sparkle:${over(target)}`)),
+        dance: vi.fn(async (actor: { sprite: { x: number; y: number } }) => void events.push(`dance:${over(actor.sprite)}`)),
     };
     const text = (line: string | StoryLine) => (typeof line === 'string' ? line : line.text);
     const ctx = {
