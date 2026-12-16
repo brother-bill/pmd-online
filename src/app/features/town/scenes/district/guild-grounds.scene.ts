@@ -91,6 +91,9 @@ import {
     type GuildTourContext,
 } from './guild-tour-cutscene';
 
+/** How far up the road home from its mouth the tour's camera rests: on the road, clear of the map's bottom edge. */
+const GROUNDS_TOUR_ROAD_LEAD_PX = 48;
+
 /**
  * The Guild Grounds — the town's north district (doc 32 §2–§4, H2).
  *
@@ -312,15 +315,17 @@ export class GuildGroundsScene extends DistrictScene {
 
     /**
      * Ampharos's word on the café, the dojo, the Colosseum and the Play
-     * Yard, then the tree-hut door (`guild-tour-cutscene.ts`), and on into
-     * the hall, where the induction plays and the beat is recorded. Told or
-     * not (no cast, a failure, reported), the tour ends in the hall, as long
-     * as this visit is still the player's; nothing is recorded here.
+     * Yard, then the road back down to the square (`guild-tour-cutscene.ts`),
+     * and back to the square for its last leg, down the guild's stairs into
+     * the hall, where the induction plays and the beat is recorded (doc 87
+     * §4). Told or not (no cast, a failure, reported), the tour goes on to
+     * the square, as long as this visit is still the player's; nothing is
+     * recorded here.
      */
     protected async continueGuildTour(): Promise<void> {
         const visit = this.debugLifecycleVisit;
         const alive = () => visit === this.debugLifecycleVisit && this.scene.isActive();
-        // Where the tour left the camera (on the door): the scene's end
+        // Where the tour left the camera (on the road home): the scene's end
         // re-follows the walker, and that follow snaps the scroll there.
         let left: { x: number; y: number } | null = null;
         try {
@@ -342,10 +347,13 @@ export class GuildGroundsScene extends DistrictScene {
             this.crashReports.reportRejection('guild-grounds/guild-tour')(error);
         }
         if (!alive()) return;
-        // The camera stays on the door rather than jumping back to the walker under the curtain.
+        // The camera stays on the road rather than jumping back to the walker under the curtain.
         holdCameraAt(this.cameras.main, left);
         if (this.player) this.player.inputLocked = true;
-        await this.transitionToLazy(Scenes.GuildHall, guildTourHandOffData('hall', this.scene.key));
+        await this.fadeOut(500);
+        if (!alive()) return;
+        // Back down the road into the square, as walking it lands (`spawns.north`).
+        await this.transitionTo(Scenes.HubWorld, guildTourHandOffData('stairs', NORTH_DESCRIPTOR.exits['hub']!.spawnOnArrival));
     }
 
     /** Which of the tour's places are open: each by its own gate, as its door reads it. */
@@ -369,8 +377,15 @@ export class GuildGroundsScene extends DistrictScene {
             say: lines => this.sayStory(lines),
             reducedMotion: () => this.effectiveReducedMotion(),
             placeAt: key => this.tourPlaceAt(key),
-            onward: () => this.tourPlaceAt('guildhall'),
+            // The road back down to the square: the guild is under it (doc 87 §4).
+            onward: () => this.tourRoadHome(),
         };
+    }
+
+    /** Where the tour looks last on this map: up the road home from its mouth, on the road itself. */
+    private tourRoadHome(): MapPoint | null {
+        const rect = this.exitRects.get('hub') ?? NORTH_DESCRIPTOR.exits['hub']?.rect;
+        return rect ? { x: rect.x + rect.w / 2, y: rect.y - GROUNDS_TOUR_ROAD_LEAD_PX } : null;
     }
 
     /**

@@ -656,7 +656,11 @@ The street lamp `e-guild-s` stays as it is.
   fence, about (850, 440), its prompt "The Lampkeepers' Guild", pressing it
   goes down (no walk-into: there are no stairs drawn). G-3 places it and
   proves it standable in `hub-station-reach.spec.ts`. The fallback captures
-  draw that prompt there.
+  draw that prompt there. **As built (G-3):** that grass is walled-off
+  forest in 5327's collision (the nearest standable spot is 113 px away), so
+  the station stands on the trees' edge south of the gate road, (808, 352),
+  north-east of the shop and 122 px from the desk, and coming up the stairs
+  lands on the road a step north of it, (808, 308) (§3.6).
 - **Xatu stays where he is**, on both squares (owner, 2026-12-15): his
   booth, his carpet, his dome and his station are untouched.
 
@@ -690,6 +694,51 @@ onto itself on screen, so the open stairs go down toward the viewer.
 | A | ![3D A by day](87-guild-redesign/entrance/3d/concept-A-model-day.jpg) | ![3D A at night](87-guild-redesign/entrance/3d/concept-A-model-night.jpg) | ![3D A from the hall](87-guild-redesign/entrance/3d/concept-A-hall-eye.jpg) |
 | B | ![3D B by day](87-guild-redesign/entrance/3d/concept-B-model-day.jpg) | ![3D B at night](87-guild-redesign/entrance/3d/concept-B-model-night.jpg) | ![3D B from the hall](87-guild-redesign/entrance/3d/concept-B-hall-eye.jpg) |
 | C | ![3D C by day](87-guild-redesign/entrance/3d/concept-C-model-day.jpg) | ![3D C at night](87-guild-redesign/entrance/3d/concept-C-model-night.jpg) | ![3D C from the hall](87-guild-redesign/entrance/3d/concept-C-hall-eye.jpg) |
+
+### 3.6 As built (G-3, #6236, fleet job 10163, 2026-12-16)
+
+The code is in; the art goes live with the operator's v5 re-export.
+
+- **The station** `stairs` ("The Lampkeepers' Guild", the district kit's
+  readable walk-up prompt) is placed from code on both squares
+  (`hub-world/square-guild-stairs.ts`): v5's stair head (868, 508), 112 px
+  from the desk, and 5327's (808, 352) (§3.5.6). The presence field pairs
+  the two (`v4PresenceAnchors`). `HUB_DESCRIPTOR` has its first
+  `spawns` / `spawnFallbacks` / `spawnFacings` rows for `Scenes.GuildHall`:
+  v5 lands on the stair head facing down, 5327 on the gate road facing up.
+- **The stairwell on v5** (its walls as colliders, all but the bottom step;
+  the walk-into exit `guild-stairs`, intent up, from that step) and **its two
+  lanterns and their spill** (§3.5.5) switch on only when the contract
+  carries the H2 export's banner `guild-portal-banner` at (908, 400), foot
+  449 (`v5GuildStairsDrawn`). The live contract does not yet, so today the
+  v5 square has the station and its prompt and no drawn stairs, exactly as
+  5327 does. The stairs are a station, not a road: no road sign, chevron or
+  second prompt is drawn on the steps (`DistrictScene.exitSignShown`).
+- **Dark before A1-3 (§3.3).** Until `act1.alakazam-sighting` is recorded,
+  pressing the prompt or walking into the steps says
+  `story.square.stairs.dark` ("Stairs. Going down. Dark all the way."), once
+  per approach when walked into, and the two lanterns are held dark in the
+  lamp layer (`LampLightLayerOptions.held`). Team Alakazam's scene now ends
+  with the camera between the desk and the stairs (a cut under reduced
+  motion), the lamps coming on, a "!" over the stairs and the Partner's
+  `story.act1.alakazam.after.3`.
+- **The hall** leads up the stairs to the square from its front exit;
+  coming down the stairs, or through the Grounds' door, lands on its spawn
+  at the stairs' foot. The Travel page's "The Guild" stop lands at the
+  stairs' top.
+- **The tour (§4).** The square leg gains the stairs as its last stall
+  (`story.act1.guild.tour.square.stairs`). The Grounds leg ends on the road
+  back down to the square (`tour.grounds.hall` and `tour.grounds.partner`
+  now say the guild is under the square), and hands back to the square for
+  a third leg (`playStairsTour`): the camera pans from the north road's
+  landing to the stairs at `GUILD_TOUR_PAN_MS` (a cut under reduced
+  motion), Ampharos's `tour.stairs.1`, the Partner's `tour.stairs.partner`,
+  and down into the hall at the stairs' foot. The Skip looks at the stairs
+  and goes down them (`tour.skip.1` names them).
+- **Behavior (decided):** the Grounds leg's last stop is the road home, not
+  the post office §4 named: until G-5 that building still reads "The Guild"
+  and leads into the hall, so "that is the post" would be wrong on screen.
+  G-5 adds the post office stop with the building's change.
 
 ## §4 Story lines and camera moves that change (Owner)
 
@@ -895,8 +944,11 @@ before G-3 the hall would have no way in.
 
 - #6763 done: the entrance's design, approved 2026-12-15 (H2, natural
   earth, §3.5).
-- #6236 G-3, the entrance's build, ready to start: the art order's
-  "both variants" and H2 rows, the station on both squares (each its own
-  point, §3.5.6), the hall's foot (§3.5.4) and the night's rows (§3.5.5).
+- #6236 G-3: the code is built (§3.6). Left: the operator's v5 re-export
+  carrying the H2 pieces (the art order's "both variants" and H2 rows,
+  `audit:asset-refs` after the upload), which turns the drawn stairwell, its
+  walk-into step and its lanterns on with no code change; and the hall's
+  foot (§3.5.4), an overlay drawn from the H2 stair that needs its own
+  upload.
 - none (wiring the Sentry Duty footprint cards is filed once G-7's art is
   uploaded; the art order says the wiring ticket's shape) §5.3.
