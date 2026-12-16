@@ -5504,6 +5504,27 @@ export class TurnEngine implements TurnEngineContext {
             .map(ally => ({ id: ally.id, x: ally.position.x, y: ally.position.y }));
     }
 
+    /**
+     * TurnEngineContext: Toxic Debris (#6486, part 11) lays a seen trap on
+     * `at`. Only on a solo floor: a laid trap is not in the floor's seed and
+     * has no party wire field (Toxic Spikes the move is not offered for the
+     * same reason), so on a party floor one screen would hold a trap the
+     * others never see. Only on plain floor (`DmaType.FLOOR`) that holds no trap,
+     * item, stairs, shop carpet, Bazaar stall or mission client, as a
+     * generated trap never shares a tile with one. The scene draws it off
+     * `TRAP_REVEALED`.
+     */
+    layAbilityTrap(at: GridPosition, trapType: string): boolean {
+        if (this.puppetEnemyPhase !== undefined) return false;
+        if (this.dataManager.getTileAt(at.x, at.y)?.type !== DmaType.FLOOR) return false;
+        const state = this.dungeonState.getTileStateAt(at.x, at.y);
+        if (state?.hasTrap || state?.hasBazaarStall || state?.hasMissionClient || tileRefusesFloorItem(state)) return false;
+        if (this.dungeonState.isShopTileAt(at.x, at.y)) return false;
+        this.dungeonState.setTrapAt(at.x, at.y, trapType, true);
+        EventBus.emit(AppEvents.TRAP_REVEALED, { x: at.x, y: at.y, trapType });
+        return true;
+    }
+
     /** A trap occupies this tile — drives the Trap Avoider IQ ally-pathing skill. */
     hasTrapAt(pos: GridPosition): boolean {
         return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
@@ -9550,6 +9571,7 @@ export class TurnEngine implements TurnEngineContext {
             getAllEnemies: () => this.getAllEnemies(),
             getAllCombatants: () => this.getAllCombatants(),
             getFloorBodies: () => this.getFloorBodies(),
+            layAbilityTrap: (at, trapType) => this.layAbilityTrap(at, trapType),
             warpEntity: entity => this.warpEntity(entity),
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
             swapTeammates: (user, mate) => this.swapTeammates(user, mate),

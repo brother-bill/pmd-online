@@ -286,6 +286,34 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * the Speed drop" has nothing to act on: the turns paralysis takes, it
  * still takes. Neither draws from the seeded stream.
  *
+ * ## Afflictions the holder spreads
+ *
+ * `contactStatus` (Static, Poison Point) is the DEFENDER's: a hit on the
+ * holder rolls a status onto whoever struck it. Poison Touch and Toxic
+ * Chain are its twin on the attacker's side (`strikeStatus`): once the
+ * holder's own damaging hit lands and leaves the target standing, it rolls
+ * a status onto the target, after the move's own effects, through the
+ * status engine with the holder as the source, so the immunities hold and
+ * the status rides the strike's `statusApplied` to the other copies, as a
+ * move's poison does. Shield Dust refuses it as it does an extra effect.
+ * Poison Puppeteer (`poisonConfuses`) confuses a target the holder's move
+ * or regular attack poisoned, read where the strike's statuses are
+ * gathered. Corrosion (`poisonsAnyType`) is read in the status engine's
+ * type immunity, keyed on the source, so a Poison or Steel type is poisoned
+ * by the holder however the poison is laid. Cursed Body
+ * (`hitDisablesMove`) is a defender's reaction beside `contactStatus`: it
+ * lays the `disable` status, naming the move that hit, on the attacker.
+ *
+ * Toxic Debris (`hitLaysTrap`) lays the trap table's Poison Trap, the
+ * dungeon's Toxic Spikes, on the attacker's tile. A floor's traps are the
+ * wild side's (a wild Pokémon's step never springs one, `enemySpringsTrap`)
+ * and a laid trap has no party wire field (Toxic Spikes the move is not
+ * offered for that reason, `move-support.ts`), so only a wild holder lays
+ * one, hit by the player's team, and only on a solo floor
+ * (`TurnEngine.layAbilityTrap`). It is not in the floor's seed, so a
+ * floor resumed from a quicksave, rebuilt from that seed, comes back
+ * without it.
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
  * lists them by name as not implemented yet. One of them is Explorers of
@@ -328,7 +356,8 @@ export type PMDAbilityMechanic =
      * to inflict `status` on that attacker (Static, Poison Point, Flame Body…).
      * `physicalOnly` narrows it to physical hits (Cute Charm), and the holder
      * goes in as the status SOURCE, which is what lets an infatuation know who
-     * charmed it (and refuse a same-gender or genderless pairing).
+     * charmed it (and refuse a same-gender or genderless pairing). The
+     * attacker's twin, a status the holder's own hit lays, is `strikeStatus`.
      */
     | { kind: 'contactStatus'; status: StatusType; chance: number; physicalOnly?: boolean }
     /** Effect Spore: contact rolls one of several statuses at `chance` total. */
@@ -714,7 +743,49 @@ export type PMDAbilityMechanic =
      * loses one stage of `stat` (Supersweet Syrup). Read where
      * `floorEntrySlow` is, through `abilityFloorEntryFoeDrop`. Reads no RNG.
      */
-    | { kind: 'floorEntryFoeDrop'; stat: 'evasion'; radius: number };
+    | { kind: 'floorEntryFoeDrop'; stat: 'evasion'; radius: number }
+    /*
+     * Afflictions the holder spreads (#6486, part 11): see "Afflictions the
+     * holder spreads" in the header.
+     */
+    /**
+     * `contactStatus`'s twin on the ATTACKER's side: once the holder's own
+     * damaging hit lands and leaves the target standing, roll `chance` to
+     * lay `status` on the target, the holder as its source (Poison Touch,
+     * Toxic Chain). `contactOnly` narrows it to a contact move or the
+     * regular attack. Shield Dust refuses it. Rolled in
+     * `CombatResolver.resolveSingleTargetUnbroken` after the move's own
+     * effects (`abilityStrikeStatuses`); the gate comes before the draw.
+     */
+    | { kind: 'strikeStatus'; status: StatusType; chance: number; contactOnly?: boolean }
+    /**
+     * A target the holder's move or its `strikeStatus` poisons (or badly
+     * poisons) is confused too, the holder as the source (Poison
+     * Puppeteer). Read where the strike's statuses are gathered
+     * (`CombatResolver.puppeteerConfuses`). Reads no RNG of its own.
+     */
+    | { kind: 'poisonConfuses' }
+    /**
+     * Poison and bad poison the holder lays land on Poison and Steel types
+     * as on any other (Corrosion). The status engine's type immunity is
+     * keyed on the source (`statusRefused`, `abilityPoisonsAnyType`).
+     */
+    | { kind: 'poisonsAnyType' }
+    /**
+     * When a move damages the holder and leaves it standing, roll `chance`
+     * to disable that move for its user (the `disable` status, which names
+     * the move). The regular attack is no move and cannot be disabled, so
+     * it draws nothing (Cursed Body). Read in `reactToHit`.
+     */
+    | { kind: 'hitDisablesMove'; chance: number }
+    /**
+     * When a physical hit (a physical move or the regular attack) from the
+     * player's side damages a wild holder and leaves it standing, a seen
+     * `trap` is laid on the attacker's tile, on a solo floor, where the
+     * tile can take one (Toxic Debris). Read in `reactToHit`, laid by the
+     * turn engine (`TurnEngine.layAbilityTrap`). Reads no RNG.
+     */
+    | { kind: 'hitLaysTrap'; trap: 'Poison' };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -787,6 +858,12 @@ const LEADER_FALL_UNCOUNTED = "A team leader's fall is not counted.";
 
 /** When the floor-entry abilities act (`TurnEngine.applyFloorEntryAbilities`), in words. */
 const ON_ARRIVAL = 'When a floor begins with it there, or when it turns up partway through one';
+
+/** What sets off Poison Touch and Toxic Chain (`strikeStatus`), in words, for the hits `which` names. */
+const STRIKE_LANDS = (which: string): string => `When ${which} damages another Pokémon and leaves it standing`;
+
+/** Shield Dust's answer to a `strikeStatus`, which it refuses as it does a move's extra effect. */
+const SHIELD_DUST_REFUSES = 'A target with Shield Dust is not affected.';
 
 /** A share as a whole percentage, for a line that prints a tuned chance. */
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
@@ -1981,6 +2058,37 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Supersweet Syrup',
         description: `${ON_ARRIVAL}, each Pokémon on the other side within ${ABILITY_TUNING.supersweetSyrupRadius} tiles of it loses one stage of evasion. A Pokémon whose stats other Pokémon cannot lower, or one under Mist, keeps its evasion.`,
         mechanic: { kind: 'floorEntryFoeDrop', stat: 'evasion', radius: ABILITY_TUNING.supersweetSyrupRadius },
+    },
+    'Poison Touch': {
+        name: 'Poison Touch',
+        description: `${STRIKE_LANDS('its contact move or its regular attack')}, the target has a ${pct(ABILITY_TUNING.poisonTouchChance)} chance to be poisoned. ${SHIELD_DUST_REFUSES}`,
+        mechanic: { kind: 'strikeStatus', status: 'poison', chance: ABILITY_TUNING.poisonTouchChance, contactOnly: true },
+    },
+    'Toxic Chain': {
+        name: 'Toxic Chain',
+        description: `${STRIKE_LANDS('its move or its regular attack')}, the target has a ${pct(ABILITY_TUNING.toxicChainChance)} chance to be badly poisoned. ${SHIELD_DUST_REFUSES}`,
+        mechanic: { kind: 'strikeStatus', status: 'badPoison', chance: ABILITY_TUNING.toxicChainChance },
+    },
+    'Poison Puppeteer': {
+        name: 'Poison Puppeteer',
+        description: 'A Pokémon its move or its regular attack poisons or badly poisons is confused as well.',
+        mechanic: { kind: 'poisonConfuses' },
+    },
+    Corrosion: {
+        name: 'Corrosion',
+        description: 'Poison and bad poison it lays, by a move or by an ability, land on Poison- and Steel-type Pokémon as on any other.',
+        mechanic: { kind: 'poisonsAnyType' },
+    },
+    'Cursed Body': {
+        name: 'Cursed Body',
+        description: `When another Pokémon's move damages it and it survives, that move has a ${pct(ABILITY_TUNING.cursedBodyChance)} chance to be disabled for its user. The regular attack is not a move, so it cannot be disabled.`,
+        mechanic: { kind: 'hitDisablesMove', chance: ABILITY_TUNING.cursedBodyChance },
+    },
+    'Toxic Debris': {
+        name: 'Toxic Debris',
+        description:
+            "In a solo run, when a wild Pokémon with it survives a physical hit from the player's team, a Poison Trap, already seen, appears on the attacker's tile, unless that tile is not plain floor or already holds a trap, an item or stairs. A floor's traps catch only the player's team, so on the player's team it does nothing, and on a party floor it does nothing either.",
+        mechanic: { kind: 'hitLaysTrap', trap: 'Poison' },
     },
 };
 

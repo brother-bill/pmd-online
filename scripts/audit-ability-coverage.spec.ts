@@ -100,8 +100,17 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
         assert.equal(row(name).state, 'works', name);
     }
     assert.ok(!row('Slow Start').reliant.some(body => body.name === 'Regigigas'));
-    // Not built yet: Poison Touch, the most common ability left that does nothing.
-    assert.equal(row('Poison Touch').state, 'inert');
+    // And the afflictions the holder spreads (#6486, part 11): Poison Touch
+    // was the most common ability left that did nothing, and the Salandit
+    // and Glimmet lines held Corrosion and Toxic Debris with nothing else
+    // that worked.
+    for (const name of ['Poison Touch', 'Corrosion', 'Toxic Debris', 'Cursed Body', 'Toxic Chain', 'Poison Puppeteer']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Corrosion').reliant.some(body => body.name === 'Salandit'));
+    assert.ok(!row('Toxic Debris').reliant.some(body => body.name === 'Glimmet'));
+    // Not built yet: Defiant, the most common ability left that does nothing.
+    assert.equal(row('Defiant').state, 'inert');
 });
 
 test('lists no body whose second damage ability the calc never holds', () => {

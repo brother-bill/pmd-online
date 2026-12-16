@@ -19260,7 +19260,8 @@
                 "innards-out": "¡{{name}} sufrió daño por {{ability}} de {{source}}!",
                 "entry-stats": "¡{{ability}} de {{name}} surtió efecto al llegar!",
                 "slow-start": "¡{{ability}} de {{name}} le impide arrancar!",
-                "syrup": "¡{{name}} quedó atrapado en el aroma de {{ability}} de {{source}}!"
+                "syrup": "¡{{name}} quedó atrapado en el aroma de {{ability}} de {{source}}!",
+                "toxic-debris": "¡{{ability}} de {{name}} dejó {{trap}} bajo {{target}}!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",

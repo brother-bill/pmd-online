@@ -11,6 +11,7 @@ import type { TypeName } from '@pkmn/data';
 import { who } from './log-ref';
 import { isEnemy } from './entity-queries';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
+import { indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
 
 /**
  * Runtime for PMD ability MECHANICS. The data (per-ability `mechanic` specs)
@@ -1138,6 +1139,11 @@ export interface HitFacts {
      * own stat changes and Cotton Down's still happen. Default true.
      */
     counters?: boolean;
+    /**
+     * The hit was the regular attack, which borrows Tackle's numbers but is
+     * no move: Cursed Body has nothing to disable.
+     */
+    regular?: boolean;
 }
 
 /** The dex's flags for a move, by name (contact, wind). */
@@ -1238,7 +1244,12 @@ export interface AbilityHitHooks {
      * infatuation is refused unless it knows whose charm it was (and that
      * the two genders differ).
      */
-    applyStatus(entity: DungeonEntity, status: StatusType, source?: DungeonEntity): boolean;
+    applyStatus(
+        entity: DungeonEntity,
+        status: StatusType,
+        source?: DungeonEntity,
+        data?: { moveName?: string },
+    ): boolean;
     /** Deal recoil HP to an entity (Rough Skin); caller owns the faint sweep. */
     dealRecoil(entity: DungeonEntity, amount: number): void;
     /** Queue a combat-log line (a `dungeon.log.*` key + params). */
@@ -1250,6 +1261,12 @@ export interface AbilityHitHooks {
      * Absent in a harness that never reads those rows.
      */
     changeStats?(body: DungeonEntity, stages: Partial<Record<HitStat, number>>, source: DungeonEntity): void;
+    /**
+     * Lay a seen `trap` on the tile `at` (Toxic Debris, `hitLaysTrap`).
+     * True when it was laid; false on a party floor, or a tile that cannot
+     * take one. Absent in a harness that never reads that row.
+     */
+    layTrap?(at: { x: number; y: number }, trap: string): boolean;
 }
 
 /**
@@ -1394,9 +1411,105 @@ function reactToHit(
             for (const body of bodies) hooks.changeStats(body, mechanic.stages, defender);
             break;
         }
+        case 'hitDisablesMove':
+            // Cursed Body (#6486, part 11): the move that hit is disabled for
+            // its user, the `disable` status naming it. The regular attack
+            // is no move, so it is tested before the draw and draws nothing.
+            if (!move || facts?.regular) break;
+            if (hooks.rng() < mechanic.chance && hooks.applyStatus(attacker, 'disable', defender, { moveName: move.name })) {
+                hooks.addMessage('dungeon.log.ability.affected', {
+                    name: who(attacker),
+                    source: who(defender),
+                    ability,
+                });
+            }
+            break;
+        case 'hitLaysTrap': {
+            // Toxic Debris (#6486, part 11): a wild holder's physical hit from
+            // the player's team leaves the trap on the attacker's tile. A
+            // floor's traps are the wild side's, so a holder on the player's
+            // team lays none. The turn engine refuses a party floor and a
+            // tile that cannot take one. No draw.
+            if (!hooks.layTrap || !isEnemy(defender) || isEnemy(attacker)) break;
+            if (move?.category !== 'Physical') break;
+            const at = { ...attacker.position };
+            if (hooks.layTrap(at, mechanic.trap)) {
+                hooks.addMessage('dungeon.log.ability.toxic-debris', {
+                    name: who(defender),
+                    ability,
+                    target: who(attacker),
+                    trap: indefiniteTrap(mechanic.trap),
+                });
+            }
+            break;
+        }
         default:
             break;
     }
+}
+
+/*
+ * Afflictions the holder spreads (#6486, part 11): Poison Touch, Toxic
+ * Chain, Poison Puppeteer and Corrosion here; Cursed Body and Toxic Debris
+ * are defender reactions, in `reactToHit` (pmd-ability-effects.ts,
+ * "Afflictions the holder spreads").
+ */
+
+/**
+ * Poison Touch, Toxic Chain (`strikeStatus`): `attacker`'s damaging hit
+ * landed on `target` and left it standing, so each such ability rolls its
+ * status onto the target, the attacker as the source. Returns what landed,
+ * for the strike's `statusApplied`. The contact test comes before the
+ * draw, so a holder's special move draws nothing for Poison Touch; Shield
+ * Dust refuses what the draw lands, as it does a move's extra effect.
+ */
+export function resolveAttackerOnHit(
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+    move: PMDMove | null,
+    hooks: Pick<AbilityHitHooks, 'rng' | 'applyStatus' | 'addMessage'>,
+    facts?: HitFacts,
+): StatusType[] {
+    if (attacker.id === target.id || target.stats.hp <= 0) return [];
+    const landed: StatusType[] = [];
+    for (const { name, mechanic } of mechanicsOf(attacker)) {
+        if (mechanic.kind !== 'strikeStatus') continue;
+        // The regular attack is a blow (the guards read it so).
+        if (mechanic.contactOnly && !(facts?.regular || !move || dexFlags(move)?.['contact'])) continue;
+        if (hooks.rng() >= mechanic.chance) continue;
+        if (abilityBlocksSecondaries(target)) {
+            hooks.addMessage('dungeon.log.ability.shield-dust', {
+                name: who(target),
+                ability: abilityNamed(target, 'secondaryImmunity'),
+            });
+            continue;
+        }
+        if (hooks.applyStatus(target, mechanic.status, attacker)) {
+            landed.push(mechanic.status);
+            hooks.addMessage('dungeon.log.ability.affected', {
+                name: who(target),
+                source: who(attacker),
+                ability: name,
+            });
+        }
+    }
+    return landed;
+}
+
+/**
+ * Poison Puppeteer (`poisonConfuses`): the ability that confuses a target
+ * this body has just poisoned, or undefined when it holds none.
+ */
+export function abilityConfusesPoisoned(attacker: DungeonEntity): string | undefined {
+    return held(attacker, 'poisonConfuses')?.name;
+}
+
+/**
+ * Corrosion (`poisonsAnyType`): poison or bad poison laid by `source` lands
+ * on Poison and Steel types too (`statusRefused`'s type immunity).
+ */
+export function abilityPoisonsAnyType(source: DungeonEntity | undefined, status: StatusType): boolean {
+    return !!source && (status === 'poison' || status === 'badPoison') && !!mechanicOf(source, 'poisonsAnyType');
 }
 
 /*
