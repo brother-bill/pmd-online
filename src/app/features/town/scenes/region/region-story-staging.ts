@@ -3,6 +3,7 @@
 // stage-audit: features/town/scenes/region/halfturn-region-cutscene.spec.ts
 // stage-audit: features/town/scenes/region/observatory-region-cutscenes.spec.ts
 // stage-audit: features/town/scenes/region/lastlight-region-cutscenes.spec.ts
+// stage-audit: features/town/scenes/region/summit-set-cutscene.spec.ts
 import type Phaser from 'phaser';
 import type { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import type { CutsceneStage, StageActor, StageFooting, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -38,6 +39,15 @@ export interface RegionStoryContext {
     anchor(name: string): StagePoint | null;
     reducedMotion(): boolean;
     playSfx(key: string): void;
+    /**
+     * The beat's music cue (`story-score.config.ts`), its opening track again
+     * after the cue, and a fade of the music out: the square's own three
+     * (`Act2SquareContext`), for A3-2a's evening song. Absent (a spec's
+     * stand-in context), nothing plays or stops.
+     */
+    playScoreCue?(): void;
+    playScoreOpening?(): void;
+    stopMusic?(fadeMs: number): void;
     setPlayerVisible(visible: boolean): void;
     /** Stand the walker on a point, facing a way, without a walk. */
     standPlayer(at: StagePoint, facing: Direction8): void;
