@@ -938,6 +938,42 @@ function breaksMoldWith(attacker: DungeonEntity, moveName: string | undefined): 
 }
 
 /*
+ * Leaving the fight (#6486, part 7): Regenerator, Emergency Exit and Wimp
+ * Out. A dungeon has no switching out, so each reads the dungeon's own ways
+ * of leaving a fight (pmd-ability-effects.ts, "Leaving the fight").
+ */
+
+/**
+ * Regenerator: the ability that gives `entity` HP back as it leaves the
+ * fight (the stairs, or handing over the lead), with the share of its max
+ * HP, or undefined. The caller (`TurnEngine.regenerateOnLeaving`) owns Heal
+ * Block, the amount and the line. Reads no RNG.
+ */
+export function abilityLeaveHeal(entity: DungeonEntity): { ability: string; fraction: number } | undefined {
+    const regen = held(entity, 'leaveHeal');
+    return regen ? { ability: regen.name, fraction: regen.mechanic.fraction } : undefined;
+}
+
+/**
+ * Emergency Exit / Wimp Out: the ability that warps `entity` away now that a
+ * hit has taken it from `hpBefore` to the HP it has, or undefined. It fires
+ * when the hit crossed the line (above `hpFraction` of max HP before, at or
+ * under it after) and left the body standing, once a floor
+ * (`EntityStats.pinchWarped`, which the caller sets). A team leader, ours
+ * or a party member's, is exempt, as Run Away's is. Reads no RNG: the
+ * warp's own draw is the caller's, behind this gate.
+ */
+export function abilityPinchWarp(entity: DungeonEntity, hpBefore: number): string | undefined {
+    if (entity.isPlayer || entity.isRemotePeer) return undefined;
+    const stats = entity.stats;
+    if (stats.pinchWarped || stats.hp <= 0) return undefined;
+    const exit = held(entity, 'pinchWarp');
+    if (!exit) return undefined;
+    const line = stats.maxHp * exit.mechanic.hpFraction;
+    return hpBefore > line && stats.hp <= line ? exit.name : undefined;
+}
+
+/*
  * Held items and berries (#6486, part 4): Klutz, Unnerve, Cheek Pouch,
  * Ripen and Cud Chew. Klutz is read through `held-item-gate.ts`, the one
  * door every passive held-item read goes through; the berry four are read

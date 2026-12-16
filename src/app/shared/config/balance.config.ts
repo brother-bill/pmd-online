@@ -3449,6 +3449,20 @@ export const BALANCE = {
          * end of the next turn".
          */
         cudChewDelayTurns: 1,
+        /**
+         * Regenerator (#6486, part 7): the share of max HP the holder gets
+         * back as it leaves the fight, which a dungeon reads as leaving a
+         * floor by the stairs or handing over the lead. The main series'
+         * third, on a switch out.
+         */
+        regeneratorHealFraction: 1 / 3,
+        /**
+         * Emergency Exit and Wimp Out (#6486, part 7): a hit that takes the
+         * holder from above this share of its max HP to this share or less
+         * warps it away, once a floor. The main series' half, where it
+         * switches out.
+         */
+        pinchWarpHpFraction: 0.5,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

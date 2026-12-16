@@ -66,8 +66,16 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
         assert.equal(row(name).state, 'works', name);
     }
     assert.ok(!row('Prankster').reliant.some(body => body.name === 'Klefki'));
-    // Not built yet: Regenerator, the most common ability left that does nothing.
-    assert.equal(row('Regenerator').state, 'inert');
+    // And Regenerator, the most common after them, with the two other
+    // abilities that act as their holder leaves the fight: Golisopod and
+    // Wimpod held nothing else, and Gossifleur's Cotton Down is no longer
+    // all it has.
+    for (const name of ['Regenerator', 'Emergency Exit', 'Wimp Out']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Cotton Down').reliant.some(body => body.name === 'Gossifleur'));
+    // Not built yet: Moxie, the most common ability left that does nothing.
+    assert.equal(row('Moxie').state, 'inert');
 });
 
 test('lists no body whose second damage ability the calc never holds', () => {

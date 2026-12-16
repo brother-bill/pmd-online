@@ -170,6 +170,19 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * Stall as "attacks only a foe right in front of it", a limit on the AI and
  * no use to anyone; its line says so.
  *
+ * ## Leaving the fight
+ *
+ * A dungeon has no switching out, so the three abilities that act as their
+ * holder leaves the battle read the dungeon's own ways of leaving one.
+ * Regenerator heals as the holder leaves a floor by the stairs or a
+ * pitfall (`DungeonScene.performFloorAdvance`), and as a leader hands the
+ * lead to a teammate (`switchDungeonLeader`'s `leaderStepsDown`), both
+ * through `TurnEngine.regenerateOnLeaving`. Emergency Exit and Wimp Out
+ * warp a holder a hit has taken to half its HP or less, once a floor,
+ * through the Warp Trap's path (`TurnEngine.warpEntity`), so Suction Cups
+ * and Ingrain hold it there too; the team leader is exempt, as Run Away's
+ * is, and both lines say so.
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
  * lists them by name as not implemented yet. Three of them are Explorers of
@@ -488,7 +501,29 @@ export type PMDAbilityMechanic =
      */
     | { kind: 'actsLast'; moves?: 'status' }
     /** Mycelium Might: the target's abilities do nothing against the holder's status moves (Mold Breaker's path, `withAbilitiesSuppressed`). */
-    | { kind: 'statusMoldBreaker' };
+    | { kind: 'statusMoldBreaker' }
+    /*
+     * Leaving the fight (#6486, part 7). A dungeon has no switching out, so
+     * see "Leaving the fight" in the header for what stands in for it.
+     */
+    /**
+     * Regenerator: the holder gets back `fraction` of its maximum HP when it
+     * leaves a floor by the stairs (a pitfall too: `performFloorAdvance`), and
+     * when, as the team leader, it hands the lead to a teammate
+     * (`switchDungeonLeader`'s `leaderStepsDown`). Heal Block stops it.
+     * Read by `TurnEngine.regenerateOnLeaving` through `abilityLeaveHeal`.
+     */
+    | { kind: 'leaveHeal'; fraction: number }
+    /**
+     * Emergency Exit, Wimp Out: the first hit on a floor that takes the
+     * holder from above `hpFraction` of its maximum HP to that share or less,
+     * and leaves it standing, warps it to a random tile it can stand on
+     * (`warpEntity`, the Warp Trap's path, so Suction Cups and Ingrain hold
+     * it). A team leader is exempt, as Run Away's is. Read after the strike
+     * resolves (`CombatResolver.resolveSingleTarget`, `abilityPinchWarp`),
+     * outside Mold Breaker's reach, as in the main series.
+     */
+    | { kind: 'pinchWarp'; hpFraction: number };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -530,6 +565,14 @@ const QUICK_GUARD_LINE = `A quick move a foe aims at it, or at a teammate within
 
 /** Why a leader's Stall or Mycelium Might never holds it back (`abilityActsLast`). */
 const ACTS_LAST_LEADER = 'A team leader is never held back: it acts when its player does.';
+
+/**
+ * Emergency Exit and Wimp Out, one line for the two (`abilityPinchWarp`).
+ * "half" is `pinchWarpHpFraction` in words; the descriptions spec fails
+ * when a retune leaves it behind.
+ */
+const PINCH_WARP_LINE =
+    "The first time on a floor that a hit takes it from above half its maximum HP to half or less, it warps to a random spot on the floor, as a Warp Trap would send it. Suction Cups or Ingrain keeps it where it is. A team's leader is never affected.";
 
 /** A share as a whole percentage, for a line that prints a tuned chance. */
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
@@ -1561,6 +1604,22 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: `Its status moves land after every other Pokémon's in the turn, the foes' included, and the target's abilities do nothing against them, as against a Pokémon with Mold Breaker. Its damaging moves are not changed. ${ACTS_LAST_LEADER}`,
         mechanic: { kind: 'actsLast', moves: 'status' },
         also: [{ kind: 'statusMoldBreaker' }],
+    },
+    Regenerator: {
+        name: 'Regenerator',
+        description:
+            "Each time it leaves a floor by the stairs, or falls through a pitfall, it gets back a third of its maximum HP. When it leads the team and hands the lead to a teammate, it gets the same. Heal Block stops it.",
+        mechanic: { kind: 'leaveHeal', fraction: ABILITY_TUNING.regeneratorHealFraction },
+    },
+    'Emergency Exit': {
+        name: 'Emergency Exit',
+        description: PINCH_WARP_LINE,
+        mechanic: { kind: 'pinchWarp', hpFraction: ABILITY_TUNING.pinchWarpHpFraction },
+    },
+    'Wimp Out': {
+        name: 'Wimp Out',
+        description: PINCH_WARP_LINE,
+        mechanic: { kind: 'pinchWarp', hpFraction: ABILITY_TUNING.pinchWarpHpFraction },
     },
 };
 

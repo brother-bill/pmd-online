@@ -366,6 +366,15 @@ export interface EntityStats {
      */
     grudge?: boolean;
     /**
+     * Emergency Exit / Wimp Out (#6486, part 7): set once the ability has
+     * fired on this floor (`abilityPinchWarp`), so it fires only the first
+     * time a hit takes the holder to half its HP. On stats rather than the
+     * body because a leader switch rebuilds every body on the same floor and
+     * keeps their stats (`statsAfterRebuild` with a `board`); the stairs
+     * clear it with the rest of the floor state.
+     */
+    pinchWarped?: boolean;
+    /**
      * The guard chain (EoS, doc 83 §3.14): how many guards in a row this
      * body has put up, each lowering the next one's odds (BALANCE.protect*,
      * `CombatResolver.rollProtectGuard`). `lastTurn` is the

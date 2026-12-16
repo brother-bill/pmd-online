@@ -19110,7 +19110,10 @@
                 "cud-chew": "{{name}}の {{ability}}で {{item}}を はんすうした！ もういちど たべた！",
                 "quick-move-turned": "{{source}}の {{ability}}が はやい {{move}}を {{name}}から はねのけた！",
                 "quick-move-dark": "{{name}}は あくタイプなので {{source}}の {{ability}}の {{move}}は きかなかった！",
-                "quick-move": "{{name}}の {{ability}}で {{move}}が すばやく でた！ もういちど うごける！"
+                "quick-move": "{{name}}の {{ability}}で {{move}}が すばやく でた！ もういちど うごける！",
+                "regenerator": "{{name}}の {{ability}}で HPが {{amount}} かいふくした！",
+                "pinch-warp": "{{name}}の {{ability}}で フロアの べつの ばしょへ にげだした！",
+                "pinch-warp-held": "{{name}}の {{ability}}で にげだそうとしたが その ばから うごけなかった！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",

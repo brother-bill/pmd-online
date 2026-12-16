@@ -68,6 +68,8 @@ const SCALAR_WORDS: Record<string, Record<number, string>> = {
     floorEntryTeamHeal: { 0.25: 'a quarter of its maximum HP' },
     berryHeal: { [1 / 3]: 'a third of its maximum HP' },
     berryEffectScalar: { 2: 'double' },
+    leaveHeal: { [1 / 3]: 'a third of its maximum HP' },
+    pinchWarp: { 0.5: 'above half its maximum HP to half or less' },
 };
 
 /** How a line names the team abilities' reach (`teammatesNear`). */
@@ -101,6 +103,10 @@ function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
             return mechanic.fraction;
         case 'berryEffectScalar':
             return mechanic.scalar;
+        case 'leaveHeal':
+            return mechanic.fraction;
+        case 'pinchWarp':
+            return mechanic.hpFraction;
         default:
             return undefined;
     }
@@ -312,6 +318,12 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         case 'statusMoldBreaker':
             out.push(/the target's abilities do nothing against them/, /damaging moves are not changed/);
+            break;
+        case 'leaveHeal':
+            out.push(/leaves a floor by the stairs/, /pitfall/, /hands the lead to a teammate/, /Heal Block stops it/);
+            break;
+        case 'pinchWarp':
+            out.push(/^The first time on a floor that a hit/, /Warp Trap/, /Suction Cups or Ingrain/, /A team's leader is never affected/);
             break;
         default:
             break;
