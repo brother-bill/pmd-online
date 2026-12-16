@@ -17674,6 +17674,7 @@
             },
             "evensong": {
                 "name": "Evensong",
+                "locked": "Opens in Act 4’s epilogue, The Answered Wish.",
                 "slurpuff": {
                     "1": "You're hungry for something warm. A bun, sugar on top. I could smell it on you from the door.",
                     "2": "I'm too old to open. I open anyway. The new oven's lit every morning. Nobody remembers lighting it."

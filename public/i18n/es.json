@@ -16844,6 +16844,7 @@
         "region": {
             "evensong": {
                 "name": "Canto de Vísperas",
+                "locked": "Se abre en el epílogo del Acto 4, El deseo respondido.",
                 "slurpuff": {
                     "1": "Tienes hambre de algo calentito. Un bollo, con azúcar por encima. Te lo olí desde la puerta.",
                     "2": "Soy demasiado mayor para abrir. Abro igual. El horno nuevo está encendido cada mañana. Nadie se acuerda de encenderlo."
