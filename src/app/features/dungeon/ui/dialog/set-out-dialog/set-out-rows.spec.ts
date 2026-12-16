@@ -3,6 +3,8 @@ import { enInstant } from '../../../../../../testing/en-pack';
 import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import { GATE_EVENTS } from '../../../config/gate-events';
 import { REGIONS, placementFor } from '../../../../../shared/config/regions/regions.config';
+import { EVENSONG_PLACE_ID, STORY_PLACE_IDS } from '../../../../../shared/config/regions/story-places';
+import { Scenes } from '../../../../../shared/enums/scenes';
 import { CAMPAIGN_ROUTE, storyActStates, storyLineRoutes } from '../../../../story/lib/campaigns/campaign-route';
 import { defineCampaign } from '../../../../story/lib/campaign';
 import { clearStoryCampaigns, registerStoryCampaign } from '../../../../story/lib/campaign-registry';
@@ -26,6 +28,7 @@ import {
     pickedCurrentAct,
     storyItems,
     storyLineStrip,
+    storyPlaceVisit,
     storyWaiting,
     type ActRow,
     type SetOutListContext,
@@ -151,7 +154,7 @@ describe('set out rows', () => {
     it('the strip: every region in route order, shut ones pickable, requests only in an open one', () => {
         const counts = new Map([[TINY.id, { story: 1, board: 2, taken: 0 }]]);
         const strip = regionStrip(context({ requestCounts: counts, scopeRegion: 'the-sealed-coast' }));
-        expect(strip.map(entry => entry.id)).toEqual(REGIONS.map(region => region.id));
+        expect(strip.map(entry => entry.id)).toEqual([...REGIONS.map(region => region.id), ...STORY_PLACE_IDS]);
         expect(strip[0]).toMatchObject({
             id: 'the-hometown-wilds',
             name: t('dungeon_select.region.the-hometown-wilds.name'),
@@ -161,6 +164,35 @@ describe('set out rows', () => {
         });
         expect(strip[1]).toMatchObject({ id: 'the-sealed-coast', open: false, picked: true, requests: null });
         expect(regionStrip(context()).find(entry => entry.picked)?.id).toBe('the-hometown-wilds');
+    });
+
+    describe('a story place on the strip (Evensong, #6491)', () => {
+        it('comes after every region, shut and request-free until its gate opens', () => {
+            const shut = regionStrip(context()).find(entry => entry.id === EVENSONG_PLACE_ID)!;
+            expect(shut).toEqual({
+                id: EVENSONG_PLACE_ID,
+                name: t('story.region.evensong.name'),
+                open: false,
+                picked: false,
+                requests: null,
+            });
+            const open = regionStrip(context({ openStoryPlaces: new Set([EVENSONG_PLACE_ID]) })).find(entry => entry.id === EVENSONG_PLACE_ID)!;
+            expect(open.open).toBe(true);
+        });
+
+        it('picked, it alone is pressed and Free Exploration lists nothing', () => {
+            const ctx = context({ scopeRegion: EVENSONG_PLACE_ID, openStoryPlaces: new Set([EVENSONG_PLACE_ID]) }, { isRegionArrived: () => true });
+            expect(regionStrip(ctx).filter(entry => entry.picked).map(entry => entry.id)).toEqual([EVENSONG_PLACE_ID]);
+            expect(freeItems(ctx)).toEqual([]);
+            expect(freeItems({ ...ctx, noticesOnly: true })).toEqual([]);
+        });
+
+        it('visits EvensongScene only once open, and never for a region or an unknown id', () => {
+            expect(storyPlaceVisit(EVENSONG_PLACE_ID, true)).toEqual({ regionId: EVENSONG_PLACE_ID, sceneKey: Scenes.RegionEvensong });
+            expect(storyPlaceVisit(EVENSONG_PLACE_ID, false)).toBeNull();
+            expect(storyPlaceVisit('the-sealed-coast', true)).toBeNull();
+            expect(storyPlaceVisit(null, true)).toBeNull();
+        });
     });
 
     it('"Has requests" keeps only the picked region\'s places with requests, flat', () => {
