@@ -594,7 +594,7 @@ export class EvensongScene extends RegionScene {
         return Promise.resolve();
     }
 
-    /** The lamps' state now, for a probe (`__pmdTestApi`'s scene reads, the verify skill). */
+    /** The lamps' state now, for `__pmdTestApi.evensongLamps()`. */
     lampReport(): LampLightReport | null {
         return this.lamps?.report() ?? null;
     }
