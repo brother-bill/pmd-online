@@ -18,6 +18,7 @@ import { provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
+import { worstRoute } from '../../../../multiplayer/lib/issue-report';
 import {
     BUG_REPORT_GUEST,
     BugReportService,
@@ -47,7 +48,16 @@ interface PreviewLine {
  * The preview shows the diagnostics, not the kind and the words: those are
  * the picker and the box right above it.
  */
-const SHOWN_FIELDS: ReadonlySet<BugReportPreviewField> = new Set(['account', 'build', 'screen', 'run', 'sync', 'errors', 'device']);
+const SHOWN_FIELDS: ReadonlySet<BugReportPreviewField> = new Set([
+    'account',
+    'build',
+    'screen',
+    'run',
+    'sync',
+    'errors',
+    'device',
+    'connection',
+]);
 
 /** The status line's key for each outcome; editing has none. */
 const STATUS_KEYS: Readonly<Record<Exclude<Phase, 'editing' | 'sent'>, string>> = {
@@ -74,8 +84,9 @@ const DONE: ReadonlySet<Phase> = new Set<Phase>(['sent', 'fallback-sent']);
  *
  * "What gets sent" is `BugReportService.prepare`'s preview, read when the
  * dialog opens and read again at Send (the report filed is the game as it
- * stands at the press, and the rows update to it), so the player never sees
- * less than what leaves.
+ * stands at the press, and the rows update to it before it leaves), so the
+ * player never sees less than what leaves. `prepare` awaits the party's
+ * links for the Connection row, so the rows appear once it answers.
  *
  * The kind picker is three card buttons with `aria-pressed` in a labelled
  * `role="group"`: one of them is always pressed, like a radio group, but a
@@ -365,7 +376,9 @@ export class IssueReportDialogComponent {
     /** Api-time's ticket number for a sent report; null when it answered without one. */
     protected readonly ticketId = signal<number | null>(null);
     /** The report the rows show: read at open, and again at each Send. */
-    protected readonly prepared = signal<PreparedBugReport | null>(this.online ? this.tryPrepare() : null);
+    protected readonly prepared = signal<PreparedBugReport | null>(null);
+    /** Counts `prepare` calls, so an older one that answers late never replaces a newer report. */
+    private prepareSeq = 0;
     /** The report as text, when neither api-time nor the tracker took it. */
     protected readonly copyText = signal('');
     /** The clipboard refused: show the report in a box to select from. */
@@ -407,6 +420,10 @@ export class IssueReportDialogComponent {
             .map(row => this.previewLine(report, row.field, row.value));
     });
 
+    constructor() {
+        if (this.online) void this.prepareLatest();
+    }
+
     protected t(key: string, params?: object): string {
         return String(this.trans.instant(key, params));
     }
@@ -428,10 +445,9 @@ export class IssueReportDialogComponent {
         let result: BugReportOutcome | null = null;
         try {
             // Re-read at the press: what is filed is the game as it is now,
-            // and the rows say so.
-            const report = this.reports.prepare(this.kind(), this.message());
-            this.prepared.set(report);
-            result = await this.reports.send(report);
+            // and the rows show it before it leaves.
+            const report = await this.prepareLatest();
+            if (report) result = await this.reports.send(report);
         } catch {
             // Not sent, whatever went wrong: say so, and keep Send.
         }
@@ -447,7 +463,7 @@ export class IssueReportDialogComponent {
         if (result.outcome === 'sent') this.ticketId.set(result.ticketId);
         if (result.outcome === 'fallback-copy') this.copyText.set(result.text);
         // The account moved under the preview: show the new one before a resend.
-        if (result.outcome === 'account-changed') this.prepared.set(this.tryPrepare());
+        if (result.outcome === 'account-changed') void this.prepareLatest();
         this.phase.set(result.outcome);
 
         // Sent leaves no action of its own, so focus goes to the frame's X.
@@ -470,12 +486,22 @@ export class IssueReportDialogComponent {
         });
     }
 
-    private tryPrepare(): PreparedBugReport | null {
+    /**
+     * Prepares the report and shows its rows, unless a newer `prepare` began
+     * meanwhile. Answers the report, which a Send files as it is shown, or
+     * null when preparing it threw: then nothing is sent, and the rows from
+     * before stay.
+     */
+    private async prepareLatest(): Promise<PreparedBugReport | null> {
+        const seq = ++this.prepareSeq;
+        let report: PreparedBugReport;
         try {
-            return this.reports.prepare(this.kind(), this.message());
+            report = await this.reports.prepare(this.kind(), this.message());
         } catch {
             return null;
         }
+        if (seq === this.prepareSeq) this.prepared.set(report);
+        return report;
     }
 
     private previewLine(report: PreparedBugReport, field: BugReportPreviewField, raw: string): PreviewLine {
@@ -530,6 +556,15 @@ export class IssueReportDialogComponent {
                     dpr: device.dpr,
                     touch: this.yesNo(device.touch),
                     language: device.language,
+                }));
+            }
+            case 'connection': {
+                const connection = diagnostics.connection ?? null;
+                if (!connection) return line(this.t('story.issueReport.preview.noConnection'));
+                return line(this.t('story.issueReport.preview.connectionValue', {
+                    size: connection.party.size,
+                    route: this.t(`story.issueReport.route.${worstRoute(connection)}`),
+                    attempts: connection.attempts.length,
                 }));
             }
             default:

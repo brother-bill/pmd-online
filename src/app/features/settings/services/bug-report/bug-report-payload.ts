@@ -25,6 +25,7 @@
 import {
     BUG_REPORT_LIMITS,
     scrubReportText,
+    type BugReportConnection,
     type BugReportDiagnostics,
     type BugReportKind,
     type BugReportRequest,
@@ -108,6 +109,12 @@ export interface BugReportInput {
     /** `CrashReportService.recentErrors()`, oldest first. */
     readonly errors: readonly RecentClientError[];
     readonly device: BugReportDeviceInput;
+    /**
+     * The connection section (#6942), already built to the contract by
+     * `IssueSummaryService.bugReportConnection` (`multiplayer/lib/issue-report.ts`);
+     * null when the session had nothing online.
+     */
+    readonly connection: BugReportConnection | null;
 }
 
 /** `s` cut to `max` UTF-16 code units, never splitting a surrogate pair. */
@@ -227,6 +234,7 @@ export function buildBugReportDiagnostics(input: BugReportInput): BugReportDiagn
         },
         errors: errorDiagnostics(input.errors),
         device: deviceDiagnostics(input.device),
+        connection: input.connection,
     };
 }
 

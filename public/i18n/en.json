@@ -8217,14 +8217,24 @@
                 "yes": "yes",
                 "no": "no",
                 "noErrors": "None",
-                "deviceValue": "{{browser}} on {{os}}, {{form}}, {{w}}×{{h}} at {{dpr}}×, touch: {{touch}}, language: {{language}}"
+                "deviceValue": "{{browser}} on {{os}}, {{form}}, {{w}}×{{h}} at {{dpr}}×, touch: {{touch}}, language: {{language}}",
+                "connection": "Connection",
+                "noConnection": "No online connection this session",
+                "connectionValue": "Party size {{size}}, worst route: {{route}}, join attempts recorded: {{attempts}}"
             },
             "formFactor": {
                 "desktop": "desktop",
                 "phone": "phone",
                 "tablet": "tablet"
             },
-            "privacy": "Sent with your report: your account number (or 'guest'), the game version, where you are in the game, your device and browser, and recent error messages. Nothing about other players."
+            "privacy": "Sent with your report: your account number (or 'guest'), the game version, where you are in the game, your device and browser, recent error messages, and how your online connection is doing. Other players appear only as P1, P2 and so on, never by name or address.",
+            "route": {
+                "direct-lan": "direct LAN",
+                "direct-nat": "direct through NAT",
+                "relayed": "relayed",
+                "unknown": "unknown",
+                "none": "no link yet"
+            }
         },
         "cast": {
             "shop": {

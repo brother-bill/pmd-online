@@ -6424,14 +6424,24 @@
                 "yes": "あり",
                 "no": "なし",
                 "noErrors": "なし",
-                "deviceValue": "{{browser}}（{{os}}）、{{form}}、{{w}}×{{h}}、{{dpr}}倍、タッチ：{{touch}}、言語：{{language}}"
+                "deviceValue": "{{browser}}（{{os}}）、{{form}}、{{w}}×{{h}}、{{dpr}}倍、タッチ：{{touch}}、言語：{{language}}",
+                "connection": "接続",
+                "noConnection": "このセッションではオンライン接続なし",
+                "connectionValue": "パーティ{{size}}人、最悪の経路：{{route}}、記録された参加の試み：{{attempts}}回"
             },
             "formFactor": {
                 "desktop": "パソコン",
                 "phone": "スマートフォン",
                 "tablet": "タブレット"
             },
-            "privacy": "報告と一緒に送られるもの：アカウント番号（ゲストの場合は「ゲスト」）、ゲームのバージョン、ゲーム内の現在地、端末とブラウザ、最近のエラーメッセージ。ほかのプレイヤーの情報は送られません。"
+            "privacy": "報告と一緒に送られるもの：アカウント番号（ゲストの場合は「ゲスト」）、ゲームのバージョン、ゲーム内の現在地、端末とブラウザ、最近のエラーメッセージ、オンライン接続の状態。ほかのプレイヤーはP1、P2のように表され、名前やアドレスは送られません。",
+            "route": {
+                "direct-lan": "LANで ちょくせつ",
+                "direct-nat": "NATごしに ちょくせつ",
+                "relayed": "リレーけいゆ",
+                "unknown": "ふめい",
+                "none": "まだ接続なし"
+            }
         },
         "cast": {
             "shop": {

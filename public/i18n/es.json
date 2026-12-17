@@ -6424,14 +6424,24 @@
                 "yes": "sí",
                 "no": "no",
                 "noErrors": "Ninguno",
-                "deviceValue": "{{browser}} en {{os}}, {{form}}, {{w}}×{{h}} a {{dpr}}×, táctil: {{touch}}, idioma: {{language}}"
+                "deviceValue": "{{browser}} en {{os}}, {{form}}, {{w}}×{{h}} a {{dpr}}×, táctil: {{touch}}, idioma: {{language}}",
+                "connection": "Conexión",
+                "noConnection": "Sin conexión en línea en esta sesión",
+                "connectionValue": "Tamaño del equipo: {{size}}, peor ruta: {{route}}, intentos de unirse registrados: {{attempts}}"
             },
             "formFactor": {
                 "desktop": "ordenador",
                 "phone": "teléfono",
                 "tablet": "tableta"
             },
-            "privacy": "Se envía con tu informe: tu número de cuenta (o «invitado»), la versión del juego, dónde estás en el juego, tu dispositivo y navegador, y los mensajes de error recientes. Nada sobre otros jugadores."
+            "privacy": "Se envía con tu informe: tu número de cuenta (o «invitado»), la versión del juego, dónde estás en el juego, tu dispositivo y navegador, los mensajes de error recientes y el estado de tu conexión en línea. Los demás jugadores solo aparecen como P1, P2, etc., nunca con su nombre ni su dirección.",
+            "route": {
+                "direct-lan": "directa en red local",
+                "direct-nat": "directa a través de NAT",
+                "relayed": "retransmitida",
+                "unknown": "desconocida",
+                "none": "sin enlace aún"
+            }
         },
         "cast": {
             "shop": {
