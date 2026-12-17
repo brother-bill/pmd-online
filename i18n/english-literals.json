@@ -398,10 +398,6 @@
             "count": 1,
             "reason": "internal 1: Error.message carrying a refusal code; UI reads the code"
         },
-        "src/app/features/multiplayer/ui/dialog/party-status-dialog/party-connection-report.ts": {
-            "count": 7,
-            "reason": "stays-english 7: connection report \"link health\" section: numbers in the log's own words by design (healthLines doc, owner 2…"
-        },
         "src/app/features/multiplayer/ui/dialog/trade-dialog/trade-dialog.component.ts": {
             "count": 1,
             "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"

@@ -6,8 +6,7 @@
  * copies NUMBERS, BOOLEANS and closed ENUMS out of its inputs, and names a
  * peer only by the event log's per-session alias (`P1`, `me`, `relay`). It
  * never reads a name, a species, a share code, a relay URL or a chat line,
- * and a peer id handed to it leaves only as its alias. That is why it is a
- * new builder: `party-connection-report.ts` names every teammate.
+ * and a peer id handed to it leaves only as its alias.
  */
 
 import {
@@ -485,7 +484,7 @@ function exportConnection(
 
 /**
  * The attempt snapshot, copied field by field out of an allow-list. This is
- * what both the issue report and Party Status's "Copy diagnostics" carry,
+ * what the issue report carries and Party Status's diagnostics view shows,
  * so the two can never disagree; the room identifier is never an input.
  */
 export function exportJoinAttempts(attempts: readonly JoinAttemptDiagnostics[] | null | undefined): IssueReportAttempt[] {
@@ -590,11 +589,6 @@ function world(input: IssueReportWorldInput | undefined): IssueReportWorld {
                 reason: oneOfOr(step?.reason, WORLD_REASONS, null),
             })),
     };
-}
-
-/** Party Status's "Copy diagnostics": the exported attempts and nothing else. */
-export function formatAttemptExport(attempts: readonly IssueReportAttempt[]): string {
-    return JSON.stringify({ attempts }, null, 2);
 }
 
 export function buildIssueReportSummary(input: IssueReportInput): IssueReportSummary {

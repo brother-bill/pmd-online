@@ -176,10 +176,11 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * `TeamManagementDialogComponent` — Chansey's station is its one door.
  * Reports & Connection (keyed `online`, and called Multiplayer until the
  * owner's rename on 2026-12-02: with Friends a row of its own, what it opens
- * is the party status screen, whose Connection diagnostics and Send a report
- * work in a party or not) is that screen, then Zosma while the world is
- * shown, then Report a bug (the one issue report dialog, the same one the
- * Options dialog and Party Status open) in a build with a server. Report a
+ * is the party status screen, called Connection since #6942, whose
+ * connection diagnostics work in a party or not) is that screen, then Zosma
+ * while the world is shown, then Report a bug (the one issue report dialog,
+ * the same one the Options dialog opens, which carries the connection
+ * diagnostics) in a build with a server. Report a
  * bug is a row of this page, not a seventh main row, so the main page stays
  * six and the report is still two steps away. In a build with no server and
  * no world the page would be one row, so the main row opens the screen
@@ -543,10 +544,10 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             <div class="menu-info">{{ travelInfo() }}</div>
             } @case ('online') {
             <div class="menu-title">{{ t('story.hub_menu.online') }}</div>
-            <!-- The party status screen: teammates' HP, conditions and
-                 measured ping, Connection diagnostics and Send a report.
-                 Always offered: diagnostics and reports work outside a
-                 party, where it also says how to form one. -->
+            <!-- The party status screen, Connection: teammates' HP,
+                 conditions and measured ping, and the connection
+                 diagnostics. Always offered: the diagnostics work outside
+                 a party, where it also says how to form one. -->
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
                 [class.selected]="selectedIndex() === onlineRow('coop')"

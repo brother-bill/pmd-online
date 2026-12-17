@@ -3,20 +3,13 @@ import { join } from 'node:path';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     PartySessionService,
     type PeerPresence,
 } from '../../../services/party-session.service';
-import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { FloorSyncService } from '../../../services/floor-sync.service';
 import { MpEventLogService, type PartyLinkHint } from '../../../services/mp-event-log.service';
-import { IssueSummaryService } from '../../../services/issue-summary.service';
-import type { IssueReportSummary } from '../../../lib/issue-report';
-import type { FloorRoundDiagnostics } from '../../../lib/connection-diagnostics';
-import type { MpLogEntry } from '../../../../../shared/lib/net/mp-event-log';
-import { ISSUE_REPORT_DIALOG } from '../../../../../core/dialogs/issue-report.dialog';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import {
     UNKNOWN_LINK,
@@ -109,50 +102,18 @@ class FakeSession {
     }
 }
 
-/** The floor host signal and the report's game half: null off a floor, as in town. */
+/** The floor host signal: null off a floor, as in town. */
 class FakeFloorSync {
     readonly hostId = signal<string | null>(null);
-    roundDiagnostics: () => FloorRoundDiagnostics | null = () => null;
 }
 
-/** The event log's reads the dialog makes: the report's recent entries, peer aliases and the link hint. */
+/** The one event-log read the dialog makes: the link hint. */
 class FakeEventLog {
-    entries: MpLogEntry[] = [];
     hint: PartyLinkHint = { kinds: [], relayedOverTcp: false };
-    snapshot = () => [...this.entries];
-    alias = (peerId: string) => `alias:${peerId}`;
     linkHint = () => this.hint;
 }
 
-/** The anonymised summary's parts the copied report carries (`ConnectionReportHealth`). */
-const HEALTH_SUMMARY = {
-    reportTag: '3fa9c2e1',
-    links: [{
-        room: 'party', peer: 'P1', samples: 6, medianMs: 410, jitterMs: 30, route: 'relayed', relayProtocol: 'tcp',
-        session: { samples: 118, minMs: 40, medianMs: 405, maxMs: 1210 },
-    }],
-    turnClock: { round: 41, waitingOn: 1, waitedMs: 7_000 },
-    attempts: [],
-    health: {
-        rates: [{ room: 'party', kind: 'presence', sendPerS: 0.33, recvPerS: 0.67 }],
-        buffered: [{ peer: 'P1', currentBytes: 0, maxBytes: 70_123 }],
-        drops: { graceful: 0, 'ice-disconnected': 1, 'ice-failed': 0, unbound: 0, stalled: 0 },
-        rejoins: { rejoining: 1, rejoined: 1, empty: 0, offline: 0, full: 0 },
-        rejoinHistory: [{ t: 12_300, state: 'rejoining' }, { t: 15_000, state: 'rejoined' }],
-        degraded: { tripped: ['ping'], active: ['ping'] },
-    },
-} as unknown as IssueReportSummary;
-
-function stubClipboard(writeText: (text: string) => Promise<void>): () => void {
-    const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-    return () => {
-        if (previous) Object.defineProperty(navigator, 'clipboard', previous);
-        else Reflect.deleteProperty(navigator, 'clipboard');
-    };
-}
-
-async function flushCopyTasks(): Promise<void> {
+async function flushTasks(): Promise<void> {
     for (let i = 0; i < 12; i++) await Promise.resolve();
 }
 
@@ -186,7 +147,6 @@ function render(
             { provide: PartySessionService, useValue: session },
             { provide: FloorSyncService, useValue: floorSync },
             { provide: MpEventLogService, useValue: eventLog },
-            { provide: IssueSummaryService, useValue: { summary: vi.fn(async () => HEALTH_SUMMARY) } },
             { provide: DialogRef, useValue: { close: vi.fn() } },
             { provide: TranslationService, useValue: transStub },
             { provide: PortraitLoaderService, useValue: portraits },
@@ -214,7 +174,6 @@ describe('party status dialog', () => {
         const { root } = render(session);
         expect(root.textContent).toContain('You are not in a co-op party');
         expect(root.querySelector('.members')).toBeNull();
-        expect(root.querySelector('.copy-report')).toBeNull();
         expect(session.connectionDiagnostics).not.toHaveBeenCalled();
     });
 
@@ -291,7 +250,7 @@ describe('party status dialog', () => {
         session.peers.set([peer('Ash'), peer('Bea')]);
         const portraits = fakePortraits(['0133']);
         const { fixture, card } = render(session, new FakeFloorSync(), undefined, portraits);
-        await flushCopyTasks();
+        await flushTasks();
         fixture.detectChanges();
 
         const mine = card('Team Me')!.querySelector('.portrait')!;
@@ -307,7 +266,7 @@ describe('party status dialog', () => {
         // Two Eevees and a Pikachu are two lookups, and the ping tick asks again for neither
         session.statusClock.set(1);
         fixture.detectChanges();
-        await flushCopyTasks();
+        await flushTasks();
         expect(portraits.getManifest).toHaveBeenCalledTimes(2);
     });
 
@@ -417,154 +376,21 @@ describe('party status dialog', () => {
         expect(card('Old')!.querySelector('.hp-bar')).toBeNull();
     });
 
-    it('collects diagnostics and copies only after the player activates the report button', async () => {
-        const session = new FakeSession();
-        const writeText = vi.fn(async (_text: string) => undefined);
-        const restoreClipboard = stubClipboard(writeText);
-        try {
-            const { fixture, root } = render(session);
+    it('reports nothing and copies nothing: Report a bug carries the diagnostics now (#6942)', () => {
+        for (const active of [true, false]) {
+            const session = new FakeSession();
+            session.isActive.set(active);
+            const eventLog = new FakeEventLog();
+            eventLog.hint = { kinds: ['ping'], relayedOverTcp: false };
+            const { root } = render(session, undefined, undefined, undefined, eventLog);
+            // The frame's own close button aside, the footer's toggle is all there is.
+            const labels = [...root.querySelectorAll('.content button, .actions button')].map(button =>
+                button.textContent?.trim(),
+            );
+            expect(labels).toEqual(['Connection diagnostics']);
+            expect(root.textContent).not.toMatch(/Report a bug|Copy|connection report/i);
+            expect(root.querySelector('textarea')).toBeNull();
             expect(session.connectionDiagnostics).not.toHaveBeenCalled();
-            expect(writeText).not.toHaveBeenCalled();
-            expect(root.querySelector('textarea')).toBeNull();
-
-            root.querySelector<HTMLButtonElement>('.copy-report')!.click();
-            await flushCopyTasks();
-            fixture.detectChanges();
-
-            expect(session.connectionDiagnostics).toHaveBeenCalledTimes(1);
-            expect(writeText).toHaveBeenCalledTimes(1);
-            const copied = writeText.mock.calls[0][0];
-            expect(copied).toContain('Co-op connection report');
-            expect(copied).not.toContain('QK7PW3');
-            expect(copied).not.toContain('relay.example.test');
-            expect(copied).not.toContain('SECRET');
-            expect(root.querySelector('[role="status"].report-status')?.textContent).toContain(
-                'Connection report copied.',
-            );
-            expect(root.querySelector('textarea')).toBeNull();
-        } finally {
-            restoreClipboard();
-        }
-    });
-
-    it('puts the floor game state and the recent event log in the report, ids as aliases (owner playtest 2026-10-06)', async () => {
-        const session = new FakeSession();
-        const floorSync = new FakeFloorSync();
-        floorSync.roundDiagnostics = () => ({
-            floor: 2,
-            hostId: 'RAW_HOST_ID',
-            hosting: false,
-            seq: 17,
-            round: 9,
-            engine: { state: 'running', lastProcessedRound: 8, activeRound: null, pendingRounds: [], roundGap: null },
-            desync: 'World round gap: expected 9, received 10',
-            lastDesync: 'World round gap: expected 9, received 10',
-            lastUnstuck: null,
-            resyncing: true,
-            recovering: false,
-            handover: false,
-            turn: {
-                open: false, engaged: true, spent: 0, allowance: 1, pendingSpends: 0,
-                catchingUp: true, pendingEffects: 0, pendingWork: 0, waitingOn: ['RAW_HOST_ID'],
-            },
-        });
-        const eventLog = new FakeEventLog();
-        eventLog.entries = Array.from({ length: 40 }, (_, i) => ({
-            t: i * 1000, room: 'party' as const, dir: 'recv' as const, kind: `event${i}`, peer: 'p1',
-        }));
-        const writeText = vi.fn(async (_text: string) => undefined);
-        const restoreClipboard = stubClipboard(writeText);
-        try {
-            const { root } = render(session, floorSync, undefined, fakePortraits(), eventLog);
-            root.querySelector<HTMLButtonElement>('.copy-report')!.click();
-            await flushCopyTasks();
-
-            const copied = writeText.mock.calls[0][0];
-            expect(copied).toContain('Floor 2, round 9, event seq 17');
-            expect(copied).toContain('Floor host: alias:RAW_HOST_ID');
-            expect(copied).toContain('waiting on alias:RAW_HOST_ID');
-            expect(copied).not.toMatch(/(?<!alias:)RAW_HOST_ID/);
-            expect(copied).toContain('Desync: World round gap: expected 9, received 10');
-            expect(copied).toContain('Resync in progress: yes');
-            expect(copied).toContain('Recent multiplayer events (last 30)');
-            expect(copied).not.toContain('event9 ');
-            expect(copied).toContain('+10.0s party recv event10 p1');
-            expect(copied).toContain('+39.0s party recv event39 p1');
-        } finally {
-            restoreClipboard();
-        }
-    });
-
-    it('exposes labelled selectable report text and an alert when clipboard writing fails', async () => {
-        const session = new FakeSession();
-        session.peers.set([peer('live-peer', { name: 'Ash', species: 'Eevee' })]);
-        session.connectionDiagnostics.mockResolvedValue({
-            measuredAt: '2026-09-25T12:34:56.000Z',
-            joinedBy: 'join',
-            firstPeerAfterJoinMs: 430,
-            relays: [],
-            peers: [
-                {
-                    peerId: 'live-peer',
-                    route: 'direct-lan',
-                    localCandidate: 'host',
-                    remoteCandidate: 'host',
-                    protocol: 'udp',
-                    relayProtocol: null,
-                    iceRttMs: 18,
-                    consentChecks: { sent: 3, answered: 3 },
-                    pingRttMs: 35,
-                    pingSpread: { samples: 3, medianMs: 34, jitterMs: 2 },
-                    connectedAfterJoinMs: 430,
-                },
-            ],
-        });
-        const writeText = vi.fn(async (_text: string) => {
-            throw new Error('permission denied');
-        });
-        const restoreClipboard = stubClipboard(writeText);
-        try {
-            const { fixture, root } = render(session);
-            root.querySelector<HTMLButtonElement>('.copy-report')!.click();
-            await flushCopyTasks();
-            fixture.detectChanges();
-
-            const field = root.querySelector<HTMLTextAreaElement>('#party-connection-report')!;
-            expect(field.readOnly).toBe(true);
-            expect(root.querySelector('label[for="party-connection-report"]')?.textContent).toContain(
-                'Connection report text',
-            );
-            expect(root.querySelector('[role="alert"].report-status')?.textContent).toContain(
-                'Clipboard access failed',
-            );
-            expect(field.value).toContain('Current teammate: Ash (Eevee)');
-            expect(field.value).toContain('Loss proxy (ICE consent checks)');
-            expect(root.querySelector('.select-report')).not.toBeNull();
-        } finally {
-            restoreClipboard();
-        }
-    });
-
-    it('carries the link health numbers and the party report tag in the copied report (owner 2026-12-02)', async () => {
-        const session = new FakeSession();
-        const writeText = vi.fn(async (_text: string) => undefined);
-        const restoreClipboard = stubClipboard(writeText);
-        try {
-            const { root } = render(session);
-            root.querySelector<HTMLButtonElement>('.copy-report')!.click();
-            await flushCopyTasks();
-            const copied = writeText.mock.calls[0][0];
-            expect(copied).toContain('Link health (numbers for the developers)');
-            expect(copied).toContain('report tag: 3fa9c2e1');
-            expect(copied).toContain('party P1: ping min 40 / median 405 / max 1210 ms over 118 · relayed tcp');
-            expect(copied).toContain('messages/s, last 30s: presence 0.33↑ 0.67↓');
-            expect(copied).toContain('send buffer: P1 now 0 B, max 70123 B');
-            expect(copied).toContain('link drops: ice-disconnected 1');
-            expect(copied).toContain('rejoin history: +12.3s rejoining, +15.0s rejoined');
-            expect(copied).toContain('turn clock: round 41, waiting on 1, 7.0s waited');
-            expect(copied).toContain('degraded: ping now, ping this session');
-        } finally {
-            restoreClipboard();
         }
     });
 
@@ -574,19 +400,14 @@ describe('party status dialog', () => {
             expect(root.querySelector('.link-hint')).toBeNull();
         });
 
-        it('names a firewall or VPN for a link relayed over TCP, with Report a bug beside it', () => {
+        it('names a firewall or VPN for a link relayed over TCP, in one line with no button (#6942)', () => {
             const eventLog = new FakeEventLog();
             eventLog.hint = { kinds: ['ping'], relayedOverTcp: true };
             const { root } = render(new FakeSession(), undefined, undefined, undefined, eventLog);
             const hint = root.querySelector<HTMLElement>('.link-hint')!;
-            expect(hint.querySelector('[role="status"]')?.textContent).toContain(
-                'Relayed over TCP: a firewall or VPN is slowing this connection.',
-            );
-            const open = vi.spyOn(TestBed.inject(DialogService), 'openDialog').mockReturnValue({} as never);
-            const button = hint.querySelector<HTMLButtonElement>('button.hint-report')!;
-            expect(button.textContent).toContain('Report a bug');
-            button.click();
-            expect(open).toHaveBeenCalledWith(ISSUE_REPORT_DIALOG);
+            expect(hint.getAttribute('role')).toBe('status');
+            expect(hint.textContent).toContain('Relayed over TCP: a firewall or VPN is slowing this connection.');
+            expect(hint.querySelector('button')).toBeNull();
         });
 
         it('otherwise says what is wrong, in plain words', () => {
@@ -614,23 +435,9 @@ describe('party status dialog', () => {
         });
     });
 
-    it('offers the anonymised issue report beside the connection report, in a party or not', () => {
-        for (const active of [true, false]) {
-            const session = new FakeSession();
-            session.isActive.set(active);
-            const { root } = render(session);
-            const open = vi.spyOn(TestBed.inject(DialogService), 'openDialog').mockReturnValue({} as never);
-            const button = root.querySelector<HTMLButtonElement>('.actions .issue-report')!;
-            expect(button.textContent).toContain('Report a bug');
-            button.click();
-            expect(open).toHaveBeenCalledWith(ISSUE_REPORT_DIALOG);
-        }
-    });
-
     it('has every key it (and the HUD chip) uses in en, es and ja', () => {
         const sourcePaths = [
             '../../src/app/features/multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component.ts',
-            '../../src/app/features/multiplayer/ui/dialog/party-status-dialog/party-connection-report.ts',
             '../../src/app/features/multiplayer/ui/dialog/party-status-dialog/party-diagnostics-view.ts',
             '../../src/app/features/multiplayer/ui/dialog/party-status-dialog/party-diagnostics-panel.component.ts',
             '../../src/app/features/multiplayer/ui/dialog/party-dialog/party-dialog.component.ts',
@@ -644,11 +451,6 @@ describe('party status dialog', () => {
                 .filter(key => !key.startsWith('story.party.dialog.')),
             ...Object.values(CONNECTION_TEXT).map(entry => entry.key),
             ...Object.values(CONNECTION_CHIP_KEY),
-            ...['connecting', 'open', 'closing', 'closed'].map(state => `story.party.status.report.relay-state.${state}`),
-            ...['direct-lan', 'direct-nat', 'relayed', 'unknown'].map(route => `story.party.status.report.route.${route}`),
-            ...['host', 'srflx', 'prflx', 'relay'].map(candidate => `story.party.status.report.candidate.${candidate}`),
-            ...['udp', 'tcp'].map(protocol => `story.party.status.report.protocol.${protocol}`),
-            ...['udp', 'tcp', 'tls'].map(protocol => `story.party.status.report.relay-protocol.${protocol}`),
         ]);
         expect(keys.size).toBeGreaterThan(20);
         for (const [lang, tree] of Object.entries(PACKS)) {
@@ -752,7 +554,7 @@ describe('party status dialog — connection diagnostics', () => {
         const ui = render(session, new FakeFloorSync(), data);
         if (!data) ui.root.querySelector<HTMLButtonElement>('.actions .diagnostics-toggle')!.click();
         ui.fixture.detectChanges();
-        await flushCopyTasks();
+        await flushTasks();
         ui.fixture.detectChanges();
         return ui;
     }
@@ -769,7 +571,7 @@ describe('party status dialog — connection diagnostics', () => {
 
         toggle.click();
         ui.fixture.detectChanges();
-        await flushCopyTasks();
+        await flushTasks();
         ui.fixture.detectChanges();
 
         expect(session.connectionDiagnostics).toHaveBeenCalledTimes(1);
@@ -785,24 +587,23 @@ describe('party status dialog — connection diagnostics', () => {
         expect(text).toContain('TURN credentials: timed out');
         expect(text).toContain('Failure reported: a peer connection failed to pair');
         expect(text).toContain('Peer connections observed: 2');
-        expect(ui.root.querySelector('.copy-report')).toBeNull();
 
         toggle.click();
         ui.fixture.detectChanges();
         expect(ui.root.textContent).toContain('You are not in a co-op party');
     });
 
-    it('is called Reports & Connection in en, es and ja, and every control stays in the tab order (owner 2026-12-02)', async () => {
-        // The Escape menu's row, the row that opens the screen, its title and
-        // its accessible name: one name, chosen over "Bug Reports" because
-        // the connection view stays here.
-        const NAMES = { en: 'Reports & Connection', es: 'Informes y conexión', ja: 'ほうこくと つうしん' };
-        const ARIA = { en: 'Reports and connection', es: 'Informes y conexión', ja: 'ほうこくと つうしん' };
+    it('is called Connection in en, es and ja, and every control stays in the tab order (owner 2026-12-17, #6942)', async () => {
+        // The row that opens the screen, its title and its accessible name:
+        // one name. The town menu's main row keeps "Reports & Connection",
+        // because its page also holds Report a bug.
+        const NAMES = { en: 'Connection', es: 'Conexión', ja: 'つうしん' };
+        const MAIN_ROW = { en: 'Reports & Connection', es: 'Informes y conexión', ja: 'ほうこくと つうしん' };
         for (const lang of ['en', 'es', 'ja'] as const) {
-            for (const key of ['story.hub_menu.online', 'story.party.status.open', 'story.party.status.title']) {
+            for (const key of ['story.party.status.open', 'story.party.status.title', 'story.party.status.aria']) {
                 expect(lookup(PACKS[lang], key), `${lang}: ${key}`).toBe(NAMES[lang]);
             }
-            expect(lookup(PACKS[lang], 'story.party.status.aria'), `${lang}: aria`).toBe(ARIA[lang]);
+            expect(lookup(PACKS[lang], 'story.hub_menu.online'), `${lang}: main row`).toBe(MAIN_ROW[lang]);
         }
 
         /** Every control a keyboard needs: enabled, in the tab order, not hidden from it. */
@@ -814,30 +615,26 @@ describe('party status dialog — connection diagnostics', () => {
                     control.closest('[inert], [hidden], [aria-hidden="true"]') !== null,
             );
         const footer = (root: HTMLElement) =>
-            [...root.querySelectorAll<HTMLButtonElement>('.actions button')].map(button =>
-                ['diagnostics-toggle', 'copy-report', 'issue-report'].find(name => button.classList.contains(name)),
-            );
+            [...root.querySelectorAll<HTMLButtonElement>('.actions button')].map(button => button.className);
 
         for (const active of [true, false]) {
             const session = new FakeSession();
             session.isActive.set(active);
             session.connectionDiagnostics.mockResolvedValue(snapshot([failedAttempt()]));
             const ui = render(session);
-            expect(ui.root.querySelector('.frame-title')?.textContent?.trim()).toBe('Reports & Connection');
-            expect(ui.root.textContent).not.toMatch(/Co-op Party|Co-op Status|Multiplayer/);
-            expect(footer(ui.root)).toEqual(
-                active ? ['diagnostics-toggle', 'copy-report', 'issue-report'] : ['diagnostics-toggle', 'issue-report'],
-            );
+            expect(ui.root.querySelector('.frame-title')?.textContent?.trim()).toBe('Connection');
+            expect(ui.root.textContent).not.toMatch(/Co-op Party|Co-op Status|Multiplayer|Reports/);
+            expect(footer(ui.root)).toEqual([expect.stringContaining('diagnostics-toggle')]);
             expect(unreachable(ui.root)).toEqual([]);
 
             // The diagnostics view: its own controls, and the way back.
             ui.root.querySelector<HTMLButtonElement>('.actions .diagnostics-toggle')!.click();
             ui.fixture.detectChanges();
-            await flushCopyTasks();
+            await flushTasks();
             ui.fixture.detectChanges();
-            expect(ui.root.querySelector('.frame-title')?.textContent?.trim()).toBe('Reports & Connection');
+            expect(ui.root.querySelector('.frame-title')?.textContent?.trim()).toBe('Connection');
             expect(ui.root.querySelectorAll('app-party-diagnostics-panel button').length).toBeGreaterThan(0);
-            expect(footer(ui.root)).toEqual(['diagnostics-toggle', 'issue-report']);
+            expect(footer(ui.root)).toEqual([expect.stringContaining('diagnostics-toggle')]);
             expect(unreachable(ui.root)).toEqual([]);
         }
     });
@@ -853,7 +650,7 @@ describe('party status dialog — connection diagnostics', () => {
             'contains your private party code',
         );
         expect(field.getAttribute('aria-describedby')).toBe('party-diagnostics-room-note');
-        expect(root.querySelector('#party-diagnostics-room-note')?.textContent).toContain('left out of copied diagnostics');
+        expect(root.querySelector('#party-diagnostics-room-note')?.textContent).toContain('left out of sent reports');
     });
 
     it('says when no room has been opened and no attempt recorded', async () => {
@@ -953,7 +750,7 @@ describe('party status dialog — connection diagnostics', () => {
         root.querySelector<HTMLButtonElement>('.refresh-diagnostics')!.click();
         fixture.detectChanges();
         expect(root.querySelector<HTMLButtonElement>('.refresh-diagnostics')!.disabled).toBe(true);
-        await flushCopyTasks();
+        await flushTasks();
         fixture.detectChanges();
 
         expect(session.connectionDiagnostics).toHaveBeenCalledTimes(2);
@@ -965,7 +762,7 @@ describe('party status dialog — connection diagnostics', () => {
         session.connectionDiagnostics.mockResolvedValueOnce(snapshot([failedAttempt(), currentAttempt()]));
         root.querySelector<HTMLButtonElement>('.refresh-diagnostics')!.click();
         fixture.detectChanges();
-        await flushCopyTasks();
+        await flushTasks();
         fixture.detectChanges();
         expect(root.querySelector('[role="status"].diag-status')?.textContent).toContain('Diagnostics refreshed.');
         expect(root.textContent).toContain('Current snapshot');
@@ -978,62 +775,18 @@ describe('party status dialog — connection diagnostics', () => {
         expect(root.querySelector('[role="alert"].diag-status')?.textContent).toContain(
             'Could not collect the connection diagnostics',
         );
-        expect(root.querySelector<HTMLButtonElement>('.copy-diagnostics')!.disabled).toBe(true);
     });
 
-    it('copies the exported attempts without the room identifier, and says so once', async () => {
-        const session = new FakeSession();
-        session.connectionDiagnostics.mockResolvedValue(snapshot([failedAttempt(), currentAttempt()]));
-        const writeText = vi.fn(async (_text: string) => undefined);
-        const restoreClipboard = stubClipboard(writeText);
-        try {
-            const { fixture, root } = await openDiagnostics(session);
-            const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
-            root.querySelector<HTMLButtonElement>('.copy-diagnostics')!.click();
-            await flushCopyTasks();
-            fixture.detectChanges();
-            const copied = writeText.mock.calls[0][0];
-            expect(JSON.parse(copied).attempts.map((a: { ordinal: number }) => a.ordinal)).toEqual([1, 2]);
-            for (const secret of [ROOM_ID, 'QK7PW3', 'relay.example.test', 'SECRET', 'Ash']) {
-                expect(copied).not.toContain(secret);
-            }
-            const line = root.querySelector('.copy-status')!;
-            expect(line.textContent).toContain('Diagnostics copied');
-            // Announced through LiveAnnouncer, so the line is not a live region of its own.
-            expect(line.hasAttribute('role')).toBe(false);
-            expect(line.hasAttribute('aria-live')).toBe(false);
-            expect(announce).toHaveBeenCalledExactlyOnceWith(line.textContent!.trim(), 'polite');
-            expect(root.querySelector('#party-diagnostics-text')).toBeNull();
-        } finally {
-            restoreClipboard();
-        }
-    });
-
-    it('when the clipboard refuses, offers the same text in a labelled read-only box', async () => {
+    it('keeps the view and Refresh, and copies nothing (#6942)', async () => {
         const session = new FakeSession();
         session.connectionDiagnostics.mockResolvedValue(snapshot([failedAttempt()]));
-        const restoreClipboard = stubClipboard(async () => {
-            throw new Error('permission denied');
-        });
-        try {
-            const { fixture, root } = await openDiagnostics(session);
-            root.querySelector<HTMLButtonElement>('.copy-diagnostics')!.click();
-            await flushCopyTasks();
-            fixture.detectChanges();
-            const field = root.querySelector<HTMLTextAreaElement>('#party-diagnostics-text')!;
-            expect(field.readOnly).toBe(true);
-            expect(root.querySelector('label[for="party-diagnostics-text"]')?.textContent).toContain(
-                'Diagnostics text (no room identifier)',
-            );
-            const line = root.querySelector('.copy-status')!;
-            expect(line.textContent).toContain('Clipboard access failed');
-            expect(line.hasAttribute('role')).toBe(false);
-            expect(JSON.parse(field.value).attempts[0].failure).toBe('pairing');
-            expect(field.value).not.toContain(ROOM_ID);
-            expect(root.querySelector('.select-diagnostics')).not.toBeNull();
-        } finally {
-            restoreClipboard();
-        }
+        const { root } = await openDiagnostics(session);
+        const panel = root.querySelector('app-party-diagnostics-panel')!;
+        expect([...panel.querySelectorAll('button')].map(button => button.textContent?.trim())).toEqual([
+            'Refresh diagnostics',
+        ]);
+        expect(panel.querySelector('textarea')).toBeNull();
+        expect(panel.textContent).not.toMatch(/Copy/);
     });
 
     it('has no live region on the snapshot itself, so a transport change never speaks', async () => {

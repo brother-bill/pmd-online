@@ -175,11 +175,12 @@ that none of them come out.
 **Wired to three surfaces** (doc 52 §4 and its ticket 9, and #1406's
 ticket 1):
 
-- **Party Status.** The Connection diagnostics view
-  (`party-diagnostics-panel.component.ts:315`) shows the snapshot and copies
-  it without the room id. **Copy connection report**
-  (`party-status-dialog.component.ts:551`) copies it with the round's game
-  state and the latest event-log entries.
+- **Party Status** (the Connection screen). The connection diagnostics
+  view (`party-diagnostics-panel.component.ts`) shows the snapshot, with
+  Refresh. It copies nothing since 2026-12-17 (#6942): Copy diagnostics and
+  **Copy connection report** (which had added the round's game state and
+  the latest event-log entries) were removed once the bug report below
+  carried all of it, and the screen was renamed Connection (doc 59 §3.2).
 - **The bug report.** `IssueSummaryService.bugReportConnection` reads it
   into the report's connection section (`attempts`, at most four), and the
   Sentry fallback attaches `mp-event-log.json` beside the report (doc 51 §6,
@@ -266,7 +267,8 @@ Each item is marked with what became of it by 2026-10-06.
 2. _**Decided and built, but the measurement was not run.** The hook
    lives in both candidate places. `__pmdTestApi.partyConnectivity()` sits
    behind the debug-hooks gate (#1406), and Party Status has its diagnostics
-   view and Copy connection report (§3). The owner bought TURN on
+   view (§3; its Copy connection report was removed on 2026-12-17, #6942,
+   when Report a bug took it over). The owner bought TURN on
    2026-09-30 without waiting for the matrix, and doc 10's matrix has still
    not been run (§7.2, item 1)._
    **Measure before buying TURN.** Wire `connectionDiagnostics()` to
@@ -293,8 +295,8 @@ Each item is marked with what became of it by 2026-10-06.
    ephemeral-only write policy, placed behind the tunnel on the cluster
    rather than on the API server. Add it to `PARTY_SIGNALING_RELAYS`
    alongside the public ones, never instead of them.
-5. _**Half done.** The diagnostics view and the connection report name the
-   route (direct LAN, direct through NAT, relayed). `unavailable` is still
+5. _**Half done.** The diagnostics view and the bug report's connection
+   section name the route (direct LAN, direct through NAT, relayed). `unavailable` is still
    set only when `joinRoom` throws (`party-session.service.ts:1047-1052`).
    A join that never pairs raises no callback at all, and only the probe's
    per-side diagnosis tells `no-pairing` from `no-signalling`

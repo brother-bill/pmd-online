@@ -770,8 +770,8 @@ export const BALANCE = {
     mpLogBurstGapMs: 10_000,
     mpLogBurstSpanMs: 60_000,
     /**
-     * Party link health (owner 2026-12-02): the numbers the issue report and
-     * the copied connection report carry beyond the event log, and the one
+     * Party link health (owner 2026-12-02): the numbers the issue report
+     * carries beyond the event log, and the one
      * automatic "Party link degraded" report per kind per session
      * (`LinkHealthMonitor`). No traffic of its own: every input is a ping,
      * a send or an event the party already has.
