@@ -31,6 +31,7 @@ import {
     abilityWeightScalar,
     convertedMoveType,
     convertsMoveType,
+    firstMechanicOf,
     fieldStatBoost,
     getPMDAbilityMechanic,
     getPMDAbilityMechanics,
@@ -94,7 +95,9 @@ export type PMDDamageModifierId =
     | 'not-team' | 'typeless-stab' | 'pinch' | 'guts' | 'marvel-scale'
     | 'huge-power' | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin' | 'thick-fat'
     | 'heatproof' | 'download' | 'highest-stat' | 'field-stat'
-    | 'weather' | 'intimidate' | 'plus-minus' | 'supreme-overlord' | 'stakeout' | 'attack-stage' | 'defense-stage'
+    | 'weather' | 'intimidate' | 'plus-minus' | 'supreme-overlord' | 'stakeout'
+    | 'team-power' | 'friend-guard' | 'type-aura' | 'aura-break' | 'ruin'
+    | 'attack-stage' | 'defense-stage'
     | 'move-rule' | 'move-rank';
 
 /**
@@ -161,7 +164,9 @@ export interface PMDDamageTrace {
      * Every other PMD multiplier that was not ×1, with the running value
      * after it. `about` says whose ability it was, for a step that names one
      * (`highest-stat`: Protosynthesis or Quark Drive, the stat it raised, and
-     * the sky or terrain that switched it on).
+     * the sky or terrain that switched it on; `team-power`, `friend-guard`,
+     * `type-aura`, `aura-break`, `ruin`: the ability, and for a Ruin the stat
+     * it lowered and whose).
      */
     modifiers: { id: PMDDamageModifierId; factor: number; value: number; about?: PMDDamageModifierAbout }[];
     /** The number the 16 rolls spread around. */
@@ -172,11 +177,13 @@ export interface PMDDamageTrace {
 
 /** Whose ability a traced modifier was, and what it read (`PMDDamageTrace.modifiers`). */
 export interface PMDDamageModifierAbout {
-    side: 'attacker' | 'defender';
     ability: string;
-    stat: Exclude<HitStat, 'spe'>;
-    /** The store's token for the sky or terrain it read ('sunny', 'electricTerrain'). */
-    when: string;
+    /** The side of the hit the step is about: the stat's owner, or the one a teammate's ability helped. */
+    side?: 'attacker' | 'defender';
+    /** The stat the step changed (`highest-stat`, `field-stat`, `ruin`). */
+    stat?: Exclude<HitStat, 'spe'>;
+    /** The store's token for the sky or terrain it read ('sunny', 'electricTerrain'): `highest-stat` and `field-stat`. */
+    when?: string;
 }
 
 export interface PMDDamageExplanation {
@@ -765,6 +772,19 @@ function computePMDDamage(
         }
     }
 
+    // 5b'''. The damage auras (#6486, part 20): abilities of OTHER bodies
+    // near the hit, a question about the board the caller answers
+    // (`attackerTeamAbilities`, `defenderTeamAbilities`, `fieldAbilities`).
+    // The calc never holds one (`APPLIED_HERE`): its Ruin and aura rules read
+    // only the two sides, and it has no teammates at all.
+    if (move.category === 'Physical' || move.category === 'Special') {
+        applyDamageAuras({
+            context, move, attackType, attackerAbilities, defenderAbilities,
+            scale: factor => { penalizedDamage *= factor; },
+            traced,
+        });
+    }
+
     // 5c. Stat stages, on Explorers of Sky's offensive table: the attacking
     // stage read straight (`offenseStageMultiplier`: +10 is ×1.85, −10 ×0.5)
     // and the defending stage read from the other end
@@ -831,6 +851,78 @@ function computePMDDamage(
         isSTAB,
         description,
     };
+}
+
+/** What `applyDamageAuras` reads, and how it changes the running damage. */
+interface DamageAuraStep {
+    context: Partial<PMDDamageContext>;
+    move: Move;
+    /** The type this use hits with (`typeThisUse`). */
+    attackType: TypeName;
+    attackerAbilities: readonly string[];
+    defenderAbilities: readonly string[];
+    /** Multiply the running damage by `factor`. */
+    scale(factor: number): void;
+    traced(id: PMDDamageModifierId, factor: number, about?: PMDDamageModifierAbout): void;
+}
+
+/**
+ * Battery, Power Spot, Friend Guard, Dark Aura, Fairy Aura, Aura Break and
+ * the Ruin four (#6486, part 20), each a step on a damaging hit:
+ *   - Battery and Power Spot: the first `teamPower` among the attacker's
+ *     nearby teammates' abilities that powers this hit (Battery a special
+ *     move only). Two do not stack.
+ *   - Friend Guard: the first `teamDamageScalar` among the defender's.
+ *   - The auras: the first `typeAura` of the move's type held by either side
+ *     or a body in reach, at the aura's factor, or Aura Break's when one is
+ *     in reach. A typeless swing has no type for one to read.
+ *   - The Ruins: the stat the hit strikes with (Body Press: the user's
+ *     Defense; Foul Play: the target's Attack) and the one it strikes, each
+ *     by the first `ruin` of that stat in reach whose ability its owner does
+ *     not hold. A lowered stat to strike with scales the hit by the Ruin's
+ *     factor, a lowered stat struck divides it.
+ */
+function applyDamageAuras(step: DamageAuraStep): void {
+    const { context, move, attackType, attackerAbilities, defenderAbilities } = step;
+    const special = move.category === 'Special';
+    const power = firstMechanicOf(context.attackerTeamAbilities ?? [], 'teamPower', m => !m.special || special);
+    if (power) {
+        step.scale(power.mechanic.scalar);
+        step.traced('team-power', power.mechanic.scalar, { ability: power.ability, side: 'attacker' });
+    }
+    const guard = firstMechanicOf(context.defenderTeamAbilities ?? [], 'teamDamageScalar');
+    if (guard) {
+        step.scale(guard.mechanic.scalar);
+        step.traced('friend-guard', guard.mechanic.scalar, { ability: guard.ability, side: 'defender' });
+    }
+
+    const inReach = [...attackerAbilities, ...defenderAbilities, ...(context.fieldAbilities ?? [])];
+    if (!context.typeless) {
+        const aura = firstMechanicOf(inReach, 'typeAura', m => m.type === attackType);
+        if (aura) {
+            const broken = firstMechanicOf(inReach, 'auraBreak');
+            const factor = broken ? broken.mechanic.scalar : aura.mechanic.scalar;
+            step.scale(factor);
+            step.traced(broken ? 'aura-break' : 'type-aura', factor, { ability: aura.ability });
+        }
+    }
+
+    const foulPlay = move.named('Foul Play');
+    const attackStat: Exclude<HitStat, 'spe'> = move.named('Body Press') ? 'def' : special ? 'spa' : 'atk';
+    const defenseStat: Exclude<HitStat, 'spe'> = move.overrideDefensiveStat === 'def' || move.category === 'Physical' ? 'def' : 'spd';
+    const ruinOn = (stat: Exclude<HitStat, 'spe'>, owner: readonly string[]) =>
+        firstMechanicOf(inReach, 'ruin', (m, ability) => m.stat === stat && !owner.includes(ability));
+    const attackOwner = foulPlay ? 'defender' : 'attacker';
+    const lowered = ruinOn(attackStat, foulPlay ? defenderAbilities : attackerAbilities);
+    if (lowered) {
+        step.scale(lowered.mechanic.scalar);
+        step.traced('ruin', lowered.mechanic.scalar, { ability: lowered.ability, side: attackOwner, stat: attackStat });
+    }
+    const weakened = ruinOn(defenseStat, defenderAbilities);
+    if (weakened) {
+        step.scale(1 / weakened.mechanic.scalar);
+        step.traced('ruin', 1 / weakened.mechanic.scalar, { ability: weakened.ability, side: 'defender', stat: defenseStat });
+    }
 }
 
 /**
@@ -1149,6 +1241,20 @@ const APPLIED_HERE: ReadonlySet<string> = new Set([
     // never is, and would raise it on the main series' terms.
     'protosynthesis',
     'quarkdrive',
+    // Applied here off the bodies near the hit (#6486, part 20). The calc's
+    // own Ruin and aura rules read only the two sides of the hit, and would
+    // stack under this file's; it never sees a teammate's Battery, Power
+    // Spot or Friend Guard at all, but none of the three is its to hold.
+    'darkaura',
+    'fairyaura',
+    'aurabreak',
+    'beadsofruin',
+    'swordofruin',
+    'tabletsofruin',
+    'vesselofruin',
+    'battery',
+    'powerspot',
+    'friendguard',
     // Applied here off the floor's sky and terrain (#6486, part 16): the
     // calc's rule for Hadron Engine needs a terrain in its field, and the
     // terrain's own rules are the combat resolver's floor scale here.
@@ -1172,6 +1278,7 @@ const CALC_ABILITY_SIDE: Readonly<Record<string, 'attacker' | 'defender'>> = {
     download: 'attacker', technician: 'attacker', tintedlens: 'attacker', rivalry: 'attacker',
     solarpower: 'attacker', defeatist: 'attacker',
     thickfat: 'defender', filter: 'defender', solidrock: 'defender', heatproof: 'defender',
+    prismarmor: 'defender', shadowshield: 'defender',
 };
 
 /**

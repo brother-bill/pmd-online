@@ -45,7 +45,10 @@ import {
     abilityNormalizes,
     abilityConvertedMoveType,
     abilityStakesOut,
+    abilityFieldAurasAround,
     abilityPairSpecialScalar,
+    abilityTeamGuardsAround,
+    abilityTeamPowerAround,
     abilityCountsFaintedTeam,
     abilityStatusMoveAccuracyScalar,
     abilityStrongWindsOnFloor,
@@ -381,6 +384,29 @@ function faintedTeamOf(attacker: DungeonEntity, context: TurnEngineContext): Pic
     return fallen > 0 ? { attackerFaintedTeammates: fallen } : {};
 }
 
+/**
+ * The abilities of the other bodies on the floor that reach this hit
+ * (#6486, part 20): Battery and Power Spot of the attacker's teammates near
+ * it, Friend Guard of the target's, and the auras and Ruins of any body in
+ * reach of either. Each field is written only when it names one.
+ */
+function damageAurasOf(
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+    context: TurnEngineContext,
+): Pick<PMDDamageContext, 'attackerTeamAbilities' | 'defenderTeamAbilities' | 'fieldAbilities'> {
+    const bodies = context.getFloorBodies?.() ?? [];
+    if (bodies.length === 0) return {};
+    const power = abilityTeamPowerAround(attacker, bodies);
+    const guards = abilityTeamGuardsAround(attacker, target, bodies);
+    const field = abilityFieldAurasAround(attacker, target, bodies);
+    return {
+        ...(power.length > 0 ? { attackerTeamAbilities: power } : {}),
+        ...(guards.length > 0 ? { defenderTeamAbilities: guards } : {}),
+        ...(field.length > 0 ? { fieldAbilities: field } : {}),
+    };
+}
+
 export function floorCompanionsOf(
     entity: DungeonEntity,
     context: TurnEngineContext,
@@ -563,6 +589,10 @@ export function strikeDamageContext(
         ...(abilityStakesOut(attacker) && context.arrivedThisTurn?.(target) === true
             ? { defenderArrivedThisTurn: true }
             : {}),
+        // Battery, Power Spot, Friend Guard and the auras and Ruins of the
+        // bodies near the hit (#6486, part 20). Written only when one is in
+        // reach, so every other strike's context is what it always was.
+        ...damageAurasOf(attacker, target, context),
         // The floor conditions the calc has to know (floor-conditions.ts).
         ...(conditions.includes('gravity') ? { gravity: true } : {}),
         ...(wonderRoomActive(conditions) ? { wonderRoom: true } : {}),

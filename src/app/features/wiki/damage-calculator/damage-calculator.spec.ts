@@ -245,6 +245,24 @@ describe('the explanation', () => {
         expect(guard?.params['factor']).toBeCloseTo(1 / BALANCE.abilities.highestStatScalar, 12);
     });
 
+    it('shows the auras and the Ruins of the two Pokémon in it (#6486, part 20)', () => {
+        const stepsOf = (change: (c: CalcInputs) => void) => damageSteps(calculateMatchup(variant(change)));
+        const yveltal = { species: 'Yveltal', level: 30, ability: 'Dark Aura', item: '', stage: 0 };
+        const aura = stepsOf(c => { c.attacker = yveltal; c.move = 'Bite'; })
+            .find(line => line.key === 'story.wiki.calculator.step.mod.type-aura');
+        expect(aura?.params).toMatchObject({ ability: 'Dark Aura', factor: BALANCE.abilities.typeAuraScalar });
+        const broken = stepsOf(c => {
+            c.attacker = yveltal; c.move = 'Bite';
+            c.defender = { species: 'Zygarde', level: 30, ability: 'Aura Break', item: '', stage: 0 };
+        }).find(line => line.key === 'story.wiki.calculator.step.mod.aura-break');
+        expect(broken?.params).toMatchObject({ ability: 'Dark Aura', factor: BALANCE.abilities.auraBreakScalar });
+        // Sword of Ruin lowers the Defense of the Pokémon its Tackle strikes.
+        const ruin = stepsOf(c => { c.attacker = { species: 'Chien-Pao', level: 30, ability: 'Sword of Ruin', item: '', stage: 0 }; c.move = 'Tackle'; })
+            .find(line => line.key === 'story.wiki.calculator.step.mod.ruin');
+        expect(ruin?.params).toMatchObject({ ability: 'Sword of Ruin', stat: { term: STAT_KEYS.def } });
+        expect(ruin?.params['factor']).toBeCloseTo(1 / BALANCE.abilities.ruinStatScalar, 12);
+    });
+
     it('shows Orichalcum Pulse raising Attack in sun, and Delta Stream sheltering a Flying type (#6486, part 16)', () => {
         const koraidon = (weather: CalcInputs['weather']) => calculateMatchup(variant(c => {
             c.attacker = { species: 'Koraidon', level: 30, ability: 'Orichalcum Pulse', item: '', stage: 0 };
@@ -294,6 +312,12 @@ describe('its words', () => {
         variant(c => { c.attacker = { species: 'Kangaskhan-Mega', level: 30, ability: 'Parental Bond', item: '', stage: 0 }; c.move = 'Body Slam'; }),
         variant(c => { c.attacker.species = 'Machop'; c.attacker.ability = 'Guts'; c.move = 'Low Kick'; c.defender = { species: 'Duraludon', level: 5, ability: 'Light Metal', item: '', stage: 0 }; }),
         variant(c => { c.attacker = { species: 'Great Tusk', level: 30, ability: 'Protosynthesis', item: '', stage: 0 }; c.move = 'Tackle'; c.weather = 'sunny'; }),
+        variant(c => { c.attacker = { species: 'Yveltal', level: 30, ability: 'Dark Aura', item: '', stage: 0 }; c.move = 'Bite'; }),
+        variant(c => {
+            c.attacker = { species: 'Yveltal', level: 30, ability: 'Dark Aura', item: '', stage: 0 }; c.move = 'Bite';
+            c.defender = { species: 'Zygarde', level: 30, ability: 'Aura Break', item: '', stage: 0 };
+        }),
+        variant(c => { c.attacker = { species: 'Chien-Pao', level: 30, ability: 'Sword of Ruin', item: '', stage: 0 }; c.move = 'Tackle'; }),
         variant(c => { c.attacker = { species: 'Koraidon', level: 30, ability: 'Orichalcum Pulse', item: '', stage: 0 }; c.move = 'Tackle'; c.weather = 'sunny'; }),
     ].flatMap(inputs => damageSteps(calculateMatchup(inputs)));
 

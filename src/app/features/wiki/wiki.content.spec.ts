@@ -336,6 +336,13 @@ describe('battle calculations', () => {
         expect(STAT_STAGES.rows[20]).toEqual(['+10', '×1.85', '×2', '×2.25']);
         expect(STAT_STAGES.rows[0]).toEqual(['-10', '×0.5', '×0.54', '×0.25']);
         expect(text).toContain('the most stages can do to one hit is ×3.41');
+        // The damage auras (#6486, part 20), each number off BALANCE.
+        const tuning = BALANCE.abilities;
+        expect(text).toContain(`Battery and Power Spot multiply a teammate’s hit by ${tuning.batterySpecialScalar} and ${tuning.powerSpotScalar}`);
+        expect(text).toContain(`Friend Guard a hit on a teammate by ${tuning.friendGuardScalar}`);
+        expect(text).toContain(`by ${tuning.typeAuraScalar}, or by ${tuning.auraBreakScalar} with Aura Break in reach`);
+        expect(text).toContain(`×${tuning.ruinStatScalar} on a Pokémon without that ability`);
+        expect(text).toContain(`within ${tuning.fieldAuraRadius} tiles of the holder`);
     });
 });
 
@@ -359,6 +366,12 @@ const TYPE_WEIGHT_ABILITIES = ['Refrigerate', 'Aerilate', 'Pixilate', 'Parental 
 
 /** The highest stat, in sun or on Electric Terrain (#6486, part 15). */
 const HIGHEST_STAT_ABILITIES = ['Protosynthesis', 'Quark Drive'];
+
+/** Damage auras and the damage-only rows (#6486, part 20). */
+const DAMAGE_AURA_ABILITIES = [
+    'Battery', 'Power Spot', 'Friend Guard', 'Dark Aura', 'Fairy Aura', 'Aura Break', 'Beads of Ruin', 'Sword of Ruin',
+    'Tablets of Ruin', 'Vessel of Ruin', 'Prism Armor', 'Shadow Shield', 'Teravolt', 'Turboblaze',
+];
 
 /** Terrain and weather setters (#6486, part 16). */
 const FIELD_SETTER_ABILITIES = [
@@ -463,9 +476,10 @@ describe('player wiki derived tables', () => {
         const missing = [...held].filter(name => !PMD_ABILITY_EFFECTS[name]).sort((a, b) => a.localeCompare(b));
         expect(ABILITY_UNBUILT.rows.map(row => row[0])).toEqual(missing);
         expect(ABILITY_COUNTS.unbuilt).toBe(missing.length);
-        // 31 after #6486 parts 18 and 21, and the parts still building
-        // take it lower; the page has a list to show until the last is built.
-        expect(missing.length).toBeGreaterThan(0);
+        // 31 after #6486 parts 18 and 21; parts 16, 17, 19 and 20 built the
+        // rest, so the list is empty and the page has no table to show.
+        expect(missing).toEqual([]);
+        expect(section('abilities').topics.map(t => t.title)).not.toContain('Abilities not implemented yet');
         for (const [name, holders, effect] of ABILITY_UNBUILT.rows) {
             expect(holders, name).not.toBe('');
             // The words the game itself falls back to for this ability.
@@ -476,7 +490,6 @@ describe('player wiki derived tables', () => {
         // Holders in dex order. (A Mega went by the name the game gives it,
         // Mega Rayquaza, until Delta Stream was built; no Mega's ability is
         // left on the list.)
-        expect(row('Battery')[1]).toBe('Charjabug');
         // Missing from the page before: a player meets these in dungeons.
         // (Illusion and Mummy, the two most common, are built since: #6486 parts 19 and 17.)
         // Built since (#6486), so off the list: each was the most common in its turn.
@@ -524,6 +537,11 @@ describe('player wiki derived tables', () => {
         // (Great Tusk, Scream Tail and Brute Bonnet led its row here), and
         // Quark Drive, which the Iron Pokémon had nothing else of.
         for (const name of HIGHEST_STAT_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the damage auras (#6486, part 20): Battery, Power Spot and
+        // Friend Guard did nothing, and Charjabug's and Stonjourner's had
+        // nothing else; the auras, the Ruins, Prism Armor and Shadow Shield
+        // had only their damage half, the legendaries' one ability each.
+        for (const name of DAMAGE_AURA_ABILITIES) expect(row(name), name).toBeUndefined();
         // And the terrain and weather setters (#6486, part 16): Sand Spit,
         // the most common ability left that did nothing, the four Surges,
         // Hadron Engine and Delta Stream (Mega Rayquaza's row was here), and
@@ -543,7 +561,8 @@ describe('player wiki derived tables', () => {
         // were the first row here), and the three of Mimikyu, Eiscue and
         // Cramorant, which had nothing else.
         for (const name of SHIELD_ABILITIES) expect(row(name), name).toBeUndefined();
-        expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
+        // Nothing left to list, so the gaps page says nothing of abilities.
+        expect(prose('gaps')).not.toContain('abilities that Pokémon have are not implemented yet');
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie,
         // a Granbull's Quick Feet, behind its Intimidate, a Seismitoad's
@@ -577,14 +596,22 @@ describe('player wiki derived tables', () => {
         }
     });
 
-    it('keeps the damage the page says an unbuilt ability still does (Shadow Shield)', () => {
+    it('keeps Shadow Shield, the example the page once gave of an unbuilt ability, true to its row (#6486, part 20)', () => {
         const hit = (attacker: string, defender: string, move: string, context: Partial<PMDDamageContext>) =>
             calculatePMDDamage(attacker, defender, move, { attackerLevel: 50, defenderLevel: 50, ...context }).damage[1];
-        expect(PMD_ABILITY_EFFECTS['Shadow Shield']).toBeUndefined();
+        // A row of its own now: the damage roll's, as its line says.
+        expect(PMD_ABILITY_EFFECTS['Shadow Shield']?.mechanic.kind).toBe('smogonDamage');
+        expect(PMD_ABILITY_EFFECTS['Shadow Shield']?.description).toContain('While its HP is full, a hit on it deals half its damage');
         const full = { defenderHpFraction: 1 };
         expect(hit('Rattata', 'Lunala', 'Tackle', { ...full, defenderAbility: 'Shadow Shield' }))
             .toBeLessThan(hit('Rattata', 'Lunala', 'Tackle', { ...full, defenderAbility: 'Telepathy' }));
-        expect(prose('abilities')).toContain('Shadow Shield halves a hit it takes at full HP');
+        // Off the unbuilt list, and no longer named as one of them.
+        expect(ABILITY_UNBUILT.rows.find(row => row[0] === 'Shadow Shield')).toBeUndefined();
+        expect(prose('abilities')).not.toContain('Shadow Shield');
+        // Since #6486 part 16 built Seed Sower and Orichalcum Pulse, no
+        // unbuilt ability has a damage half left (the audit's "Damage half
+        // only" count is 0, `scripts/audit-ability-coverage.spec.ts`).
+        expect(prose('abilities')).toContain('None of them changes how hard a hit lands either');
     });
 
     it('prints a reason for every ability that does nothing on purpose', () => {

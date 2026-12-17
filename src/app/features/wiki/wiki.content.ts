@@ -2478,6 +2478,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Fog multiplies Electric moves by ${BALANCE.fogElectricScalar}. Cloudy multiplies every move that is not Normal by ${BALANCE.cloudyNonNormalScalar}.`,
                 'Intimidate multiplies incoming physical damage by 0.8. Plus and Minus boost special moves while the pair is on the floor.',
                 `Stakeout multiplies a hit by ${BALANCE.abilities.stakeoutScalar} on a Pokémon that arrived where it stands this turn.`,
+                `Battery and Power Spot multiply a teammate’s hit by ${BALANCE.abilities.batterySpecialScalar} and ${BALANCE.abilities.powerSpotScalar} (Battery special moves only), and Friend Guard a hit on a teammate by ${BALANCE.abilities.friendGuardScalar}, when the holder is within ${BALANCE.abilities.teamAbilityRadius} tiles of that teammate; never the holder’s own. Dark Aura and Fairy Aura multiply a move of their type by ${BALANCE.abilities.typeAuraScalar}, or by ${BALANCE.abilities.auraBreakScalar} with Aura Break in reach, and Beads, Sword, Tablets and Vessel of Ruin make the Special Defense, Defense, Attack or Special Attack a hit reads ×${BALANCE.abilities.ruinStatScalar} on a Pokémon without that ability, in every hit whose user or target is within ${BALANCE.abilities.fieldAuraRadius} tiles of the holder, the holder’s own included. The calculator on this page has no teammates or bystanders, so it shows the auras and Ruins of the two Pokémon in it, and never Battery, Power Spot or Friend Guard.`,
                 `Protosynthesis in sun, and Quark Drive on Electric Terrain, make their holder’s highest stat ×${BALANCE.abilities.highestStatScalar}: an Attack or Special Attack multiplies the holder’s hits that strike with it, and a Defense or Special Defense divides the hits it takes on that stat. A Speed that is highest is one movement-speed level instead. The calculator on this page offers no terrain, so it never applies Quark Drive.`,
                 `Orichalcum Pulse in sun raises its holder’s Attack by ${BALANCE.abilities.fieldStatScalar === 4 / 3 ? 'a third' : `×${BALANCE.abilities.fieldStatScalar}`}, so its physical hits are that much stronger, and Hadron Engine on Electric Terrain does the same for its Special Attack and special hits. Body Press and Foul Play are not raised. The calculator never applies Hadron Engine either.`,
                 'With Delta Stream on the floor, a Flying type takes Electric, Ice and Rock moves as neutral on its Flying type; a second type still counts.',
@@ -2640,14 +2641,17 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${ABILITY_COUNTS.total} abilities have a description written from this game's rules, and the game shows that one. ${abilityGapSentence()}`,
             ], table: ABILITY_TABLE,
             difference: 'Some abilities follow the Mystery Dungeon version. Intimidate cuts incoming physical damage to ×0.8 for as long as you have it. Arena Trap, Shadow Tag and Magnet Pull hold a foe in place for a few turns.' },
-            { title: 'Abilities not implemented yet', paragraphs: [
+            // Only while some ability is left to build: #6486 built the last
+            // ones, and a page saying "0 more abilities" over an empty table
+            // tells a player nothing.
+            ...(ABILITY_COUNTS.unbuilt === 0 ? [] : [{ title: 'Abilities not implemented yet', paragraphs: [
                 `${ABILITY_COUNTS.unbuilt} more abilities belong to a Pokémon and are not implemented yet: they have no dungeon effect of their own. The game shows their main-series summary, given here.`,
                 ABILITY_UNBUILT_EOS.length > 0
                     ? `${ABILITY_UNBUILT_EOS.length} of them are in Explorers of Sky too: ${listAnd(ABILITY_UNBUILT_EOS)}. The rest came to the main series after it.`
                     : 'None of them is in Explorers of Sky: every one came to the main series after it.',
-                'Some of them still change how hard a hit lands, because the damage calculator the game uses reads them: Shadow Shield halves a hit it takes at full HP, for one. Nothing else they do happens yet, such as a stat change or a status on contact.',
+                'None of them changes how hard a hit lands either: the damage calculator the game uses reads none of them.',
             ], table: ABILITY_UNBUILT,
-            note: 'Not implemented yet, except for what some of them do to damage.' },
+            note: 'Not implemented yet, except for what some of them do to damage.' }]),
             { title: 'Abilities that do nothing on purpose', table: ABILITY_DECLINED },
             { title: 'When boosts stack', paragraphs: [
                 'Every boost to a hit multiplies the damage, so two boosts both count, and the order they come in does not change the result. Only the last step rounds. Battle calculations lists the steps in order.',
