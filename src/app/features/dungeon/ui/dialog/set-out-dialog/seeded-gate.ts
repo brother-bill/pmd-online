@@ -1,4 +1,10 @@
-import { nextGameDayRollover, seededPresetForWeekKey, type SeededRunMode, type SeededTodayResponse } from '@singularity/pmd-contracts';
+import {
+    SEEDED_RUN_FLOORS_BY_MODE,
+    nextGameDayRollover,
+    seededPresetForWeekKey,
+    type SeededRunMode,
+    type SeededTodayResponse,
+} from '@singularity/pmd-contracts';
 import { seededStatus, type PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
 import {
     seededPresetName,
@@ -125,7 +131,11 @@ export function seededEventPanel(input: SeededGateInput, mode: SeededRunMode): E
                       seed: seededPanelSeed(input, mode, key, run.seed),
                   })
                 : '',
-            t(daily ? 'set_out.seeded.panel.what_daily' : 'set_out.seeded.panel.what_weekly'),
+            // The run's own length (50 for the daily, 99 for the weekly),
+            // the mode's when no run resolves for the key.
+            t(daily ? 'set_out.seeded.panel.what_daily' : 'set_out.seeded.panel.what_weekly', {
+                floors: run?.floors ?? SEEDED_RUN_FLOORS_BY_MODE[mode],
+            }),
             t('set_out.seeded.panel.share'),
             t('set_out.seeded.panel.recorded'),
         ].filter(Boolean),

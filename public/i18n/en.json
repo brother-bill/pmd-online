@@ -695,8 +695,8 @@
                 "preset": "This week's team: {{preset}} ({{team}}).",
                 "seed_daily": "Today's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon.",
                 "seed_weekly": "This week's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon and items.",
-                "what_daily": "50 floors in the Pit's shape, each stretch of five wearing another dungeon. Bring any team: everyone enters at the same level with the same kit, and the items and shiny Pokémon are rolled again for each attempt. One attempt a day.",
-                "what_weekly": "99 floors in the Pit's shape, played with the week's preset team and bag. Try as often as you like: your best run counts.",
+                "what_daily": "{{floors}} floors in the Pit's shape, each stretch of five wearing another dungeon. Bring any team: everyone enters at the same level with the same kit, and the items and shiny Pokémon are rolled again for each attempt. One attempt a day.",
+                "what_weekly": "{{floors}} floors in the Pit's shape, played with the week's preset team and bag. Try as often as you like: your best run counts.",
                 "share": "At the end, Copy result gives you a line to share.",
                 "recorded": "Signed in and online, the server records your attempt and ranks it on your friends board: deepest floor first, then the time the server measured. An attempt started offline is never recorded."
             }
@@ -8217,14 +8217,24 @@
                 "yes": "yes",
                 "no": "no",
                 "noErrors": "None",
-                "deviceValue": "{{browser}} on {{os}}, {{form}}, {{w}}×{{h}} at {{dpr}}×, touch: {{touch}}, language: {{language}}"
+                "deviceValue": "{{browser}} on {{os}}, {{form}}, {{w}}×{{h}} at {{dpr}}×, touch: {{touch}}, language: {{language}}",
+                "connection": "Connection",
+                "noConnection": "No online connection this session",
+                "connectionValue": "Party size {{size}}, worst route: {{route}}, join attempts recorded: {{attempts}}"
             },
             "formFactor": {
                 "desktop": "desktop",
                 "phone": "phone",
                 "tablet": "tablet"
             },
-            "privacy": "Sent with your report: your account number (or 'guest'), the game version, where you are in the game, your device and browser, and recent error messages. Nothing about other players."
+            "privacy": "Sent with your report: your account number (or 'guest'), the game version, where you are in the game, your device and browser, recent error messages, and how your online connection is doing. Other players appear only as P1, P2 and so on, never by name or address.",
+            "route": {
+                "direct-lan": "direct LAN",
+                "direct-nat": "direct through NAT",
+                "relayed": "relayed",
+                "unknown": "unknown",
+                "none": "no link yet"
+            }
         },
         "cast": {
             "shop": {

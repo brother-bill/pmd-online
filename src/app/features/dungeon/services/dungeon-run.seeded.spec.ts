@@ -3,8 +3,8 @@ import { seededRunFor, seededWeekFor, type SeededRun } from '@singularity/pmd-co
 import { DungeonRunService } from './dungeon-run.service';
 import { DungeonGenerator, floorHasHiddenStairs } from '../lib/dungeon-generator/dungeon-generator';
 import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
-import { SEEDED_REFUSAL_KEYS, SEEDED_RUN_ID, seededSegmentDef } from '../lib/seeded-run';
-import { pitEnemyLevel } from '../../../shared/config/pit-config';
+import { SEEDED_REFUSAL_KEYS, SEEDED_RUN_ID, seededRampFloor, seededSegmentDef } from '../lib/seeded-run';
+import { isPitBossFloor, pitDungeonLevel, pitEnemyLevel } from '../../../shared/config/pit-config';
 
 /**
  * The seeded run mode (doc 87 §4.1 and §4.3, SR-2) as `DungeonRunService`
@@ -151,20 +151,66 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
         expect(run.cafeMealOn(1)).toBeNull();
     });
 
-    it('is 50 floors in the Pit\'s shape (the weekly 99), ended by the last floor\'s stairs', () => {
+    it('is a 50-floor daily in the Pit\'s shape, ended by its 50th floor\'s stairs (#6962)', () => {
         const day = daily();
+        expect(day.floors).toBe(50);
         expect(run.startSeededRun(day)).toBeNull();
 
         expect(run.totalFloors()).toBe(50);
         expect(run.stairsLeadToBoss(5)).toBe(false);
         expect(run.stairsLeadToBoss(49)).toBe(false);
         expect(run.endsSeededRun(49)).toBe(false);
+        // Floor 50 is the clear: PIT_BOSS_INTERVAL (50) puts no arena under
+        // it, because the Pit's boss rule is the Pit's alone.
+        expect(isPitBossFloor(50)).toBe(true);
+        expect(run.stairsLeadToBoss(50)).toBe(false);
         expect(run.endsSeededRun(50)).toBe(true);
-        // The Pit's depth ramp.
+        // A stray advance past the run stops on its last floor.
+        run.seededAdvanceTo(99);
+        expect(run.dungeon()?.id).toBe(day.segments.at(-1)?.dungeonId);
+        expect(day.segments).toHaveLength(10);
+        // Each segment wears the dungeon the day drew for it.
+        run.seededAdvanceTo(30);
+        expect(run.dungeon()?.id).toBe(day.segments[5].dungeonId);
+    });
+
+    it('stretches the daily over the weekly\'s ramp: its floor 50 is the weekly\'s floor 99 (#6962)', () => {
+        const week = seededWeekFor(WEEK)!;
+        expect(run.startSeededRun(week)).toBeNull();
+        run.seededAdvanceTo(99);
+        const deep = { enemy: run.enemyLevelFor(99), dl: run.dl(), boss: run.bossLevel() };
+        run.seededAdvanceTo(1);
+        const shallow = { enemy: run.enemyLevelFor(1), dl: run.dl() };
+
+        expect(run.startSeededRun(daily())).toBeNull();
+        run.seededAdvanceTo(50);
+        expect({ enemy: run.enemyLevelFor(50), dl: run.dl(), boss: run.bossLevel() }).toEqual(deep);
+        expect(deep.enemy).toBe(pitEnemyLevel(99));
+        expect(deep.dl).toBe(pitDungeonLevel(99));
+        // The first floor is the first floor on both.
+        run.seededAdvanceTo(1);
+        expect({ enemy: run.enemyLevelFor(1), dl: run.dl() }).toEqual(shallow);
+        // Halfway down the daily is halfway down the weekly.
+        run.seededAdvanceTo(25);
+        expect(run.enemyLevelFor(25)).toBe(pitEnemyLevel(49));
+        expect(run.dl()).toBe(pitDungeonLevel(49));
+    });
+
+    it('keeps the weekly at 99 floors on the Pit\'s own ramp, ended by its 99th floor\'s stairs', () => {
+        const week = seededWeekFor(WEEK)!;
+        expect(week.floors).toBe(99);
+        expect(week.segments).toHaveLength(20);
+        expect(run.startSeededRun(week)).toBeNull();
+
+        expect(run.totalFloors()).toBe(99);
+        expect(run.stairsLeadToBoss(50)).toBe(false);
+        expect(run.endsSeededRun(50)).toBe(false);
+        expect(run.endsSeededRun(98)).toBe(false);
+        expect(run.endsSeededRun(99)).toBe(true);
         run.seededAdvanceTo(30);
         expect(run.enemyLevelFor(30)).toBe(pitEnemyLevel(30));
-        // Each segment wears the dungeon the day drew for it.
-        expect(run.dungeon()?.id).toBe(day.segments[5].dungeonId);
+        expect(run.dl()).toBe(pitDungeonLevel(30));
+        expect(run.dungeon()?.id).toBe(week.segments[5].dungeonId);
     });
 
     it('starts with the daily\'s fixed kit, never the bag', () => {
@@ -241,7 +287,9 @@ describe('a seeded attempt the save already holds (doc 87 §4.1, SR-3)', () => {
         expect(run.peekPitParty()).toEqual(team);
         // The skin and the ramp are the reached floor's, not the first's.
         expect(run.dungeon()?.id).toBe(seededSegmentDef(daily(), 12)?.id);
-        expect(run.enemyLevelFor(12)).toBe(pitEnemyLevel(12));
+        // The daily's floor 12 climbs the ramp at the weekly's floor 23.
+        expect(run.enemyLevelFor(12)).toBe(pitEnemyLevel(seededRampFloor(daily(), 12)));
+        expect(run.dl()).toBe(pitDungeonLevel(23));
         expect(run.capRunKind()).toBe('seeded');
     });
 

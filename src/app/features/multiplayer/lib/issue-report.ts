@@ -10,6 +10,30 @@
  * new builder: `party-connection-report.ts` names every teammate.
  */
 
+import {
+    BUG_REPORT_CONNECTION_LIMITS,
+    BUG_REPORT_ENGINE_STATES,
+    BUG_REPORT_GATHERING_STATES,
+    BUG_REPORT_ICE_STATES,
+    BUG_REPORT_LOG_DIRS,
+    BUG_REPORT_PARTY_TAG,
+    BUG_REPORT_PEER_ALIAS,
+    BUG_REPORT_PEER_CONNECTION_STATES,
+    BUG_REPORT_REJOIN_OUTCOME,
+    BUG_REPORT_SIGNALLING_STATES,
+    BUG_REPORT_WORLD_REASONS,
+    BUG_REPORT_WORLD_STATES,
+    BUG_REPORT_WORLD_UNAVAILABLE,
+    scrubReportText,
+    type BugReportAttempt,
+    type BugReportAttemptConnection,
+    type BugReportCandidateType,
+    type BugReportConnection,
+    type BugReportHealth,
+    type BugReportRecentEvent,
+    type BugReportRound,
+    type BugReportWorld,
+} from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { PRESENCE_LOCATIONS, type PresenceLocation } from '../../../shared/config/scene-registry';
 import {
@@ -17,6 +41,7 @@ import {
     CANDIDATE_TYPES,
     type AppliedCandidateType,
     type CandidateType,
+    type FloorRoundDiagnostics,
     type IceRoute,
     type JoinAttemptDiagnostics,
     type ObservedConnectionDiagnostics,
@@ -24,7 +49,7 @@ import {
     type RecordedJoinFailure,
     type RelaySocketState,
 } from './connection-diagnostics';
-import type { MpLogEntry, MpLogRoom } from '../../../shared/lib/net/mp-event-log';
+import type { MpLogDir, MpLogEntry, MpLogRoom } from '../../../shared/lib/net/mp-event-log';
 import {
     LINK_DEGRADED_KINDS,
     MESSAGE_KINDS,
@@ -644,8 +669,14 @@ export function buildIssueReportSummary(input: IssueReportInput): IssueReportSum
 /** Worst first: a relayed link is the one a report is most likely about. */
 const ROUTE_SEVERITY: readonly IceRoute[] = ['relayed', 'unknown', 'direct-nat', 'direct-lan'];
 
+/** What `worstRoute` reads: a summary, or the bug report's connection section built from one. */
+interface RouteFacts {
+    readonly links: readonly { readonly route: IceRoute | null }[];
+    readonly connectivity: { readonly routes: readonly { readonly route: IceRoute }[] };
+}
+
 /** The worst route any link reports, from the live links and the connectivity line; `none` with no link. */
-function worstRoute(summary: IssueReportSummary): IceRoute | 'none' {
+export function worstRoute(summary: RouteFacts): IceRoute | 'none' {
     const seen = new Set<IceRoute | null>([
         ...summary.links.map(link => link.route),
         ...summary.connectivity.routes.map(link => link.route),
@@ -734,4 +765,347 @@ export function formatIssueReportText(
     log: readonly MpLogEntry[],
 ): string {
     return JSON.stringify({ message, summary, log }, null, 2);
+}
+
+// ── The bug report's connection section (#6942) ────────────────────────────
+
+/**
+ * An event or message kind as the contract takes it (`bug-report-connection.ts`
+ * keeps its own copy private): one identifier, no spaces, no text. Anything
+ * else is sent as `other`.
+ */
+const REPORT_KIND = /^[A-Za-z][A-Za-z0-9_.:-]{0,47}$/;
+/** `Date.prototype.toISOString` in the years 0000 to 9999: what `z.iso.datetime()` takes. */
+const REPORT_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+/** The largest a report's message rate may be (`RateSchema`). */
+const REPORT_RATE_MAX = 1_000_000;
+/** The largest floor and party size the section carries. */
+const REPORT_SMALL_MAX = 999;
+const CONNECTION_LABEL = /^(?:pc\d{1,6}|\[pc\])$/;
+const MEMBER_ALIAS = /^P\d{1,6}$/;
+const REPORT_LOG_DIRS: readonly MpLogDir[] = BUG_REPORT_LOG_DIRS;
+
+const L = BUG_REPORT_CONNECTION_LIMITS;
+
+/** A count the contract takes: a whole number from 0 to `MAX_SAFE_INTEGER`. */
+const safeCount = (value: unknown): number => Math.min(Number.MAX_SAFE_INTEGER, count(value));
+const safeMeasure = (value: unknown): number | null => {
+    const measured = measure(value);
+    return measured === null ? null : Math.min(Number.MAX_SAFE_INTEGER, measured);
+};
+const reportAlias = (value: unknown): string =>
+    typeof value === 'string' && BUG_REPORT_PEER_ALIAS.test(value) ? value : '[peer]';
+const reportKind = (value: unknown): string =>
+    typeof value === 'string' && REPORT_KIND.test(value) ? value : OTHER_MESSAGE_KIND;
+const reportInstant = (value: string | null | undefined): string | null =>
+    typeof value === 'string' && value.length <= 32 && REPORT_INSTANT.test(value) ? value : null;
+const reportRate = (value: unknown): number => Math.min(REPORT_RATE_MAX, rate(value));
+const reportRejoin = (value: unknown): string | null =>
+    typeof value === 'string' && value.length <= 64 && BUG_REPORT_REJOIN_OUTCOME.test(value) ? value : null;
+const roundText = (value: string | null | undefined): string | null =>
+    typeof value === 'string' ? scrubReportText(value, L.roundTextMaxChars) : null;
+const flag = (value: unknown): boolean => value === true;
+const small = (value: unknown, min: number): number => Math.max(min, Math.min(REPORT_SMALL_MAX, count(value)));
+
+/**
+ * Whether this session had anything online to report: a party (now, or a
+ * report tag held, or party traffic), Zosma (now, or any state change or
+ * world traffic), or a recorded party join attempt. Without any of them the
+ * bug report's connection section is null rather than a page of zeros.
+ */
+export function hadOnlineSession(summary: IssueReportSummary): boolean {
+    const { party, world } = summary.log.traffic;
+    return (
+        summary.party.active ||
+        summary.inWorld ||
+        summary.reportTag !== null ||
+        summary.attempts.length > 0 ||
+        summary.world.state !== 'off' ||
+        summary.world.transitions.length > 0 ||
+        party.send + party.recv + world.send + world.recv > 0
+    );
+}
+
+/** What the bug report's connection section is built from, read at one moment (`IssueSummaryService`). */
+export interface BugReportConnectionInput {
+    summary: IssueReportSummary;
+    /** The floor's round state with every peer id already aliased; null off a floor. */
+    round: FloorRoundDiagnostics | null;
+    /** The event log's entries, oldest first; the newest `recentEventsMax` are kept. */
+    events: readonly MpLogEntry[];
+}
+
+function reportTransition(
+    step: IssueReportAttemptConnection['transitions'][number],
+): BugReportAttemptConnection['transitions'][number] {
+    const afterMs = safeMeasure(step.afterMs);
+    switch (step.kind) {
+        case 'signalling':
+            return { afterMs, kind: 'signalling', state: oneOfOr(step.state, BUG_REPORT_SIGNALLING_STATES, 'unknown') ?? 'unknown' };
+        case 'gathering':
+            return { afterMs, kind: 'gathering', state: oneOfOr(step.state, BUG_REPORT_GATHERING_STATES, 'unknown') ?? 'unknown' };
+        case 'ice':
+            return { afterMs, kind: 'ice', state: oneOfOr(step.state, BUG_REPORT_ICE_STATES, 'unknown') ?? 'unknown' };
+        case 'connection':
+            return { afterMs, kind: 'connection', state: oneOfOr(step.state, BUG_REPORT_PEER_CONNECTION_STATES, 'unknown') ?? 'unknown' };
+    }
+}
+
+const reportCandidates = (counts: Record<CandidateType, number>): Record<BugReportCandidateType, number> => ({
+    host: safeCount(counts.host),
+    srflx: safeCount(counts.srflx),
+    prflx: safeCount(counts.prflx),
+    relay: safeCount(counts.relay),
+});
+
+function reportConnection(connection: IssueReportAttemptConnection): BugReportAttemptConnection {
+    const applied = connection.remoteAppliedCandidates;
+    const selected = connection.selected;
+    return {
+        label: CONNECTION_LABEL.test(connection.label) ? connection.label : '[pc]',
+        role: connection.role,
+        peer: connection.peer !== null && MEMBER_ALIAS.test(connection.peer) ? connection.peer : null,
+        updatedAt: reportInstant(connection.updatedAt),
+        signalling: oneOfOr(connection.signalling, BUG_REPORT_SIGNALLING_STATES, 'unknown') ?? 'unknown',
+        gathering: oneOfOr(connection.gathering, BUG_REPORT_GATHERING_STATES, 'unknown') ?? 'unknown',
+        ice: oneOfOr(connection.ice, BUG_REPORT_ICE_STATES, 'unknown') ?? 'unknown',
+        connection: oneOfOr(connection.connection, BUG_REPORT_PEER_CONNECTION_STATES, 'unknown') ?? 'unknown',
+        transitions: connection.transitions.slice(-L.transitionsMax).map(reportTransition),
+        localCandidates: reportCandidates(connection.localCandidates),
+        remoteCandidates: connection.remoteCandidates ? reportCandidates(connection.remoteCandidates) : null,
+        remoteAppliedCandidates: {
+            host: safeCount(applied.host),
+            mdns: safeCount(applied.mdns),
+            srflx: safeCount(applied.srflx),
+            prflx: safeCount(applied.prflx),
+            relay: safeCount(applied.relay),
+        },
+        stats: connection.stats,
+        selected: selected ? { ...selected, iceRttMs: safeMeasure(selected.iceRttMs) } : null,
+    };
+}
+
+function reportAttempt(attempt: IssueReportAttempt): BugReportAttempt {
+    return {
+        ordinal: Math.max(1, safeCount(attempt.ordinal)),
+        intent: attempt.intent,
+        state: attempt.state,
+        startedAt: reportInstant(attempt.startedAt),
+        endedAt: reportInstant(attempt.endedAt),
+        measuredAt: reportInstant(attempt.measuredAt),
+        sockets: attempt.sockets ? attempt.sockets.slice(0, L.connectionsMax) : null,
+        turn: attempt.turn,
+        connectedPeers: safeCount(attempt.connectedPeers),
+        failure: attempt.failure,
+        signalingMs: safeMeasure(attempt.signalingMs),
+        observerAvailable: attempt.observerAvailable,
+        connections: attempt.connections.slice(0, L.connectionsMax).map(reportConnection),
+    };
+}
+
+function reportHealth(health: IssueReportHealth): BugReportHealth {
+    const drops = health.drops;
+    const rejoins = health.rejoins;
+    return {
+        rates: health.rates.slice(0, L.rateKindsMax).map(entry => ({
+            room: entry.room,
+            kind: reportKind(entry.kind),
+            sendPerS: reportRate(entry.sendPerS),
+            recvPerS: reportRate(entry.recvPerS),
+        })),
+        buffered: health.buffered.slice(0, L.connectionsMax).map(link => ({
+            peer: reportAlias(link.peer),
+            currentBytes: safeMeasure(link.currentBytes),
+            maxBytes: safeCount(link.maxBytes),
+        })),
+        drops: {
+            graceful: safeCount(drops.graceful),
+            'ice-disconnected': safeCount(drops['ice-disconnected']),
+            'ice-failed': safeCount(drops['ice-failed']),
+            unbound: safeCount(drops.unbound),
+            stalled: safeCount(drops.stalled),
+        },
+        rejoins: {
+            rejoining: safeCount(rejoins.rejoining),
+            rejoined: safeCount(rejoins.rejoined),
+            empty: safeCount(rejoins.empty),
+            offline: safeCount(rejoins.offline),
+            full: safeCount(rejoins.full),
+        },
+        rejoinHistory: health.rejoinHistory.slice(-L.rejoinHistoryMax).flatMap(step => {
+            const state = step.state === 'idle' ? 'idle' : reportRejoin(step.state);
+            return state === null ? [] : [{ t: safeCount(step.t), state }];
+        }),
+        degraded: { tripped: [...health.degraded.tripped], active: [...health.degraded.active] },
+    };
+}
+
+function reportWorld(world: IssueReportWorld): BugReportWorld {
+    const unavailable = world.unavailable;
+    return {
+        state: oneOfOr(world.state, BUG_REPORT_WORLD_STATES, 'off') ?? 'off',
+        reason: oneOfOr(world.reason, BUG_REPORT_WORLD_REASONS, null),
+        unavailable:
+            typeof unavailable === 'string' && unavailable.length <= 32 && BUG_REPORT_WORLD_UNAVAILABLE.test(unavailable)
+                ? unavailable
+                : null,
+        transitions: world.transitions.slice(-L.worldTransitionsMax).map(step => ({
+            at: reportInstant(step.at),
+            state: oneOfOr(step.state, BUG_REPORT_WORLD_STATES, 'off') ?? 'off',
+            reason: oneOfOr(step.reason, BUG_REPORT_WORLD_REASONS, null),
+        })),
+    };
+}
+
+/**
+ * The floor's round state as the contract takes it: the aliases checked,
+ * the free text scrubbed (`scrubReportText`) and cut, every list capped.
+ */
+export function reportRound(game: FloorRoundDiagnostics | null): BugReportRound | null {
+    if (!game) return null;
+    const engine = game.engine;
+    const turn = game.turn;
+    return {
+        floor: small(game.floor, 0),
+        hostId: game.hostId === null ? null : reportAlias(game.hostId),
+        hosting: flag(game.hosting),
+        seq: safeCount(game.seq),
+        round: safeCount(game.round),
+        engine: engine
+            ? {
+                  state: oneOfOr(engine.state, BUG_REPORT_ENGINE_STATES, 'halted') ?? 'halted',
+                  lastProcessedRound: safeCount(engine.lastProcessedRound),
+                  activeRound: safeMeasure(engine.activeRound),
+                  pendingRounds: (Array.isArray(engine.pendingRounds) ? engine.pendingRounds : [])
+                      .slice(0, L.pendingRoundsMax)
+                      .map(safeCount),
+                  roundGap: roundText(engine.roundGap),
+              }
+            : null,
+        desync: roundText(game.desync),
+        lastDesync: roundText(game.lastDesync),
+        lastUnstuck: roundText(game.lastUnstuck),
+        resyncing: flag(game.resyncing),
+        recovering: flag(game.recovering),
+        handover: flag(game.handover),
+        turn: {
+            open: flag(turn.open),
+            engaged: flag(turn.engaged),
+            spent: safeCount(turn.spent),
+            allowance: safeCount(turn.allowance),
+            pendingSpends: safeCount(turn.pendingSpends),
+            catchingUp: flag(turn.catchingUp),
+            pendingEffects: safeCount(turn.pendingEffects),
+            pendingWork: safeCount(turn.pendingWork),
+            waitingOn: (Array.isArray(turn.waitingOn) ? turn.waitingOn : []).slice(0, L.waitingOnMax).map(reportAlias),
+        },
+    };
+}
+
+/**
+ * The newest `recentEventsMax` event-log entries, oldest first: closed
+ * words, an alias, numbers, and the `detail` scrubbed. An entry in a room or
+ * direction the contract does not know is left out.
+ */
+export function reportRecentEvents(events: readonly MpLogEntry[]): BugReportRecentEvent[] {
+    return events.slice(-L.recentEventsMax).flatMap(entry => {
+        const room = oneOfOr(entry?.room, ROOMS, null);
+        const dir = oneOfOr(entry?.dir, REPORT_LOG_DIRS, null);
+        if (!room || !dir) return [];
+        const out: BugReportRecentEvent = { t: safeCount(entry.t), room, dir, kind: reportKind(entry.kind) };
+        if (entry.seq !== undefined) out.seq = safeCount(entry.seq);
+        if (entry.bytes !== undefined) out.bytes = safeCount(entry.bytes);
+        if (entry.peer !== undefined) out.peer = reportAlias(entry.peer);
+        if (typeof entry.detail === 'string') out.detail = scrubReportText(entry.detail, L.eventDetailMaxChars);
+        if (entry.count !== undefined) out.count = safeCount(entry.count);
+        if (entry.spanMs !== undefined) out.spanMs = safeCount(entry.spanMs);
+        return [out];
+    });
+}
+
+/**
+ * The anonymised summary, the floor's round state and the newest event-log
+ * entries as `BugReportDiagnostics.connection` (`BugReportConnectionSchema`,
+ * pmd-contracts #97): the summary minus its build (the report has its own),
+ * every list cut to the contract's cap and every word checked against the
+ * contract's list. Null when the session had nothing online (`hadOnlineSession`).
+ */
+export function buildBugReportConnection(input: BugReportConnectionInput): BugReportConnection | null {
+    const { summary } = input;
+    if (!hadOnlineSession(summary)) return null;
+    const connectivity = summary.connectivity;
+    const log = summary.log;
+    return {
+        reportTag: summary.reportTag !== null && BUG_REPORT_PARTY_TAG.test(summary.reportTag) ? summary.reportTag : null,
+        party: { active: summary.party.active, size: small(summary.party.size, 1) },
+        inWorld: summary.inWorld,
+        location: summary.location,
+        floor: summary.floor === null ? null : small(summary.floor, 0),
+        isHost: summary.isHost,
+        links: summary.links.slice(0, L.linksMax).map(link => ({
+            room: link.room,
+            peer: reportAlias(link.peer),
+            samples: safeMeasure(link.samples),
+            medianMs: safeMeasure(link.medianMs),
+            jitterMs: safeMeasure(link.jitterMs),
+            route: link.route,
+            relayProtocol: link.relayProtocol,
+            session: link.session
+                ? {
+                      samples: safeCount(link.session.samples),
+                      minMs: safeMeasure(link.session.minMs),
+                      medianMs: safeMeasure(link.session.medianMs),
+                      maxMs: safeMeasure(link.session.maxMs),
+                  }
+                : null,
+        })),
+        hostChanges: safeCount(summary.hostChanges),
+        desyncs: safeCount(summary.desyncs),
+        recoveries: safeCount(summary.recoveries),
+        connectivity: {
+            routes: connectivity.routes.slice(0, L.connectionsMax).map(link => ({ peer: reportAlias(link.peer), route: link.route })),
+            ...(connectivity.relayProtocols
+                ? {
+                      relayProtocols: connectivity.relayProtocols
+                          .slice(0, L.connectionsMax)
+                          .map(link => ({ peer: reportAlias(link.peer), protocol: link.protocol })),
+                  }
+                : {}),
+            localCandidates: [...connectivity.localCandidates],
+            turn: connectivity.turn,
+            ...(connectivity.account !== undefined ? { account: connectivity.account } : {}),
+            rejoin: reportRejoin(connectivity.rejoin),
+        },
+        intentDelivery: summary.intentDelivery
+            ? {
+                  pending: safeCount(summary.intentDelivery.pending),
+                  oldestAgeMs: safeCount(summary.intentDelivery.oldestAgeMs),
+                  maxTries: safeCount(summary.intentDelivery.maxTries),
+                  resends: safeCount(summary.intentDelivery.resends),
+                  giveUps: safeCount(summary.intentDelivery.giveUps),
+                  buffered: safeCount(summary.intentDelivery.buffered),
+              }
+            : null,
+        turnClock: summary.turnClock
+            ? {
+                  round: safeCount(summary.turnClock.round),
+                  waitingOn: safeCount(summary.turnClock.waitingOn),
+                  waitedMs: safeCount(summary.turnClock.waitedMs),
+              }
+            : null,
+        health: reportHealth(summary.health),
+        world: reportWorld(summary.world),
+        attempts: summary.attempts.slice(-L.attemptsMax).map(reportAttempt),
+        log: {
+            entries: safeCount(log.entries),
+            dropped: safeCount(log.dropped),
+            sessionMs: safeCount(log.sessionMs),
+            traffic: {
+                party: { send: safeCount(log.traffic.party.send), recv: safeCount(log.traffic.party.recv) },
+                world: { send: safeCount(log.traffic.world.send), recv: safeCount(log.traffic.world.recv) },
+            },
+        },
+        round: reportRound(input.round),
+        recentEvents: reportRecentEvents(input.events),
+    };
 }
