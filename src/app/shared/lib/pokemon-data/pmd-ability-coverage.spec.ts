@@ -119,6 +119,33 @@ describe('pmd-ability coverage: the damage halves the rows promise', () => {
         expect(hit('Ice Beam', ['Telepathy'], both) / hit('Ice Beam', ['Telepathy'], ['Huge Power'])).toBeCloseTo(0.5, 1);
     });
 
+    it.each([
+        ['Weak Armor', 'Bullet Seed'],
+        ['Stamina', 'Bullet Seed'],
+        ['Water Compaction', 'Water Shuriken'],
+        ['Wind Rider', 'Hurricane'],
+    ])('never hands the calc %s, which the resolver applies when a hit lands (#6486, part 8)', (ability, move) => {
+        // The calc changed the stat between the strikes of one multi-strike
+        // roll (Bullet Seed ×1.41 into Weak Armor), and zeroed a wind hit
+        // into Wind Rider. The dungeon rolls each strike alone and turns the
+        // wind move away first, so neither was ever its rule there; now the
+        // calc holds none of them, whatever the strike count.
+        expect(PMD_ABILITY_EFFECTS[ability]?.mechanic.kind).not.toBe('smogonDamage');
+        expect(ratio(ability, move, 'defender')).toBe(1);
+    });
+
+    it.each([
+        ['Intrepid Sword', 'Tackle', 'attacker'],
+        ['Dauntless Shield', 'Tackle', 'defender'],
+    ] as const)('never hands the calc %s, whose stage the floor entry raises for real (#6486, part 10)', (ability, move, side) => {
+        // The calc added its +1 stage to every hit (Tackle ×1.47 from Zacian,
+        // ×0.68 into Zamazenta), before the floor began and after a Wonder
+        // Tile took the stage away. The stage is raised on the stage path as
+        // the holder arrives now, and the damage step reads it from there.
+        expect(PMD_ABILITY_EFFECTS[ability]?.mechanic.kind).toBe('floorEntryStatRise');
+        expect(ratio(ability, move, side)).toBe(1);
+    });
+
     it('gives the calc Bruxish’s Strong Jaw, never its Dazzling, which the resolver applies', () => {
         const bite = (abilities: string[]) =>
             calculatePMDDamage('Bruxish', 'Mew', 'Crunch', {

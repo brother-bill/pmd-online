@@ -1,9 +1,25 @@
-import type { DungeonEntity } from './entity-types';
+import type { AbilityField, DungeonEntity } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
-import type { MoveFlagImmunity, WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
-import { getPMDAbilityMechanics, moveIgnoresAbilities, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import type { HitStat, MoveFlagImmunity, WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
+import {
+    FIELD_AURA_KINDS,
+    abilityHasKind,
+    convertedMoveType,
+    highestStatBoost,
+    highestStatOf,
+    UNCOPYABLE_ABILITIES,
+    UNSWAPPABLE_ABILITIES,
+} from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
+import type { PMDTerrain } from '../../../../shared/lib/pokemon-data/pmd-types';
+import {
+    abilityFormePair,
+    abilityFormeTarget,
+    getPMDAbilityMechanics,
+    moveIgnoresAbilities,
+    pmdGenerations,
+} from '../../../../shared/lib/pokemon-data';
 import { PMD_NEUTRAL } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { raiseTravelSpeedBase } from './travel-speed';
@@ -11,6 +27,7 @@ import type { TypeName } from '@pkmn/data';
 import { who } from './log-ref';
 import { isEnemy } from './entity-queries';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
+import { indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
 
 /**
  * Runtime for PMD ability MECHANICS. The data (per-ability `mechanic` specs)
@@ -90,8 +107,21 @@ export function withAbilitiesSuppressed<T>(
  * up a bare body with no stats for a trap that never needed them.
  */
 export function activeAbilities(entity: DungeonEntity): string[] {
+    if (!entity.stats || suppressed(entity)) return [];
+    return heldAbilities(entity);
+}
+
+/**
+ * The abilities this body holds, working or not: the one an ability swap
+ * gave it for the floor (`EntityStats.abilityOverride`, #6486 part 17) in
+ * place of both of its own, else its own in slot order. `activeAbilities`
+ * is this less Gastro Acid and a Mold Breaker; the swaps read this one to
+ * ask what a body has to give or to lose.
+ */
+export function heldAbilities(entity: DungeonEntity): string[] {
     const stats = entity.stats;
-    if (!stats || suppressed(entity)) return [];
+    if (!stats) return [];
+    if (stats.abilityOverride) return [stats.abilityOverride];
     const out: string[] = [];
     if (stats.ability) out.push(stats.ability);
     if (stats.secondAbility && stats.secondAbility !== stats.ability) out.push(stats.secondAbility);
@@ -150,6 +180,8 @@ export function hasActiveAbility(entity: DungeonEntity, name: string): boolean {
  * Own Tempo, Inner Focus, Water Veil, Magma Armor, Vital Spirit, Comatose).
  * A row with a `weather` holds only under that sky (Leaf Guard in sun), so
  * the caller passes the floor's weather; without it such a row never holds.
+ * A row with a `forme` holds only while the body is in it (Shields Down's
+ * Meteor Form).
  */
 export function abilityBlocksStatus(
     entity: DungeonEntity,
@@ -160,7 +192,9 @@ export function abilityBlocksStatus(
         h =>
             h.mechanic.kind === 'statusImmunity' &&
             h.mechanic.statuses.includes(status) &&
-            (h.mechanic.weather === undefined || h.mechanic.weather === weather),
+            (h.mechanic.weather === undefined || h.mechanic.weather === weather) &&
+            // Shields Down's Meteor Form (#6486, part 18): only in that forme.
+            (h.mechanic.forme === undefined || h.mechanic.forme === entity.formeSpecies),
     );
 }
 
@@ -464,6 +498,47 @@ export function abilityNormalizes(attacker: DungeonEntity): boolean {
     return !!mechanicOf(attacker, 'normalize');
 }
 
+/**
+ * Refrigerate, Aerilate, Pixilate (#6486, part 14): the type this body's
+ * abilities make its move `moveId` of `type` this use, Normalize's sibling
+ * (`strikeMoveType` reads both). Undefined when none converts it; the rule
+ * is pmd-damage's too (`convertedMoveType`), so the damage and every
+ * type-keyed reaction agree.
+ */
+export function abilityConvertedMoveType(
+    attacker: DungeonEntity,
+    moveId: string,
+    type: string | undefined,
+): TypeName | undefined {
+    return convertedMoveType(activeAbilities(attacker), moveId, type)?.type;
+}
+
+/**
+ * The type `move` has when this body uses it, as its abilities make it
+ * (Normalize, then a conversion), for a reader that scores a move without
+ * striking (the enemy AI). The floor's retypes are `strikeMoveType`'s.
+ */
+export function abilityMoveType(attacker: DungeonEntity, move: Pick<PMDMove, 'id' | 'type'>): TypeName {
+    if (abilityNormalizes(attacker)) return 'Normal';
+    return abilityConvertedMoveType(attacker, move.id, move.type) ?? move.type;
+}
+
+/**
+ * Parental Bond (#6486, part 14): the share of the damage a second strike
+ * of this body's damaging move deals, or 0 when it does not strike again.
+ * `strikesOnce` is the caller's: a move that already strikes more than once
+ * strikes as usual.
+ */
+export function abilityStrikesAgainScale(attacker: DungeonEntity, strikesOnce: boolean): number {
+    if (!strikesOnce) return 0;
+    return mechanicOf(attacker, 'moveStrikesAgain')?.damageScale ?? 0;
+}
+
+/** Stakeout (#6486, part 14): this body's hits are stronger on a target that just arrived. */
+export function abilityStakesOut(attacker: DungeonEntity): boolean {
+    return !!mechanicOf(attacker, 'freshTargetPower');
+}
+
 /** Liquid Ooze — draining the holder hurts the drainer by the same amount. */
 export function abilityReversesDrain(defender: DungeonEntity): boolean {
     return !!mechanicOf(defender, 'reverseDrain');
@@ -642,6 +717,33 @@ export function abilityPicksUpOnFloorEntry(entity: DungeonEntity): boolean {
     return !!mechanicOf(entity, 'floorEntryPickup');
 }
 
+/*
+ * Finding and taking items (#6486, part 13): Honey Gather, Ball Fetch,
+ * Magician and Pickpocket (pmd-ability-effects.ts, "Finding and taking
+ * items").
+ */
+
+/** Honey Gather: what the holder may find as a floor begins, or undefined. */
+export function abilityFloorEntryFind(entity: DungeonEntity): { ability: string; item: string; chance: number } | undefined {
+    const hit = held(entity, 'floorEntryFind');
+    return hit ? { ability: hit.name, item: hit.mechanic.item, chance: hit.mechanic.chance } : undefined;
+}
+
+/**
+ * Ball Fetch: the ability that brings a missed throw back to `entity`, or
+ * undefined. Only while its hands are empty and it has not fetched one on
+ * this floor (`EntityStats.ballFetched`).
+ */
+export function abilityFetchesMissedThrow(entity: DungeonEntity): string | undefined {
+    if (entity.heldItem || entity.stats?.ballFetched || (entity.stats?.hp ?? 0) <= 0) return undefined;
+    return held(entity, 'fetchMissedThrow')?.name;
+}
+
+/** Magician: the ability with which `attacker` takes a struck foe's item, or undefined. */
+export function abilityTakesStruckItem(attacker: DungeonEntity): string | undefined {
+    return held(attacker, 'strikeTakesItem')?.name;
+}
+
 /** Bad Dreams — what it does to sleepers, or undefined when not held. */
 export function abilitySleepAura(
     entity: DungeonEntity,
@@ -681,9 +783,9 @@ export function abilityPairSpecialScalar(
  * `isEnemy` spells, so a spar's opposing mirror is nobody's teammate.
  *
  * The ONE helper for "teammates near the holder" (#6486): the team
- * abilities below read it, and so does anything later that reaches the
- * team around a holder (the damage auras: Friend Guard, Battery, Power
- * Spot). `bodies` is whoever stands on the floor, both sides, a party
+ * abilities below read it, and so do Battery, Power Spot and Friend Guard
+ * (`abilityTeamPowerAround`, `abilityTeamGuardsAround`, #6486 part 20), and
+ * anything later that reaches the team around a holder. `bodies` is whoever stands on the floor, both sides, a party
  * member's mirror included (`TurnEngineContext.getFloorBodies`); reading a
  * mirror's ability writes nothing to it.
  */
@@ -828,6 +930,75 @@ export function abilityTeamHost(
         if (host) return { holder, ability: host.name, fraction: host.mechanic.fraction };
     }
     return undefined;
+}
+
+/*
+ * Damage auras (#6486, part 20): Battery, Power Spot, Friend Guard, Dark
+ * Aura, Fairy Aura, Aura Break and the Ruin four. Each answers with ability
+ * NAMES, which the strike hands pmd-damage (`strikeDamageContext`), where
+ * the step reads their rows. None reads RNG.
+ */
+
+/** The names of `bodies`' working abilities that give one of `kinds`, each once, in body order. */
+function abilitiesWithKind(bodies: readonly DungeonEntity[], kinds: ReadonlySet<MechanicKind>): string[] {
+    const out: string[] = [];
+    for (const body of bodies) {
+        for (const name of activeAbilities(body)) {
+            if (!out.includes(name) && abilityHasKind(name, kinds)) out.push(name);
+        }
+    }
+    return out;
+}
+
+const TEAM_POWER: ReadonlySet<MechanicKind> = new Set(['teamPower']);
+const TEAM_GUARD: ReadonlySet<MechanicKind> = new Set(['teamDamageScalar']);
+
+/**
+ * Battery, Power Spot: the abilities of `attacker`'s teammates near it
+ * (`teammatesNear`) that power its hits. Never its own: the holder powers
+ * the team around it.
+ */
+export function abilityTeamPowerAround(attacker: DungeonEntity, bodies: readonly DungeonEntity[]): string[] {
+    return abilitiesWithKind(teammatesNear(attacker, bodies), TEAM_POWER);
+}
+
+/**
+ * Friend Guard: the abilities of `target`'s teammates near it that soften
+ * `attacker`'s hit. Never its own, and none against a Mold Breaker, which
+ * walks past a teammate's ability as it walks past the target's
+ * (`passesTeamVeils`).
+ */
+export function abilityTeamGuardsAround(
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+    bodies: readonly DungeonEntity[],
+): string[] {
+    if (passesTeamVeils(attacker, target)) return [];
+    return abilitiesWithKind(teammatesNear(target, bodies), TEAM_GUARD);
+}
+
+/**
+ * Dark Aura, Fairy Aura, Aura Break and the Ruin four (`FIELD_AURA_KINDS`):
+ * the abilities of every OTHER living body, either side, that stands within
+ * `BALANCE.abilities.fieldAuraRadius` tiles of `attacker` or `target`, so
+ * the hit is in its reach. The two sides' own are the strike's own
+ * abilities, read beside these. A decoy is no Pokémon to hold one.
+ */
+export function abilityFieldAurasAround(
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+    bodies: readonly DungeonEntity[],
+    radius: number = BALANCE.abilities.fieldAuraRadius,
+): string[] {
+    const near = bodies.filter(
+        body =>
+            body.id !== attacker.id &&
+            body.id !== target.id &&
+            !body.isDecoy &&
+            (body.stats?.hp ?? 0) > 0 &&
+            (chebyshev(body.position, attacker.position) <= radius || chebyshev(body.position, target.position) <= radius),
+    );
+    return abilitiesWithKind(near, FIELD_AURA_KINDS);
 }
 
 /*
@@ -1117,6 +1288,167 @@ export function resolveFloorWeatherSetter(
     return resolveWeatherVerdicts(weatherSetterVerdicts(entities));
 }
 
+/*
+ * Terrain and weather setters (#6486, part 16): the four Surges, Hadron
+ * Engine, Delta Stream's winds, and Sand Spit and Seed Sower's on-hit field
+ * (pmd-ability-effects.ts, "Terrain and weather setters"). Orichalcum
+ * Pulse's sun and Delta Stream's clear sky are weather verdicts above.
+ */
+
+/**
+ * The order two terrain abilities on one floor are settled in: the first
+ * present wins. The floor conditions' own order (`TERRAINS`), so the answer
+ * is a function of the set of terrains, whoever lists them.
+ */
+const TERRAIN_SETTER_ORDER: readonly PMDTerrain[] = ['electricTerrain', 'grassyTerrain', 'mistyTerrain', 'psychicTerrain'];
+
+/**
+ * The terrain the terrain setters among `entities` lay as a floor begins
+ * (`terrainSetter`), with the body and ability that lay it, or undefined
+ * when none does. Fainted bodies and suppressed abilities lay nothing.
+ * Reads no RNG.
+ */
+export function floorEntryTerrain(
+    entities: readonly (DungeonEntity | undefined)[],
+): { terrain: PMDTerrain; holder: DungeonEntity; ability: string } | undefined {
+    const laid = new Map<PMDTerrain, { holder: DungeonEntity; ability: string }>();
+    for (const entity of entities) {
+        if (!entity || (entity.stats?.hp ?? 1) <= 0) continue;
+        for (const { name, mechanic } of mechanicsOf(entity)) {
+            if (mechanic.kind === 'terrainSetter' && !laid.has(mechanic.terrain)) {
+                laid.set(mechanic.terrain, { holder: entity, ability: name });
+            }
+        }
+    }
+    const terrain = TERRAIN_SETTER_ORDER.find(t => laid.has(t));
+    return terrain ? { terrain, ...laid.get(terrain)! } : undefined;
+}
+
+/**
+ * Delta Stream: is a living body with working strong winds (`strongWinds`)
+ * among `bodies`, the floor's? The strike context's `strongWinds` reads
+ * this. Reads no RNG.
+ */
+export function abilityStrongWindsOnFloor(bodies: readonly (DungeonEntity | undefined)[]): boolean {
+    return bodies.some(body => !!body && (body.stats?.hp ?? 1) > 0 && !!held(body, 'strongWinds'));
+}
+
+/*
+ * Stat changes when hit (#6486, part 8): Weak Armor, Stamina, Wind Rider,
+ * Rattled, Thermal Exchange, Water Compaction, Cotton Down, Gooey,
+ * Justified, Steam Engine, Anger Shell and Berserk, one `hitStatChange`
+ * kind (pmd-ability-effects.ts, "Stat changes when hit").
+ */
+
+/** What a strike was, for the on-hit reactions that read more than the move (`hitStatChange`). */
+export interface HitFacts {
+    /** The type it struck with (`strikeMoveType`'s); absent for a typeless swing. */
+    type?: TypeName;
+    /** The holder's HP before the hit (Anger Shell, Berserk). */
+    hpBefore?: number;
+    /** Everybody on the floor, both sides (Cotton Down's reach). */
+    bodies?: readonly DungeonEntity[];
+    /**
+     * False when Hit-and-Runner slipped the attacker away: nothing lands on
+     * the attacker, and nothing else that counters (Run Away). The holder's
+     * own stat changes and Cotton Down's still happen. Default true.
+     */
+    counters?: boolean;
+    /**
+     * The hit was the regular attack, which borrows Tackle's numbers but is
+     * no move: Cursed Body has nothing to disable.
+     */
+    regular?: boolean;
+}
+
+/** The dex's flags for a move, by name (contact, wind). */
+function dexFlags(move: Pick<PMDMove, 'name'> | null | undefined): Readonly<Record<string, unknown>> | undefined {
+    return move ? (pmdGenerations.get(9).moves.get(move.name)?.flags as Readonly<Record<string, unknown>> | undefined) : undefined;
+}
+
+/** Does this hit set off a `hitStatChange` row? No RNG. */
+function hitSetsOff(
+    mechanic: MechanicOf<'hitStatChange'>,
+    defender: DungeonEntity,
+    move: PMDMove | null,
+    facts: HitFacts | undefined,
+): boolean {
+    if (mechanic.crossesHp !== undefined) {
+        const line = defender.stats.maxHp * mechanic.crossesHp;
+        const before = facts?.hpBefore;
+        if (before === undefined || before <= line || defender.stats.hp > line) return false;
+    }
+    const on = mechanic.on;
+    switch (on) {
+        case 'any':
+            return true;
+        case 'physical':
+            return move?.category === 'Physical';
+        case 'contact':
+            // The regular attack is a blow (the guards read it so), and it
+            // borrows Tackle, a contact move.
+            return !move || !!dexFlags(move)?.['contact'];
+        case 'wind':
+            return !!dexFlags(move)?.['wind'];
+        default: {
+            const type = facts ? facts.type : move?.type;
+            return type !== undefined && on.types.includes(type);
+        }
+    }
+}
+
+/** The bodies a firing `hitStatChange` row changes. */
+function statChangeBodies(
+    mechanic: MechanicOf<'hitStatChange'>,
+    attacker: DungeonEntity,
+    defender: DungeonEntity,
+    facts: HitFacts | undefined,
+): DungeonEntity[] {
+    switch (mechanic.target) {
+        case 'holder':
+            return [defender];
+        case 'attacker':
+            return attacker.stats.hp > 0 ? [attacker] : [];
+        case 'around': {
+            // Cotton Down: every other body in reach, either side, but a
+            // team's leader, ours or a party member's, whose speed only its
+            // own player's game decides (its line says so).
+            const radius = mechanic.radius ?? BALANCE.abilities.cottonDownRadius;
+            return (facts?.bodies ?? [attacker]).filter(
+                body =>
+                    body.id !== defender.id &&
+                    !body.isPlayer &&
+                    !body.isRemotePeer &&
+                    !body.isDecoy &&
+                    (body.stats?.hp ?? 0) > 0 &&
+                    chebyshev(body.position, defender.position) <= radius,
+            );
+        }
+    }
+}
+
+/** One on-hit stat change for the caller to apply: the ability, and the stages. */
+export interface TurnedMoveStatChange {
+    ability: string;
+    stages: Partial<Record<HitStat, number>>;
+}
+
+/**
+ * Wind Rider: the stat changes `holder` makes when its immunity turns a
+ * move with these dex `flags` away (a `wind` row beside a `wind`
+ * `moveFlagImmunity`). Such a move never lands, so `reactToHit` never sees
+ * it; the caller applies these where it turns the move away. Reads no RNG.
+ */
+export function abilityStatChangesOnTurnedMove(
+    holder: DungeonEntity,
+    flags: Partial<Record<MoveFlagImmunity, unknown>> | undefined,
+): TurnedMoveStatChange[] {
+    if (!flags?.wind || !abilityBlocksMoveFlag(holder, flags)) return [];
+    return mechanicsOf(holder)
+        .filter(h => h.mechanic.kind === 'hitStatChange' && h.mechanic.on === 'wind' && h.mechanic.target === 'holder')
+        .map(h => ({ ability: h.name, stages: (h.mechanic as MechanicOf<'hitStatChange'>).stages }));
+}
+
 /** Injected effects the on-hit reactions need — keeps this module combat-free. */
 export interface AbilityHitHooks {
     /** Seeded, host-authoritative gameplay RNG (same stream as crit/secondaries). */
@@ -1127,18 +1459,155 @@ export interface AbilityHitHooks {
      * infatuation is refused unless it knows whose charm it was (and that
      * the two genders differ).
      */
-    applyStatus(entity: DungeonEntity, status: StatusType, source?: DungeonEntity): boolean;
+    applyStatus(
+        entity: DungeonEntity,
+        status: StatusType,
+        source?: DungeonEntity,
+        data?: { moveName?: string },
+    ): boolean;
     /** Deal recoil HP to an entity (Rough Skin); caller owns the faint sweep. */
     dealRecoil(entity: DungeonEntity, amount: number): void;
     /** Queue a combat-log line (a `dungeon.log.*` key + params). */
     addMessage: AddMessage;
+    /**
+     * Change `body`'s stats by main-series `stages` through the move stage
+     * path (Simple, Contrary, Clear Body, Mist; `spe` one speed level, timed),
+     * the holder `source` as the one who changed them (`hitStatChange`).
+     * Absent in a harness that never reads those rows.
+     */
+    changeStats?(body: DungeonEntity, stages: Partial<Record<HitStat, number>>, source: DungeonEntity): void;
+    /**
+     * Lay a seen `trap` on the tile `at` (Toxic Debris, `hitLaysTrap`).
+     * True when it was laid; false on a party floor, or a tile that cannot
+     * take one. Absent in a harness that never reads that row.
+     */
+    layTrap?(at: { x: number; y: number }, trap: string): boolean;
+    /**
+     * Move `from`'s held item into `taker`'s empty hands by `ability`
+     * (Pickpocket, `contactTakesItem`), through the turn engine's one door
+     * (`TurnEngine.takeItemByAbility`), which prints the line. True when it
+     * moved. Absent in a harness that never reads that row.
+     */
+    takeItem?(taker: DungeonEntity, from: DungeonEntity, ability: string): boolean;
+    /**
+     * Start `field`'s sky or lay its terrain by `holder`'s `ability` (Sand
+     * Spit, Seed Sower: `hitSetsField`), through the turn engine's one door
+     * (`TurnEngine.setFieldByAbility`), which prints the lines. True when the
+     * floor changed. Absent in a harness that never reads those rows.
+     */
+    setField?(holder: DungeonEntity, field: AbilityField, ability: string): boolean;
+    /**
+     * Make `holder` Charged (Wind Power, Electromorphosis: `hitCharges`)
+     * through the status engine, so the status rides the strike's
+     * `statusApplied` to the other copies. True when it landed. Absent in a
+     * harness that never reads that row.
+     */
+    charge?(holder: DungeonEntity): boolean;
+    /**
+     * Give each body in `changes` its new ability for the floor (Mummy,
+     * Lingering Aroma, Wandering Spirit: `contactGivesAbility`,
+     * `contactSwapsAbility`), through the turn engine's one door
+     * (`TurnEngine.changeAbilities`): all of them or none. True when they
+     * changed. Absent in a harness that never reads those rows.
+     */
+    changeAbilities?(changes: readonly AbilityChange[]): boolean;
 }
+
+/** One body's new ability in an ability swap (`TurnEngine.changeAbilities`). */
+export interface AbilityChange {
+    body: DungeonEntity;
+    ability: string;
+}
+
+/*
+ * Ability swaps (#6486, part 17): Mummy, Lingering Aroma and Wandering
+ * Spirit here and in `reactToHit`; Receiver and Trace below, read by the
+ * turn engine (pmd-ability-effects.ts, "Ability swaps").
+ */
+
+/**
+ * True when one of the abilities this body holds belongs to its species or
+ * form (`UNSWAPPABLE_ABILITIES`: Stance Change, Schooling, Disguise …), so
+ * no swap changes it. Read off what it holds, working or not, so Gastro
+ * Acid does not open it up. Reads no RNG.
+ */
+export function abilityLocked(entity: DungeonEntity): boolean {
+    return heldAbilities(entity).some(name => UNSWAPPABLE_ABILITIES.has(name));
+}
+
+/**
+ * The ability Trace or Receiver takes from `source`: its first working
+ * ability that can be copied (`UNCOPYABLE_ABILITIES`), or undefined. A
+ * body under Gastro Acid has none to give.
+ */
+function copyableAbility(source: DungeonEntity): string | undefined {
+    return activeAbilities(source).find(name => !UNCOPYABLE_ABILITIES.has(name));
+}
+
+/** An ability a swap took on, for the log line and the door. */
+export interface AbilityCopy {
+    /** The ability that did it (Receiver, Trace). */
+    ability: string;
+    /** The ability it took. */
+    copied: string;
+    /** Whose ability it took. */
+    from: DungeonEntity;
+}
+
+/**
+ * Receiver (`inheritsFaintedAbility`): the ability `holder` takes because
+ * `fallen`, a teammate within reach, fainted, or undefined. The caller
+ * makes the change through `TurnEngine.changeAbilities`. Reads no RNG.
+ */
+export function abilityInheritedOnFaint(holder: DungeonEntity, fallen: DungeonEntity): AbilityCopy | undefined {
+    if (holder.id === fallen.id || holder.isDecoy || (holder.stats?.hp ?? 0) <= 0) return undefined;
+    if (isEnemy(holder) !== isEnemy(fallen)) return undefined;
+    const receiver = held(holder, 'inheritsFaintedAbility');
+    if (!receiver || chebyshev(holder.position, fallen.position) > receiver.mechanic.radius) return undefined;
+    if (abilityLocked(holder)) return undefined;
+    const copied = copyableAbility(fallen);
+    return copied ? { ability: receiver.name, copied, from: fallen } : undefined;
+}
+
+/**
+ * Trace (`floorEntryCopyAbility`): the ability `holder` copies as it
+ * arrives, from the nearest living foe in `bodies` with one it can copy
+ * (Chebyshev tiles; the first in `bodies` on a tie), or undefined. The
+ * caller makes the change through `TurnEngine.changeAbilities`. Reads no
+ * RNG: the nearest foe, not a random one, so every screen picks the same.
+ */
+export function abilityTraceCopy(holder: DungeonEntity, bodies: readonly DungeonEntity[]): AbilityCopy | undefined {
+    const trace = held(holder, 'floorEntryCopyAbility');
+    if (!trace || abilityLocked(holder)) return undefined;
+    let best: AbilityCopy | undefined;
+    let bestDistance = Infinity;
+    for (const body of bodies) {
+        if (body.id === holder.id || body.isDecoy || (body.stats?.hp ?? 0) <= 0) continue;
+        if (isEnemy(body) === isEnemy(holder)) continue;
+        const distance = chebyshev(body.position, holder.position);
+        if (distance >= bestDistance) continue;
+        const copied = copyableAbility(body);
+        if (!copied) continue;
+        best = { ability: trace.name, copied, from: body };
+        bestDistance = distance;
+    }
+    return best;
+}
+
+/** A contact move or the regular attack (a blow, as the guards read it). */
+function isBlow(move: PMDMove | null, facts?: HitFacts): boolean {
+    return !!(facts?.regular || !move || dexFlags(move)?.['contact']);
+}
+
 
 /**
  * Resolve the DEFENDER's on-being-hit ability reactions after a damaging hit
  * landed and the defender survived (Static/Poison Point/Flame Body contact
  * status, Effect Spore's random status, Rough Skin recoil). The reaction lands
  * on the ATTACKER.
+ *
+ * The on-hit stat changes (`hitStatChange`: Weak Armor, Gooey, Cotton
+ * Down …) are read here too, from `facts`.
  *
  * @param damageDealt post-tuning damage the defender actually took (Rough Skin scales off it).
  */
@@ -1148,14 +1617,24 @@ export function resolveDefenderOnHit(
     move: PMDMove | null,
     damageDealt: number,
     hooks: AbilityHitHooks,
+    facts?: HitFacts,
 ): void {
-    if (attacker.stats.hp <= 0 || attacker.id === defender.id || damageDealt <= 0) return;
+    if (attacker.id === defender.id || damageDealt <= 0) return;
+    const counters = facts?.counters ?? true;
     // Each of the defender's abilities reacts in slot order (a Pokémon has
     // both, Explorers of Sky's rule), so a one-ability body draws exactly
-    // what it drew before.
+    // what it drew before. What lands on the attacker, or counters it,
+    // waits for a living attacker that did not slip away; a stat change on
+    // the holder or around it does not.
     for (const { name, mechanic } of mechanicsOf(defender)) {
-        if (attacker.stats.hp <= 0) return;
-        reactToHit(attacker, defender, move, damageDealt, hooks, name, mechanic);
+        // A change to the holder, around it or to the floor is no answer to
+        // the attacker: it happens whoever struck and however they left.
+        const answers =
+            !(mechanic.kind === 'hitStatChange' && mechanic.target !== 'attacker') &&
+            mechanic.kind !== 'hitSetsField' &&
+            mechanic.kind !== 'hitCharges';
+        if (answers && (!counters || attacker.stats.hp <= 0)) continue;
+        reactToHit(attacker, defender, move, damageDealt, hooks, name, mechanic, facts);
     }
 }
 
@@ -1167,6 +1646,7 @@ function reactToHit(
     hooks: AbilityHitHooks,
     ability: string,
     mechanic: PMDAbilityMechanic,
+    facts?: HitFacts,
 ): void {
     switch (mechanic.kind) {
         case 'contactStatus':
@@ -1257,7 +1737,723 @@ function reactToHit(
             }
             break;
         }
+        case 'hitStatChange': {
+            // Weak Armor, Stamina, Gooey, Cotton Down, Anger Shell … (#6486,
+            // part 8). No draw: the gate is the hit itself.
+            if (!hooks.changeStats || !hitSetsOff(mechanic, defender, move, facts)) break;
+            const bodies = statChangeBodies(mechanic, attacker, defender, facts);
+            if (bodies.length === 0) break;
+            hooks.addMessage('dungeon.log.ability.hit-stats', { name: who(defender), ability });
+            for (const body of bodies) hooks.changeStats(body, mechanic.stages, defender);
+            break;
+        }
+        case 'hitDisablesMove':
+            // Cursed Body (#6486, part 11): the move that hit is disabled for
+            // its user, the `disable` status naming it. The regular attack
+            // is no move, so it is tested before the draw and draws nothing.
+            if (!move || facts?.regular) break;
+            if (hooks.rng() < mechanic.chance && hooks.applyStatus(attacker, 'disable', defender, { moveName: move.name })) {
+                hooks.addMessage('dungeon.log.ability.affected', {
+                    name: who(attacker),
+                    source: who(defender),
+                    ability,
+                });
+            }
+            break;
+        case 'hitLaysTrap': {
+            // Toxic Debris (#6486, part 11): a wild holder's physical hit from
+            // the player's team leaves the trap on the attacker's tile. A
+            // floor's traps are the wild side's, so a holder on the player's
+            // team lays none. The turn engine refuses a party floor and a
+            // tile that cannot take one. No draw.
+            if (!hooks.layTrap || !isEnemy(defender) || isEnemy(attacker)) break;
+            if (move?.category !== 'Physical') break;
+            const at = { ...attacker.position };
+            if (hooks.layTrap(at, mechanic.trap)) {
+                hooks.addMessage('dungeon.log.ability.toxic-debris', {
+                    name: who(defender),
+                    ability,
+                    target: who(attacker),
+                    trap: indefiniteTrap(mechanic.trap),
+                });
+            }
+            break;
+        }
+        case 'contactGivesAbility': {
+            // Mummy, Lingering Aroma (#6486, part 17): the attacker's
+            // abilities become the holder's for the floor. One that has it
+            // already, or one whose ability is its species' own, keeps its
+            // own (the door refuses the second too). No draw.
+            if (!hooks.changeAbilities || !isBlow(move, facts)) break;
+            if (heldAbilities(attacker).includes(ability) || abilityLocked(attacker)) break;
+            if (hooks.changeAbilities([{ body: attacker, ability }])) {
+                hooks.addMessage('dungeon.log.ability.ability-given', {
+                    name: who(defender),
+                    ability,
+                    target: who(attacker),
+                });
+            }
+            break;
+        }
+        case 'contactSwapsAbility': {
+            // Wandering Spirit (#6486, part 17): the two trade, the holder
+            // taking the attacker's first ability that can be traded. An
+            // attacker with nothing working has nothing to give. No draw.
+            if (!hooks.changeAbilities || !isBlow(move, facts)) break;
+            if (abilityLocked(attacker) || abilityLocked(defender)) break;
+            const taken = activeAbilities(attacker).find(name => !UNSWAPPABLE_ABILITIES.has(name) && name !== ability);
+            if (!taken) break;
+            if (
+                hooks.changeAbilities([
+                    { body: defender, ability: taken },
+                    { body: attacker, ability },
+                ])
+            ) {
+                hooks.addMessage('dungeon.log.ability.ability-swapped', {
+                    name: who(defender),
+                    ability,
+                    target: who(attacker),
+                    copied: taken,
+                });
+            }
+            break;
+        }
+        case 'hitSetsField':
+            // Sand Spit, Seed Sower (#6486, part 16): any damaging hit by
+            // another Pokémon the holder survives. The turn engine's door
+            // refuses a floor that already has it, a sky this game does not
+            // own and a terrain on a party floor. No draw.
+            if (!hooks.setField) break;
+            if (mechanic.weather) hooks.setField(defender, { weather: mechanic.weather }, ability);
+            else if (mechanic.terrain) hooks.setField(defender, { terrain: mechanic.terrain }, ability);
+            break;
+        case 'hitCharges':
+            // Wind Power, Electromorphosis (#6486, part 21): the holder's
+            // own state, so it waits on no living attacker. No draw.
+            if (!hooks.charge || (mechanic.on === 'wind' && !dexFlags(move)?.['wind'])) break;
+            hooks.addMessage('dungeon.log.ability.hit-stats', { name: who(defender), ability });
+            hooks.charge(defender);
+            break;
+        case 'contactTakesItem':
+            // Pickpocket (#6486, part 13): a contact move or the regular
+            // attack (a blow, as the guards read it), from a foe. The turn
+            // engine refuses the rest (`abilityTheftRefusal`). No draw.
+            if (!hooks.takeItem || isEnemy(attacker) === isEnemy(defender)) break;
+            if (!(facts?.regular || !move || dexFlags(move)?.['contact'])) break;
+            hooks.takeItem(defender, attacker, ability);
+            break;
+        case 'gulpMissile': {
+            // Gulp Missile (#6486, part 19): the catch Surf or Dive left in
+            // the holder's mouth is spat at whoever damaged it. Magic Guard
+            // keeps the HP off, and the half that follows still lands. The
+            // resolver re-forms the holder once its mouth is empty. No draw.
+            const caught = defender.stats.gulpMissile;
+            if (!caught) break;
+            defender.stats.gulpMissile = undefined;
+            hooks.addMessage('dungeon.log.ability.gulp-missile', {
+                name: who(defender),
+                ability,
+                target: who(attacker),
+            });
+            if (!abilityBlocksIndirectDamage(attacker)) {
+                hooks.dealRecoil(attacker, Math.max(1, Math.floor(attacker.stats.maxHp * mechanic.damageFraction)));
+            }
+            if (attacker.stats.hp <= 0) break;
+            if (nameId(caught) === nameId(mechanic.catches.high)) {
+                hooks.changeStats?.(attacker, { def: -1 }, defender);
+            } else if (hooks.applyStatus(attacker, 'paralysis', defender)) {
+                hooks.addMessage('dungeon.log.ability.affected', {
+                    name: who(attacker),
+                    source: who(defender),
+                    ability,
+                });
+            }
+            break;
+        }
         default:
             break;
     }
+}
+
+/*
+ * Afflictions the holder spreads (#6486, part 11): Poison Touch, Toxic
+ * Chain, Poison Puppeteer and Corrosion here; Cursed Body and Toxic Debris
+ * are defender reactions, in `reactToHit` (pmd-ability-effects.ts,
+ * "Afflictions the holder spreads").
+ */
+
+/**
+ * Poison Touch, Toxic Chain (`strikeStatus`): `attacker`'s damaging hit
+ * landed on `target` and left it standing, so each such ability rolls its
+ * status onto the target, the attacker as the source. Returns what landed,
+ * for the strike's `statusApplied`. The contact test comes before the
+ * draw, so a holder's special move draws nothing for Poison Touch; Shield
+ * Dust refuses what the draw lands, as it does a move's extra effect.
+ */
+export function resolveAttackerOnHit(
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+    move: PMDMove | null,
+    hooks: Pick<AbilityHitHooks, 'rng' | 'applyStatus' | 'addMessage'>,
+    facts?: HitFacts,
+): StatusType[] {
+    if (attacker.id === target.id || target.stats.hp <= 0) return [];
+    const landed: StatusType[] = [];
+    for (const { name, mechanic } of mechanicsOf(attacker)) {
+        if (mechanic.kind !== 'strikeStatus') continue;
+        // The regular attack is a blow (the guards read it so).
+        if (mechanic.contactOnly && !(facts?.regular || !move || dexFlags(move)?.['contact'])) continue;
+        if (hooks.rng() >= mechanic.chance) continue;
+        if (abilityBlocksSecondaries(target)) {
+            hooks.addMessage('dungeon.log.ability.shield-dust', {
+                name: who(target),
+                ability: abilityNamed(target, 'secondaryImmunity'),
+            });
+            continue;
+        }
+        if (hooks.applyStatus(target, mechanic.status, attacker)) {
+            landed.push(mechanic.status);
+            hooks.addMessage('dungeon.log.ability.affected', {
+                name: who(target),
+                source: who(attacker),
+                ability: name,
+            });
+        }
+    }
+    return landed;
+}
+
+/**
+ * Poison Puppeteer (`poisonConfuses`): the ability that confuses a target
+ * this body has just poisoned, or undefined when it holds none.
+ */
+export function abilityConfusesPoisoned(attacker: DungeonEntity): string | undefined {
+    return held(attacker, 'poisonConfuses')?.name;
+}
+
+/**
+ * Corrosion (`poisonsAnyType`): poison or bad poison laid by `source` lands
+ * on Poison and Steel types too (`statusRefused`'s type immunity).
+ */
+export function abilityPoisonsAnyType(source: DungeonEntity | undefined, status: StatusType): boolean {
+    return !!source && (status === 'poison' || status === 'badPoison') && !!mechanicOf(source, 'poisonsAnyType');
+}
+
+/*
+ * Knockouts (#6486, part 9): Moxie, Chilling Neigh, Grim Neigh, Beast
+ * Boost, Soul-Heart, Supreme Overlord and Innards Out
+ * (pmd-ability-effects.ts, "Knockouts").
+ */
+
+/** One stat rise a knockout earns a body: the ability, and the main-series stages. */
+export interface KnockoutStatChange {
+    ability: string;
+    stages: Partial<Record<HitStat, number>>;
+}
+
+/** A body's five stats as it has them, keyed as `highestStatOf` reads them. */
+function fiveStatsOf(entity: DungeonEntity): Record<HitStat, number> {
+    const { atk, def, spAtk, spDef, speed } = entity.stats;
+    return { atk, def, spa: spAtk, spd: spDef, spe: speed };
+}
+
+/**
+ * Beast Boost's reading (and Protosynthesis's): the holder's highest stat
+ * as it stands, Attack first on a tie (`highestStatOf`).
+ */
+function highestStat(entity: DungeonEntity): HitStat {
+    return highestStatOf(fiveStatsOf(entity));
+}
+
+/**
+ * Moxie, Chilling Neigh, Grim Neigh, Beast Boost: the stat rises `knocker`
+ * earns for knocking `defeated` out, for the caller to apply through the
+ * stage path. None for a body that is down, or that knocked itself out.
+ * Reads no RNG.
+ */
+export function abilityKnockoutStages(knocker: DungeonEntity, defeated: DungeonEntity): KnockoutStatChange[] {
+    if (knocker === defeated || knocker.id === defeated.id || (knocker.stats?.hp ?? 0) <= 0) return [];
+    const out: KnockoutStatChange[] = [];
+    for (const { name, mechanic } of mechanicsOf(knocker)) {
+        if (mechanic.kind !== 'knockoutStatRise') continue;
+        const stat = mechanic.stat === 'highest' ? highestStat(knocker) : mechanic.stat;
+        out.push({ ability: name, stages: { [stat]: 1 } });
+    }
+    return out;
+}
+
+/**
+ * Soul-Heart: the stat rises `holder` makes because `fallen`, another body
+ * on the floor, fainted. None for the fallen body itself or a holder that
+ * is down. Reads no RNG.
+ */
+export function abilityFaintStages(holder: DungeonEntity, fallen: DungeonEntity): KnockoutStatChange[] {
+    if (holder === fallen || holder.id === fallen.id || (holder.stats?.hp ?? 0) <= 0) return [];
+    const out: KnockoutStatChange[] = [];
+    for (const { name, mechanic } of mechanicsOf(holder)) {
+        if (mechanic.kind === 'faintStatRise') out.push({ ability: name, stages: { [mechanic.stat]: 1 } });
+    }
+    return out;
+}
+
+/**
+ * Does `attacker` hold Supreme Overlord, so its strike passes the floor's
+ * tally of its fallen teammates to the damage path (`pmd-damage.ts`'s
+ * `faintedTeamPower` step)? Reads no RNG.
+ */
+export function abilityCountsFaintedTeam(attacker: DungeonEntity): boolean {
+    return !!mechanicOf(attacker, 'faintedTeamPower');
+}
+
+/**
+ * Innards Out: the ability that hurts `attacker` now that its strike has
+ * knocked `holder` out, and the HP it loses (what the hit took from the
+ * holder, `hpBefore`), or undefined. Magic Guard keeps the HP; Damp does
+ * not stop it. Nothing for a self-knockout or an attacker already down.
+ * Reads no RNG.
+ */
+export function abilityInnardsOut(
+    holder: DungeonEntity,
+    attacker: DungeonEntity,
+    hpBefore: number,
+): { ability: string; damage: number } | undefined {
+    if (holder === attacker || holder.id === attacker.id || holder.stats.hp > 0) return undefined;
+    if (attacker.stats.hp <= 0 || hpBefore <= 0 || abilityBlocksIndirectDamage(attacker)) return undefined;
+    const innards = held(holder, 'knockoutHurtsAttacker');
+    return innards ? { ability: innards.name, damage: hpBefore } : undefined;
+}
+
+/*
+ * Floor entry and travel speed (#6486, part 10): Quick Feet, Slow Start,
+ * Intrepid Sword, Dauntless Shield and Supersweet Syrup
+ * (pmd-ability-effects.ts, "Floor entry and travel speed").
+ */
+
+/**
+ * Quick Feet: the ability and the speed levels it holds `entity` faster by
+ * while `afflicted` (the caller's `hasAfflictingStatus`), or undefined when
+ * it holds none, or no rise is due. The status engine lays and lifts the
+ * change (`StatusEngine.syncHeldSpeed`). Reads no RNG.
+ */
+export function abilityAfflictedSpeed(
+    entity: DungeonEntity,
+    afflicted: boolean,
+): { ability: string; levels: number } | undefined {
+    const feet = held(entity, 'afflictedSpeedUp');
+    if (!feet) return undefined;
+    return { ability: feet.name, levels: afflicted ? feet.mechanic.levels : 0 };
+}
+
+/**
+ * Protosynthesis, Quark Drive (#6486, part 15): the ability and the speed
+ * levels it holds `entity` faster by under the floor's `weather` and
+ * `terrain` (the floor's active terrain, or null), or undefined when it
+ * holds neither. The levels are 0 while the sky or terrain is not its own,
+ * or its highest stat is not Speed: the four battle stats are pmd-damage's
+ * step (`highestStatBoost`). The status engine lays and lifts the change
+ * (`StatusEngine.syncHeldSpeed`). Reads no RNG.
+ */
+export function abilityHighestStatSpeed(
+    entity: DungeonEntity,
+    weather: string | null | undefined,
+    terrain: string | null | undefined,
+): { ability: string; levels: number } | undefined {
+    const holder = held(entity, 'highestStatBoost');
+    if (!holder) return undefined;
+    const boost = highestStatBoost(activeAbilities(entity), weather, terrain, fiveStatsOf(entity));
+    return { ability: boost?.ability ?? holder.name, levels: boost?.stat === 'spe' ? boost.speedLevels : 0 };
+}
+
+/** Slow Start: the slow `entity` takes as it arrives on a floor, or undefined. Reads no RNG. */
+export function abilityFloorEntrySlow(entity: DungeonEntity): { ability: string; turns: number } | undefined {
+    const slow = held(entity, 'floorEntrySlow');
+    return slow ? { ability: slow.name, turns: slow.mechanic.turns } : undefined;
+}
+
+/**
+ * Intrepid Sword, Dauntless Shield: the stat rises `entity` makes as it
+ * arrives on a floor, for the caller to apply through the stage path.
+ * Reads no RNG.
+ */
+export function abilityFloorEntryStages(entity: DungeonEntity): KnockoutStatChange[] {
+    const out: KnockoutStatChange[] = [];
+    for (const { name, mechanic } of mechanicsOf(entity)) {
+        if (mechanic.kind === 'floorEntryStatRise') out.push({ ability: name, stages: { [mechanic.stat]: 1 } });
+    }
+    return out;
+}
+
+/**
+ * Supersweet Syrup: the foe of `target` among `arrivals` whose ability, as
+ * it arrives on the floor, takes a stage of evasion off `target`, or
+ * undefined. A foe is a body on the other side (`isEnemy`), within the
+ * row's reach (Chebyshev); one drop however many of them hold it. Reads no
+ * RNG.
+ */
+export function abilityFloorEntryFoeDrop(
+    target: DungeonEntity,
+    arrivals: readonly DungeonEntity[],
+): (TeamAbility & { stages: Partial<Record<string, number>> }) | undefined {
+    if ((target.stats?.hp ?? 0) <= 0 || target.isDecoy) return undefined;
+    for (const holder of arrivals) {
+        if (holder.id === target.id || holder.isDecoy || (holder.stats?.hp ?? 0) <= 0) continue;
+        if (isEnemy(holder) === isEnemy(target)) continue;
+        const syrup = held(holder, 'floorEntryFoeDrop');
+        if (syrup && chebyshev(holder.position, target.position) <= syrup.mechanic.radius) {
+            return { holder, ability: syrup.name, stages: { [syrup.mechanic.stat]: -1 } };
+        }
+    }
+    return undefined;
+}
+
+/*
+ * Answers to a stat change (#6486, part 12): pmd-ability-effects.ts, "Answers
+ * to a stat change". Each reads what LANDED in the stage path
+ * (`CombatResolver.applyStageSteps`); none reads the RNG.
+ */
+
+/** One stat rise an ability makes, in main-series stages, for the stage path. */
+export interface AbilityStatAnswer {
+    ability: string;
+    stages: Partial<Record<'atk' | 'spa', number>>;
+}
+
+/**
+ * Defiant, Competitive: the rises `target` makes because `dropped` of its
+ * stats were lowered by `source`, a foe (a body on the other side). None
+ * for a drop of its own making, a teammate's, or no drop at all.
+ */
+export function abilityDropAnswers(
+    target: DungeonEntity,
+    source: DungeonEntity | undefined,
+    dropped: number,
+): AbilityStatAnswer[] {
+    if (dropped <= 0 || !source || source.id === target.id || isEnemy(source) === isEnemy(target)) return [];
+    if ((target.stats?.hp ?? 0) <= 0) return [];
+    const out: AbilityStatAnswer[] = [];
+    for (const { name, mechanic } of mechanicsOf(target)) {
+        if (mechanic.kind === 'dropAnswer') out.push({ ability: name, stages: { [mechanic.stat]: mechanic.stages * dropped } });
+    }
+    return out;
+}
+
+/**
+ * Opportunist: the bodies among `bodies` that copy a stat raise `raised`
+ * just got: its foes (the other side) within their row's reach
+ * (Chebyshev), standing, and no decoy. The caller keeps to the holders it
+ * owns and to a solo floor.
+ */
+export function abilityRaiseCopiers(raised: DungeonEntity, bodies: readonly DungeonEntity[]): TeamAbility[] {
+    const out: TeamAbility[] = [];
+    for (const holder of bodies) {
+        if (holder.id === raised.id || holder.isDecoy || (holder.stats?.hp ?? 0) <= 0) continue;
+        if (isEnemy(holder) === isEnemy(raised)) continue;
+        const copier = held(holder, 'copyFoeRaise');
+        if (copier && chebyshev(holder.position, raised.position) <= copier.mechanic.radius) {
+            out.push({ holder, ability: copier.name });
+        }
+    }
+    return out;
+}
+
+/**
+ * Guard Dog: the ability that keeps another Pokémon's move (Roar,
+ * Whirlwind, Dragon Tail, Circle Throw, Fling) from moving `entity` off
+ * its tile, or undefined. A warp trap, an item and its own moves are not
+ * held (`abilityResistsWarp` is Suction Cups', which holds them all).
+ */
+export function abilityHoldsAgainstMoves(entity: DungeonEntity): string | undefined {
+    return held(entity, 'moveAnchor')?.name;
+}
+
+/*
+ * Charge, copying and partners (#6486, part 21): pmd-ability-effects.ts,
+ * "Charge, copying and partners". Wind Power and Electromorphosis are
+ * defender reactions, in `reactToHit`; none of these reads the RNG.
+ */
+
+/** Is `moveName` a dance (the dex's `dance` flag), the moves Dancer copies? */
+export function isDanceMove(moveName: string | undefined): boolean {
+    return !!moveName && !!dexFlags({ name: moveName })?.['dance'];
+}
+
+/**
+ * Dancer: the bodies among `bodies` that copy the dance `user` just used:
+ * standing, no decoy, not `user`, within their row's reach (Chebyshev),
+ * either side, in `bodies`' order. The caller keeps to the holders it owns,
+ * to a solo floor, to once a turn, and to a dance that was not itself
+ * copied (or called).
+ */
+export function abilityDanceCopiers(user: DungeonEntity, bodies: readonly DungeonEntity[]): TeamAbility[] {
+    const out: TeamAbility[] = [];
+    for (const holder of bodies) {
+        if (holder.id === user.id || holder.isDecoy || (holder.stats?.hp ?? 0) <= 0) continue;
+        const dancer = held(holder, 'copyDance');
+        if (dancer && chebyshev(holder.position, user.position) <= dancer.mechanic.radius) {
+            out.push({ holder, ability: dancer.name });
+        }
+    }
+    return out;
+}
+
+/**
+ * Commander: the holder among `bodies` that commands `partner` (a body of
+ * its row's `partner` species on the holder's side, in the team abilities'
+ * reach, `teammatesNear`), with the stages it gives, or undefined. One
+ * command however many holders stand near.
+ */
+export function abilityCommandedPartner(
+    partner: DungeonEntity,
+    bodies: readonly DungeonEntity[],
+): (TeamAbility & { stages: Partial<Record<HitStat, number>> }) | undefined {
+    if ((partner.stats?.hp ?? 0) <= 0 || partner.isDecoy) return undefined;
+    for (const holder of teammatesNear(partner, bodies)) {
+        for (const { name, mechanic } of mechanicsOf(holder)) {
+            if (mechanic.kind === 'partnerStatRise' && mechanic.partner === partner.speciesName) {
+                return { holder, ability: name, stages: mechanic.stages };
+            }
+        }
+    }
+    return undefined;
+}
+
+/** When the turn engine asks a `formeChange` ability for its forme (`abilityFormeAt`). */
+export type FormeAbilityMoment = 'turnEnd' | 'floorEntry' | 'leavingFloor';
+
+/** A forme an ability switches its holder to: which ability, and the forme species. */
+export interface AbilityFormeChange {
+    ability: string;
+    forme: string;
+    /** Hunger Switch's flip, which prints no line and is not told to the party as one. */
+    quiet: boolean;
+}
+
+/** True when `entity` is in the alternate forme of `ability`'s pair. */
+function inAlternateForme(entity: DungeonEntity, ability: string): boolean {
+    const pair = abilityFormePair(ability);
+    const forme = entity.formeSpecies;
+    return !!pair && forme !== undefined && forme.toLowerCase() === pair.alternate.species.toLowerCase();
+}
+
+/**
+ * Formes that change mid-floor (#6486, part 18): the forme this body's
+ * ability switches it to at `moment`, or null when it stays as it is.
+ * `turnEnd` (the end of each of its turns): Schooling and Shields Down
+ * read its HP against their share (`hpAbove`), Hunger Switch flips.
+ * `floorEntry` (a floor begins with it there): the HP readings again, and
+ * Tera Shift. `leavingFloor` (the stairs, a pitfall, a leader stepping
+ * down): Zero to Hero. Only a body of the pair's species, standing, ever
+ * changes (`abilityFormeTarget`). Reads no RNG.
+ */
+export function abilityFormeAt(entity: DungeonEntity, moment: FormeAbilityMoment): AbilityFormeChange | null {
+    if (!entity.stats || entity.stats.hp <= 0) return null;
+    for (const { name, mechanic } of mechanicsOf(entity)) {
+        if (mechanic.kind !== 'formeChange') continue;
+        let alternate: boolean | null = null;
+        switch (mechanic.when) {
+            case 'hpAbove':
+                if (moment === 'turnEnd' || moment === 'floorEntry') {
+                    alternate = entity.stats.hp > entity.stats.maxHp * (mechanic.fraction ?? 0);
+                }
+                break;
+            case 'eachTurn':
+                if (moment === 'turnEnd') alternate = !inAlternateForme(entity, name);
+                break;
+            case 'floorEntry':
+            case 'leavingFloor':
+                if (moment === mechanic.when) alternate = true;
+                break;
+            default:
+                break;
+        }
+        if (alternate === null) continue;
+        const forme = abilityFormeTarget(
+            { species: entity.speciesName, formeSpecies: entity.formeSpecies },
+            name,
+            alternate,
+        );
+        if (forme !== null) return { ability: name, forme, quiet: mechanic.when === 'eachTurn' };
+    }
+    return null;
+}
+
+/**
+ * Stance Change (#6486, part 18): the forme this body takes just before a
+ * use: the base before the ability's `baseMove` (King's Shield), the other
+ * forme before a damaging move or the regular attack (`damaging`), or null
+ * when it stays as it is. `moveName` is absent for the regular attack.
+ * Reads no RNG.
+ */
+export function abilityStanceForme(
+    entity: DungeonEntity,
+    moveName: string | undefined,
+    damaging: boolean,
+): AbilityFormeChange | null {
+    if (!entity.stats || entity.stats.hp <= 0) return null;
+    const id = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    for (const { name, mechanic } of mechanicsOf(entity)) {
+        if (mechanic.kind !== 'formeChange' || mechanic.when !== 'stance') continue;
+        const toBase = moveName !== undefined && !!mechanic.baseMove && id(moveName) === id(mechanic.baseMove);
+        if (!toBase && !damaging) continue;
+        const forme = abilityFormeTarget(
+            { species: entity.speciesName, formeSpecies: entity.formeSpecies },
+            name,
+            !toBase,
+        );
+        if (forme !== null) return { ability: name, forme, quiet: false };
+    }
+    return null;
+}
+
+/*
+ * One-hit shields and disguises (#6486, part 19): Disguise, Ice Face and
+ * Gulp Missile here; Illusion's guise is `illusion.ts`'s
+ * (pmd-ability-effects.ts, "One-hit shields and disguises").
+ */
+
+/** A name reduced the dex's way: 'Mimikyu-Busted' → 'mimikyubusted'. */
+function nameId(name: string | undefined): string {
+    return (name ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * True when `entity` is of the species `ability`'s forme pair belongs to:
+ * a Mimikyu's Disguise, an Eiscue's Ice Face, a Cramorant's Gulp Missile.
+ * The main series gives these to their one species only, and a body that
+ * is not it has nothing to bust, melt or catch with.
+ */
+function ofPairSpecies(entity: DungeonEntity, ability: string): boolean {
+    const pair = abilityFormePair(ability);
+    return !!pair && nameId(pair.base.species) === nameId(entity.speciesName);
+}
+
+/** A shield that took a hit in its holder's place (`abilityShieldsHit`). */
+export interface AbilityShield {
+    ability: string;
+    /** HP the holder loses in the hit's place (Disguise's eighth; 0 for Ice Face). */
+    chip: number;
+    /** The forme the holder takes once the shield is spent. */
+    brokenForme: string;
+}
+
+/**
+ * True when `entity`'s Disguise or Ice Face is spent on this floor: its
+ * stats say so (`EntityStats.shieldBroken`), or it is in the shield's
+ * broken forme, which is how a teammate player's body says it on the wire
+ * (presence `fm`, the combat sheet's `formeSpecies`).
+ */
+export function abilityShieldIsBroken(entity: DungeonEntity): boolean {
+    if (entity.stats?.shieldBroken) return true;
+    const forme = nameId(entity.formeSpecies);
+    return (
+        forme !== '' &&
+        mechanicsOf(entity).some(h => h.mechanic.kind === 'hitShield' && nameId(h.mechanic.brokenForme) === forme)
+    );
+}
+
+/**
+ * Disguise and Ice Face (`hitShield`): the shield that takes this hit in
+ * `target`'s place, or null when the hit lands. A hit that would damage the
+ * holder, from another Pokémon, while the shield is up; Ice Face only for
+ * a physical move or the regular attack (`regular`). Mold Breaker never
+ * gets here: the target's abilities are off for its strike. Reads no RNG.
+ */
+export function abilityShieldsHit(
+    target: DungeonEntity,
+    attacker: DungeonEntity,
+    move: Pick<PMDMove, 'category'> | null,
+    regular: boolean,
+): AbilityShield | null {
+    if (target === attacker || target.id === attacker.id || target.stats.hp <= 0) return null;
+    if (abilityShieldIsBroken(target)) return null;
+    for (const { name, mechanic } of mechanicsOf(target)) {
+        if (mechanic.kind !== 'hitShield' || !ofPairSpecies(target, name)) continue;
+        if (mechanic.on === 'physical' && !regular && move?.category !== 'Physical') continue;
+        const chip = mechanic.chipFraction ? Math.max(1, Math.floor(target.stats.maxHp * mechanic.chipFraction)) : 0;
+        return { ability: name, chip, brokenForme: mechanic.brokenForme };
+    }
+    return null;
+}
+
+/**
+ * Ice Face in hail (`hitShield`'s `restoredIn`): the ability whose spent
+ * shield comes back under `weather` at the end of the holder's turn, and
+ * the forme it goes back to, or null. Reads no RNG.
+ */
+export function abilityShieldRestores(
+    entity: DungeonEntity,
+    weather: string | null | undefined,
+): { ability: string; forme: string } | null {
+    if (!weather || entity.stats.hp <= 0 || !abilityShieldIsBroken(entity)) return null;
+    for (const { name, mechanic } of mechanicsOf(entity)) {
+        if (mechanic.kind !== 'hitShield' || mechanic.restoredIn !== weather || !ofPairSpecies(entity, name)) continue;
+        const pair = abilityFormePair(name);
+        if (pair) return { ability: name, forme: pair.base.species };
+    }
+    return null;
+}
+
+/**
+ * Gulp Missile (`gulpMissile`): what `entity` catches by using `moveName`
+ * (Surf, Dive), as the forme species it shows the catch in, or null: not a
+ * holder of the pair's species, down, or with a catch in its mouth already.
+ * The Gulping Form while its HP is above the mechanic's share, the Gorging
+ * Form at it or below. Reads no RNG.
+ */
+export function abilityGulpCatch(
+    entity: DungeonEntity,
+    moveName: string | undefined,
+): { ability: string; forme: string; high: boolean } | null {
+    if (!moveName || entity.stats.hp <= 0 || entity.stats.gulpMissile) return null;
+    for (const { name, mechanic } of mechanicsOf(entity)) {
+        if (mechanic.kind !== 'gulpMissile' || !ofPairSpecies(entity, name)) continue;
+        if (!mechanic.moves.some(move => nameId(move) === nameId(moveName))) continue;
+        const high = entity.stats.hp > entity.stats.maxHp * mechanic.gorgingAtOrBelow;
+        return { ability: name, forme: high ? mechanic.catches.high : mechanic.catches.low, high };
+    }
+    return null;
+}
+
+/**
+ * The forme species an ability's state puts `entity` in, read off its
+ * stats (#6486, part 19): a spent Disguise or Ice Face's broken forme, a
+ * Gulp Missile catch's forme, else the pair's base. Null for a body none of
+ * these abilities is the pair of. What a team body is re-formed to on a
+ * new floor and after a hit the floor host resolved
+ * (`applyAbilityFormeAfter`).
+ */
+export function abilityStateForme(entity: DungeonEntity): string | null {
+    for (const { name, mechanic } of mechanicsOf(entity)) {
+        if ((mechanic.kind !== 'hitShield' && mechanic.kind !== 'gulpMissile') || !ofPairSpecies(entity, name)) continue;
+        const pair = abilityFormePair(name);
+        if (!pair) continue;
+        if (mechanic.kind === 'hitShield') return entity.stats.shieldBroken ? mechanic.brokenForme : pair.base.species;
+        return entity.stats.gulpMissile ?? pair.base.species;
+    }
+    return null;
+}
+
+/**
+ * A forme the floor host says a hit left `entity`'s ability in
+ * (`ReplicatedHit.formeAfter`), written into the body's own state: a
+ * shield's broken forme spends the shield, the base forme of a Gulp
+ * Missile holder empties its mouth. True when `forme` is one of the shield
+ * or catch formes of this body's abilities. Reads no RNG.
+ */
+export function applyAbilityFormeAfter(entity: DungeonEntity, forme: string): boolean {
+    for (const { name, mechanic } of mechanicsOf(entity)) {
+        if (!ofPairSpecies(entity, name)) continue;
+        if (mechanic.kind === 'hitShield' && nameId(mechanic.brokenForme) === nameId(forme)) {
+            entity.stats.shieldBroken = true;
+            return true;
+        }
+        if (mechanic.kind === 'gulpMissile') {
+            const pair = abilityFormePair(name);
+            if (pair && nameId(pair.base.species) === nameId(forme)) {
+                entity.stats.gulpMissile = undefined;
+                return true;
+            }
+        }
+    }
+    return false;
 }

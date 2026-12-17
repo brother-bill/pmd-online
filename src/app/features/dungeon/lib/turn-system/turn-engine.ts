@@ -9,7 +9,7 @@ import {
 import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import type { RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
-import { heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
+import { abilityTheftRefusal, heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
 import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName, trapIsHazard } from '../../../../shared/config/trap-table';
@@ -56,8 +56,9 @@ import {
     isWalkingPartyAlly,
     swapsPastShopkeeper,
 } from './entity-queries';
+import { onPlayerTeam } from './strike-inputs';
 import { DungeonPathfinder } from './dungeon-pathfinder';
-import type { ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
+import type { AbilityField, ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import {
@@ -72,6 +73,7 @@ import {
     hasDropeye,
     isHealBlocked,
     isRooted,
+    losesTurnOutright,
     statusBeamKey,
     statusTraversal,
     walkBlocker,
@@ -94,12 +96,25 @@ import {
 } from '../../../../shared/lib/pokemon-data';
 import {
     abilityBellyDrainSteps,
+    abilityCommandedPartner,
+    abilityDanceCopiers,
+    isDanceMove,
     abilityDoubleStrikes,
+    abilityStakesOut,
+    abilityStrikesAgainScale,
     abilityPicksUpOnFloorEntry,
+    abilityFloorEntryFind,
+    abilityFetchesMissedThrow,
+    abilityAnchorsItem,
+    applyUnburdenOnItemLoss,
     abilityRegenIntervalScalar,
     abilityResistsWarp,
     abilitySleepAura,
     abilitySpeedBoostInterval,
+    abilityFormeAt,
+    type FormeAbilityMoment,
+    abilityShieldRestores,
+    abilityStateForme,
     abilitySuppressesExplosions,
     abilityBlocksWeatherChip,
     abilityClearsScreensOnFloorEntry,
@@ -109,6 +124,16 @@ import {
     abilityActsLast,
     abilityQuickensMove,
     hasAbilityMechanic,
+    abilityFaintStages,
+    abilityInheritedOnFaint,
+    abilityLocked,
+    abilityTraceCopy,
+    type AbilityChange,
+    abilityKnockoutStages,
+    abilityFloorEntryFoeDrop,
+    abilityFloorEntrySlow,
+    floorEntryTerrain,
+    abilityFloorEntryStages,
 } from './ability-engine';
 import {
     applyLevelUps,
@@ -188,6 +213,7 @@ import {
     DEFOG_MOVE,
     FLOOR_CONDITION_MOVES,
     hitsAllySide,
+    isCallableMove,
     isHealBlockedMove,
     strikesOnCast,
     TERRAIN_ENDING_MOVE,
@@ -209,7 +235,7 @@ import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolve
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
-import { raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
+import { addTimedTravelSpeed, raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
 import { predictStrikeVfx } from './predicted-strike';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
@@ -224,6 +250,7 @@ import type { LocalThrowCue } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { entityName, who } from './log-ref';
+import { teamIllusionGuise } from './illusion';
 import { megaHoldHint, megaHoldLogLine } from '../mega-floor-hint';
 import { bellyWarningLevel, type BellyWarningLevel } from './belly-warning';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
@@ -236,6 +263,14 @@ import type { PlayerInput } from './player-input';
  */
 const FAINTED = 'dungeon.log.combat.fainted';
 const REVIVED = 'dungeon.log.item.revived';
+
+/**
+ * The line a sky an ability starts is announced with (Sand Spit's, part 16
+ * of #6486): the floor weather's own flavor line for that sky.
+ */
+const SKY_STARTED_KEYS: Readonly<Record<'sandstorm', string>> = {
+    sandstorm: 'dungeon.log.weather.flavor.sandstorm',
+};
 
 /** The screens Screen Cleaner takes down (Aurora Veil lays these two as well). */
 const SCREEN_CLEANER_CLEARS: readonly StatusType[] = ['reflect', 'lightScreen'];
@@ -938,6 +973,9 @@ export class TurnEngine implements TurnEngineContext {
     /** The bodies that have had their once-a-turn quick action this turn. */
     private readonly quickSpent = new Set<string>();
 
+    /** Dancer (#6486, part 21): the holders that have copied a dance this turn. */
+    private readonly dancedThisTurn = new Set<string>();
+
     /**
      * The leader's quick move earned it another action: the next pass of
      * the loop prompts it again in the same slot, without moving the speed
@@ -1139,11 +1177,27 @@ export class TurnEngine implements TurnEngineContext {
     onDoughSeedEaten?: () => boolean;
 
     /**
-     * A move switched a party body's forme (`changeForme`; Relic Song): the
-     * scene redraws its sprite in the forme's art and keeps the forme for
-     * the rest of the run. The body's numbers have already changed.
+     * A move switched a party body's forme (`changeForme`; Relic Song), or
+     * its ability did (Schooling, Stance Change and the rest): the scene
+     * redraws its sprite in the forme's art and keeps the forme for the rest
+     * of the run. The body's numbers have already changed. `quiet` (Hunger
+     * Switch's flip) asks for no party cue: the line is not printed anywhere.
      */
-    onFormeChanged?: (body: DungeonEntity) => void;
+    onFormeChanged?: (body: DungeonEntity, quiet?: boolean) => void;
+
+    /**
+     * Illusion (#6486, part 19): `body`'s guise is gone (`dropIllusion`),
+     * so the scene draws it as itself, and our leader's presence stops
+     * naming the guise.
+     */
+    onIllusionDropped?: (body: DungeonEntity) => void;
+
+    /**
+     * An ability swap changed what a body holds for the floor
+     * (`changeAbilities`, #6486 part 17: Mummy, Trace and the rest). The
+     * scene sends the leader's to the party in presence (`ab`) at once.
+     */
+    onAbilityChanged?: (body: DungeonEntity) => void;
 
     /**
      * The roster's side of a TM taught to a run copy (the Pit), asked
@@ -1485,6 +1539,7 @@ export class TurnEngine implements TurnEngineContext {
         this.statusEngine.onRemoved = (entity, type) => this.noteEnemyStatusEnded(entity, type);
         this.statusEngine.getWeather = () => this.getWeather();
         this.statusEngine.getFloorBodies = () => this.getFloorBodies();
+        this.statusEngine.getFloorConditions = () => this.getFloorConditions();
         this.statusEngine.showIndicator = (entity, statuses) => {
             // Held, it draws the row as it is now, not as it is when it lands.
             const row = statuses.map(status => ({ ...status }));
@@ -1543,6 +1598,16 @@ export class TurnEngine implements TurnEngineContext {
      * every file it already holds. The hitch this exists to prevent stays
      * prevented.
      */
+    /**
+     * The floor's spawn table as the scene handed it over
+     * (`setSpawnerContext`): what a wild Illusion holder's guise is picked
+     * from (#6486, part 19), on a follower's roster repair too. Empty before
+     * the floor has one.
+     */
+    spawnPool(): readonly PokemonConfig[] {
+        return this.spawnerPool ?? [];
+    }
+
     private prewarmSpawnPool(): void {
         const scene = this.spawnerScene;
         const loader = this.spawnerLoader;
@@ -1663,7 +1728,10 @@ export class TurnEngine implements TurnEngineContext {
 
             this.applyFloorEntryPickup();
             this.applyScreenCleaner(this.everyoneOnFloor());
+            this.applyFloorEntryTerrain();
+            this.applyFloorEntryAbilities(this.everyoneOnFloor());
             this.applyHospitality();
+            this.noteArrivals(this.everyoneOnFloor());
         }
 
         // Survivalist IQ (doc 16): the leader's belly ceiling — a raise
@@ -2241,6 +2309,7 @@ export class TurnEngine implements TurnEngineContext {
             this.speedTurn = null;
             this.quickEarned.clear();
             this.quickSpent.clear();
+            this.dancedThisTurn.clear();
             await this.tracked('world-phase', this.processWorldPhase(this.activeExternalTick?.scope ?? this.worldScopeForRoundTick()));
             this.reportEndedEnemyStatuses();
             this.onRoundCompleted?.();
@@ -2453,6 +2522,129 @@ export class TurnEngine implements TurnEngineContext {
         });
         // The scene persists the empty slot to the roster doc
         EventBus.emit(AppEvents.ITEM_TAKEN, { targetId, itemKey: held });
+    }
+
+    /**
+     * TurnEngineContext: Magician and Pickpocket (#6486, part 13) move
+     * `loser`'s held item into `taker`'s empty hands. The one door for an
+     * ability's theft, refused through `abilityTheftRefusal`: only on the
+     * floor's authority (a solo game or the floor host), never a party
+     * member's body, never into full hands or out of empty ones, and never
+     * a stuck item. Sticky Hold says it held on; Unburden answers the loss.
+     * A team member's hand is a roster slot, so the scene saves both ends
+     * (`ITEM_TAKEN`, `ITEM_GIVEN`), as it saves a give or a take; a wild's
+     * hand is no slot, and it drops what it holds where it faints
+     * (`dropCarriedItem`). No draws.
+     */
+    takeItemByAbility(taker: DungeonEntity, loser: DungeonEntity, ability: string): boolean {
+        const anchored = !!loser.heldItem && abilityAnchorsItem(loser);
+        const refusal = abilityTheftRefusal({ taker, loser, puppet: this.isPuppet(), anchored });
+        const itemKey = loser.heldItem;
+        if (refusal === 'anchored' && itemKey) {
+            this.addMessage('dungeon.log.ability.held-on', {
+                name: who(loser),
+                ability: abilityNamed(loser, 'itemAnchor'),
+                item: getItemDef(itemKey)?.name ?? itemKey,
+            });
+        }
+        if (refusal || !itemKey) return false;
+        this.applyHeldStatBonuses(loser, itemKey, -1);
+        loser.heldItem = null;
+        loser.heldItemSticky = false;
+        taker.heldItem = itemKey;
+        this.applyHeldStatBonuses(taker, itemKey, 1);
+        this.addMessage('dungeon.log.ability.took-item', {
+            name: who(taker),
+            ability,
+            target: who(loser),
+            item: getItemDef(itemKey)?.name ?? itemKey,
+        });
+        if (!isEnemy(loser)) EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: loser.id, itemKey });
+        if (!isEnemy(taker)) EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: taker.id, itemKey, returnedItemKey: null });
+        // Unburden: empty hands, quicker feet, on whichever side lost it.
+        if (applyUnburdenOnItemLoss(loser)) {
+            this.addMessage('dungeon.log.ability.unburden', {
+                name: who(loser),
+                ability: abilityNamed(loser, 'unburdenSpeed'),
+            });
+        }
+        return true;
+    }
+
+    /**
+     * TurnEngineContext: the one door for an ability swap (#6486, part 17;
+     * pmd-ability-effects.ts, "Ability swaps"). Each body in `changes`
+     * holds its new ability in place of both of its own until it leaves
+     * the floor (`EntityStats.abilityOverride`), or, when any one of them
+     * may not change, none does. A body may change when it stands, is no
+     * decoy, holds no ability bound to its species or form
+     * (`abilityLocked`), and is this game's to change: not a foe on a
+     * puppet's game (the floor host owns those), and a teammate player's
+     * mirror only as `resolving`, the mirror whose own strike the floor
+     * host is resolving (`resolvePartyStrike`), which carries it back to
+     * its owner in the strike's `self`. Prints nothing; no draws.
+     */
+    changeAbilities(changes: readonly AbilityChange[], resolving?: DungeonEntity): boolean {
+        if (changes.length === 0) return false;
+        const puppet = this.isPuppet();
+        const may = (body: DungeonEntity): boolean =>
+            body.stats.hp > 0 &&
+            !body.isDecoy &&
+            (body.isRemotePeer ? body === resolving : !(puppet && isEnemy(body))) &&
+            !abilityLocked(body);
+        if (!changes.every(change => may(change.body))) return false;
+        for (const { body, ability } of changes) body.stats.abilityOverride = ability;
+        this.store.syncEntities(this.snapshotEntities());
+        for (const { body } of changes) this.onAbilityChanged?.(body);
+        return true;
+    }
+
+    /**
+     * TurnEngineContext: Ball Fetch (#6486, part 13). A throw of the team's
+     * that reached no body comes back to a holder instead of coming down
+     * at `at`: the thrower itself if it holds the ability, else the holder
+     * nearest `at`. A holder is a body of the thrower's team this game
+     * owns (the leader or a local ally, never a party member's), standing,
+     * empty-handed and not yet fetching on this floor
+     * (`abilityFetchesMissedThrow`). A wild's throw is no team's. No draws.
+     */
+    fetchMissedThrow(itemKey: string, thrower: DungeonEntity, at: GridPosition): boolean {
+        if (isEnemy(thrower) || thrower.isRemotePeer || !getItemDef(itemKey)) return false;
+        const team = [this.playerAdapter as DungeonEntity, ...this.entityGrid.getAllAllies()].filter(
+            body => !body.isRemotePeer && !body.isDecoy && abilityFetchesMissedThrow(body),
+        );
+        const holder = team.includes(thrower)
+            ? thrower
+            : team.sort((a, b) => chebyshev(a.position, at) - chebyshev(b.position, at))[0];
+        const ability = holder && abilityFetchesMissedThrow(holder);
+        if (!holder || !ability) return false;
+        holder.heldItem = itemKey;
+        holder.heldItemSticky = false;
+        holder.stats.ballFetched = true;
+        this.applyHeldStatBonuses(holder, itemKey, 1);
+        this.addMessage('dungeon.log.ability.ball-fetch', {
+            name: who(holder),
+            ability,
+            item: getItemDef(itemKey)?.name ?? itemKey,
+        });
+        EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: holder.id, itemKey, returnedItemKey: null });
+        return true;
+    }
+
+    /**
+     * A wild Pokémon that faints holding an item (one it took with Magician
+     * or Pickpocket: a wild spawns holding nothing) drops it on the floor
+     * where it fell, through the one scatter path, so the item a thief took
+     * from the team can be won back. Only on the floor's authority, the one
+     * game where a wild's hand ever fills (`takeItemByAbility`); its
+     * `ITEM_DROPPED` tells the party.
+     */
+    private dropCarriedItem(defeated: DungeonEntity, at: GridPosition): void {
+        const itemKey = defeated.heldItem;
+        if (!itemKey || !isEnemy(defeated) || this.isPuppet()) return;
+        defeated.heldItem = null;
+        if (!this.scatterItem(itemKey, at)) return;
+        this.addMessage('dungeon.log.item.dropped-carried', { name: who(defeated), item: indefiniteItem(itemKey) });
     }
 
     /**
@@ -3173,6 +3365,9 @@ export class TurnEngine implements TurnEngineContext {
                 // Cud Chew: a foe fed a thrown berry chews it again too.
                 if (enemy.stats.hp > 0) this.itemHandler.chewCud(enemy, this);
             }
+            // Ice Face (#6486, part 19): the floor's clock is the wild
+            // side's turn end, so hail freezes a foe's shield back on here.
+            this.restoreEnemyShields();
         }
 
         // Weather tick — chip damage only every Nth turn (balance.config):
@@ -3402,8 +3597,12 @@ export class TurnEngine implements TurnEngineContext {
         this.enemies.push(enemy);
         this.ppTracker.initEntity(enemy.id, enemy.moves);
         // A Screen Cleaner that walks onto the floor mid-way clears it as
-        // one there from the start would (the main series' switch-in).
+        // one there from the start would (the main series' switch-in), and
+        // so do Slow Start, Intrepid Sword, Dauntless Shield and Supersweet
+        // Syrup.
         this.applyScreenCleaner([enemy]);
+        this.applyFloorEntryAbilities([enemy]);
+        this.noteArrivals([enemy]);
         this.store.syncEntities(this.snapshotEntities());
         return true;
     }
@@ -4213,6 +4412,10 @@ export class TurnEngine implements TurnEngineContext {
      *
      * The repeat mirrors no second intent: its enemy damage reconciles
      * through the normal ENTITY_DAMAGED report.
+     *
+     * Parental Bond (#6486, part 14) repeats a move that strikes once, at a
+     * share of the damage, where the weather abilities' repeat would be: one
+     * repeat a turn, whichever gives it.
      */
     private async executeExtraSwing(playerAction: EntityAction, cast = true): Promise<void> {
         const adapter = this.playerAdapter;
@@ -4226,12 +4429,24 @@ export class TurnEngine implements TurnEngineContext {
                 return;
             }
         }
-        if (!cast || !abilityDoubleStrikes(adapter, this.getWeather())) return;
+        if (!cast) return;
+        if (abilityDoubleStrikes(adapter, this.getWeather())) {
+            this.addMessage('dungeon.log.ability.strike-again', {
+                name: who(adapter),
+                ability: abilityNamed(adapter, 'weatherDoubleStrike'),
+            });
+            await this.executeAttackStrike(playerAction, false, true);
+            return;
+        }
+        // Parental Bond (#6486, part 14): a move that strikes once strikes
+        // again, smaller, on Me First's factor. The same use, so no PP.
+        const scale = moveName ? abilityStrikesAgainScale(adapter, !getMoveMechanics(moveName).hits) : 0;
+        if (scale <= 0) return;
         this.addMessage('dungeon.log.ability.strike-again', {
             name: who(adapter),
-            ability: abilityNamed(adapter, 'weatherDoubleStrike'),
+            ability: abilityNamed(adapter, 'moveStrikesAgain'),
         });
-        await this.executeAttackStrike(playerAction, false, true);
+        await this.executeAttackStrike({ ...playerAction, damageScale: (playerAction.damageScale ?? 1) * scale }, false, true);
     }
 
     /** Whether an attack action deals damage (basic attack or a non-Status move). */
@@ -4290,6 +4505,11 @@ export class TurnEngine implements TurnEngineContext {
         ];
         for (const member of party) {
             this.tickSpeedBoost(member);
+            // Schooling, Shields Down, Hunger Switch (#6486, part 18): the
+            // end of the member's turn, the main series' end of turn.
+            this.applyFormeAbility(member, 'turnEnd');
+            // Ice Face (#6486, part 19): hail freezes a spent shield back on.
+            this.restoreAbilityShield(member, weather);
             // Practice Swinger IQ: expire the on-miss offense boost (owner-local).
             tickPracticeSwinger(member);
             if (member.stats.hp <= 0 || member.stats.hp >= member.stats.maxHp) {
@@ -4685,6 +4905,42 @@ export class TurnEngine implements TurnEngineContext {
                 this.earnMoveRankPoint(action.moveName!);
             }
             first = false;
+        }
+        // Dancer (#6486, part 21): once the dance has resolved. A weather
+        // repeat is the same use, so it is answered once.
+        if (!repeat) await this.answerDance(attacker, action);
+    }
+
+    /**
+     * Dancer (#6486, part 21): `user` just used `action`. When it was a dance
+     * (the dex's `dance` flag) it chose, each holder in reach this game owns
+     * uses the same move straight after, once a turn, as a called move: no
+     * PP, the move's first rank, and a called move is never copied, so two
+     * holders cannot answer each other. It turns to face a foe that danced.
+     * Solo floors only, as Opportunist is: a party floor's enemy turns are
+     * told to the other players as the host resolved them, with no wire for
+     * an extra one. A holder that could not act (`losesTurnOutright`), a
+     * status dance under Taunt or terror, one that costs HP, and a move this
+     * game does not offer are not copied. Reads no RNG of its own.
+     */
+    private async answerDance(user: DungeonEntity, action: EntityAction): Promise<void> {
+        const moveName = action.moveName;
+        if (!moveName || action.calledMove || this.puppetEnemyPhase !== undefined || !isDanceMove(moveName)) return;
+        if (!isCallableMove(moveName) || getMoveMechanics(moveName).hpCost) return;
+        for (const { holder, ability } of abilityDanceCopiers(user, this.everyoneOnFloor())) {
+            if (!this.running || this.playerAdapter.stats.hp <= 0) return;
+            if (holder.isRemotePeer || this.dancedThisTurn.has(holder.id) || holder.stats.hp <= 0) continue;
+            if (losesTurnOutright(holder) || this.isMoveBlockedByCategory(holder.id, moveName)) continue;
+            this.dancedThisTurn.add(holder.id);
+            if (isEnemy(holder) !== isEnemy(user)) {
+                holder.direction = deltaToDir(user.position.x - holder.position.x, user.position.y - holder.position.y);
+            }
+            this.addMessage('dungeon.log.ability.dancer', { name: who(holder), ability, move: moveName });
+            const copy: EntityAction = { type: 'attack', moveName, direction: holder.direction, calledMove: true };
+            const animDone = holder.executeAction(copy, this);
+            const hitDelay = holder.getAttackHitDelayMs?.() ?? 0;
+            if (hitDelay > 0) await this.delayMs(hitDelay);
+            await this.playCombatStrikes(holder, copy, animDone);
         }
     }
 
@@ -5494,6 +5750,27 @@ export class TurnEngine implements TurnEngineContext {
             .map(ally => ({ id: ally.id, x: ally.position.x, y: ally.position.y }));
     }
 
+    /**
+     * TurnEngineContext: Toxic Debris (#6486, part 11) lays a seen trap on
+     * `at`. Only on a solo floor: a laid trap is not in the floor's seed and
+     * has no party wire field (Toxic Spikes the move is not offered for the
+     * same reason), so on a party floor one screen would hold a trap the
+     * others never see. Only on plain floor (`DmaType.FLOOR`) that holds no trap,
+     * item, stairs, shop carpet, Bazaar stall or mission client, as a
+     * generated trap never shares a tile with one. The scene draws it off
+     * `TRAP_REVEALED`.
+     */
+    layAbilityTrap(at: GridPosition, trapType: string): boolean {
+        if (this.puppetEnemyPhase !== undefined) return false;
+        if (this.dataManager.getTileAt(at.x, at.y)?.type !== DmaType.FLOOR) return false;
+        const state = this.dungeonState.getTileStateAt(at.x, at.y);
+        if (state?.hasTrap || state?.hasBazaarStall || state?.hasMissionClient || tileRefusesFloorItem(state)) return false;
+        if (this.dungeonState.isShopTileAt(at.x, at.y)) return false;
+        this.dungeonState.setTrapAt(at.x, at.y, trapType, true);
+        EventBus.emit(AppEvents.TRAP_REVEALED, { x: at.x, y: at.y, trapType });
+        return true;
+    }
+
     /** A trap occupies this tile — drives the Trap Avoider IQ ally-pathing skill. */
     hasTrapAt(pos: GridPosition): boolean {
         return !!this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasTrap;
@@ -5944,6 +6221,7 @@ export class TurnEngine implements TurnEngineContext {
         const wasEnemy = this.enemies.includes(entity);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
         if (onBoard) this.rallyRetaliators(entity);
+        if (onBoard) this.answerFaint(entity);
         if (!opts.keepBody) entity.destroy();
         if (wasEnemy) this.onEnemyLeftBoard?.(entity);
         this.checkAnnihilationVictory();
@@ -5970,6 +6248,84 @@ export class TurnEngine implements TurnEngineContext {
             CombatResolver.applyStatStageDeltas(mate, { ...RETALIATE_ATTACK_DELTA }, lines, this);
         }
         for (const line of lines) this.addMessage(line);
+    }
+
+    /**
+     * How many bodies on each side have fainted on this floor (Supreme
+     * Overlord, #6486 part 9). The engine is rebuilt for every floor, so
+     * these start at 0 on each. `team` is the leader's side, a party
+     * member's body included; `foes` the other.
+     */
+    private readonly faintedOnFloor = { team: 0, foes: 0 };
+
+    /** TurnEngineContext: Supreme Overlord's count for `entity`'s side (`faintedOnFloor`). */
+    faintedTeammates(entity: DungeonEntity): number {
+        return this.faintedOnFloor[onPlayerTeam(entity) ? 'team' : 'foes'];
+    }
+
+    /**
+     * A body that FAINTED left the board (#6486, part 9): its side's tally
+     * for Supreme Overlord, and Soul-Heart's rise on every other body on the
+     * floor. Read where Retaliate's rally is, so it hears every faint that
+     * leaves the board: our own KOs, a teammate's on a party floor
+     * (`removeReplicatedEnemy`), the upkeep deaths. The leader's fall never
+     * comes here (`removeEntity` returns first), so neither counts it. A
+     * puppet raises no enemy (the floor host owns enemy stages); a host
+     * tells its party what landed on one, as a move's change is told.
+     */
+    private answerFaint(fallen: DungeonEntity): void {
+        if (fallen.stats.hp > 0 || fallen.isDecoy || fallen.isRemotePeer) return;
+        this.faintedOnFloor[onPlayerTeam(fallen) ? 'team' : 'foes']++;
+        const puppet = this.isPuppet();
+        const bodies: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies(), ...this.enemies];
+        for (const holder of bodies) {
+            if (holder.isRemotePeer || holder.isDecoy) continue;
+            const foe = isEnemy(holder);
+            if (foe && puppet) continue;
+            // Receiver (#6486, part 17): a teammate in reach fell, so the
+            // holder takes its ability, through the one door.
+            const received = abilityInheritedOnFaint(holder, fallen);
+            if (received && this.changeAbilities([{ body: holder, ability: received.copied }])) {
+                this.addMessage('dungeon.log.ability.received', {
+                    name: who(holder),
+                    ability: received.ability,
+                    source: who(fallen),
+                    copied: received.copied,
+                });
+            }
+            for (const change of abilityFaintStages(holder, fallen)) {
+                const landed = CombatResolver.applyAbilityStages(
+                    this,
+                    holder,
+                    change.stages,
+                    logLine('dungeon.log.ability.faint-stats', { name: who(holder), ability: change.ability }),
+                );
+                if (foe && Object.keys(landed).length > 0) this.onEnemyEffectApplied?.(holder.id, [], landed);
+            }
+        }
+    }
+
+    /**
+     * TurnEngineContext: Moxie, Chilling Neigh, Grim Neigh and Beast Boost
+     * (#6486, part 9). `knocker`'s strike knocked `defeated` out: each of
+     * its knockout abilities raises a stat through the stage path. Called
+     * by the faint handler (`defeatEntity`) for our own strikes, and by
+     * `resolvePartyStrike` for a party member's, whose mirror carries the
+     * rise back to its owner in the strike's `self`. A puppet raises no
+     * enemy; a host tells its party what landed on one. No draw.
+     */
+    creditKnockout(knocker: DungeonEntity, defeated: DungeonEntity): void {
+        const foe = isEnemy(knocker) && !knocker.isRemotePeer;
+        if (foe && this.isPuppet()) return;
+        for (const change of abilityKnockoutStages(knocker, defeated)) {
+            const landed = CombatResolver.applyAbilityStages(
+                this,
+                knocker,
+                change.stages,
+                logLine('dungeon.log.ability.knockout-stats', { name: who(knocker), ability: change.ability }),
+            );
+            if (foe && Object.keys(landed).length > 0) this.onEnemyEffectApplied?.(knocker.id, [], landed);
+        }
     }
 
     /** Read live replicas for the two-browser probe, independent of UI snapshots. */
@@ -6936,6 +7292,23 @@ export class TurnEngine implements TurnEngineContext {
         if (taken.length > 0) {
             EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: taken, cause: 'pickup' });
         }
+        // Honey Gather (#6486, part 13): the same bodies, after Pickup, so a
+        // body holding both finds a Nectar only if Pickup left its hands
+        // empty. It takes nothing off the floor, and draws only for a holder
+        // with empty hands.
+        for (const ally of this.entityGrid.getAllAllies()) {
+            if (ally.isRemotePeer || ally.isDecoy || ally.heldItem || ally.stats.hp <= 0) continue;
+            const find = abilityFloorEntryFind(ally);
+            if (!find || !getItemDef(find.item) || !chance(find.chance)) continue;
+            ally.heldItem = find.item;
+            this.applyHeldStatBonuses(ally, find.item, 1);
+            this.addMessage('dungeon.log.ability.honey-gather', {
+                name: who(ally),
+                ability: find.ability,
+                item: indefiniteItem(find.item),
+            });
+            EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: ally.id, itemKey: find.item, returnedItemKey: null });
+        }
     }
 
     /**
@@ -6964,6 +7337,162 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The terrain setters (#6486, part 16: the four Surges, Hadron Engine):
+     * as a solo floor begins, the terrain the bodies on it lay
+     * (`floorEntryTerrain`) covers it for the rest of the floor, replacing
+     * none, since a floor begins bare. Once a floor, as the weather setters
+     * are, so a late spawn lays none. Never on a party floor: a floor's
+     * terrain has no wire field, and each screen lays one from the casts it
+     * sees. No draws.
+     */
+    private applyFloorEntryTerrain(): void {
+        if (this.puppetEnemyPhase !== undefined) return;
+        const laid = floorEntryTerrain(this.everyoneOnFloor());
+        if (!laid) return;
+        this.store.setFloorCondition(laid.terrain, null, [...TERRAINS]);
+        this.addMessage('dungeon.log.ability.entry-stats', { name: who(laid.holder), ability: laid.ability });
+        this.addMessage('dungeon.log.weather.condition.began', { condition: floorConditionLabel(laid.terrain) });
+    }
+
+    /**
+     * TurnEngineContext: Sand Spit and Seed Sower (#6486, part 16). A sky is
+     * started only on the game that owns it (solo, or the floor host, whose
+     * `FloorWeather` sends the change to the party), for
+     * `BALANCE.damagingWeatherTurns`, as an arrival's damaging sky lasts. A
+     * terrain is laid only on a solo floor, for the move's turns
+     * (`BALANCE.floorConditionTurns`), replacing any other. Nothing changes,
+     * and nothing is said, when the floor already has it. No draws.
+     */
+    setFieldByAbility(holder: DungeonEntity, field: AbilityField, ability: string): boolean {
+        if ('weather' in field) {
+            if (this.followsHostWeather() || this.getWeather() === field.weather) return false;
+            this.store.setWeather(field.weather, BALANCE.damagingWeatherTurns);
+            this.addMessage('dungeon.log.ability.hit-stats', { name: who(holder), ability });
+            this.addMessage(SKY_STARTED_KEYS[field.weather], { weather: field.weather });
+            return true;
+        }
+        if (this.puppetEnemyPhase !== undefined) return false;
+        if (activeTerrain(this.getFloorConditions()) === field.terrain) return false;
+        this.store.setFloorCondition(field.terrain, BALANCE.floorConditionTurns[field.terrain], [...TERRAINS]);
+        this.addMessage('dungeon.log.ability.hit-stats', { name: who(holder), ability });
+        this.addMessage('dungeon.log.weather.condition.began', { condition: floorConditionLabel(field.terrain) });
+        return true;
+    }
+
+    /**
+     * The abilities that act as their holder arrives on a floor (#6486, part
+     * 10; pmd-ability-effects.ts, "Floor entry and travel speed"): everyone,
+     * as a floor begins, or a late spawn as it lands. Slow Start lays its
+     * tagged slow, Intrepid Sword and Dauntless Shield raise a stage, and
+     * Supersweet Syrup takes a stage of evasion off each foe in its reach.
+     *
+     * Only the bodies this client owns are changed: its leader and local
+     * allies, and the enemies on the floor's authority (solo, or the floor
+     * host, which tells its party what landed on an enemy, as a move's
+     * change is told). A Syrup holder is looked for among every arrival, a
+     * party member's mirror included, so a teammate's Syrup reaches the
+     * host's foes, as Hospitality's heal reaches this leader. No draws.
+     */
+    private applyFloorEntryAbilities(arrivals: readonly DungeonEntity[]): void {
+        const puppet = this.isPuppet();
+        const owned = (body: DungeonEntity): boolean =>
+            !body.isRemotePeer && !body.isDecoy && body.stats.hp > 0 && !(puppet && isEnemy(body));
+        const tell = (body: DungeonEntity, landed: Record<string, number>): void => {
+            if (isEnemy(body) && Object.keys(landed).length > 0) this.onEnemyEffectApplied?.(body.id, [], landed);
+        };
+        for (const holder of arrivals) {
+            if (!owned(holder)) continue;
+            // Trace (#6486, part 17): first, so a copied entry ability (an
+            // Intrepid Sword) takes effect below with the rest.
+            this.applyTrace(holder);
+            // Schooling, Shields Down, Tera Shift (#6486, part 18): the
+            // main series' switch-in. `changeForme` refuses a foe.
+            this.applyFormeAbility(holder, 'floorEntry');
+            // Disguise, Ice Face, Gulp Missile (#6486, part 19): a new floor
+            // is a new shield and an empty mouth (the stairs cleared the
+            // state, `statsAfterRebuild`), so a team body takes its own form
+            // back. Illusion: a team body puts its guise on again.
+            this.applyAbilityStateForme(holder);
+            if (!isEnemy(holder)) holder.stats.illusion = teamIllusionGuise(holder, this.illusionTeam());
+            for (const change of abilityFloorEntryStages(holder)) {
+                const landed = CombatResolver.applyAbilityStages(
+                    this,
+                    holder,
+                    change.stages,
+                    logLine('dungeon.log.ability.entry-stats', { name: who(holder), ability: change.ability }),
+                );
+                tell(holder, landed);
+            }
+            // Slow Start: the slow is the holder's own, on its own clock and
+            // tagged with the ability. An enemy's is the floor authority's
+            // business alone: its speed is only read where its turns are run.
+            const slow = abilityFloorEntrySlow(holder);
+            if (slow && addTimedTravelSpeed(holder.stats, -1, slow.turns, slow.ability) !== 0) {
+                this.addMessage('dungeon.log.ability.slow-start', { name: who(holder), ability: slow.ability });
+            }
+        }
+        // Supersweet Syrup: only an arrival holds it, and it reaches whoever
+        // stands near it, so a late spawn reaches the bodies already there.
+        for (const target of this.everyoneOnFloor()) {
+            if (!owned(target)) continue;
+            const syrup = abilityFloorEntryFoeDrop(target, arrivals);
+            if (!syrup) continue;
+            const landed = CombatResolver.applyAbilityStages(
+                this,
+                target,
+                syrup.stages,
+                logLine('dungeon.log.ability.syrup', {
+                    name: who(target),
+                    source: who(syrup.holder),
+                    ability: syrup.ability,
+                }),
+                syrup.holder,
+            );
+            tell(target, landed);
+        }
+        // Commander (#6486, part 21): a Dondozo near a holder on its side,
+        // once a floor, when either of the two is among the arrivals.
+        const arrived = new Set(arrivals.map(body => body.id));
+        const bodies = this.everyoneOnFloor();
+        for (const partner of bodies) {
+            if (!owned(partner) || partner.stats.commanded) continue;
+            const command = abilityCommandedPartner(partner, bodies);
+            if (!command || !(arrived.has(partner.id) || arrived.has(command.holder.id))) continue;
+            partner.stats.commanded = true;
+            const landed = CombatResolver.applyAbilityStages(
+                this,
+                partner,
+                command.stages,
+                logLine('dungeon.log.ability.commander', {
+                    name: who(partner),
+                    source: who(command.holder),
+                    ability: command.ability,
+                }),
+                command.holder,
+            );
+            tell(partner, landed);
+        }
+    }
+
+    /**
+     * Trace (#6486, part 17): an arriving `holder` copies the ability of
+     * the nearest foe on the floor (`abilityTraceCopy`), through
+     * `changeAbilities`. True when it did. No draws.
+     */
+    private applyTrace(holder: DungeonEntity): boolean {
+        // Every body standing on the floor, a party member's mirror included.
+        const copy = abilityTraceCopy(holder, this.getFloorBodies());
+        if (!copy || !this.changeAbilities([{ body: holder, ability: copy.copied }])) return false;
+        this.addMessage('dungeon.log.ability.traced', {
+            name: who(holder),
+            ability: copy.ability,
+            target: who(copy.from),
+            copied: copy.copied,
+        });
+        return true;
+    }
+
+    /**
      * Regenerator (#6486, part 7): the bodies leaving the fight get back a
      * share of their maximum HP. `'team'` is the stairs (or a pitfall): the
      * leader and every living local ally, called by the scene just before
@@ -6980,6 +7509,9 @@ export class TurnEngine implements TurnEngineContext {
             scope === 'leader'
                 ? [this.playerAdapter]
                 : [this.playerAdapter, ...this.getAllAllies().filter(ally => !(shared && ally.id.startsWith('escort-')))];
+        // Zero to Hero (#6486, part 18): leaving the fight is the main
+        // series' switching out, so it takes its Hero Form for good here.
+        for (const body of leaving) this.applyFormeAbility(body, 'leavingFloor');
         let healed = 0;
         for (const body of leaving) {
             const stats = body.stats;
@@ -7040,6 +7572,30 @@ export class TurnEngine implements TurnEngineContext {
         return [this.playerAdapter, ...this.entityGrid.getAllAllies(), ...this.entityGrid.getAllEnemies()].filter(
             body => body.stats.hp > 0,
         );
+    }
+
+    /**
+     * Stakeout (#6486, part 14): the turn each body arrived where it stands,
+     * by id. A body that arrives in the world phase, after every swing of
+     * its turn, arrived for the next one. The engine is rebuilt for each
+     * floor, so this starts empty on each.
+     */
+    private readonly arrivedOnTurn = new Map<string, number>();
+
+    /**
+     * `bodies` arrived where they stand now: as the floor began, turning up
+     * partway through (`addEnemy`), or warped (`warpEntity`). Kept only while
+     * a Stakeout holder is on the floor, the one reader. No draws.
+     */
+    private noteArrivals(bodies: readonly DungeonEntity[]): void {
+        if (bodies.length === 0 || !this.everyoneOnFloor().some(abilityStakesOut)) return;
+        const turn = this.store.turnNumber() + (this.store.phase() === 'world' ? 1 : 0);
+        for (const body of bodies) this.arrivedOnTurn.set(body.id, turn);
+    }
+
+    /** TurnEngineContext: did `entity` arrive where it stands this turn (Stakeout, `noteArrivals`)? */
+    arrivedThisTurn(entity: DungeonEntity): boolean {
+        return this.arrivedOnTurn.get(entity.id) === this.store.turnNumber();
     }
 
     /** Everybody on the floor, both sides (Damp's presence check, Bad Dreams). */
@@ -7182,6 +7738,7 @@ export class TurnEngine implements TurnEngineContext {
         const pos = this.findRandomWalkableTile(entity);
         if (!pos) return false;
         this.relocateEntity(entity, pos, false);
+        this.noteArrivals([entity]);
         return true;
     }
 
@@ -7246,21 +7803,101 @@ export class TurnEngine implements TurnEngineContext {
      * it, absent again once the body is back in its base forme. Only the
      * leader or one of our own allies: a teammate player's mirror is its
      * owner's to change, and an enemy keeps its forme (nothing redraws a
-     * foe yet). Draws nothing.
+     * foe yet). Draws nothing. An ability's forme comes through here too
+     * (#6486, part 18: Schooling, Stance Change and the rest); `quiet` is
+     * Hunger Switch's flip, which prints no line and is no party cue.
      */
-    changeForme(body: DungeonEntity, formeSpecies: string): boolean {
+    changeForme(body: DungeonEntity, formeSpecies: string, quiet = false): boolean {
         if (body.isRemotePeer || body.isDecoy || isEnemy(body) || body.stats.hp <= 0) return false;
         const from = body.formeSpecies ?? body.speciesName;
         if (sameSpeciesName(from, formeSpecies)) return false;
         body.stats = reformStats(body.stats, from, formeSpecies);
         body.formeSpecies = sameSpeciesName(formeSpecies, body.speciesName) ? undefined : formeSpecies;
-        this.addMessage('dungeon.log.combat.forme-changed', {
-            name: who(body),
-            forme: battleFormeDisplayName(formeSpecies) ?? formeSpecies,
-        });
+        if (!quiet) {
+            this.addMessage('dungeon.log.combat.forme-changed', {
+                name: who(body),
+                forme: battleFormeDisplayName(formeSpecies) ?? formeSpecies,
+            });
+        }
         this.store.syncEntities(this.snapshotEntities());
-        this.onFormeChanged?.(body);
+        this.onFormeChanged?.(body, quiet);
         return true;
+    }
+
+    /**
+     * Disguise, Ice Face, Gulp Missile (#6486, part 19): `body` re-formed to
+     * the forme its shield or catch calls for now (`abilityStateForme`),
+     * quietly: the line that changed the state has been printed. Only a
+     * team body changes (`changeForme`). No draws.
+     */
+    private applyAbilityStateForme(body: DungeonEntity): void {
+        const forme = abilityStateForme(body);
+        if (forme) this.changeForme(body, forme, true);
+    }
+
+    /**
+     * Ice Face (#6486, part 19): at the end of `body`'s turn under the sky
+     * its spent shield comes back in (hail), the shield is up again and a
+     * team body takes its Ice Face back. A wild holder's is restored where
+     * the floor's authority runs its turn (`restoreEnemyShields`). No draws.
+     */
+    private restoreAbilityShield(body: DungeonEntity, weather: string | null | undefined): void {
+        const restored = abilityShieldRestores(body, weather);
+        if (!restored) return;
+        body.stats.shieldBroken = undefined;
+        this.addMessage('dungeon.log.ability.shield-restored', { name: who(body), ability: restored.ability });
+        this.changeForme(body, restored.forme, true);
+    }
+
+    /**
+     * Ice Face on the wild side (#6486, part 19): every enemy whose spent
+     * shield the floor's sky restores gets it back, on the floor's
+     * authority (a solo game, or the floor host). A puppet's copy stays as
+     * the host's hits left it, and the next hit the host resolves reads the
+     * host's. No draws.
+     */
+    private restoreEnemyShields(): void {
+        if (this.isPuppet()) return;
+        const weather = this.getWeather();
+        for (const enemy of this.enemies) {
+            if (enemy.stats.hp > 0) this.restoreAbilityShield(enemy, weather);
+        }
+    }
+
+    /**
+     * Illusion (#6486, part 19): the team a holder on our side takes its
+     * guise from, in team order: our leader, our own allies, then the other
+     * players' bodies by peer id, so every client of a party agrees on who
+     * is last.
+     */
+    private illusionTeam(): DungeonEntity[] {
+        const allies = this.entityGrid.getAllAllies();
+        const peers = allies
+            .filter(ally => ally.isRemotePeer && !isEnemy(ally))
+            .sort((a, b) => String((a as { peerId?: string }).peerId).localeCompare(String((b as { peerId?: string }).peerId)));
+        return [this.playerAdapter, ...allies.filter(ally => !ally.isRemotePeer && !ally.isDecoy), ...peers];
+    }
+
+    /**
+     * Illusion (#6486, part 19; `TurnEngineContext.dropIllusion`): `body`'s
+     * guise is gone, and the scene redraws it as itself. The resolver has
+     * printed the line. No draws.
+     */
+    dropIllusion(body: DungeonEntity): void {
+        if (!body.stats.illusion) return;
+        body.stats.illusion = undefined;
+        this.store.syncEntities(this.snapshotEntities());
+        this.onIllusionDropped?.(body);
+    }
+
+    /**
+     * Formes that change mid-floor (#6486, part 18): the forme `body`'s
+     * ability switches it to at `moment`, made through `changeForme`.
+     * True when it changed. No draws.
+     */
+    private applyFormeAbility(body: DungeonEntity, moment: FormeAbilityMoment): boolean {
+        const change = abilityFormeAt(body, moment);
+        return change !== null && this.changeForme(body, change.forme, change.quiet);
     }
 
     /** Play the walks `swapTeammates` queued, once the strike's swing is over. */
@@ -8002,6 +8639,12 @@ export class TurnEngine implements TurnEngineContext {
         if (self.forme && adapter.stats.hp > 0 && isBattleFormeOf(adapter.speciesName, self.forme)) {
             this.changeForme(adapter, self.forme);
         }
+        // Mummy, Lingering Aroma, Wandering Spirit (#6486, part 17): the
+        // ability the host's resolution left us holding for the floor. Its
+        // line is already in the strike's log; the door tells the party.
+        if (self.ability && self.ability !== adapter.stats.abilityOverride) {
+            this.changeAbilities([{ body: adapter, ability: self.ability }]);
+        }
         this.store.syncEntities(this.snapshotEntities());
     }
 
@@ -8468,6 +9111,7 @@ export class TurnEngine implements TurnEngineContext {
         this.attackedInSpeedSlot = false;
         this.quickEarned.clear();
         this.quickSpent.clear();
+        this.dancedThisTurn.clear();
         this.holdLeaderSlot = false;
         this.playerAttackedThisTurn = false;
         this.regenCounters.delete(adapter.id);
@@ -9379,7 +10023,9 @@ export class TurnEngine implements TurnEngineContext {
             isArmedMonsterHouseAt: pos => this.isArmedMonsterHouseAt(pos),
             reportEnemyItemEffect: (enemyId, statuses) =>
                 this.onEnemyEffectApplied?.(enemyId, statuses, {}),
+            reportEnemyBoosts: (enemyId, boosts) => this.onEnemyEffectApplied?.(enemyId, [], boosts),
             isMpPuppet: () => this.isPuppet(),
+            partyFloor: () => this.puppetEnemyPhase !== undefined,
             getTurnNumber: () => this.getTurnNumber(),
             getPhase: () => this.getPhase(),
             addMessage: (key, params) => this.addMessage(key, params),
@@ -9410,10 +10056,15 @@ export class TurnEngine implements TurnEngineContext {
             getAllEnemies: () => this.getAllEnemies(),
             getAllCombatants: () => this.getAllCombatants(),
             getFloorBodies: () => this.getFloorBodies(),
+            layAbilityTrap: (at, trapType) => this.layAbilityTrap(at, trapType),
+            takeItemByAbility: (taker, loser, ability) => this.takeItemByAbility(taker, loser, ability),
+            setFieldByAbility: (holder, field, ability) => this.setFieldByAbility(holder, field, ability),
+            fetchMissedThrow: (itemKey, thrower, at) => this.fetchMissedThrow(itemKey, thrower, at),
             warpEntity: entity => this.warpEntity(entity),
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
             swapTeammates: (user, mate) => this.swapTeammates(user, mate),
-            changeForme: (body, formeSpecies) => this.changeForme(body, formeSpecies),
+            changeForme: (body, formeSpecies, quiet) => this.changeForme(body, formeSpecies, quiet),
+            dropIllusion: body => this.dropIllusion(body),
             tryReviverIntercept: target => this.tryReviverIntercept(target),
             promptMoveReplace: (entity, newMove) => this.promptMoveReplace(entity, newMove),
             learnLevelUpMoves: (entity, oldLevel, newLevel) =>
@@ -9482,7 +10133,7 @@ export class TurnEngine implements TurnEngineContext {
             if (!result.targetDefeated || !result.targetId) continue;
             const defeated = this.getEntitiesById(result.targetId);
             if (!defeated) continue;
-            await this.defeatEntity(defeated, killer, killingMove);
+            await this.defeatEntity(defeated, killer, killingMove, true);
         }
     }
 
@@ -9567,6 +10218,12 @@ export class TurnEngine implements TurnEngineContext {
         defeated: DungeonEntity,
         killer?: DungeonEntity,
         killingMove?: string,
+        /**
+         * The blow was `killer`'s strike, a move or its regular attack
+         * (`handleDefeatedEntities`): what Moxie and its kin answer. A
+         * thrown item, a trap or the floor's clock is not one.
+         */
+        byStrike = false,
     ): Promise<void> {
         // Remote-peer mirrors never die locally — the owning client is
         // authoritative for its own faint (doc 10 §5)
@@ -9627,6 +10284,10 @@ export class TurnEngine implements TurnEngineContext {
         // branch (a Reviver Seed means nothing fell) and after the
         // double-defeat guard, so one body can only take one move with it.
         this.collectGrudge(defeated, killer, killingMove);
+        // Moxie, Chilling Neigh, Grim Neigh, Beast Boost (#6486, part 9):
+        // here, past the revives and the double-defeat guard, so one faint
+        // earns one rise.
+        if (byStrike && killer) this.creditKnockout(killer, defeated);
 
         if (killer && (killer.isPlayer || killer.isAlly)) {
             await this.tracked('experience', this.awardExperience(defeated));
@@ -9653,6 +10314,8 @@ export class TurnEngine implements TurnEngineContext {
             await this.tracked(`faint:${defeated.id}`, defeated.playFaint());
         }
         this.removeEntity(defeated);
+        // What a thief took comes back down where it fell (#6486, part 13).
+        this.dropCarriedItem(defeated, recruitCandidate.position);
         // What the blast felled goes down now, before the recruit roll: a
         // solo leader who fell to it has ended the run, and the roll asks
         // nothing of a run that is over.

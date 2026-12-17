@@ -1486,7 +1486,10 @@ export const BALANCE = {
      * their modern level-up list, `levelUpLearnset`, teaches by then). At
      * Lv 11 and 12 with a 4.5× wall, no team in the opening sim cleared
      * either from the level it arrives with, and a solo team still cleared
-     * Mt. Blaze 9% of the time from Lv 12.
+     * Mt. Blaze 9% of the time from Lv 12. Mewtwo fights with its Explorers
+     * kit since 2026-12-16 (`WESTERN_CAVE_MEWTWO_KIT`): the modern list's
+     * kit took a played party's clear to 76%, and a lower HP wall was the
+     * other lever measured (doc 01, "Western Cave's Mewtwo retuned").
      * Every other boss keeps `bossLevel`.
      */
     openingBossLevelEase: {
@@ -1656,6 +1659,23 @@ export const BALANCE = {
     storySuggestionsMine: {
         pageSize: 100,
         maxPages: 5,
+    },
+
+    /**
+     * The lantern wall (doc 92, `LanternWallService`). `readTimeoutMs` bounds
+     * `GET /pmd/lanterns`: past it the wall is the town's and yours, as with
+     * no answer at all. `writeTimeoutMs` bounds the queued
+     * `PUT /pmd/lanterns/mine`, which stays pending when it runs out.
+     * `dayGlow` is how strongly the square's wall lanterns glow in full
+     * daylight, as a share of their night strength: the town's own night
+     * (`LightingFrame.emissiveStrength`) carries them the rest of the way,
+     * so they are lit at dusk and night and dark by day (doc 92 §2.1).
+     * Give-up bounds and a look, not balance.
+     */
+    lanternWall: {
+        readTimeoutMs: 10_000,
+        writeTimeoutMs: 10_000,
+        dayGlow: 0.1,
     },
 
     /**
@@ -2877,7 +2897,8 @@ export const BALANCE = {
      * Articuno's, Moltres's and Mewtwo's kits are not picked under it: their
      * dungeons hold them to their level kit (`levelKit` in the dungeon
      * registry, the moves their modern level-up list teaches by their level;
-     * owner 2026-12-06 and 2026-12-09).
+     * owner 2026-12-06 and 2026-12-09), Mewtwo to its Explorers one
+     * (`WESTERN_CAVE_MEWTWO_KIT`, 2026-12-16).
      */
     bossMoveBpCap: 60,
     /**
@@ -3505,6 +3526,203 @@ export const BALANCE = {
          * switches out.
          */
         pinchWarpHpFraction: 0.5,
+        /**
+         * Cotton Down (#6486, part 8): a hit the holder survives slows every
+         * other Pokémon within this many tiles, Chebyshev, either side. A
+         * dungeon has no "field", so the reading is the bodies around the
+         * holder, at the team abilities' reach. Our pick.
+         */
+        cottonDownRadius: 2,
+        /**
+         * Anger Shell and Berserk (#6486, part 8): a hit that takes the
+         * holder from above this share of its max HP to this share or less
+         * changes its stats. The main series' half.
+         */
+        pinchStatsHpFraction: 0.5,
+        /**
+         * Supreme Overlord (#6486, part 9): the holder's attacks deal this
+         * much more damage for each Pokémon on its side that has fainted on
+         * the floor, up to `supremeOverlordMaxFainted` of them. The main
+         * series' tenth more power per fainted ally, up to five.
+         */
+        supremeOverlordStep: 0.1,
+        supremeOverlordMaxFainted: 5,
+        /**
+         * Slow Start (#6486, part 10): how many of the holder's own turns it
+         * moves one level slower after it arrives on a floor. Explorers of
+         * Sky's seven (the DS games' Travel Speed drop on floor entry, with
+         * Attack untouched; the main series' five turns of halved Attack and
+         * Speed is a switch-in a dungeon reads as floor entry).
+         */
+        slowStartTurns: 7,
+        /**
+         * Supersweet Syrup (#6486, part 10): as the holder arrives on a
+         * floor, its foes within this many tiles, Chebyshev, lose one stage
+         * of evasion. A dungeon has no "opposing side of the field", so the
+         * reading is the foes around the holder, at Unnerve's reach. Our pick.
+         */
+        supersweetSyrupRadius: 2,
+        /**
+         * Poison Touch (#6486, part 11): the chance the holder's contact
+         * move, or its regular attack, poisons a target it leaves standing.
+         * The main series' 30% is Poison Point's too, and Explorers of Sky
+         * reads Poison Point at 12%, so its twin is read at 12% here.
+         */
+        poisonTouchChance: 0.12,
+        /**
+         * Toxic Chain (#6486, part 11): the chance any damaging hit of the
+         * holder's badly poisons a target it leaves standing. The main
+         * series' 30%, read at the 12% Explorers of Sky gives the contact
+         * abilities. Our pick.
+         */
+        toxicChainChance: 0.12,
+        /**
+         * Cursed Body (#6486, part 11): the chance a move that damages the
+         * holder, and leaves it standing, is disabled for its user. The
+         * main series' 30%, read at the 12% Explorers of Sky gives the
+         * contact abilities. Our pick.
+         */
+        cursedBodyChance: 0.12,
+        /**
+         * Defiant and Competitive (#6486, part 12): the stages of Attack (or
+         * Special Attack) the holder gains for each of its stats another
+         * Pokémon's doing lowers. The main series' two.
+         */
+        dropAnswerStages: 2,
+        /**
+         * Opportunist (#6486, part 12): a stat raise one of the holder's foes
+         * gets within this many tiles, Chebyshev, is copied onto the holder.
+         * A dungeon has no "opposing side of the field", so the reading is
+         * the foes around the holder, at Unnerve's reach. Our pick.
+         */
+        opportunistRadius: 2,
+        /**
+         * Honey Gather (#6486, part 13): the chance, as a floor begins, that
+         * an empty-handed teammate with it finds a Nectar and holds it.
+         * Explorers of Sky raised the odds of Nectar in a Treasure Box, and
+         * Super Mystery Dungeon gave a chance at one on a new floor; this is
+         * the second, at a rate of our own. Our pick.
+         */
+        honeyGatherChance: 0.1,
+        /**
+         * Parental Bond (#6486, part 14): the share of its damage the second
+         * strike of the holder's move deals. The main series' quarter.
+         */
+        parentalBondSecondStrikeScale: 0.25,
+        /**
+         * Heavy Metal and Light Metal (#6486, part 14): the factor on the
+         * holder's weight wherever a move reads it (Low Kick, Grass Knot,
+         * Heavy Slam, Heat Crash). The main series' double and half.
+         */
+        heavyMetalWeightScalar: 2,
+        lightMetalWeightScalar: 0.5,
+        /**
+         * Stakeout (#6486, part 14): the factor on the damage of the
+         * holder's hit on a target that arrived on its tile this turn. The
+         * main series doubles the attacking stat against a Pokémon that
+         * switched in, which doubles the hit.
+         */
+        stakeoutScalar: 2,
+        /**
+         * Protosynthesis and Quark Drive (#6486, part 15): the factor on the
+         * holder's highest stat in sun, or on Electric Terrain. The main
+         * series' 1.3 for every stat but Speed; a Speed that is highest is
+         * one movement-speed level instead (`speedLevelsPerBoost`), as every
+         * speed change in a dungeon is.
+         */
+        highestStatScalar: 1.3,
+        /*
+         * Damage auras (#6486, part 20). Battery, Power Spot and Friend
+         * Guard reach the holder's teammates within `teamAbilityRadius`
+         * tiles (`teammatesNear`), as the other team abilities do.
+         */
+        /** Battery: a nearby teammate's special moves, the main series' ×1.3. */
+        batterySpecialScalar: 1.3,
+        /** Power Spot: a nearby teammate's moves and regular attack, the main series' ×1.3. */
+        powerSpotScalar: 1.3,
+        /** Friend Guard: the damage a nearby teammate takes from a hit, the main series' ×0.75. */
+        friendGuardScalar: 0.75,
+        /**
+         * Dark Aura and Fairy Aura: a move of their type in reach of the
+         * holder, the main series' 5448/4096, to two places.
+         */
+        typeAuraScalar: 1.33,
+        /** Aura Break: what Dark Aura and Fairy Aura do instead with it in reach, the main series' ×0.75. */
+        auraBreakScalar: 0.75,
+        /**
+         * Beads, Sword, Tablets and Vessel of Ruin: the stat each lowers on
+         * every Pokémon in reach without that ability, the main series' ×0.75.
+         */
+        ruinStatScalar: 0.75,
+        /**
+         * The reach of Dark Aura, Fairy Aura, Aura Break and the four Ruin
+         * abilities (#6486, part 20): they act on every hit whose user or
+         * target stands within this many tiles of the holder, Chebyshev, the
+         * holder's own hits included. The main series' reach is the whole
+         * field, a wider thing than the ally the team abilities reach, so the
+         * reading is twice the team abilities' reach. Our pick.
+         */
+        fieldAuraRadius: 4,
+        /**
+         * Orichalcum Pulse and Hadron Engine (#6486, part 16): the factor on
+         * the holder's Attack in sun, or its Special Attack on Electric
+         * Terrain. The main series' 5461/4096, which is a third to within
+         * a ten-thousandth, so a line can say "a third".
+         */
+        fieldStatScalar: 4 / 3,
+        /**
+         * Charged (#6486, part 21): the factor on the damage of the holder's
+         * next Electric-type move, which spends the charge. Wind Power and
+         * Electromorphosis lay it. The main series doubles that move's power.
+         */
+        chargedPowerScalar: 2,
+        /**
+         * Dancer (#6486, part 21): a dance move another Pokémon uses within
+         * this many tiles, Chebyshev, is copied by the holder, once a turn.
+         * A dungeon has no "field", so the reading is the bodies around the
+         * holder, at Opportunist's reach. Our pick.
+         */
+        dancerRadius: 2,
+        /**
+         * Commander (#6486, part 21): the stages each of a Dondozo
+         * teammate's Attack, Defense, Special Attack and Special Defense
+         * rises by as a floor begins with the holder near it (within
+         * `teamAbilityRadius`), and its movement speed one level for a
+         * while. The main series' two.
+         */
+        commanderStages: 2,
+        /**
+         * Schooling (#6486, part 18): Wishiwashi fights in School Form while
+         * its HP is above this share of its maximum, and in Solo Form at it
+         * or below. The main series' quarter.
+         */
+        schoolingHpFraction: 0.25,
+        /**
+         * Shields Down (#6486, part 18): Minior fights in Meteor Form while
+         * its HP is above this share of its maximum, and in Core Form at it
+         * or below. The main series' half.
+         */
+        shieldsDownHpFraction: 0.5,
+        /**
+         * Disguise (#6486, part 19): the share of its maximum HP Mimikyu
+         * loses when its disguise takes a hit in its place. The main
+         * series' eighth.
+         */
+        disguiseChipFraction: 1 / 8,
+        /**
+         * Gulp Missile (#6486, part 19): the share of its OWN maximum HP an
+         * attacker loses when it hits a Cramorant that has caught something.
+         * The main series' quarter.
+         */
+        gulpMissileDamageFraction: 0.25,
+        /**
+         * Gulp Missile (#6486, part 19): after Surf or Dive, Cramorant
+         * catches an Arrokuda (Gulping Form: the attacker's Defense drops)
+         * while its HP is above this share of its maximum, and a Pikachu
+         * (Gorging Form: the attacker is paralyzed) at it or below. The main
+         * series' half.
+         */
+        gulpMissileGorgingHpFraction: 0.5,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

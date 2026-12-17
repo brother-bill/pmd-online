@@ -8294,7 +8294,8 @@
                 "craftyShield": "Rechaza los movimientos de estado de otros Pokémon.",
                 "matBlock": "Rechaza los movimientos que causan daño de otros Pokémon.",
                 "dropeye": "Ve {{tiles}} casillas a su alrededor, incluso en una sala (en un piso oscuro, la distancia de ese piso). El mapa sigue funcionando.",
-                "slip": "Camina sobre el agua. La lava y los abismos siguen cerrados."
+                "slip": "Camina sobre el agua. La lava y los abismos siguen cerrados.",
+                "charged": "Su próximo movimiento de tipo Eléctrico causa x{{scalar}} de daño."
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
@@ -8418,6 +8419,8 @@
                 "step": {
                     "strikes": "{{move}} golpea de {{min}} a {{max}} veces, y cada golpe calcula su propio daño. Todos los números de aquí son de un solo golpe.",
                     "fixed": "{{move}} hace daño fijo: {{damage}}. Ni las estadísticas, ni el nivel, ni la tabla de tipos lo cambian.",
+                    "weight": "{{ability}} hace que {{pokemon}} cuente con ×{{factor}} de su peso para este movimiento: {{kg}} kg.",
+                    "type-conversion": "{{ability}} convierte {{move}}, un movimiento de tipo {{from}} de {{attacker}}, en uno de tipo {{to}}, con una quinta parte más de potencia. Todos los pasos de tipo de abajo leen {{to}}.",
                     "power": "Potencia: {{move}} tiene {{power}}.",
                     "stats": "Ataque contra defensa: {{attackStat}} de {{attacker}} es {{attack}} y {{defenseStat}} de {{defender}} es {{defense}}. Los niveles de estadística, las habilidades y el golpe crítico ya están incluidos.",
                     "level": "Término de nivel: {{level}} × 2 ÷ 5 + 2, redondeado hacia abajo, es {{term}}.",
@@ -8443,9 +8446,18 @@
                         "thick-fat": "Sebo contra Fuego o Hielo: ×{{factor}} = {{value}}.",
                         "heatproof": "Ignífugo contra Fuego: ×{{factor}} = {{value}}.",
                         "download": "Descarga sube la estadística con la que ataca este movimiento, tras comparar las dos defensas del objetivo: ×{{factor}} = {{value}}.",
+                        "highest-stat": "{{ability}} ({{condition}}): sube {{stat}}, la estadística más alta de {{pokemon}}: ×{{factor}} = {{value}}.",
+                        "field-stat": "{{ability}} ({{condition}}): sube {{stat}} de {{pokemon}}: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidación debilita los movimientos físicos contra él: ×{{factor}} = {{value}}.",
                         "plus-minus": "Más o Menos con su compañero en el piso: ×{{factor}} = {{value}}.",
+                        "supreme-overlord": "General Supremo, por cada compañero caído en este piso: ×{{factor}} = {{value}}.",
+                        "stakeout": "Vigilante, contra un Pokémon que llegó adonde está en este turno: ×{{factor}} = {{value}}.",
+                        "team-power": "{{ability}}, de un compañero cerca de {{pokemon}}, potencia el golpe: ×{{factor}} = {{value}}.",
+                        "friend-guard": "{{ability}}, de un compañero cerca de {{pokemon}}, suaviza el golpe: ×{{factor}} = {{value}}.",
+                        "type-aura": "{{ability}} al alcance potencia un movimiento de su tipo: ×{{factor}} = {{value}}.",
+                        "aura-break": "{{ability}} al alcance, invertida por Rompeaura, debilita un movimiento de su tipo: ×{{factor}} = {{value}}.",
+                        "ruin": "{{ability}} baja {{stat}} de {{pokemon}}: ×{{factor}} = {{value}}.",
                         "attack-stage": "El nivel de la estadística de ataque: ×{{factor}} = {{value}}.",
                         "defense-stage": "El nivel de la estadística de defensa: ×{{factor}} = {{value}}.",
                         "move-rule": "La regla propia del movimiento: ×{{factor}} = {{value}}.",
@@ -8462,6 +8474,7 @@
                     "reflect": "Reflejo en {{defender}}: ×{{factor}}, redondeado hacia abajo, como mínimo 1: de {{min}} a {{max}}.",
                     "light-screen": "Pantalla de Luz en {{defender}}: ×{{factor}}, redondeado hacia abajo, como mínimo 1: de {{min}} a {{max}}.",
                     "flat": "Nada de lo que viene después cambia un movimiento de daño fijo: hace {{min}}.",
+                    "second-strike": "{{ability}}: {{move}} de {{attacker}} golpea una segunda vez, con ×{{factor}} del daño, redondeado hacia abajo, al menos 1: de {{min}} a {{max}}.",
                     "none": {
                         "no-effect": "{{move}} no afecta a {{defender}}, así que el golpe no hace nada.",
                         "absorbed": "{{ability}} de {{defender}} absorbe {{move}}, así que el golpe no hace nada.",
@@ -18089,6 +18102,119 @@
                 "not-ready": "El Huevo aún no está listo para eclosionar.",
                 "none": "Aquí no hay ningún Huevo que eclosionar."
             }
+        },
+        "lanterns": {
+            "word": {
+                "old-sign": "el letrero viejo",
+                "acorn": "una bellota, en algún sitio",
+                "old-map": "un mapa viejo",
+                "unsent-letter": "una carta sin enviar",
+                "lost-scarf": "una bufanda perdida",
+                "feather": "una pluma",
+                "shell": "una concha de la orilla",
+                "team-badge": "una vieja insignia de equipo",
+                "treasure-box": "un cofre que nadie abrió",
+                "last-rice-ball": "la última bola de arroz",
+                "oran-berry": "la primera Baya Aranja",
+                "apple": "una manzana perfecta",
+                "warm-bread": "pan recién hecho",
+                "good-street": "una buena calle",
+                "blue-step": "el escalón azul",
+                "bakery": "la panadería",
+                "old-well": "el Viejo Pozo",
+                "home-door": "la puerta de casa",
+                "warm-kitchen": "una cocina calentita",
+                "hometown": "de dónde vengo",
+                "lighthouse": "un faro encendido",
+                "the-sea": "el sonido del mar",
+                "evening-song": "el canto de la tarde",
+                "lullaby": "una nana",
+                "bell": "una campana que sonó una vez",
+                "lamp-left-lit": "una lámpara encendida",
+                "campfire": "una hoguera",
+                "dusk": "el atardecer",
+                "rainy-afternoon": "una tarde de lluvia",
+                "first-snow": "la primera nevada",
+                "birthday": "un cumpleaños",
+                "good-day": "un buen día",
+                "dream": "un sueño que tuve",
+                "wish": "un deseo a una estrella",
+                "one-name": "un nombre",
+                "first-friend": "la primera amistad",
+                "promise": "una promesa",
+                "someone-kind": "alguien amable",
+                "old-team": "el equipo de antes",
+                "blank": "(en blanco)"
+            },
+            "town": {
+                "manaphy": "MANAPHY",
+                "bidoof-refuse": "EL MAJO",
+                "bidoof-take": "MI SOCIO COMERCIAL",
+                "tyranitar": "JEFE. CHARIZARD.",
+                "zangoose": "CHIME",
+                "whiscash": "M",
+                "kecleon-dinner": "LA TIENDA DE MAMÁ",
+                "ogerpon": "LOS TRES"
+            },
+            "owner": {
+                "kecleon": "Kecleon",
+                "tmshop": "el Kecleon de las MT",
+                "munchlax": "Munchlax",
+                "kangaskhan": "Kangaskhan",
+                "pachirisu": "Pachirisu",
+                "smeargle": "Smeargle",
+                "ampharos": "Ampharos",
+                "manaphy": "Manaphy",
+                "jirachi": "Jirachi",
+                "bidoof-gang": "Bidoof y la banda",
+                "bidoof": "Bidoof",
+                "tyranitar": "Tyranitar",
+                "zangoose": "Zangoose",
+                "nib": "{{nib}}",
+                "whiscash": "Whiscash",
+                "kecleon-brothers": "Los hermanos Kecleon",
+                "ogerpon": "Ogerpon",
+                "partner-jirachi": "{{partner}}, por Jirachi"
+            },
+            "group": {
+                "things": "Cosas guardadas",
+                "food": "Comida",
+                "places": "Lugares",
+                "light": "Sonidos y luz",
+                "days": "Días",
+                "bonds": "Lazos"
+            },
+            "wall": {
+                "title": "El muro de farolillos",
+                "prompt": "Muro de farolillos",
+                "look": "Farolillos de papel cuelgan de un marco de madera frente al Viejo Pozo, al otro lado del camino, uno por cada nombre que el pueblo soltó al agua.",
+                "intro": "El agua lleva un farolillo una sola noche. El pueblo cuelga aquí una copia, para poder leerlo todo el año.",
+                "list": "Farolillos del muro",
+                "own": "El tuyo: {{word}}",
+                "town": "{{owner}}: {{word}}",
+                "other": "Un farolillo: {{word}}",
+                "write": "Escribe tu farolillo",
+                "write-new": "Escribe un farolillo nuevo",
+                "once-a-day": "Tu farolillo está encendido esta noche. Escribe otro mañana.",
+                "lit": {
+                    "one": "{{count}} farolillo encendido esta temporada",
+                    "many": "{{count}} farolillos encendidos esta temporada"
+                }
+            },
+            "picker": {
+                "title": "Escribe tu farolillo",
+                "hint": "El nombre de algo olvidado. Elige dónde va.",
+                "groups": "Tipos de farolillo",
+                "yours-here": "Tu farolillo está aquí",
+                "current": "Tu farolillo",
+                "written": "Tu farolillo está encendido: {{word}}.",
+                "refused": "Esa palabra ya no se puede escribir."
+            },
+            "offer": {
+                "whiscash": "Jo, jo. El agua lleva un farolillo una sola noche, y el pueblo cuelga una copia en la plaza el resto del año. Un nombre. ¿El tuyo?"
+            },
+            "back": "Atrás",
+            "close": "Cerrar"
         }
     },
     "species": {
@@ -19139,7 +19265,33 @@
                 "quick-move": "¡{{ability}} de {{name}} hizo rápido {{move}}! ¡Puede actuar otra vez!",
                 "regenerator": "¡{{ability}} de {{name}} le devolvió {{amount}} PS!",
                 "pinch-warp": "¡{{ability}} de {{name}} lo hizo huir a otra parte del piso!",
-                "pinch-warp-held": "¡{{ability}} de {{name}} intentó hacerlo huir, pero no se movió de su sitio!"
+                "pinch-warp-held": "¡{{ability}} de {{name}} intentó hacerlo huir, pero no se movió de su sitio!",
+                "hit-stats": "¡{{ability}} de {{name}} hizo efecto!",
+                "knockout-stats": "¡{{ability}} de {{name}} sacó fuerzas del K.O.!",
+                "faint-stats": "¡{{ability}} de {{name}} sacó fuerzas de un Pokémon caído!",
+                "innards-out": "¡{{name}} sufrió daño por {{ability}} de {{source}}!",
+                "entry-stats": "¡{{ability}} de {{name}} surtió efecto al llegar!",
+                "slow-start": "¡{{ability}} de {{name}} le impide arrancar!",
+                "syrup": "¡{{name}} quedó atrapado en el aroma de {{ability}} de {{source}}!",
+                "toxic-debris": "¡{{ability}} de {{name}} dejó {{trap}} bajo {{target}}!",
+                "drop-answer": "¡{{ability}} de {{name}} respondió a la bajada de características!",
+                "opportunist": "¡{{ability}} de {{name}} copió la subida de características de {{source}}!",
+                "took-item": "¡{{ability}} de {{name}} le quitó {{item}} a {{target}}!",
+                "held-on": "¡{{ability}} de {{name}} no soltó {{item}}!",
+                "honey-gather": "¡{{ability}} de {{name}} encontró {{item}}!",
+                "ball-fetch": "¡{{ability}} de {{name}} trajo de vuelta {{item}}!",
+                "shield-took-hit": "¡{{ability}} de {{name}} recibió el golpe en su lugar!",
+                "shield-restored": "¡{{ability}} de {{name}} se ha restaurado!",
+                "gulp-arrokuda": "¡{{name}} salió con un Arrokuda en el pico!",
+                "gulp-pikachu": "¡{{name}} salió con un Pikachu en el pico!",
+                "gulp-missile": "¡{{name}} escupió su presa a {{target}} con {{ability}}!",
+                "illusion-broke": "¡{{guise}} era en realidad {{name}}! ¡Su {{ability}} se desvaneció!",
+                "dancer": "¡{{ability}} de {{name}} le hizo unirse con {{move}}!",
+                "commander": "¡{{name}} sigue las órdenes de {{ability}} de {{source}}!",
+                "ability-given": "¡{{ability}} de {{name}} pasó a {{target}}!",
+                "ability-swapped": "¡{{ability}} de {{name}} intercambió habilidades con {{target}}! Ahora {{name}} tiene {{copied}}.",
+                "received": "¡{{ability}} de {{name}} tomó {{copied}} de {{source}}!",
+                "traced": "¡{{ability}} de {{name}} copió {{copied}} de {{target}}!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",
@@ -19376,7 +19528,8 @@
                 "tunnel-many": "¡Se abrió un túnel a través de {{count}} muros!",
                 "tunnel-nothing": "No hay ningún muro delante que {{item}} pueda atravesar.",
                 "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}.",
-                "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar."
+                "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar.",
+                "dropped-carried": "¡A {{name}} se le cayó {{item}}!"
             },
             "status": {
                 "poison": {
@@ -19645,6 +19798,10 @@
                 "slip": {
                     "applied": "¡{{name}} puede caminar sobre el agua!",
                     "expired": "{{name}} ya no puede caminar sobre el agua."
+                },
+                "charged": {
+                    "applied": "¡{{name}} está cargado de energía!",
+                    "expired": "¡{{name}} libera la energía acumulada!"
                 }
             },
             "move": {
@@ -20315,7 +20472,8 @@
                 "craftyShield": "Truco Defensa",
                 "matBlock": "Escudo Tatami",
                 "dropeye": "Vista nublada",
-                "slip": "Caminaguas"
+                "slip": "Caminaguas",
+                "charged": "Cargado"
             }
         },
         "name": {

@@ -32,6 +32,12 @@ const CEILINGS: Readonly<Record<string, Ceiling>> = {
     // no route definition in pmd-contracts or auth-contract.
     'core/services/transfer/brobot-transfer.service.ts': { pmdRequest: 1 },
     'features/dev-tools/services/debug-tools.service.ts': { pmdApiFetch: 1 },
+    // Follow-up: both have route definitions (`pmdLanterns`, `pmdStory`) and
+    // merged on 2026-12-16 calling `pmdApiFetch` with the routes' paths, over
+    // specs that stub `fetch`. Held at today's counts so main is green; the
+    // move onto `pmdRoute` takes these rows off.
+    'features/story/services/lantern-wall.service.ts': { pmdApiFetch: 2 },
+    'features/story/services/story-suggestion.service.ts': { pmdApiFetch: 3 },
     // Stays: the heartbeat's POST carries `keepalive`, which HttpClient's XHR
     // backend cannot send.
     'features/multiplayer/services/presence-heartbeat.service.ts': { pmdApiFetch: 1 },

@@ -1,7 +1,10 @@
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { heldBonuses } from './held-item-gate';
+import { speciesHoldsIllusion } from './illusion';
 import {
+    battleFormeSpecies,
     entryFormeSpecies,
+    isAbilityFormeOf,
     isBattleFormeOf,
     megaEligibility,
     megaFormeByName,
@@ -56,12 +59,15 @@ export function sealedLevel(decl: SealDeclaration, cap?: number): number {
  * through `megaEligibility` over the declared species, held item and moves;
  * a move's forme species ('Meloetta-Pirouette') when the declared species
  * has it and the declared moves hold the move that switches it
- * (`entryFormeSpecies`: Relic Song), returned in the table's spelling.
+ * (`entryFormeSpecies`: Relic Song), returned in the table's spelling. An
+ * ability's forme ('Wishiwashi-School', #6486 part 18) when the declared
+ * species is the one it belongs to: every body of it holds the ability.
  */
 export function sealedForme(decl: SealDeclaration, claimed: string | undefined): string {
     if (!claimed) return '';
     const reachable = megaEligibility(decl.species, decl.mirror.heldItem, decl.mirror.moves);
     if (reachable?.forme === claimed) return claimed;
+    if (isAbilityFormeOf(decl.species, claimed)) return battleFormeSpecies(claimed) ?? '';
     const moveForme = entryFormeSpecies({ species: decl.species, moves: decl.mirror.moves, forme: claimed });
     return moveForme !== decl.species ? moveForme : '';
 }
@@ -162,6 +168,10 @@ export function sealPresence<P extends PeerMirrorPresence>(
         level: Math.min(peer.level ?? level, level),
         mega,
         ...(peer.fm !== undefined ? { fm: moveForme } : {}),
+        // Illusion (#6486, part 19): a guise only a seat whose declared
+        // species holds Illusion can wear, so every seat's screen draws and
+        // names it the same; any other seat's claim reads as none.
+        ...(peer.il !== undefined ? { il: speciesHoldsIllusion(decl.species) ? peer.il : '' } : {}),
     };
     delete sealed.atk;
     delete sealed.def;

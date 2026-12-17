@@ -119,7 +119,20 @@ export interface PMDBattleStats {
     def: number;
     spAtk: number;
     spDef: number;
+    /**
+     * The body's Speed stat (`EntityStats.speed`), never laid on the calc:
+     * read only to find the highest stat Protosynthesis and Quark Drive
+     * raise (`highestStatOf`). Absent, the species' own build is read.
+     */
+    speed?: number;
 }
+
+/**
+ * The terrains a floor can have, by the floor conditions' own tokens
+ * (`FloorConditionType` in turn-system's floor-condition-type.ts): what the
+ * damage context's `terrain` carries.
+ */
+export type PMDTerrain = 'electricTerrain' | 'grassyTerrain' | 'mistyTerrain' | 'psychicTerrain';
 
 /** Context for a PMD damage calculation */
 export interface PMDDamageContext {
@@ -174,6 +187,19 @@ export interface PMDDamageContext {
     attackerTypes: TypeName[];
     defenderTypes: TypeName[];
     weather?: string;
+    /**
+     * The terrain on the floor (#6486, part 15), read by Quark Drive as
+     * `weather` is by Protosynthesis. Never handed to the calc: the
+     * terrain's own boost to a move is the combat resolver's floor scale
+     * (`floorConditionDamageScale`). Absent is a floor without one.
+     */
+    terrain?: PMDTerrain;
+    /**
+     * Delta Stream's strong winds (#6486, part 16): a living holder is on
+     * the floor, so a Flying slot a move would hit super effectively is
+     * rolled neutral. Absent is a floor without one.
+     */
+    strongWinds?: boolean;
     isTeamMember: boolean; // affects Y divisor
     isCritical: boolean;
     /**
@@ -285,6 +311,42 @@ export interface PMDDamageContext {
      * 1 — the default — is exactly no change.
      */
     pairSpecialScalar?: number;
+    /**
+     * Supreme Overlord (#6486, part 9): how many Pokémon on the attacker's
+     * side have fainted on this floor. A count of the board, which the calc
+     * cannot keep, so the caller passes it (the turn engine's
+     * `faintedTeammates`) and pmd-damage scales the hit by the ability's
+     * row. Absent or 0 is exactly no change.
+     */
+    attackerFaintedTeammates?: number;
+    /**
+     * Stakeout (#6486, part 14): the defender arrived where it stands this
+     * turn (the turn engine's `arrivedThisTurn`), a question about the board
+     * the calc cannot ask. pmd-damage scales a holder's hit by the ability's
+     * row. Absent is exactly no change.
+     */
+    defenderArrivedThisTurn?: boolean;
+    /**
+     * Battery, Power Spot (#6486, part 20): the abilities of the attacker's
+     * teammates near it that power its hits (`teamPower`), a question about
+     * the board the calc cannot ask (`abilityTeamPowerAround`). Absent or
+     * empty is exactly no change.
+     */
+    attackerTeamAbilities?: readonly string[];
+    /**
+     * Friend Guard (#6486, part 20): the abilities of the defender's
+     * teammates near it that soften the hits it takes (`teamDamageScalar`,
+     * `abilityTeamGuardsAround`). Absent or empty is exactly no change.
+     */
+    defenderTeamAbilities?: readonly string[];
+    /**
+     * Dark Aura, Fairy Aura, Aura Break and the Ruin four (#6486, part 20):
+     * the abilities of the OTHER bodies whose reach this hit is in
+     * (`FIELD_AURA_KINDS`, `abilityFieldAurasAround`). The two sides' own are
+     * read off `attackerAbilities` and `defenderAbilities`, which are always
+     * in reach. Absent or empty is exactly no change.
+     */
+    fieldAbilities?: readonly string[];
     /**
      * The floor conditions the calc itself has to know (dungeon moves 2/2):
      * Gravity grounds the defender (Flying types and Levitate lose their

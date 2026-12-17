@@ -336,8 +336,68 @@ describe('battle calculations', () => {
         expect(STAT_STAGES.rows[20]).toEqual(['+10', '×1.85', '×2', '×2.25']);
         expect(STAT_STAGES.rows[0]).toEqual(['-10', '×0.5', '×0.54', '×0.25']);
         expect(text).toContain('the most stages can do to one hit is ×3.41');
+        // The damage auras (#6486, part 20), each number off BALANCE.
+        const tuning = BALANCE.abilities;
+        expect(text).toContain(`Battery and Power Spot multiply a teammate’s hit by ${tuning.batterySpecialScalar} and ${tuning.powerSpotScalar}`);
+        expect(text).toContain(`Friend Guard a hit on a teammate by ${tuning.friendGuardScalar}`);
+        expect(text).toContain(`by ${tuning.typeAuraScalar}, or by ${tuning.auraBreakScalar} with Aura Break in reach`);
+        expect(text).toContain(`×${tuning.ruinStatScalar} on a Pokémon without that ability`);
+        expect(text).toContain(`within ${tuning.fieldAuraRadius} tiles of the holder`);
     });
 });
+
+/** The abilities that change a stat when hit (#6486, part 8). */
+const HIT_STAT_ABILITIES = [
+    'Weak Armor', 'Stamina', 'Wind Rider', 'Rattled', 'Thermal Exchange', 'Water Compaction',
+    'Cotton Down', 'Gooey', 'Justified', 'Steam Engine', 'Anger Shell', 'Berserk',
+];
+
+/** The afflictions the holder spreads (#6486, part 11). */
+const AFFLICTING_ABILITIES = ['Poison Touch', 'Toxic Chain', 'Poison Puppeteer', 'Corrosion', 'Cursed Body', 'Toxic Debris'];
+
+/** The answers to a stat change (#6486, part 12). */
+const STAT_ANSWER_ABILITIES = ['Defiant', 'Competitive', 'Opportunist', 'Full Metal Body', 'Guard Dog'];
+
+/** Finding and taking items (#6486, part 13). */
+const ITEM_ABILITIES = ['Honey Gather', 'Ball Fetch', 'Magician', 'Pickpocket'];
+
+/** Move type, weight and an extra hit (#6486, part 14). */
+const TYPE_WEIGHT_ABILITIES = ['Refrigerate', 'Aerilate', 'Pixilate', 'Parental Bond', 'Heavy Metal', 'Light Metal', 'Stakeout'];
+
+/** The highest stat, in sun or on Electric Terrain (#6486, part 15). */
+const HIGHEST_STAT_ABILITIES = ['Protosynthesis', 'Quark Drive'];
+
+/** Damage auras and the damage-only rows (#6486, part 20). */
+const DAMAGE_AURA_ABILITIES = [
+    'Battery', 'Power Spot', 'Friend Guard', 'Dark Aura', 'Fairy Aura', 'Aura Break', 'Beads of Ruin', 'Sword of Ruin',
+    'Tablets of Ruin', 'Vessel of Ruin', 'Prism Armor', 'Shadow Shield', 'Teravolt', 'Turboblaze',
+];
+
+/** Terrain and weather setters (#6486, part 16). */
+const FIELD_SETTER_ABILITIES = [
+    'Sand Spit', 'Seed Sower', 'Electric Surge', 'Grassy Surge', 'Misty Surge', 'Psychic Surge',
+    'Hadron Engine', 'Orichalcum Pulse', 'Delta Stream',
+];
+
+/** Charge, copying and partners (#6486, part 21); RKS System is a declined row. */
+const CHARGE_DANCE_ABILITIES = ['Wind Power', 'Electromorphosis', 'Dancer', 'Commander', 'RKS System'];
+
+/** Formes that change mid-floor (#6486, part 18). */
+const FORME_ABILITIES = ['Schooling', 'Shields Down', 'Hunger Switch', 'Zero to Hero', 'Stance Change', 'Tera Shift'];
+
+/** One-hit shields and disguises (#6486, part 19). */
+const SHIELD_ABILITIES = ['Illusion', 'Disguise', 'Ice Face', 'Gulp Missile'];
+
+/** Ability swaps (#6486, part 17). */
+const SWAP_ABILITIES = ['Mummy', 'Lingering Aroma', 'Wandering Spirit', 'Receiver', 'Trace'];
+
+/** The travel-speed and floor-entry abilities (#6486, part 10). */
+const FLOOR_ENTRY_ABILITIES = ['Quick Feet', 'Slow Start', 'Supersweet Syrup', 'Intrepid Sword', 'Dauntless Shield'];
+
+/** The abilities that answer a faint (#6486, part 9). */
+const KNOCKOUT_ABILITIES = [
+    'Moxie', 'Beast Boost', 'Chilling Neigh', 'Grim Neigh', 'Soul-Heart', 'Supreme Overlord', 'Innards Out',
+];
 
 describe('player wiki derived tables', () => {
     it('describes exactly the traps the trap table can lay', () => {
@@ -416,7 +476,10 @@ describe('player wiki derived tables', () => {
         const missing = [...held].filter(name => !PMD_ABILITY_EFFECTS[name]).sort((a, b) => a.localeCompare(b));
         expect(ABILITY_UNBUILT.rows.map(row => row[0])).toEqual(missing);
         expect(ABILITY_COUNTS.unbuilt).toBe(missing.length);
-        expect(missing.length).toBeGreaterThan(50);
+        // 31 after #6486 parts 18 and 21; parts 16, 17, 19 and 20 built the
+        // rest, so the list is empty and the page has no table to show.
+        expect(missing).toEqual([]);
+        expect(section('abilities').topics.map(t => t.title)).not.toContain('Abilities not implemented yet');
         for (const [name, holders, effect] of ABILITY_UNBUILT.rows) {
             expect(holders, name).not.toBe('');
             // The words the game itself falls back to for this ability.
@@ -424,12 +487,11 @@ describe('player wiki derived tables', () => {
             expect(effect.length, name).toBeGreaterThan(10);
         }
         const row = (name: string) => ABILITY_UNBUILT.rows.find(r => r[0] === name)!;
-        // Holders in dex order; a Mega by the name the game gives it.
-        expect(row('Moxie')[1].split(', ').slice(0, 3)).toEqual(['Sandile', 'Krokorok', 'Krookodile']);
-        expect(row('Aerilate')[1]).toBe('Mega Pinsir, Mega Salamence');
-        expect(row('Parental Bond')[1]).toBe('Mega Kangaskhan');
+        // Holders in dex order. (A Mega went by the name the game gives it,
+        // Mega Rayquaza, until Delta Stream was built; no Mega's ability is
+        // left on the list.)
         // Missing from the page before: a player meets these in dungeons.
-        for (const name of ['Moxie', 'Quick Feet', 'Poison Touch']) expect(row(name), name).toBeDefined();
+        // (Illusion and Mummy, the two most common, are built since: #6486 parts 19 and 17.)
         // Built since (#6486), so off the list: each was the most common in its turn.
         for (const name of ['Leaf Guard', 'Infiltrator', 'Healer']) expect(row(name), name).toBeUndefined();
         // And the team abilities built with Healer: a veil, Telepathy, Victory Star, Hospitality.
@@ -447,21 +509,83 @@ describe('player wiki derived tables', () => {
         }
         // And the abilities that act as their holder leaves the fight (#6486, part 7).
         for (const name of ['Regenerator', 'Emergency Exit', 'Wimp Out']) expect(row(name), name).toBeUndefined();
-        expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
+        // And the stat changes when hit (#6486, part 8), Weak Armor and Rattled first.
+        for (const name of HIT_STAT_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the knockout abilities (#6486, part 9), Moxie first: the most
+        // common ability left that did nothing, which this page listed here.
+        for (const name of KNOCKOUT_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the travel-speed and floor-entry abilities (#6486, part 10),
+        // Quick Feet first: the most common ability left that did nothing.
+        for (const name of FLOOR_ENTRY_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the afflictions the holder spreads (#6486, part 11), Poison
+        // Touch first: the most common ability left that did nothing.
+        for (const name of AFFLICTING_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the answers to a stat change (#6486, part 12), Defiant first:
+        // the most common ability left that did nothing.
+        for (const name of STAT_ANSWER_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And finding and taking items (#6486, part 13), Honey Gather first:
+        // the most common ability left that did nothing, and the last one
+        // Explorers of Sky has.
+        for (const name of ITEM_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And move type, weight and an extra hit (#6486, part 14): Refrigerate,
+        // Aerilate, Pixilate and Parental Bond, whose damage half alone
+        // worked (Mega Pinsir's and Mega Kangaskhan's rows were here), and
+        // Duraludon's two, which it had nothing else of.
+        for (const name of TYPE_WEIGHT_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the highest stat, in sun or on Electric Terrain (#6486, part
+        // 15): Protosynthesis, the most common ability left that did nothing
+        // (Great Tusk, Scream Tail and Brute Bonnet led its row here), and
+        // Quark Drive, which the Iron Pokémon had nothing else of.
+        for (const name of HIGHEST_STAT_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the damage auras (#6486, part 20): Battery, Power Spot and
+        // Friend Guard did nothing, and Charjabug's and Stonjourner's had
+        // nothing else; the auras, the Ruins, Prism Armor and Shadow Shield
+        // had only their damage half, the legendaries' one ability each.
+        for (const name of DAMAGE_AURA_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the terrain and weather setters (#6486, part 16): Sand Spit,
+        // the most common ability left that did nothing, the four Surges,
+        // Hadron Engine and Delta Stream (Mega Rayquaza's row was here), and
+        // Seed Sower and Orichalcum Pulse, whose damage half alone worked.
+        for (const name of FIELD_SETTER_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the formes that change mid-floor (#6486, part 18): Wishiwashi,
+        // Minior, Morpeko, Palafin, Aegislash and Terapagos had nothing else.
+        for (const name of FORME_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the ability swaps (#6486, part 17): Yamask, Cofagrigus,
+        // Passimian and Runerigus had nothing else, and Trace was declined.
+        for (const name of SWAP_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And charge, copying and partners (#6486, part 21): Oricorio had
+        // nothing else, and Silvally's RKS System is declined with a reason.
+        for (const name of CHARGE_DANCE_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the one-hit shields and disguises (#6486, part 19): Illusion,
+        // the most common ability left that did nothing (Zorua and Zoroark
+        // were the first row here), and the three of Mimikyu, Eiscue and
+        // Cramorant, which had nothing else.
+        for (const name of SHIELD_ABILITIES) expect(row(name), name).toBeUndefined();
+        // Nothing left to list, so the gaps page says nothing of abilities.
+        expect(prose('gaps')).not.toContain('abilities that Pokémon have are not implemented yet');
         // A second ability counts too: the page used to read only the first,
-        // which is how it left out a Deerling's Sap Sipper (built since) and
-        // would leave out a Sandile's Moxie.
-        expect(row('Moxie')[1].split(', ')).toContain('Sandile');
+        // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie,
+        // a Granbull's Quick Feet, behind its Intimidate, a Seismitoad's
+        // Poison Touch, behind its Swift Swim, a Gothita's Competitive,
+        // behind its Frisk, and a Duraludon's Heavy Metal, behind its Light
+        // Metal. All are built since, and no Pokémon is left whose second
+        // ability is unbuilt (#6486, part 14), so `missing` above, built from
+        // both slots, is what holds the rule.
     });
 
     it('names the Explorers of Sky abilities that are not implemented yet, plainly', () => {
         const eos = new Set<string>([...pmdGenerations.get(4).abilities].map(a => a.name));
         const unbuiltEos = ABILITY_UNBUILT.rows.map(row => row[0]).filter(name => eos.has(name));
         expect(ABILITY_UNBUILT_EOS).toEqual(unbuiltEos);
-        expect(unbuiltEos.length).toBeGreaterThan(0);
+        // Honey Gather was the last (#6486, part 13), and the page says so
+        // rather than listing nobody.
+        expect(unbuiltEos).toEqual([]);
+        // Since #6486 built the last of them (part 19), no ability is left
+        // to list, and the page drops the topic rather than print an empty
+        // table under "0 more abilities".
         const text = prose('abilities');
-        expect(text).toContain('not implemented yet');
-        for (const name of unbuiltEos) expect(text, name).toContain(name);
+        expect(text).not.toContain('not implemented yet');
+        expect(text).not.toContain('0 of them are in Explorers of Sky');
         // Every Explorers of Sky ability a Pokémon has is either in the table
         // or named here as not implemented: none is left out.
         const held = new Set<string>();
@@ -474,14 +598,24 @@ describe('player wiki derived tables', () => {
         }
     });
 
-    it('keeps the damage the page says an unbuilt ability still does (Shadow Shield)', () => {
+    it('keeps Shadow Shield, the example the page once gave of an unbuilt ability, true to its row (#6486, part 20)', () => {
         const hit = (attacker: string, defender: string, move: string, context: Partial<PMDDamageContext>) =>
             calculatePMDDamage(attacker, defender, move, { attackerLevel: 50, defenderLevel: 50, ...context }).damage[1];
-        expect(PMD_ABILITY_EFFECTS['Shadow Shield']).toBeUndefined();
+        // A row of its own now: the damage roll's, as its line says.
+        expect(PMD_ABILITY_EFFECTS['Shadow Shield']?.mechanic.kind).toBe('smogonDamage');
+        expect(PMD_ABILITY_EFFECTS['Shadow Shield']?.description).toContain('While its HP is full, a hit on it deals half its damage');
         const full = { defenderHpFraction: 1 };
         expect(hit('Rattata', 'Lunala', 'Tackle', { ...full, defenderAbility: 'Shadow Shield' }))
             .toBeLessThan(hit('Rattata', 'Lunala', 'Tackle', { ...full, defenderAbility: 'Telepathy' }));
-        expect(prose('abilities')).toContain('Shadow Shield halves a hit it takes at full HP');
+        // Off the unbuilt list, and no longer named as one of them.
+        expect(ABILITY_UNBUILT.rows.find(row => row[0] === 'Shadow Shield')).toBeUndefined();
+        expect(prose('abilities')).not.toContain('Shadow Shield');
+        // Since #6486 part 16 built Seed Sower and Orichalcum Pulse, no
+        // unbuilt ability has a damage half left (the audit's "Damage half
+        // only" count is 0, `scripts/audit-ability-coverage.spec.ts`), and
+        // since part 19 no unbuilt ability is left at all, so the topic that
+        // said so is gone with its empty table.
+        expect(prose('abilities')).not.toContain('None of them changes how hard a hit lands either');
     });
 
     it('prints a reason for every ability that does nothing on purpose', () => {

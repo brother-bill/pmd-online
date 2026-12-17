@@ -7,11 +7,14 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { isAdjacent } from '../../../../shared/lib/grid/grid-util';
 import {
     abilityBlocksStatus,
+    abilityPoisonsAnyType,
     abilityCountsAsAsleep,
     abilityBoostsSpeedOnCringe,
     abilityCuresInWeather,
     abilityEndTurnCureChance,
     abilityNamed,
+    abilityAfflictedSpeed,
+    abilityHighestStatSpeed,
     abilityStatusBleed,
     abilityStatusDuration,
     abilityBypassesScreens,
@@ -27,6 +30,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import { traversalOf, type TerrainTraversal } from './terrain-traversal';
 import type { GridPosition } from '../../../../shared/types/grid';
 import {
+    holdTravelSpeed,
     raiseTravelSpeedBase,
     tickTravelSpeedChanges,
     travelSpeedRestoredKey,
@@ -38,6 +42,8 @@ import {
     type GuardedAttack,
 } from '../../../../shared/lib/pokemon-data/move-rules/protection';
 import { who } from './log-ref';
+import { activeTerrain } from './floor-conditions';
+import type { FloorConditionType } from './floor-condition-type';
 
 /**
  * One `applyMsg`/`expireMsg` row: the status's own line, named by key.
@@ -1028,6 +1034,28 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.slip.applied'),
         expireMsg: msg('dungeon.log.status.slip.expired'),
     },
+
+    // ─── Charged (#6486, part 21) ───
+    // The main series' Charge effect, laid by two abilities (Wind Power,
+    // Electromorphosis) when a hit lands on their holder. Its next
+    // Electric-type move deals `BALANCE.chargedPowerScalar` times the
+    // damage, and using one spends it (`CombatResolver.strikes`).
+    charged: {
+        label: 'Charged',
+        glyph: '⚡',
+        // A power-up's sword, in an Electric yellow no other status wears.
+        icon: 'Sword_Yellow.None',
+        major: false,
+        // Its own power stored up: no harm done, so a Heal Seed, a Wonder
+        // Tile and the AI's "already statused" read all leave it.
+        beneficial: true,
+        // The main series keeps the charge until an Electric move uses it.
+        // Here that is until the floor ends, as Slip's is.
+        duration: null,
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.charged.applied'),
+        expireMsg: msg('dungeon.log.status.charged.expired'),
+    },
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -1188,7 +1216,23 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     // where its holder may walk (`statusTraversal`); neither takes an action.
     dropeye: FREE,
     slip: FREE,
+    // Charged powers up a move (`chargedPowerScalar`); it takes no action.
+    charged: FREE,
 };
+
+/**
+ * Does a status take this body's whole turn by rule, with no roll (sleep,
+ * freeze, petrified, a nap, a cringe, a recharge, Paused …)? The coin-flip
+ * states (paralysis, infatuation) are not read: asking them would draw.
+ * Nothing is spent. Dancer reads it, so a body that could not act does not
+ * dance (`TurnEngine.answerDance`).
+ */
+export function losesTurnOutright(entity: DungeonEntity): boolean {
+    return getStatuses(entity).some(status => {
+        const turn = STATUS_ACTIONS[status.type]?.turn;
+        return turn === 'lost' || turn === 'lostOnce';
+    });
+}
 
 /** The rows `canAct` asks, in table order. */
 const TURN_RULES = (Object.entries(STATUS_ACTIONS) as [StatusType, StatusActionRule][]).filter(
@@ -1763,6 +1807,15 @@ export function critAssured(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'focusEnergy');
 }
 
+/**
+ * Charged (Wind Power, Electromorphosis, #6486 part 21): the holder's next
+ * Electric-type move deals `BALANCE.chargedPowerScalar` times the damage,
+ * and spends the charge (`CombatResolver.strikes`).
+ */
+export function isCharged(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'charged');
+}
+
 /** Lucky Chant (EoS): no critical hit lands on the holder. */
 export function blocksIncomingCrits(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'luckyChant');
@@ -1846,7 +1899,8 @@ function bossAdmits(entity: DungeonEntity, type: StatusType): boolean {
  *
  * Checks, in order: the states with a rule of their own (Attract's gender,
  * a seed with no seeder, a Disable naming no move, Foresight on a
- * non-Ghost), Sleepless, type immunity, the boss block, held-item, ability
+ * non-Ghost), Sleepless, type immunity (which a Corrosion `source` passes
+ * for poison), the boss block, held-item, ability
  * and IQ immunity, a team veil (Sweet Veil, Aroma Veil, Flower Veil, on the
  * body or a teammate near it), Safeguard (majors only: Yawn lands, its
  * eventual sleep does not; an Infiltrator `source` passes it), the same
@@ -1886,7 +1940,8 @@ export function statusRefused(
     if (SLEEPLESS_BLOCKS.includes(type) && isSleepless(entity)) return true;
     // Just woke, or just shook off a paralysis (RECOVERY_GUARDS).
     if (isRecovering(entity, type)) return true;
-    if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) return true;
+    // Corrosion: the holder's poison lands whatever the target's type.
+    if (entity.stats.types.some(t => meta.immuneTypes.includes(t)) && !abilityPoisonsAnyType(source, type)) return true;
     if (entity.isBoss && meta.bossBlocked && !bossAdmits(entity, type)) return true;
     if (isItemImmune(entity, type)) return true;
     if (abilityBlocksStatus(entity, type, weather)) return true;
@@ -1933,6 +1988,13 @@ export class StatusEngine {
      * unset, only a body's own veil holds.
      */
     getFloorBodies?: () => readonly DungeonEntity[];
+
+    /**
+     * The floor conditions, for a speed an ability holds only on a terrain
+     * (Quark Drive on Electric Terrain). The turn engine sets it; unset, no
+     * terrain is on the floor.
+     */
+    getFloorConditions?: () => readonly FloorConditionType[];
 
     private redrawIndicator(entity: DungeonEntity, statuses: EntityStatus[]): void {
         if (this.showIndicator) this.showIndicator(entity, statuses);
@@ -2014,6 +2076,8 @@ export class StatusEngine {
                 });
             }
         }
+        // Quick Feet: a harmful status on the holder moves it a level faster.
+        this.syncHeldSpeed(entity, addMessage);
         return true;
     }
 
@@ -2046,8 +2110,52 @@ export class StatusEngine {
      * does not own the body's statuses (a puppet's enemies).
      */
     tickTravelSpeed(entity: DungeonEntity, addMessage?: AddMessage): void {
+        // The held rises are checked again first: a status list written
+        // whole (a party sync, a floor's clear) never passes `apply` or
+        // `remove`, a Wonder Tile wipes a rise with every other change, and
+        // the sky and the terrain change with no call here at all.
+        this.syncHeldSpeed(entity, addMessage);
         const changed = tickTravelSpeedChanges(entity.stats);
         if (changed) addMessage?.(travelSpeedRestoredKey(changed), { name: who(entity) });
+    }
+
+    /**
+     * The speed an ability HOLDS while its condition does, laid and lifted
+     * here. Quick Feet (#6486, part 10): one level faster while the holder
+     * has a harmful status. Protosynthesis and Quark Drive (#6486, part 15):
+     * one level faster while the sun, or Electric Terrain, is on the floor
+     * and the holder's highest stat is Speed. Each is lifted when its
+     * condition goes, or when the ability is off (Gastro Acid). A rise is a
+     * HELD travel-speed change tagged with the ability (`holdTravelSpeed`),
+     * so it sits beside the timed ones and outlasts none of them. Called as
+     * a status lands (`apply`), as one comes off (`remove`), and on every
+     * speed tick, which is where a change of sky or terrain is noticed. A
+     * party member's mirror is left to its own client. No RNG.
+     */
+    syncHeldSpeed(entity: DungeonEntity, addMessage?: AddMessage): void {
+        const stats = entity.stats;
+        if (!stats || entity.isRemotePeer) return;
+        const before = stats.travelSpeed ?? 1;
+        const heldBefore = new Map((stats.travelSpeedChanges ?? [])
+            .filter(change => change.held && change.ability)
+            .map(change => [change.ability, change.stages]));
+        const rises = [
+            abilityAfflictedSpeed(entity, hasAfflictingStatus(entity)),
+            abilityHighestStatSpeed(entity, this.getWeather?.(), activeTerrain(this.getFloorConditions?.() ?? [])),
+        ].filter((rise): rise is { ability: string; levels: number } => rise !== undefined);
+        for (const change of stats.travelSpeedChanges ?? []) {
+            if (change.held && change.ability && !rises.some(rise => rise.ability === change.ability)) {
+                holdTravelSpeed(stats, change.ability, 0);
+            }
+        }
+        for (const rise of rises) holdTravelSpeed(stats, rise.ability, rise.levels);
+        const after = stats.travelSpeed ?? 1;
+        const risen = rises.find(rise => rise.levels > (heldBefore.get(rise.ability) ?? 0));
+        if (after > before && risen) {
+            addMessage?.('dungeon.log.ability.movement-speed-up', { name: who(entity), ability: risen.ability });
+        } else if (after < before) {
+            addMessage?.(travelSpeedRestoredKey({ before, after }), { name: who(entity) });
+        }
     }
 
     private tickStatuses(
@@ -2553,6 +2661,7 @@ export class StatusEngine {
             entity.statuses = [];
             this.redrawIndicator(entity, []);
             for (const status of cleared) this.onRemoved?.(entity, status.type);
+            this.syncHeldSpeed(entity);
         }
     }
 
@@ -2587,6 +2696,9 @@ export class StatusEngine {
             entity.stats.statusRecovery = [...recovering, ...guarded.filter(g => !recovering.includes(g))];
         }
         this.onRemoved?.(entity, type);
+        // Quick Feet: the last harmful status gone takes its rise with it.
+        // Quietly: the cure's own line is the news.
+        if (!STATUS_META[type].beneficial) this.syncHeldSpeed(entity);
     }
 
     private rollDuration([min, max]: readonly [number, number]): number {

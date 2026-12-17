@@ -27,7 +27,17 @@ import { getPMDMove } from './pmd-move-adapter';
 import { resolveMovePower } from './pmd-move-power';
 import { clampMoveRank, moveRankStep, rankedPower } from './move-ranks';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
-import { getPMDAbilityMechanic } from './pmd-ability-effects';
+import {
+    abilityWeightScalar,
+    convertedMoveType,
+    convertsMoveType,
+    firstMechanicOf,
+    fieldStatBoost,
+    getPMDAbilityMechanic,
+    getPMDAbilityMechanics,
+    highestStatBoost,
+    type HitStat,
+} from './pmd-ability-effects';
 
 /**
  * The rankable moves whose power `@smogon/calc` works out from the move's
@@ -84,8 +94,10 @@ export function calculatePMDDamage(
 export type PMDDamageModifierId =
     | 'not-team' | 'typeless-stab' | 'pinch' | 'guts' | 'marvel-scale'
     | 'huge-power' | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin' | 'thick-fat'
-    | 'heatproof' | 'download'
-    | 'weather' | 'intimidate' | 'plus-minus' | 'attack-stage' | 'defense-stage'
+    | 'heatproof' | 'download' | 'highest-stat' | 'field-stat'
+    | 'weather' | 'intimidate' | 'plus-minus' | 'supreme-overlord' | 'stakeout'
+    | 'team-power' | 'friend-guard' | 'type-aura' | 'aura-break' | 'ruin'
+    | 'attack-stage' | 'defense-stage'
     | 'move-rule' | 'move-rank';
 
 /**
@@ -99,6 +111,18 @@ export interface PMDDamageTrace {
     path: 'formula' | 'fixed';
     /** The type this use hit with, which STAB and both type charts read. */
     moveType: string;
+    /**
+     * An ability that converted the move's type this use (Refrigerate's Ice
+     * for a Normal move, `convertMoveType`): `moveType` is already the
+     * converted one, and `power` carries the calc's fifth more.
+     */
+    typeConversion?: { ability: string; from: string; to: string };
+    /**
+     * A body whose abilities changed the weight a weight-keyed move read this
+     * use (Heavy Metal, Light Metal): which, their factor together, and its
+     * weight as read, in kg.
+     */
+    weights?: { side: 'attacker' | 'defender'; abilities: string[]; factor: number; kg: number }[];
     category: 'Physical' | 'Special' | 'Status';
     /** The attacker's level, the formula's first input. */
     level: number;
@@ -136,12 +160,30 @@ export interface PMDDamageTrace {
     immunityHalved?: boolean;
     /** `middle × PMD factor ÷ main-series factor`. */
     afterType?: number;
-    /** Every other PMD multiplier that was not ×1, with the running value after it. */
-    modifiers: { id: PMDDamageModifierId; factor: number; value: number }[];
+    /**
+     * Every other PMD multiplier that was not ×1, with the running value
+     * after it. `about` says whose ability it was, for a step that names one
+     * (`highest-stat`: Protosynthesis or Quark Drive, the stat it raised, and
+     * the sky or terrain that switched it on; `team-power`, `friend-guard`,
+     * `type-aura`, `aura-break`, `ruin`: the ability, and for a Ruin the stat
+     * it lowered and whose).
+     */
+    modifiers: { id: PMDDamageModifierId; factor: number; value: number; about?: PMDDamageModifierAbout }[];
     /** The number the 16 rolls spread around. */
     beforeSpread?: number;
     /** A fixed-damage move's number, before its STAB and type (Magnitude only). */
     fixedDamage?: number;
+}
+
+/** Whose ability a traced modifier was, and what it read (`PMDDamageTrace.modifiers`). */
+export interface PMDDamageModifierAbout {
+    ability: string;
+    /** The side of the hit the step is about: the stat's owner, or the one a teammate's ability helped. */
+    side?: 'attacker' | 'defender';
+    /** The stat the step changed (`highest-stat`, `field-stat`, `ruin`). */
+    stat?: Exclude<HitStat, 'spe'>;
+    /** The store's token for the sky or terrain it read ('sunny', 'electricTerrain'): `highest-stat` and `field-stat`. */
+    when?: string;
 }
 
 export interface PMDDamageExplanation {
@@ -238,13 +280,17 @@ function computePMDDamage(
     }
 
     const adapted = getPMDMove(moveName, genNum);
+    // Heavy Metal and Light Metal (#6486, part 14): the weight a
+    // weight-keyed rule reads is the body's as its abilities make it.
+    const attackerWeight = attacker.species.weightkg * abilityWeightScalar(attackerAbilities);
+    const defenderWeight = defender.species.weightkg * abilityWeightScalar(defenderAbilities);
     // The live body's types when the caller has them (an explosion halves on
     // Fire), else the species'.
     const resolved = resolveMovePower(
         adapted,
         context.defenderTypes ? context : { ...context, defenderTypes: [...defender.types] },
-        defender.species.weightkg,
-        attacker.species.weightkg,
+        defenderWeight,
+        attackerWeight,
     );
     const rule = PMD_MOVE_OVERRIDES[adapted.id]?.damageRule;
     // A move rank (doc 87 §3.1) scales the power this use resolved to, its
@@ -286,6 +332,29 @@ function computePMDDamage(
         isCrit: context.isCritical ?? false,
         ...(context.hitsOverride !== undefined ? { hits: context.hitsOverride } : {}),
     });
+    if (trace) traceWeights(trace, rule, attackerAbilities, defenderAbilities, attackerWeight, defenderWeight);
+
+    // Refrigerate, Aerilate, Pixilate (#6486, part 14): the type this use
+    // hits with, by the turn engine's own rule (`convertedMoveType`), so
+    // every type step below reads the converted type. The calc converts
+    // the move by itself and adds the fifth of power, so it is handed the
+    // converting ability exactly when the rule converts: first, so a
+    // partner ability cannot take its one slot, and never for a move the
+    // rule leaves alone (one whose type comes from something else, which
+    // the calc would convert under this file's rename, or the typeless
+    // regular attack's borrowed Tackle). Normalize, which the engine reads
+    // first, wins over a conversion.
+    const typeConversion = context.typeless || attackerHas('normalize')
+        ? undefined
+        : convertedMoveType(attackerAbilities, adapted.id, move.type);
+    const typeThisUse = (typeConversion?.type ?? move.type) as TypeName;
+    if (attackerAbilities.some(convertsMoveType)) {
+        const calcList = typeConversion
+            ? [typeConversion.ability, ...attackerAbilities.filter(name => name !== typeConversion.ability)]
+            : attackerAbilities.filter(name => !convertsMoveType(name));
+        attacker.ability = calcAbility(calcAbilityFor(calcList, 'attacker', context.attackerAbilities, context.attackerAbility));
+    }
+    if (trace && typeConversion) trace.typeConversion = { ability: typeConversion.ability, from: move.type, to: typeConversion.type };
 
     // Typeless (the PMD regular attack): neutralize the DEFENDER's types
     // before the base roll rather than dividing the type factor out
@@ -317,7 +386,7 @@ function computePMDDamage(
     if (
         !context.typeless &&
         (attackerHas('scrappy') || context.defenderExposed === true) &&
-        (move.type === 'Normal' || move.type === 'Fighting')
+        (typeThisUse === 'Normal' || typeThisUse === 'Fighting')
     ) {
         const neutral = neutralDefenderType(t => moveSlotFactor(gen, move, t, false));
         retype(defender, t => (t === 'Ghost' ? neutral : t));
@@ -356,7 +425,7 @@ function computePMDDamage(
     // holds it down. Mold Breaker reaches it because the resolver suppresses
     // the target's abilities for the strike, so none arrive here. Reported as
     // a 0 effectiveness, the resolver's "It doesn't affect…".
-    const levitating = !context.typeless && !context.gravity && move.type === 'Ground' && defenderHas('levitate');
+    const levitating = !context.typeless && !context.gravity && typeThisUse === 'Ground' && defenderHas('levitate');
 
     // The fixed family (Seismic Toss, Night Shade, Sonic Boom, Super Fang …)
     // reads no type at all, as in Explorers of Sky: Seismic Toss hits a
@@ -368,12 +437,12 @@ function computePMDDamage(
     // both families' Ground members (Fissure).
     if (resolved.fixedDamage !== undefined && (resolved.fixedImmunityOnly || resolved.fixedIgnoresType)) {
         const immune = levitating || (!!resolved.fixedImmunityOnly && !context.typeless && defender.types.some(type =>
-            (gen.types.get(move.type)?.effectiveness?.[type] ?? 1) === 0));
+            (gen.types.get(typeThisUse)?.effectiveness?.[type] ?? 1) === 0));
         const damage = immune ? 0 : resolved.fixedDamage;
         const factor = immune ? 0 : 1;
         if (trace) {
             Object.assign(trace, {
-                path: 'fixed', moveType: move.type, category: move.category, level: attacker.level,
+                path: 'fixed', moveType: typeThisUse, category: move.category, level: attacker.level,
                 fixedDamage: resolved.fixedDamage, stab: 1,
                 mainlineTypeFactor: factor, pmdTypeFactor: factor,
             });
@@ -391,17 +460,17 @@ function computePMDDamage(
     if (resolved.fixedDamage !== undefined) {
         let effectiveness = 1;
         const stab = !!resolved.fixedTypeModifiers && !context.typeless &&
-            attacker.types.includes(move.type);
+            attacker.types.includes(typeThisUse);
         if (resolved.fixedTypeModifiers && !context.typeless) {
             effectiveness = levitating ? 0 : pmdCompositeEffectiveness(
-                defender.types.map(type => gen.types.get(move.type)?.effectiveness?.[type] ?? 1),
+                defender.types.map(type => gen.types.get(typeThisUse)?.effectiveness?.[type] ?? 1),
                 context.iqSkills?.includes('Erratic Player') ?? false);
         }
         const damage = Math.max(1, Math.floor(resolved.fixedDamage * effectiveness *
             (stab ? STANDARD_STAB : 1)));
         if (trace) {
             Object.assign(trace, {
-                path: 'fixed', moveType: move.type, category: move.category, level: attacker.level,
+                path: 'fixed', moveType: typeThisUse, category: move.category, level: attacker.level,
                 fixedDamage: resolved.fixedDamage, stab: stab ? STANDARD_STAB : 1, pmdTypeFactor: effectiveness,
             });
         }
@@ -418,14 +487,20 @@ function computePMDDamage(
 
     // The types the PMD chart reads (after the typeless and Scrappy/Exposed
     // swaps above), kept before the swap below.
-    const attackType = move.type as TypeName;
+    const attackType = typeThisUse;
     const chartTypes = [...defender.types] as TypeName[];
     const hasErratic = context.iqSkills?.includes('Erratic Player') ?? false;
     // Each slot's main-series factor under the move's OWN rule, the one the
     // calc applies (Flying Press, Freeze-Dry, Thousand Arrows, Gravity), so
     // the ratio below swaps exactly what the calc rolled for the chart's.
-    const mainlineFactor = (defType: TypeName): number =>
-        moveSlotFactor(gen, move, defType, context.gravity === true);
+    const chartFactor = (defType: TypeName): number =>
+        moveSlotFactor(gen, move, defType, context.gravity === true, typeThisUse);
+    // Delta Stream's strong winds (#6486, part 16): a Flying slot the move
+    // would hit super effectively is hit as a neutral one, in the calc's
+    // roll (swapped below, as a halved immunity is) and on the PMD chart.
+    const windSheltered = (defType: TypeName): boolean =>
+        context.strongWinds === true && defType === 'Flying' && chartFactor(defType) > 1;
+    const mainlineFactor = (defType: TypeName): number => (windSheltered(defType) ? 1 : chartFactor(defType));
 
     // A main-series immunity the PMD chart halves (Normal into a Ghost,
     // Ground into a Flying type): the same substitution as Scrappy above, so
@@ -438,15 +513,15 @@ function computePMDDamage(
     const halvedSlots = chartTypes.map(t => isHalvedImmunity(mainlineFactor(t)));
     const immunityHalved = halvedSlots.some(Boolean);
     const neutralSlots = chartTypes.map((t, i) =>
-        halvedSlots[i] || (move.named('Thousand Arrows') && t === 'Flying'));
+        halvedSlots[i] || (move.named('Thousand Arrows') && t === 'Flying') || windSheltered(t));
     if (neutralSlots.some(Boolean)) {
-        const neutral = neutralDefenderType(mainlineFactor);
+        const neutral = neutralDefenderType(chartFactor);
         retype(defender, (t, i) => (neutralSlots[i] ? neutral : t));
     }
 
     // Get base calculation from @smogon/calc
     const result = calculate(gen, attacker, defender, move, field);
-    if (trace) traceMainline(trace, gen, result, context.isCritical ?? false);
+    if (trace) traceMainline(trace, gen, result, context.isCritical ?? false, typeConversion !== undefined);
 
     // Extract the mainline damage range
     const [minDmg, maxDmg] = result.range();
@@ -478,8 +553,8 @@ function computePMDDamage(
     }
     // Each multiplier below that is not ×1 is named in the trace with the
     // running value after it. Called AFTER the multiplication it names.
-    const traced = (id: PMDDamageModifierId, factor: number): void => {
-        if (trace && factor !== 1) trace.modifiers.push({ id, factor, value: penalizedDamage });
+    const traced = (id: PMDDamageModifierId, factor: number, about?: PMDDamageModifierAbout): void => {
+        if (trace && factor !== 1) trace.modifiers.push({ id, factor, value: penalizedDamage, ...(about ? { about } : {}) });
     };
 
     // 2. Apply non-team penalty (Y divisor)
@@ -594,6 +669,43 @@ function computePMDDamage(
         traced('sniper', sniper);
     }
 
+    // 4a'. Protosynthesis and Quark Drive (#6486, part 15): in sun, or on
+    // Electric Terrain, a body's highest stat is ×1.3, so the hit it strikes
+    // with that stat, or takes on it, is scaled by the stat's factor. Read
+    // off the sky and the terrain the context carries, which the calc's own
+    // rule never sees (`APPLIED_HERE`). Foul Play strikes with the target's
+    // Attack, so neither side's raise reaches it. Speed is the turn
+    // system's (`abilityHighestStatSpeed`).
+    if (move.category === 'Physical' || move.category === 'Special') {
+        const attackKey: Exclude<HitStat, 'spe'> = move.named('Body Press') ? 'def' : move.category === 'Special' ? 'spa' : 'atk';
+        const defenseKey: Exclude<HitStat, 'spe'> = move.overrideDefensiveStat === 'def' || move.category === 'Physical' ? 'def' : 'spd';
+        const raised = highestStatBoost(attackerAbilities, context.weather, context.terrain, fiveStats(attacker, context.attackerStats));
+        if (raised?.stat === attackKey && !move.named('Foul Play')) {
+            penalizedDamage *= raised.scalar;
+            traced('highest-stat', raised.scalar, { side: 'attacker', ability: raised.ability, stat: attackKey, when: raised.when });
+        }
+        const guarded = highestStatBoost(defenderAbilities, context.weather, context.terrain, fiveStats(defender, context.defenderStats));
+        if (guarded?.stat === defenseKey) {
+            penalizedDamage /= guarded.scalar;
+            traced('highest-stat', 1 / guarded.scalar, { side: 'defender', ability: guarded.ability, stat: defenseKey, when: guarded.when });
+        }
+    }
+
+    // 4a''. Orichalcum Pulse and Hadron Engine (#6486, part 16): in sun the
+    // holder's Attack, on Electric Terrain its Special Attack, is a third
+    // higher, so the hit it strikes with that stat is too. Off the sky and
+    // terrain the context carries, which the calc is never handed a terrain
+    // for (`APPLIED_HERE`). Foul Play strikes with the target's Attack and
+    // Body Press with the user's Defense, so neither is raised.
+    if (move.category === 'Physical' || move.category === 'Special') {
+        const raised = fieldStatBoost(attackerAbilities, context.weather, context.terrain);
+        const strikesWith = move.category === 'Special' ? 'spa' : 'atk';
+        if (raised?.stat === strikesWith && !move.named('Foul Play') && !move.named('Body Press')) {
+            penalizedDamage *= raised.scalar;
+            traced('field-stat', raised.scalar, { side: 'attacker', ability: raised.ability, stat: raised.stat, when: raised.when });
+        }
+    }
+
     // 4b. EoS-only weather (doc 17). `@smogon/calc` has no Field for these,
     // so this is their single application — and they are typed on the MOVE,
     // not the attacker, so a Normal-type firing Thunderbolt in fog is still
@@ -605,8 +717,13 @@ function computePMDDamage(
 
     // 5. PMD Intimidate is a flat defender-side physical reduction (NOT the
     // mainline on-entry Attack drop — which @smogon/calc, being a single-
-    // turn calculator, never applies at all).
-    if (isPhysical && defenderHas('intimidate')) {
+    // turn calculator, never applies at all). Guard Dog's hits are not cut
+    // (#6486, part 12: its "immune to Intimidate", read against this flat
+    // cut, since there is no drop here for it to turn away).
+    const intimidateImmune = attackerAbilities.some(name =>
+        getPMDAbilityMechanics(name).some(mechanic => mechanic.kind === 'intimidateImmunity'),
+    );
+    if (isPhysical && defenderHas('intimidate') && !intimidateImmune) {
         penalizedDamage *= INTIMIDATE_PHYS_MULTIPLIER;
         traced('intimidate', INTIMIDATE_PHYS_MULTIPLIER);
     }
@@ -621,6 +738,51 @@ function computePMDDamage(
     if (move.category === 'Special') {
         penalizedDamage *= context.pairSpecialScalar ?? 1;
         traced('plus-minus', context.pairSpecialScalar ?? 1);
+    }
+
+    // 5b'. Supreme Overlord (#6486, part 9): a tenth more for each Pokémon
+    // on the attacker's side that has fainted on this floor, up to five
+    // (the row's `step` and `max`). The count is a question about the floor,
+    // which the calc cannot ask, so the caller passes it
+    // (`attackerFaintedTeammates`); the calc never holds the ability
+    // (`APPLIED_HERE`), whose own rule reads a count it is never given.
+    const fallen = context.attackerFaintedTeammates ?? 0;
+    if (fallen > 0) {
+        for (const name of attackerAbilities) {
+            const power = getPMDAbilityMechanic(name);
+            if (power?.kind !== 'faintedTeamPower') continue;
+            const overlord = 1 + power.step * Math.min(power.max, fallen);
+            penalizedDamage *= overlord;
+            traced('supreme-overlord', overlord);
+            break;
+        }
+    }
+
+    // 5b''. Stakeout (#6486, part 14): the holder's hit on a target that
+    // arrived where it stands this turn, a question about the board the
+    // caller answers (`defenderArrivedThisTurn`). The calc never holds it
+    // (`APPLIED_HERE`), whose own rule reads a switch-in it never sees.
+    if (context.defenderArrivedThisTurn === true) {
+        for (const name of attackerAbilities) {
+            const fresh = getPMDAbilityMechanic(name);
+            if (fresh?.kind !== 'freshTargetPower') continue;
+            penalizedDamage *= fresh.scalar;
+            traced('stakeout', fresh.scalar);
+            break;
+        }
+    }
+
+    // 5b'''. The damage auras (#6486, part 20): abilities of OTHER bodies
+    // near the hit, a question about the board the caller answers
+    // (`attackerTeamAbilities`, `defenderTeamAbilities`, `fieldAbilities`).
+    // The calc never holds one (`APPLIED_HERE`): its Ruin and aura rules read
+    // only the two sides, and it has no teammates at all.
+    if (move.category === 'Physical' || move.category === 'Special') {
+        applyDamageAuras({
+            context, move, attackType, attackerAbilities, defenderAbilities,
+            scale: factor => { penalizedDamage *= factor; },
+            traced,
+        });
     }
 
     // 5c. Stat stages, on Explorers of Sky's offensive table: the attacking
@@ -691,6 +853,104 @@ function computePMDDamage(
     };
 }
 
+/** What `applyDamageAuras` reads, and how it changes the running damage. */
+interface DamageAuraStep {
+    context: Partial<PMDDamageContext>;
+    move: Move;
+    /** The type this use hits with (`typeThisUse`). */
+    attackType: TypeName;
+    attackerAbilities: readonly string[];
+    defenderAbilities: readonly string[];
+    /** Multiply the running damage by `factor`. */
+    scale(factor: number): void;
+    traced(id: PMDDamageModifierId, factor: number, about?: PMDDamageModifierAbout): void;
+}
+
+/**
+ * Battery, Power Spot, Friend Guard, Dark Aura, Fairy Aura, Aura Break and
+ * the Ruin four (#6486, part 20), each a step on a damaging hit:
+ *   - Battery and Power Spot: the first `teamPower` among the attacker's
+ *     nearby teammates' abilities that powers this hit (Battery a special
+ *     move only). Two do not stack.
+ *   - Friend Guard: the first `teamDamageScalar` among the defender's.
+ *   - The auras: the first `typeAura` of the move's type held by either side
+ *     or a body in reach, at the aura's factor, or Aura Break's when one is
+ *     in reach. A typeless swing has no type for one to read.
+ *   - The Ruins: the stat the hit strikes with (Body Press: the user's
+ *     Defense; Foul Play: the target's Attack) and the one it strikes, each
+ *     by the first `ruin` of that stat in reach whose ability its owner does
+ *     not hold. A lowered stat to strike with scales the hit by the Ruin's
+ *     factor, a lowered stat struck divides it.
+ */
+function applyDamageAuras(step: DamageAuraStep): void {
+    const { context, move, attackType, attackerAbilities, defenderAbilities } = step;
+    const special = move.category === 'Special';
+    const power = firstMechanicOf(context.attackerTeamAbilities ?? [], 'teamPower', m => !m.special || special);
+    if (power) {
+        step.scale(power.mechanic.scalar);
+        step.traced('team-power', power.mechanic.scalar, { ability: power.ability, side: 'attacker' });
+    }
+    const guard = firstMechanicOf(context.defenderTeamAbilities ?? [], 'teamDamageScalar');
+    if (guard) {
+        step.scale(guard.mechanic.scalar);
+        step.traced('friend-guard', guard.mechanic.scalar, { ability: guard.ability, side: 'defender' });
+    }
+
+    const inReach = [...attackerAbilities, ...defenderAbilities, ...(context.fieldAbilities ?? [])];
+    if (!context.typeless) {
+        const aura = firstMechanicOf(inReach, 'typeAura', m => m.type === attackType);
+        if (aura) {
+            const broken = firstMechanicOf(inReach, 'auraBreak');
+            const factor = broken ? broken.mechanic.scalar : aura.mechanic.scalar;
+            step.scale(factor);
+            step.traced(broken ? 'aura-break' : 'type-aura', factor, { ability: aura.ability });
+        }
+    }
+
+    const foulPlay = move.named('Foul Play');
+    const attackStat: Exclude<HitStat, 'spe'> = move.named('Body Press') ? 'def' : special ? 'spa' : 'atk';
+    const defenseStat: Exclude<HitStat, 'spe'> = move.overrideDefensiveStat === 'def' || move.category === 'Physical' ? 'def' : 'spd';
+    const ruinOn = (stat: Exclude<HitStat, 'spe'>, owner: readonly string[]) =>
+        firstMechanicOf(inReach, 'ruin', (m, ability) => m.stat === stat && !owner.includes(ability));
+    const attackOwner = foulPlay ? 'defender' : 'attacker';
+    const lowered = ruinOn(attackStat, foulPlay ? defenderAbilities : attackerAbilities);
+    if (lowered) {
+        step.scale(lowered.mechanic.scalar);
+        step.traced('ruin', lowered.mechanic.scalar, { ability: lowered.ability, side: attackOwner, stat: attackStat });
+    }
+    const weakened = ruinOn(defenseStat, defenderAbilities);
+    if (weakened) {
+        step.scale(1 / weakened.mechanic.scalar);
+        step.traced('ruin', 1 / weakened.mechanic.scalar, { ability: weakened.ability, side: 'defender', stat: defenseStat });
+    }
+}
+
+/**
+ * Heavy Metal and Light Metal in the trace: the weight each body's ability
+ * changed, for a move whose rule reads it (`target-weight` the target's
+ * alone, `weight-ratio` both). Nothing for any other move.
+ */
+function traceWeights(
+    trace: PMDDamageTrace,
+    rule: string | undefined,
+    attackerAbilities: readonly string[],
+    defenderAbilities: readonly string[],
+    attackerKg: number,
+    defenderKg: number,
+): void {
+    if (rule !== 'target-weight' && rule !== 'weight-ratio') return;
+    const sides: { side: 'attacker' | 'defender'; abilities: readonly string[]; kg: number }[] = [
+        { side: 'defender', abilities: defenderAbilities, kg: defenderKg },
+    ];
+    if (rule === 'weight-ratio') sides.unshift({ side: 'attacker', abilities: attackerAbilities, kg: attackerKg });
+    const weights: NonNullable<PMDDamageTrace['weights']> = [];
+    for (const { side, abilities, kg } of sides) {
+        const changers = abilities.filter(ability => abilityWeightScalar([ability]) !== 1);
+        if (changers.length > 0) weights.push({ side, abilities: changers, factor: abilityWeightScalar(changers), kg });
+    }
+    if (weights.length > 0) trace.weights = weights;
+}
+
 /**
  * The main-series half of the trace: the move's power, the two stats and the
  * base damage, read off the calculator's own functions over the very
@@ -698,10 +958,17 @@ function computePMDDamage(
  * them). The desc they write to is a scratch one: nothing here reaches the
  * damage, which is already computed.
  */
-function traceMainline(trace: PMDDamageTrace, gen: Result['gen'], result: Result, isCritical: boolean): void {
+function traceMainline(
+    trace: PMDDamageTrace,
+    gen: Result['gen'],
+    result: Result,
+    isCritical: boolean,
+    /** The calc converted the move's type by ability, which adds its fifth of power. */
+    typeConverted: boolean,
+): void {
     const { attacker, defender, move, field } = result;
     const desc = { attackerName: attacker.name, defenderName: defender.name, moveName: move.name };
-    const power = calculateBasePowerSMSSSV(gen, attacker, defender, move, field, false, desc);
+    const power = calculateBasePowerSMSSSV(gen, attacker, defender, move, field, typeConverted, desc);
     const attack = calculateAttackSMSSSV(gen, attacker, defender, move, field, desc, isCritical);
     const defense = calculateDefenseSMSSSV(gen, attacker, defender, move, field, desc, isCritical);
     Object.assign(trace, {
@@ -757,12 +1024,14 @@ function moveSlotFactor(
     move: Move,
     defType: TypeName,
     gravity: boolean,
+    /** The type this use hits with, when an ability converted it (`convertMoveType`). */
+    type: TypeName = move.type,
 ): number {
-    const chart = (type: string): number => gen.types.get(type)?.effectiveness?.[defType] ?? 1;
-    if (defType === 'Flying' && move.type === 'Ground' && (gravity || move.named('Thousand Arrows'))) return 1;
+    const chart = (of: string): number => gen.types.get(of)?.effectiveness?.[defType] ?? 1;
+    if (defType === 'Flying' && type === 'Ground' && (gravity || move.named('Thousand Arrows'))) return 1;
     if (defType === 'Water' && move.named('Freeze-Dry')) return 2;
     if (move.named('Flying Press')) return chart('Fighting') * chart('Flying');
-    return chart(move.type);
+    return chart(type);
 }
 
 /**
@@ -852,6 +1121,23 @@ class BodyPokemon extends Pokemon {
     }
 }
 
+/**
+ * A body's five stats for `highestStatOf`: the four the calc rolls with
+ * (the live ones `layLiveStats` wrote, else the species' build) and its
+ * Speed, the body's own when the caller gave one, else the build's. Never
+ * the calc's boosts: the highest stat is read without stages.
+ */
+function fiveStats(pokemon: Pokemon, live: PMDBattleStats | undefined): Record<HitStat, number> {
+    const speed = live?.speed;
+    return {
+        atk: pokemon.rawStats.atk,
+        def: pokemon.rawStats.def,
+        spa: pokemon.rawStats.spa,
+        spd: pokemon.rawStats.spd,
+        spe: speed !== undefined && Number.isFinite(speed) && speed >= 1 ? Math.round(speed) : pokemon.rawStats.spe,
+    };
+}
+
 /** Write a body's four battle stats over the calc's own (both stat records). */
 function layLiveStats(pokemon: Pokemon, live: PMDBattleStats | undefined): void {
     if (!live) return;
@@ -923,6 +1209,62 @@ const APPLIED_HERE: ReadonlySet<string> = new Set([
     'armortail',
     'dazzling',
     'queenlymajesty',
+    // Changed for real by the combat resolver when a hit lands
+    // (`hitStatChange`, #6486 part 8). The calc's own rule changed the
+    // stat between the strikes of one multi-strike roll, which the dungeon
+    // never asks for (each strike is its own roll, `hitsOverride`), and
+    // Wind Rider's zeroed wind hit is turned away before any roll.
+    'weakarmor',
+    'stamina',
+    'watercompaction',
+    'windrider',
+    // Applied here off the floor's count of fallen teammates (#6486, part
+    // 9), which the calc's own rule reads off a field it is never given.
+    'supremeoverlord',
+    // Raised for real as the holder arrives on a floor (`floorEntryStatRise`,
+    // #6486 part 10), one stage on the stage path, which this file reads in
+    // its stat-stage step. The calc's own rule added that stage to every
+    // hit, before the floor began and after a Wonder Tile took it away.
+    'intrepidsword',
+    'dauntlessshield',
+    // Struck again by the turn engine (`moveStrikesAgain`, #6486 part 14),
+    // a second strike at a quarter of the damage. The calc's own rule folded
+    // both strikes into this one roll.
+    'parentalbond',
+    // Applied here (#6486, part 14): the weight the weight-keyed rules read,
+    // and Stakeout's step off the turn engine's arrival.
+    'heavymetal',
+    'lightmetal',
+    'stakeout',
+    // Applied here off the floor's sky and terrain (#6486, part 15). The
+    // calc's own rule fires only for a stat it is told to raise, which it
+    // never is, and would raise it on the main series' terms.
+    'protosynthesis',
+    'quarkdrive',
+    // Applied here off the bodies near the hit (#6486, part 20). The calc's
+    // own Ruin and aura rules read only the two sides of the hit, and would
+    // stack under this file's; it never sees a teammate's Battery, Power
+    // Spot or Friend Guard at all, but none of the three is its to hold.
+    'darkaura',
+    'fairyaura',
+    'aurabreak',
+    'beadsofruin',
+    'swordofruin',
+    'tabletsofruin',
+    'vesselofruin',
+    'battery',
+    'powerspot',
+    'friendguard',
+    // Applied here off the floor's sky and terrain (#6486, part 16): the
+    // calc's rule for Hadron Engine needs a terrain in its field, and the
+    // terrain's own rules are the combat resolver's floor scale here.
+    'orichalcumpulse',
+    'hadronengine',
+    // Set the sky or the terrain for real when a hit lands (`hitSetsField`,
+    // #6486 part 16). The calc's own rule changed its field between the
+    // strikes of one multi-strike roll, which the dungeon never asks for.
+    'sandspit',
+    'seedsower',
 ]);
 
 /**
@@ -936,6 +1278,7 @@ const CALC_ABILITY_SIDE: Readonly<Record<string, 'attacker' | 'defender'>> = {
     download: 'attacker', technician: 'attacker', tintedlens: 'attacker', rivalry: 'attacker',
     solarpower: 'attacker', defeatist: 'attacker',
     thickfat: 'defender', filter: 'defender', solidrock: 'defender', heatproof: 'defender',
+    prismarmor: 'defender', shadowshield: 'defender',
 };
 
 /**

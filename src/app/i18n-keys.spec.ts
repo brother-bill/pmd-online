@@ -107,6 +107,8 @@ import type { LoadingStatus } from './core/services/scene/scene-loading.service'
 import type { StatusWeather } from './features/dungeon/lib/status/describe-status';
 import { GRAPHICS_MODES } from './shared/lib/graphics/graphics-settings';
 import { TOWN_TRAVEL_STOPS } from './features/town/config/town-travel';
+import { LANTERN_WORD_GROUPS, LANTERN_WORD_IDS } from '@singularity/pmd-contracts';
+import { LANTERN_OWNERS, LANTERN_TOWN_WORDS } from './features/story/config/lantern-townsfolk.config';
 
 /**
  * Every i18n key the app names has an English row.
@@ -295,7 +297,7 @@ const STATUS_TYPES = members<StatusType>()([
     'counter', 'mirrorCoat', 'metalBurst',
     'enduring', 'focusEnergy', 'aquaRing', 'wish', 'sureShot', 'setDamage', 'luckyChant', 'followMe',
     'paused', 'healBlock', 'gastroAcid', 'destinyBond', 'wideGuard', 'quickGuard',
-    'craftyShield', 'matBlock', 'dropeye', 'slip',
+    'craftyShield', 'matBlock', 'dropeye', 'slip', 'charged',
 ]);
 const STATION_TAGS = members<StationTag | HudStage>()([
     'crate', 'board', 'pan', 'pot', 'stove', 'press', 'sink', 'rack', 'bin',
@@ -311,6 +313,14 @@ const ACT4_WILD_KEEPERS = ['calyrex', 'enamorus', 'okidogi', 'munkidori', 'fezan
  * where its values come from.
  */
 const FAMILIES: Readonly<Record<string, Family>> = {
+    // The lantern wall (doc 92, `lib/lantern-wall.ts`): the closed vocabulary's
+    // words, every one listed in pmd-contracts (retired ones still read), the
+    // townsfolk's own words and owners (`lantern-townsfolk.config.ts`), and the
+    // picker's six headings.
+    'story.lanterns.word.*': one(LANTERN_WORD_IDS),
+    'story.lanterns.town.*': one(LANTERN_TOWN_WORDS),
+    'story.lanterns.owner.*': one(LANTERN_OWNERS),
+    'story.lanterns.group.*': one(LANTERN_WORD_GROUPS),
     // Story quest titles (`StoryQuestDef.titleKey`): one per quest.
     'story.quest-title.*': one(STORY_QUESTS.map(quest => quest.id)),
     // Nib's nickname (doc 70 A3-4a, `nibNameKey`): the choice's options.

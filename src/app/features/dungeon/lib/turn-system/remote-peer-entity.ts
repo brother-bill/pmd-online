@@ -138,6 +138,10 @@ export interface PeerMirrorPresence {
     mega?: string;
     /** A move's forme species ('' = base; `PeerPresence.fm`). */
     fm?: string;
+    /** Illusion's guise, a species ('' = none; `PeerPresence.il`). */
+    il?: string;
+    /** An ability swap's ability for the floor ('' = its own; `PeerPresence.ab`). */
+    ab?: string;
     /** Comma-joined StatusType names ('' = none). */
     st?: string;
     /** Non-neutral stat stages, 'key:value' comma-joined ('' = none). */
@@ -222,6 +226,17 @@ export function applyPeerPresenceToMirror(
             mirror.stats.types = rebuilt.types;
             mirror.stats.traversal = rebuilt.traversal;
         }
+    }
+    // Illusion (#6486, part 19): the guise the owner says its leader wears,
+    // which names the mirror in this game's log (`who`). Nothing in the fight
+    // reads it. Absent (an older peer) keeps the mirror's.
+    if (peer.il !== undefined) mirror.stats.illusion = peer.il ? { species: peer.il, name: peer.il } : undefined;
+    // An ability swap (#6486, part 17): the one ability the owner's body
+    // holds for the floor, '' for its own. Absent (an older peer) keeps the
+    // mirror's, as every field here does.
+    if (peer.ab !== undefined) {
+        if (peer.ab) mirror.stats.abilityOverride = peer.ab;
+        else delete mirror.stats.abilityOverride;
     }
     // Mid-step makes the mirror solid for the leader's step (see the flag on
     // DungeonEntity). Absent (an older peer build) reads as standing, which
@@ -327,6 +342,8 @@ export interface CombatSheetFold {
  *   move put it in (`formeSpecies`, Relic Song's Pirouette), since Curse
  *   and the type-keyed IQ checks read them and no sheet carries them; a
  *   capped body's numbers are rebuilt in that forme too;
+ * - the ability an ability swap left it holding (`abilityOverride`), whole
+ *   like the forme: absent is its own abilities;
  * - ability, held item, IQ skills, statuses, stages, combat bonuses, gender,
  *   travel speed, HP, the moveset and its links, the charge in progress,
  *   the Counter memory, IQ, Stockpile's stocks and the moves' PP (slot
@@ -409,6 +426,10 @@ export function applyCombatSheet(
         if (sheet.secondAbility !== undefined) stats.secondAbility = sheet.secondAbility;
         else delete stats.secondAbility;
     }
+    // An ability swap's ability (#6486, part 17), whole like the forme: a
+    // sheet without one is a body holding its own abilities.
+    if (sheet.abilityOverride) stats.abilityOverride = sheet.abilityOverride;
+    else delete stats.abilityOverride;
     if (sheet.heldItem !== undefined) mirror.heldItem = sheet.heldItem;
     if (sheet.iqSkills !== undefined) stats.iqSkills = [...sheet.iqSkills];
     // Same two-clocks rule as presence: the owner ticks its own conditions.

@@ -58,13 +58,34 @@ const MODIFIER_KEYS: Readonly<Record<PMDDamageModifierId, string>> = {
     'thick-fat': 'story.wiki.calculator.step.mod.thick-fat',
     heatproof: 'story.wiki.calculator.step.mod.heatproof',
     download: 'story.wiki.calculator.step.mod.download',
+    'highest-stat': 'story.wiki.calculator.step.mod.highest-stat',
+    'field-stat': 'story.wiki.calculator.step.mod.field-stat',
     weather: 'story.wiki.calculator.step.mod.weather',
     intimidate: 'story.wiki.calculator.step.mod.intimidate',
     'plus-minus': 'story.wiki.calculator.step.mod.plus-minus',
+    'supreme-overlord': 'story.wiki.calculator.step.mod.supreme-overlord',
+    stakeout: 'story.wiki.calculator.step.mod.stakeout',
+    'team-power': 'story.wiki.calculator.step.mod.team-power',
+    'friend-guard': 'story.wiki.calculator.step.mod.friend-guard',
+    'type-aura': 'story.wiki.calculator.step.mod.type-aura',
+    'aura-break': 'story.wiki.calculator.step.mod.aura-break',
+    ruin: 'story.wiki.calculator.step.mod.ruin',
     'attack-stage': 'story.wiki.calculator.step.mod.attack-stage',
     'defense-stage': 'story.wiki.calculator.step.mod.defense-stage',
     'move-rule': 'story.wiki.calculator.step.mod.move-rule',
     'move-rank': 'story.wiki.calculator.step.mod.move-rank',
+};
+
+/**
+ * The sky or terrain a modifier read (`PMDDamageModifierAbout.when`), by
+ * the HUD's weather names and the log's floor condition names.
+ */
+const CONDITION_KEYS: Readonly<Record<string, string>> = {
+    ...WEATHER_KEYS,
+    electricTerrain: 'dungeon.log.weather.condition.name.electricTerrain',
+    grassyTerrain: 'dungeon.log.weather.condition.name.grassyTerrain',
+    mistyTerrain: 'dungeon.log.weather.condition.name.mistyTerrain',
+    psychicTerrain: 'dungeon.log.weather.condition.name.psychicTerrain',
 };
 
 const NO_DAMAGE_KEYS: Readonly<Record<NoDamageReason, string>> = {
@@ -95,6 +116,20 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
     if (trace.path === 'fixed') {
         step('story.wiki.calculator.step.fixed', { move, damage: trace.fixedDamage ?? 0 });
     } else {
+        // Heavy Metal and Light Metal: the weight a weight-keyed move read.
+        for (const weight of trace.weights ?? []) {
+            step('story.wiki.calculator.step.weight', {
+                pokemon: weight.side === 'attacker' ? attacker : defender,
+                ability: weight.abilities.join(' + '), factor: weight.factor, kg: weight.kg,
+            });
+        }
+        // Refrigerate, Aerilate, Pixilate: the type the move hits with.
+        if (trace.typeConversion) {
+            step('story.wiki.calculator.step.type-conversion', {
+                attacker, move, ability: trace.typeConversion.ability,
+                from: typeTerm(trace.typeConversion.from), to: typeTerm(trace.typeConversion.to),
+            });
+        }
         step('story.wiki.calculator.step.power', { move, power: trace.power ?? 0 });
         step('story.wiki.calculator.step.stats', {
             attacker, defender,
@@ -123,11 +158,20 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
             middle: trace.middle ?? 0, after: trace.afterType ?? 0,
         });
         for (const modifier of trace.modifiers) {
+            // Protosynthesis, Quark Drive, Orichalcum Pulse, Hadron Engine:
+            // whose ability, which stat, and the sky or terrain that switched
+            // it on. The damage auras (#6486, part 20): the ability, whose
+            // side it helped or whose stat a Ruin lowered.
+            const about = modifier.about;
             steps.push({
                 key: MODIFIER_KEYS[modifier.id],
                 params: {
                     factor: modifier.factor, value: modifier.value,
                     weather: inputs.weather ? { term: WEATHER_KEYS[inputs.weather] } : '',
+                    ...(about ? { ability: about.ability } : {}),
+                    ...(about?.side ? { pokemon: about.side === 'attacker' ? attacker : defender } : {}),
+                    ...(about?.stat ? { stat: { term: STAT_KEYS[about.stat] } } : {}),
+                    ...(about?.when ? { condition: { term: CONDITION_KEYS[about.when] ?? about.when } } : {}),
                 },
             });
         }
@@ -169,6 +213,13 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
         step(NO_DAMAGE_KEYS[result.noDamage], { defender, ability: inputs.defender.ability, move });
     } else if (layers.flat) {
         step('story.wiki.calculator.step.flat', { min: result.range[0], max: result.range[1] });
+    }
+    // Parental Bond: the second strike, on the same rolls.
+    if (result.secondStrike) {
+        step('story.wiki.calculator.step.second-strike', {
+            attacker, move, ability: result.secondStrike.ability, factor: result.secondStrike.scale,
+            min: result.secondStrike.range[0], max: result.secondStrike.range[1],
+        });
     }
     return steps;
 }

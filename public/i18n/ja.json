@@ -8294,7 +8294,8 @@
                 "craftyShield": "ほかの ポケモンの へんかわざを ふせぐ。",
                 "matBlock": "ほかの ポケモンの こうげきわざを ふせぐ。",
                 "dropeye": "へやの なかでも まわり {{tiles}}マス しか みえない（くらい フロアでは その フロアの みえる はんい）。 マップは みられる。",
-                "slip": "みずの うえを あるける。 マグマや おおあなは わたれない。"
+                "slip": "みずの うえを あるける。 マグマや おおあなは わたれない。",
+                "charged": "つぎの でんきタイプの わざの ダメージが x{{scalar}}に なる。"
             },
             "vitamin": "ドーピングで +{{amount}}",
             "iq-skills": {
@@ -8418,6 +8419,8 @@
                 "step": {
                     "strikes": "{{move}}は {{min}}〜{{max}}かい あたり、1かいごとに ダメージを けいさんする。ここの すうじは すべて 1かいぶん。",
                     "fixed": "{{move}}は きまった ダメージ：{{damage}}。のうりょく、レベル、タイプあいしょうでは かわらない。",
+                    "weight": "{{ability}}で {{pokemon}}の おもさは この わざでは ×{{factor}}：{{kg}}kg。",
+                    "type-conversion": "{{ability}}で {{attacker}}の {{from}}タイプの わざ {{move}}は {{to}}タイプに なり、いりょくが 5ぶんの1 ふえる。このあとの タイプの けいさんは すべて {{to}}。",
                     "power": "いりょく：{{move}}は {{power}}。",
                     "stats": "こうげきと ぼうぎょ：{{attacker}}の {{attackStat}}は {{attack}}、{{defender}}の {{defenseStat}}は {{defense}}。ランクへんか、とくせい、きゅうしょは もう ふくまれている。",
                     "level": "レベルの こう：{{level}} × 2 ÷ 5 + 2 の きりすてで {{term}}。",
@@ -8443,9 +8446,18 @@
                         "thick-fat": "ほのおや こおりに たいする あついしぼう：×{{factor}} = {{value}}。",
                         "heatproof": "ほのおに たいする たいねつ：×{{factor}} = {{value}}。",
                         "download": "あいての ふたつの ぼうぎょを くらべた ダウンロードで この わざの こうげきの のうりょくが あがる：×{{factor}} = {{value}}。",
+                        "highest-stat": "{{ability}}（{{condition}}）で {{pokemon}}の いちばん たかい のうりょく、{{stat}}が あがる：×{{factor}} = {{value}}。",
+                        "field-stat": "{{ability}}（{{condition}}）で {{pokemon}}の {{stat}}が あがる：×{{factor}} = {{value}}。",
                         "weather": "{{weather}}：×{{factor}} = {{value}}。",
                         "intimidate": "いかくで ぶつりわざが よわまる：×{{factor}} = {{value}}。",
                         "plus-minus": "フロアに あいかたが いる プラスか マイナス：×{{factor}} = {{value}}。",
+                        "supreme-overlord": "フロアで たおれた なかまの かずだけ そうだいしょう：×{{factor}} = {{value}}。",
+                        "stakeout": "はりこみ：この ターンに いまの ばしょに きた ポケモンには ×{{factor}} = {{value}}。",
+                        "team-power": "{{pokemon}}の ちかくに いる なかまの {{ability}}で いりょくが あがる：×{{factor}} = {{value}}。",
+                        "friend-guard": "{{pokemon}}の ちかくに いる なかまの {{ability}}で ダメージが へる：×{{factor}} = {{value}}。",
+                        "type-aura": "とどく ところの {{ability}}で その タイプの わざの いりょくが あがる：×{{factor}} = {{value}}。",
+                        "aura-break": "オーラブレイクで はんてんした {{ability}}で その タイプの わざが よわまる：×{{factor}} = {{value}}。",
+                        "ruin": "{{ability}}で {{pokemon}}の {{stat}}が さがる：×{{factor}} = {{value}}。",
                         "attack-stage": "こうげきの のうりょくの だんかい：×{{factor}} = {{value}}。",
                         "defense-stage": "ぼうぎょの のうりょくの だんかい：×{{factor}} = {{value}}。",
                         "move-rule": "わざ じしんの ルール：×{{factor}} = {{value}}。",
@@ -8462,6 +8474,7 @@
                     "reflect": "{{defender}}の リフレクター：×{{factor}}、きりすて、さいてい1：{{min}}〜{{max}}。",
                     "light-screen": "{{defender}}の ひかりのかべ：×{{factor}}、きりすて、さいてい1：{{min}}〜{{max}}。",
                     "flat": "きまった ダメージの わざは このあと なにも かわらない：{{min}}。",
+                    "second-strike": "{{ability}}：{{attacker}}の {{move}}は もういちど あたる。ダメージは ×{{factor}}、きりすて、さいていでも 1：{{min}}〜{{max}}。",
                     "none": {
                         "no-effect": "{{move}}は {{defender}}に こうかが ないので、なにも おこらない。",
                         "absorbed": "{{defender}}の {{ability}}が {{move}}を すいとるので、なにも おこらない。",
@@ -18089,6 +18102,119 @@
                 "not-ready": "タマゴは まだ かえりそうに ない。",
                 "none": "ここに かえす タマゴは ない。"
             }
+        },
+        "lanterns": {
+            "word": {
+                "old-sign": "むかしの看板",
+                "acorn": "どこかのドングリ",
+                "old-map": "ふるい地図",
+                "unsent-letter": "出さなかった手紙",
+                "lost-scarf": "なくしたマフラー",
+                "feather": "一まいの羽根",
+                "shell": "浜辺の貝がら",
+                "team-badge": "ふるいチームバッジ",
+                "treasure-box": "だれも開けなかった宝箱",
+                "last-rice-ball": "最後のおにぎり",
+                "oran-berry": "最初のオレンのみ",
+                "apple": "かんぺきなリンゴ",
+                "warm-bread": "焼きたてのパン",
+                "good-street": "いい通り",
+                "blue-step": "青い段",
+                "bakery": "パン屋",
+                "old-well": "ふるい いど",
+                "home-door": "家のとびら",
+                "warm-kitchen": "あたたかい台所",
+                "hometown": "わたしのふるさと",
+                "lighthouse": "灯りのともった灯台",
+                "the-sea": "海の音",
+                "evening-song": "夕べの歌",
+                "lullaby": "子守歌",
+                "bell": "一度だけ鳴った鐘",
+                "lamp-left-lit": "ともしたままのランプ",
+                "campfire": "たき火",
+                "dusk": "夕暮れ",
+                "rainy-afternoon": "雨の午後",
+                "first-snow": "初雪",
+                "birthday": "たんじょう日",
+                "good-day": "いい日",
+                "dream": "見た夢",
+                "wish": "星へのねがいごと",
+                "one-name": "ひとつの名前",
+                "first-friend": "はじめての友だち",
+                "promise": "約束",
+                "someone-kind": "やさしいだれか",
+                "old-team": "むかしのチーム",
+                "blank": "（白いまま）"
+            },
+            "town": {
+                "manaphy": "マナフィ",
+                "bidoof-refuse": "やさしい おかた",
+                "bidoof-take": "わたしの ビジネスパートナー",
+                "tyranitar": "ボス。リザードン。",
+                "zangoose": "チャイム",
+                "whiscash": "M",
+                "kecleon-dinner": "おかあさんの店",
+                "ogerpon": "さんにん"
+            },
+            "owner": {
+                "kecleon": "カクレオン",
+                "tmshop": "わざマシン屋のカクレオン",
+                "munchlax": "ゴンベ",
+                "kangaskhan": "ガルーラ",
+                "pachirisu": "パチリス",
+                "smeargle": "ドーブル",
+                "ampharos": "デンリュウ",
+                "manaphy": "マナフィ",
+                "jirachi": "ジラーチ",
+                "bidoof-gang": "ビッパ一家",
+                "bidoof": "ビッパ",
+                "tyranitar": "バンギラス",
+                "zangoose": "ザングース",
+                "nib": "{{nib}}",
+                "whiscash": "ナマズン",
+                "kecleon-brothers": "カクレオン兄弟",
+                "ogerpon": "オーガポン",
+                "partner-jirachi": "{{partner}}（ジラーチのために）"
+            },
+            "group": {
+                "things": "とっておいたもの",
+                "food": "たべもの",
+                "places": "場所",
+                "light": "音と光",
+                "days": "日々",
+                "bonds": "きずな"
+            },
+            "wall": {
+                "title": "ランタンのかべ",
+                "prompt": "ランタンのかべ",
+                "look": "ふるい いどの むかいの 木のわくに、紙のランタンがつるしてある。町が流した名前の数だけ。",
+                "intro": "水がランタンを運ぶのは、ひと晩だけ。町はその写しをここにつるして、一年じゅう読めるようにしている。",
+                "list": "かべのランタン",
+                "own": "きみの：{{word}}",
+                "town": "{{owner}}：{{word}}",
+                "other": "ランタン：{{word}}",
+                "write": "ランタンを書く",
+                "write-new": "新しいランタンを書く",
+                "once-a-day": "今夜は、きみのランタンが ともっている。またあした書こう。",
+                "lit": {
+                    "one": "今シーズン ともったランタン：{{count}}こ",
+                    "many": "今シーズン ともったランタン：{{count}}こ"
+                }
+            },
+            "picker": {
+                "title": "ランタンを書く",
+                "hint": "わすれられたものの名前を、ひとつ。どこに入るか選ぼう。",
+                "groups": "ランタンのしゅるい",
+                "yours-here": "きみのランタンは ここ",
+                "current": "きみのランタン",
+                "written": "きみのランタンが ともった：{{word}}",
+                "refused": "そのことばは、もう書けない。"
+            },
+            "offer": {
+                "whiscash": "ほっほ。水がランタンを運ぶのは ひと晩だけ。町は、その写しを広場につるして、一年じゅう読めるようにしておる。名前を、ひとつ。おまえさんのは？"
+            },
+            "back": "もどる",
+            "close": "とじる"
         }
     },
     "species": {
@@ -19139,7 +19265,33 @@
                 "quick-move": "{{name}}の {{ability}}で {{move}}が すばやく でた！ もういちど うごける！",
                 "regenerator": "{{name}}の {{ability}}で HPが {{amount}} かいふくした！",
                 "pinch-warp": "{{name}}の {{ability}}で フロアの べつの ばしょへ にげだした！",
-                "pinch-warp-held": "{{name}}の {{ability}}で にげだそうとしたが その ばから うごけなかった！"
+                "pinch-warp-held": "{{name}}の {{ability}}で にげだそうとしたが その ばから うごけなかった！",
+                "hit-stats": "{{name}}の {{ability}}が はつどうした！",
+                "knockout-stats": "{{name}}の {{ability}}で たおした いきおいに のった！",
+                "faint-stats": "{{name}}の {{ability}}が たおれた ポケモンから ちからを えた！",
+                "innards-out": "{{name}}は {{source}}の {{ability}}で ダメージを うけた！",
+                "entry-stats": "{{name}}の {{ability}}が とうちゃくと ともに はつどうした！",
+                "slow-start": "{{name}}は {{ability}}で ちょうしが でない！",
+                "syrup": "{{name}}は {{source}}の {{ability}}の かおりに つつまれた！",
+                "toxic-debris": "{{name}}の {{ability}}で {{target}}の あしもとに {{trap}}が のこった！",
+                "drop-answer": "{{name}}の {{ability}}で のうりょくが さがった ぶん いきおいづいた！",
+                "opportunist": "{{name}}の {{ability}}で {{source}}の のうりょくアップを まねした！",
+                "took-item": "{{name}}の {{ability}}で {{target}}の {{item}}を うばった！",
+                "held-on": "{{name}}は {{ability}}で {{item}}を はなさなかった！",
+                "honey-gather": "{{name}}の {{ability}}で {{item}}を みつけた！",
+                "ball-fetch": "{{name}}の {{ability}}で {{item}}を とってきた！",
+                "shield-took-hit": "{{name}}の {{ability}}が みがわりになった！",
+                "shield-restored": "{{name}}の {{ability}}が もとにもどった！",
+                "gulp-arrokuda": "{{name}}は サシカマスを くわえてきた！",
+                "gulp-pikachu": "{{name}}は ピカチュウを くわえてきた！",
+                "gulp-missile": "{{name}}は {{ability}}で {{target}}に えものを はきだした！",
+                "illusion-broke": "{{guise}}の しょうたいは {{name}}だった！ {{ability}}が とけた！",
+                "dancer": "{{name}}の {{ability}}で いっしょに {{move}}を おどった！",
+                "commander": "{{name}}は {{source}}の {{ability}}の しれいを うけている！",
+                "ability-given": "{{name}}の {{ability}}が {{target}}に うつった！",
+                "ability-swapped": "{{name}}の {{ability}}で {{target}}と とくせいを いれかえた！ {{name}}の とくせいは {{copied}}に なった！",
+                "received": "{{name}}の {{ability}}で {{source}}の {{copied}}を うけついだ！",
+                "traced": "{{name}}の {{ability}}で {{target}}の {{copied}}を コピーした！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",
@@ -19376,7 +19528,8 @@
                 "tunnel-many": "かべを {{count}}つ ほりぬいた！",
                 "tunnel-nothing": "まえに {{item}}で ほれる かべが ない。",
                 "mega-not-leader": "メガシンカ できるのは リーダーだけだ。 {{stone}}を つかうには {{name}}を リーダーにしよう。",
-                "egg": "{{item}}は つかえない。 バッグに いれて ダンジョンを あるけば かえるのを てつだえる。"
+                "egg": "{{item}}は つかえない。 バッグに いれて ダンジョンを あるけば かえるのを てつだえる。",
+                "dropped-carried": "{{name}}は {{item}}を おとした！"
             },
             "status": {
                 "poison": {
@@ -19645,6 +19798,10 @@
                 "slip": {
                     "applied": "{{name}}は みずの うえを あるけるように なった！",
                     "expired": "{{name}}は みずの うえを あるけなくなった。"
+                },
+                "charged": {
+                    "applied": "{{name}}は でんきを ためこんだ！",
+                    "expired": "{{name}}は ためた でんきを ときはなった！"
                 }
             },
             "move": {
@@ -20315,7 +20472,8 @@
                 "craftyShield": "トリックガード",
                 "matBlock": "たたみがえし",
                 "dropeye": "かすみめ",
-                "slip": "みずわたり"
+                "slip": "みずわたり",
+                "charged": "じゅうでん"
             }
         },
         "name": {

@@ -151,6 +151,7 @@ import {
     statsAfterRebuild,
     switchDungeonLeader,
     townEntryForme,
+    wildIllusionGuise,
 } from '../lib/turn-system';
 import type {
     BoardCarry,
@@ -4386,7 +4387,14 @@ export class DungeonScene extends BaseScene {
             );
         };
         // A move switched a party body's forme (Relic Song): its art follows
-        this.turnEngine.onFormeChanged = body => this.redrawBattleForme(body);
+        this.turnEngine.onFormeChanged = (body, quiet) => this.redrawBattleForme(body, quiet);
+        this.turnEngine.onIllusionDropped = body => this.redrawDroppedIllusion(body);
+        // An ability swap (#6486, part 17: Mummy, Trace and the rest): the
+        // leader's new ability goes to the party in presence (`ab`) now, so
+        // the host's mirror holds it for the next enemy hit.
+        this.turnEngine.onAbilityChanged = body => {
+            if (body === this.playerAdapter && this.session.isActive()) this.partyPresence.publishSoon();
+        };
         // …and in the Pit, where the body is a copy, its roster member is
         // asked too, before the disc is spent
         this.turnEngine.onStageRosterTeach = (entity, move) => this.stageRosterTeach(entity, move);
@@ -12212,19 +12220,20 @@ export class DungeonScene extends BaseScene {
         this.enemyBodiesLoading.add(spawn.enemyId);
         try {
             const sprite = getPMDSpriteInfo(spawn.species);
+            const seeded = this.run.isActive() ? { movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()) } : undefined;
             // Same order as the host's own spawn path: moveset first, because
             // it names the animations this enemy can play. Same moves too:
             // the host rolled them off this floor's seed and this id.
-            const moves = await spawnMovesetFor(
-                spawn.species,
-                spawn.level,
-                spawn.enemyId,
-                this.run.isActive() ? { movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()) } : undefined,
-            );
+            const moves = await spawnMovesetFor(spawn.species, spawn.level, spawn.enemyId, seeded);
+            // Illusion (#6486, part 19): the same guise the host's body wears,
+            // off the same seed, id and spawn table (`wildSpawnLook`).
+            const guise = isKecleonShopEnemy(spawn.enemyId)
+                ? undefined
+                : wildIllusionGuise(spawn.species, engine.spawnPool(), seeded?.movesetSeed, spawn.enemyId);
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
-                sprite.spriteId,
-                spawn.species,
+                guise ? getPMDSpriteInfo(guise.species).spriteId : sprite.spriteId,
+                guise ? guise.species : spawn.species,
                 { shiny: spawn.shiny, animations: animationsForMoves(moves) },
             );
             if (!manager) {
@@ -12254,6 +12263,7 @@ export class DungeonScene extends BaseScene {
                 ? createKecleonStats()
                 : createEntityStats(spawn.species, spawn.level);
             if (spawn.hp !== undefined && spawn.hp >= 0) stats.hp = Math.min(stats.maxHp, spawn.hp);
+            if (guise) stats.illusion = guise;
             const driver = new PMDAnimationDriver(this, manager);
             const enemy = new EnemyEntity(
                 spawn.enemyId,
@@ -12820,19 +12830,23 @@ export class DungeonScene extends BaseScene {
      * (`captureCarryOver`). A foe never gets here (the engine refuses one).
      * In a party the leader's change goes out as the `formeChange` cue, so
      * every teammate prints its line (`renderPeerCue`); the ghost's art and
-     * the host's mirror follow presence `fm` and the next combat sheet.
+     * the host's mirror follow presence `fm` and the next combat sheet. An
+     * ability changes a forme the same way (#6486, part 18); a `quiet` one
+     * (Hunger Switch's flip every turn) sends no cue, since it has no line.
      */
-    private redrawBattleForme(body: DungeonEntity): void {
+    private redrawBattleForme(body: DungeonEntity, quiet = false): void {
         const leader = this.playerAdapter;
         if (leader && body === leader) {
             this.leaderForme = leader.formeSpecies;
             this.redrawLeaderCoat(leader).catch(this.crashReports.reportRejection('dungeon/leader-forme'));
             if (this.session.isActive()) {
-                this.floorSync.submitIntent({
-                    kind: 'peerCue',
-                    cue: 'formeChange',
-                    forme: leader.formeSpecies ?? leader.speciesName,
-                });
+                if (!quiet) {
+                    this.floorSync.submitIntent({
+                        kind: 'peerCue',
+                        cue: 'formeChange',
+                        forme: leader.formeSpecies ?? leader.speciesName,
+                    });
+                }
                 // Teammates redraw the ghost off presence: send it now.
                 this.partyPresence.publishSoon();
             }
@@ -12841,6 +12855,34 @@ export class DungeonScene extends BaseScene {
         if (body instanceof EnemyEntity && body.isAlly) {
             this.redrawAllyForme(body).catch(this.crashReports.reportRejection('dungeon/ally-forme'));
         }
+    }
+
+    /**
+     * Illusion (#6486, part 19): `body`'s guise is gone. A foe is redrawn as
+     * itself (its own species, coat and forme). Our own team was never
+     * drawn in a guise on our screen, so our leader only tells the party,
+     * whose ghosts of it follow presence `il`. Another player's body is its
+     * ghost, which its owner's presence redraws.
+     */
+    private redrawDroppedIllusion(body: DungeonEntity): void {
+        if (body === this.playerAdapter) {
+            if (this.session.isActive()) this.partyPresence.publishSoon();
+            return;
+        }
+        if (!(body instanceof EnemyEntity) || body.isAlly) return;
+        const enemy = body;
+        this.pokemonLoader
+            .loadPokemon(this, enemy.pokemonId, enemy.speciesName, {
+                shiny: enemy.isShiny === true,
+                animations: animationsForMoves(enemy.moves),
+            })
+            .then(manager => {
+                if (!manager || enemy.stats.illusion || enemy.stats.hp <= 0) return;
+                if (this.entityGrid?.getById(enemy.id) !== enemy) return;
+                enemy.swapVisual(new PMDAnimationDriver(this, manager, enemy.pokemonId));
+                enemy.updateStatusIndicator(enemy.statuses ?? []);
+            })
+            .catch(this.crashReports.reportRejection('dungeon/illusion-drop'));
     }
 
     /**

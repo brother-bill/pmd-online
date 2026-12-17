@@ -41,8 +41,11 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
     // Built by this pass: a row each, so the game shows its own line.
     assert.equal(row('Strong Jaw').state, 'works-damage');
     assert.equal(row('Water Bubble').state, 'works-damage');
-    // Not built yet: Commander means nothing without a Dondozo to ride.
-    assert.equal(row('Commander').state, 'inert');
+    // Built since (#6486, part 21): Commander has no Dondozo to ride here,
+    // so it raises a Dondozo teammate's stats instead, and Tatsugiri holds
+    // something that works.
+    assert.equal(row('Commander').state, 'works');
+    assert.ok(!row('Commander').reliant.some(body => body.name === 'Tatsugiri'));
     // Built since (#6486): Fomantis held Leaf Guard alone, and it works now.
     assert.equal(row('Leaf Guard').state, 'works');
     assert.ok(!row('Leaf Guard').reliant.some(body => body.name === 'Fomantis'));
@@ -74,8 +77,125 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
         assert.equal(row(name).state, 'works', name);
     }
     assert.ok(!row('Cotton Down').reliant.some(body => body.name === 'Gossifleur'));
-    // Not built yet: Moxie, the most common ability left that does nothing.
-    assert.equal(row('Moxie').state, 'inert');
+    // And the stat changes when hit (#6486, part 8): Weak Armor had only
+    // its damage half before, and Gimmighoul held Rattled alone and the
+    // Wiglett line Rattled and Gooey.
+    for (const name of [
+        'Weak Armor', 'Stamina', 'Wind Rider', 'Rattled', 'Thermal Exchange', 'Water Compaction',
+        'Cotton Down', 'Gooey', 'Justified', 'Steam Engine', 'Anger Shell', 'Berserk',
+    ]) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    for (const name of ['Gimmighoul', 'Wiglett']) assert.ok(!row('Rattled').reliant.some(body => body.name === name), name);
+    // And the knockout abilities (#6486, part 9): Moxie was the most common
+    // ability left that did nothing, and Pyukumuku and Kingambit held
+    // Innards Out and Supreme Overlord with nothing else that worked.
+    for (const name of [
+        'Moxie', 'Beast Boost', 'Chilling Neigh', 'Grim Neigh', 'Soul-Heart', 'Supreme Overlord', 'Innards Out',
+    ]) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    // And travel speed and floor entry (#6486, part 10): Quick Feet was the
+    // most common ability left that did nothing, Regigigas held Slow Start
+    // with nothing else that worked, and Intrepid Sword and Dauntless Shield
+    // had only their damage half.
+    for (const name of ['Quick Feet', 'Slow Start', 'Supersweet Syrup', 'Intrepid Sword', 'Dauntless Shield']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Slow Start').reliant.some(body => body.name === 'Regigigas'));
+    // And the afflictions the holder spreads (#6486, part 11): Poison Touch
+    // was the most common ability left that did nothing, and the Salandit
+    // and Glimmet lines held Corrosion and Toxic Debris with nothing else
+    // that worked.
+    for (const name of ['Poison Touch', 'Corrosion', 'Toxic Debris', 'Cursed Body', 'Toxic Chain', 'Poison Puppeteer']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Corrosion').reliant.some(body => body.name === 'Salandit'));
+    assert.ok(!row('Toxic Debris').reliant.some(body => body.name === 'Glimmet'));
+    // And the answers to a stat change (#6486, part 12): Defiant and
+    // Competitive were the most common abilities left that did nothing, and
+    // the Gothita line held Competitive with nothing else that worked.
+    for (const name of ['Defiant', 'Competitive', 'Opportunist', 'Full Metal Body', 'Guard Dog']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Competitive').reliant.some(body => body.name === 'Gothita'));
+    // And finding and taking items (#6486, part 13): Honey Gather was the
+    // most common ability left that did nothing, and Yamper held Ball Fetch
+    // with nothing else that worked.
+    for (const name of ['Honey Gather', 'Ball Fetch', 'Magician', 'Pickpocket']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Ball Fetch').reliant.some(body => body.name === 'Yamper'));
+    // And move type, weight and an extra hit (#6486, part 14): the three
+    // that convert a Normal move and Parental Bond had only their damage
+    // half, and Duraludon held Heavy Metal and Light Metal with nothing else
+    // that worked.
+    for (const name of ['Refrigerate', 'Aerilate', 'Pixilate']) assert.equal(row(name).state, 'works-damage', name);
+    for (const name of ['Parental Bond', 'Heavy Metal', 'Light Metal', 'Stakeout']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Heavy Metal').reliant.some(body => body.name === 'Duraludon'));
+    // And the highest stat, in sun or on Electric Terrain (#6486, part 15):
+    // Protosynthesis was the most common ability left that did nothing, and
+    // its holders and Quark Drive's had nothing else that worked.
+    for (const name of ['Protosynthesis', 'Quark Drive']) assert.equal(row(name).state, 'works', name);
+    assert.ok(!row('Protosynthesis').reliant.some(body => body.name === 'Great Tusk'));
+    // And the damage auras (#6486, part 20): Charjabug and Stonjourner held
+    // Battery and Power Spot with nothing else that worked, and the auras,
+    // the Ruins, Prism Armor and Shadow Shield had only their damage half.
+    for (const name of [
+        'Battery', 'Power Spot', 'Friend Guard', 'Dark Aura', 'Fairy Aura', 'Aura Break',
+        'Beads of Ruin', 'Sword of Ruin', 'Tablets of Ruin', 'Vessel of Ruin', 'Teravolt', 'Turboblaze',
+    ]) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    for (const name of ['Prism Armor', 'Shadow Shield']) assert.equal(row(name).state, 'works-damage', name);
+    assert.ok(!row('Battery').reliant.some(body => body.name === 'Charjabug'));
+    assert.ok(!row('Power Spot').reliant.some(body => body.name === 'Stonjourner'));
+    // With part 16's Seed Sower and Orichalcum Pulse, no ability is left
+    // with only its damage half.
+    assert.deepEqual(rows.filter(r => r.state === 'calc-only').map(r => r.name), []);
+    // And the terrain and weather setters (#6486, part 16): Sand Spit was the
+    // most common ability left that did nothing, Seed Sower and Orichalcum
+    // Pulse had only their damage half, and the Tapus, Miraidon and Mega
+    // Rayquaza held theirs with nothing else that worked.
+    for (const name of [
+        'Sand Spit', 'Seed Sower', 'Electric Surge', 'Grassy Surge', 'Misty Surge', 'Psychic Surge',
+        'Hadron Engine', 'Orichalcum Pulse', 'Delta Stream',
+    ]) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    for (const [name, holder] of [['Electric Surge', 'Tapu Koko'], ['Hadron Engine', 'Miraidon'], ['Delta Stream', 'Rayquaza-Mega']]) {
+        assert.deepEqual(row(name).reliant, [], `${name}: ${holder}`);
+    }
+    // And charge, copying and partners (#6486, part 21), the last of the
+    // audit: Oricorio held Dancer alone. RKS System is declined, for want of
+    // a Memory to hold.
+    for (const name of ['Wind Power', 'Electromorphosis', 'Dancer', 'Commander']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Dancer').reliant.some(body => body.name === 'Oricorio'));
+    assert.equal(row('RKS System').state, 'declined');
+    // And the formes that change mid-floor (#6486, part 18): each is the one
+    // ability of the one species that holds it.
+    for (const name of ['Schooling', 'Shields Down', 'Hunger Switch', 'Zero to Hero', 'Stance Change', 'Tera Shift']) {
+        assert.equal(row(name).state, 'works', name);
+        assert.equal(row(name).reliant.length, 0, name);
+    }
+    // And the one-hit shields and disguises (#6486, part 19): Illusion, the
+    // most common ability left that did nothing, and the three that are
+    // their one species' only ability.
+    for (const name of ['Illusion', 'Disguise', 'Ice Face', 'Gulp Missile']) {
+        assert.equal(row(name).state, 'works', name);
+        assert.equal(row(name).reliant.length, 0, name);
+    }
+    // And the ability swaps (#6486, part 17): Mummy left Yamask and
+    // Cofagrigus with nothing that worked, Receiver Passimian and Wandering
+    // Spirit Runerigus, and Trace is declined no more.
+    for (const name of ['Mummy', 'Lingering Aroma', 'Wandering Spirit', 'Receiver', 'Trace']) {
+        assert.equal(row(name).state, 'works', name);
+        assert.equal(row(name).reliant.length, 0, name);
+    }
 });
 
 test('lists no body whose second damage ability the calc never holds', () => {
@@ -103,7 +223,7 @@ function abilityRow(name: string, state: AbilityState, held: Holder[], extra: Pa
 
 const alpha = body('Alpha', ['Leaf Guard']);
 const beta = body('Beta', ['Healer', 'Klutz']);
-const gamma = body('Gamma', ['Weak Armor', 'Stamina'], false);
+const gamma = body('Gamma', ['Refrigerate', 'Pixilate'], false);
 const fixtureBodies = [alpha, beta, gamma];
 const probe = { side: 'defender', move: 'Tackle', hp: 1, ratio: 1.5 } as const;
 /** Three inert abilities, two damage halves on one body (a collision), and one that works. */
@@ -111,8 +231,8 @@ const fixtureRows: AbilityRow[] = [
     abilityRow('Leaf Guard', 'inert', [alpha], { reliant: [alpha] }),
     abilityRow('Healer', 'inert', [beta]),
     abilityRow('Klutz', 'inert', [beta]),
-    abilityRow('Weak Armor', 'calc-only', [gamma], { probe }),
-    abilityRow('Stamina', 'calc-only', [gamma], { probe }),
+    abilityRow('Refrigerate', 'calc-only', [gamma], { probe }),
+    abilityRow('Pixilate', 'calc-only', [gamma], { probe }),
     abilityRow('Blaze', 'works', [body('Delta', ['Blaze'])]),
 ];
 
@@ -121,7 +241,7 @@ const fixtureTracking: Record<string, Tracking> = {
     'calc-only': { ticket: '#7002' },
     'calc-collision': { ticket: '#7003' },
     Healer: { none: 'Explorers of Sky has no allies to cure in a switch' },
-    Stamina: { ticket: 'api-time#620' },
+    Pixilate: { ticket: 'api-time#620' },
 };
 
 /** The section of `text` under `## heading`, up to the next H2. */
@@ -146,22 +266,22 @@ test('renderAudit lists every candidate under Needs a decision, name first, in t
     const needs = bulletsOf(renderAudit(fixtureRows, fixtureBodies, fixtureTracking), 'Needs a decision');
     assert.deepEqual(
         needs.map(line => /^- \*\*(.+?)\*\*/.exec(line)?.[1]),
-        ['Leaf Guard', 'Healer', 'Klutz', 'Weak Armor', 'Stamina', 'Gamma'],
+        ['Leaf Guard', 'Healer', 'Klutz', 'Refrigerate', 'Pixilate', 'Gamma'],
         'the inert abilities, the damage halves, then the collision; never an ability that works',
     );
     assert.match(needs[0], /does nothing; held by 1 species met in game \(1 in the dex, 1 of them with no other ability that works\)/);
     assert.match(needs[3], /only its damage half works \(into it: Tackle ×1\.50\)/);
-    assert.match(needs[5], /holds only Weak Armor, so Stamina's damage half never happens \(not met in game\)/);
+    assert.match(needs[5], /holds only Refrigerate, so Pixilate's damage half never happens \(not met in game\)/);
 });
 
 test('renderAudit tracks every candidate under Open items: own rows first, then one bullet per kind', async () => {
     const text = renderAudit(fixtureRows, fixtureBodies, fixtureTracking);
     assert.deepEqual(bulletsOf(text, 'Open items'), [
         '- none (Explorers of Sky has no allies to cure in a switch) **Healer**: build it (it does nothing today).',
-        '- api-time#620 **Stamina**: give it a row and build the rest (only its damage half works today).',
+        '- api-time#620 **Pixilate**: give it a row and build the rest (only its damage half works today).',
         '- #7001 Build the 2 abilities that do nothing, most common first: Leaf Guard, Klutz.',
-        '- #7002 Give the 1 ability with only their damage half a row of their own, and build the rest of each: Weak Armor.',
-        '- #7003 Apply the second damage ability the calculator never sees: Gamma (Stamina).',
+        '- #7002 Give the 1 ability with only their damage half a row of their own, and build the rest of each: Refrigerate.',
+        '- #7003 Apply the second damage ability the calculator never sees: Gamma (Pixilate).',
     ]);
     assert.deepEqual(await docFollowups(text), [], 'lint:doc-followups passes on a fully tracked audit');
 });
@@ -170,14 +290,14 @@ test('renderAudit renders a candidate with no tracking row as a bullet with no t
     const text = renderAudit(fixtureRows, fixtureBodies, { inert: { ticket: '#7001' } });
     const open = bulletsOf(text, 'Open items');
     assert.deepEqual(open.slice(1), [
-        '- **Weak Armor** (only its damage half) has no tracking row: add its ticket id, or none (<reason>), under its name or `calc-only` in `AUDIT_TRACKING` (`scripts/audit-ability-coverage.ts`).',
-        '- **Stamina** (only its damage half) has no tracking row: add its ticket id, or none (<reason>), under its name or `calc-only` in `AUDIT_TRACKING` (`scripts/audit-ability-coverage.ts`).',
+        '- **Refrigerate** (only its damage half) has no tracking row: add its ticket id, or none (<reason>), under its name or `calc-only` in `AUDIT_TRACKING` (`scripts/audit-ability-coverage.ts`).',
+        '- **Pixilate** (only its damage half) has no tracking row: add its ticket id, or none (<reason>), under its name or `calc-only` in `AUDIT_TRACKING` (`scripts/audit-ability-coverage.ts`).',
         '- **Gamma** (a second damage ability the calculator never sees) has no tracking row: add its ticket id, or none (<reason>), under its name or `calc-collision` in `AUDIT_TRACKING` (`scripts/audit-ability-coverage.ts`).',
     ]);
     const lines = text.split('\n');
     assert.deepEqual(
         (await docFollowups(text)).map(f => `${f.rule} ${/\*\*(.+?)\*\*/.exec(lines[f.line - 1])?.[1]}`),
-        ['a Weak Armor', 'a Stamina', 'a Gamma'],
+        ['a Refrigerate', 'a Pixilate', 'a Gamma'],
         'each untracked bullet fails rule (a), and every candidate is still named (no rule c)',
     );
 });

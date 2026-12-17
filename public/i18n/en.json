@@ -10098,7 +10098,8 @@
                 "craftyShield": "Status moves from other Pokémon are turned away.",
                 "matBlock": "Damaging moves from other Pokémon are turned away.",
                 "dropeye": "Sees {{tiles}} tiles around itself, even in a room (on a dark floor, that floor's own distance). The map still works.",
-                "slip": "Walks on water. Lava and chasms stay closed."
+                "slip": "Walks on water. Lava and chasms stay closed.",
+                "charged": "Its next Electric-type move deals x{{scalar}} damage."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -10221,6 +10222,8 @@
                 "step": {
                     "strikes": "{{move}} strikes {{min}} to {{max}} times, and each strike rolls its own damage. Every number here is one strike.",
                     "fixed": "{{move}} does fixed damage: {{damage}}. Stats, levels and the type chart do not change it.",
+                    "weight": "{{ability}} makes {{pokemon}} count as ×{{factor}} its weight for this move: {{kg}} kg.",
+                    "type-conversion": "{{ability}} turns {{attacker}}'s {{move}} from {{from}} to {{to}}, with a fifth more power. Every type step below reads {{to}}.",
                     "power": "Move power: {{move}} has {{power}}.",
                     "stats": "Attack against defense: {{attacker}}'s {{attackStat}} is {{attack}}, and {{defender}}'s {{defenseStat}} is {{defense}}. Stat stages, abilities and a critical hit are already counted.",
                     "level": "Level term: {{level}} × 2 ÷ 5 + 2, rounded down, is {{term}}.",
@@ -10246,9 +10249,18 @@
                         "thick-fat": "Thick Fat against Fire or Ice: ×{{factor}} = {{value}}.",
                         "heatproof": "Heatproof against Fire: ×{{factor}} = {{value}}.",
                         "download": "Download raises the stat this move attacks with, after reading the target's two defenses: ×{{factor}} = {{value}}.",
+                        "highest-stat": "{{ability}} ({{condition}}) raises {{pokemon}}'s {{stat}}, its highest stat: ×{{factor}} = {{value}}.",
+                        "field-stat": "{{ability}} ({{condition}}) raises {{pokemon}}'s {{stat}}: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidate weakens physical moves against it: ×{{factor}} = {{value}}.",
                         "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",
+                        "supreme-overlord": "Supreme Overlord, for each teammate fallen on this floor: ×{{factor}} = {{value}}.",
+                        "stakeout": "Stakeout, against a Pokémon that arrived where it stands this turn: ×{{factor}} = {{value}}.",
+                        "team-power": "{{ability}}, from a teammate near {{pokemon}}, powers up the hit: ×{{factor}} = {{value}}.",
+                        "friend-guard": "{{ability}}, from a teammate near {{pokemon}}, softens the hit: ×{{factor}} = {{value}}.",
+                        "type-aura": "{{ability}} in reach powers up a move of its type: ×{{factor}} = {{value}}.",
+                        "aura-break": "{{ability}} in reach, turned around by Aura Break, weakens a move of its type: ×{{factor}} = {{value}}.",
+                        "ruin": "{{ability}} lowers {{pokemon}}'s {{stat}}: ×{{factor}} = {{value}}.",
                         "attack-stage": "The attacking stat's stage: ×{{factor}} = {{value}}.",
                         "defense-stage": "The defending stat's stage: ×{{factor}} = {{value}}.",
                         "move-rule": "The move's own rule: ×{{factor}} = {{value}}.",
@@ -10265,6 +10277,7 @@
                     "reflect": "Reflect on {{defender}}: ×{{factor}}, rounded down, at least 1: {{min}} to {{max}}.",
                     "light-screen": "Light Screen on {{defender}}: ×{{factor}}, rounded down, at least 1: {{min}} to {{max}}.",
                     "flat": "Nothing after that changes a fixed-damage move: it does {{min}}.",
+                    "second-strike": "{{ability}}: {{attacker}}'s {{move}} strikes a second time, at ×{{factor}} of the damage, rounded down, at least 1: {{min}} to {{max}}.",
                     "none": {
                         "no-effect": "{{move}} does not affect {{defender}}, so the hit does nothing.",
                         "absorbed": "{{defender}}'s {{ability}} absorbs {{move}}, so the hit does nothing.",
@@ -19397,6 +19410,119 @@
                 "not-ready": "The Egg isn't ready to hatch yet.",
                 "none": "There is no Egg here to hatch."
             }
+        },
+        "lanterns": {
+            "word": {
+                "old-sign": "the old sign",
+                "acorn": "an acorn, somewhere",
+                "old-map": "an old map",
+                "unsent-letter": "a letter never sent",
+                "lost-scarf": "a lost scarf",
+                "feather": "a feather",
+                "shell": "a shell from the shore",
+                "team-badge": "an old team badge",
+                "treasure-box": "a treasure box nobody opened",
+                "last-rice-ball": "the last rice ball",
+                "oran-berry": "the first Oran Berry",
+                "apple": "a perfect apple",
+                "warm-bread": "warm bread",
+                "good-street": "a good street",
+                "blue-step": "the blue step",
+                "bakery": "the bakery",
+                "old-well": "the Old Well",
+                "home-door": "the door of home",
+                "warm-kitchen": "a warm kitchen",
+                "hometown": "where I came from",
+                "lighthouse": "a lighthouse, lit",
+                "the-sea": "the sound of the sea",
+                "evening-song": "the evening song",
+                "lullaby": "a lullaby",
+                "bell": "a bell that rang once",
+                "lamp-left-lit": "a lamp left lit",
+                "campfire": "a campfire",
+                "dusk": "dusk",
+                "rainy-afternoon": "a rainy afternoon",
+                "first-snow": "the first snow",
+                "birthday": "a birthday",
+                "good-day": "a good day",
+                "dream": "a dream I had",
+                "wish": "a wish on a star",
+                "one-name": "one name",
+                "first-friend": "a first friend",
+                "promise": "a promise",
+                "someone-kind": "someone kind",
+                "old-team": "the old team",
+                "blank": "(left blank)"
+            },
+            "town": {
+                "manaphy": "MANAPHY",
+                "bidoof-refuse": "THE NICE ONE",
+                "bidoof-take": "MY BUSINESS PARTNER",
+                "tyranitar": "BOSS. CHARIZARD.",
+                "zangoose": "CHIME",
+                "whiscash": "M",
+                "kecleon-dinner": "MUM'S SHOP",
+                "ogerpon": "THE THREE"
+            },
+            "owner": {
+                "kecleon": "Kecleon",
+                "tmshop": "the TM shop's Kecleon",
+                "munchlax": "Munchlax",
+                "kangaskhan": "Kangaskhan",
+                "pachirisu": "Pachirisu",
+                "smeargle": "Smeargle",
+                "ampharos": "Ampharos",
+                "manaphy": "Manaphy",
+                "jirachi": "Jirachi",
+                "bidoof-gang": "Bidoof and the gang",
+                "bidoof": "Bidoof",
+                "tyranitar": "Tyranitar",
+                "zangoose": "Zangoose",
+                "nib": "{{nib}}",
+                "whiscash": "Whiscash",
+                "kecleon-brothers": "The Kecleon brothers",
+                "ogerpon": "Ogerpon",
+                "partner-jirachi": "{{partner}}, for Jirachi"
+            },
+            "group": {
+                "things": "Things kept",
+                "food": "Food",
+                "places": "Places",
+                "light": "Sounds and light",
+                "days": "Days",
+                "bonds": "Bonds"
+            },
+            "wall": {
+                "title": "The lantern wall",
+                "prompt": "Lantern wall",
+                "look": "Paper lanterns hang on a timber frame across the road from the Old Well, one for every name the town floated.",
+                "intro": "The water carries a lantern for one night. The town hangs a copy here, so it can be read all year.",
+                "list": "Lanterns on the wall",
+                "own": "Yours: {{word}}",
+                "town": "{{owner}}: {{word}}",
+                "other": "A lantern: {{word}}",
+                "write": "Write your lantern",
+                "write-new": "Write a new lantern",
+                "once-a-day": "Your lantern is lit for tonight. Write another tomorrow.",
+                "lit": {
+                    "one": "{{count}} lantern lit this season",
+                    "many": "{{count}} lanterns lit this season"
+                }
+            },
+            "picker": {
+                "title": "Write your lantern",
+                "hint": "One name of something forgotten. Pick where it belongs.",
+                "groups": "Kinds of lantern",
+                "yours-here": "Your lantern is here",
+                "current": "Your lantern",
+                "written": "Your lantern is lit: {{word}}.",
+                "refused": "That word can't be written any more."
+            },
+            "offer": {
+                "whiscash": "Ho ho. The water carries a lantern for one night, and the town hangs a copy in the square for the rest of the year. One name. Yours?"
+            },
+            "back": "Back",
+            "close": "Close"
         }
     },
     "species": {
@@ -19651,7 +19777,33 @@
                 "quick-move": "{{name}}'s {{ability}} made {{move}} quick. It can act again!",
                 "regenerator": "{{name}}'s {{ability}} restored {{amount}} HP!",
                 "pinch-warp": "{{name}}'s {{ability}} sent it fleeing to another part of the floor!",
-                "pinch-warp-held": "{{name}}'s {{ability}} tried to send it fleeing, but it stayed where it was!"
+                "pinch-warp-held": "{{name}}'s {{ability}} tried to send it fleeing, but it stayed where it was!",
+                "hit-stats": "{{name}}'s {{ability}} took effect!",
+                "knockout-stats": "{{name}}'s {{ability}} drew strength from the knockout!",
+                "faint-stats": "{{name}}'s {{ability}} drew strength from a fallen Pokémon!",
+                "innards-out": "{{name}} was hurt by {{source}}'s {{ability}}!",
+                "entry-stats": "{{name}}'s {{ability}} took effect as it arrived!",
+                "slow-start": "{{name}}'s {{ability}} kept it from getting going!",
+                "syrup": "{{name}} was caught in the scent of {{source}}'s {{ability}}!",
+                "toxic-debris": "{{name}}'s {{ability}} left {{trap}} under {{target}}!",
+                "drop-answer": "{{name}}'s {{ability}} answered the stat drop!",
+                "opportunist": "{{name}}'s {{ability}} copied {{source}}'s stat raise!",
+                "took-item": "{{name}}'s {{ability}} took {{target}}'s {{item}}!",
+                "held-on": "{{name}}'s {{ability}} kept hold of its {{item}}!",
+                "honey-gather": "{{name}}'s {{ability}} found {{item}}!",
+                "ball-fetch": "{{name}}'s {{ability}} brought back the {{item}}!",
+                "shield-took-hit": "{{name}}'s {{ability}} took the hit in its place!",
+                "shield-restored": "{{name}}'s {{ability}} was restored!",
+                "gulp-arrokuda": "{{name}} came up with an Arrokuda in its mouth!",
+                "gulp-pikachu": "{{name}} came up with a Pikachu in its mouth!",
+                "gulp-missile": "{{name}} spat its catch at {{target}} with {{ability}}!",
+                "illusion-broke": "{{guise}} was really {{name}}! Its {{ability}} wore off!",
+                "dancer": "{{name}}'s {{ability}} made it join in with {{move}}!",
+                "commander": "{{name}} is taking orders from {{source}}'s {{ability}}!",
+                "ability-given": "{{name}}'s {{ability}} passed to {{target}}!",
+                "ability-swapped": "{{name}}'s {{ability}} traded abilities with {{target}}! {{name}} now has {{copied}}.",
+                "received": "{{name}}'s {{ability}} took on {{source}}'s {{copied}}!",
+                "traced": "{{name}}'s {{ability}} copied {{target}}'s {{copied}}!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",
@@ -19888,7 +20040,8 @@
                 "tunnel-many": "A tunnel opened through {{count}} walls!",
                 "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through.",
                 "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}.",
-                "egg": "The {{item}} can't be used. Carry it in your bag through dungeons to help it hatch."
+                "egg": "The {{item}} can't be used. Carry it in your bag through dungeons to help it hatch.",
+                "dropped-carried": "{{name}} dropped {{item}}!"
             },
             "status": {
                 "poison": {
@@ -20157,6 +20310,10 @@
                 "slip": {
                     "applied": "{{name}} can walk on water!",
                     "expired": "{{name}} can no longer walk on water."
+                },
+                "charged": {
+                    "applied": "{{name}} is charged with power!",
+                    "expired": "{{name}} unleashes its stored charge!"
                 }
             },
             "move": {
@@ -20827,7 +20984,8 @@
                 "craftyShield": "Crafty Shield",
                 "matBlock": "Mat Block",
                 "dropeye": "Dropeye",
-                "slip": "Slip"
+                "slip": "Slip",
+                "charged": "Charged"
             }
         },
         "pit": {

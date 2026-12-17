@@ -5,7 +5,7 @@ import { chance, mixSeed, withSeededRng } from '../../../../shared/lib/util/rng'
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { PeerSelfEffect, ResolvedStrike } from '../../../multiplayer/lib/protocol';
 import { chainForMove, linkAccuracyScale } from '../progression/move-links';
-import { abilityDoubleStrikes, abilityNamed } from './ability-engine';
+import { abilityDoubleStrikes, abilityNamed, abilityStrikesAgainScale } from './ability-engine';
 import { CombatResolver, type CombatResult } from './combat-resolver';
 import { strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import { rollConfusedDirection } from './confusion-roll';
@@ -14,7 +14,7 @@ import { iqExtraStrikeChance } from './iq-skills';
 import { strikesOnCast } from './move-support';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import { reformMirror, type RemotePeerEntity } from './remote-peer-entity';
-import { battleFormeSpecies } from '../../../../shared/lib/pokemon-data';
+import { battleFormeSpecies, getMoveMechanics } from '../../../../shared/lib/pokemon-data';
 import { replicatedHitsFromResults } from './replicated-hits';
 import { StatusEngine } from './status-engine';
 import type { HostThrowResolution, ItemUseHandler } from './item-use-handler';
@@ -157,6 +157,7 @@ function resolveOnStream(
     const statusesBefore = (mirror.statuses ?? []).map(status => status.type);
     const grudgeBefore = mirror.stats.grudge === true;
     const formeBefore = mirror.formeSpecies;
+    const abilityBefore = mirror.stats.abilityOverride;
     // Belly Drum's and Teleport's halves are the owner's (its Belly, its
     // tile): recorded here, applied by `applyOwnStrikeSelf`.
     let bellyAfter: number | undefined;
@@ -215,6 +216,13 @@ function resolveOnStream(
         // owner's. Our own bodies pass through.
         changeForme: (body, formeSpecies) =>
             body === mirror ? reformMirror(mirror, formeSpecies) : (host.changeForme?.(body, formeSpecies) ?? false),
+        // Mummy, Lingering Aroma, Wandering Spirit (#6486, part 17): the
+        // mirror whose strike this is may change, as the attacker's own
+        // engine would change its body, so the rest of the chain meets the
+        // new ability; it rides `self.ability` back to its owner. The line
+        // is the strike log's, on every screen. Any other mirror is its
+        // owner's alone, and the door refuses it.
+        changeAbilities: (changes, resolving) => host.changeAbilities?.(changes, resolving ?? mirror) ?? false,
         // The owner's PP tracker, not ours: report it, spend nothing here.
         spendExtraPp: (entity, moveName, amount) => {
             if (entity === mirror) extraPp.push({ moveName, amount });
@@ -290,6 +298,15 @@ function resolveOnStream(
             castChain(mirror, action, context, swing);
             extraSwing(mirror, action, context, swing);
         }
+        // Moxie and its kin (#6486, part 9): a KO this action made is the
+        // mirror's, so its rise is applied here, on the strike's stream and
+        // under this capture, where `self` measures it for the owner and
+        // `log` keeps its line. The faint handler never sees a party
+        // member's KO (the ordered `enemyDefeated` removes it).
+        for (const enemyId of knockouts(strikes)) {
+            const defeated = context.getEntitiesById?.(enemyId);
+            if (defeated) context.creditKnockout?.(mirror, defeated);
+        }
     } finally {
         hp.restore();
     }
@@ -320,11 +337,20 @@ function resolveOnStream(
     if (mirror.formeSpecies !== formeBefore) {
         self.forme = mirror.formeSpecies ?? battleFormeSpecies(mirror.speciesName) ?? mirror.speciesName;
     }
+    // The ability an ability swap left the attacker holding for the floor
+    // (see `changeAbilities` above). A swap never hands a body back its own.
+    const abilityAfter = mirror.stats.abilityOverride;
+    if (abilityAfter && abilityAfter !== abilityBefore) self.ability = abilityAfter;
 
-    const defeats = strikes.flatMap(strike =>
+    const defeats = knockouts(strikes);
+    return { direction, confused, strikes, self, log, defeats, extraPp, ...(swapWith !== undefined ? { swapWith } : {}) };
+}
+
+/** The enemies an action's swings knocked out, in the order they fell. */
+function knockouts(strikes: readonly ResolvedStrike[]): string[] {
+    return strikes.flatMap(strike =>
         strike.hits.filter(hit => hit.fainted && hit.targetEnemyId).map(hit => hit.targetEnemyId!),
     );
-    return { direction, confused, strikes, self, log, defeats, extraPp, ...(swapWith !== undefined ? { swapWith } : {}) };
 }
 
 /**
@@ -366,6 +392,8 @@ function castChain(
  * the owner pays one PP for both strikes (Discord 2026-12-09, owner
  * 2026-12-10) and the host repeats whatever the sheet's PP says: the owner
  * already turned away a cast it had no PP for before the strike was sent.
+ * Parental Bond's smaller second strike (#6486, part 14) comes where theirs
+ * would, as on the owner's game.
  */
 function extraSwing(
     mirror: RemotePeerEntity,
@@ -383,12 +411,23 @@ function extraSwing(
             return;
         }
     }
-    if (!abilityDoubleStrikes(mirror, context.getWeather?.())) return;
+    if (abilityDoubleStrikes(mirror, context.getWeather?.())) {
+        context.addMessage('dungeon.log.ability.strike-again', {
+            name: who(mirror),
+            ability: abilityNamed(mirror, 'weatherDoubleStrike'),
+        });
+        swing(action);
+        return;
+    }
+    // Parental Bond (#6486, part 14): `TurnEngine.executeExtraSwing`'s second,
+    // smaller strike. The factor is never sent, so the host lays it here.
+    const scale = moveName ? abilityStrikesAgainScale(mirror, !getMoveMechanics(moveName).hits) : 0;
+    if (scale <= 0) return;
     context.addMessage('dungeon.log.ability.strike-again', {
         name: who(mirror),
-        ability: abilityNamed(mirror, 'weatherDoubleStrike'),
+        ability: abilityNamed(mirror, 'moveStrikesAgain'),
     });
-    swing(action);
+    swing({ ...action, damageScale: (action.damageScale ?? 1) * scale });
 }
 
 /** The regular attack and every non-Status move (`TurnEngine.isDamagingAttack`). */

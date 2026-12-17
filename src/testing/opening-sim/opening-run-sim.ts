@@ -51,6 +51,7 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE, getFloorItemDensity, isMeleeRange } from '../../app/shared/config/balance.config';
 import {
+    bossFixedKit,
     dungeonBossLevel,
     clampSpawnLevel,
     dungeonEnemyLevel,
@@ -164,6 +165,18 @@ export interface SimOptions {
      * chooses among them.
      */
     wildRule?: 'eos' | 'level-kit';
+    /**
+     * A what-if for a lone boss's HP: this scale on `bossHpMultiplier` in
+     * place of the dungeon's `BALANCE.openingBossHpScale` row. Absent is the
+     * shipped value.
+     */
+    bossHpScale?: number;
+    /**
+     * A what-if for the guardian's kit, in place of its registry row's
+     * `BossDef.kit`: `'level'` (its level-up kit) or a move list. Absent is
+     * the shipped row.
+     */
+    bossKit?: 'level' | readonly string[];
 }
 
 export interface SimRun {
@@ -456,10 +469,19 @@ export class OpeningRunSim {
         const count = this.def.boss.count ?? 1;
         const swarm = count > 1;
         const standing = this.teamBodies().length;
-        const mult = bossHpMultiplier({ extraMembers: Math.max(0, standing - 1), isSwarm: swarm, isRaid: false, dungeonId: this.def.id });
+        const crowd = { extraMembers: Math.max(0, standing - 1), isSwarm: swarm, isRaid: false };
+        const scale = this.options.bossHpScale;
+        const mult = scale === undefined || swarm
+            ? bossHpMultiplier({ ...crowd, dungeonId: this.def.id })
+            : bossHpMultiplier(crowd) * scale;
+        // Every boss here fights with its level kit, as the level-kit
+        // guardians do in the game, unless its row names a kit (`bossFixedKit`).
+        const species = this.def.boss.species;
+        const named = bossFixedKit({ species, kit: this.options.bossKit ?? this.def.boss.kit }, species);
         const out: DungeonEntity[] = [];
         for (let i = 0; i < count; i++) {
-            const boss = await makeBody(`boss-${i}`, this.def.boss.species, level, 'wild', false);
+            const boss = await makeBody(`boss-${i}`, species, level, 'wild', false);
+            if (named) boss.moves = [...named];
             boss.isBoss = true;
             boss.stats.maxHp = Math.round(boss.stats.maxHp * mult);
             boss.stats.hp = boss.stats.maxHp;

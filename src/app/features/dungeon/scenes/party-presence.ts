@@ -63,6 +63,7 @@ export type GhostPresence = Pick<
     | 'mv'
     | 'mega'
     | 'fm'
+    | 'il'
     | 'shiny'
     | 'mvs'
     | 'accessories'
@@ -160,10 +161,26 @@ export function dungeonPresenceStatus(
         // above already reflect it; teammates draw the ghost in its art and
         // the host types our mirror by it.
         fm: adapter.formeSpecies ?? '',
+        // Illusion's guise (#6486, part 19, '' = none): teammates draw the
+        // ghost as that species and their log calls us by it.
+        il: adapter.stats.illusion?.species ?? '',
+        // An ability swap's ability for the floor (#6486, part 17; '' = its
+        // own): the host's mirror holds it for the enemy hits it resolves.
+        ab: adapter.stats.abilityOverride ?? '',
         // Teammates fetch these moves' particles before our first
         // cast reaches them (doc 51 §2)
         mvs: adapter.moves.join(','),
     };
+}
+
+/**
+ * Illusion (#6486, part 19): the presence a teammate's ghost is drawn
+ * from. While its leader wears a guise (`PeerPresence.il`, a species the
+ * dex knows) the ghost is that species in its plain form, its shiny flag
+ * kept; otherwise the presence as it came.
+ */
+export function ghostLook<T extends GhostPresence>(peer: T): T {
+    return peer.il && isKnownSpecies(peer.il) ? { ...peer, species: peer.il, fm: '', mega: '' } : peer;
 }
 
 export class PartyPresence {
@@ -213,7 +230,9 @@ export class PartyPresence {
      * floor: forget the ones who left, rebuild one whose species or coat
      * changed, keep the rest on their reported pose, spawn the missing.
      */
-    reconcile(onFloor: readonly GhostPresence[]): void {
+    reconcile(presences: readonly GhostPresence[]): void {
+        // Illusion (#6486, part 19): a teammate in a guise is drawn as it.
+        const onFloor = presences.map(ghostLook);
         const present = new Set(onFloor.map(p => p.peerId));
         for (const peer of onFloor) {
             this.wanted.set(peer.peerId, {

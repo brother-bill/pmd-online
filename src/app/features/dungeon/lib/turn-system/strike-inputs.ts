@@ -10,6 +10,7 @@
  * the resolver, in the order they always had.
  */
 import {
+    formeMoveType,
     getMoveMechanics,
     getPMDMove,
     hiddenPlaceOf,
@@ -42,8 +43,15 @@ import {
     abilityEvasionStageBonus,
     abilityIgnoresAccuracyStages,
     abilityNormalizes,
+    abilityConvertedMoveType,
+    abilityStakesOut,
+    abilityFieldAurasAround,
     abilityPairSpecialScalar,
+    abilityTeamGuardsAround,
+    abilityTeamPowerAround,
+    abilityCountsFaintedTeam,
     abilityStatusMoveAccuracyScalar,
+    abilityStrongWindsOnFloor,
     activeAbilities,
     activeAbility,
 } from './ability-engine';
@@ -57,7 +65,7 @@ import {
     iqErraticPlayer,
     iqSureHit,
 } from './iq-skills';
-import { floorMoveType, wonderRoomActive } from './floor-conditions';
+import { activeTerrain, floorMoveType, wonderRoomActive } from './floor-conditions';
 import { weatherAccuracyStages, weatherSureHit } from './weather-rules';
 
 /** What one use of a move settled before it reached any target. */
@@ -226,10 +234,38 @@ export interface StrikeMoveType {
     /** What Hidden Power / Natural Gift are this use (pmd-move-power.ts). */
     variableType: TypeName | undefined;
     conditions: readonly FloorConditionType[];
-    /** The floor's retype (Ion Deluge), when it applies. */
+    /**
+     * The type the calc is told this use has: the floor's retype (Ion
+     * Deluge), or Normalize's Normal, when it applies.
+     */
     floorType: TypeName | undefined;
+    /**
+     * An ability's conversion (Refrigerate's Ice for a Normal move), when it
+     * applies. Never told to the calc, which converts the move itself off
+     * the ability (pmd-damage hands it over exactly then), and comes before
+     * the floor's retype, which then has no Normal move to retype.
+     */
+    abilityType: TypeName | undefined;
     /** The type every type-keyed reaction reads; none for a typeless swing. */
     effectType: TypeName | undefined;
+    /**
+     * The type the attacker's forme gives the move, when it is not the
+     * dex's (Aura Wheel in Morpeko's Hangry Mode is Dark, `formeMoveType`):
+     * already in `variableType`, and told to the calc, whose own type steps
+     * read the move it is handed.
+     */
+    formeType?: TypeName;
+}
+
+/**
+ * The species the damage roll reads for a body: the forme it fights in
+ * (`DungeonEntity.formeSpecies`: Relic Song's Pirouette, Schooling's School
+ * Form, Stance Change's Blade Forme), else its own. The roll takes the
+ * same-type bonus and a weight-keyed move's weight off it, and the body's
+ * live stats beside it are already the forme's (`reformStats`).
+ */
+export function strikeSpeciesOf(entity: DungeonEntity): string {
+    return entity.formeSpecies ?? entity.speciesName;
 }
 
 /**
@@ -257,19 +293,36 @@ export function strikeMoveType(
     // so every type-keyed reaction (Flash Fire, Volt Absorb) reads that too.
     const weather = context.getWeather?.() ?? undefined;
     const attackerTypes = attacker.stats.types;
+    // Aura Wheel's type follows Morpeko's mode (#6486, part 18).
+    const formeType = move && !typeless ? formeMoveType(attacker.speciesName, attacker.formeSpecies, move.id) : undefined;
     const variableType = move
-        ? variableMoveType(move.id, { dungeonId, naturalGiftItem, weather, attackerTypes })
+        ? (variableMoveType(move.id, { dungeonId, naturalGiftItem, weather, attackerTypes }) ?? formeType)
         : undefined;
     const conditions = context.getFloorConditions?.() ?? [];
     // Normalize: every move the holder uses is Normal-type (its regular
     // attack stays typeless), read where Ion Deluge's floor retype is.
-    const floorType = typeless
+    // Refrigerate, Aerilate and Pixilate (#6486, part 14) are its sibling:
+    // a Normal move is their type, before the floor can retype it.
+    const normalizes = !typeless && !!move && abilityNormalizes(attacker);
+    const abilityType = typeless || !move || normalizes
         ? undefined
-        : move && abilityNormalizes(attacker)
+        : abilityConvertedMoveType(attacker, move.id, variableType ?? move.type);
+    const floorType = typeless || abilityType
+        ? undefined
+        : normalizes
           ? 'Normal'
           : floorMoveType(variableType ?? move?.type, conditions, move?.name, attacker);
-    const effectType = typeless ? undefined : (floorType ?? variableType ?? move?.type);
-    return { dungeonId, naturalGiftItem, variableType, conditions, floorType, effectType };
+    const effectType = typeless ? undefined : (floorType ?? abilityType ?? variableType ?? move?.type);
+    return {
+        dungeonId,
+        naturalGiftItem,
+        variableType,
+        conditions,
+        floorType,
+        abilityType,
+        effectType,
+        ...(formeType && move && formeType !== move.type ? { formeType } : {}),
+    };
 }
 
 /**
@@ -324,6 +377,36 @@ export function cheerleaderAdjustedStages(
  * the context offers neither hook, which is the right answer for a bare
  * spec harness: no partner, no boost.
  */
+/** Supreme Overlord's count for a holder's strike, or nothing (`attackerFaintedTeammates`). */
+function faintedTeamOf(attacker: DungeonEntity, context: TurnEngineContext): Pick<PMDDamageContext, 'attackerFaintedTeammates'> {
+    if (!abilityCountsFaintedTeam(attacker)) return {};
+    const fallen = context.faintedTeammates?.(attacker) ?? 0;
+    return fallen > 0 ? { attackerFaintedTeammates: fallen } : {};
+}
+
+/**
+ * The abilities of the other bodies on the floor that reach this hit
+ * (#6486, part 20): Battery and Power Spot of the attacker's teammates near
+ * it, Friend Guard of the target's, and the auras and Ruins of any body in
+ * reach of either. Each field is written only when it names one.
+ */
+function damageAurasOf(
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+    context: TurnEngineContext,
+): Pick<PMDDamageContext, 'attackerTeamAbilities' | 'defenderTeamAbilities' | 'fieldAbilities'> {
+    const bodies = context.getFloorBodies?.() ?? [];
+    if (bodies.length === 0) return {};
+    const power = abilityTeamPowerAround(attacker, bodies);
+    const guards = abilityTeamGuardsAround(attacker, target, bodies);
+    const field = abilityFieldAurasAround(attacker, target, bodies);
+    return {
+        ...(power.length > 0 ? { attackerTeamAbilities: power } : {}),
+        ...(guards.length > 0 ? { defenderTeamAbilities: guards } : {}),
+        ...(field.length > 0 ? { fieldAbilities: field } : {}),
+    };
+}
+
 export function floorCompanionsOf(
     entity: DungeonEntity,
     context: TurnEngineContext,
@@ -360,8 +443,33 @@ function moveOrNull(moveName: string): PMDMove | null {
  * number.
  */
 export function battleStatsOf(entity: DungeonEntity): PMDBattleStats {
-    const { atk, def, spAtk, spDef } = entity.stats;
-    return { atk, def, spAtk, spDef };
+    const { atk, def, spAtk, spDef, speed } = entity.stats;
+    return { atk, def, spAtk, spDef, speed };
+}
+
+/**
+ * The damage context's `terrain`: the floor's terrain when one is on it,
+ * else nothing, so a strike on a floor without one keeps the context it
+ * always had. The enemy AI's estimate reads it too.
+ */
+export function terrainOf(conditions: readonly FloorConditionType[]): Pick<PMDDamageContext, 'terrain'> {
+    const terrain = activeTerrain(conditions);
+    return terrain ? { terrain } : {};
+}
+
+/**
+ * The damage context's `strongWinds`: Delta Stream's holder stands on the
+ * floor (#6486, part 16), read off every body this game knows there, the
+ * two in the hit when the context lists none. Written only when one does,
+ * so every other strike keeps the context it always had. The enemy AI's
+ * estimate reads it too.
+ */
+export function strongWindsOf(
+    context: TurnEngineContext,
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+): Pick<PMDDamageContext, 'strongWinds'> {
+    return abilityStrongWindsOnFloor(context.getFloorBodies?.() ?? [attacker, target]) ? { strongWinds: true } : {};
 }
 
 /**
@@ -383,7 +491,7 @@ export function strikeDamageContext(
 ): Partial<PMDDamageContext> {
     const move = moveOrNull(moveName);
     const rule = move ? moveDamageRule(move.id) : undefined;
-    const { dungeonId, naturalGiftItem, conditions, floorType } = strikeMoveType(attacker, move, context, typeless);
+    const { dungeonId, naturalGiftItem, conditions, floorType, formeType } = strikeMoveType(attacker, move, context, typeless);
     const { hits } = getMoveMechanics(moveName);
     // The regular attack wears Tackle's stats but is not Tackle: it never ranks.
     const moveRank = typeless || !move ? 1 : strikeMoveRank(attacker, move.id, use);
@@ -450,6 +558,11 @@ export function strikeDamageContext(
         isCritical,
         isTeamMember: context.neutralSides === true || attacker.isPlayer || attacker.isAlly,
         weather: context.getWeather?.() ?? undefined,
+        // Quark Drive's terrain (#6486, part 15), as the sky above is
+        // Protosynthesis's. Written only when a terrain is on the floor.
+        ...terrainOf(conditions),
+        // Delta Stream's winds (#6486, part 16), off the floor's bodies.
+        ...strongWindsOf(context, attacker, target),
         // The bodies' stats as they are (owner 2026-12-07): vitamins, a
         // held item, Aggressor / Defender, an outlaw's edge, a Mega forme,
         // a level cap and a Colosseum kit are all already in them. Foul
@@ -467,10 +580,23 @@ export function strikeDamageContext(
         // Plus / Minus: live only while the other half of the pair is
         // on the floor, which is a board question the calc can't ask.
         pairSpecialScalar: abilityPairSpecialScalar(attacker, floorCompanionsOf(attacker, context)),
+        // Supreme Overlord (#6486, part 9): its side's fallen on this floor,
+        // a count only the engine keeps. Written only for a holder with a
+        // count, so every other strike's context is what it always was.
+        ...faintedTeamOf(attacker, context),
+        // Stakeout (#6486, part 14): written only for a holder whose target
+        // arrived this turn, so every other strike's context is unchanged.
+        ...(abilityStakesOut(attacker) && context.arrivedThisTurn?.(target) === true
+            ? { defenderArrivedThisTurn: true }
+            : {}),
+        // Battery, Power Spot, Friend Guard and the auras and Ruins of the
+        // bodies near the hit (#6486, part 20). Written only when one is in
+        // reach, so every other strike's context is what it always was.
+        ...damageAurasOf(attacker, target, context),
         // The floor conditions the calc has to know (floor-conditions.ts).
         ...(conditions.includes('gravity') ? { gravity: true } : {}),
         ...(wonderRoomActive(conditions) ? { wonderRoom: true } : {}),
-        ...(floorType ? { moveType: floorType } : {}),
+        ...(floorType ? { moveType: floorType } : formeType ? { moveType: formeType } : {}),
         // The attacker's rank in this move (doc 87 §3.1). Only a rank above
         // 1 is written, so a rankless strike's context is what it always was.
         ...(moveRank > 1 ? { moveRank } : {}),

@@ -369,7 +369,8 @@ Does the owner's tuning still hold?
   (§1.1). The order change of §2.3 made it harder again (Confusion
   back beside Swift and Ancient Power, Disable out). **Recommend retune**, measured with
   the sim, to doc 01's targets for Western Cave: proposal
-  `western-cave-mewtwo-retune`.
+  `western-cave-mewtwo-retune`, since done: Mewtwo fights with its
+  Explorers kit again (doc 01, "Western Cave's Mewtwo retuned").
 
 Zapdos is not a level-kit guardian: in the game it fights with
 `getBossMoveset`'s guardian kit (Ancient Power, Pluck, Thunder Shock, Peck),
@@ -499,10 +500,12 @@ The full list of the 286 is the appendix.
   no id of its own yet): within one level, status moves sort before damaging
   ones in `levelUpLearnset` (§2.3, 2026-12-16). It joined
   `GENERATOR_VERSION` 18, which had not shipped.
-- #6785 (FLEET_TICKET proposal `western-cave-mewtwo-retune`, fleet job
+- #6785 done (FLEET_TICKET proposal `western-cave-mewtwo-retune`, fleet job
   10246, no id of its own yet): bring Western Cave's Mewtwo back to doc 01's
-  measured ease, measured with `sim:opening` (§3), after
-  `learnset-tie-order` if that lands.
+  measured ease, measured with `sim:opening` (§3). Its registry row names
+  its Explorers kit (Disable, Confusion, Barrier) since 2026-12-16; a lower
+  HP wall was the other lever measured. Before and after are in doc 01,
+  "Western Cave's Mewtwo retuned".
 - #6785 done (FLEET_TICKET proposal `level-kit-spec-levels`, fleet job
   10246, done in fleet job 10300): `boss-level-kit.spec.ts` asserts the
   level-kit guardians at the level they spawn at, and the registry's
