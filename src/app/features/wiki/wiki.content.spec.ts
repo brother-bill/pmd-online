@@ -360,6 +360,12 @@ const TYPE_WEIGHT_ABILITIES = ['Refrigerate', 'Aerilate', 'Pixilate', 'Parental 
 /** The highest stat, in sun or on Electric Terrain (#6486, part 15). */
 const HIGHEST_STAT_ABILITIES = ['Protosynthesis', 'Quark Drive'];
 
+/** Terrain and weather setters (#6486, part 16). */
+const FIELD_SETTER_ABILITIES = [
+    'Sand Spit', 'Seed Sower', 'Electric Surge', 'Grassy Surge', 'Misty Surge', 'Psychic Surge',
+    'Hadron Engine', 'Orichalcum Pulse', 'Delta Stream',
+];
+
 /** Charge, copying and partners (#6486, part 21); RKS System is a declined row. */
 const CHARGE_DANCE_ABILITIES = ['Wind Power', 'Electromorphosis', 'Dancer', 'Commander', 'RKS System'];
 
@@ -464,9 +470,11 @@ describe('player wiki derived tables', () => {
             expect(effect.length, name).toBeGreaterThan(10);
         }
         const row = (name: string) => ABILITY_UNBUILT.rows.find(r => r[0] === name)!;
-        // Holders in dex order; a Mega by the name the game gives it.
+        // Holders in dex order. (A Mega went by the name the game gives it,
+        // Mega Rayquaza, until Delta Stream was built; no Mega's ability is
+        // left on the list.)
         expect(row('Illusion')[1].split(', ')).toEqual(['Zorua', 'Zoroark']);
-        expect(row('Delta Stream')[1]).toBe('Mega Rayquaza');
+        expect(row('Battery')[1]).toBe('Charjabug');
         // Missing from the page before: a player meets these in dungeons.
         // (Mummy was the second until #6486, part 17 built it.)
         for (const name of ['Illusion']) expect(row(name), name).toBeDefined();
@@ -515,6 +523,11 @@ describe('player wiki derived tables', () => {
         // (Great Tusk, Scream Tail and Brute Bonnet led its row here), and
         // Quark Drive, which the Iron Pokémon had nothing else of.
         for (const name of HIGHEST_STAT_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the terrain and weather setters (#6486, part 16): Sand Spit,
+        // the most common ability left that did nothing, the four Surges,
+        // Hadron Engine and Delta Stream (Mega Rayquaza's row was here), and
+        // Seed Sower and Orichalcum Pulse, whose damage half alone worked.
+        for (const name of FIELD_SETTER_ABILITIES) expect(row(name), name).toBeUndefined();
         // And the formes that change mid-floor (#6486, part 18): Wishiwashi,
         // Minior, Morpeko, Palafin, Aegislash and Terapagos had nothing else.
         for (const name of FORME_ABILITIES) expect(row(name), name).toBeUndefined();

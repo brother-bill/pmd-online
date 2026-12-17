@@ -194,6 +194,12 @@ export interface PMDDamageContext {
      * (`floorConditionDamageScale`). Absent is a floor without one.
      */
     terrain?: PMDTerrain;
+    /**
+     * Delta Stream's strong winds (#6486, part 16): a living holder is on
+     * the floor, so a Flying slot a move would hit super effectively is
+     * rolled neutral. Absent is a floor without one.
+     */
+    strongWinds?: boolean;
     isTeamMember: boolean; // affects Y divisor
     isCritical: boolean;
     /**

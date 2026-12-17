@@ -48,6 +48,7 @@ import {
     abilityPairSpecialScalar,
     abilityCountsFaintedTeam,
     abilityStatusMoveAccuracyScalar,
+    abilityStrongWindsOnFloor,
     activeAbilities,
     activeAbility,
 } from './ability-engine';
@@ -431,6 +432,21 @@ export function terrainOf(conditions: readonly FloorConditionType[]): Pick<PMDDa
 }
 
 /**
+ * The damage context's `strongWinds`: Delta Stream's holder stands on the
+ * floor (#6486, part 16), read off every body this game knows there, the
+ * two in the hit when the context lists none. Written only when one does,
+ * so every other strike keeps the context it always had. The enemy AI's
+ * estimate reads it too.
+ */
+export function strongWindsOf(
+    context: TurnEngineContext,
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+): Pick<PMDDamageContext, 'strongWinds'> {
+    return abilityStrongWindsOnFloor(context.getFloorBodies?.() ?? [attacker, target]) ? { strongWinds: true } : {};
+}
+
+/**
  * Everything `calculatePMDDamage` reads about this strike beyond the two
  * species and the move: the real bodies' HP, level, stats, stages and abilities,
  * the floor's weather and conditions, the variable-power inputs `use`
@@ -519,6 +535,8 @@ export function strikeDamageContext(
         // Quark Drive's terrain (#6486, part 15), as the sky above is
         // Protosynthesis's. Written only when a terrain is on the floor.
         ...terrainOf(conditions),
+        // Delta Stream's winds (#6486, part 16), off the floor's bodies.
+        ...strongWindsOf(context, attacker, target),
         // The bodies' stats as they are (owner 2026-12-07): vitamins, a
         // held item, Aggressor / Defender, an outlaw's edge, a Mega forme,
         // a level cap and a Colosseum kit are all already in them. Foul

@@ -3632,6 +3632,13 @@ export const BALANCE = {
          */
         highestStatScalar: 1.3,
         /**
+         * Orichalcum Pulse and Hadron Engine (#6486, part 16): the factor on
+         * the holder's Attack in sun, or its Special Attack on Electric
+         * Terrain. The main series' 5461/4096, which is a third to within
+         * a ten-thousandth, so a line can say "a third".
+         */
+        fieldStatScalar: 4 / 3,
+        /**
          * Charged (#6486, part 21): the factor on the damage of the holder's
          * next Electric-type move, which spends the charge. Wind Power and
          * Electromorphosis lay it. The main series doubles that move's power.

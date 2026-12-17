@@ -31,6 +31,7 @@ import {
     abilityWeightScalar,
     convertedMoveType,
     convertsMoveType,
+    fieldStatBoost,
     getPMDAbilityMechanic,
     getPMDAbilityMechanics,
     highestStatBoost,
@@ -92,7 +93,7 @@ export function calculatePMDDamage(
 export type PMDDamageModifierId =
     | 'not-team' | 'typeless-stab' | 'pinch' | 'guts' | 'marvel-scale'
     | 'huge-power' | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin' | 'thick-fat'
-    | 'heatproof' | 'download' | 'highest-stat'
+    | 'heatproof' | 'download' | 'highest-stat' | 'field-stat'
     | 'weather' | 'intimidate' | 'plus-minus' | 'supreme-overlord' | 'stakeout' | 'attack-stage' | 'defense-stage'
     | 'move-rule' | 'move-rank';
 
@@ -485,8 +486,14 @@ function computePMDDamage(
     // Each slot's main-series factor under the move's OWN rule, the one the
     // calc applies (Flying Press, Freeze-Dry, Thousand Arrows, Gravity), so
     // the ratio below swaps exactly what the calc rolled for the chart's.
-    const mainlineFactor = (defType: TypeName): number =>
+    const chartFactor = (defType: TypeName): number =>
         moveSlotFactor(gen, move, defType, context.gravity === true, typeThisUse);
+    // Delta Stream's strong winds (#6486, part 16): a Flying slot the move
+    // would hit super effectively is hit as a neutral one, in the calc's
+    // roll (swapped below, as a halved immunity is) and on the PMD chart.
+    const windSheltered = (defType: TypeName): boolean =>
+        context.strongWinds === true && defType === 'Flying' && chartFactor(defType) > 1;
+    const mainlineFactor = (defType: TypeName): number => (windSheltered(defType) ? 1 : chartFactor(defType));
 
     // A main-series immunity the PMD chart halves (Normal into a Ghost,
     // Ground into a Flying type): the same substitution as Scrappy above, so
@@ -499,9 +506,9 @@ function computePMDDamage(
     const halvedSlots = chartTypes.map(t => isHalvedImmunity(mainlineFactor(t)));
     const immunityHalved = halvedSlots.some(Boolean);
     const neutralSlots = chartTypes.map((t, i) =>
-        halvedSlots[i] || (move.named('Thousand Arrows') && t === 'Flying'));
+        halvedSlots[i] || (move.named('Thousand Arrows') && t === 'Flying') || windSheltered(t));
     if (neutralSlots.some(Boolean)) {
-        const neutral = neutralDefenderType(mainlineFactor);
+        const neutral = neutralDefenderType(chartFactor);
         retype(defender, (t, i) => (neutralSlots[i] ? neutral : t));
     }
 
@@ -674,6 +681,21 @@ function computePMDDamage(
         if (guarded?.stat === defenseKey) {
             penalizedDamage /= guarded.scalar;
             traced('highest-stat', 1 / guarded.scalar, { side: 'defender', ability: guarded.ability, stat: defenseKey, when: guarded.when });
+        }
+    }
+
+    // 4a''. Orichalcum Pulse and Hadron Engine (#6486, part 16): in sun the
+    // holder's Attack, on Electric Terrain its Special Attack, is a third
+    // higher, so the hit it strikes with that stat is too. Off the sky and
+    // terrain the context carries, which the calc is never handed a terrain
+    // for (`APPLIED_HERE`). Foul Play strikes with the target's Attack and
+    // Body Press with the user's Defense, so neither is raised.
+    if (move.category === 'Physical' || move.category === 'Special') {
+        const raised = fieldStatBoost(attackerAbilities, context.weather, context.terrain);
+        const strikesWith = move.category === 'Special' ? 'spa' : 'atk';
+        if (raised?.stat === strikesWith && !move.named('Foul Play') && !move.named('Body Press')) {
+            penalizedDamage *= raised.scalar;
+            traced('field-stat', raised.scalar, { side: 'attacker', ability: raised.ability, stat: raised.stat, when: raised.when });
         }
     }
 
@@ -1127,6 +1149,16 @@ const APPLIED_HERE: ReadonlySet<string> = new Set([
     // never is, and would raise it on the main series' terms.
     'protosynthesis',
     'quarkdrive',
+    // Applied here off the floor's sky and terrain (#6486, part 16): the
+    // calc's rule for Hadron Engine needs a terrain in its field, and the
+    // terrain's own rules are the combat resolver's floor scale here.
+    'orichalcumpulse',
+    'hadronengine',
+    // Set the sky or the terrain for real when a hit lands (`hitSetsField`,
+    // #6486 part 16). The calc's own rule changed its field between the
+    // strikes of one multi-strike roll, which the dungeon never asks for.
+    'sandspit',
+    'seedsower',
 ]);
 
 /**
