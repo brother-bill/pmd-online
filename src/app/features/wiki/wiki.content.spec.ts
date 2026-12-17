@@ -580,9 +580,11 @@ describe('player wiki derived tables', () => {
         // Honey Gather was the last (#6486, part 13), and the page says so
         // rather than listing nobody.
         expect(unbuiltEos).toEqual([]);
+        // Since #6486 built the last of them (part 19), no ability is left
+        // to list, and the page drops the topic rather than print an empty
+        // table under "0 more abilities".
         const text = prose('abilities');
-        expect(text).toContain('not implemented yet');
-        expect(text).toContain('None of them is in Explorers of Sky: every one came to the main series after it.');
+        expect(text).not.toContain('not implemented yet');
         expect(text).not.toContain('0 of them are in Explorers of Sky');
         // Every Explorers of Sky ability a Pokémon has is either in the table
         // or named here as not implemented: none is left out.
@@ -610,8 +612,10 @@ describe('player wiki derived tables', () => {
         expect(prose('abilities')).not.toContain('Shadow Shield');
         // Since #6486 part 16 built Seed Sower and Orichalcum Pulse, no
         // unbuilt ability has a damage half left (the audit's "Damage half
-        // only" count is 0, `scripts/audit-ability-coverage.spec.ts`).
-        expect(prose('abilities')).toContain('None of them changes how hard a hit lands either');
+        // only" count is 0, `scripts/audit-ability-coverage.spec.ts`), and
+        // since part 19 no unbuilt ability is left at all, so the topic that
+        // said so is gone with its empty table.
+        expect(prose('abilities')).not.toContain('None of them changes how hard a hit lands either');
     });
 
     it('prints a reason for every ability that does nothing on purpose', () => {
