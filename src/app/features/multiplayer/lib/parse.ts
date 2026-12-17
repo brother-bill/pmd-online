@@ -62,6 +62,7 @@ import { tileKey } from './floor-state';
 import { PRESENCE_LOCATIONS } from '../../../shared/config/scene-registry';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../shared/lib/pokemon-data/pmd-types';
 import { battleFormeSpecies } from '../../../shared/lib/pokemon-data/battle-formes';
+import { getPMDSpecies } from '../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { PMD_VARIABLE_DAMAGE } from '../../../shared/lib/pokemon-data/pmd-move-overrides';
 import { IQ_SKILL_ROWS } from '../../../shared/lib/pokemon-data/pmd-iq-data.generated';
 import { MAX_MOVES } from '../../../shared/types/pokemon';
@@ -1150,6 +1151,10 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         // a logged event (an actor's own action). Anything else drops the
         // field, never the hit.
         const support = withLog && entry['support'] === true;
+        // The forme the target's ability took on this hit (#6486, part 19):
+        // only one the battle-formes table names, in its spelling. Anything
+        // else drops the field, never the hit.
+        const formeAfter = battleFormeSpecies(entry['formeAfter']);
         if (damage === null) return null;
         if (bad(targetPeerId) || bad(targetEnemyId) || bad(targetEscortId) || bad(miss) || bad(crit)) return null;
         if (
@@ -1158,7 +1163,8 @@ function replicatedHits(value: unknown, withLog = false): ReplicatedHit[] | null
         ) return null;
         // Absent stays absent: an `enemyActed` hit from an older host has
         // none of these fields, and must read back exactly as it was sent.
-        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support'> = {};
+        const outcome: Pick<ReplicatedHit, 'hpAfter' | 'fainted' | 'cured' | 'levelAfter' | 'logTo' | 'support' | 'formeAfter'> = {};
+        if (formeAfter !== undefined) outcome.formeAfter = formeAfter;
         if (hpAfter !== undefined) outcome.hpAfter = hpAfter;
         if (fainted !== undefined) outcome.fainted = fainted;
         if (cured !== undefined) outcome.cured = cured;
@@ -2869,6 +2875,13 @@ const PRESENCE_OPTIONAL: {
     fm: v => {
         const raw = text(v);
         return raw === null ? null : (battleFormeSpecies(raw) ?? '');
+    },
+    // Illusion's guise (`PeerPresence.il`, #6486 part 19): a species the
+    // dex knows, in its spelling, or '' (none). An unknown name reads as no
+    // guise rather than costing the heartbeat.
+    il: v => {
+        const raw = text(v);
+        return raw === null ? null : (getPMDSpecies(raw)?.name ?? '');
     },
     shiny: bit,
     // The town mega forme (`PeerPresence.tm`): the contract's closed set.

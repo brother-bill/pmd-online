@@ -549,6 +549,57 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * (`formeMoveType`). Shields Down's Meteor Form also keeps every major
  * status off its holder (`statusImmunity`'s `forme`). Nothing here draws.
  *
+ * ## One-hit shields and disguises
+ *
+ * Disguise and Ice Face (`hitShield`) put a shield between the holder and
+ * the first hit of a floor that would damage it, read in the damage step
+ * (`CombatResolver.resolveSingleTargetUnbroken`, through `abilityShieldsHit`)
+ * after the absorbers and Wonder Guard, which turn a hit away before it
+ * lands, and before anything else reads what it dealt: the hit deals
+ * nothing and does nothing else. Disguise's holder loses
+ * `BALANCE.abilities.disguiseChipFraction` of its maximum HP in the hit's
+ * place; Ice Face stops only a physical move or the regular attack. The
+ * shield is then spent for the floor (`EntityStats.shieldBroken`, which the
+ * stairs clear), and Ice Face's comes back at the end of the holder's turn
+ * in hail, this game's snow (`abilityShieldRestores`: the team's on its own
+ * turn end, a wild one's on the floor's clock). Mold Breaker switches the
+ * holder's abilities off for its strike, so it goes straight through.
+ *
+ * Gulp Missile (`gulpMissile`) fills the holder's mouth when it uses Surf or
+ * Dive, hit or miss, read beside Relic Song's change
+ * (`CombatResolver.catchGulpMissile`): an Arrokuda above
+ * `gulpMissileGorgingHpFraction` of its HP, a Pikachu at or below
+ * (`EntityStats.gulpMissile`). The next damaging hit it survives spits the
+ * catch at the attacker, among the defender's answers in `reactToHit`:
+ * `gulpMissileDamageFraction` of the attacker's own maximum HP (Magic Guard
+ * keeps it off), then one stage of Defense or a paralysis, through the
+ * stage path and the status engine every move takes.
+ *
+ * The three are their one species' own, so only a Mimikyu, an Eiscue or a
+ * Cramorant has anything to bust, melt or catch with. Each state is the
+ * body's, wild or not; what a player SEES of it is the forme
+ * `battle-formes.ts`'s ability table pairs with it (Busted Form, Noice Face,
+ * Gulping and Gorging Form), which only a body on a player's team takes,
+ * as part 18's formes are (`changeForme`). The floor host resolves a hit on
+ * a teammate player's body and tells it, and every copy of a wild one, what
+ * the hit left the ability in (`ReplicatedHit.formeAfter`,
+ * `applyAbilityFormeAfter`).
+ *
+ * Illusion (`illusion`) is a guise (`EntityStats.illusion`, `illusion.ts`).
+ * A wild Zorua or Zoroark wears a species of its own floor's spawn table,
+ * picked on a stream of its own off the floor's seed and its id, as its
+ * moveset is, so every client of a party builds the same guise with no word
+ * on the wire and the gameplay stream never moves; it is drawn as that
+ * species and the log calls it by it (`who`). A holder on a player's team
+ * puts on the last other member of its team as a floor begins
+ * (`teamIllusionGuise`): its leader's guise reaches its teammates as
+ * presence `il`, whose ghost of it is drawn as that species and whose log
+ * calls its mirror so, and a sealed seat keeps one only when its declared
+ * species holds Illusion (`sealPresence`). A player's own team is always
+ * shown to that player as it is. Nothing in the fight reads the guise. A hit
+ * that takes HP off the holder ends it, on the copy that resolved it and on
+ * every copy the hit is told to (`applyReplicatedHit`).
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
  * lists them by name as not implemented yet. None of them is Explorers of
@@ -1251,7 +1302,52 @@ export type PMDAbilityMechanic =
           when: FormeChangeMoment;
           fraction?: number;
           baseMove?: string;
-      };
+      }
+    /*
+     * One-hit shields and disguises (#6486, part 19): see that section of
+     * the header.
+     */
+    /**
+     * The first hit of a floor that would damage the holder lands on its
+     * shield instead (Disguise, Ice Face): `on` names which hits (`any`
+     * damaging hit, or a `physical` one: a physical move or the regular
+     * attack), and the holder loses `chipFraction` of its maximum HP in the
+     * hit's place (Disguise's eighth; none for Ice Face). The shield is
+     * spent (`EntityStats.shieldBroken`) and the holder takes the pair's
+     * other forme (`brokenForme`); a new floor brings it back, and so does
+     * `restoredIn`'s sky at the end of the holder's turn (Ice Face in
+     * hail). Read through `abilityShieldsHit` in the damage step and
+     * `abilityShieldRestores` at the turn's end. Reads no RNG.
+     */
+    | { kind: 'hitShield'; on: 'any' | 'physical'; chipFraction?: number; restoredIn?: string; brokenForme: string }
+    /**
+     * After the holder uses one of `moves`, it has caught something
+     * (`EntityStats.gulpMissile`): `catches.high` while its HP is above
+     * `gorgingAtOrBelow` of its maximum, `catches.low` at that share or
+     * below. The next damaging hit it takes from another Pokémon spits it
+     * at the attacker, which loses `damageFraction` of its own maximum HP
+     * and has its Defense lowered one stage (the high catch) or is
+     * paralyzed (the low one). Gulp Missile. Read through
+     * `abilityGulpCatch` after the use, and among the defender's answers
+     * (`reactToHit`) for the spit. Reads no RNG.
+     */
+    | {
+          kind: 'gulpMissile';
+          moves: readonly string[];
+          damageFraction: number;
+          gorgingAtOrBelow: number;
+          catches: { readonly high: string; readonly low: string };
+      }
+    /**
+     * The holder appears as another Pokémon (Illusion): a wild one as a
+     * species of its floor's spawn table, one on a player's team as the
+     * last other member of its team (`illusion.ts`). The guise
+     * (`EntityStats.illusion`) draws it and names it in the log, for
+     * everyone but its own player, until a hit takes HP off it. Nothing in
+     * the fight reads it: its types, moves and stats stay its own. Reads no
+     * RNG from the gameplay stream.
+     */
+    | { kind: 'illusion' };
 
 /** When a `formeChange` ability switches its holder's forme. */
 export type FormeChangeMoment = 'hpAbove' | 'eachTurn' | 'leavingFloor' | 'floorEntry' | 'stance';
@@ -1353,7 +1449,7 @@ const pct = (share: number): string => `${Math.round(share * 100)}%`;
 
 /** A share of a hit in words ("a quarter"), else a percentage, for Parental Bond's line. */
 const shareText = (share: number): string =>
-    ({ 0.25: 'a quarter', 0.5: 'half', 0.75: 'three quarters' } as Record<number, string>)[share] ?? pct(share);
+    ({ 0.125: 'an eighth', 0.25: 'a quarter', 0.5: 'half', 0.75: 'three quarters' } as Record<number, string>)[share] ?? pct(share);
 
 /** A damage factor in words ("double"), else "N times", for Stakeout's line. */
 const factorText = (factor: number): string =>
@@ -1415,6 +1511,17 @@ const FORME_KEEPS = "Its stats become the new form's, with whatever it has gaine
  */
 const FORME_HP_LINE = (species: string, alternate: string, base: string, fraction: number, extra = ''): string =>
     `As a floor begins with it there, and at the end of each of its turns, ${species} takes ${alternate} while its HP is above ${shareText(fraction)} of its maximum, and ${base} at ${shareText(fraction)} or below.${extra} ${FORME_KEEPS} ${FORME_WHO}`;
+
+/**
+ * One-hit shields and disguises (#6486, part 19): what every line of the
+ * four says about Mold Breaker, which switches the holder's abilities off
+ * for the strike (`withAbilitiesSuppressed`).
+ */
+const SHIELD_MOLD = 'A move that ignores abilities, and any move or regular attack of a Mold Breaker, goes straight through it.';
+
+/** Who is drawn in a shield's other form: a body on a player's team, as `FORME_WHO` says. */
+const SHIELD_LOOK = (forme: string): string =>
+    `On a player's team it shows as its ${forme}; a wild one keeps the look it appeared with.`;
 
 /**
  * Steps on the engine's 0–20 stage scale, in the stages a description counts
@@ -2834,6 +2941,37 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Tera Shift',
         description: `As a floor begins with it there, a Terapagos takes its Terastal Form, and keeps it for the rest of the exploration. Terastal Form is stronger in every stat, and its ability is Tera Shell in place of Tera Shift. ${FORME_KEEPS} ${FORME_WHO}`,
         mechanic: { kind: 'formeChange', when: 'floorEntry' },
+    },
+    Illusion: {
+        name: 'Illusion',
+        description: `A wild Zorua or Zoroark appears as some other Pokémon that lives on its floor: it is drawn as that Pokémon, and the log calls it by that name. On a player's team it appears to the other players of a party as the last other member of its team, and the log they read calls it so; its own player always sees it as it is. Its types, moves and stats stay its own, so a move can hit it far harder or softer than the disguise suggests. The first move or regular attack that takes HP off it ends the illusion, which a team's holder puts on again as each new floor begins.`,
+        mechanic: { kind: 'illusion' },
+    },
+    Disguise: {
+        name: 'Disguise',
+        description: `The first time on a floor that a move or a regular attack would damage a Mimikyu, its disguise takes the blow: the hit deals no damage and does nothing else, and Mimikyu loses ${shareText(ABILITY_TUNING.disguiseChipFraction)} of its maximum HP in its place. The disguise stays busted until the next floor. ${SHIELD_MOLD} ${SHIELD_LOOK('Busted Form')}`,
+        mechanic: {
+            kind: 'hitShield',
+            on: 'any',
+            chipFraction: ABILITY_TUNING.disguiseChipFraction,
+            brokenForme: 'Mimikyu-Busted',
+        },
+    },
+    'Ice Face': {
+        name: 'Ice Face',
+        description: `The first time on a floor that a physical move or a regular attack would damage an Eiscue, its block of ice takes the blow: the hit deals no damage and does nothing else. The ice is then gone and it fights bare-faced, faster but far less sturdy, until the next floor, or until the end of one of its turns in hail, which freezes a new block on. Special moves are not stopped. ${SHIELD_MOLD} On a player's team its stats and its look change with the ice; a wild one keeps the stats and look it appeared with, though its ice still breaks.`,
+        mechanic: { kind: 'hitShield', on: 'physical', restoredIn: 'hail', brokenForme: 'Eiscue-Noice' },
+    },
+    'Gulp Missile': {
+        name: 'Gulp Missile',
+        description: `Each time a Cramorant uses Surf or Dive, it comes away with a catch in its mouth: an Arrokuda while its HP is above ${shareText(ABILITY_TUNING.gulpMissileGorgingHpFraction)} its maximum, a Pikachu at ${shareText(ABILITY_TUNING.gulpMissileGorgingHpFraction)} or below. The next time another Pokémon's move or regular attack damages it and it is still standing, it spits the catch at that Pokémon, which loses ${shareText(ABILITY_TUNING.gulpMissileDamageFraction)} of its own maximum HP and then has its Defense lowered one stage (the Arrokuda) or is paralyzed (the Pikachu). Magic Guard keeps the HP loss off. A catch not spat is gone at the end of the floor. ${SHIELD_LOOK('Gulping or Gorging Form')}`,
+        mechanic: {
+            kind: 'gulpMissile',
+            moves: ['Surf', 'Dive'],
+            damageFraction: ABILITY_TUNING.gulpMissileDamageFraction,
+            gorgingAtOrBelow: ABILITY_TUNING.gulpMissileGorgingHpFraction,
+            catches: { high: 'Cramorant-Gulping', low: 'Cramorant-Gorging' },
+        },
     },
     Stakeout: {
         name: 'Stakeout',

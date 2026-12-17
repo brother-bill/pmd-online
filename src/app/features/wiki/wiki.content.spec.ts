@@ -372,6 +372,9 @@ const CHARGE_DANCE_ABILITIES = ['Wind Power', 'Electromorphosis', 'Dancer', 'Com
 /** Formes that change mid-floor (#6486, part 18). */
 const FORME_ABILITIES = ['Schooling', 'Shields Down', 'Hunger Switch', 'Zero to Hero', 'Stance Change', 'Tera Shift'];
 
+/** One-hit shields and disguises (#6486, part 19). */
+const SHIELD_ABILITIES = ['Illusion', 'Disguise', 'Ice Face', 'Gulp Missile'];
+
 /** The travel-speed and floor-entry abilities (#6486, part 10). */
 const FLOOR_ENTRY_ABILITIES = ['Quick Feet', 'Slow Start', 'Supersweet Syrup', 'Intrepid Sword', 'Dauntless Shield'];
 
@@ -473,7 +476,7 @@ describe('player wiki derived tables', () => {
         expect(row('Mummy')[1].split(', ')).toEqual(['Yamask', 'Cofagrigus']);
         expect(row('Battery')[1]).toBe('Charjabug');
         // Missing from the page before: a player meets these in dungeons.
-        for (const name of ['Illusion', 'Mummy']) expect(row(name), name).toBeDefined();
+        for (const name of ['Mummy']) expect(row(name), name).toBeDefined();
         // Built since (#6486), so off the list: each was the most common in its turn.
         for (const name of ['Leaf Guard', 'Infiltrator', 'Healer']) expect(row(name), name).toBeUndefined();
         // And the team abilities built with Healer: a veil, Telepathy, Victory Star, Hospitality.
@@ -530,6 +533,11 @@ describe('player wiki derived tables', () => {
         // And charge, copying and partners (#6486, part 21): Oricorio had
         // nothing else, and Silvally's RKS System is declined with a reason.
         for (const name of CHARGE_DANCE_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the one-hit shields and disguises (#6486, part 19): Illusion,
+        // the most common ability left that did nothing (Zorua and Zoroark
+        // were the first row here), and the three of Mimikyu, Eiscue and
+        // Cramorant, which had nothing else.
+        for (const name of SHIELD_ABILITIES) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie,

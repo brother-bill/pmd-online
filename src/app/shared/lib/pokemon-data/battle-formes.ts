@@ -2,7 +2,8 @@
  * Formes a Pokémon switches between in the middle of a floor: by a MOVE
  * (player report, Discord: Relic Song never switched Meloetta between Aria
  * and Pirouette) or by its ABILITY (#6486, part 18: Schooling, Shields
- * Down, Hunger Switch, Zero to Hero, Stance Change, Tera Shift). In the
+ * Down, Hunger Switch, Zero to Hero, Stance Change, Tera Shift; part 19:
+ * Disguise, Ice Face and Gulp Missile, whose third forme is `also`). In the
  * main series Meloetta changes forme each time it uses Relic Song, hit or
  * miss, and goes back to Aria when the battle ends.
  *
@@ -57,6 +58,12 @@ export interface AbilityFormePair extends BattleFormePair {
      * in Full Belly Mode and Dark in Hangry Mode (`formeMoveType`).
      */
     readonly moveTypes?: Readonly<Record<string, { readonly base: TypeName; readonly alternate: TypeName }>>;
+    /**
+     * More formes the ability can put its holder in, beside `alternate`:
+     * Gulp Missile's Gorging Form, whose `alternate` is the Gulping Form
+     * (#6486, part 19). Read wherever a forme is allowed or named.
+     */
+    readonly also?: readonly BattleForme[];
 }
 
 /** Every forme toggle, by move id (`moveId`: lower case, letters and digits). */
@@ -106,6 +113,27 @@ const ABILITY_FORMES: Readonly<Record<string, AbilityFormePair>> = {
         base: { species: 'Terapagos', displayName: 'Normal Form' },
         alternate: { species: 'Terapagos-Terastal', displayName: 'Terastal Form' },
     },
+    // One-hit shields and disguises (#6486, part 19): the forme is what a
+    // player sees of the shield's state; the state itself is the body's
+    // (`EntityStats.shieldBroken`, `EntityStats.gulpMissile`). SpriteCollab
+    // draws Mimikyu-Busted and Eiscue-Noice; Cramorant's catches are drawn
+    // in its own art.
+    disguise: {
+        ability: 'Disguise',
+        base: { species: 'Mimikyu', displayName: 'Disguised Form' },
+        alternate: { species: 'Mimikyu-Busted', displayName: 'Busted Form' },
+    },
+    iceface: {
+        ability: 'Ice Face',
+        base: { species: 'Eiscue', displayName: 'Ice Face' },
+        alternate: { species: 'Eiscue-Noice', displayName: 'Noice Face' },
+    },
+    gulpmissile: {
+        ability: 'Gulp Missile',
+        base: { species: 'Cramorant', displayName: 'Normal Form' },
+        alternate: { species: 'Cramorant-Gulping', displayName: 'Gulping Form' },
+        also: [{ species: 'Cramorant-Gorging', displayName: 'Gorging Form' }],
+    },
 };
 
 /** Every pair of formes, the moves' and the abilities'. */
@@ -113,6 +141,12 @@ const ALL_PAIRS: readonly BattleFormePair[] = [
     ...Object.values(BATTLE_FORME_TOGGLES),
     ...Object.values(ABILITY_FORMES),
 ];
+
+/** Every forme of a pair: its base, its alternate, and an ability's `also`. */
+function formesOf(pair: BattleFormePair): readonly BattleForme[] {
+    const also = (pair as AbilityFormePair).also ?? [];
+    return [pair.base, pair.alternate, ...also];
+}
 
 /** A move or species name reduced the dex's way: 'Relic Song' → 'relicsong'. */
 function toId(name: string): string {
@@ -175,8 +209,7 @@ export function formeAfterMove(
 export function battleFormeDisplayName(formeSpecies: string): string | undefined {
     const id = toId(formeSpecies);
     for (const toggle of ALL_PAIRS) {
-        if (toId(toggle.base.species) === id) return toggle.base.displayName;
-        if (toId(toggle.alternate.species) === id) return toggle.alternate.displayName;
+        for (const forme of formesOf(toggle)) if (toId(forme.species) === id) return forme.displayName;
     }
     return undefined;
 }
@@ -193,8 +226,7 @@ export function battleFormeSpecies(name: unknown): string | undefined {
     const id = typeof name === 'string' ? toId(name) : '';
     if (!id) return undefined;
     for (const toggle of ALL_PAIRS) {
-        if (toId(toggle.base.species) === id) return toggle.base.species;
-        if (toId(toggle.alternate.species) === id) return toggle.alternate.species;
+        for (const forme of formesOf(toggle)) if (toId(forme.species) === id) return forme.species;
     }
     return undefined;
 }
@@ -223,7 +255,7 @@ export function isBattleFormeOf(species: string, formeSpecies: string): boolean 
     const toggle = pairForSpecies(species);
     if (!toggle) return false;
     const id = toId(formeSpecies);
-    return id === toId(toggle.base.species) || id === toId(toggle.alternate.species);
+    return formesOf(toggle).some(forme => toId(forme.species) === id);
 }
 
 /**
@@ -334,7 +366,29 @@ export function abilityFormeTarget(
  */
 export function isAbilityFormeOf(species: string, formeSpecies: string): boolean {
     const pair = abilityPairForSpecies(species);
-    return !!pair && toId(formeSpecies) === toId(pair.alternate.species);
+    const id = toId(formeSpecies);
+    return !!pair && formesOf(pair).some(forme => forme !== pair.base && toId(forme.species) === id);
+}
+
+/**
+ * One-hit shields and disguises (#6486, part 19): `forme` in the tables'
+ * spelling when `ability` can put this body in it and it is not in it now,
+ * else null. A body that is not the pair's species changes nothing, as
+ * `abilityFormeTarget` reads it. `forme` is any of the pair's formes, the
+ * base included (Gulp Missile's Gorging Form is neither the base nor the
+ * `alternate`).
+ */
+export function abilityFormeTo(
+    body: { readonly species: string; readonly formeSpecies?: string },
+    ability: string,
+    forme: string,
+): string | null {
+    const pair = abilityFormePair(ability);
+    if (!pair || toId(pair.base.species) !== toId(body.species)) return null;
+    const target = formesOf(pair).find(entry => toId(entry.species) === toId(forme));
+    if (!target) return null;
+    const now = body.formeSpecies ?? body.species;
+    return toId(now) === toId(target.species) ? null : target.species;
 }
 
 /**

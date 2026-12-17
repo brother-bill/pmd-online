@@ -138,6 +138,8 @@ export interface PeerMirrorPresence {
     mega?: string;
     /** A move's forme species ('' = base; `PeerPresence.fm`). */
     fm?: string;
+    /** Illusion's guise, a species ('' = none; `PeerPresence.il`). */
+    il?: string;
     /** Comma-joined StatusType names ('' = none). */
     st?: string;
     /** Non-neutral stat stages, 'key:value' comma-joined ('' = none). */
@@ -223,6 +225,10 @@ export function applyPeerPresenceToMirror(
             mirror.stats.traversal = rebuilt.traversal;
         }
     }
+    // Illusion (#6486, part 19): the guise the owner says its leader wears,
+    // which names the mirror in this game's log (`who`). Nothing in the fight
+    // reads it. Absent (an older peer) keeps the mirror's.
+    if (peer.il !== undefined) mirror.stats.illusion = peer.il ? { species: peer.il, name: peer.il } : undefined;
     // Mid-step makes the mirror solid for the leader's step (see the flag on
     // DungeonEntity). Absent (an older peer build) reads as standing, which
     // is the old swap-always behaviour, not a teammate nobody can pass.

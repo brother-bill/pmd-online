@@ -167,8 +167,13 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
         assert.equal(row(name).state, 'works', name);
         assert.equal(row(name).reliant.length, 0, name);
     }
-    // Not built yet: Illusion, the most common ability left that does nothing.
-    assert.equal(row('Illusion').state, 'inert');
+    // And the one-hit shields and disguises (#6486, part 19): Illusion, the
+    // most common ability left that did nothing, and the three that are
+    // their one species' only ability.
+    for (const name of ['Illusion', 'Disguise', 'Ice Face', 'Gulp Missile']) {
+        assert.equal(row(name).state, 'works', name);
+        assert.equal(row(name).reliant.length, 0, name);
+    }
 });
 
 test('lists no body whose second damage ability the calc never holds', () => {

@@ -164,6 +164,12 @@ export function statsAfterRebuild(carry: PartyCarry): EntityStats {
         ballFetched: undefined,
         // Commander's once-a-floor mark, the same.
         commanded: undefined,
+        // Disguise and Ice Face come back, a Gulp Missile catch is gone,
+        // and Illusion's guise is put on again as the floor begins (#6486,
+        // part 19).
+        shieldBroken: undefined,
+        gulpMissile: undefined,
+        illusion: undefined,
     };
 }
 

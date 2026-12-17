@@ -392,6 +392,16 @@ describe('host-authoritative combat: events (doc 55 §4.2)', () => {
         expect('levelAfter' in hit!).toBe(false);
     });
 
+    it('carries the forme a hit left the target’s ability in, only as the battle-formes table spells one (#6486, part 19)', () => {
+        const busted = event(thrownHit({ formeAfter: 'mimikyu-busted' }))?.body;
+        const hit = busted?.kind === 'itemUsed' ? busted.hits?.[0] : undefined;
+        expect(hit?.formeAfter).toBe('Mimikyu-Busted');
+        const unknown = event(thrownHit({ formeAfter: 'Pikachu-Rock-Star' }))?.body;
+        const kept = unknown?.kind === 'itemUsed' ? unknown.hits?.[0] : undefined;
+        // An unknown forme costs the field, never the hit.
+        expect(kept).toEqual(THROWN.hits![0]);
+    });
+
     it('drops a hit field it does not know — how an older client reads a newer host’s hit', () => {
         const body = event(thrownHit({ fromTheFuture: ['x'] }))?.body;
         const hit = body?.kind === 'itemUsed' ? body.hits?.[0] : undefined;

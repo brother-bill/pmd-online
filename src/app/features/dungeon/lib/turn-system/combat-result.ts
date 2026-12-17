@@ -36,6 +36,14 @@ export interface CombatResult {
     statusApplied?: string[];
     /** PMD stat-stage deltas applied to the TARGET (post-clamp), by key. */
     boostDeltas?: Record<string, number>;
+    /**
+     * The forme the TARGET's own ability left it in on this hit (#6486,
+     * part 19): Disguise's 'Mimikyu-Busted', Ice Face's 'Eiscue-Noice',
+     * Gulp Missile's 'Cramorant' once it spat. Rides `ReplicatedHit.
+     * formeAfter`, so the body's owner and every copy of it read the same
+     * shield (`applyAbilityFormeAfter`).
+     */
+    abilityForme?: string;
     healed?: number;
     /**
      * Statuses this resolution took OFF the target (a Heal Bell, Refresh,

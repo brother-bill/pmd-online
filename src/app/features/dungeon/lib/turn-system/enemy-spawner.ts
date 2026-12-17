@@ -19,7 +19,9 @@ import { clampSpawnLevel } from '../../../../shared/config/dungeon-registry';
 import { canSpawnOnSecondary } from '../../config/secondary-terrain.config';
 import type { SecondaryTerrainKind } from './terrain-traversal';
 import { traversalFor } from './terrain-traversal';
-import { getPMDSpecies, isLegendarySpecies } from '../../../../shared/lib/pokemon-data';
+import { getPMDSpecies, getPMDSpriteInfo, isLegendarySpecies } from '../../../../shared/lib/pokemon-data';
+import type { IllusionGuise } from './entity-types';
+import { wildIllusionGuise } from './illusion';
 
 
 export interface SpawnOptions {
@@ -84,6 +86,24 @@ export function spawnMovesetFor(
     return options?.movesetSeed === undefined
         ? getDefaultMoveset(species, level)
         : getWildMoveset(species, level, wildMovesetRng(options.movesetSeed, enemyId));
+}
+
+/**
+ * Illusion (#6486, part 19, `illusion.ts`): the guise a wild body wears on
+ * this floor, and the pool entry its sprite is loaded as (the guise's, or
+ * its own). Every path that builds a wild body asks here, the party
+ * follower's roster repair included, so every copy of a body wears the same
+ * one. Draws nothing from the gameplay stream.
+ */
+export function wildSpawnLook(
+    species: PokemonConfig,
+    pool: readonly PokemonConfig[],
+    enemyId: string,
+    options?: Pick<SpawnOptions, 'movesetSeed'>,
+): { guise?: IllusionGuise; sprite: PokemonConfig } {
+    const guise = wildIllusionGuise(species.name, pool, options?.movesetSeed, enemyId);
+    const sprite = guise ? pool.find(entry => entry.name === guise.species) : undefined;
+    return sprite && guise ? { guise, sprite } : { sprite: species };
 }
 
 /**
@@ -387,13 +407,14 @@ export class EnemySpawner {
                 // seeded gameplay stream is untouched and this costs no
                 // extra round trip — the spawns still load in parallel.
                 const moves = await spawnMovesetFor(task.species.name, task.level, `enemy-${task.index}`, options);
+                const look = wildSpawnLook(task.species, enemyPool, `enemy-${task.index}`, options);
                 const manager = await pokemonLoader.loadPokemon(
                     scene,
-                    task.species.id,
-                    task.species.name,
+                    look.sprite.id,
+                    look.sprite.name,
                     { shiny: task.shiny, animations: animationsForMoves(moves) },
                 );
-                return { ...task, manager, moves };
+                return { ...task, manager, moves, guise: look.guise };
             }),
         );
 
@@ -401,10 +422,11 @@ export class EnemySpawner {
         const enemies: EnemyEntity[] = [];
         for (const result of results) {
             if (result.status !== 'fulfilled') continue;
-            const { pos, species, level, shiny, index, manager, moves } = result.value;
+            const { pos, species, level, shiny, index, manager, moves, guise } = result.value;
             if (!manager) continue;
 
             const stats = createEntityStats(species.name, level);
+            if (guise) stats.illusion = guise;
             const driver = new PMDAnimationDriver(scene, manager);
             const enemy = new EnemyEntity(
                 `enemy-${index}`,
@@ -456,10 +478,12 @@ export class EnemySpawner {
     ): Promise<EnemyEntity[]> {
         const results = await Promise.allSettled(
             carry.map(async entry => {
+                // Illusion (#6486, part 19): a guise still worn is drawn again.
+                const guise = entry.stats?.illusion;
                 const manager = await pokemonLoader.loadPokemon(
                     scene,
-                    entry.pokemonId,
-                    entry.species,
+                    guise ? getPMDSpriteInfo(guise.species).spriteId : entry.pokemonId,
+                    guise ? guise.species : entry.species,
                     { shiny: entry.shiny, animations: animationsForMoves(entry.moves) },
                 );
                 return { entry, manager };
@@ -546,22 +570,24 @@ export class EnemySpawner {
             spawnTasks.map(async task => {
                 // Moveset first — it picks the animation set (see spawnEnemies).
                 const moves = await spawnMovesetFor(task.species.name, task.level, task.id, options);
+                const look = wildSpawnLook(task.species, enemyPool, task.id, options);
                 const manager = await pokemonLoader.loadPokemon(
                     scene,
-                    task.species.id,
-                    task.species.name,
+                    look.sprite.id,
+                    look.sprite.name,
                     { shiny: task.shiny, animations: animationsForMoves(moves) },
                 );
-                return { ...task, manager, moves };
+                return { ...task, manager, moves, guise: look.guise };
             }),
         );
 
         const enemies: EnemyEntity[] = [];
         for (const result of results) {
             if (result.status !== 'fulfilled') continue;
-            const { pos, species, level, shiny, id, manager, moves } = result.value;
+            const { pos, species, level, shiny, id, manager, moves, guise } = result.value;
             if (!manager) continue;
             const stats = createEntityStats(species.name, level);
+            if (guise) stats.illusion = guise;
             const driver = new PMDAnimationDriver(scene, manager);
             const enemy = new EnemyEntity(
                 id,
@@ -631,6 +657,7 @@ export class EnemySpawner {
                 pokemonLoader,
                 existingEnemyCount,
                 options,
+                enemyPool,
             );
             if (enemy) return enemy;
         }
@@ -681,6 +708,7 @@ export class EnemySpawner {
                 pokemonLoader,
                 existingEnemyCount,
                 options,
+                enemyPool,
             );
             if (enemy) return enemy;
         }
@@ -701,6 +729,8 @@ export class EnemySpawner {
         pokemonLoader: PokemonLoaderService,
         existingEnemyCount: number,
         options?: SpawnOptions,
+        /** The floor's spawn table, which an Illusion holder's guise comes from. */
+        pool: readonly PokemonConfig[] = [],
     ): Promise<EnemyEntity | null> {
         try {
             // Host-only path in MP (spawns are announced) — the shiny flag
@@ -719,13 +749,15 @@ export class EnemySpawner {
             // The id names the body's moveset stream, so it is fixed first.
             const id = `enemy-r${existingEnemyCount}-${Date.now()}`;
             const moves = await spawnMovesetFor(species.name, level, id, options);
-            const manager = await pokemonLoader.loadPokemon(scene, species.id, species.name, {
+            const look = wildSpawnLook(species, pool, id, options);
+            const manager = await pokemonLoader.loadPokemon(scene, look.sprite.id, look.sprite.name, {
                 shiny,
                 animations: animationsForMoves(moves),
             });
             if (!manager) return null;
 
             const stats = createEntityStats(species.name, level);
+            if (look.guise) stats.illusion = look.guise;
 
             const driver = new PMDAnimationDriver(scene, manager);
             const enemy = new EnemyEntity(

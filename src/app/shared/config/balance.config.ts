@@ -3671,6 +3671,26 @@ export const BALANCE = {
          * or below. The main series' half.
          */
         shieldsDownHpFraction: 0.5,
+        /**
+         * Disguise (#6486, part 19): the share of its maximum HP Mimikyu
+         * loses when its disguise takes a hit in its place. The main
+         * series' eighth.
+         */
+        disguiseChipFraction: 1 / 8,
+        /**
+         * Gulp Missile (#6486, part 19): the share of its OWN maximum HP an
+         * attacker loses when it hits a Cramorant that has caught something.
+         * The main series' quarter.
+         */
+        gulpMissileDamageFraction: 0.25,
+        /**
+         * Gulp Missile (#6486, part 19): after Surf or Dive, Cramorant
+         * catches an Arrokuda (Gulping Form: the attacker's Defense drops)
+         * while its HP is above this share of its maximum, and a Pikachu
+         * (Gorging Form: the attacker is paralyzed) at it or below. The main
+         * series' half.
+         */
+        gulpMissileGorgingHpFraction: 0.5,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

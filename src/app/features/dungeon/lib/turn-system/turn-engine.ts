@@ -113,6 +113,8 @@ import {
     abilitySpeedBoostInterval,
     abilityFormeAt,
     type FormeAbilityMoment,
+    abilityShieldRestores,
+    abilityStateForme,
     abilitySuppressesExplosions,
     abilityBlocksWeatherChip,
     abilityClearsScreensOnFloorEntry,
@@ -244,6 +246,7 @@ import type { LocalThrowCue } from './item-use-handler';
 import { DecoyEntity } from './decoy-entity';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import { entityName, who } from './log-ref';
+import { teamIllusionGuise } from './illusion';
 import { megaHoldHint, megaHoldLogLine } from '../mega-floor-hint';
 import { bellyWarningLevel, type BellyWarningLevel } from './belly-warning';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
@@ -1179,6 +1182,13 @@ export class TurnEngine implements TurnEngineContext {
     onFormeChanged?: (body: DungeonEntity, quiet?: boolean) => void;
 
     /**
+     * Illusion (#6486, part 19): `body`'s guise is gone (`dropIllusion`),
+     * so the scene draws it as itself, and our leader's presence stops
+     * naming the guise.
+     */
+    onIllusionDropped?: (body: DungeonEntity) => void;
+
+    /**
      * The roster's side of a TM taught to a run copy (the Pit), asked
      * before the disc is spent (`TurnEngineContext.stageRosterTeach`).
      */
@@ -1577,6 +1587,16 @@ export class TurnEngine implements TurnEngineContext {
      * every file it already holds. The hitch this exists to prevent stays
      * prevented.
      */
+    /**
+     * The floor's spawn table as the scene handed it over
+     * (`setSpawnerContext`): what a wild Illusion holder's guise is picked
+     * from (#6486, part 19), on a follower's roster repair too. Empty before
+     * the floor has one.
+     */
+    spawnPool(): readonly PokemonConfig[] {
+        return this.spawnerPool ?? [];
+    }
+
     private prewarmSpawnPool(): void {
         const scene = this.spawnerScene;
         const loader = this.spawnerLoader;
@@ -3306,6 +3326,9 @@ export class TurnEngine implements TurnEngineContext {
                 // Cud Chew: a foe fed a thrown berry chews it again too.
                 if (enemy.stats.hp > 0) this.itemHandler.chewCud(enemy, this);
             }
+            // Ice Face (#6486, part 19): the floor's clock is the wild
+            // side's turn end, so hail freezes a foe's shield back on here.
+            this.restoreEnemyShields();
         }
 
         // Weather tick — chip damage only every Nth turn (balance.config):
@@ -4446,6 +4469,8 @@ export class TurnEngine implements TurnEngineContext {
             // Schooling, Shields Down, Hunger Switch (#6486, part 18): the
             // end of the member's turn, the main series' end of turn.
             this.applyFormeAbility(member, 'turnEnd');
+            // Ice Face (#6486, part 19): hail freezes a spent shield back on.
+            this.restoreAbilityShield(member, weather);
             // Practice Swinger IQ: expire the on-miss offense boost (owner-local).
             tickPracticeSwinger(member);
             if (member.stats.hp <= 0 || member.stats.hp >= member.stats.maxHp) {
@@ -7330,6 +7355,12 @@ export class TurnEngine implements TurnEngineContext {
             // Schooling, Shields Down, Tera Shift (#6486, part 18): the
             // main series' switch-in. `changeForme` refuses a foe.
             this.applyFormeAbility(holder, 'floorEntry');
+            // Disguise, Ice Face, Gulp Missile (#6486, part 19): a new floor
+            // is a new shield and an empty mouth (the stairs cleared the
+            // state, `statsAfterRebuild`), so a team body takes its own form
+            // back. Illusion: a team body puts its guise on again.
+            this.applyAbilityStateForme(holder);
+            if (!isEnemy(holder)) holder.stats.illusion = teamIllusionGuise(holder, this.illusionTeam());
             for (const change of abilityFloorEntryStages(holder)) {
                 const landed = CombatResolver.applyAbilityStages(
                     this,
@@ -7720,6 +7751,72 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
         this.onFormeChanged?.(body, quiet);
         return true;
+    }
+
+    /**
+     * Disguise, Ice Face, Gulp Missile (#6486, part 19): `body` re-formed to
+     * the forme its shield or catch calls for now (`abilityStateForme`),
+     * quietly: the line that changed the state has been printed. Only a
+     * team body changes (`changeForme`). No draws.
+     */
+    private applyAbilityStateForme(body: DungeonEntity): void {
+        const forme = abilityStateForme(body);
+        if (forme) this.changeForme(body, forme, true);
+    }
+
+    /**
+     * Ice Face (#6486, part 19): at the end of `body`'s turn under the sky
+     * its spent shield comes back in (hail), the shield is up again and a
+     * team body takes its Ice Face back. A wild holder's is restored where
+     * the floor's authority runs its turn (`restoreEnemyShields`). No draws.
+     */
+    private restoreAbilityShield(body: DungeonEntity, weather: string | null | undefined): void {
+        const restored = abilityShieldRestores(body, weather);
+        if (!restored) return;
+        body.stats.shieldBroken = undefined;
+        this.addMessage('dungeon.log.ability.shield-restored', { name: who(body), ability: restored.ability });
+        this.changeForme(body, restored.forme, true);
+    }
+
+    /**
+     * Ice Face on the wild side (#6486, part 19): every enemy whose spent
+     * shield the floor's sky restores gets it back, on the floor's
+     * authority (a solo game, or the floor host). A puppet's copy stays as
+     * the host's hits left it, and the next hit the host resolves reads the
+     * host's. No draws.
+     */
+    private restoreEnemyShields(): void {
+        if (this.isPuppet()) return;
+        const weather = this.getWeather();
+        for (const enemy of this.enemies) {
+            if (enemy.stats.hp > 0) this.restoreAbilityShield(enemy, weather);
+        }
+    }
+
+    /**
+     * Illusion (#6486, part 19): the team a holder on our side takes its
+     * guise from, in team order: our leader, our own allies, then the other
+     * players' bodies by peer id, so every client of a party agrees on who
+     * is last.
+     */
+    private illusionTeam(): DungeonEntity[] {
+        const allies = this.entityGrid.getAllAllies();
+        const peers = allies
+            .filter(ally => ally.isRemotePeer && !isEnemy(ally))
+            .sort((a, b) => String((a as { peerId?: string }).peerId).localeCompare(String((b as { peerId?: string }).peerId)));
+        return [this.playerAdapter, ...allies.filter(ally => !ally.isRemotePeer && !ally.isDecoy), ...peers];
+    }
+
+    /**
+     * Illusion (#6486, part 19; `TurnEngineContext.dropIllusion`): `body`'s
+     * guise is gone, and the scene redraws it as itself. The resolver has
+     * printed the line. No draws.
+     */
+    dropIllusion(body: DungeonEntity): void {
+        if (!body.stats.illusion) return;
+        body.stats.illusion = undefined;
+        this.store.syncEntities(this.snapshotEntities());
+        this.onIllusionDropped?.(body);
     }
 
     /**
@@ -9890,6 +9987,7 @@ export class TurnEngine implements TurnEngineContext {
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
             swapTeammates: (user, mate) => this.swapTeammates(user, mate),
             changeForme: (body, formeSpecies, quiet) => this.changeForme(body, formeSpecies, quiet),
+            dropIllusion: body => this.dropIllusion(body),
             tryReviverIntercept: target => this.tryReviverIntercept(target),
             promptMoveReplace: (entity, newMove) => this.promptMoveReplace(entity, newMove),
             learnLevelUpMoves: (entity, oldLevel, newLevel) =>

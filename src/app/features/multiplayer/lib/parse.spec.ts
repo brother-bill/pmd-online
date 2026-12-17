@@ -1519,6 +1519,15 @@ describe('parse gate — presence', () => {
         expect(parsePresence(minimal)).not.toHaveProperty('fm');
     });
 
+    it("keeps il, Illusion's guise, only as a species the dex knows (#6486, part 19)", () => {
+        expect(parsePresence({ ...minimal, il: 'pikachu' })?.il).toBe('Pikachu');
+        expect(parsePresence({ ...minimal, il: '' })?.il).toBe('');
+        // Not a Pokémon: no guise, and the heartbeat still arrives.
+        expect(parsePresence({ ...minimal, il: 'join my discord' })?.il).toBe('');
+        expect(parsePresence({ ...minimal, il: 7 })).toBeNull();
+        expect(parsePresence(minimal)).not.toHaveProperty('il');
+    });
+
     it('drops fields it does not know, and never reads an identity off the wire', () => {
         const parsed = parsePresence({
             ...presence,
