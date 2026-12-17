@@ -152,3 +152,29 @@ describe('the floor pill’s café meal chip (doc 75 §4.3)', () => {
         expect(view.text()).toBe('Floor 2/4 · Turn 1 · Hearty meal, floors left: 2');
     });
 });
+
+describe('the floor pill in a seeded run (doc 87 §4.1, #6962)', () => {
+    const seeded = { isSeeded: () => true };
+
+    it('counts the daily\'s 50 floors and the weekly\'s 99, with no boss floor after them', () => {
+        expect(floorPillTotal({ ...run({ totalFloors: 50 }), ...seeded })).toBe(50);
+        expect(floorPillTotal({ ...run({ totalFloors: 99 }), ...seeded })).toBe(99);
+    });
+
+    it('states the total from the first floor, cleared or not: the run\'s length is public', () => {
+        expect(floorPillShownTotal({ ...run({ totalFloors: 50 }), ...seeded }, uncleared)).toBe(50);
+    });
+
+    it('reads "Floor 1/50" on a daily\'s first floor and "Floor 50/50" on its last', () => {
+        const view = render(1, 0, { totalFloors: 50 }, uncleared, seeded);
+        expect(view.text()).toBe('Floor 1/50 · Turn 0');
+        view.floorNumber.set(50);
+        view.turnNumber.set(1834);
+        view.fixture.detectChanges();
+        expect(view.text()).toBe('Floor 50/50 · Turn 1834');
+    });
+
+    it('keeps the weekly at "Floor 99/99" on its last floor', () => {
+        expect(render(99, 4100, { totalFloors: 99 }, uncleared, seeded).text()).toBe('Floor 99/99 · Turn 4100');
+    });
+});

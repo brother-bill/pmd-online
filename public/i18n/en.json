@@ -695,8 +695,8 @@
                 "preset": "This week's team: {{preset}} ({{team}}).",
                 "seed_daily": "Today's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon.",
                 "seed_weekly": "This week's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon and items.",
-                "what_daily": "99 floors in the Pit's shape, each stretch of five wearing another dungeon. Bring any team: everyone enters at the same level with the same kit, and the items and shiny Pokémon are rolled again for each attempt. One attempt a day.",
-                "what_weekly": "99 floors in the Pit's shape, played with the week's preset team and bag. Try as often as you like: your best run counts.",
+                "what_daily": "{{floors}} floors in the Pit's shape, each stretch of five wearing another dungeon. Bring any team: everyone enters at the same level with the same kit, and the items and shiny Pokémon are rolled again for each attempt. One attempt a day.",
+                "what_weekly": "{{floors}} floors in the Pit's shape, played with the week's preset team and bag. Try as often as you like: your best run counts.",
                 "share": "At the end, Copy result gives you a line to share.",
                 "recorded": "Signed in and online, the server records your attempt and ranks it on your friends board: deepest floor first, then the time the server measured. An attempt started offline is never recorded."
             }
@@ -17949,7 +17949,7 @@
                 "escort": "{{client}}: \"Escort me, please!\""
             },
             "seeded": {
-                "notice": "Daily Descent: today's seed is posted. 99 floors, the same for everyone, one attempt. {{status}}.",
+                "notice": "Daily Descent: today's seed is posted. 50 floors, the same for everyone, one attempt. {{status}}.",
                 "open": "Open the Daily Descent"
             },
             "notice-action": {

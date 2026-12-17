@@ -41,7 +41,7 @@ describe('seeded-gate (doc 87 §4.4, SR-3)', () => {
         const daily = seededEntryInfo({ t }, 'daily');
         expect(daily.result.id).toBe(SEEDED_DAILY_ID);
         expect(daily.facts.map(fact => fact.value)).toEqual([
-            enInstant('dungeon_select.info.value.seeded_floors', { floors: 99 }),
+            enInstant('dungeon_select.info.value.seeded_floors', { floors: 50 }),
             enInstant('dungeon_select.info.value.pit_level', { level: BALANCE.seededRunEntryLevel }),
         ]);
         expect(daily.rules).toContain(enText('dungeon_select.info.seeded_rule.one_attempt'));
@@ -49,6 +49,7 @@ describe('seeded-gate (doc 87 §4.4, SR-3)', () => {
         const preset = seededPresetInfo(t, '2026-W45');
         const weekly = seededEntryInfo({ t, seeded: preset }, 'weekly');
         expect(weekly.result.id).toBe(SEEDED_WEEKLY_ID);
+        expect(weekly.facts[0].value).toBe(enInstant('dungeon_select.info.value.seeded_floors', { floors: 99 }));
         expect(weekly.facts[1].value).toBe(enInstant('dungeon_select.info.value.seeded_preset_level', { level: preset.presetTeam[0].level }));
         expect(weekly.rules[0]).toContain(preset.presetTeam.map(member => member.species).join(', '));
         expect(weekly.rules).toContain(enText('dungeon_select.info.seeded_rule.unlimited'));
@@ -70,6 +71,9 @@ describe('seeded-gate (doc 87 §4.4, SR-3)', () => {
         expect(fresh.status).toBe(enText('set_out.seeded.status.open'));
         expect(fresh.timers[0]).toMatchObject({ key: 'seeded-ends', iso: '2026-11-06T07:00:00.000Z' });
         expect(fresh.paragraphs[0]).toContain('2026-11-05');
+        // The daily is 50 floors, the weekly 99 (#6962): each panel says its own.
+        expect(fresh.paragraphs[1]).toBe(enInstant('set_out.seeded.panel.what_daily', { floors: 50 }));
+        expect(fresh.paragraphs[1]).toMatch(/^50 floors /);
         expect(fresh.wiki).toBeUndefined();
         const inPlay = seededEventPanel(
             { ...input, record: { daily: { attempt: { key: '2026-11-05', salt: 1, startedAt: '', floor: 12, turns: 0, elapsedMs: 0, team: [] } } } },
@@ -78,6 +82,8 @@ describe('seeded-gate (doc 87 §4.4, SR-3)', () => {
         expect(inPlay.notes).toEqual([enInstant('set_out.seeded.panel.resume', { floor: 12 })]);
         const weekly = seededEventPanel(input, 'weekly');
         expect(weekly.timers[0].iso).toBe('2026-11-09T07:00:00.000Z');
+        expect(weekly.paragraphs).toContain(enInstant('set_out.seeded.panel.what_weekly', { floors: 99 }));
+        expect(weekly.paragraphs.join(' ')).toContain('99 floors ');
         expect(weekly.notes[0]).toContain(seededPresetInfo(t, '2026-W45').presetName);
     });
 });
