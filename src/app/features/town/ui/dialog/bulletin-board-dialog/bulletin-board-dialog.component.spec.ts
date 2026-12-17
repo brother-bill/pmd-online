@@ -325,7 +325,7 @@ describe('BulletinBoardDialogComponent', () => {
             acceptedAt: `${today}T08:00:00.000Z`,
             ...extra,
         });
-        const arrival = { at: '2026-10-04T20:00:00.000Z', via: 'arrival', money: 300, rp: 20, items: ['oran_berry'] };
+        const arrival = { at: '2026-10-04T20:00:00.000Z', via: 'arrival', money: 300, rp: 20, rewardItemIds: ['oran_berry'] };
         const turnedInText = (el: HTMLElement) =>
             [...el.querySelectorAll('.turned-in-row')].map(row => row.textContent!.replace(/\s+/g, ' ').trim());
 
@@ -335,7 +335,7 @@ describe('BulletinBoardDialogComponent', () => {
                 doc(board[0], 'completed'),
                 doc(board[1], 'claimed', { claim: arrival }),
                 doc(yesterday, 'claimed', {
-                    claim: { at: '2026-10-03T20:00:00.000Z', via: 'board', money: 120, rp: 10, items: [], egg: 'bag', vaultPoke: 60 },
+                    claim: { at: '2026-10-03T20:00:00.000Z', via: 'board', money: 120, rp: 10, rewardItemIds: [], egg: 'bag', vaultPoke: 60 },
                 }),
                 // Claimed before the record existed: plain "Claimed".
                 doc(board[2], 'claimed', { acceptedAt: '2026-10-04T07:00:00.000Z' }),
@@ -384,7 +384,7 @@ describe('BulletinBoardDialogComponent', () => {
         });
 
         it("gives the daily tab's Claimed posting the same detail, and nothing more without a record", async () => {
-            missionDocs = [doc(board[0], 'claimed', { claim: { ...arrival, items: [], rp: 0 } }), doc(board[1], 'claimed')];
+            missionDocs = [doc(board[0], 'claimed', { claim: { ...arrival, rewardItemIds: [], rp: 0 } }), doc(board[1], 'claimed')];
             const el = await render();
             const rows = [...el.querySelectorAll('.missions li')];
             expect(rows[0].querySelector('button')!.textContent!.trim()).toBe('Claimed');
@@ -394,7 +394,7 @@ describe('BulletinBoardDialogComponent', () => {
         });
 
         it('says "nothing paid" for a turn-in whose record paid nothing', async () => {
-            missionDocs = [doc(board[0], 'claimed', { claim: { ...arrival, money: 0, rp: 0, items: [], egg: 'holding' } })];
+            missionDocs = [doc(board[0], 'claimed', { claim: { ...arrival, money: 0, rp: 0, rewardItemIds: [], egg: 'holding' } })];
             const el = await render();
             clickTab(el, 'Accepted');
             expect(turnedInText(el)[0]).toContain('Turned in on return: nothing paid');
@@ -1633,7 +1633,7 @@ describe('BulletinBoardDialogComponent', () => {
                 status: 'claimed',
                 progress: {},
                 acceptedAt: '2026-10-05T01:00:00.000Z',
-                claim: { at: '2026-10-05T01:20:00.000Z', via: 'arrival', money: 10, rp: 1, items: [] },
+                claim: { at: '2026-10-05T01:20:00.000Z', via: 'arrival', money: 10, rp: 1, rewardItemIds: [] },
             }));
             openFor(regionId);
             const el = await render();

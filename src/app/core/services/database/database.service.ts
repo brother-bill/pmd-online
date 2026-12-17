@@ -5,7 +5,7 @@ import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'r
 import { addRxPlugin, removeRxDatabase } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { validatedSaveStorage } from './save-validation';
-import { pmdBagMigrations, pmdBagSchema, pmdRunStateSeedsMigration, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdTradeSchema, pmdInstallSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagMigrations, pmdBagSchema, pmdRunStateSeedsMigration, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionMigrations, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdTradeSchema, pmdInstallSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
 import type {
     PendingPrize,
     QueuedAcquisition,
@@ -998,8 +998,9 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
         pmdMissions: {
             schema: pmdMissionSchema,
             // v1 added the optional `claim` record (doc 82 §9). Absent = a
-            // doc claimed before it, or never claimed — identity.
-            migrationStrategies: { 1: (d: unknown) => d },
+            // doc claimed before it, or never claimed — identity. v2 renamed
+            // its `items` to `rewardItemIds`; see `pmdMissionMigrations`.
+            migrationStrategies: pmdMissionMigrations,
         },
         // New collection, version 0 — nothing to migrate. A save
         // that predates it simply arrives with no owed grants,

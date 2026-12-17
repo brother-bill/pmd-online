@@ -120,7 +120,7 @@ describe('the mission claim record (doc 82 §9)', () => {
             via: 'board',
             money: 120,
             rp: 20,
-            items: ['max_elixir', 'oran_berry', 'gold_ribbon'],
+            rewardItemIds: ['max_elixir', 'oran_berry', 'gold_ribbon'],
             egg: 'storage',
             vaultPoke: 60,
         });
@@ -133,13 +133,13 @@ describe('the mission claim record (doc 82 §9)', () => {
         eggAnswer = 'duplicate';
         await payout.pay({ id: DAILY.id }, DAILY, { bonusItem: null, treasure: null, egg: EGG, via: 'arrival' });
         expect((await stored())?.claim).toEqual({
-            at: expect.any(String), via: 'arrival', money: 120, rp: 20, items: ['max_elixir'],
+            at: expect.any(String), via: 'arrival', money: 120, rp: 20, rewardItemIds: ['max_elixir'],
         });
 
         const rescue: Mission = { ...DAILY, id: `daily-${TODAY}-2`, reward: { money: 80, rp: 15, item: 'max_elixir' } };
         await db.store['pmdMissions'].insert(completedDoc(rescue) as unknown as Record<string, unknown>);
         await payout.pay({ id: rescue.id }, rescue, { bonusItem: 'oran_berry', treasure: null, pointsOnly: true, via: 'board' });
-        expect((await stored(rescue.id))?.claim).toEqual({ at: expect.any(String), via: 'board', money: 0, rp: 15, items: [] });
+        expect((await stored(rescue.id))?.claim).toEqual({ at: expect.any(String), via: 'board', money: 0, rp: 15, rewardItemIds: [] });
     });
 
     it('survives an export and import of the save blob', async () => {
@@ -170,7 +170,7 @@ describe('the mission claim record (doc 82 §9)', () => {
     });
 
     it('writes none when the flip is refused', async () => {
-        const record: PmdMissionClaim = { at: `${TODAY}T09:00:00.000Z`, via: 'board', money: 1, rp: 1, items: [] };
+        const record: PmdMissionClaim = { at: `${TODAY}T09:00:00.000Z`, via: 'board', money: 1, rp: 1, rewardItemIds: [] };
 
         // Not completed yet: accepted → claimed is no move.
         const accepted = { ...completedDoc({ ...DAILY, id: `daily-${TODAY}-3` }), status: 'accepted' as const };
