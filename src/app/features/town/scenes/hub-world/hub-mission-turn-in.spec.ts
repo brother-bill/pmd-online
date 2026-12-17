@@ -92,7 +92,7 @@ describe('the square entry: where the turn-in step sits', () => {
             refreshSquareWeather: vi.fn(async () => {}),
             maybePlayStoryCutscenes: vi.fn(async () => { order.push('beat'); return 'some-beat'; }),
             crashReports,
-        }) as Hub;
+        }) as unknown as Hub;
         return { scene, order, turnInFinished, crashReports, run: () => call(scene, 'performHubEntryFlow') };
     }
 
@@ -155,6 +155,8 @@ function questDoc(questId: string, acceptedAt: string): PmdMissionDoc {
     const mission = storyQuestToMission(getStoryQuest(questId)!);
     return {
         id: mission.id,
+        // A story quest is on no daily board.
+        boardDate: '',
         missionJson: mission as unknown as Record<string, unknown>,
         status: 'completed',
         progress: {},
@@ -163,7 +165,7 @@ function questDoc(questId: string, acceptedAt: string): PmdMissionDoc {
 }
 
 function rescueDoc(): PmdMissionDoc {
-    return { ...dailyDoc(TODAY, 9), id: 'player-rescue-42', boardDate: undefined, acceptedAt: '2026-11-10T00:00:00.000Z' };
+    return { ...dailyDoc(TODAY, 9), id: 'player-rescue-42', boardDate: '', acceptedAt: '2026-11-10T00:00:00.000Z' };
 }
 
 /** Each server word, held until the spec answers it. */
@@ -281,7 +283,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
     }
 
     it('nothing finished: no status line, no dialog, the walker never held', async () => {
-        const accepted = { ...dailyDoc(TODAY, 1), status: 'accepted' };
+        const accepted: PmdMissionDoc = { ...dailyDoc(TODAY, 1), status: 'accepted' };
         const h = arrival([accepted, { ...rescueDoc() }]);
         expect(await h.run()).toEqual([]);
         expect(h.notices.current()).toBeNull();
