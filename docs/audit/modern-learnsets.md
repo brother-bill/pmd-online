@@ -276,7 +276,10 @@ games' order" is not on offer. The choices:
 **Done on 2026-12-16** (proposal `learnset-tie-order`): `levelUpLearnset`
 sorts by level, then status (category Status) before damaging, each group
 in the list's order. It joined generator 18, which had not shipped (the last
-deploy, release 2026.12.12+644e99c, was generator 15).
+deploy, release 2026.12.12+644e99c, was generator 15). Generator 18 never
+shipped at all: its changes went out inside generator 19, which deployed on
+2026-12-17 and plays the seeded runs from 2026-12-18 (owner 2026-12-17,
+pmd-shared #90).
 
 Measured the same day on the commit before (`1cffbf36c`) and after, with
 §1's commands. Every hero's and partner's Lv-5 kit is the same or has one

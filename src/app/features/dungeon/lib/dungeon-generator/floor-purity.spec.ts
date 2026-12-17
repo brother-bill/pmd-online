@@ -109,6 +109,8 @@ const PINNED: Record<string, number> = {
     // seed becomes a layout seed on the server), so no floor built from a
     // layout seed moved and no hash below did. The version moved alone, for
     // what a public seed names: generator-version.layout-salt.spec.ts.
+    // v18 (never shipped: owner 2026-12-17, it went out inside v19). Its
+    // notes stand as measured when it was the newest version.
     // v18 (Discord 2026-12-11): the profile's `fixed_room_id` went 1 → 0, so
     // the generator counts its floors as normal ones. Monster Houses build
     // at last, and its own stairs check runs before it gives a floor back.

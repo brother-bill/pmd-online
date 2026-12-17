@@ -271,7 +271,12 @@
  *     refused by name like every older one, and the `seeds` channel's posts
  *     with it. The pit, a raid, a dojo bout, a story run, the tutorial and
  *     the seeded runs still build from their seed as given.
- * 18 — Monster Houses are built (Discord 2026-12-11, "Where are the Monster
+ * 18 — NEVER SHIPPED and never played: no build carrying it was deployed,
+ *     and its seeded-run pin (pmd-shared #87) was removed before any was
+ *     (owner 2026-12-17, pmd-shared #90). Everything below ships as part of
+ *     19, and a v18 code exists only from a local build. Kept as written so
+ *     the numbers in the specs that cite it still read.
+ *     Monster Houses are built (Discord 2026-12-11, "Where are the Monster
  *     Houses"). The floor profile carried `fixed_room_id: 1` from the first
  *     commit, and dungeon-mystery's `GetFloorType` reads 1 to 0x6E as a
  *     fixed floor, on which `GenerateMonsterHouse` returns at once: no
@@ -298,8 +303,7 @@
  *     learnset is a fixed list): a v17 code's floor also promised the same
  *     Pokémon with other moves, as a v14 code's did under v15. It joined
  *     version 18 before any v18 build had shipped, so both changes share
- *     the number and the pmd-contracts pin that plays 18 from game day
- *     2026-12-17 (pmd-shared #87).
+ *     the number (and, with 18 never shipped, ship as part of 19).
  *     It also carries the tie order of those lists (2026-12-16,
  *     docs/audit/modern-learnsets.md §2.3): within one level,
  *     `levelUpLearnset` puts status moves before damaging ones where it
@@ -309,8 +313,12 @@
  *     Tail Whip). Again no draw, stream or body moved, nor any
  *     `floor-purity.spec.ts` hash. The last pmd-online deploy was
  *     2026-12-12 (release 2026.12.12+644e99c, generator 15), so no v18
- *     build had shipped and it joined 18 too, under the same pin.
- * 19 — the lookalikes are found (#6643, the last block of doc 06 §3.12;
+ *     build had shipped and it joined 18 too.
+ * 19 — the first version after 17 to ship (deployed 2026-12-17, played by
+ *     the seeded runs from game day 2026-12-18: pmd-shared #90's pin, the
+ *     only one after 17's). It carries all of 18 above (Monster Houses, the
+ *     modern wild movesets and their tie order) and, of its own, the
+ *     lookalikes (#6643, the last block of doc 06 §3.12;
  *     docs/audit/loot-pool-sources.md §9). On a floor a `LOOKALIKE_LOOT`
  *     row covers (their Explorers of Sky dungeons' namesakes, from
  *     Surrounded Sea at DL 12 down), `rollFloorItem` takes one more step
@@ -325,8 +333,9 @@
  *     draws over one more candidate: the fingerprint builds no stall, but a
  *     seeded floor shows one. Of the pinned floors only Surrounded Sea B1F
  *     moved (ten lookalikes on its rows; `items` and the gameplay `stream`).
- *     Tiny Woods and Sky Tower have no rows and did not move. A v18 code's
- *     floor may hold other items on the same tiles, and a deep stall other
- *     wares.
+ *     Tiny Woods and Sky Tower have no rows and did not move. A code from
+ *     the last shipped version, 17, is refused by name: its floors may be
+ *     other floors (18's Monster Houses and stairs check), its Pokémon
+ *     other moves, its items other items and its deep stalls other wares.
  */
 export const GENERATOR_VERSION = 19;

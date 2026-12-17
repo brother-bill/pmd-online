@@ -22,4 +22,14 @@ describe('the seeded-run generator pin', () => {
         const newest = SEEDED_GENERATOR_PINS.at(-1);
         expect(newest?.version).toBe(GENERATOR_VERSION);
     });
+
+    it('never plays generator 18, which no deploy carried (owner 2026-12-17)', () => {
+        // 18's changes (Monster Houses, the modern wild movesets) shipped
+        // inside 19, so the table goes 17 → 19, both rows rising.
+        expect(SEEDED_GENERATOR_PINS.map(pin => pin.version)).not.toContain(18);
+        for (let i = 1; i < SEEDED_GENERATOR_PINS.length; i++) {
+            expect(SEEDED_GENERATOR_PINS[i].version).toBeGreaterThan(SEEDED_GENERATOR_PINS[i - 1].version);
+            expect(SEEDED_GENERATOR_PINS[i].fromDay > SEEDED_GENERATOR_PINS[i - 1].fromDay).toBe(true);
+        }
+    });
 });
