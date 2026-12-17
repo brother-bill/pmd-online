@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibGamepadButton, LibGamepadService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { BUG_REPORT_LIMITS, type BugReportKind } from '@singularity/pmd-contracts';
+import { BUG_REPORT_LIMITS, type BugReportConnection, type BugReportKind } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import {
@@ -70,6 +70,43 @@ const BASE_INPUT: BugReportInput = {
         coarse: false,
         language: 'en',
     },
+    connection: null,
+};
+
+/** A party of three after one recorded join, one link relayed: what the Connection row sums up. */
+const CONNECTION: BugReportConnection = {
+    reportTag: '0a1b2c3d',
+    party: { active: true, size: 3 },
+    inWorld: true,
+    location: 'dungeon',
+    floor: 4,
+    isHost: false,
+    links: [
+        { room: 'party', peer: 'P1', samples: 3, medianMs: 90, jitterMs: 8, route: 'direct-nat', relayProtocol: null, session: null },
+        { room: 'party', peer: 'P2', samples: 3, medianMs: 190, jitterMs: 20, route: 'relayed', relayProtocol: 'tcp', session: null },
+    ],
+    hostChanges: 0,
+    desyncs: 0,
+    recoveries: 0,
+    connectivity: { routes: [], localCandidates: [], turn: true, rejoin: null },
+    intentDelivery: null,
+    turnClock: null,
+    health: {
+        rates: [],
+        buffered: [],
+        drops: { graceful: 0, 'ice-disconnected': 0, 'ice-failed': 0, unbound: 0, stalled: 0 },
+        rejoins: { rejoining: 0, rejoined: 0, empty: 0, offline: 0, full: 0 },
+        rejoinHistory: [],
+        degraded: { tripped: [], active: [] },
+    },
+    world: { state: 'in', reason: null, unavailable: null, transitions: [] },
+    attempts: [{
+        ordinal: 1, intent: 'join', state: 'ended', startedAt: null, endedAt: null, measuredAt: null, sockets: null,
+        turn: 'ok', connectedPeers: 2, failure: null, signalingMs: 900, observerAvailable: true, connections: [],
+    }],
+    log: { entries: 9, dropped: 0, sessionMs: 9_000, traffic: { party: { send: 4, recv: 5 }, world: { send: 0, recv: 0 } } },
+    round: null,
+    recentEvents: [],
 };
 
 /** A report as `BugReportService.prepare` makes one, from the real builder. */
@@ -89,6 +126,7 @@ function prepared(kind: BugReportKind, text: string, input: BugReportInput, user
             { field: 'sync', value: JSON.stringify(d.sync) },
             { field: 'errors', value: JSON.stringify(d.errors) },
             { field: 'device', value: JSON.stringify(d.device) },
+            { field: 'connection', value: JSON.stringify(d.connection ?? null) },
         ],
     };
 }
@@ -101,7 +139,7 @@ interface FakeState {
 function fakeReports(outcome: BugReportOutcome, state: FakeState) {
     return {
         state,
-        prepare: vi.fn((kind: BugReportKind, text: string) => prepared(kind, text, state.input, state.userId)),
+        prepare: vi.fn(async (kind: BugReportKind, text: string) => prepared(kind, text, state.input, state.userId)),
         send: vi.fn(async (_report: PreparedBugReport): Promise<BugReportOutcome> => outcome),
     };
 }
@@ -133,7 +171,8 @@ function configure(outcome: BugReportOutcome, state: Partial<FakeState> = {}, on
     return { reports, close };
 }
 
-function render(outcome: BugReportOutcome, state: Partial<FakeState> = {}, online = true) {
+/** Renders the dialog and lets its first `prepare` answer, so the rows are up. */
+async function render(outcome: BugReportOutcome, state: Partial<FakeState> = {}, online = true) {
     const { reports, close } = configure(outcome, state, online);
     const fixture = TestBed.createComponent(IssueReportDialogComponent);
     fixture.detectChanges();
@@ -156,6 +195,7 @@ function render(outcome: BugReportOutcome, state: Partial<FakeState> = {}, onlin
         button('send-report')!.click();
         await flush();
     };
+    await flush();
     return { fixture, root, reports, close, button, kindButton, row, type, flush, sendAndSettle };
 }
 
@@ -163,8 +203,8 @@ const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace
 
 describe('report a bug dialog', () => {
     describe('the form', () => {
-        it('reads top to bottom: title, kind, box, what gets sent, the privacy line, Send', () => {
-            const { root, button } = render({ outcome: 'sent', ticketId: 1 });
+        it('reads top to bottom: title, kind, box, what gets sent, the privacy line, Send', async () => {
+            const { root, button } = await render({ outcome: 'sent', ticketId: 1 });
             expect(text(root.querySelector('h2'))).toBe('Report a bug');
 
             const group = root.querySelector<HTMLElement>('[role="group"]')!;
@@ -199,13 +239,13 @@ describe('report a bug dialog', () => {
             expect(order).toEqual(['kinds', 'message', 'preview', 'privacy', 'send-report']);
         });
 
-        it('the preview shows exactly the payload\'s values', () => {
-            const { root, row, reports } = render({ outcome: 'sent', ticketId: 1 });
-            const report = reports.prepare.mock.results[0].value as PreparedBugReport;
+        it('the preview shows exactly the payload\'s values', async () => {
+            const { root, row, reports } = await render({ outcome: 'sent', ticketId: 1 });
+            const report = await (reports.prepare.mock.results[0].value as Promise<PreparedBugReport>);
             const d = report.request.diagnostics;
 
             expect([...root.querySelectorAll('.preview .row')].map(r => r.getAttribute('data-field')))
-                .toEqual(['account', 'build', 'screen', 'run', 'sync', 'errors', 'device']);
+                .toEqual(['account', 'build', 'screen', 'run', 'sync', 'errors', 'device', 'connection']);
             expect(text(row('account')?.querySelector('dt'))).toBe('Account');
             expect(text(row('account')?.querySelector('dd'))).toBe('#42');
             expect(text(row('build')?.querySelector('dd'))).toBe(`${d.build.version} (${d.build.revision})`);
@@ -226,10 +266,46 @@ describe('report a bug dialog', () => {
             expect(text(row('device')?.querySelector('dd'))).toBe(
                 `${dev.browser} on ${dev.os}, desktop, ${dev.viewport.w}×${dev.viewport.h} at ${dev.dpr}×, touch: no, language: ${dev.language}`,
             );
+            // Nothing online this session: the section is null, and the row says so.
+            expect(d.connection).toBeNull();
+            expect(text(row('connection')?.querySelector('dt'))).toBe('Connection');
+            expect(text(row('connection')?.querySelector('dd'))).toBe('No online connection this session');
         });
 
-        it('a guest outside a dungeon, never uploaded and with no errors, says so', () => {
-            const { row } = render({ outcome: 'sent', ticketId: 1 }, {
+        it('the Connection row sums up the section that is sent: party size, worst route, attempts recorded', async () => {
+            const { row, reports } = await render({ outcome: 'sent', ticketId: 1 }, { input: { ...BASE_INPUT, connection: CONNECTION } });
+            const report = await (reports.prepare.mock.results[0].value as Promise<PreparedBugReport>);
+            expect(report.request.diagnostics.connection).toEqual(CONNECTION);
+            expect(text(row('connection')?.querySelector('dd'))).toBe(
+                'Party size 3, worst route: relayed, join attempts recorded: 1',
+            );
+        });
+
+        it('waits for the report before showing rows, and an older answer never replaces a newer one', async () => {
+            const { reports } = configure({ outcome: 'rate-limited' });
+            let first!: (report: PreparedBugReport) => void;
+            reports.prepare.mockImplementationOnce(() => new Promise<PreparedBugReport>(resolve => (first = resolve)));
+            const fixture = TestBed.createComponent(IssueReportDialogComponent);
+            fixture.detectChanges();
+            const root = fixture.nativeElement as HTMLElement;
+            expect(root.querySelector('.preview')).toBeNull();
+
+            // Send prepares again, and that one answers first.
+            reports.state.input = { ...BASE_INPUT, connection: CONNECTION };
+            root.querySelector<HTMLButtonElement>('button.send-report')!.click();
+            await settle();
+            fixture.detectChanges();
+            // The open's report, read before the party showed up, answers late.
+            first(prepared('bug', '', BASE_INPUT, 42));
+            await settle();
+            fixture.detectChanges();
+            const shown = root.querySelector('.preview .row[data-field="connection"] dd');
+            expect(text(shown)).toBe('Party size 3, worst route: relayed, join attempts recorded: 1');
+            expect(reports.send.mock.calls[0][0].request.diagnostics.connection).toEqual(CONNECTION);
+        });
+
+        it('a guest outside a dungeon, never uploaded and with no errors, says so', async () => {
+            const { row } = await render({ outcome: 'sent', ticketId: 1 }, {
                 userId: null,
                 input: { ...BASE_INPUT, run: null, signedIn: false, lastSyncedAt: null, pendingLocalChanges: false, errors: [] },
             });
@@ -240,7 +316,7 @@ describe('report a bug dialog', () => {
         });
 
         it('re-reads the report at Send: what is filed is the game at the press, and the rows follow it', async () => {
-            const { reports, row, kindButton, type, sendAndSettle, fixture } = render({ outcome: 'rate-limited' });
+            const { reports, row, kindButton, type, sendAndSettle, fixture } = await render({ outcome: 'rate-limited' });
             expect(reports.prepare).toHaveBeenCalledExactlyOnceWith('bug', '');
 
             kindButton('idea').click();
@@ -251,14 +327,14 @@ describe('report a bug dialog', () => {
 
             expect(reports.prepare).toHaveBeenLastCalledWith('idea', 'More fishing spots');
             const filed = reports.send.mock.calls[0][0];
-            expect(filed).toBe(reports.prepare.mock.results[1].value);
+            expect(filed).toBe(await reports.prepare.mock.results[1].value);
             expect(filed.request.kind).toBe('idea');
             expect(filed.request.text).toBe('More fishing spots');
             expect(text(row('run')?.querySelector('dd'))).toContain('floor 9');
         });
 
-        it('the community build offers nothing to send', () => {
-            const { root, reports, button } = render({ outcome: 'sent', ticketId: 1 }, {}, false);
+        it('the community build offers nothing to send', async () => {
+            const { root, reports, button } = await render({ outcome: 'sent', ticketId: 1 }, {}, false);
             expect(root.querySelector('app-online-unavailable')).not.toBeNull();
             expect(reports.prepare).not.toHaveBeenCalled();
             expect(button('send-report')).toBeNull();
@@ -267,8 +343,8 @@ describe('report a bug dialog', () => {
     });
 
     describe('keyboard', () => {
-        it('Enter and Space press a kind, and the pressed card moves', () => {
-            const { kindButton, fixture } = render({ outcome: 'sent', ticketId: 1 });
+        it('Enter and Space press a kind, and the pressed card moves', async () => {
+            const { kindButton, fixture } = await render({ outcome: 'sent', ticketId: 1 });
             kindButton('idea').focus();
             pressActivationKey(kindButton('idea'), 'Enter');
             fixture.detectChanges();
@@ -283,7 +359,7 @@ describe('report a bug dialog', () => {
         });
 
         it.each([['Enter'], [' ']] as const)('%j on Send sends the chosen kind', async key => {
-            const { reports, kindButton, button, fixture, flush } = render({ outcome: 'sent', ticketId: 9 });
+            const { reports, kindButton, button, fixture, flush } = await render({ outcome: 'sent', ticketId: 9 });
             pressActivationKey(kindButton('question'), 'Enter');
             fixture.detectChanges();
             button('send-report')!.focus();
@@ -362,7 +438,7 @@ describe('report a bug dialog', () => {
 
     describe('outcomes', () => {
         it('sent: names the ticket, drops the form and Send, and hands focus to the frame\'s X', async () => {
-            const { root, button, sendAndSettle, close } = render({ outcome: 'sent', ticketId: 6400 });
+            const { root, button, sendAndSettle, close } = await render({ outcome: 'sent', ticketId: 6400 });
             await sendAndSettle();
             const status = root.querySelector('.status[data-phase="sent"]')!;
             expect(status.getAttribute('role')).toBe('status');
@@ -377,7 +453,7 @@ describe('report a bug dialog', () => {
         });
 
         it('sent with no ticket number still says sent', async () => {
-            const { root, sendAndSettle } = render({ outcome: 'sent', ticketId: null });
+            const { root, sendAndSettle } = await render({ outcome: 'sent', ticketId: null });
             await sendAndSettle();
             expect(text(root.querySelector('.status[data-phase="sent"]'))).toBe('Report sent. Thank you!');
         });
@@ -387,7 +463,7 @@ describe('report a bug dialog', () => {
             ['rate-limited', 'story.issueReport.status.rateLimited'],
             ['offline', 'story.issueReport.status.offline'],
         ] as const)('%s: says so, keeps Send as Try again, and focus on it', async (outcome, key) => {
-            const { root, button, sendAndSettle } = render({ outcome });
+            const { root, button, sendAndSettle } = await render({ outcome });
             button('send-report')!.focus();
             await sendAndSettle();
             const status = root.querySelector(`.status[data-phase="${outcome}"]`)!;
@@ -401,7 +477,7 @@ describe('report a bug dialog', () => {
         });
 
         it('fallback-sent: says it went to the developers\' error log, and focus goes to the X', async () => {
-            const { root, button, sendAndSettle } = render({ outcome: 'fallback-sent' });
+            const { root, button, sendAndSettle } = await render({ outcome: 'fallback-sent' });
             await sendAndSettle();
             const status = root.querySelector('.status[data-phase="fallback-sent"]')!;
             expect(status.getAttribute('role')).toBe('status');
@@ -413,7 +489,7 @@ describe('report a bug dialog', () => {
         it('fallback-copy: offers the report to copy, with focus on Copy, and a box when the clipboard refuses', async () => {
             const restore = stubClipboard(() => Promise.reject(new Error('denied')));
             try {
-                const { root, button, sendAndSettle, fixture } = render({ outcome: 'fallback-copy', text: 'kind: bug\ntext: x' });
+                const { root, button, sendAndSettle, fixture } = await render({ outcome: 'fallback-copy', text: 'kind: bug\ntext: x' });
                 await sendAndSettle();
                 const status = root.querySelector('.status[data-phase="fallback-copy"]')!;
                 expect(status.getAttribute('role')).toBe('alert');
@@ -437,7 +513,7 @@ describe('report a bug dialog', () => {
             const writeText = vi.fn((_text: string) => Promise.resolve());
             const restore = stubClipboard(writeText);
             try {
-                const { root, button, sendAndSettle, fixture } = render({ outcome: 'fallback-copy', text: 'REPORT TEXT' });
+                const { root, button, sendAndSettle, fixture } = await render({ outcome: 'fallback-copy', text: 'REPORT TEXT' });
                 await sendAndSettle();
                 button('copy-report')!.click();
                 await settle();
@@ -450,7 +526,7 @@ describe('report a bug dialog', () => {
         });
 
         it('account-changed: prepares again and shows the new account before a resend', async () => {
-            const { root, reports, row, sendAndSettle, button } = render({ outcome: 'account-changed' });
+            const { root, reports, row, sendAndSettle, button } = await render({ outcome: 'account-changed' });
             reports.state.userId = 77;
             await sendAndSettle();
             expect(reports.prepare).toHaveBeenCalledTimes(3);
@@ -460,10 +536,12 @@ describe('report a bug dialog', () => {
         });
 
         it('a prepare that throws reads as not sent, with Send kept', async () => {
-            const { root, reports, sendAndSettle, button } = render({ outcome: 'sent', ticketId: 1 });
-            reports.prepare.mockImplementationOnce(() => { throw new Error('boom'); });
+            const { root, reports, sendAndSettle, button } = await render({ outcome: 'sent', ticketId: 1 });
+            reports.prepare.mockImplementationOnce(async () => { throw new Error('boom'); });
             await sendAndSettle();
             expect(reports.send).not.toHaveBeenCalled();
+            // Nothing left, so the rows read at open still stand.
+            expect(root.querySelector('.preview .row[data-field="account"]')).not.toBeNull();
             expect(root.querySelector('.status[data-phase="failed"]')?.getAttribute('role')).toBe('alert');
             expect(root.textContent).not.toContain('sent. Thank you');
             expect(text(button('send-report'))).toBe('Try again');
@@ -479,7 +557,8 @@ describe('report a bug dialog', () => {
         const built = [
             ...['bug', 'idea', 'question'].map(k => `story.issueReport.kind.${k}`),
             ...['desktop', 'phone', 'tablet'].map(k => `story.issueReport.formFactor.${k}`),
-            ...['account', 'build', 'screen', 'run', 'sync', 'errors', 'device'].map(k => `story.issueReport.preview.${k}`),
+            ...['account', 'build', 'screen', 'run', 'sync', 'errors', 'device', 'connection'].map(k => `story.issueReport.preview.${k}`),
+            ...['direct-lan', 'direct-nat', 'relayed', 'unknown', 'none'].map(k => `story.issueReport.route.${k}`),
         ];
         const keys = new Set([...literal, ...built, 'bugReport.menu.label', 'bugReport.menu.hint']);
         expect(keys.size).toBeGreaterThan(40);

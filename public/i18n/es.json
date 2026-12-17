@@ -6424,14 +6424,24 @@
                 "yes": "sí",
                 "no": "no",
                 "noErrors": "Ninguno",
-                "deviceValue": "{{browser}} en {{os}}, {{form}}, {{w}}×{{h}} a {{dpr}}×, táctil: {{touch}}, idioma: {{language}}"
+                "deviceValue": "{{browser}} en {{os}}, {{form}}, {{w}}×{{h}} a {{dpr}}×, táctil: {{touch}}, idioma: {{language}}",
+                "connection": "Conexión",
+                "noConnection": "Sin conexión en línea en esta sesión",
+                "connectionValue": "Tamaño del equipo: {{size}}, peor ruta: {{route}}, intentos de unirse registrados: {{attempts}}"
             },
             "formFactor": {
                 "desktop": "ordenador",
                 "phone": "teléfono",
                 "tablet": "tableta"
             },
-            "privacy": "Se envía con tu informe: tu número de cuenta (o «invitado»), la versión del juego, dónde estás en el juego, tu dispositivo y navegador, y los mensajes de error recientes. Nada sobre otros jugadores."
+            "privacy": "Se envía con tu informe: tu número de cuenta (o «invitado»), la versión del juego, dónde estás en el juego, tu dispositivo y navegador, los mensajes de error recientes y el estado de tu conexión en línea. Los demás jugadores solo aparecen como P1, P2, etc., nunca con su nombre ni su dirección.",
+            "route": {
+                "direct-lan": "directa en red local",
+                "direct-nat": "directa a través de NAT",
+                "relayed": "retransmitida",
+                "unknown": "desconocida",
+                "none": "sin enlace aún"
+            }
         },
         "cast": {
             "shop": {
@@ -10456,7 +10466,7 @@
             "stolen-docked": "🦎 Te fuiste con {{amount}} Poké en mercancía de Kecleon: el gremio te quitó {{rp}} puntos de rescate",
             "brought-home": "🎒 Traído a casa:",
             "sos-waiting": "🆘 Tu equipo espera el rescate; los objetos se quedan con él hasta entonces.",
-            "mission-done": "📜 {{mission}}: la recompensa te espera en el tablón",
+            "mission-done": "📜 {{mission}}: la recompensa se entrega en el pueblo",
             "rescues": "💖 ¡Rescataste a {{count}} equipo(s) caído(s)!",
             "team": "El equipo",
             "stat": {
@@ -11673,6 +11683,23 @@
                 "received-storage": "¡Has recibido un Huevo! Tu bolsa está llena, así que te espera en la pestaña Huevos del almacén de Kangaskhan. Llévalo por una mazmorra para ayudarlo a eclosionar.",
                 "not-received": "Solo puedes llevar un Huevo, así que este trabajo no te ha dado ninguno.",
                 "unreadable": "Ahora mismo no se ha podido revisar el Huevo de este trabajo. Comprueba tu conexión y vuelve a entregarlo."
+            }
+        },
+        "turn-in-summary": {
+            "title": "Trabajos entregados",
+            "paid": "{{money}} Poké y {{rp}} puntos de rango",
+            "paid-money": "{{money}} Poké",
+            "paid-rp": "{{rp}} puntos de rango",
+            "items": "🎁 {{items}}",
+            "expired": "Caducado: un trabajo se entrega el día en que se publicó o el día siguiente. Salió de tu lista y no pagó nada.",
+            "egg-unreadable": "Aún sin entregar: no se pudo ver el Huevo de este trabajo. Entrégalo en el tablón de anuncios.",
+            "failed": "Aún sin entregar: algo salió mal. Entrégalo en el tablón de anuncios.",
+            "total": "Total: {{money}} Poké y {{rp}} puntos de rango",
+            "continue": "Continuar",
+            "notice": {
+                "one": "Entregando 1 trabajo…",
+                "many": "Entregando {{count}} trabajos…",
+                "dismiss": "Vale"
             }
         },
         "ledger": {
@@ -21445,8 +21472,8 @@
                 "preset": "El equipo de esta semana: {{preset}} ({{team}}).",
                 "seed_daily": "Semilla de hoy: {{key}}, número {{seed}}. Todos recorren los mismos pisos y encuentran los mismos Pokémon.",
                 "seed_weekly": "Semilla de esta semana: {{key}}, número {{seed}}. Todos recorren los mismos pisos y encuentran los mismos Pokémon y objetos.",
-                "what_daily": "50 pisos con la forma del Pozo, y cada tramo de cinco luce otra mazmorra. Lleva el equipo que quieras: todos entran al mismo nivel con el mismo equipo inicial, y los objetos y los Pokémon variocolor se sortean de nuevo en cada intento. Un intento al día.",
-                "what_weekly": "99 pisos con la forma del Pozo, con el equipo y la bolsa fijados para la semana. Inténtalo cuantas veces quieras: cuenta tu mejor intento.",
+                "what_daily": "{{floors}} pisos con la forma del Pozo, y cada tramo de cinco luce otra mazmorra. Lleva el equipo que quieras: todos entran al mismo nivel con el mismo equipo inicial, y los objetos y los Pokémon variocolor se sortean de nuevo en cada intento. Un intento al día.",
+                "what_weekly": "{{floors}} pisos con la forma del Pozo, con el equipo y la bolsa fijados para la semana. Inténtalo cuantas veces quieras: cuenta tu mejor intento.",
                 "share": "Al final, Copiar resultado te da una línea para compartir.",
                 "recorded": "Con sesión iniciada y en línea, el servidor registra tu intento y lo clasifica en la tabla de amigos: primero el piso más hondo, luego el tiempo que midió el servidor. Un intento empezado sin conexión nunca se registra."
             }

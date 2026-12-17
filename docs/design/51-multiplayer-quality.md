@@ -628,6 +628,47 @@ Loader Script came from js.sentry-cdn.com and uploaded to
   fetched, a refused upload (413, 429, 5xx) or a timeout reads `blocked`.
   No DSN reads `unavailable`. The copy fallback is untouched.
 
+*Changed (2026-12-17, #6942): what a report carries now.* Since #6342 the
+one report dialog ("Report a bug", `IssueReportDialogComponent`) files with
+api-time (`POST /pmd/reports/bug`, `BugReportService`), and Sentry's
+feedback inbox is only its fallback. That rework sent no connection data,
+and `IssueReportService` (which attached `issue-summary.json` and
+`mp-event-log.json` to the Sentry send) was left unused; it is deleted, and
+its no-message placeholder `ISSUE_REPORT_NO_MESSAGE` lives in
+`bug-report.service.ts`. A report now carries:
+- **`diagnostics.connection`**, pmd-contracts' `BugReportConnectionSchema`
+  (pmd-shared #97). `IssueSummaryService.bugReportConnection` builds it:
+  the anonymized summary above (`IssueSummaryService.summary()`, minus its
+  build, which the report has), the floor's round state with every peer id
+  swapped for its event-log alias (`aliasedRoundDiagnostics`, moved there
+  from the Party Status dialog, which keeps its own copy until its screen is
+  reworked under #6942), and the newest 30 event-log entries, each `detail`
+  scrubbed. `buildBugReportConnection` (`issue-report.ts`) is the mapper: it
+  cuts every list to the contract's cap, checks every word against the
+  contract's list and every alias against `BUG_REPORT_PEER_ALIAS`, and holds
+  every number and time to the contract's range.
+  `bug-report-connection.spec.ts` pins pmd-online's unions (`IceRoute`,
+  `CandidateType`, `RelaySocketState`, the world states and reasons, and the
+  rest) equal to the contract's word lists, and the `BALANCE` caps equal to
+  its limits.
+- **Null** for a session with no party (none now, no report tag held, no
+  party traffic), no Zosma (not in it, no state change, no world traffic)
+  and no recorded join attempt (`hadOnlineSession`).
+- **Checked before it leaves.** `BugReportService` parses the section with
+  the contract's schema. A section api-time would refuse is dropped and
+  reported (`bug-report-connection`) rather than costing the whole report a
+  400.
+- **The preview says it.** `prepare` awaits the section (the party's links
+  are read for their ICE routes), so it is async, and the dialog shows its
+  rows once it answers. "What gets sent" gains a Connection row: party size,
+  the worst route and the join attempts recorded, or "No online connection
+  this session". The rows are built from the request itself, and Send
+  prepares again and shows that report before filing it, so the preview
+  never says less than what is sent. The privacy line names the connection
+  and says other players appear only as P1, P2 and so on.
+- **The Sentry fallback** attaches `bug-report.json` and, as the old service
+  did, `mp-event-log.json`.
+
 ## §7 Zosma shares the layer
 
 The world room is a different transport (WebSocket through `apps/pmd-world`)

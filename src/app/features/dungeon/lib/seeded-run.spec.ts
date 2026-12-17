@@ -11,6 +11,7 @@ import {
     seededKit,
     seededPresetEntry,
     seededPresetId,
+    seededRampFloor,
     seededRunRefusal,
     seededSegmentDef,
 } from './seeded-run';
@@ -19,6 +20,26 @@ import {
 describe('seeded-run', () => {
     const day = seededRunFor('2026-12-20')!;
     const week = seededWeekFor('2026-W51')!;
+
+    it('stretches a 50-floor daily over the 99-floor ramp, and leaves the weekly\'s floors as they are (#6962)', () => {
+        expect(day.floors).toBe(50);
+        expect(week.floors).toBe(99);
+        // First to first, last to last.
+        expect(seededRampFloor(day, 1)).toBe(1);
+        expect(seededRampFloor(day, 50)).toBe(99);
+        expect(seededRampFloor(week, 1)).toBe(1);
+        expect(seededRampFloor(week, 99)).toBe(99);
+        // Every weekly floor is itself; every daily floor two of the
+        // weekly's apart, rising, inside the run.
+        for (let floor = 1; floor <= 99; floor++) expect(seededRampFloor(week, floor)).toBe(floor);
+        for (let floor = 2; floor <= 50; floor++) {
+            expect(seededRampFloor(day, floor) - seededRampFloor(day, floor - 1)).toBe(2);
+        }
+        // Outside the run, clamped to it.
+        expect(seededRampFloor(day, 0)).toBe(1);
+        expect(seededRampFloor(day, 120)).toBe(99);
+        expect(seededRampFloor({ floors: 1 }, 7)).toBe(1);
+    });
 
     it('stocks only items this build knows, the daily\'s kit and every week\'s bag', () => {
         const kits = [SEEDED_DAILY_KIT, ...SEEDED_WEEKLY_SCHEDULE.map(preset => preset.bag)];

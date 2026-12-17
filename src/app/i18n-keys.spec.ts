@@ -36,6 +36,7 @@ import type { RosterOrigin } from './core/services/database/database.service';
 import type { LastRunOutcome } from './features/dungeon/services/dungeon-run.service';
 import type { ExitDirection } from './core/scenes/district-kit/district-exit-signs';
 import type { MapCursorThing } from './features/dungeon/ui/hud/minimap-cursor';
+import type { IceRoute } from './features/multiplayer/lib/connection-diagnostics';
 import type { FriendsOutcomeCode } from './features/multiplayer/services/friends.service';
 import type { FriendPlotsOutcomeCode } from './features/home/services/friend-plots.service';
 import type { DeedRefusal } from './features/home/services/home-deeds.service';
@@ -374,9 +375,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     // the device row's form factor.
     'story.issueReport.kind.*': one(BUG_REPORT_KINDS),
     'story.issueReport.preview.*': one(members<Exclude<BugReportPreviewField, 'kind' | 'text'>>()([
-        'account', 'build', 'screen', 'run', 'sync', 'errors', 'device',
+        'account', 'build', 'screen', 'run', 'sync', 'errors', 'device', 'connection',
     ])),
     'story.issueReport.formFactor.*': one(members<BugReportDiagnostics['device']['formFactor']>()(['desktop', 'phone', 'tablet'])),
+    // The Connection row's worst route (`worstRoute`, multiplayer/lib/issue-report.ts).
+    'story.issueReport.route.*': one(members<IceRoute | 'none'>()(['direct-lan', 'direct-nat', 'relayed', 'unknown', 'none'])),
     'story.status.state.*': one(STATUS_TYPES),
     // status-name.ts's statusNameKey: the HUD chip's name.
     'dungeon.status.name.*': one(STATUS_TYPES),

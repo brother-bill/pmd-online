@@ -501,7 +501,7 @@ export class StoryDevService {
                 travel: start ? { label: `Reading the intro of "${this.questTitle(quest.id)}", then into ${dungeon} 1F`, go: () => this.travelIntoQuest(quest) } : null,
                 arrival: () => ({
                     canFire: true,
-                    text: `On floor 1 of ${dungeon}: "${this.questTitle(quest.id)}" is accepted (${quest.mission.type} on floor ${quest.mission.targetFloor}). Its outro plays when the reward is claimed at the board.`,
+                    text: `On floor 1 of ${dungeon}: "${this.questTitle(quest.id)}" is accepted (${quest.mission.type} on floor ${quest.mission.targetFloor}). Its outro plays on your return to town.`,
                 }),
             });
         this.lastJump = run;
