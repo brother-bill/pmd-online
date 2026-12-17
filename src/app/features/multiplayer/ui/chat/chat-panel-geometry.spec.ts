@@ -7,6 +7,7 @@ import {
     resizedRect,
     solveFloatingRect,
     type PanelFrame,
+    type ResizeInput,
 } from './chat-panel-geometry';
 import { NO_INSETS, type NoticeRect } from '../../../../shared/lib/screen-notice/screen-notice-placement';
 
@@ -17,6 +18,11 @@ const FRAME: PanelFrame = {
     emPx: 36,
     minSize: { width: 432, height: 162 },
 };
+
+const POINTER: ResizeInput = { by: 'pointer' };
+/** Steps whose first step up was one 16px step. */
+const STEP16: ResizeInput = { by: 'step', firstUp: 16 };
+const BY = { pointer: POINTER, step: STEP16 } as const;
 
 const rect = (left: number, top: number, width: number, height: number): NoticeRect => ({
     left,
@@ -153,45 +159,99 @@ describe('chat-panel-geometry', () => {
         });
 
         it('resizes sideways in width only: the left edge, the foot and both heights stay', () => {
-            const { drawn, expanded, grown } = collapsedDragRects('resize', start, EXPANDED, 80, 0, FRAME);
-            expect(grown).toBe(false);
-            expect(drawn).toEqual(rect(100, 804, 680, 96));
-            expect(expanded).toEqual(rect(100, 900 - EXPANDED, 680, EXPANDED));
-            // Down never pulls it shorter than its collapsed self.
-            const narrow = collapsedDragRects('resize', start, EXPANDED, -5000, 5000, FRAME);
-            expect(narrow.grown).toBe(false);
-            expect(narrow.drawn).toEqual(rect(100, 804, 432, 96));
-            expect(narrow.expanded.bottom - narrow.expanded.top).toBe(EXPANDED);
-        });
-
-        it('grows up from the collapsed height as the grip goes up, never snapping to the expanded height (owner 2026-12-17)', () => {
-            for (const dy of [-1, -10, -40, -66, -100, -300]) {
-                const { drawn, grown } = collapsedDragRects('resize', start, EXPANDED, 80, dy, FRAME);
-                expect(grown).toBe(true);
-                expect(drawn).toEqual(rect(100, 804 + dy, 680, 96 - dy));
+            for (const input of ['pointer', 'step'] as const) {
+                const { drawn, expanded, unfolded, expands } = collapsedDragRects('resize', start, EXPANDED, 80, 0, FRAME, BY[input]);
+                expect(unfolded).toBe(false);
+                expect(expands).toBe(false);
+                expect(drawn).toEqual(rect(100, 804, 680, 96));
+                expect(expanded).toEqual(rect(100, 900 - EXPANDED, 680, EXPANDED));
+                // Down never pulls it shorter than its collapsed self.
+                const narrow = collapsedDragRects('resize', start, EXPANDED, -5000, 5000, FRAME, BY[input]);
+                expect(narrow.unfolded).toBe(false);
+                expect(narrow.drawn).toEqual(rect(100, 804, 432, 96));
+                expect(narrow.expanded.bottom - narrow.expanded.top).toBe(EXPANDED);
             }
         });
 
-        it('saves the grown box as the expanded one: the dragged size, on the same left edge and foot', () => {
-            const { drawn, expanded } = collapsedDragRects('resize', start, EXPANDED, 80, -300, FRAME);
-            expect(drawn).toEqual(rect(100, 504, 680, 396));
-            expect(expanded).toEqual(drawn);
-        });
-
-        it('raises a grown box let go short of the minimum to it, upward from the foot', () => {
-            const { drawn, expanded } = collapsedDragRects('resize', start, EXPANDED, 0, -30, FRAME);
-            expect(drawn).toEqual(rect(100, 774, 600, 126));
-            expect(expanded).toEqual(rect(100, 900 - 162, 600, 162));
-        });
-
-        it('grows no further than the top of the safe viewport', () => {
-            const { drawn, expanded } = collapsedDragRects('resize', start, EXPANDED, 0, -5000, FRAME);
-            expect(drawn).toEqual(rect(100, 0, 600, 900));
-            expect(expanded).toEqual(drawn);
-        });
-
         it('says a move never grows it', () => {
-            expect(collapsedDragRects('move', start, EXPANDED, 0, -300, FRAME).grown).toBe(false);
+            const moved = collapsedDragRects('move', start, EXPANDED, 0, -300, FRAME, STEP16);
+            expect(moved.unfolded).toBe(false);
+            expect(moved.expands).toBe(false);
+        });
+
+        describe('by a pointer (owner 2026-12-17: no abrupt snapping)', () => {
+            it('follows the grip up from the collapsed height, never snapping to the minimum or the expanded height', () => {
+                for (const dy of [-1, -10, -40, -65, -66, -100, -300]) {
+                    const { drawn, unfolded } = collapsedDragRects('resize', start, EXPANDED, 80, dy, FRAME, POINTER);
+                    expect(unfolded).toBe(true);
+                    expect(drawn).toEqual(rect(100, 804 + dy, 680, 96 - dy));
+                }
+            });
+
+            it('let go short of the minimum height, stays collapsed: only the width is kept', () => {
+                for (const dy of [-4, -30, -65]) {
+                    const { expanded, expands } = collapsedDragRects('resize', start, EXPANDED, 80, dy, FRAME, POINTER);
+                    expect(expands).toBe(false);
+                    expect(expanded).toEqual(rect(100, 900 - EXPANDED, 680, EXPANDED));
+                }
+            });
+
+            it('let go at the minimum height or past it, expands at the dragged size on the same left edge and foot', () => {
+                const atMin = collapsedDragRects('resize', start, EXPANDED, 80, -66, FRAME, POINTER);
+                expect(atMin.expands).toBe(true);
+                expect(atMin.expanded).toEqual(rect(100, 900 - 162, 680, 162));
+                const { drawn, expanded, expands } = collapsedDragRects('resize', start, EXPANDED, 80, -300, FRAME, POINTER);
+                expect(expands).toBe(true);
+                expect(drawn).toEqual(rect(100, 504, 680, 396));
+                expect(expanded).toEqual(drawn);
+            });
+
+            it('grows no further than the top of the safe viewport', () => {
+                const { drawn, expanded } = collapsedDragRects('resize', start, EXPANDED, 0, -5000, FRAME, POINTER);
+                expect(drawn).toEqual(rect(100, 0, 600, 900));
+                expect(expanded).toEqual(drawn);
+            });
+        });
+
+        describe('by a step (an arrow, the d-pad, the stick)', () => {
+            it('expands to the minimum height on the first step up, drawn and saved alike', () => {
+                const { drawn, expanded, unfolded, expands } = collapsedDragRects('resize', start, EXPANDED, 0, -16, FRAME, STEP16);
+                expect(unfolded).toBe(true);
+                expect(expands).toBe(true);
+                expect(drawn).toEqual(rect(100, 900 - 162, 600, 162));
+                expect(expanded).toEqual(drawn);
+            });
+
+            it('grows by every step after it, from the minimum, on the same left edge and foot: no press is swallowed', () => {
+                for (const steps of [2, 3, 4, 10]) {
+                    const { drawn, expanded } = collapsedDragRects('resize', start, EXPANDED, 16, -16 * steps, FRAME, STEP16);
+                    expect(drawn).toEqual(rect(100, 900 - (162 + 16 * (steps - 1)), 616, 162 + 16 * (steps - 1)));
+                    expect(expanded).toEqual(drawn);
+                }
+            });
+
+            it('takes a large first step (Shift) as the expand too, and counts the steps after it from there', () => {
+                const shift: ResizeInput = { by: 'step', firstUp: 64 };
+                expect(collapsedDragRects('resize', start, EXPANDED, 0, -64, FRAME, shift).drawn.top).toBe(900 - 162);
+                expect(collapsedDragRects('resize', start, EXPANDED, 0, -80, FRAME, shift).drawn.top).toBe(900 - 178);
+            });
+
+            it('goes back to collapsed when the steps come back down to where they began', () => {
+                const back = collapsedDragRects('resize', start, EXPANDED, 0, 0, FRAME, STEP16);
+                expect(back.unfolded).toBe(false);
+                expect(back.drawn).toEqual(start);
+            });
+
+            it('steps up from a collapsed panel already past the minimum by the step itself', () => {
+                const high = rect(100, 700, 600, 200);
+                const { drawn } = collapsedDragRects('resize', high, EXPANDED, 0, -16, FRAME, STEP16);
+                expect(drawn).toEqual(rect(100, 684, 600, 216));
+            });
+
+            it('grows no further than the top of the safe viewport', () => {
+                const { drawn } = collapsedDragRects('resize', start, EXPANDED, 0, -5000, FRAME, STEP16);
+                expect(drawn).toEqual(rect(100, 0, 600, 900));
+            });
         });
     });
 

@@ -27,9 +27,10 @@ import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
  * The chat panel's own keys have a test of their own (#6941, the owner's
  * "keyboard and controller walk, not screenshots"): a send keeps focus in
  * the field, and the collapsed panel's Move and Resize grips grab, step and
- * drop by the keyboard in the square and by a pad on a floor. Resize grows
- * the collapsed panel from its own height, step by step, and the drop ends it
- * expanded at that size (owner 2026-12-17). The pad half
+ * drop by the keyboard in the square and by a pad on a floor. Resize's first
+ * step up expands the collapsed panel to the minimum height and every step
+ * after grows it by one, and the drop ends it expanded at that size (owner
+ * 2026-12-17). The pad half
  * is on a floor because that is where a pad reaches the HUD at all: HUD
  * focus mode (R3, the d-pad, A) is the floor's (`dungeon-hud-overlay`), and
  * in the square a pad's A is the walker's. The geometry of every state is
@@ -371,27 +372,30 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
             expect(resized.left, 'from the same left edge').toBeCloseTo(moved.left, 0);
             expect(resized.gapUnderFooter, 'no space under the footer').toBeLessThanOrEqual(1);
 
-            // Resize up: the collapsed panel grows from its own height, one
-            // step a press and never a snap to its saved expanded height, and
-            // the drop ends it expanded at the size it was let go at.
-            const grows = 6;
+            // Resize up by the keys: the first step is the expand, to the
+            // minimum height (never the saved expanded height), and every
+            // step after grows it by one step; the drop ends it expanded at
+            // the size it was let go at (owner 2026-12-17). A pointer's
+            // growth follows the grip instead, unit-tested in
+            // chat-widget-layout.spec.ts.
+            const grows = 4;
             const minHeight = await page.evaluate(
                 em => em * parseFloat(getComputedStyle(document.querySelector('app-chat-widget')!).fontSize),
                 BALANCE.chatFloat.minHeightEm,
             );
             await page.keyboard.press('Enter');
             expect(await grabbed(page, '.chat-resize'), 'Enter grabbed Resize again').toBe('true');
+            const expandedTo = Math.max(minHeight, resized.height + step);
             for (let i = 1; i <= grows; i++) {
                 await page.keyboard.press('ArrowUp');
                 // The floating preview is drawn at the next render.
                 await expect
-                    .poll(async () => (await panelBox(page)).height, { message: `${i} step(s) taller than the collapsed panel` })
-                    .toBeCloseTo(resized.height + i * step, 0);
+                    .poll(async () => (await panelBox(page)).height, { message: `step ${i}: expanded, then ${i - 1} step(s) taller` })
+                    .toBeCloseTo(expandedTo + (i - 1) * step, 0);
                 expect((await panelBox(page)).bottom, 'on the same foot').toBeCloseTo(resized.bottom, 0);
             }
             const growing = await panelBox(page);
             expect(growing.folded, 'the preview shows the whole log').toBe(false);
-            expect(growing.height, `${grows} steps reach the expanded minimum`).toBeGreaterThanOrEqual(minHeight);
             await page.keyboard.press('Enter');
             await expect.poll(() => grabbed(page, '.chat-resize'), { message: 'Enter dropped Resize again' }).toBe('false');
             await expect(panel).not.toHaveClass(/log-folded/);
