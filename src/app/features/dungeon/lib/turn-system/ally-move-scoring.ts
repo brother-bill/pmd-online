@@ -83,7 +83,14 @@ import { iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from
 import { landedDamage } from './landed-damage';
 import { RangeResolver } from './range-resolver';
 import { floatsOverGround, hasStatus, screenScalarFor } from './status-engine';
-import { strikeDamageContext, strikeHitChance, strikeMoveAccuracy, strikeMoveType, type StrikeUse } from './strike-inputs';
+import {
+    strikeDamageContext,
+    strikeHitChance,
+    strikeMoveAccuracy,
+    strikeMoveType,
+    strikeSpeciesOf,
+    type StrikeUse,
+} from './strike-inputs';
 
 /** One damaging option: a move (or the regular attack) aimed one way. */
 export interface AllyDamageOption {
@@ -213,8 +220,8 @@ export function estimateStrike(
         let rolls: number[];
         try {
             const result = calculatePMDDamage(
-                attacker.speciesName,
-                target.speciesName,
+                strikeSpeciesOf(attacker),
+                strikeSpeciesOf(target),
                 name,
                 strikeDamageContext(attacker, target, name, use, context, false, typeless),
             );

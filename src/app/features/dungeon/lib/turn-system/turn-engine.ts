@@ -107,6 +107,8 @@ import {
     abilityResistsWarp,
     abilitySleepAura,
     abilitySpeedBoostInterval,
+    abilityFormeAt,
+    type FormeAbilityMoment,
     abilitySuppressesExplosions,
     abilityBlocksWeatherChip,
     abilityClearsScreensOnFloorEntry,
@@ -1160,11 +1162,13 @@ export class TurnEngine implements TurnEngineContext {
     onDoughSeedEaten?: () => boolean;
 
     /**
-     * A move switched a party body's forme (`changeForme`; Relic Song): the
-     * scene redraws its sprite in the forme's art and keeps the forme for
-     * the rest of the run. The body's numbers have already changed.
+     * A move switched a party body's forme (`changeForme`; Relic Song), or
+     * its ability did (Schooling, Stance Change and the rest): the scene
+     * redraws its sprite in the forme's art and keeps the forme for the rest
+     * of the run. The body's numbers have already changed. `quiet` (Hunger
+     * Switch's flip) asks for no party cue: the line is not printed anywhere.
      */
-    onFormeChanged?: (body: DungeonEntity) => void;
+    onFormeChanged?: (body: DungeonEntity, quiet?: boolean) => void;
 
     /**
      * The roster's side of a TM taught to a run copy (the Pit), asked
@@ -4430,6 +4434,9 @@ export class TurnEngine implements TurnEngineContext {
         ];
         for (const member of party) {
             this.tickSpeedBoost(member);
+            // Schooling, Shields Down, Hunger Switch (#6486, part 18): the
+            // end of the member's turn, the main series' end of turn.
+            this.applyFormeAbility(member, 'turnEnd');
             // Practice Swinger IQ: expire the on-miss offense boost (owner-local).
             tickPracticeSwinger(member);
             if (member.stats.hp <= 0 || member.stats.hp >= member.stats.maxHp) {
@@ -7275,6 +7282,9 @@ export class TurnEngine implements TurnEngineContext {
         };
         for (const holder of arrivals) {
             if (!owned(holder)) continue;
+            // Schooling, Shields Down, Tera Shift (#6486, part 18): the
+            // main series' switch-in. `changeForme` refuses a foe.
+            this.applyFormeAbility(holder, 'floorEntry');
             for (const change of abilityFloorEntryStages(holder)) {
                 const landed = CombatResolver.applyAbilityStages(
                     this,
@@ -7330,6 +7340,9 @@ export class TurnEngine implements TurnEngineContext {
             scope === 'leader'
                 ? [this.playerAdapter]
                 : [this.playerAdapter, ...this.getAllAllies().filter(ally => !(shared && ally.id.startsWith('escort-')))];
+        // Zero to Hero (#6486, part 18): leaving the fight is the main
+        // series' switching out, so it takes its Hero Form for good here.
+        for (const body of leaving) this.applyFormeAbility(body, 'leavingFloor');
         let healed = 0;
         for (const body of leaving) {
             const stats = body.stats;
@@ -7621,21 +7634,35 @@ export class TurnEngine implements TurnEngineContext {
      * it, absent again once the body is back in its base forme. Only the
      * leader or one of our own allies: a teammate player's mirror is its
      * owner's to change, and an enemy keeps its forme (nothing redraws a
-     * foe yet). Draws nothing.
+     * foe yet). Draws nothing. An ability's forme comes through here too
+     * (#6486, part 18: Schooling, Stance Change and the rest); `quiet` is
+     * Hunger Switch's flip, which prints no line and is no party cue.
      */
-    changeForme(body: DungeonEntity, formeSpecies: string): boolean {
+    changeForme(body: DungeonEntity, formeSpecies: string, quiet = false): boolean {
         if (body.isRemotePeer || body.isDecoy || isEnemy(body) || body.stats.hp <= 0) return false;
         const from = body.formeSpecies ?? body.speciesName;
         if (sameSpeciesName(from, formeSpecies)) return false;
         body.stats = reformStats(body.stats, from, formeSpecies);
         body.formeSpecies = sameSpeciesName(formeSpecies, body.speciesName) ? undefined : formeSpecies;
-        this.addMessage('dungeon.log.combat.forme-changed', {
-            name: who(body),
-            forme: battleFormeDisplayName(formeSpecies) ?? formeSpecies,
-        });
+        if (!quiet) {
+            this.addMessage('dungeon.log.combat.forme-changed', {
+                name: who(body),
+                forme: battleFormeDisplayName(formeSpecies) ?? formeSpecies,
+            });
+        }
         this.store.syncEntities(this.snapshotEntities());
-        this.onFormeChanged?.(body);
+        this.onFormeChanged?.(body, quiet);
         return true;
+    }
+
+    /**
+     * Formes that change mid-floor (#6486, part 18): the forme `body`'s
+     * ability switches it to at `moment`, made through `changeForme`.
+     * True when it changed. No draws.
+     */
+    private applyFormeAbility(body: DungeonEntity, moment: FormeAbilityMoment): boolean {
+        const change = abilityFormeAt(body, moment);
+        return change !== null && this.changeForme(body, change.forme, change.quiet);
     }
 
     /** Play the walks `swapTeammates` queued, once the strike's swing is over. */
@@ -9794,7 +9821,7 @@ export class TurnEngine implements TurnEngineContext {
             warpEntity: entity => this.warpEntity(entity),
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
             swapTeammates: (user, mate) => this.swapTeammates(user, mate),
-            changeForme: (body, formeSpecies) => this.changeForme(body, formeSpecies),
+            changeForme: (body, formeSpecies, quiet) => this.changeForme(body, formeSpecies, quiet),
             tryReviverIntercept: target => this.tryReviverIntercept(target),
             promptMoveReplace: (entity, newMove) => this.promptMoveReplace(entity, newMove),
             learnLevelUpMoves: (entity, oldLevel, newLevel) =>

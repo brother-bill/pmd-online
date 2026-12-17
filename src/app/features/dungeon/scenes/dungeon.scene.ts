@@ -4386,7 +4386,7 @@ export class DungeonScene extends BaseScene {
             );
         };
         // A move switched a party body's forme (Relic Song): its art follows
-        this.turnEngine.onFormeChanged = body => this.redrawBattleForme(body);
+        this.turnEngine.onFormeChanged = (body, quiet) => this.redrawBattleForme(body, quiet);
         // …and in the Pit, where the body is a copy, its roster member is
         // asked too, before the disc is spent
         this.turnEngine.onStageRosterTeach = (entity, move) => this.stageRosterTeach(entity, move);
@@ -12820,19 +12820,23 @@ export class DungeonScene extends BaseScene {
      * (`captureCarryOver`). A foe never gets here (the engine refuses one).
      * In a party the leader's change goes out as the `formeChange` cue, so
      * every teammate prints its line (`renderPeerCue`); the ghost's art and
-     * the host's mirror follow presence `fm` and the next combat sheet.
+     * the host's mirror follow presence `fm` and the next combat sheet. An
+     * ability changes a forme the same way (#6486, part 18); a `quiet` one
+     * (Hunger Switch's flip every turn) sends no cue, since it has no line.
      */
-    private redrawBattleForme(body: DungeonEntity): void {
+    private redrawBattleForme(body: DungeonEntity, quiet = false): void {
         const leader = this.playerAdapter;
         if (leader && body === leader) {
             this.leaderForme = leader.formeSpecies;
             this.redrawLeaderCoat(leader).catch(this.crashReports.reportRejection('dungeon/leader-forme'));
             if (this.session.isActive()) {
-                this.floorSync.submitIntent({
-                    kind: 'peerCue',
-                    cue: 'formeChange',
-                    forme: leader.formeSpecies ?? leader.speciesName,
-                });
+                if (!quiet) {
+                    this.floorSync.submitIntent({
+                        kind: 'peerCue',
+                        cue: 'formeChange',
+                        forme: leader.formeSpecies ?? leader.speciesName,
+                    });
+                }
                 // Teammates redraw the ghost off presence: send it now.
                 this.partyPresence.publishSoon();
             }

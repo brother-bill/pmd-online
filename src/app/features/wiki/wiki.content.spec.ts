@@ -366,6 +366,9 @@ const FIELD_SETTER_ABILITIES = [
     'Hadron Engine', 'Orichalcum Pulse', 'Delta Stream',
 ];
 
+/** Formes that change mid-floor (#6486, part 18). */
+const FORME_ABILITIES = ['Schooling', 'Shields Down', 'Hunger Switch', 'Zero to Hero', 'Stance Change', 'Tera Shift'];
+
 /** The travel-speed and floor-entry abilities (#6486, part 10). */
 const FLOOR_ENTRY_ABILITIES = ['Quick Feet', 'Slow Start', 'Supersweet Syrup', 'Intrepid Sword', 'Dauntless Shield'];
 
@@ -451,8 +454,8 @@ describe('player wiki derived tables', () => {
         const missing = [...held].filter(name => !PMD_ABILITY_EFFECTS[name]).sort((a, b) => a.localeCompare(b));
         expect(ABILITY_UNBUILT.rows.map(row => row[0])).toEqual(missing);
         expect(ABILITY_COUNTS.unbuilt).toBe(missing.length);
-        // 35 after #6486 part 16; the page has a list to show until the last is built.
-        expect(missing.length).toBeGreaterThan(30);
+        // 27 after #6486 parts 16 and 18; the page has a list to show until the last is built.
+        expect(missing.length).toBeGreaterThan(20);
         for (const [name, holders, effect] of ABILITY_UNBUILT.rows) {
             expect(holders, name).not.toBe('');
             // The words the game itself falls back to for this ability.
@@ -464,7 +467,7 @@ describe('player wiki derived tables', () => {
         // Mega Rayquaza, until Delta Stream was built; no Mega's ability is
         // left on the list.)
         expect(row('Mummy')[1].split(', ')).toEqual(['Yamask', 'Cofagrigus']);
-        expect(row('Zero to Hero')[1]).toBe('Palafin');
+        expect(row('Commander')[1]).toBe('Tatsugiri');
         // Missing from the page before: a player meets these in dungeons.
         for (const name of ['Illusion', 'Mummy']) expect(row(name), name).toBeDefined();
         // Built since (#6486), so off the list: each was the most common in its turn.
@@ -517,6 +520,9 @@ describe('player wiki derived tables', () => {
         // Hadron Engine and Delta Stream (Mega Rayquaza's row was here), and
         // Seed Sower and Orichalcum Pulse, whose damage half alone worked.
         for (const name of FIELD_SETTER_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the formes that change mid-floor (#6486, part 18): Wishiwashi,
+        // Minior, Morpeko, Palafin, Aegislash and Terapagos had nothing else.
+        for (const name of FORME_ABILITIES) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie,

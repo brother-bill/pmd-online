@@ -48,6 +48,7 @@ import {
     strikeIsSureHit,
     strikeMoveAccuracy,
     strikeMoveType,
+    strikeSpeciesOf,
     type StrikeMoveType,
     type StrikeUse,
 } from './strike-inputs';
@@ -121,6 +122,7 @@ import {
     activeAbilities,
     hasActiveAbility,
     withAbilitiesSuppressed,
+    abilityStanceForme,
 } from './ability-engine';
 import {
     iqHealMultiplier,
@@ -510,6 +512,9 @@ export class CombatResolver {
         // which Stomping Tantrum reads on the user's NEXT use. It is written
         // after the strike resolves, so a single-strike move (Stomping
         // Tantrum, or the move a Metronome calls) reads the one before.
+        // Stance Change (#6486, part 18): the forme is taken before the
+        // first strike is worked out, so its stats are the ones that hit.
+        this.switchStance(attacker, action, context);
         const single = (strikeTargets?: DungeonEntity[]) => () => {
             const results = this.resolveStrike(attacker, action, context, strikeTargets);
             recordMoveOutcome(attacker, action, moveUseFailed(results));
@@ -2040,6 +2045,21 @@ export class CombatResolver {
     }
 
     /**
+     * Stance Change (#6486, part 18; pmd-ability-effects.ts, "Formes that
+     * change mid-floor"): just before a use, Aegislash takes its Blade Forme
+     * for a damaging move or its regular attack, and its Shield Forme for
+     * King's Shield. Through the engine's `changeForme`, as Relic Song's
+     * change, so only a party-side body changes (a teammate player's mirror
+     * on the floor host through `resolvePartyStrike`'s). Nothing is drawn.
+     */
+    private static switchStance(attacker: DungeonEntity, action: EntityAction, context: TurnEngineContext): void {
+        if (attacker.stats.hp <= 0 || (isEnemy(attacker) && !attacker.isRemotePeer)) return;
+        const damaging = !action.moveName || strikesOnCast(action.moveName);
+        const change = abilityStanceForme(attacker, action.moveName, damaging);
+        if (change) context.changeForme?.(attacker, change.forme);
+    }
+
+    /**
      * Destiny Bond (EoS): damage `victim` takes from a move — a hit, its
      * recoil, a fixed number — is dealt to every body it has linked as well,
      * the same number, with its own line and its own faint. Only a move's
@@ -2506,7 +2526,7 @@ export class CombatResolver {
         try {
             wouldBe = setDamage !== null
                 ? setDamageResult(setDamage)
-                : calculatePMDDamage(attacker.speciesName, target.speciesName, moveName, {
+                : calculatePMDDamage(strikeSpeciesOf(attacker), strikeSpeciesOf(target), moveName, {
                       ...strikeDamageContext(attacker, target, moveName, use, context, false),
                       powerAbilityFired: false,
                   });
@@ -2987,8 +3007,8 @@ export class CombatResolver {
             damageResult = setDamage !== null
                 ? setDamageResult(setDamage)
                 : calculatePMDDamage(
-                      attacker.speciesName,
-                      target.speciesName,
+                      strikeSpeciesOf(attacker),
+                      strikeSpeciesOf(target),
                       moveName,
                       {
                           ...strikeDamageContext(attacker, target, moveName, use, context, isCritical, typeless),
