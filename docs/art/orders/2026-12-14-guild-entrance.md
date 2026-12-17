@@ -64,12 +64,21 @@ with walls and a tunnel mouth, drawn in G-3 for the picked variant (doc 87
 
 ## Wiring, once the art is published
 
-1. Upload, then `pnpm run audit:asset-refs -- --write`, so
-   `scripts/assets/cdn-keys.json` holds the new keys before code names them.
-2. The contract's new objects come with the v5 export (`square_v5_atlas.py`
-   cuts the atlas), and the opening's lanterns and spill are rows in
-   `square-v5-station-lights.ts` (doc 87 §3.5.5).
-3. The 5327 fallback takes none of it (doc 87 §3.5.6).
+1. Build the upload with `tile_concepts.py ship <live v5 export> <sources>
+   <out>`: the H2 pieces over the live export, the painting under its own
+   hashed key (`base-<fnv1a32>.png`, never over `base.png`), the banner
+   post's collider, the atlas and `publish.json`, which lists the new keys,
+   the replaced ones and the upload order. The rows above that say
+   `base.png` are that hashed painting.
+2. Upload in `publish.json`'s order and purge the two replaced URLs, then
+   `pnpm run audit:asset-refs -- --write`, so `scripts/assets/cdn-keys.json`
+   holds the new keys.
+3. The code switches the stairwell on by itself when the contract carries
+   the banner (`v5GuildStairsDrawn`); the opening's lanterns and spill are
+   rows in `square-v5-station-lights.ts` (doc 87 §3.5.5). A later upstream
+   v5 re-export goes through `ship` again, or the stairwell is gone from the
+   square (the code then switches it off again).
+4. The 5327 fallback takes none of it (doc 87 §3.5.6).
 
 Credit, in `docs/asset-attribution.md` when it lands: PMDO's CanyonCamp
 (PMDCollab/RawAsset) and Explorers of Sky's earth stairs (`p01p03a`), beside
