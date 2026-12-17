@@ -1,0 +1,153 @@
+import {
+    DAILY_BOARD_MAX_MISSIONS,
+    REGISTER_CONFIG,
+    SAVE_LIMITS,
+    gameDayKey,
+    generateDailyBoard,
+} from '@singularity/pmd-contracts';
+import { BALANCE, BOARD } from '../../../shared/config/balance.config';
+import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
+import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
+import { RANK_TIERS } from '../../../shared/config/rank.config';
+import { REGIONS } from '../../../shared/config/regions/regions.config';
+import {
+    CLAIMED_BOARD_JOB_KEEP_DAYS,
+    staleClaimedBoardJobs,
+} from '../../../shared/lib/mission-ledger/board-claim-window';
+import {
+    claimedHistoryOverflow,
+    staleClaimedRescueJobs,
+    type LedgerDocLike,
+} from '../../../shared/lib/mission-ledger/claimed-history';
+import { STORY_QUESTS, storyQuestToMission } from '../../story/config/story-quests';
+
+/**
+ * The keepers of the save's lists, against the catalogs they count
+ * (`SAVE_LIMITS` in pmd-contracts' save-schema.ts). A list with no keeper
+ * fills its bound in normal play, and the cloud then refuses the whole save,
+ * which stays on one device: PMD-ONLINE-CV, 2026-12-16, when claimed rescues
+ * filled the 256-doc mission ledger and three players' saves stopped, and
+ * the item registry (1,136 ids) had already outgrown the 1,024 storage rows.
+ *
+ * Each keeper is (a) gameplay refusing first, (b) a catalog the bound is at
+ * least twice, or (c) a prune rule with a keep window. The catalogs live
+ * here, not in the contract, so this is where a keeper breaks: a catalog
+ * that outgrows its headroom, or a prune window that no longer fits, fails
+ * CI here rather than a player's sync. The fix is to raise the bound in
+ * pmd-contracts, and api-time deploys it before pmd-online ships.
+ *
+ * Here because it reads the story's catalog, and a platform spec cannot
+ * import a feature; settings owns the save file.
+ */
+
+/** A bound holds at least this many times what its catalog can put in the list. */
+const HEADROOM = 2;
+
+describe('save list keepers (PMD-ONLINE-CV)', () => {
+    describe('(b) catalogs, with headroom', () => {
+        it('storage: one row per item id, and the item registry is at most half of storageMax', () => {
+            // Every kind of item storage holds is in the registry: furniture,
+            // wallpapers and floors, materials, TMs, held items. A storage row
+            // is keyed by its item id and removed when emptied, so a save
+            // never has more rows than the registry has ids.
+            const items = Object.keys(ITEM_REGISTRY).length;
+            expect(items).toBeGreaterThan(1000);
+            expect(items * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.storageMax);
+        });
+
+        it('dungeon ids: the dungeons and the regions are each at most half of dungeonIdsMax', () => {
+            const dungeonIds = new Set(DUNGEON_REGISTRY.map(dungeon => dungeon.id));
+            expect(dungeonIds.size).toBe(DUNGEON_REGISTRY.length);
+            expect(dungeonIds.size * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.dungeonIdsMax);
+            expect(REGIONS.length * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.dungeonIdsMax);
+        });
+    });
+
+    describe('(a) gameplay refuses first', () => {
+        it('roster: the client caps it at the contract’s rosterCap, one number', () => {
+            expect(BALANCE.rosterCap).toBe(REGISTER_CONFIG.rosterCap);
+        });
+
+        it('bag: the largest bag is at most half of bagMax', () => {
+            const largestBag = Math.max(...RANK_TIERS.map(tier => tier.bagSlots));
+            expect(largestBag * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.bagMax);
+        });
+    });
+
+    describe('(c) the mission ledger: prune windows and a safety net', () => {
+        /** One claimed story doc per story quest, ever: the id is the quest's, and a claimed one is never pruned. */
+        const storyDocs = STORY_QUESTS.length;
+        /**
+         * What the safety net may never drop: the story quests' docs and the
+         * jobs not yet claimed (`acceptMission` refuses past
+         * `BOARD.maxAcceptedMissions`, every board alike).
+         */
+        const neverDropped = storyDocs + BOARD.maxAcceptedMissions;
+        /**
+         * Claimed daily board jobs a week's window keeps: every board dated
+         * from `CLAIMED_BOARD_JOB_KEEP_DAYS` game days ago to today, each at
+         * its fullest.
+         */
+        const dailyWindow = (CLAIMED_BOARD_JOB_KEEP_DAYS + 1) * DAILY_BOARD_MAX_MISSIONS;
+
+        it('one doc per story quest: the ids are distinct', () => {
+            const ids = new Set(STORY_QUESTS.map(quest => storyQuestToMission(quest).id));
+            expect(ids.size).toBe(storyDocs);
+        });
+
+        it('keeps what the net may not drop at most half of missionsMax', () => {
+            expect(neverDropped * HEADROOM).toBeLessThanOrEqual(SAVE_LIMITS.missionsMax);
+        });
+
+        it('fits a full daily window beside it, leaving a quarter of the ledger for the week’s rescues', () => {
+            expect(neverDropped + dailyWindow).toBeLessThanOrEqual(SAVE_LIMITS.missionsMax * 0.75);
+        });
+
+        it('brings the heaviest ledger the game can build back under missionsMax', () => {
+            const now = Date.parse('2026-12-16T15:00:00.000Z');
+            const today = gameDayKey(new Date(now));
+            const docs: LedgerDocLike[] = [];
+            const doc = (id: string, over: Partial<LedgerDocLike>): LedgerDocLike => ({
+                id,
+                boardDate: '',
+                status: 'claimed',
+                acceptedAt: new Date(now - 60_000).toISOString(),
+                missionJson: {},
+                ...over,
+            });
+            for (const quest of STORY_QUESTS)
+                docs.push(doc(storyQuestToMission(quest).id, { missionJson: { kind: 'story' } }));
+            for (let i = 0; i < BOARD.maxAcceptedMissions; i++)
+                docs.push(doc(`player-rescue-active-${i}`, { status: 'accepted' }));
+            // A full board claimed on every day of the window, and on the
+            // week before it (which the window drops).
+            const day = 24 * 60 * 60 * 1000;
+            for (let back = 0; back <= 2 * CLAIMED_BOARD_JOB_KEEP_DAYS + 1; back++) {
+                const date = gameDayKey(new Date(now - back * day));
+                for (const mission of generateDailyBoard(date))
+                    docs.push(doc(mission.id, { boardDate: date }));
+            }
+            // A rescuer with no rate limit: a hundred board rescues and a
+            // hundred code rescues this week, and as many last month.
+            for (let i = 0; i < 100; i++) {
+                docs.push(doc(`player-rescue-week-${i}`, { acceptedAt: new Date(now - (i % 6) * day).toISOString() }));
+                docs.push(doc(`player-rescue-code-week-${i}`, { acceptedAt: new Date(now - (i % 6) * day).toISOString() }));
+                docs.push(doc(`player-rescue-old-${i}`, { acceptedAt: new Date(now - 30 * day).toISOString() }));
+            }
+            expect(docs.length).toBeGreaterThan(SAVE_LIMITS.missionsMax);
+
+            // What `SaveService.pruneClaimedHistory` does before every push.
+            const stale = new Set(
+                [...staleClaimedBoardJobs(docs, today), ...staleClaimedRescueJobs(docs, now)].map(d => d.id),
+            );
+            const pruned = docs.filter(d => !stale.has(d.id));
+            const overflow = new Set(claimedHistoryOverflow(pruned).map(d => d.id));
+            const kept = pruned.filter(d => !overflow.has(d.id));
+
+            expect(kept.length).toBe(SAVE_LIMITS.missionsMax);
+            // Nothing the net may not drop was dropped.
+            expect(kept.filter(d => d.status !== 'claimed')).toHaveLength(BOARD.maxAcceptedMissions);
+            expect(kept.filter(d => d.id.startsWith('story-'))).toHaveLength(storyDocs);
+        });
+    });
+});

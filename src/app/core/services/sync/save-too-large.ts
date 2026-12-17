@@ -27,7 +27,34 @@ export function isTooLargeStatus(status: number): boolean {
     return status === 413;
 }
 
-/** What is reported when a push is refused for size: the keyed code, where, and how big. */
+/** The most fields a report names; the rest are counted. */
+const FIELDS_REPORTED = 5;
+
+/**
+ * The save fields a size refusal names (`schema`): each zod issue's path,
+ * dotted, with list positions as `*` so one field is one entry however many
+ * of its items failed, and the bound when the issue carries one
+ * (`missions (max 256)`). The next PMD-ONLINE-CV is then read off the
+ * report, not a production database (2026-12-16: it took a prod query to
+ * learn the mission ledger was the field). Empty when the error is not a
+ * zod error.
+ */
+export function saveSizeFields(error: unknown): string[] {
+    const issues = (error as { issues?: unknown } | null)?.issues;
+    if (!Array.isArray(issues)) return [];
+    const fields = new Set<string>();
+    for (const issue of issues) {
+        const { path, maximum } = (issue ?? {}) as { path?: unknown; maximum?: unknown };
+        const at = Array.isArray(path)
+            ? path.map(part => (typeof part === 'number' ? '*' : String(part))).join('.')
+            : '';
+        const bound = typeof maximum === 'number' || typeof maximum === 'bigint' ? ` (max ${maximum})` : '';
+        fields.add(`${at || '(save)'}${bound}`);
+    }
+    return [...fields].sort();
+}
+
+/** What is reported when a push is refused for size: the keyed code, where, how big, and which fields. */
 export class SaveTooLargeError extends Error {
     readonly code = SAVE_ERRORS.tooLarge;
 
@@ -35,11 +62,21 @@ export class SaveTooLargeError extends Error {
         readonly source: SaveTooLargeSource,
         /** UTF-8 bytes of the PUT body, when it was serialized. */
         readonly bytes: number | null,
+        /** The fields over their bounds (`saveSizeFields`), when this device's parse found them. */
+        readonly fields: readonly string[] = [],
     ) {
         super(
             `${SAVE_ERRORS.tooLarge}: refused by ${source}` +
-                (bytes === null ? '' : ` at ${bytes} bytes (ceiling ${SAVE_LIMITS.maxBodyBytes})`),
+                (bytes === null ? '' : ` at ${bytes} bytes (ceiling ${SAVE_LIMITS.maxBodyBytes})`) +
+                describeFields(fields),
         );
         this.name = 'SaveTooLargeError';
     }
+}
+
+function describeFields(fields: readonly string[]): string {
+    if (fields.length === 0) return '';
+    const named = fields.slice(0, FIELDS_REPORTED).join(', ');
+    const more = fields.length - FIELDS_REPORTED;
+    return ` at ${named}${more > 0 ? ` and ${more} more` : ''}`;
 }

@@ -9955,7 +9955,7 @@ export const BOARD = {
  * call, the session renewal and its one retry included (`pmdCall`).
  *
  * They are generous on purpose. A save body runs up to
- * `SAVE_LIMITS.maxBodyBytes` (3 MiB) both ways, and the cost of a bound
+ * `SAVE_LIMITS.maxBodyBytes` (4 MiB) both ways, and the cost of a bound
  * that is too short is a save that never syncs on a slow link, while the
  * cost of one that is too long is only a checkpoint that waits. A pull that
  * runs out pushes nothing, the same as any other pull with no answer.

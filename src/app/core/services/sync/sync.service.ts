@@ -119,6 +119,7 @@ import {
     SAVE_TOO_LARGE_NOTICE,
     SaveTooLargeError,
     isTooLargeStatus,
+    saveSizeFields,
     type SaveTooLargeSource,
 } from './save-too-large';
 
@@ -1461,7 +1462,7 @@ export class SyncService {
             } catch (error) {
                 // The server's own schema, refusing only on size: sending it
                 // would be the same refusal, so say so instead.
-                if (isSaveSizeRefusal(error)) return this.refusedTooLarge('schema', null);
+                if (isSaveSizeRefusal(error)) return this.refusedTooLarge('schema', null, saveSizeFields(error));
                 throw error;
             }
             // The account this push is for, named in it (ticket #4061):
@@ -1644,13 +1645,19 @@ export class SyncService {
      * A push refused for size (`save-too-large.ts`): nothing was stored, and
      * the save stays whole on this device. The player hears it once a
      * session, through the notice banner, and it is reported once too, with
-     * the size, because the fix is ours (raise `SAVE_LIMITS`), not theirs.
+     * the size and, for this device's own parse, the fields over their
+     * bounds, because the fix is ours (raise `SAVE_LIMITS`, or give the list
+     * a keeper), not theirs.
      */
-    private refusedTooLarge(source: SaveTooLargeSource, bytes: number | null): 'too-large' {
+    private refusedTooLarge(
+        source: SaveTooLargeSource,
+        bytes: number | null,
+        fields: readonly string[] = [],
+    ): 'too-large' {
         if (!this.tooLargeAnnounced) {
             this.tooLargeAnnounced = true;
             this.notices.show(SAVE_TOO_LARGE_NOTICE);
-            this.crashReports.reportRejection('sync/save-too-large')(new SaveTooLargeError(source, bytes));
+            this.crashReports.reportRejection('sync/save-too-large')(new SaveTooLargeError(source, bytes, fields));
         }
         return 'too-large';
     }
