@@ -86,7 +86,7 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * engine does with the ability, read off the code that applies it
  * (ability-engine.ts, pmd-damage.ts and the callers they name), including
  * where that differs from Explorers of Sky: the
- * weather setters work on solo floors only, Pickup is a teammate's. When a
+ * terrain setters work on solo floors only, Pickup is a teammate's. When a
  * mechanic changes, its line changes with it. A new line is written fresh:
  * never paste one from elsewhere. A count or chance the engine reads from
  * `BALANCE` is interpolated rather than typed, so a retune cannot leave the
@@ -437,6 +437,41 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * floor it reads (`StatusEngine.syncHeldSpeed`). Quark Drive needs no
  * footing: Electric Terrain's own boost reaches only a grounded mover,
  * but the ability reads the floor, so a floating Iron Moth has it too.
+ *
+ * ## Terrain and weather setters
+ *
+ * The weather setters (`weatherSetter`) are settled as a floor begins by
+ * `FloorWeather` (floor-weather.ts), Explorers of Sky's order deciding
+ * between two of them (`resolveWeatherVerdicts`). On a party floor the floor
+ * host settles the sky from its own board and every teammate's verdicts,
+ * which ride presence (`wab`), and sends it to the rest. Orichalcum Pulse is
+ * a sun verdict there and Delta Stream a clear one, Air Lock's, so neither
+ * needed a new wire word. Each also has a half of its own. Orichalcum Pulse
+ * and Hadron Engine (`fieldStatBoost`) raise Attack in sun and Special
+ * Attack on Electric Terrain by `BALANCE.abilities.fieldStatScalar`, a
+ * pmd-damage step off the sky and terrain the damage context carries,
+ * however the sky or terrain came; the calc is handed neither
+ * (`APPLIED_HERE`), because it would need a terrain in its field, and its
+ * terrain rules are the combat resolver's floor scale here. Delta Stream
+ * (`strongWinds`) keeps its clear sky's strong winds while a living holder
+ * is on the floor: pmd-damage rolls a Flying slot that a move would hit
+ * super effectively as neutral, both in the calc's roll and on the PMD
+ * chart, off `PMDDamageContext.strongWinds`.
+ *
+ * The terrain setters (`terrainSetter`: the four Surges and Hadron Engine)
+ * lay their terrain for the rest of the floor as it begins, beside the
+ * other floor-entry abilities (`TurnEngine.applyFloorEntryTerrain`), the
+ * first of Electric, Grassy, Misty and Psychic Terrain winning a tie.
+ * Sand Spit and Seed Sower (`hitSetsField`) start a sandstorm, or lay
+ * Grassy Terrain for the move's turns, when a damaging hit by another
+ * Pokémon leaves the holder standing (`reactToHit`, through
+ * `TurnEngine.setFieldByAbility`). A sky Sand Spit starts is set only on
+ * the game that owns the floor's sky (solo, or the floor host, whose sky
+ * then goes to every player), as a weather move's is. A terrain an ability
+ * lays is solo-only: a floor's terrain has no wire field, and each screen
+ * of a party lays one from the casts it sees, so an ability's terrain on
+ * one screen would be a floor the other screens never have. Their lines
+ * say so.
  *
  * ## Charge, copying and partners
  *
@@ -1120,6 +1155,43 @@ export type PMDAbilityMechanic =
      */
     | { kind: 'highestStatBoost'; weather?: string; terrain?: PMDTerrain; scalar: number; speedLevels: number }
     /*
+     * Terrain and weather setters (#6486, part 16): see "Terrain and weather
+     * setters" in the header.
+     */
+    /**
+     * As a solo floor begins with the holder on it, `terrain` covers the
+     * floor for the rest of it, as the move of that name lays it (the four
+     * Surges, Hadron Engine). Read beside the other floor-entry abilities
+     * (`TurnEngine.applyFloorEntryTerrain`, through `floorEntryTerrain`).
+     * Never on a party floor: a floor's terrain has no wire field. Reads no RNG.
+     */
+    | { kind: 'terrainSetter'; terrain: PMDTerrain }
+    /**
+     * A damaging hit by another Pokémon that the holder survives starts
+     * `weather` (Sand Spit's sandstorm, the store's token) or lays `terrain`
+     * (Seed Sower's Grassy Terrain), unless the floor already has it. Read in
+     * `reactToHit`; the turn engine's door (`TurnEngine.setFieldByAbility`)
+     * starts a sky only on the game that owns it and lays a terrain only on a
+     * solo floor. Reads no RNG.
+     */
+    | { kind: 'hitSetsField'; weather?: 'sandstorm'; terrain?: PMDTerrain }
+    /**
+     * While the floor's sky is `weather` (Orichalcum Pulse's sun) or its
+     * terrain is `terrain` (Hadron Engine's Electric Terrain), the holder's
+     * `stat` is `scalar` times as high: a pmd-damage step on the hits it
+     * strikes with that stat (`fieldStatBoost`). The calc's own rule is
+     * never handed either (`APPLIED_HERE`). Reads no RNG.
+     */
+    | { kind: 'fieldStatBoost'; stat: 'atk' | 'spa'; weather?: string; terrain?: PMDTerrain; scalar: number }
+    /**
+     * While a living holder is on the floor, a move that is super effective
+     * on a Flying type because of that type hits the Flying type as a
+     * neutral one instead (Delta Stream). A pmd-damage step off
+     * `PMDDamageContext.strongWinds`, which the strike context sets from
+     * the bodies on the floor (`abilityStrongWindsOnFloor`). Reads no RNG.
+     */
+    | { kind: 'strongWinds' }
+    /*
      * Charge, copying and partners (#6486, part 21): see that section of the
      * header.
      */
@@ -1354,6 +1426,54 @@ function stagesText(pmdSteps: number): string {
     return `${word} stage${stages === 1 ? '' : 's'}`;
 }
 
+/**
+ * The weather setters' party rule, for every one of their lines
+ * (`weatherSetter`): on a party floor the floor host settles the sky from
+ * every team's abilities and the wild side's (floor-weather.ts).
+ */
+const WEATHER_SETTER_PARTY =
+    "On a party floor it counts too, on any player's team or on the wild side: the floor host's game settles the sky for every player.";
+
+/** What a weather setter does as a floor begins, `sky` its whole sentence (`weatherSetter`). */
+const WEATHER_SETTER_LINE = (sky: string): string =>
+    `When a floor begins with it on the floor, ${sky} ${WEATHER_SETTER_PARTY}`;
+
+/** Air Lock, Cloud Nine and Delta Stream's sky: clear, over any other weather ability (`resolveWeatherVerdicts`). */
+const CLEAR_SKY = 'the floor starts with clear skies instead of rolling its weather, whatever other weather ability is there.';
+
+/**
+ * Why a terrain an ability lays stays off a party floor: a floor's terrain
+ * has no wire field, and each player's game lays one from the moves it sees.
+ */
+const TERRAIN_SOLO_ONLY =
+    "On a party floor it lays none: each player's game lays a terrain from the moves it sees used, and nothing would tell the other games about one an ability laid.";
+
+/** The terrain names a line prints, by the floor conditions' tokens. */
+const TERRAIN_NAMES: Readonly<Record<PMDTerrain, string>> = {
+    electricTerrain: 'Electric Terrain',
+    grassyTerrain: 'Grassy Terrain',
+    mistyTerrain: 'Misty Terrain',
+    psychicTerrain: 'Psychic Terrain',
+};
+
+/**
+ * The four Surges and Hadron Engine, one line (`terrainSetter`). Two of
+ * them on one floor settle by `TERRAIN_SETTER_ORDER`, which the line names.
+ */
+const TERRAIN_SETTER_LINE = (terrain: PMDTerrain, extra = ''): string =>
+    `In a solo run, when a floor begins with it on the floor, ${TERRAIN_NAMES[terrain]} covers the whole floor, as the move ${TERRAIN_NAMES[terrain]} would, until another terrain replaces it or a move ends it. If another terrain ability is there too, the first of Electric, Grassy, Misty and Psychic Terrain is the one laid.${extra} ${TERRAIN_SOLO_ONLY}`;
+
+/** A stat factor in words ("a third higher"), for Orichalcum Pulse's and Hadron Engine's lines. */
+const raiseText = (factor: number): string =>
+    ({ [4 / 3]: 'a third higher', 1.5: 'half again as high', 2: 'twice as high' } as Record<number, string>)[factor] ?? `${factor} times as high`;
+
+/** The damage the same factor adds, in words ("a third more"). */
+const moreText = (factor: number): string =>
+    ({ [4 / 3]: 'a third more', 1.5: 'half again as much', 2: 'double the' } as Record<number, string>)[factor] ?? `${factor} times the`;
+
+/** What a hit sets off for Sand Spit and Seed Sower (`hitSetsField`), in words. */
+const HIT_SURVIVED = "another Pokémon's move or regular attack damages it and it survives";
+
 /** Keyed by the @pkmn ability name (exact casing from species.abilities). */
 export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Aftermath: {
@@ -1363,7 +1483,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Air Lock': {
         name: 'Air Lock',
-        description: 'In a solo run, when a floor begins with it on the floor, the floor starts with clear skies instead of rolling its weather. On a party floor it does nothing.',
+        description: WEATHER_SETTER_LINE(CLEAR_SKY),
         mechanic: { kind: 'weatherSetter', weather: 'clear' },
     },
     'Anger Point': {
@@ -1415,7 +1535,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Cloud Nine': {
         name: 'Cloud Nine',
-        description: 'In a solo run, when a floor begins with it on the floor, the floor starts with clear skies instead of rolling its weather. On a party floor it does nothing.',
+        description: WEATHER_SETTER_LINE(CLEAR_SKY),
         mechanic: { kind: 'weatherSetter', weather: 'clear' },
     },
     'Color Change': {
@@ -1464,12 +1584,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Drizzle: {
         name: 'Drizzle',
-        description: 'In a solo run, when a floor begins with it on the floor, rain falls for the whole floor. On a party floor it does nothing.',
+        description: WEATHER_SETTER_LINE('rain falls for the whole floor.'),
         mechanic: { kind: 'weatherSetter', weather: 'rain' },
     },
     Drought: {
         name: 'Drought',
-        description: 'In a solo run, when a floor begins with it on the floor, the sun shines for the whole floor. On a party floor it does nothing.',
+        description: WEATHER_SETTER_LINE('the sun shines for the whole floor.'),
         mechanic: { kind: 'weatherSetter', weather: 'sun' },
     },
     'Early Bird': {
@@ -1735,7 +1855,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Sand Stream': {
         name: 'Sand Stream',
-        description: `In a solo run, when a floor begins with it on the floor, a sandstorm blows for ${BALANCE.damagingWeatherTurns} turns. On a party floor it does nothing.`,
+        description: WEATHER_SETTER_LINE(`a sandstorm blows for ${BALANCE.damagingWeatherTurns} turns.`),
         mechanic: { kind: 'weatherSetter', weather: 'sandstorm' },
     },
     'Sand Veil': {
@@ -2049,7 +2169,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Snow Warning': {
         name: 'Snow Warning',
-        description: `In a solo run, when a floor begins with it on the floor, hail falls for ${BALANCE.damagingWeatherTurns} turns. On a party floor it does nothing.`,
+        description: WEATHER_SETTER_LINE(`hail falls for ${BALANCE.damagingWeatherTurns} turns.`),
         mechanic: { kind: 'weatherSetter', weather: 'hail' },
     },
     // Defeatist came after Explorers of Sky (generation 5), but the whole of
@@ -2720,6 +2840,58 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: `Its moves and regular attack deal ${factorText(ABILITY_TUNING.stakeoutScalar)} damage to a Pokémon in the turn it arrives where it stands: everyone on a floor in that floor's first turn, a Pokémon that turns up partway through a floor in its first turn there, and a Pokémon warped to a new spot in the turn it lands.`,
         mechanic: { kind: 'freshTargetPower', scalar: ABILITY_TUNING.stakeoutScalar },
     },
+    // Terrain and weather setters (#6486, part 16): see that section of the header.
+    'Electric Surge': {
+        name: 'Electric Surge',
+        description: TERRAIN_SETTER_LINE('electricTerrain'),
+        mechanic: { kind: 'terrainSetter', terrain: 'electricTerrain' },
+    },
+    'Grassy Surge': {
+        name: 'Grassy Surge',
+        description: TERRAIN_SETTER_LINE('grassyTerrain'),
+        mechanic: { kind: 'terrainSetter', terrain: 'grassyTerrain' },
+    },
+    'Misty Surge': {
+        name: 'Misty Surge',
+        description: TERRAIN_SETTER_LINE('mistyTerrain'),
+        mechanic: { kind: 'terrainSetter', terrain: 'mistyTerrain' },
+    },
+    'Psychic Surge': {
+        name: 'Psychic Surge',
+        description: TERRAIN_SETTER_LINE('psychicTerrain'),
+        mechanic: { kind: 'terrainSetter', terrain: 'psychicTerrain' },
+    },
+    'Hadron Engine': {
+        name: 'Hadron Engine',
+        description: TERRAIN_SETTER_LINE(
+            'electricTerrain',
+            ` On Electric Terrain, however it came, its Special Attack is ${raiseText(ABILITY_TUNING.fieldStatScalar)}, so its special moves deal ${moreText(ABILITY_TUNING.fieldStatScalar)} damage. It need not be touching the ground.`,
+        ),
+        mechanic: { kind: 'terrainSetter', terrain: 'electricTerrain' },
+        also: [{ kind: 'fieldStatBoost', stat: 'spa', terrain: 'electricTerrain', scalar: ABILITY_TUNING.fieldStatScalar }],
+    },
+    'Orichalcum Pulse': {
+        name: 'Orichalcum Pulse',
+        description: `${WEATHER_SETTER_LINE('the sun shines for the whole floor.')} In sun, however it came, its Attack is ${raiseText(ABILITY_TUNING.fieldStatScalar)}, so its physical moves and its regular attack deal ${moreText(ABILITY_TUNING.fieldStatScalar)} damage. Body Press and Foul Play, which strike with another stat, do not.`,
+        mechanic: { kind: 'weatherSetter', weather: 'sun' },
+        also: [{ kind: 'fieldStatBoost', stat: 'atk', weather: 'sunny', scalar: ABILITY_TUNING.fieldStatScalar }],
+    },
+    'Delta Stream': {
+        name: 'Delta Stream',
+        description: `${WEATHER_SETTER_LINE(CLEAR_SKY)} While it is on the floor, no move is super effective on a Pokémon for being Flying-type: Electric-, Ice- and Rock-type moves hit the Flying type as a neutral hit, and a second type still counts as usual.`,
+        mechanic: { kind: 'weatherSetter', weather: 'clear' },
+        also: [{ kind: 'strongWinds' }],
+    },
+    'Sand Spit': {
+        name: 'Sand Spit',
+        description: `When ${HIT_SURVIVED}, a sandstorm starts blowing for ${BALANCE.damagingWeatherTurns} turns, unless one already is. On a party floor the floor host's game starts it, and every player's sky follows.`,
+        mechanic: { kind: 'hitSetsField', weather: 'sandstorm' },
+    },
+    'Seed Sower': {
+        name: 'Seed Sower',
+        description: `In a solo run, when ${HIT_SURVIVED}, Grassy Terrain covers the floor for ${BALANCE.floorConditionTurns.grassyTerrain} turns, as the move Grassy Terrain would, unless it already does. ${TERRAIN_SOLO_ONLY}`,
+        mechanic: { kind: 'hitSetsField', terrain: 'grassyTerrain' },
+    },
     'Wind Power': {
         name: 'Wind Power',
         description: `When a wind move, such as Gust, Air Slash or Hurricane, damages it and it survives, it becomes Charged. ${CHARGED_LINE}`,
@@ -2839,6 +3011,44 @@ export function highestStatBoost(
         }
     }
     return undefined;
+}
+
+/** What `fieldStatBoost` raises right now: the ability, the stat, and by how much. */
+export interface FieldStatBoost {
+    ability: string;
+    stat: 'atk' | 'spa';
+    scalar: number;
+    /** The sky or the terrain that switched it on: the store's own token. */
+    when: string;
+}
+
+/**
+ * Orichalcum Pulse, Hadron Engine: the stat `abilities` raise under the
+ * floor's `weather` and `terrain`, or undefined when none is on. Read by
+ * pmd-damage, on the hits the holder strikes with that stat.
+ */
+export function fieldStatBoost(
+    abilities: readonly string[],
+    weather: string | null | undefined,
+    terrain: string | null | undefined,
+): FieldStatBoost | undefined {
+    for (const ability of abilities) {
+        for (const mechanic of getPMDAbilityMechanics(ability)) {
+            if (mechanic.kind !== 'fieldStatBoost') continue;
+            const when = mechanic.weather !== undefined && mechanic.weather === weather
+                ? mechanic.weather
+                : mechanic.terrain !== undefined && mechanic.terrain === terrain
+                    ? mechanic.terrain
+                    : undefined;
+            if (when !== undefined) return { ability, stat: mechanic.stat, scalar: mechanic.scalar, when };
+        }
+    }
+    return undefined;
+}
+
+/** Does one of `abilities` hold the strong winds (`strongWinds`, Delta Stream)? */
+export function holdsStrongWinds(abilities: readonly string[]): boolean {
+    return abilities.some(ability => getPMDAbilityMechanics(ability).some(mechanic => mechanic.kind === 'strongWinds'));
 }
 
 /** The factor `abilities` put on their holder's weight (`weightScalar`): 1 for none. */

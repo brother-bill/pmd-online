@@ -58,7 +58,7 @@ import {
 } from './entity-queries';
 import { onPlayerTeam } from './strike-inputs';
 import { DungeonPathfinder } from './dungeon-pathfinder';
-import type { ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
+import type { AbilityField, ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import {
@@ -126,6 +126,7 @@ import {
     abilityKnockoutStages,
     abilityFloorEntryFoeDrop,
     abilityFloorEntrySlow,
+    floorEntryTerrain,
     abilityFloorEntryStages,
 } from './ability-engine';
 import {
@@ -255,6 +256,14 @@ import type { PlayerInput } from './player-input';
  */
 const FAINTED = 'dungeon.log.combat.fainted';
 const REVIVED = 'dungeon.log.item.revived';
+
+/**
+ * The line a sky an ability starts is announced with (Sand Spit's, part 16
+ * of #6486): the floor weather's own flavor line for that sky.
+ */
+const SKY_STARTED_KEYS: Readonly<Record<'sandstorm', string>> = {
+    sandstorm: 'dungeon.log.weather.flavor.sandstorm',
+};
 
 /** The screens Screen Cleaner takes down (Aurora Veil lays these two as well). */
 const SCREEN_CLEANER_CLEARS: readonly StatusType[] = ['reflect', 'lightScreen'];
@@ -1688,6 +1697,7 @@ export class TurnEngine implements TurnEngineContext {
 
             this.applyFloorEntryPickup();
             this.applyScreenCleaner(this.everyoneOnFloor());
+            this.applyFloorEntryTerrain();
             this.applyFloorEntryAbilities(this.everyoneOnFloor());
             this.applyHospitality();
             this.noteArrivals(this.everyoneOnFloor());
@@ -7252,6 +7262,49 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The terrain setters (#6486, part 16: the four Surges, Hadron Engine):
+     * as a solo floor begins, the terrain the bodies on it lay
+     * (`floorEntryTerrain`) covers it for the rest of the floor, replacing
+     * none, since a floor begins bare. Once a floor, as the weather setters
+     * are, so a late spawn lays none. Never on a party floor: a floor's
+     * terrain has no wire field, and each screen lays one from the casts it
+     * sees. No draws.
+     */
+    private applyFloorEntryTerrain(): void {
+        if (this.puppetEnemyPhase !== undefined) return;
+        const laid = floorEntryTerrain(this.everyoneOnFloor());
+        if (!laid) return;
+        this.store.setFloorCondition(laid.terrain, null, [...TERRAINS]);
+        this.addMessage('dungeon.log.ability.entry-stats', { name: who(laid.holder), ability: laid.ability });
+        this.addMessage('dungeon.log.weather.condition.began', { condition: floorConditionLabel(laid.terrain) });
+    }
+
+    /**
+     * TurnEngineContext: Sand Spit and Seed Sower (#6486, part 16). A sky is
+     * started only on the game that owns it (solo, or the floor host, whose
+     * `FloorWeather` sends the change to the party), for
+     * `BALANCE.damagingWeatherTurns`, as an arrival's damaging sky lasts. A
+     * terrain is laid only on a solo floor, for the move's turns
+     * (`BALANCE.floorConditionTurns`), replacing any other. Nothing changes,
+     * and nothing is said, when the floor already has it. No draws.
+     */
+    setFieldByAbility(holder: DungeonEntity, field: AbilityField, ability: string): boolean {
+        if ('weather' in field) {
+            if (this.followsHostWeather() || this.getWeather() === field.weather) return false;
+            this.store.setWeather(field.weather, BALANCE.damagingWeatherTurns);
+            this.addMessage('dungeon.log.ability.hit-stats', { name: who(holder), ability });
+            this.addMessage(SKY_STARTED_KEYS[field.weather], { weather: field.weather });
+            return true;
+        }
+        if (this.puppetEnemyPhase !== undefined) return false;
+        if (activeTerrain(this.getFloorConditions()) === field.terrain) return false;
+        this.store.setFloorCondition(field.terrain, BALANCE.floorConditionTurns[field.terrain], [...TERRAINS]);
+        this.addMessage('dungeon.log.ability.hit-stats', { name: who(holder), ability });
+        this.addMessage('dungeon.log.weather.condition.began', { condition: floorConditionLabel(field.terrain) });
+        return true;
+    }
+
+    /**
      * The abilities that act as their holder arrives on a floor (#6486, part
      * 10; pmd-ability-effects.ts, "Floor entry and travel speed"): everyone,
      * as a floor begins, or a late spawn as it lands. Slow Start lays its
@@ -9831,6 +9884,7 @@ export class TurnEngine implements TurnEngineContext {
             getFloorBodies: () => this.getFloorBodies(),
             layAbilityTrap: (at, trapType) => this.layAbilityTrap(at, trapType),
             takeItemByAbility: (taker, loser, ability) => this.takeItemByAbility(taker, loser, ability),
+            setFieldByAbility: (holder, field, ability) => this.setFieldByAbility(holder, field, ability),
             fetchMissedThrow: (itemKey, thrower, at) => this.fetchMissedThrow(itemKey, thrower, at),
             warpEntity: entity => this.warpEntity(entity),
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
