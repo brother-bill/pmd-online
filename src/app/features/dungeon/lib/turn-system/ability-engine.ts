@@ -1373,6 +1373,13 @@ export interface AbilityHitHooks {
      */
     takeItem?(taker: DungeonEntity, from: DungeonEntity, ability: string): boolean;
     /**
+     * Make `holder` Charged (Wind Power, Electromorphosis: `hitCharges`)
+     * through the status engine, so the status rides the strike's
+     * `statusApplied` to the other copies. True when it landed. Absent in a
+     * harness that never reads that row.
+     */
+    charge?(holder: DungeonEntity): boolean;
+    /**
      * Give each body in `changes` its new ability for the floor (Mummy,
      * Lingering Aroma, Wandering Spirit: `contactGivesAbility`,
      * `contactSwapsAbility`), through the turn engine's one door
@@ -1495,7 +1502,8 @@ export function resolveDefenderOnHit(
     // waits for a living attacker that did not slip away; a stat change on
     // the holder or around it does not.
     for (const { name, mechanic } of mechanicsOf(defender)) {
-        const answers = !(mechanic.kind === 'hitStatChange' && mechanic.target !== 'attacker');
+        const answers =
+            !(mechanic.kind === 'hitStatChange' && mechanic.target !== 'attacker') && mechanic.kind !== 'hitCharges';
         if (answers && (!counters || attacker.stats.hp <= 0)) continue;
         reactToHit(attacker, defender, move, damageDealt, hooks, name, mechanic, facts);
     }
@@ -1681,6 +1689,13 @@ function reactToHit(
             }
             break;
         }
+        case 'hitCharges':
+            // Wind Power, Electromorphosis (#6486, part 21): the holder's
+            // own state, so it waits on no living attacker. No draw.
+            if (!hooks.charge || (mechanic.on === 'wind' && !dexFlags(move)?.['wind'])) break;
+            hooks.addMessage('dungeon.log.ability.hit-stats', { name: who(defender), ability });
+            hooks.charge(defender);
+            break;
         case 'contactTakesItem':
             // Pickpocket (#6486, part 13): a contact move or the regular
             // attack (a blow, as the guards read it), from a foe. The turn
@@ -1983,6 +1998,57 @@ export function abilityRaiseCopiers(raised: DungeonEntity, bodies: readonly Dung
  */
 export function abilityHoldsAgainstMoves(entity: DungeonEntity): string | undefined {
     return held(entity, 'moveAnchor')?.name;
+}
+
+/*
+ * Charge, copying and partners (#6486, part 21): pmd-ability-effects.ts,
+ * "Charge, copying and partners". Wind Power and Electromorphosis are
+ * defender reactions, in `reactToHit`; none of these reads the RNG.
+ */
+
+/** Is `moveName` a dance (the dex's `dance` flag), the moves Dancer copies? */
+export function isDanceMove(moveName: string | undefined): boolean {
+    return !!moveName && !!dexFlags({ name: moveName })?.['dance'];
+}
+
+/**
+ * Dancer: the bodies among `bodies` that copy the dance `user` just used:
+ * standing, no decoy, not `user`, within their row's reach (Chebyshev),
+ * either side, in `bodies`' order. The caller keeps to the holders it owns,
+ * to a solo floor, to once a turn, and to a dance that was not itself
+ * copied (or called).
+ */
+export function abilityDanceCopiers(user: DungeonEntity, bodies: readonly DungeonEntity[]): TeamAbility[] {
+    const out: TeamAbility[] = [];
+    for (const holder of bodies) {
+        if (holder.id === user.id || holder.isDecoy || (holder.stats?.hp ?? 0) <= 0) continue;
+        const dancer = held(holder, 'copyDance');
+        if (dancer && chebyshev(holder.position, user.position) <= dancer.mechanic.radius) {
+            out.push({ holder, ability: dancer.name });
+        }
+    }
+    return out;
+}
+
+/**
+ * Commander: the holder among `bodies` that commands `partner` (a body of
+ * its row's `partner` species on the holder's side, in the team abilities'
+ * reach, `teammatesNear`), with the stages it gives, or undefined. One
+ * command however many holders stand near.
+ */
+export function abilityCommandedPartner(
+    partner: DungeonEntity,
+    bodies: readonly DungeonEntity[],
+): (TeamAbility & { stages: Partial<Record<HitStat, number>> }) | undefined {
+    if ((partner.stats?.hp ?? 0) <= 0 || partner.isDecoy) return undefined;
+    for (const holder of teammatesNear(partner, bodies)) {
+        for (const { name, mechanic } of mechanicsOf(holder)) {
+            if (mechanic.kind === 'partnerStatRise' && mechanic.partner === partner.speciesName) {
+                return { holder, ability: name, stages: mechanic.stages };
+            }
+        }
+    }
+    return undefined;
 }
 
 /** When the turn engine asks a `formeChange` ability for its forme (`abilityFormeAt`). */
