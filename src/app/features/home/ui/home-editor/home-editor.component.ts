@@ -678,9 +678,10 @@ const WALKER_DIRECTIONS: Readonly<Record<string, InputAction>> = {
                    panel reserves what the dock says it reaches: screen px on
                    #game-container, divided by --ui-scale into design px.
                    0 when the dock is outside the canvas (a portrait phone),
-                   and a tall resting transcript shrinks the panel until the
-                   log fades (BALANCE.chatIdleFadeMs) rather than covering
-                   it. */
+                   and a tall resting transcript shrinks the panel rather
+                   than covering it: until the log fades (BALANCE.chatIdleFadeMs)
+                   when it is folded, and for as long as it stays expanded
+                   when it is not, since an expanded log never fades. */
                 bottom: calc(16px + var(--hud-dock-block-size, 0px) / var(--ui-scale, 1));
                 right: calc(16px + env(safe-area-inset-right, 0px) / var(--ui-scale, 1));
                 width: min(560px, calc(var(--ui-box-w, 1920px) - 32px));

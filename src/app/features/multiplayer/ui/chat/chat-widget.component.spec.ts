@@ -1389,6 +1389,106 @@ describe('ChatWidgetComponent — the corner it lives in', () => {
         }
     });
 
+    /*
+     * Owner local test 2026-12-17 (#6941, bug 2): "While expanded it must
+     * not collapse after inactivity". Only a folded resting log fades.
+     */
+    describe('the idle fade: a folded log only', () => {
+        const foldArrow = (ui: Awaited<ReturnType<typeof setup>>) =>
+            ui.root.querySelector<HTMLButtonElement>('button.log-fold')!;
+        const idle = (ui: Awaited<ReturnType<typeof setup>>) => ui.panel()!.classList.contains('idle');
+        const folded = (ui: Awaited<ReturnType<typeof setup>>) => ui.panel()!.classList.contains('log-folded');
+
+        async function squareWithALine() {
+            const ui = await setup(Scenes.HubWorld);
+            ui.session.join('QK7PW3');
+            ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
+            ui.detect();
+            ui.session.onChat?.({ k: 't', p: '', t: 'meet at the well', ts: 1000, seq: 0 }, 'peer-a');
+            ui.detect();
+            return ui;
+        }
+
+        beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+        afterEach(() => vi.useRealTimers());
+
+        it('never fades or collapses an unfolded resting log in the square, however long it is quiet', async () => {
+            const ui = await squareWithALine();
+            expect(ui.panel()!.classList.contains('resting')).toBe(true);
+            expect(folded(ui)).toBe(false);
+            expect(foldArrow(ui).getAttribute('aria-expanded')).toBe('true');
+
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs * 3);
+            ui.detect();
+            expect(idle(ui)).toBe(false);
+            expect(folded(ui)).toBe(false);
+            expect(foldArrow(ui).getAttribute('aria-expanded')).toBe('true');
+            expect(ui.panel()!.textContent).toContain('meet at the well');
+        });
+
+        it('still fades a folded log, on a clock that starts when it is folded', async () => {
+            const ui = await squareWithALine();
+            // Quiet long past the fade time while expanded: nothing.
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs * 2);
+            ui.detect();
+            expect(idle(ui)).toBe(false);
+
+            foldArrow(ui).click();
+            ui.detect();
+            expect(folded(ui)).toBe(true);
+            // Folding started the clock: not a moment early...
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs - 1);
+            ui.detect();
+            expect(idle(ui), 'the clock started at the fold, not at the last line').toBe(false);
+            // ...and then the footer is all that is left.
+            vi.advanceTimersByTime(2);
+            ui.detect();
+            expect(idle(ui)).toBe(true);
+            expect(foldArrow(ui).getAttribute('aria-expanded')).toBe('false');
+        });
+
+        it('unfolds a faded, folded log from the corner arrow, and it stays unfolded past the fade time', async () => {
+            const ui = await squareWithALine();
+            foldArrow(ui).click();
+            ui.detect();
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
+            ui.detect();
+            expect(idle(ui)).toBe(true);
+
+            foldArrow(ui).click();
+            ui.detect();
+            expect(idle(ui)).toBe(false);
+            expect(folded(ui)).toBe(false);
+            expect(foldArrow(ui).getAttribute('aria-expanded')).toBe('true');
+
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs * 3);
+            ui.detect();
+            expect(idle(ui), 'an expand the player asked for stays').toBe(false);
+            expect(folded(ui)).toBe(false);
+            expect(foldArrow(ui).getAttribute('aria-expanded')).toBe('true');
+        });
+
+        it('brings a faded log back when it is unfolded any other way (the floor\'s L key, the setting), and it stays', async () => {
+            const ui = await squareWithALine();
+            const settings = TestBed.inject(UiSettingsService);
+            settings.toggleDungeonHudFold('log', false);
+            ui.detect();
+            expect(folded(ui)).toBe(true);
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
+            ui.detect();
+            expect(idle(ui)).toBe(true);
+
+            settings.toggleDungeonHudFold('log', false);
+            ui.detect();
+            expect(folded(ui)).toBe(false);
+            expect(idle(ui)).toBe(false);
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs * 3);
+            ui.detect();
+            expect(idle(ui)).toBe(false);
+            expect(foldArrow(ui).getAttribute('aria-expanded')).toBe('true');
+        });
+    });
+
     it('stays pinned to the newest line, including from a fractional scroll position', async () => {
         const ui = await setup(Scenes.Dungeon);
         ui.store.startDungeon();
@@ -1952,7 +2052,11 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
             expect(ui.input()!.hasAttribute('tabindex')).toBe(false);
             for (const row of ui.rows()) expect(row.disabled).toBe(true);
 
-            // ...and off a floor it fades to its footer, the way back in.
+            // ...and off a floor, folded, it fades to its footer, the way
+            // back in (expanded it stays: owner 2026-12-17, #6941).
+            ui.root.querySelector<HTMLButtonElement>('button.log-fold')!.click();
+            ui.detect();
+            expect(ui.panel()?.classList.contains('log-folded')).toBe(true);
             vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
             ui.detect();
             expect(ui.panel()?.classList.contains('idle')).toBe(true);
@@ -3508,17 +3612,31 @@ describe('ChatWidgetComponent — the corner arrow, the click away and the help 
             ui.detect();
             expectArrow('unfolded', 'true');
 
-            // Faded off a floor: the log goes, the arrow stays and says so…
+            // Unfolded, it never fades (owner 2026-12-17, #6941)…
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs * 3);
+            ui.detect();
+            expect(ui.panel()!.classList.contains('idle')).toBe(false);
+            expectArrow('unfolded and quiet', 'true');
+
+            // …folded and faded off a floor: the log goes, the arrow stays
+            // and says so…
+            corner(ui)!.click();
+            ui.detect();
             vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
             ui.detect();
+            expect(ui.panel()!.classList.contains('log-folded')).toBe(true);
             expect(ui.panel()!.classList.contains('idle')).toBe(true);
-            expectArrow('faded', 'false');
+            expectArrow('folded and faded', 'false');
 
-            // …and one press brings the log back.
+            // …and one press brings the whole log back, to stay.
             corner(ui)!.click();
             ui.detect();
             expect(ui.panel()!.classList.contains('idle')).toBe(false);
+            expect(ui.panel()!.classList.contains('log-folded')).toBe(false);
             expectArrow('woken', 'true');
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs * 3);
+            ui.detect();
+            expectArrow('woken and quiet', 'true');
         } finally {
             vi.useRealTimers();
         }
@@ -3972,6 +4090,10 @@ describe('ChatWidgetComponent — the HUD tab order (owner 2026-12-09: "I can\'t
         vi.useFakeTimers();
         try {
             const ui = await threeLines();
+            // Only a folded log fades (owner 2026-12-17, #6941).
+            ui.panel()!.querySelector<HTMLButtonElement>('.log-fold')!.click();
+            ui.detect();
+            expect(ui.panel()!.classList).toContain('log-folded');
             vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
             ui.detect();
             expect(ui.panel()!.classList).toContain('idle');

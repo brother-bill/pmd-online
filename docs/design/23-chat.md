@@ -300,11 +300,20 @@ Shut, the affordance is the same compact Chat button the hub shows, not a
 full-width row restating the shortcut — the shortcut lives in its title and
 its accessible name.
 
-**It does not stay forever.** Closed and with nothing new for
-`BALANCE.chatIdleFadeMs` (5s), the log fades out and the bar's own fill and
-border go with it, leaving only the compact button in the corner. Any new
-line — combat or chat — brings it straight back, and opening the panel
-suspends the clock entirely. The **button never fades**: it is the only way
+**A folded log does not stay forever; an expanded one does.** Resting,
+folded to its newest two lines, off a floor and with nothing new for
+`BALANCE.chatIdleFadeMs` (5s), the log fades out and the panel shrinks to
+its footer, the chat input, with the corner arrow still standing. Any new
+line — combat or chat — brings it straight back, so does the arrow (which
+unfolds it), and opening the panel suspends the clock entirely. Folding the
+log starts the clock. An **expanded** (unfolded) resting log never fades or
+collapses, however long it is quiet: owner, 2026-12-17 (#6941): "While
+expanded it must not collapse after inactivity". That replaces the
+2026-09-20 rule ("fade away if there was no new output in the last 5
+seconds") for the expanded state; it still holds for the folded one. The
+desktop starts expanded, so a desktop log no longer fades unless the player
+folds it; a phone starts folded and fades as before. A floor's log never
+fades. The **way in never fades** (the footer and the arrow): it is the only way
 back in on touch, and the 2026-09-12 report ("no chat appears") is what a
 hidden entry point costs. The fade uses `visibility`, not `aria-hidden`: the
 log is a focusable `role="log"` region, so `aria-hidden` on it would be a
