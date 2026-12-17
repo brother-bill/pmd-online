@@ -2170,7 +2170,9 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         }
     });
 
-    it('sends, closes the composer, and hands focus back to the game', async () => {
+    it('sends, keeps the composer open, and leaves focus in the field for the next line', async () => {
+        // Owner 2026-12-17 (#6941 bug 3): after Enter sends, the next
+        // message must not need a click.
         const ui = await onAFloor();
         ui.press('t');
         await new Promise(resolve => setTimeout(resolve));
@@ -2182,13 +2184,82 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         ui.detect();
 
         expect(ui.chat.entries().map(e => e.text)).toContain('behind you');
-        // Back to resting: the footer read-only again, history on screen.
-        expect(ui.chat.panelOpen()).toBe(false);
-        expect(ui.input()!.readOnly).toBe(true);
-        expect(ui.panel()!.classList.contains('resting')).toBe(true);
+        // Still composing: the field empty and live, the line in the log.
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(ui.panel()!.classList.contains('resting')).toBe(false);
+        expect(ui.input()!.value).toBe('');
+        expect(ui.input()!.readOnly).toBe(false);
         expect(ui.panel()!.textContent).toContain('behind you');
 
         await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(document.activeElement).toBe(ui.input());
+    });
+
+    it('sends two lines in a row by Enter alone, with no click between them', async () => {
+        const ui = await onAFloor();
+        // Each send a throttle interval after the last: the throttle is not the rule under test.
+        let now = Date.now();
+        const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += BALANCE.chatRateLimitMs + 1));
+        onTestFinished(() => clock.mockRestore());
+        ui.press('t');
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+
+        for (const line of ['left', 'now right']) {
+            expect(document.activeElement).toBe(ui.input());
+            ui.input()!.value = line;
+            ui.input()!.dispatchEvent(new Event('input'));
+            ui.press('Enter');
+            await new Promise(resolve => setTimeout(resolve));
+            ui.detect();
+        }
+
+        expect(ui.chat.entries().map(e => e.text).slice(-2)).toEqual(['left', 'now right']);
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(document.activeElement).toBe(ui.input());
+    });
+
+    it('a press on Send puts focus back in the field', async () => {
+        const ui = await onAFloor();
+        ui.press('t');
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+
+        ui.input()!.value = 'on my way';
+        ui.input()!.dispatchEvent(new Event('input'));
+        // A pointer press moves focus to the button before its click.
+        const send = ui.root.querySelector<HTMLButtonElement>('.send-btn')!;
+        send.focus();
+        send.click();
+        ui.detect();
+
+        expect(ui.chat.entries().map(e => e.text)).toContain('on my way');
+        expect(ui.chat.panelOpen()).toBe(true);
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(document.activeElement).toBe(ui.input());
+        expect(ui.input()!.value).toBe('');
+    });
+
+    it('Escape after a send still rests and hands focus to the game', async () => {
+        const ui = await onAFloor();
+        ui.press('t');
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+
+        ui.input()!.value = 'behind you';
+        ui.press('Enter');
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(document.activeElement).toBe(ui.input());
+
+        ui.press('Escape');
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.input()!.readOnly).toBe(true);
+        expect(ui.panel()!.classList.contains('resting')).toBe(true);
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
         expect(document.activeElement).toBe(ui.canvas);
     });
 
@@ -2260,12 +2331,12 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         expect(document.activeElement).toBe(ui.input());
 
         // ...and the field keeps its own Enter: the line SENDS, the composer
-        // closes, and no gate opened along the way.
+        // stays for the next one, and no gate opened along the way.
         ui.input()!.value = 'anyone at the gate?';
         ui.press('Enter');
         ui.detect();
         expect(ui.chat.entries().map(e => e.text)).toContain('anyone at the gate?');
-        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.chat.panelOpen()).toBe(true);
     });
 
     it('leaves Enter to the Stadium at a walk-up, which uses what is in front of you with it', async () => {
@@ -2882,7 +2953,7 @@ describe('ChatWidgetComponent — the floor’s log is one panel, bottom-left (o
         input.dispatchEvent(new Event('input'));
         input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
         ui.detect();
-        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.chat.panelOpen()).toBe(true);
         const panel = ui.panel()!;
         expect(panel.querySelector('[role="log"]')!.textContent).toContain('hello team');
         expect(panel.querySelector('.input-row')).not.toBeNull();
