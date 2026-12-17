@@ -13,7 +13,7 @@ import { chance, pick, shuffleInPlace, weightedIndex } from '../../../../shared/
 import { ALL_OFFSETS, chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
-import { battleStatsOf, strikeMoveAccuracy, terrainOf } from './strike-inputs';
+import { battleStatsOf, strikeMoveAccuracy, strikeSpeciesOf, terrainOf } from './strike-inputs';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
@@ -866,7 +866,7 @@ function sureDamage(
     context: TurnEngineContext,
 ): number {
     try {
-        const result = calculatePMDDamage(attacker.speciesName, foe.speciesName, moveName, {
+        const result = calculatePMDDamage(strikeSpeciesOf(attacker), strikeSpeciesOf(foe), moveName, {
             attackerHp: attacker.stats.hp,
             defenderHp: foe.stats.hp,
             attackerLevel: attacker.stats.level,

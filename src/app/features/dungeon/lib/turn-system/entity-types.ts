@@ -512,7 +512,8 @@ export interface DungeonEntity {
     /**
      * The dex species of the forme this body fights in when a move switched
      * it (`battle-formes.ts`: Relic Song takes Meloetta to
-     * 'Meloetta-Pirouette'), absent for the base forme. Stats, types and
+     * 'Meloetta-Pirouette'), or its ability did (Schooling takes Wishiwashi
+     * to 'Wishiwashi-School'), absent for the base forme. Stats, types and
      * ability already reflect it (`reformStats`); `speciesName` stays the
      * identity, as with `megaForme`. Set only through the engine's
      * `changeForme`, on a party-side body.
@@ -1018,8 +1019,10 @@ export interface TurnEngineContext {
      * scene, which redraws the sprite. True when the body changed. Only a
      * party-side body changes; the engine refuses an enemy and a teammate
      * player's mirror. Absent (the Colosseum, a headless run): no change.
+     * An ability's forme comes through here too (#6486, part 18: Stance
+     * Change before a use); `quiet` prints no line (Hunger Switch's flip).
      */
-    changeForme?(body: DungeonEntity, formeSpecies: string): boolean;
+    changeForme?(body: DungeonEntity, formeSpecies: string, quiet?: boolean): boolean;
     /**
      * Confusion on a throw: the direction a confused thrower's item really
      * flies, or null for a straight throw. Rolled by the THROWER's engine

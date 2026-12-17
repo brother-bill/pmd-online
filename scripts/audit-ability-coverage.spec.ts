@@ -148,6 +148,12 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
     }
     assert.ok(!row('Dancer').reliant.some(body => body.name === 'Oricorio'));
     assert.equal(row('RKS System').state, 'declined');
+    // And the formes that change mid-floor (#6486, part 18): each is the one
+    // ability of the one species that holds it.
+    for (const name of ['Schooling', 'Shields Down', 'Hunger Switch', 'Zero to Hero', 'Stance Change', 'Tera Shift']) {
+        assert.equal(row(name).state, 'works', name);
+        assert.equal(row(name).reliant.length, 0, name);
+    }
     // Not built yet: Illusion, the most common ability left that does nothing.
     assert.equal(row('Illusion').state, 'inert');
 });
