@@ -19272,7 +19272,11 @@
                 "took-item": "¡{{ability}} de {{name}} le quitó {{item}} a {{target}}!",
                 "held-on": "¡{{ability}} de {{name}} no soltó {{item}}!",
                 "honey-gather": "¡{{ability}} de {{name}} encontró {{item}}!",
-                "ball-fetch": "¡{{ability}} de {{name}} trajo de vuelta {{item}}!"
+                "ball-fetch": "¡{{ability}} de {{name}} trajo de vuelta {{item}}!",
+                "ability-given": "¡{{ability}} de {{name}} pasó a {{target}}!",
+                "ability-swapped": "¡{{ability}} de {{name}} intercambió habilidades con {{target}}! Ahora {{name}} tiene {{copied}}.",
+                "received": "¡{{ability}} de {{name}} tomó {{copied}} de {{source}}!",
+                "traced": "¡{{ability}} de {{name}} copió {{copied}} de {{target}}!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",

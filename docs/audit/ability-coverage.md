@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **173** abilities, held by 1154 bodies (1018 in game).
+- Works: **178** abilities, held by 1165 bodies (1029 in game).
 - Works (damage roll): **45** abilities, held by 347 bodies (327 in game).
 - Damage half only, undocumented: **10** abilities, held by 10 bodies (1 in game).
-- Does nothing: **26** abilities, held by 30 bodies (20 in game).
-- Declined, with a reason: **8** abilities, held by 51 bodies (48 in game).
-- **29** species and formes (18 in game) have no ability that does anything.
+- Does nothing: **22** abilities, held by 25 bodies (15 in game).
+- Declined, with a reason: **7** abilities, held by 45 bodies (42 in game).
+- **24** species and formes (13 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -41,7 +41,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Ability | Gen | In game | Dex | Reliant | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
 | Illusion | 5 | 2 | 2 | 2 | **Zorua**, **Zoroark** | This Pokemon appears as the last Pokemon in the party until it takes direct damage. |
-| Mummy | 5 | 2 | 2 | 2 | **Yamask**, **Cofagrigus** | Pokemon making contact with this Pokemon have their Ability changed to Mummy. |
 | Sand Spit | 8 | 2 | 2 | 0 | **Silicobra**, **Sandaconda** | When this Pokemon is hit by an attack, the effect of Sandstorm begins. |
 | Wind Power | 9 | 2 | 2 | 0 | **Wattrel**, **Kilowattrel** | This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins. |
 | Battery | 7 | 1 | 1 | 1 | **Charjabug** | This Pokemon's allies have the power of their special attacks multiplied by 1.3. |
@@ -52,10 +51,7 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Friend Guard | 5 | 1 | 1 | 0 | **Maushold** | This Pokemon's allies receive 3/4 damage from other Pokemon's attacks. |
 | Gulp Missile | 8 | 1 | 1 | 1 | **Cramorant** | When hit after Surf/Dive, attacker takes 1/4 max HP and -1 Defense or paralysis. |
 | Ice Face | 8 | 1 | 1 | 1 | **Eiscue** | If Eiscue, the first physical hit it takes deals 0 damage. Effect is restored in Snow. |
-| Lingering Aroma | 9 | 1 | 1 | 0 | **Oinkologne** | Making contact with this Pokemon has the attacker's Ability become Lingering Aroma. |
 | Power Spot | 8 | 1 | 1 | 1 | **Stonjourner** | This Pokemon's allies have the power of their moves multiplied by 1.3. |
-| Receiver | 7 | 1 | 1 | 1 | **Passimian** | This Pokemon copies the Ability of an ally that faints. |
-| Wandering Spirit | 8 | 1 | 1 | 1 | **Runerigus** | Pokemon making contact with this Pokemon have their Ability swapped with this one. |
 | Aura Break | 6 | 0 | 1 | 1 | Zygarde | While this Pokemon is active, the Dark Aura and Fairy Aura power modifier is 0.75x. |
 | Delta Stream | 6 | 0 | 1 | 1 | Rayquaza-Mega | On switch-in, strong winds begin until this Ability is not active in battle. |
 | Electric Surge | 7 | 0 | 1 | 1 | Tapu Koko | On switch-in, this Pokemon summons Electric Terrain. |
@@ -92,7 +88,6 @@ The probe column is the first grid point that moved: "its Crunch ×1.50" is the 
 | Anticipation | 9 | 9 | 2 | All it does is warn of a foe's moves, and nothing in a dungeon acts on such a warning. Explorers of Sky gave it no use either. |
 | Illuminate | 7 | 8 | 0 | Spawning a wild Pokémon needs the asynchronous, host-only summon path, and this fires in the middle of a damage roll that cannot wait for it. |
 | Forewarn | 6 | 6 | 0 | All it does is reveal a foe's move, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
-| Trace | 6 | 6 | 1 | An ability is partly baked in when a Pokémon is built, and is not replicated to other players, so swapping one mid-floor would work differently on every screen. |
 | Color Change | 1 | 1 | 1 | The damage calculator is handed the species, and reads its types from there, so a live type change cannot reach a damage roll. |
 | Forecast | 1 | 1 | 1 | Same reason as Color Change — the damage calculator types both sides from the species, so a weather-driven retype would change nothing that hurts. |
 | Multitype | 0 | 1 | 1 | Explorers of Sky never made it work either: the ability is there only as an unused placeholder, and there are no plates to hold. |
@@ -108,7 +103,6 @@ None.
 The candidates this audit finds: each ability that does nothing, each with only its damage half, and each body whose second damage ability the calculator never sees. The owner's call (2026-12-06) is to implement them, most common first, which is the order here. Their tracking is `AUDIT_TRACKING` in `scripts/audit-ability-coverage.ts`.
 
 - **Illusion**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon appears as the last Pokemon in the party until it takes direct damage."
-- **Mummy**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability changed to Mummy."
 - **Sand Spit**: does nothing; held by 2 species met in game (2 in the dex). Main series: "When this Pokemon is hit by an attack, the effect of Sandstorm begins."
 - **Wind Power**: does nothing; held by 2 species met in game (2 in the dex). Main series: "This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins."
 - **Battery**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's allies have the power of their special attacks multiplied by 1.3."
@@ -119,10 +113,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Friend Guard**: does nothing; held by 1 species met in game (1 in the dex). Main series: "This Pokemon's allies receive 3/4 damage from other Pokemon's attacks."
 - **Gulp Missile**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "When hit after Surf/Dive, attacker takes 1/4 max HP and -1 Defense or paralysis."
 - **Ice Face**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Eiscue, the first physical hit it takes deals 0 damage. Effect is restored in Snow."
-- **Lingering Aroma**: does nothing; held by 1 species met in game (1 in the dex). Main series: "Making contact with this Pokemon has the attacker's Ability become Lingering Aroma."
 - **Power Spot**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's allies have the power of their moves multiplied by 1.3."
-- **Receiver**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon copies the Ability of an ally that faints."
-- **Wandering Spirit**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability swapped with this one."
 - **Aura Break**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "While this Pokemon is active, the Dark Aura and Fairy Aura power modifier is 0.75x."
 - **Delta Stream**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, strong winds begin until this Ability is not active in battle."
 - **Electric Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Electric Terrain."
@@ -146,7 +137,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 
 ## Open items
 
-- #6486 Build the 26 abilities that do nothing, most common first: Illusion, Mummy, Sand Spit, Wind Power, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Ice Face, Lingering Aroma, Power Spot, Receiver, Wandering Spirit, Aura Break, Delta Stream, Electric Surge, Grassy Surge, Hadron Engine, Misty Surge, Psychic Surge, RKS System, Teravolt, Turboblaze.
+- #6486 Build the 22 abilities that do nothing, most common first: Illusion, Sand Spit, Wind Power, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Ice Face, Power Spot, Aura Break, Delta Stream, Electric Surge, Grassy Surge, Hadron Engine, Misty Surge, Psychic Surge, RKS System, Teravolt, Turboblaze.
 - #6486 Give the 10 abilities with only their damage half a row of their own, and build the rest of each: Seed Sower, Beads of Ruin, Dark Aura, Fairy Aura, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
 
 ## Species with no working ability
@@ -155,14 +146,11 @@ Every ability they hold does nothing or is declined.
 
 | Pokémon | Abilities |
 |---|---|
-| **Alakazam-Mega** | Trace |
 | **Castform** | Forecast |
 | **Kecleon** | Color Change |
 | Rayquaza-Mega | Delta Stream |
 | **Wormadam** | Anticipation |
 | Arceus | Multitype |
-| **Yamask** | Mummy |
-| **Cofagrigus** | Mummy |
 | **Zorua** | Illusion |
 | **Zoroark** | Illusion |
 | Reshiram | Turboblaze |
@@ -170,7 +158,6 @@ Every ability they hold does nothing or is declined.
 | Zygarde | Aura Break |
 | **Charjabug** | Battery |
 | **Oricorio** | Dancer |
-| **Passimian** | Receiver |
 | Silvally | RKS System |
 | **Mimikyu** | Disguise |
 | Tapu Koko | Electric Surge |
@@ -178,7 +165,6 @@ Every ability they hold does nothing or is declined.
 | Tapu Bulu | Grassy Surge |
 | Tapu Fini | Misty Surge |
 | **Cramorant** | Gulp Missile |
-| **Runerigus** | Wandering Spirit |
 | **Stonjourner** | Power Spot |
 | **Eiscue** | Ice Face |
 | **Flittle** | Anticipation, Frisk |
@@ -267,6 +253,7 @@ Every ability they hold does nothing or is declined.
 | Sand Rush | Works | 6 | 6 |
 | Stench | Works | 6 | 6 |
 | Tough Claws | Works (damage roll) | 6 | 6 |
+| Trace | Works | 6 | 6 |
 | Weak Armor | Works | 6 | 6 |
 | Tangled Feet | Works | 5 | 7 |
 | Magnet Pull | Works | 5 | 6 |
@@ -335,6 +322,7 @@ Every ability they hold does nothing or is declined.
 | Hospitality | Works | 2 | 2 |
 | Immunity | Works | 2 | 2 |
 | Merciless | Works | 2 | 2 |
+| Mummy | Works | 2 | 2 |
 | Normalize | Works | 2 | 2 |
 | Pixilate | Works (damage roll) | 2 | 2 |
 | Poison Heal | Works | 2 | 2 |
@@ -363,10 +351,12 @@ Every ability they hold does nothing or is declined.
 | Hunger Switch | Works | 1 | 1 |
 | Innards Out | Works | 1 | 1 |
 | Light Metal | Works | 1 | 1 |
+| Lingering Aroma | Works | 1 | 1 |
 | Marvel Scale | Works (damage roll) | 1 | 1 |
 | Parental Bond | Works | 1 | 1 |
 | Punk Rock | Works (damage roll) | 1 | 1 |
 | Queenly Majesty | Works | 1 | 1 |
+| Receiver | Works | 1 | 1 |
 | Schooling | Works | 1 | 1 |
 | Shields Down | Works | 1 | 1 |
 | Stall | Works | 1 | 1 |
@@ -374,6 +364,7 @@ Every ability they hold does nothing or is declined.
 | Steelworker | Works (damage roll) | 1 | 1 |
 | Supreme Overlord | Works | 1 | 1 |
 | Triage | Works | 1 | 1 |
+| Wandering Spirit | Works | 1 | 1 |
 | Well-Baked Body | Works | 1 | 1 |
 | Wimp Out | Works | 1 | 1 |
 | Wonder Guard | Works | 1 | 1 |

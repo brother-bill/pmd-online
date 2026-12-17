@@ -393,6 +393,18 @@ export interface EntityStats {
      */
     ballFetched?: boolean;
     /**
+     * Ability swaps (#6486, part 17): the one ability this body holds in
+     * place of both of its own (`ability`, `secondAbility`) for the rest of
+     * the floor, which Mummy, Lingering Aroma, Wandering Spirit, Receiver
+     * or Trace gave it. `activeAbilities` reads it, so every ability rule
+     * and the damage context do too, and Gastro Acid still switches it off.
+     * Set only through the engine's `changeAbilities`. On stats for
+     * `pinchWarped`'s reason: a leader switch keeps it, and the stairs clear
+     * it (`statsAfterRebuild`). It reaches the party on the combat sheet
+     * (`CombatSheet.abilityOverride`) and in presence (`ab`).
+     */
+    abilityOverride?: string;
+    /**
      * The guard chain (EoS, doc 83 §3.14): how many guards in a row this
      * body has put up, each lowering the next one's odds (BALANCE.protect*,
      * `CombatResolver.rollProtectGuard`). `lastTurn` is the
@@ -942,6 +954,17 @@ export interface TurnEngineContext {
      * Hold).
      */
     takeItemByAbility?(taker: DungeonEntity, loser: DungeonEntity, ability: string): boolean;
+    /**
+     * Ability swaps (#6486, part 17): give each body in `changes` its new
+     * ability for the rest of the floor (`EntityStats.abilityOverride`).
+     * All of them or none: true when every body is one this game may
+     * change (living, no decoy, not a body whose ability belongs to its
+     * species or form; a foe only on the floor's authority; a teammate
+     * player's mirror only when it is `resolving`, the mirror whose own
+     * strike the floor host is resolving, which reports it in `self`).
+     * Prints nothing: the caller says which ability did it.
+     */
+    changeAbilities?(changes: readonly { body: DungeonEntity; ability: string }[], resolving?: DungeonEntity): boolean;
     /**
      * Ball Fetch (#6486, part 13): `thrower`'s `itemKey` reached no body and
      * would come down at `at`; an empty-handed holder on the thrower's team

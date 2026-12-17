@@ -19784,7 +19784,11 @@
                 "took-item": "{{name}}'s {{ability}} took {{target}}'s {{item}}!",
                 "held-on": "{{name}}'s {{ability}} kept hold of its {{item}}!",
                 "honey-gather": "{{name}}'s {{ability}} found {{item}}!",
-                "ball-fetch": "{{name}}'s {{ability}} brought back the {{item}}!"
+                "ball-fetch": "{{name}}'s {{ability}} brought back the {{item}}!",
+                "ability-given": "{{name}}'s {{ability}} passed to {{target}}!",
+                "ability-swapped": "{{name}}'s {{ability}} traded abilities with {{target}}! {{name}} now has {{copied}}.",
+                "received": "{{name}}'s {{ability}} took on {{source}}'s {{copied}}!",
+                "traced": "{{name}}'s {{ability}} copied {{target}}'s {{copied}}!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",

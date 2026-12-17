@@ -363,6 +363,9 @@ const HIGHEST_STAT_ABILITIES = ['Protosynthesis', 'Quark Drive'];
 /** Formes that change mid-floor (#6486, part 18). */
 const FORME_ABILITIES = ['Schooling', 'Shields Down', 'Hunger Switch', 'Zero to Hero', 'Stance Change', 'Tera Shift'];
 
+/** Ability swaps (#6486, part 17). */
+const SWAP_ABILITIES = ['Mummy', 'Lingering Aroma', 'Wandering Spirit', 'Receiver', 'Trace'];
+
 /** The travel-speed and floor-entry abilities (#6486, part 10). */
 const FLOOR_ENTRY_ABILITIES = ['Quick Feet', 'Slow Start', 'Supersweet Syrup', 'Intrepid Sword', 'Dauntless Shield'];
 
@@ -448,8 +451,9 @@ describe('player wiki derived tables', () => {
         const missing = [...held].filter(name => !PMD_ABILITY_EFFECTS[name]).sort((a, b) => a.localeCompare(b));
         expect(ABILITY_UNBUILT.rows.map(row => row[0])).toEqual(missing);
         expect(ABILITY_COUNTS.unbuilt).toBe(missing.length);
-        // 42 after #6486 part 15; the page has a list to show until the last is built.
-        expect(missing.length).toBeGreaterThan(35);
+        // 42 after #6486 part 15, 32 after part 17; the page has a list to
+        // show until the last is built.
+        expect(missing.length).toBeGreaterThan(25);
         for (const [name, holders, effect] of ABILITY_UNBUILT.rows) {
             expect(holders, name).not.toBe('');
             // The words the game itself falls back to for this ability.
@@ -458,10 +462,11 @@ describe('player wiki derived tables', () => {
         }
         const row = (name: string) => ABILITY_UNBUILT.rows.find(r => r[0] === name)!;
         // Holders in dex order; a Mega by the name the game gives it.
-        expect(row('Mummy')[1].split(', ')).toEqual(['Yamask', 'Cofagrigus']);
+        expect(row('Illusion')[1].split(', ')).toEqual(['Zorua', 'Zoroark']);
         expect(row('Delta Stream')[1]).toBe('Mega Rayquaza');
         // Missing from the page before: a player meets these in dungeons.
-        for (const name of ['Illusion', 'Mummy']) expect(row(name), name).toBeDefined();
+        // (Mummy was the second until #6486, part 17 built it.)
+        for (const name of ['Illusion']) expect(row(name), name).toBeDefined();
         // Built since (#6486), so off the list: each was the most common in its turn.
         for (const name of ['Leaf Guard', 'Infiltrator', 'Healer']) expect(row(name), name).toBeUndefined();
         // And the team abilities built with Healer: a veil, Telepathy, Victory Star, Hospitality.
@@ -510,6 +515,9 @@ describe('player wiki derived tables', () => {
         // And the formes that change mid-floor (#6486, part 18): Wishiwashi,
         // Minior, Morpeko, Palafin, Aegislash and Terapagos had nothing else.
         for (const name of FORME_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the ability swaps (#6486, part 17): Yamask, Cofagrigus,
+        // Passimian and Runerigus had nothing else, and Trace was declined.
+        for (const name of SWAP_ABILITIES) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie,

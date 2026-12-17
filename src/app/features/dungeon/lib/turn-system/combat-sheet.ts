@@ -55,6 +55,8 @@ export function combatSheetOf(entity: DungeonEntity, extras: CombatSheetExtras =
     if (stats.levelCap !== undefined) sheet.levelCap = stats.levelCap;
     if (stats.ability) sheet.ability = stats.ability;
     if (stats.ability && stats.secondAbility) sheet.secondAbility = stats.secondAbility;
+    // An ability swap's ability for the floor (#6486, part 17); none = its own.
+    if (stats.abilityOverride) sheet.abilityOverride = stats.abilityOverride;
     if (entity.heldItem) sheet.heldItem = entity.heldItem;
     if (stats.combatBonuses) sheet.combatBonuses = { ...stats.combatBonuses };
     if (stats.gender) sheet.gender = stats.gender;

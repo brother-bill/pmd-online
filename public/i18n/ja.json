@@ -19272,7 +19272,11 @@
                 "took-item": "{{name}}の {{ability}}で {{target}}の {{item}}を うばった！",
                 "held-on": "{{name}}は {{ability}}で {{item}}を はなさなかった！",
                 "honey-gather": "{{name}}の {{ability}}で {{item}}を みつけた！",
-                "ball-fetch": "{{name}}の {{ability}}で {{item}}を とってきた！"
+                "ball-fetch": "{{name}}の {{ability}}で {{item}}を とってきた！",
+                "ability-given": "{{name}}の {{ability}}が {{target}}に うつった！",
+                "ability-swapped": "{{name}}の {{ability}}で {{target}}と とくせいを いれかえた！ {{name}}の とくせいは {{copied}}に なった！",
+                "received": "{{name}}の {{ability}}で {{source}}の {{copied}}を うけついだ！",
+                "traced": "{{name}}の {{ability}}で {{target}}の {{copied}}を コピーした！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",

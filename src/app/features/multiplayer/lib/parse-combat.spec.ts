@@ -357,6 +357,14 @@ describe('host-authoritative combat: events (doc 55 §4.2)', () => {
         expect(event({ ...STRIKE_RESOLVED, self: { forme: 3 } })).toBeNull();
     });
 
+    it("keeps a strike's self ability only when the dex knows it, and refuses a non-label (#6486, part 17)", () => {
+        const mummy = event({ ...STRIKE_RESOLVED, self: { ability: 'mummy' } })?.body;
+        expect(mummy?.kind === 'strikeResolved' ? mummy.self : undefined).toEqual({ ability: 'Mummy' });
+        const unknown = event({ ...STRIKE_RESOLVED, self: { heal: 2, ability: 'Not An Ability' } })?.body;
+        expect(unknown?.kind === 'strikeResolved' ? unknown.self : undefined).toEqual({ heal: 2 });
+        expect(event({ ...STRIKE_RESOLVED, self: { ability: 3 } })).toBeNull();
+    });
+
     it('carries hpAfter and fainted on an enemyActed hit, and leaves an older host\'s hit as it was', () => {
         const fresh = event({
             kind: 'enemyActed', enemyId: 'enemy-3', action: 'attack', direction: 'down',
