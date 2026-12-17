@@ -15,6 +15,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
+import { PartyStatusDialogComponent } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { enNode } from '../../../../../testing/en-pack';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
@@ -63,19 +64,22 @@ function snapshot(
 
 const PARTNER = 'roster-partner';
 
-async function render() {
+async function render(opts: { coop?: boolean } = {}) {
     const pad = new Subject<{ type: string; action: string }>();
     const submitAction = vi.fn();
+    const dialogs = { hasOpenDialogs: () => false, open: vi.fn() };
+    // Solo, the Team page lists no online teammates; in a co-op party it
+    // lists one, then Connection.
+    const peers = opts.coop ? [{ peerId: 'p1', name: 'Mira', species: 'Eevee' }] : [];
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         imports: [DungeonGroundMenuComponent],
         providers: [
             { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+            { provide: DialogService, useValue: dialogs },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
-            // Solo: the Party page lists no online teammates.
-            { provide: PARTY_ROSTER, useValue: { isActive: () => false, peers: () => [] } },
+            { provide: PARTY_ROSTER, useValue: { isActive: () => !!opts.coop, peers: () => peers } },
             { provide: TranslationService, useValue: translations },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
         ],
@@ -107,7 +111,9 @@ async function render() {
     return {
         store,
         submitAction,
+        dialogs,
         rows,
+        info: () => host().querySelector('.menu-info')?.textContent?.trim(),
         bagRows,
         focused,
         label,
@@ -143,9 +149,9 @@ describe('ground menu — the cursor row holds DOM focus', () => {
         const view = await render();
         await view.open();
         await view.press('dungeonGroundMenuDown', 3);
-        expect(view.label(view.focused())).toBe('Co-op');
+        expect(view.label(view.focused())).toBe('Options');
         await view.press('dungeonGroundMenuUp');
-        expect(view.label(view.focused())).toBe('Party');
+        expect(view.label(view.focused())).toBe('Team');
     });
 
     it('a key on the focused row steps the listbox once, not twice', async () => {
@@ -154,7 +160,7 @@ describe('ground menu — the cursor row holds DOM focus', () => {
         await view.keyOnFocus('ArrowDown');
         expect(view.label(view.focused())).toBe('Items');
         await view.keyOnFocus('ArrowDown');
-        expect(view.label(view.focused())).toBe('Party');
+        expect(view.label(view.focused())).toBe('Team');
     });
 
     it('left and right on a list page step nothing (they only ever turn the bag)', async () => {
@@ -173,7 +179,7 @@ describe('ground menu — the cursor row holds DOM focus', () => {
         // jsdom synthesises no click from a keydown, so a page change here
         // could only have come from the menu's own document handler.
         await view.keyOnFocus('Enter');
-        expect(view.label(view.focused())).toBe('Party');
+        expect(view.label(view.focused())).toBe('Team');
         view.focused()!.click();
         await view.settle();
         expect(view.rows().map(row => view.label(row))).toEqual(['Squirtle (you)', 'Charmander']);
@@ -186,7 +192,7 @@ describe('ground menu — the cursor row holds DOM focus', () => {
         const view = await render();
         await view.open();
         await view.press('dungeonGroundMenuDown', 2);
-        expect(view.label(view.focused())).toBe('Party');
+        expect(view.label(view.focused())).toBe('Team');
         expect(pressActivationKey(view.focused()!, ' ')).toBe(true);
         await view.settle();
         expect(view.rows().map(row => view.label(row))).toEqual(['Squirtle (you)', 'Charmander']);
@@ -200,20 +206,60 @@ describe('ground menu — the cursor row holds DOM focus', () => {
         const view = await render();
         await view.open();
         await view.press('dungeonGroundMenuDown', 2);
-        expect(view.label(view.focused())).toBe('Party');
+        expect(view.label(view.focused())).toBe('Team');
         await view.press('dungeonGroundMenuConfirm');
         expect(view.label(view.focused())).toBe('Squirtle (you)');
         await view.press('dungeonGroundMenuBack');
-        expect(view.label(view.focused())).toBe('Party');
+        expect(view.label(view.focused())).toBe('Team');
         await view.keyOnFocus('ArrowDown');
-        expect(view.label(view.focused())).toBe('Co-op');
+        expect(view.label(view.focused())).toBe('Options');
     });
+
+    // Owner, 2026-12-17 (#6942): Co-op is the Team page's last row,
+    // Connection, and the pad and keyboard reach it as they reach a member.
+    it('in a co-op party, the pad steps past the members to Connection, and confirm opens the party status screen', async () => {
+        const view = await render({ coop: true });
+        await view.open();
+        await view.press('dungeonGroundMenuDown', 2);
+        await view.press('dungeonGroundMenuConfirm'); // Team
+        expect(view.rows().map(row => view.label(row))).toEqual([
+            'Squirtle (you)',
+            'Charmander',
+            'Mira (Eevee)',
+            'Connection',
+        ]);
+        expect(view.info()).toBe(enNode('story.party.menu.hint'));
+        await view.press('dungeonGroundMenuDown', 3);
+        expect(view.label(view.focused())).toBe('Connection');
+        expect(view.focused()).toBe(view.rows().at(-1));
+        expect(view.info()).toBe(enNode('dungeon.hud.party.connection_hint'));
+        await view.press('dungeonGroundMenuConfirm');
+        expect(view.dialogs.open).toHaveBeenCalledOnce();
+        expect(view.dialogs.open.mock.calls[0][0]).toBe(PartyStatusDialogComponent);
+    });
+
+    for (const key of ['Enter', ' '] as const) {
+        it(`in a co-op party, the keyboard reaches Connection and ${key === ' ' ? 'Space' : key} presses it`, async () => {
+            const view = await render({ coop: true });
+            await view.open();
+            await view.keyOnFocus('ArrowDown');
+            await view.keyOnFocus('ArrowDown');
+            expect(pressActivationKey(view.focused()!, 'Enter')).toBe(true); // Team
+            await view.settle();
+            for (let i = 0; i < 3; i++) await view.keyOnFocus('ArrowDown');
+            expect(view.label(view.focused())).toBe('Connection');
+            expect(pressActivationKey(view.focused()!, key)).toBe(true);
+            await view.settle();
+            expect(view.dialogs.open).toHaveBeenCalledOnce();
+            expect(view.dialogs.open.mock.calls[0][0]).toBe(PartyStatusDialogComponent);
+        });
+    }
 
     it('on Tactics, a pad step moves focus AND the standing order (the radio read)', async () => {
         const view = await render();
         await view.open();
         await view.press('dungeonGroundMenuDown', 2);
-        await view.press('dungeonGroundMenuConfirm'); // Party
+        await view.press('dungeonGroundMenuConfirm'); // Team
         await view.press('dungeonGroundMenuDown');
         await view.press('dungeonGroundMenuConfirm'); // Charmander
         await view.press('dungeonGroundMenuDown'); // past Status

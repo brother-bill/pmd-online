@@ -880,6 +880,8 @@ export class DungeonGroundMenuComponent {
             return this.t('story.party.menu.hint');
         }
         if (state === 'party') {
+            // Past the members: Connection, in a co-op party.
+            if (idx >= this.partyMembers().length) return this.t('dungeon.hud.party.connection_hint');
             return this.t('story.party.menu.hint');
         }
         return '';
@@ -1108,12 +1110,7 @@ export class DungeonGroundMenuComponent {
             case 'main':
                 return this.mainRows();
             case 'party':
-                return this.partyMembers().map(member =>
-                    groundRow(member.label, () => this.openMember(member.id), {
-                        fact: member.fact,
-                        ariaLabel: member.aria ?? undefined,
-                    }),
-                );
+                return this.teamRows();
             // ONE row model (memberActions): Tactics / Switch / Take for an
             // ally, Take alone for the leader. A refused row is aria-disabled,
             // never the disabled attribute: the reason (a foe is next to you,
@@ -1221,7 +1218,9 @@ export class DungeonGroundMenuComponent {
      * item's own submenu (Use / Give / Throw), Unstuck lives in Options
      * (`UnstuckRowComponent`), and Status is a party member's own row
      * (`memberActions`), for the leader, an ally or an online teammate.
-     * "Co-op Status" reads "Co-op".
+     *
+     * Owner, 2026-12-17 (#6942): Party reads "Team", and Co-op is no longer
+     * a row here. It is the Team page's last row, Connection (`teamRows`).
      */
     private readonly mainRows = computed((): GroundOption[] => {
         const bagEmpty = this.store.inventory().length === 0;
@@ -1229,10 +1228,6 @@ export class DungeonGroundMenuComponent {
             groundRow(this.t('dungeon.hud.menu.moves'), () => this.openMoves()),
             groundRow(this.t('dungeon.hud.menu.items'), () => this.openItems(), { disabled: bagEmpty }),
             groundRow(this.t('story.party.menu.title'), () => this.openParty()),
-            // Co-op party status: human teammates' HP, conditions and the
-            // measured ping to each. "Party" above is the team, online
-            // teammates included; this is the connection view.
-            groundRow(this.t('dungeon.hud.menu.coop'), () => this.openPartyStatus()),
             groundRow(this.t('dungeon.hud.menu.options'), () => this.openAudioSettings()),
         ];
         // Report a bug (#6342): the floor and the run are what a report
@@ -1272,6 +1267,26 @@ export class DungeonGroundMenuComponent {
                     disabled: this.tutorialSkip.busy(),
                 }),
             );
+        }
+        return rows;
+    });
+
+    /**
+     * The Team page: you, your allies and your online teammates, then, only
+     * in a co-op party, Connection (owner 2026-12-17, #6942): the party
+     * status screen, with each teammate's HP, conditions and measured ping,
+     * the connection diagnostics and Send a report. The same screen the
+     * town menu's Reports & Connection row and the party rail open.
+     */
+    private readonly teamRows = computed((): GroundOption[] => {
+        const rows = this.partyMembers().map(member =>
+            groundRow(member.label, () => this.openMember(member.id), {
+                fact: member.fact,
+                ariaLabel: member.aria ?? undefined,
+            }),
+        );
+        if (this.session.isActive()) {
+            rows.push(groundRow(this.t('dungeon.hud.menu.coop'), () => this.openPartyStatus()));
         }
         return rows;
     });

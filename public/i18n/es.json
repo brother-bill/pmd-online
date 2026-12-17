@@ -20154,7 +20154,7 @@
                 "give_to": "Dar a…",
                 "unstuck": "Desatascar",
                 "hits-allies": " · alcanza a aliados",
-                "coop": "Cooperativo",
+                "coop": "Conexión",
                 "options": "Opciones",
                 "rest": "Descansar (guardar y salir)",
                 "use": "Usar",
@@ -20311,6 +20311,7 @@
                 "online": "En línea",
                 "status": "Estado",
                 "status_hint": "Características, movimientos y estados de este miembro.",
+                "connection_hint": "HP, estados y ping de tus compañeros en línea, diagnóstico de la conexión y enviar un informe.",
                 "open_menu": "Abrir el menú de {{name}}"
             },
             "requests": {

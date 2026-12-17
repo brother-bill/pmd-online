@@ -34,7 +34,7 @@ of its dialogs. This doc lists them, sets the rule for which way is the
 | **Hub Tab / START menu** | `features/town/ui/hub-menu/hub-menu.component.ts:75` (`MAIN_ROWS`) | 10 rows, 11 while Zosma is shown: Bag, Moves, Status, Co-op, [Zosma], Team (the Register, `:727`), Team name, Team Log (`:744`), Last expedition, Options (Settings, `:755`), Controls (`:761`). It is mounted for every scene with `hubMenu: true` in `shared/config/scene-registry.ts` (HubWorld, HomeRoom, Plot, DistrictNorth, DistrictSouth, Club, Restaurant). |
 | **Escape, per scene** | see right | **Square:** opens Settings (`features/town/scenes/hub-world/hub-world.scene.ts:1726`). **Guild Grounds, Landing, Plot, HomeRoom:** nothing. **Dungeon:** the ground menu (the menu component owns the key; `dungeon.scene.ts:4714`). **Club:** leaves (`club.scene.ts:540`). **Restaurant:** pauses the kitchen (`restaurant.scene.ts:1639`). |
 | **Title main menu** | `shell/scenes/main-menu/main-menu.scene.ts:52` | Play, Player Wiki, Account, Settings → (Audio, Video, Controls, Back). **Video and Controls are `console.info` stubs** (`:92`, `:99`). Only Audio does anything. |
-| **Dungeon ground menu** | `features/dungeon/ui/hud/dungeon-ground-menu.component.ts:1910` | Moves, Items, Throw, Wait, Settings, Party (tactics), Status, Co-op status, Unstuck, Rest, Mega. |
+| **Dungeon ground menu** | `features/dungeon/ui/hud/dungeon-ground-menu.component.ts` (`mainRows`, `teamRows`) | Moves, Items, Team, Options, Report a bug, then the context rows (Share seed, Stairs, Rest, Mega, Dev tools, Skip tutorial). Team lists you, your allies and your online teammates, then Connection (the party status screen), shown only in a co-op party (owner, 2026-12-17, §3.2). At `ee3ca58c` it was Moves, Items, Throw, Wait, Settings, Party (tactics), Status, Co-op status, Unstuck, Rest, Mega. |
 
 The in-game control reference already says **"Menu / Items: Tab / Esc"**
 (`audio-settings-dialog.component.ts:210`). Only the dungeon behaves that way.
@@ -59,7 +59,7 @@ Walk up, press E. Each map's `openStation` is the one switch.
 |---|---|
 | **Register** (`team-management-dialog`) | Chansey `hub-world.scene.ts:642`; Tab → Team `hub-menu.component.ts:727` |
 | **Team Log** | Tab; guild door `guild-grounds.scene.ts:524`; bookshelf `plot.scene.ts:2059`; once after the charter beat `hub-world.scene.ts:1964` |
-| **Party status** | Tab → Co-op; Play Together's button `party-dialog.component.ts:482`; dungeon menu; party sidebar (`party-sidebar.component.ts`) |
+| **Party status** | Tab → Co-op; Play Together's button `party-dialog.component.ts:482`; dungeon menu → Team → Connection; party sidebar's Connection button (`party-sidebar.component.ts`) |
 | **World roster** | Tab → Zosma; Play Together's button `party-dialog.component.ts:490` |
 | **Play Together** (party dialog) | Chimecho; chat's invite `chat-widget.component.ts:1692` |
 | **Settings** (`audio-settings-dialog`) | Tab; square Esc; title; dungeon menu; restaurant title card `restaurant.scene.ts:980` and pause `:1688` |
@@ -79,6 +79,8 @@ The Team Log is no longer reached from the menu (2026-12-10, §3.2): its
 town door is the Guild Hall's left notice board, which took over from the
 Guild Grounds' tree-hut door when that became the hall's entrance; the
 plot's bookshelf and the charter beat's one-time opening stay.
+On a floor, the dungeon ground menu's Co-op row folded into Team as its
+last row, Connection (2026-12-17, §3.2).
 Every other door in the tables above is unchanged.
 
 ---
@@ -170,6 +172,17 @@ most two steps from the main page:
   names (`story.hub_menu.online`, `story.party.status.*`). The dungeon ground
   menu's and party rail's *Co-op* row opens the same screen and was left as
   it is: on a floor it is the party's view.
+- *Co-op folded into Team, on a floor too* (owner, 2026-12-17, #6942). The
+  dungeon ground menu's top page is Moves, Items, **Team**, Options, Report
+  a bug, then the context rows: Party reads Team, as the town menu's row
+  does, and the Co-op row is gone. The Team page lists you, your allies and
+  your online teammates, each with the actions it had (an online teammate's
+  Status still opens the party status screen), then a last row,
+  **Connection**, shown only while a co-op party is up, which opens that
+  screen. The party rail's Co-op button keeps its icon and reads Connection.
+  es "Equipo" / "Conexión", ja "チーム" / "つうしん", after the town menu's
+  Team row and the screen's "Informes y conexión" / "ほうこくと つうしん". The
+  keys keep their names (`story.party.menu.title`, `dungeon.hud.menu.coop`).
 - *Wiki* is the Journal row renamed, label and dialog title alike (the
   tutorial tip and its "Read the Wiki" reply too). `JournalService`, the
   dialog component and the `story.journal.*` keys keep their internal
