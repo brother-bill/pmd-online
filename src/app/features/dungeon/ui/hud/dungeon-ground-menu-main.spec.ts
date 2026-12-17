@@ -33,7 +33,7 @@ import { GENERATOR_VERSION } from '../../lib/dungeon-generator/generator-version
  *    (Esc) when there is nothing to take back;
  *  - the main page lost Wait, Throw, Status and Unstuck (owner
  *    2026-11-03): Unstuck lives in Options (`unstuck-row.component.spec`),
- *    Throw in the item submenu and Status in Party;
+ *    Throw in the item submenu and Status in Team;
  *  - Report a bug follows Options in a build with api-time (#6342).
  */
 function render(opts: { canRest?: boolean; online?: boolean; share?: { kind: CapRunKind; dungeonId: string | null } } = {}) {
@@ -162,19 +162,20 @@ describe('the ground menu cancels a buffered action on Esc / pad B', () => {
 describe('the main page (owner, playtest 2026-11-03)', () => {
     const labels = (view: ReturnType<typeof render>) => view.rows().map(row => row.textContent?.trim() ?? '');
 
-    it('is Moves, Items, Party, Co-op, Options, Report a bug: no Wait, Throw, Status or Unstuck', () => {
+    // Owner, 2026-12-17 (#6942): Party reads Team, and Co-op folded into
+    // it as the Team page's Connection row (`dungeon-ground-menu-party.spec`).
+    it('is Moves, Items, Team, Options, Report a bug: no Co-op, Wait, Throw, Status or Unstuck', () => {
         const view = render();
         view.key('Escape');
         const rows = labels(view);
-        expect(rows.slice(0, 6)).toEqual([
+        expect(rows.slice(0, 5)).toEqual([
             'dungeon.hud.menu.moves',
             'dungeon.hud.menu.items',
             'story.party.menu.title',
-            'dungeon.hud.menu.coop',
             'dungeon.hud.menu.options',
             'bugReport.menu.label',
         ]);
-        for (const gone of ['Wait', 'Throw', 'story.status.open', 'story.party.status.open', 'dungeon.hud.menu.unstuck']) {
+        for (const gone of ['dungeon.hud.menu.coop', 'Wait', 'Throw', 'story.status.open', 'story.party.status.open', 'dungeon.hud.menu.unstuck']) {
             expect(rows.some(row => row.includes(gone))).toBe(false);
         }
         expect(view.unstuckRow()).toBeUndefined();
@@ -183,7 +184,7 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
     it('still ends on Rest when a run can be parked', () => {
         const view = render({ canRest: true });
         view.key('Escape');
-        expect(labels(view)[6]).toBe('dungeon.hud.menu.rest');
+        expect(labels(view)[5]).toBe('dungeon.hud.menu.rest');
         expect(labels(view)).not.toContain('story.tutorial.skip.label');
     });
 
@@ -198,9 +199,9 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
         const rows = labels(view);
         expect(rows).not.toContain('dungeon.hud.menu.rest');
         expect(rows.at(-1)).toBe('story.tutorial.skip.label');
-        // Six fixed rows and the skip: Rest leaves no placeholder behind,
+        // Five fixed rows and the skip: Rest leaves no placeholder behind,
         // so the cursor's order (and the list's set size) is just one shorter.
-        expect(view.rows()).toHaveLength(7);
+        expect(view.rows()).toHaveLength(6);
 
         // A skip that is working keeps Rest away too (no flicker back).
         skip.write.available(false);
@@ -211,7 +212,7 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
         // The tutorial gone (its registration disposed), Rest is back.
         skip.write.working(false);
         view.fixture.detectChanges();
-        expect(labels(view)[6]).toBe('dungeon.hud.menu.rest');
+        expect(labels(view)[5]).toBe('dungeon.hud.menu.rest');
     });
 
     it('greys Items out while the bag is empty (Throw lives in the item submenu now)', () => {
@@ -247,7 +248,7 @@ describe('the main page\'s Report a bug row (#6342)', () => {
         view.key('Escape');
         const rows = labels(view);
         expect(rows).not.toContain('bugReport.menu.label');
-        expect(rows.slice(4, 6)).toEqual(['dungeon.hud.menu.options', 'dungeon.hud.menu.rest']);
+        expect(rows.slice(3, 5)).toEqual(['dungeon.hud.menu.options', 'dungeon.hud.menu.rest']);
     });
 
     for (const key of ['Enter', ' '] as const) {
@@ -270,7 +271,7 @@ describe('the main page\'s Report a bug row (#6342)', () => {
         const view = render();
         view.press('dungeonGroundMenuToggle');
         await settle(view);
-        for (let i = 0; i < 5; i++) view.press('dungeonGroundMenuDown');
+        for (let i = 0; i < 4; i++) view.press('dungeonGroundMenuDown');
         await settle(view);
         expect(document.activeElement).toBe(reportRow(view));
         view.press('dungeonGroundMenuConfirm');
