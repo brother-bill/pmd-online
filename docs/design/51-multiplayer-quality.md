@@ -678,8 +678,10 @@ report (`party-connection-report.ts`, gone with its spec) and its
 diagnostics view's Copy diagnostics (`formatAttemptExport`, gone) were
 removed, and the screen is called Connection (doc 59 §3.2). A report is
 opened from:
-- the town menu's Reports & Connection page, whose rows are Connection,
-  Zosma and Report a bug (`hub-menu.component.ts`);
+- the town menu's Zosma & Reports page, whose rows are Zosma and Report a
+  bug (`hub-menu.component.ts`; the Connection row went on 2026-12-17,
+  #6979, and in a build with no world the main row is Report a bug
+  itself, doc 59 §3.2);
 - the dungeon ground menu's Report a bug row;
 - the Options dialog (Settings → Help), from the town, a floor or the title;
 - the main menu;
