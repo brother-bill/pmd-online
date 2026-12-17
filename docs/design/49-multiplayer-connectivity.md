@@ -180,9 +180,10 @@ ticket 1):
   it without the room id. **Copy connection report**
   (`party-status-dialog.component.ts:551`) copies it with the round's game
   state and the latest event-log entries.
-- **The issue report.** `IssueReportService.prepare` reads it
-  (`issue-report.service.ts:55`), and the send attaches `issue-summary.json`
-  and `mp-event-log.json` (`issue-report.ts:429-437`).
+- **The bug report.** `IssueSummaryService.bugReportConnection` reads it
+  into the report's connection section (`attempts`, at most four), and the
+  Sentry fallback attaches `mp-event-log.json` beside the report (doc 51 §6,
+  2026-12-17, #6942). `IssueReportService` is gone.
 - **Sentry, sent without asking.** A failed join raises one
   `party/connectivity` warning, `Party connection failed: <category>`
   (`mp-event-log.service.ts:188-195`, `pairingFailure`). It is tagged by

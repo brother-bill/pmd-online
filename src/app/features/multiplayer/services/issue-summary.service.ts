@@ -1,12 +1,18 @@
 import { Injectable, inject } from '@angular/core';
+import type { BugReportConnection } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService } from '../../../core/services/build-version/build-version.service';
 import {
+    buildBugReportConnection,
     buildIssueReportSummary,
     type IssueReportSummary,
     type IssueReportTurnClock,
 } from '../lib/issue-report';
-import type { JoinAttemptDiagnostics, PartyConnectionDiagnostics } from '../lib/connection-diagnostics';
+import type {
+    FloorRoundDiagnostics,
+    JoinAttemptDiagnostics,
+    PartyConnectionDiagnostics,
+} from '../lib/connection-diagnostics';
 import { FloorSyncService } from './floor-sync.service';
 import { MpEventLogService } from './mp-event-log.service';
 import { PartySessionService } from './party-session.service';
@@ -15,9 +21,10 @@ import { WorldAvailabilityService } from './world-availability.service';
 /**
  * The anonymised issue summary (`issue-report.ts`) as it stands now, read
  * from the services that know each part. One builder for the three places
- * that carry it: the player's Send a report (`IssueReportService`), Party
- * Status's copied connection report, and the automatic "Party link
- * degraded" report (`PartyLinkHealthService`), so the three never disagree.
+ * that carry it: Report a bug's connection section (`bugReportConnection`,
+ * read by settings' `BugReportService`), Party Status's copied connection
+ * report, and the automatic "Party link degraded" report
+ * (`PartyLinkHealthService`), so the three never disagree.
  */
 @Injectable({ providedIn: 'root' })
 export class IssueSummaryService {
@@ -63,6 +70,38 @@ export class IssueSummaryService {
                 unavailable: this.worldAvailability.cause(),
             },
         });
+    }
+
+    /**
+     * Report a bug's connection section (#6942): the summary above, the
+     * floor's round state with its peer ids aliased, and the newest
+     * event-log entries, as `BugReportConnectionSchema` takes them
+     * (`buildBugReportConnection`). Null when this session had no party, no
+     * Zosma and no recorded join attempt.
+     */
+    async bugReportConnection(): Promise<BugReportConnection | null> {
+        const summary = await this.summary();
+        return buildBugReportConnection({
+            summary,
+            round: this.aliasedRoundDiagnostics(),
+            events: this.eventLog.snapshot(),
+        });
+    }
+
+    /**
+     * The floor's round state with every peer id swapped for its event-log
+     * alias; null off a floor. The party screen's copy report keeps its own
+     * copy of this until that screen is reworked (#6942).
+     */
+    aliasedRoundDiagnostics(): FloorRoundDiagnostics | null {
+        const game = this.floorSync.roundDiagnostics();
+        if (!game) return null;
+        const alias = (peerId: string) => this.eventLog.alias(peerId);
+        return {
+            ...game,
+            hostId: game.hostId === null ? null : alias(game.hostId),
+            turn: { ...game.turn, waitingOn: game.turn.waitingOn.map(alias) },
+        };
     }
 
     /** The event log's own copy, when the live read failed. */
