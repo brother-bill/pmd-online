@@ -1631,15 +1631,17 @@ describe('hub menu — Reports & Connection', () => {
             // Into the page: its title and its three rows, each reached by keyboard.
             for (let i = 0; i < 2; i++) key('ArrowDown');
             key('Enter');
+            // The page keeps the main row's name; its first row is the
+            // party status screen, called Connection since #6942.
             expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('Reports & Connection');
-            expect(mainLabels(root)).toEqual(['Reports & Connection', 'Zosma', 'Report a bug']);
-            expect(selected()).toBe('Reports & Connection');
+            expect(mainLabels(root)).toEqual(['Connection', 'Zosma', 'Report a bug']);
+            expect(selected()).toBe('Connection');
             key('ArrowDown');
             expect(selected()).toBe('Zosma');
             key('ArrowDown');
             expect(selected()).toBe('Report a bug');
             key('ArrowDown');
-            expect(selected()).toBe('Reports & Connection');
+            expect(selected()).toBe('Connection');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(PartyStatusDialogComponent);
             await fixture.whenStable();

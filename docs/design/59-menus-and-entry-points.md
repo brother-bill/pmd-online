@@ -59,7 +59,7 @@ Walk up, press E. Each map's `openStation` is the one switch.
 |---|---|
 | **Register** (`team-management-dialog`) | Chansey `hub-world.scene.ts:642`; Tab → Team `hub-menu.component.ts:727` |
 | **Team Log** | Tab; guild door `guild-grounds.scene.ts:524`; bookshelf `plot.scene.ts:2059`; once after the charter beat `hub-world.scene.ts:1964` |
-| **Party status** | Tab → Co-op; Play Together's button `party-dialog.component.ts:482`; dungeon menu → Team → Connection; party sidebar's Connection button (`party-sidebar.component.ts`) |
+| **Party status** (Connection since 2026-12-17) | Tab → Reports & Connection → Connection; Play Together's button `party-dialog.component.ts:482`; dungeon menu → Team → Connection; party sidebar's Connection button (`party-sidebar.component.ts`) |
 | **World roster** | Tab → Zosma; Play Together's button `party-dialog.component.ts:490` |
 | **Play Together** (party dialog) | Chimecho; chat's invite `chat-widget.component.ts:1692` |
 | **Settings** (`audio-settings-dialog`) | Tab; square Esc; title; dungeon menu; restaurant title card `restaurant.scene.ts:980` and pause `:1688` |
@@ -183,6 +183,18 @@ most two steps from the main page:
   es "Equipo" / "Conexión", ja "チーム" / "つうしん", after the town menu's
   Team row and the screen's "Informes y conexión" / "ほうこくと つうしん". The
   keys keep their names (`story.party.menu.title`, `dungeon.hud.menu.coop`).
+- *The screen is Connection* (owner-approved layout, 2026-12-17, #6942).
+  Once Report a bug attaches the connection diagnostics itself (doc 51 §6),
+  the party status screen reports nothing and copies nothing: its footer's
+  Report a bug, the one beside the degraded-link hint (the hint line stays),
+  Copy connection report and the diagnostics view's Copy diagnostics are
+  gone. It keeps the members, the hint, and the diagnostics view with
+  Refresh. So the screen is renamed **Connection** (es "Conexión", ja
+  "つうしん"): its title, its accessible name, the Online page's first row
+  and Play Together's button, all through `story.party.status.title`,
+  `.aria` and `.open`. The town menu's main row stays **Reports &
+  Connection**, and its page stays Connection, Zosma, Report a bug: the
+  page still holds the report, so the row's name is still true.
 - *Wiki* is the Journal row renamed, label and dialog title alike (the
   tutorial tip and its "Read the Wiki" reply too). `JournalService`, the
   dialog component and the `story.journal.*` keys keep their internal

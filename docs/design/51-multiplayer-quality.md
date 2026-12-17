@@ -561,7 +561,8 @@ release.
     The Options dialog is reachable from the town menu, the dungeon ground
     menu and the title, so every scene has the entry.
   - The same button beside "Copy connection report" in the Party Status
-    dialog.
+    dialog. _Removed on 2026-12-17 (#6942), with the copy itself: see the
+    entry points as of that day at the end of this section._
 - **Contents:** one dialog (`PmdDialogFrameComponent`) with:
   - a labeled textarea (≤ 1000 characters) and a line saying what is sent;
   - the latest log (ticket 8) as a JSON attachment;
@@ -641,8 +642,8 @@ its no-message placeholder `ISSUE_REPORT_NO_MESSAGE` lives in
   the anonymized summary above (`IssueSummaryService.summary()`, minus its
   build, which the report has), the floor's round state with every peer id
   swapped for its event-log alias (`aliasedRoundDiagnostics`, moved there
-  from the Party Status dialog, which keeps its own copy until its screen is
-  reworked under #6942), and the newest 30 event-log entries, each `detail`
+  from the Party Status dialog, whose copy went with its Copy connection
+  report), and the newest 30 event-log entries, each `detail`
   scrubbed. `buildBugReportConnection` (`issue-report.ts`) is the mapper: it
   cuts every list to the contract's cap, checks every word against the
   contract's list and every alias against `BUG_REPORT_PEER_ALIAS`, and holds
@@ -668,6 +669,22 @@ its no-message placeholder `ISSUE_REPORT_NO_MESSAGE` lives in
   and says other players appear only as P1, P2 and so on.
 - **The Sentry fallback** attaches `bug-report.json` and, as the old service
   did, `mp-event-log.json`.
+
+*Changed (2026-12-17, #6942, owner-approved layout): the entry points.*
+With the connection diagnostics in every report, the party status screen
+stopped being a way to report. Its footer's Report a bug, the Report a bug
+beside its degraded-link hint (the hint line stays), its Copy connection
+report (`party-connection-report.ts`, gone with its spec) and its
+diagnostics view's Copy diagnostics (`formatAttemptExport`, gone) were
+removed, and the screen is called Connection (doc 59 §3.2). A report is
+opened from:
+- the town menu's Reports & Connection page, whose rows are Connection,
+  Zosma and Report a bug (`hub-menu.component.ts`);
+- the dungeon ground menu's Report a bug row;
+- the Options dialog (Settings → Help), from the town, a floor or the title;
+- the main menu;
+- the report shortcut anywhere (F8 or the pad's SELECT by default,
+  `issue-report-input.service.ts`).
 
 ## §7 Zosma shares the layer
 

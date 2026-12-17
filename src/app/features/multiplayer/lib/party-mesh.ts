@@ -14,7 +14,7 @@
  * member B cannot reach. That is all the channel carries. It is NOT a relay
  * of C's presence into B's game: a bridged member is never in `peers()`, so
  * no floor host election, round wait, mirror or ghost counts on a teammate
- * this client cannot send to. It is shown (the Reports & Connection screen
+ * this client cannot send to. It is shown (the Connection screen
  * lists it as not connected to this device) and logged, and the pair is
  * retried.
  *

@@ -96,7 +96,6 @@ import { PERSONA_LINE_SUFFIXES, YARD_PERSONAS } from './shared/config/yard-perso
 import { ALLY_TACTICS } from './features/dungeon/lib/turn-system/ally-tactics';
 import type { StatusType } from './shared/types/status';
 import type { LeaderSwitchRefusal } from './features/dungeon/lib/turn-system/leader-switch';
-import type { EngineRoundDiagnostics } from './shared/types/engine-round-diagnostics';
 import { HOME_VISIBILITIES } from './shared/lib/home-snapshot/home-snapshot';
 import { EXTERIOR_ID, type PlacementReason } from './shared/lib/home-layout/placement';
 import type { StationKind } from './features/restaurant/lib/kitchen/kitchen-grid';
@@ -521,16 +520,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.register.sort.*': one(ROSTER_SORTS),
     // Only the two anchors reach the notice (the `find` above the template).
     'story.register.free.refused_*': one(['hero', 'partner', 'leader']),
-
-    // ── party connection report (party-connection-report.ts's own unions) ──
-    'story.party.status.report.candidate.*': one(['host', 'srflx', 'prflx', 'relay']),
-    'story.party.status.report.protocol.*': one(['udp', 'tcp']),
-    'story.party.status.report.relay-protocol.*': one(['udp', 'tcp', 'tls']),
-    'story.party.status.report.relay-state.*': one(['connecting', 'open', 'closing', 'closed']),
-    'story.party.status.report.route.*': one(['direct-lan', 'direct-nat', 'relayed']),
-    'story.party.status.report.game.engine-state.*': one(
-        members<EngineRoundDiagnostics['state']>()(['idle', 'running', 'halted']),
-    ),
 
     // ── crafting ──
     'story.crafting.station.*': one(CRAFT_STATIONS),
