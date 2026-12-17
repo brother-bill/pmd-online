@@ -1333,7 +1333,7 @@ describe('BulletinBoardDialogComponent', () => {
         const lost = rescueJob({ status: 'rescued', rewardWon: false, rewardClaimed: true, rewardItemId: null });
         const r = await turnInConfirmed(lost, 'points-only');
         expect(r.grants).toEqual([]);
-        expect(r.claimMissionReward).toHaveBeenCalledExactlyOnceWith('player-rescue-42', { money: 0, rp: r.mission.reward.rp });
+        expect(r.claimMissionReward).toHaveBeenCalledExactlyOnceWith('player-rescue-42', { money: 0, rp: r.mission.reward.rp, flags: [] });
         expect(r.setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed');
         expect(r.notice).toBe(enInstant('story.board.notice.claimed-points-only', { rp: r.mission.reward.rp }));
     });
@@ -1351,7 +1351,7 @@ describe('BulletinBoardDialogComponent', () => {
         const capped = rescueJob({ status: 'rescued', rewardWon: false, rpWon: false, rewardClaimed: true, rewardItemId: null });
         const r = await turnInConfirmed(capped, 'points-only');
         expect(r.grants).toEqual([]);
-        expect(r.claimMissionReward).toHaveBeenCalledExactlyOnceWith('player-rescue-42', { money: 0, rp: 0 });
+        expect(r.claimMissionReward).toHaveBeenCalledExactlyOnceWith('player-rescue-42', { money: 0, rp: 0, flags: [] });
         expect(r.setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed');
         expect(r.notice).toBe(
             `${enInstant('story.board.notice.rescue-confirmed')} ${enInstant('story.board.notice.rp-withheld')}`,

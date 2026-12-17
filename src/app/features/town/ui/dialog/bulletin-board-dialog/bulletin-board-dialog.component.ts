@@ -33,7 +33,6 @@ import { scopeToRegion } from './region-board-scope';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData, StoryTextResult, StoryLine } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import {
@@ -64,6 +63,8 @@ import { rescueRewardClaimed, rescuersOnTheWay, rescueSosTimeLeft, sortRescueJob
 import { offerRescueReclaim } from '../../../../dungeon/services/rescue-reclaim';
 import { RescueConfirmService } from '../../../../dungeon/services/rescue-confirm.service';
 import { MissionPayoutService } from '../../../services/mission-turn-in/mission-payout.service';
+import { MissionTurnInService } from '../../../services/mission-turn-in/mission-turn-in.service';
+import type { ConfirmedRescue, TurnInPaid } from '../../../services/mission-turn-in/mission-turn-in.service';
 import { rescueShortTime, hasLiveRescueDeadline } from '../../../../dungeon/services/rescue-claim-time';
 import { posterClaimText, rescuerClaimText } from '../../../../dungeon/services/rescue-claim-text';
 import { RescueCodeDialogComponent } from '../../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
@@ -91,7 +92,6 @@ import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-l
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { missionBoardView } from '../../../../../shared/lib/mission-ledger/mission-status';
 import { claimRewardScene } from '../../../../dungeon/lib/missions/claim-reward-scene';
-import { isBoardClaimOpen } from '../../../../../shared/lib/mission-ledger/board-claim-window';
 import { RewardSceneService } from '../../../../story/services/reward-scene.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { LibDisclosureDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -857,7 +857,6 @@ export class BulletinBoardDialogComponent {
     private readonly placeBoard = this.home === 'square' ? null : QUEST_BOARD_TEXT[this.home];
     private readonly save = inject(SaveService);
     private readonly dialogService = inject(DialogService);
-    private readonly sync = inject(SyncService);
     private readonly grants = inject(ItemGrantService);
     private readonly serverClock = inject(ServerClock);
     /**
@@ -922,6 +921,7 @@ export class BulletinBoardDialogComponent {
     private readonly rescueService = inject(RescueService);
     private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly payout = inject(MissionPayoutService);
+    private readonly turnIns = inject(MissionTurnInService);
     /** The tables a notice's Egg is named from (doc 91 §3.2), loaded only when one is on the board. */
     private readonly spawnTables = inject(DungeonSpawnTablesService);
     private readonly eggs = inject(EggService);
@@ -2100,56 +2100,24 @@ export class BulletinBoardDialogComponent {
         await this.save.abandonMission(doc.id);
     }
 
-    /** One mission turn-in, start to finish. Re-entered only via `claim`. */
+    /**
+     * One mission turn-in, start to finish. Re-entered only via `claim`.
+     * `MissionTurnInService` decides and pays (doc 82 §6); the board confirms
+     * a board rescue first, and shows whatever the turn-in came to.
+     */
     private async settleClaim(doc: PmdMissionDoc): Promise<void> {
         const mission = this.asMission(doc);
-        // A daily board job turns in only inside api-time's window, the
-        // posting's game day and the day after (`board-claim-window.ts`).
-        // Outside it the server refuses the completion and its vault credit,
-        // so nothing pays here either: the job comes off the list.
-        if (doc.boardDate && !isBoardClaimOpen(doc.boardDate, this.serverClock.gameDay())) {
-            await this.expireOnTurnIn(doc);
-            return;
-        }
-        // A notice whose "???" is an Egg names it from its floor's spawn
-        // table (doc 91 §3.2). A table that cannot be read stops the turn-in
-        // here, before the server is told or anything is paid, so turning it
-        // in again later still pays the Egg.
-        const egg = await this.turnInEgg(mission);
-        if (egg === 'unreadable') {
-            this.notice.set(this.t('story.board.egg.unreadable'));
-            return;
-        }
-        // The server's word comes BEFORE anything is paid, for the same
-        // reason: its clock, not this device's, decides the window. Every
-        // other answer pays locally as a turn-in always has; only a first
-        // completion (`credited`) minted the vault's Post credit. On a
-        // hanging network that word can take `BOARD.completeTimeoutMs`, so
-        // the player is told it is on its way (the status region speaks it)
-        // and the row's button says so until the outcome replaces it.
+        // On a hanging network the server's word can take
+        // `BOARD.completeTimeoutMs`, so the player is told the turn-in is on
+        // its way (the status region speaks it) and the row's button says so
+        // until the outcome replaces it.
+        const asking = (): void => this.notice.set(this.t('story.board.turn-in.pending'));
+        let rescue: ConfirmedRescue | undefined;
         const jobId = rescueJobIdFrom(doc.id);
-        if (doc.boardDate || jobId !== null) this.notice.set(this.t('story.board.turn-in.pending'));
-        const completion = doc.boardDate
-            ? await this.sync.completeBoardMission(doc.boardDate, doc.id)
-            : null;
-        if (completion?.kind === 'window-closed') {
-            await this.expireOnTurnIn(doc);
-            return;
-        }
-        // The poster's thank-you offer is paid from the COMPLETION's copy of
-        // the job, the server's word at the moment of the rescue, not from
-        // what the board said when this was claimed.
-        let bonusItem = mission.reward.bonusItem ?? null;
-        // A shared SOS another rescuer reached first: their completion won
-        // the reward, this one the rescue points alone (`rewardWon: false`;
-        // absent from an older server, meaning won).
-        let pointsOnly = false;
-        // Past the pair caps (#6390): the rescue counts, the rank points do not.
-        let rpWithheld = false;
-        let paidMission = mission;
         if (jobId !== null) {
             // Through the confirmer: a too-soon keeps being asked in the
             // background, and the square turns the job in once it is confirmed.
+            asking();
             const result = await this.rescueConfirm.confirm(jobId);
             if (this.closed()) return;
             if (result.kind !== 'success') {
@@ -2158,21 +2126,48 @@ export class BulletinBoardDialogComponent {
                 await this.refresh();
                 return;
             }
-            pointsOnly = result.reward === 'points-only';
-            bonusItem = pointsOnly ? null : rescueOfferPaid(result.job);
-            rpWithheld = rescuePointsWithheld(result.job);
-            paidMission = rescueMissionAsPaid(mission, rpWithheld);
+            // The poster's thank-you offer is paid from the COMPLETION's copy
+            // of the job, the server's word at the moment of the rescue, not
+            // from what the board said when this was claimed. A shared SOS
+            // another rescuer reached first: their completion won the reward,
+            // this one the rescue points alone. Past the pair caps (#6390):
+            // the rescue counts, the rank points do not.
+            const pointsOnly = result.reward === 'points-only';
+            const rpWithheld = rescuePointsWithheld(result.job);
+            rescue = {
+                mission: rescueMissionAsPaid(mission, rpWithheld),
+                bonusItem: pointsOnly ? null : rescueOfferPaid(result.job),
+                pointsOnly,
+                rpWithheld,
+            };
         }
-        // A top-rank daily notice's treasure (owner 2026-12-04).
-        const treasure = boardTreasure(mission);
-        // Refused by the ledger (already claimed from another board, or
-        // never completed): nothing past the keyed reward items is paid.
-        const payment = await this.payout.pay(doc, paidMission, { bonusItem, treasure, egg, pointsOnly });
-        if (!payment) {
-            this.notice.set(this.t('story.board.notice.already-turned-in'));
-            await this.refresh();
-            return;
+        const outcome = await this.turnIns.turnIn(doc, { via: 'board', asking, rescue });
+        switch (outcome.kind) {
+            case 'expired':
+                if (this.closed()) return;
+                this.notice.set(this.t('story.board.expired.turn-in'));
+                await this.refresh();
+                return;
+            case 'egg-unreadable':
+                this.notice.set(this.t('story.board.egg.unreadable'));
+                return;
+            case 'already-turned-in':
+                this.notice.set(this.t('story.board.notice.already-turned-in'));
+                await this.refresh();
+                return;
+            case 'paid':
+                await this.showPaid(mission, outcome);
+                return;
         }
+    }
+
+    /**
+     * A paid turn-in, as the board shows it: the notice line, the make-room
+     * step, the reward scene (a story quest's outro inside it) and the
+     * rank-ups. Everything is paid already; nothing here pays.
+     */
+    private async showPaid(mission: Mission, paid: TurnInPaid): Promise<void> {
+        const { payment, pointsOnly, rpWithheld, quest } = paid;
         const { itemNames, crossed } = payment;
         const reward = { money: mission.reward.money, rp: mission.reward.rp };
         this.notice.set(
@@ -2185,9 +2180,7 @@ export class BulletinBoardDialogComponent {
                 : itemNames.length
                 ? this.t('story.board.notice.claimed-items', { ...reward, items: itemNames.join(' + ') })
                 : this.t('story.board.notice.claimed', reward)) +
-                (completion?.kind === 'recorded' && completion.credited
-                    ? ` ${this.vaultCreditLine(mission)}`
-                    : '') +
+                (paid.vaultCredited ? ` ${this.vaultCreditLine(mission)}` : '') +
                 this.eggReceiptLine(payment.egg),
         );
 
@@ -2198,13 +2191,6 @@ export class BulletinBoardDialogComponent {
         // no-op; a grant the player leaves undecided stays owed for the hub
         // drain, so the scene below plays either way.
         await this.grants.drain({ interactive: true });
-
-        // Story quests write their flags and beat (doc 05 §3)
-        const quest =
-            mission.kind === 'story'
-                ? getStoryQuest(mission.id.replace(/^story-/, ''))
-                : undefined;
-        if (quest) await this.storyQuestService.recordClaim(quest);
         await this.refresh();
 
         // The reward scene (owner brief 2026-10-13): the client steps up,
@@ -2213,9 +2199,9 @@ export class BulletinBoardDialogComponent {
         // the scene grants nothing. The board closes first, because the
         // scene is staged on the map behind it.
         // `{{nib}}` and the cast's names, which A3-4b's outros say.
-        const outro = quest && this.storyQuestService.lines(quest.outro, await this.storyQuestService.lineParams());
+        const outro = quest ? this.storyQuestService.lines(quest.outro, await this.storyQuestService.lineParams()) : undefined;
         const scene = claimRewardScene(
-            { ...paidMission, reward: { ...paidMission.reward, bonusItem: bonusItem ?? undefined } },
+            { ...paid.mission, reward: { ...paid.mission.reward, bonusItem: paid.bonusItem ?? undefined } },
             outro,
             itemId => this.itemLabel(itemId),
             { pointsOnly, rpWithheld },
@@ -2244,21 +2230,6 @@ export class BulletinBoardDialogComponent {
                 : 'story.board.vault-credit',
             { poke },
         );
-    }
-
-    /**
-     * The Egg a turn-in hands over (doc 91 §3): null when the notice carries
-     * none, `unreadable` when its floor's spawn table could not be loaded
-     * (reported; the turn-in waits for a retry rather than drop the Egg).
-     */
-    private async turnInEgg(mission: Mission): Promise<NewEgg | null | 'unreadable'> {
-        if (!boardEgg(mission)) return null;
-        try {
-            return noticeEgg(mission, await this.spawnTables.load());
-        } catch (error: unknown) {
-            this.crashReports.reportRejection('board/egg-tables')(error);
-            return 'unreadable';
-        }
     }
 
     /**
@@ -2295,14 +2266,6 @@ export class BulletinBoardDialogComponent {
                 .then(egg => this.holdingEgg.set(egg !== null))
                 .catch(this.crashReports.reportRejection('board/egg-held')),
         ]);
-    }
-
-    /** A turn-in after the window closed: the job goes, nothing pays. */
-    private async expireOnTurnIn(doc: PmdMissionDoc): Promise<void> {
-        await this.save.abandonMission(doc.id);
-        if (this.closed()) return;
-        this.notice.set(this.t('story.board.expired.turn-in'));
-        await this.refresh();
     }
 
     private async refresh(): Promise<void> {

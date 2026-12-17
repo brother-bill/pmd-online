@@ -109,7 +109,7 @@ describe('RescueTurnInService', () => {
 
         await turnIn.turnInCompleted(() => true);
 
-        expect(pay).toHaveBeenCalledExactlyOnceWith(doc(board), board, { bonusItem: null, treasure: null, pointsOnly: true });
+        expect(pay).toHaveBeenCalledExactlyOnceWith(doc(board), board, { bonusItem: null, treasure: null, pointsOnly: true, via: 'arrival' });
         expect(scenes[0].thankers[0].lines.map(line => line.key)).toContain('story.reward.thanks.rescue.points-only');
         expect(scenes[0].rewards.map(reward => reward.kind)).toEqual(['rp']);
     });
@@ -127,7 +127,7 @@ describe('RescueTurnInService', () => {
         await turnIn.turnInCompleted(() => true);
 
         const paidMission = { ...board, reward: { ...board.reward, rp: 0 } };
-        expect(pay).toHaveBeenCalledExactlyOnceWith(doc(board), paidMission, { bonusItem: 'oran_berry', treasure: null, pointsOnly: false });
+        expect(pay).toHaveBeenCalledExactlyOnceWith(doc(board), paidMission, { bonusItem: 'oran_berry', treasure: null, pointsOnly: false, via: 'arrival' });
         expect(scenes[0].rewards.map(reward => reward.kind)).not.toContain('rp');
     });
 
@@ -156,7 +156,7 @@ describe('RescueTurnInService', () => {
         missions = [doc(board)];
         confirm.mockResolvedValue({ kind: 'success', job: job(1, { status: 'rescued', rewardItemId: 'oran_berry' }), reward: 'full' });
         await turnIn.turnInCompleted(() => true);
-        expect(pay).toHaveBeenCalledExactlyOnceWith(doc(board), board, { bonusItem: 'oran_berry', treasure: null, pointsOnly: false });
+        expect(pay).toHaveBeenCalledExactlyOnceWith(doc(board), board, { bonusItem: 'oran_berry', treasure: null, pointsOnly: false, via: 'arrival' });
     });
 
     it.each<[string, RescueCompletionResult]>([

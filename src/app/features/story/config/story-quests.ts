@@ -61,7 +61,7 @@ export interface StoryQuestDef {
      * `StoryQuestService.accept` grants it, one per acceptance.
      */
     handsOver?: string;
-    /** Profile story flags written on claim (doc 05 §3). */
+    /** Profile story flags written on claim, in the payout's commit (doc 05 §3, doc 82 §6). */
     setsFlags: string[];
     /**
      * A story beat recorded on claim (`StoryQuestService.recordClaim`), as a

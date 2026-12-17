@@ -37,8 +37,8 @@ describe('MissionPayoutService', () => {
                 {
                     provide: SaveService,
                     useValue: {
-                        claimMissionReward: async (id: string, paid: { money: number; rp: number }) => {
-                            order.push(`pay ${id} money ${paid.money} rp ${paid.rp}`);
+                        claimMissionReward: async (id: string, paid: { money: number; rp: number; flags?: readonly string[] }) => {
+                            order.push(`pay ${id} money ${paid.money} rp ${paid.rp}${paid.flags?.length ? ` flags ${paid.flags.join(',')}` : ''}`);
                             return claimAnswer;
                         },
                         setMissionStatus: async () => { order.push('claimed'); return statusTaken; },
@@ -72,6 +72,18 @@ describe('MissionPayoutService', () => {
         ]);
         expect(payment?.itemNames).toEqual(['Max Elixir', 'Oran Berry']);
         expect(payment?.crossed).toEqual([RANK_TIERS[1]]);
+    });
+
+    it("writes a story quest's flags in the same commit as the money, before the flip (doc 82 §6)", async () => {
+        const payout = setup();
+        await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null, flags: ['quest_a', 'quest_b'], via: 'board' });
+        expect(order).toEqual([
+            `grant mission:${mission.id}:reward`,
+            `pay ${mission.id} money 40 rp 30 flags quest_a,quest_b`,
+            'claimed',
+            `clear ${mission.id}`,
+            'dirty',
+        ]);
     });
 
     it('pays no money or RP for a job the ledger refused, and flips nothing', async () => {
