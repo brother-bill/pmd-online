@@ -1,36 +1,52 @@
 # 82. Turning in finished jobs on return to town
 
-**Design, docs only** (automated job 7723, 2026-12-02). The owner's report:
-after a rescue mission or any board job, the player has to walk back to the
-bulletin board and press Claim on each finished job. The owner wants finished
-jobs claimed automatically on return, before any cutscene or interaction, and
-named an offer to claim there and then as the fallback. This document is that
-plan. Its decisions are the planning run's and are marked **Behavior
-(decided)**; nothing in it is an owner decision beyond the brief. The build
-is split into child tickets, listed in §11.
+**Design** (automated job 7723, 2026-12-02, ticket #5360), **brought up to
+what shipped on 2026-12-17**. The owner's report: after a rescue mission or
+any board job, the player has to walk back to the bulletin board and press
+Claim on each finished job. The owner wants finished jobs claimed
+automatically on return, before any cutscene or interaction, and named an
+offer to claim there and then as the fallback. This document is that plan.
+Its decisions are the planning run's and are marked **Behavior (decided)**;
+nothing in it is an owner decision beyond the brief, except the rescue pass
+of 2026-12-06 (below). The build was split into child tickets, listed in §11
+with what each shipped; what is still to land is under Open items.
 
-**Recommendation, in one paragraph.** Claim automatically, in the square, as
-a new step of `HubWorldScene.performHubEntryFlow`: after the frozen-run
-review, the rescue thank-yous and the gift arrivals, before the owed-grant
-drain and before the hub's story beat. The claim itself moves out of the
-bulletin board into one service that both the board and the arrival use, and
-it is made reload-safe on the way (today a reload at the wrong moment loses a
-claim's money and rank points, §6). Every story quest keeps its outro: the
-quest's reward scene plays at the arrival, once, in the same place the board
-plays it now. Everything the arrival claimed is shown in **one** summary
-panel. A job the arrival could not settle (offline for a rescue, a lapsed
-rescue claim, a server that answered "too soon") stays finished on the
-board, which keeps its Claim button and its reclaim prompt.
+**Status (2026-12-17).** Shipped: finished daily jobs and story quests turn
+in on arrival in the square, with each quest's scene and one "Jobs turned
+in" summary (#6955), through one turn-in decision (`MissionTurnInService`,
+#6952) over a payout made reload-safe (`MissionPayoutService`, #6951), and a
+claim record on every claimed doc (`pmdMissions` v1, #6953). Finished
+**rescues** had already turned in by themselves since the owner's pass of
+2026-12-06 (#5785), with their reward scenes back to back, and are not in
+the summary: that pass supersedes the rescue rows §3 and §4 planned. Not yet
+on `main`: the board's "Turned in" section and the daily tab's detail (§9),
+and the e2e journey (§11).
 
-## 1. What exists today
+**Recommendation, in one paragraph** (as planned, with what shipped in
+brackets). Claim automatically, in the square, as a new step of
+`HubWorldScene.performHubEntryFlow`: after the frozen-run review, the rescue
+thank-yous and the gift arrivals, before the owed-grant drain and before the
+hub's story beat. The claim itself moves out of the bulletin board into one
+service that both the board and the arrival use, and it is made reload-safe
+on the way (a reload at the wrong moment used to lose a claim's money and
+rank points, §6). Every story quest keeps its outro: the quest's reward
+scene plays at the arrival, once. Everything the arrival claimed is shown in
+**one** summary panel [daily jobs and story quests; rescues keep their own
+pass, §4]. A job the arrival could not settle stays finished on the board,
+which keeps its Claim button and its reclaim prompt.
 
-- **The claim lives only in the board.** `settleClaim`
-  (`bulletin-board-dialog.component.ts:1592`) does, in order: the daily claim
-  window (`isBoardClaimOpen`), the server's word (`completeBoardMission` for
-  a daily job, `RescueService.complete` for a rescue job), the reward and
-  thank-you items as owed grants with deterministic ids
-  (`mission:<id>:reward`, `mission:<id>:bonus`), the status flip
-  `completed → claimed` (`setMissionStatus`, the only caller), `earnMoney`,
+## 1. What existed before (2026-12-02)
+
+This section is the state the plan started from; the line references are
+today's.
+
+- **The claim lived only in the board.** `settleClaim` (today
+  `bulletin-board-dialog.component.ts:2110`, a caller of
+  `MissionTurnInService` since #6952) did, in order: the daily claim window
+  (`isBoardClaimOpen`), the server's word (`completeBoardMission` for a daily
+  job, `RescueService.complete` for a rescue job), the reward and thank-you
+  items as owed grants with deterministic ids (`mission:<id>:reward`,
+  `mission:<id>:bonus`), the status flip `completed → claimed`, `earnMoney`,
   `awardRp`, an interactive `grants.drain`, the story quest's flags, the
   reward scene (`claimRewardScene` + `RewardSceneService.play`, with the
   outro read inside it), and one rank-up dialog per crossed tier.
@@ -39,25 +55,37 @@ board, which keeps its Claim button and its reclaim prompt.
   objective is met (outlaw down, client reached, escort delivered, rescue
   marker touched). A find-item job completes at run end, in
   `DungeonScene.returnToHub`, on any exit but a collapse. Nothing pays at
-  completion.
-- **The results screen** (`ExpeditionResultsDialogComponent`) lists each
-  finished job as "reward waiting at the bulletin board" and writes nothing.
+  completion. (Unchanged.)
+- **The results screen** (`ExpeditionResultsDialogComponent`) listed each
+  finished job as "reward waiting at the bulletin board" and wrote nothing.
   Its Return to town goes to `HubWorldScene` with `{ from: 'dungeon' }`.
-- **The square's entry is already an ordered sequence**
-  (`performHubEntryFlow`, `hub-world.scene.ts:2987`): the loading curtain,
-  a party follow, silent repairs, the frozen-run review (which can leave the
-  square), the rescue thank-yous, the gift arrivals, the owed-grant drain,
-  the Old Well, at most one story beat (`maybePlayStoryCutscenes`), then the
-  team name and the camp plea when no beat played.
+  Since #6955 the line (`story.results.mission-done`) reads "reward handed
+  over in town".
+- **The square's entry is an ordered sequence** (`performHubEntryFlow`,
+  `hub-world.scene.ts:3457`). Its order as shipped is §2's table.
 - **Level-ups and evolution are not part of the return.** Level-ups play in
-  the dungeon; evolution happens only at Luminous Spring. Rank-ups play
+  the dungeon; evolution happens only at Luminous Spring. Rank-ups played
   only at the board (their item prizes are owed grants, placed by the
   square's drain).
 - **No mission reward is a Pokémon.** `MissionSchema.reward` is
-  `{ money, rp, item?, bonusItem? }` (`pmd-contracts/src/mission.ts`).
-- **The mission doc records no claim.** `PmdMissionDoc` is `id`,
-  `boardDate`, `missionJson`, `status`, `progress`, `acceptedAt`. The only
-  durable trace of a payout is the two grant rows.
+  `{ money, rp, item?, bonusItem? }` (`pmd-contracts/src/mission.ts`). Three
+  more reward kinds ride beside it, each decided outside the schema:
+  - **Treasure** (owner 2026-12-04): a top-rank daily notice can carry a
+    treasure-band evolution item, decided by the notice's id alone
+    (`boardTreasure`, `shared/lib/items/board-treasure.ts`) and owed under
+    `mission:<id>:treasure`.
+  - **Eggs** (doc 91 §3): a daily notice whose "???" is an Egg
+    (`boardEgg`) names it from its floor's spawn table at turn-in
+    (`noticeEgg`) and hands it over by `EggService.receive` under
+    `mission:<id>:egg`. A player who already holds an Egg gets none. An Egg
+    is an item until it hatches, so this is still not a Pokémon reward.
+  - **Points only**: a shared SOS another rescuer reached first
+    (`rewardWon: false`, doc 05 §4) pays the rank points alone
+    (`MissionPayoutService.pay`'s `pointsOnly`), and one past the pair caps
+    (#6390) pays none.
+- **The mission doc recorded no claim.** `PmdMissionDoc` was `id`,
+  `boardDate`, `missionJson`, `status`, `progress`, `acceptedAt`. Since
+  #6953 it also carries an optional `claim` record (§9).
 
 ## 2. Where it happens: arrival in the square
 
@@ -74,52 +102,64 @@ that places the claim's items, with its make-room panel, runs in the square:
 a claim on the results screen would owe items the player cannot place until
 the square anyway.
 
-The step goes into `performHubEntryFlow` here:
+`performHubEntryFlow` as shipped (`hub-world.scene.ts:3457`):
 
-| # | Step (today's order) | Change |
+| # | Step | Doc 82 |
 |---|---|---|
 | 1 | Loading curtain | — |
-| 2 | Party follow (can leave) | — |
-| 3 | Silent repairs | — |
+| 2 | Guild tour's last leg (leaves the flow), party follow, Set Out handoff (each can leave) | — |
+| 3 | Silent repairs (plot, camp ledger, an interrupted deed purchase) | — |
 | 4 | Frozen-run review (can leave) | — |
-| 5 | Rescue thank-yous | — |
-| 6 | Gift arrivals | — |
-| **7** | **Turn in finished jobs** (new): claim, story-quest scenes, the summary, rank-ups | new |
-| 8 | Owed-grant drain (`grants.drain({ interactive: true })`) | now also places the jobs' items |
-| 9 | Old Well, then the story beat | — |
-| 10 | Team name, camp plea (only with no beat) | — |
+| 5 | **Finished rescues** (`turnInRescues`, owner 2026-12-06): paid, reward scenes back to back, rank-ups; a code rescue's all-clear code dialog | superseded §3/§4's rescue rows |
+| 6 | Rescue thank-yous | — |
+| 7 | Gift arrivals | — |
+| **8** | **Finished daily jobs and story quests** (`turnInFinishedJobs`, `ArrivalTurnInService`): the server words, the quests' scenes, the summary, rank-ups | new (#6955) |
+| 9 | Owed-grant drain (`grants.drain({ interactive: true })`) | now also places the jobs' items |
+| 10 | Eggs: owed egg items, the "can hatch" notice | — |
+| 11 | Old Well and lantern wall, then the story beat (`maybePlayStoryCutscenes`) | — |
+| 12 | Team name, camp plea (only with no beat) | — |
+
+A board rescue the guild confirms in the background (the minute after its
+claim, `RescueConfirmService.confirmed$`) is also turned in at the first
+quiet frame after the entry flow, by step 5's call, never by asking the
+rescuer to come back.
 
 - **After the frozen-run review** because a resume leaves the square, and
   the review is the player's decision about a run, not a payout.
 - **After the thank-yous and gifts**, which are other players' and the
   operator's, and are told first because they are about someone else.
+  (Rescues come before the thank-yous, which may be for the very rescues
+  paid there.)
 - **Before the drain**, so the jobs' items are placed in the same pass as
   everything else that is owed, with at most one make-room panel for all of
   it. The step grants **non-interactively** (§7).
 - **Before the story beat.** This is the owner's "before any cutscene".
-  It changes one order: today the hub's beat plays first and the quest's
-  outro plays later at the board; after this, the outro plays first. No
-  hub-entry beat reads a quest flag (§3), so nothing a beat says depends on
-  which came first.
+  It changes one order: the hub's beat used to play first and the quest's
+  outro later at the board; now the outro plays first. Two quests record a
+  beat when claimed (§3), and recording it here, before step 11, is what
+  lets the scene that waits on it play in the same visit.
 - **On every quiet entry, not only from a dungeon.** The step runs whenever
   the flow reaches it, whatever the square was entered from. That catches a
   job finished before a reload, a job finished in a run that was suspended
-  and then given up, and every save that already holds finished jobs on
-  the day this ships. A save with no `completed` doc costs one read.
-- **Skipped** when the flow returns early (a map preview, a resumed or
-  followed run): the jobs stay finished and the next quiet entry takes them.
+  and then given up, and every save that already held finished jobs on the
+  day this shipped. A save with no `completed` doc costs one read
+  (`MissionTurnInService.finishedJobs`).
+- **Skipped** when the flow returns early (a map preview, the guild tour, a
+  resumed or followed run, a Set Out handoff that left): the jobs stay
+  finished and the next quiet entry takes them.
 - **Level-up and evolution need no ordering**: neither happens on the
   return (§1).
 
 ## 3. Story quests
 
-All 26 quests in `STORY_QUESTS` (`features/story/config/story-quests.ts`)
-carry an outro of one or two lines, so "keep the board claim for quests with
-an outro" would keep every quest at the board and leave most of the owner's
-report standing. **Behavior (decided): story quests are claimed on arrival
-too, and each plays its own reward scene, outro included, at the arrival.**
+All 32 quests in `STORY_QUESTS` (`features/story/config/story-quests.ts`)
+carry an outro of one to five lines, so "keep the board claim for quests
+with an outro" would have kept every quest at the board and left most of
+the owner's report standing. **Behavior (decided): story quests are claimed
+on arrival too, and each plays its own reward scene, outro included, at the
+arrival.**
 
-| Quest | Outro lines | Flags it sets | What reads the flags |
+| Quest | Outro lines | Flags it sets | What reads them |
 |---|---|---|---|
 | whismur-lost-sibling | 2 | whismur_arc_started | next quest's prerequisite |
 | whismur-frosty-echo | 2 | whismur_arc_done | — |
@@ -129,8 +169,14 @@ too, and each plays its own reward scene, outro included, at the arrival.**
 | lake-guardians-2 | 1 | lake_guardian_mesprit | next quest's prerequisite |
 | lake-guardians-3 | 2 | lake_guardian_azelf, lake_guardians_done | — |
 | cosmog-first-light | 1 | cosmog_found | — |
-| loyal-three-rumor | 2 | loyal_three_rumor | next quest's prerequisite |
-| loyal-three-hunt | 2 | loyal_three_hunted | — |
+| return-ribbon | 1 | act3_returned_ribbon | the shell's prerequisite |
+| return-kite-string | 1 | act3_returned_kite_string | the shell's prerequisite |
+| return-teacup | 1 | act3_returned_teacup | the shell's prerequisite |
+| return-shell | 5 | act3_returned_shell; **beat** `act3.return-to-sender` | the beat: Act 3's chatter and Act 4 |
+| kecleon-messages-out | 2 | kecleon_message_carried | next quest's prerequisite |
+| kecleon-messages-back | 2 | kecleon_reply_carried; **beat** `quest.kecleon-messages` | the beat: the Kecleon dinner after the act card |
+| loyal-three-rumor (Lastlight) | 2 | loyal_three_rumor | next quest's prerequisite |
+| loyal-three-hunt (Lastlight) | 2 | loyal_three_hunted | — |
 | beasts-thunder-relic | 1 | beasts_arc_started | prerequisite; Raikou's keeper lines |
 | beasts-crater-rescue | 2 | beasts_arc_crater | prerequisite; Entei's keeper lines |
 | beasts-north-wind | 2 | beasts_arc_done | Suicune's keeper line |
@@ -152,41 +198,48 @@ The flags are read in three places only: `availableStoryQuests` (the next
 quest in a chain opens when the previous one is claimed or its first flag is
 set), the conditional lines of the first-visit boss ("keeper") scenes in the
 dungeon, and the Team Log's replay of those lines. No town cutscene, story
-director moment, campaign beat or gate row reads one. So:
+director moment, campaign beat or gate row reads a flag. Two quests also
+record a **beat** on claim (`setsBeat`, `StoryQuestService.recordClaim`,
+idempotent, after the payout's commit): `return-shell` records
+`act3.return-to-sender` and `kecleon-messages-back` records
+`quest.kecleon-messages`, and campaign gates wait on those. So:
 
 - **No beat is skipped or reordered by an earlier claim.** The keeper lines
-  are written as "if the quest is home" (Reshiram's comment says so). Today
-  a player who walks past the board into the next dungeon meets the boss
-  without them; after this, the flag is always set by the time the player
-  can set out again, which is what the lines were written for.
+  are written as "if the quest is home" (Reshiram's comment says so). A
+  player who walked past the board into the next dungeon used to meet the
+  boss without them; now the flag is always set by the time the player can
+  set out again, which is what the lines were written for. The two beats
+  are recorded before step 11, so the scene that waits on one can play in
+  the same visit, after the quest's own outro. That is intended ("before any
+  cutscene").
 - **The outro plays once.** It plays inside the quest's reward scene, which
-  is played by the claim that flipped the status (§6), and never by a claim
-  that found the job already claimed. A reload during the scene loses the
-  scene, not the reward: the job is already claimed and the flags are set.
-  That is how the board behaves today, and it stays that way: replaying an
-  outro the player may have heard is worse than losing one they were in the
-  middle of.
-- **Flags are written in the same commit as the money** (§6), not in a
-  separate write after it as today.
+  is played only for a turn-in that paid (`TurnInPaid.quest`), never for one
+  the ledger refused (`already-turned-in`). A reload during the scene loses
+  the scene, not the reward: the job is already claimed and the flags are
+  set. Replaying an outro the player may have heard is worse than losing one
+  they were in the middle of.
+- **Flags are written in the same commit as the money** (§6).
 - **Scene shape at the arrival:** the client (and, for a rescue quest, the
   Pokémon brought home) walks up, the outro is read, the client says thank
   you, and they walk off. The handout (the reward list and jingle) is left
-  out, because the summary (§8) shows every reward once. `claimRewardScene`
-  gains an option for that. One scene per quest, in the order the quests
-  were accepted (`acceptedAt`, then id, as `compareMissionAge`). A return
-  rarely carries more than one finished quest: every quest has its own
-  dungeon, and a party advances one story quest per expedition
-  (`conflictingStoryMissions`).
-- **Player-rescue jobs play no scene at the arrival.** Their scene is a
-  thank-you with no story in it, and the owner asked for one summary rather
-  than one show per job. The fallen leader's thank-you becomes the job's row
-  in the summary ("Team Ember's Pikachu thanks you"), and its SOS offer item
-  is named there.
-- **Dev tools:** the story jump's arrival line ("Its outro plays when the
-  reward is claimed at the board", `story-dev.service.ts:496`) changes to
-  "on your return to town".
+  out, because the summary (§8) shows every reward once:
+  `claimRewardScene(..., { handout: false })`. One scene per quest, oldest
+  first (`compareMissionAge`). A return rarely carries more than one
+  finished quest: every quest has its own dungeon, and a party advances one
+  story quest per expedition (`conflictingStoryMissions`).
+- **Lastlight's quests turn in in the square too.** Kirlia's two quests
+  (`board: 'lastlight'`, doc 71 §15 item 16) are offered only on Lastlight's
+  own board, but once finished they are turned in on the next quiet entry
+  to the square like any other, and their scene plays there.
+- **Player-rescue jobs are not in this step.** Planned: no scene, one
+  summary row each. **Shipped instead** (owner 2026-12-06, #5785): finished
+  rescues turn in at step 5, each with its own reward scene, back to back
+  (`RescueTurnInService`). The summary lists daily jobs and story quests
+  only.
+- **Dev tools:** the story jump's arrival line (`story-dev.service.ts:504`)
+  says the outro plays "on your return to town" (#6955).
 
-## 4. Multiplayer
+## 4. Multiplayer and rescues
 
 The claim is local and stays local. **Behavior (decided): each client turns
 in only its own jobs, on its own arrival, with no party message.**
@@ -197,7 +250,7 @@ in only its own jobs, on its own arrival, with no party message.**
   one writes nothing (`settleMissionCompletion` only logs "peer-complete").
   A guest who helped finish a job they never accepted has no `completed`
   doc, so their arrival claims nothing for it, exactly as their board shows
-  nothing today.
+  nothing.
 - **Two players with the same daily job** each hold their own doc, each
   turns it in, and the server dedupes per (user, boardDate, missionId).
 - **Rejoin and host handover** replay completions through
@@ -212,77 +265,91 @@ in only its own jobs, on its own arrival, with no party message.**
 - **Zosma:** the world relay carries nothing about missions and gains
   nothing.
 
-**Rescue jobs keep the server as the final word.** The claim calls
-`RescueService.complete(jobId)` as the board does, and pays only on
-`success`, with the thank-you item taken from the completion's copy of the
-job. A repeat `complete` by the same rescuer answers success again (the
-server is idempotent and credits the vault only on the first), so the local
-receipt (§6) is what keeps the local payout to one. The arrival handles the
-other answers without a prompt:
+**Rescues, as shipped** (owner 2026-12-06, #5785; doc 05 §4). The plan
+below had the arrival call `RescueService.complete` per job and give each a
+summary row. What shipped is `RescueTurnInService` at step 5: a board rescue
+is paid once api-time has confirmed it (`RescueConfirmService`), with the
+confirmed terms (`rescueMissionAsPaid`, `rescueOfferPaid`, points only); a
+code rescue has no server to ask and is paid at once. Each paid rescue plays
+its reward scene, back to back, then the rank-ups. The other answers, with
+no prompt:
 
 | Server answer | At the arrival | On the board afterwards |
 |---|---|---|
-| `success` | Paid; row in the summary | Claimed, with what was received |
-| `rescue-too-soon` | Not paid; row: "The guild is still confirming your rescue of Team X." | Still finished; Claim works a minute later |
-| `claim-expired` | Not paid; row: "Your hold on Team X's rescue ran out. Claim it again at the board." | Still finished; Claim offers the reclaim (`offerRescueReclaim`) |
-| `rescue-withdrawn`, or the job is gone | Job abandoned, as the board does; row says so | Gone |
-| `unavailable` (offline, timeout, account changed) | Not paid; row: "Couldn't reach the rescue board." | Still finished; the next entry or Claim tries again |
+| confirmed, full reward | Paid; its reward scene | Claimed |
+| confirmed, `points-only` | Rank points only; the scene says the reward went to the rescuer who got there first | Claimed |
+| too soon to confirm | Not paid; the confirmer keeps asking in the background and the square turns it in once `confirmed$` fires | Still finished |
+| a final refusal (withdrawn SOS, lapsed claim) or no answer | Not paid; left for the board | Still finished; the board's Claim says what happened in words: a lapsed claim offers the reclaim (`offerRescueReclaim`), a withdrawn SOS is dropped, no answer can be tried again |
 
 **Behavior (decided): the arrival never asks the reclaim question.** It is a
 decision about another player's SOS, the board already asks it with the
 job's details in view, and an arrival that opens a confirm per lapsed job
 is the one-dialog-per-job experience the owner asked to remove.
 
-A code rescue (`rescue-code-…`, no server job) pays locally, as on the
-board.
-
 ## 5. The daily board's window and the server
 
-The arrival applies the board's rules unchanged, per job:
+The arrival applies the board's rules unchanged, per job
+(`MissionTurnInService.ask`):
 
 - **The window** (`isBoardClaimOpen`): a daily job outside it is expired
-  (`expireOnTurnIn`), paid nothing, and its summary row says it expired.
+  (abandoned), paid nothing, and its summary row says it expired.
+- **The Egg**: a notice whose "???" is an Egg names it from the floor's
+  spawn table first. A table that cannot be read stops that job before the
+  server is told or anything is paid (`egg-unreadable`); its summary row
+  says to turn it in at the board.
 - **The server's word** (`completeBoardMission`), asked before anything is
   paid. `recorded { credited: true }` adds the vault credit line to the
   job's summary row; `window-closed` expires the job; a replay, a refusal or
   no answer (offline) pays the local reward only, as doc 05 §2 decided for
-  the board.
-- **Several jobs** ask the server at the same time (one request each, at
-  most `BOARD.maxAcceptedMissions`), so a slow link costs one timeout, not
-  one per job. While they are out, the square shows a status line ("Turning
-  in 3 jobs…", in a polite live region), and the step holds the walker
-  (`inputLocked`, as the square already does while it starts a run) until
-  the summary is up, so the player cannot walk off into the board or the
-  gate in the middle of a claim. The board's 8-second timeout bounds it.
+  the board. A story quest has no board day and asks no server.
+- **Several jobs** ask the server at the same time
+  (`MissionTurnInService.turnInAll`), so a slow link costs one timeout, not
+  one per job. The payouts then run one at a time, oldest first, so the rank
+  tiers each crosses come out in order. While the words are out the square
+  shows a notice ("Turning in 3 jobs…", `ScreenNoticeService`) and holds the
+  walker (`inputLocked`) until the summary and the rank-ups are closed, so
+  the player cannot
+  walk off into the board or the gate in the middle of a claim. The board's
+  8-second timeout bounds it.
 
-## 6. Paying once: the turn-in service and its receipt
+## 6. Paying once: the turn-in decision and the payout
 
-**Behavior (decided): one claim path, `MissionTurnInService`
-(`features/town/services/`), used by the board and the arrival alike.** It
-takes a completed doc and returns a `TurnInOutcome` (paid, with the receipt,
-or one of the refusals in §4–§5) without opening any UI. The board keeps its
-notice line and its reclaim prompt; the arrival collects outcomes for the
-summary. Both present the outcome; neither pays.
+**Behavior (decided): one claim path, used by the board and the arrival
+alike.** As shipped it is two services in `features/town/services/mission-turn-in/`:
 
-Today's claim is not reload-safe. The items are owed first by a
-deterministic grant id, but the status flips **before** `earnMoney` and
-`awardRp`, in three separate writes, and the story flags are a fourth. A tab
-that dies after the flip loses the money, the rank points and the quest's
-flags, while the ledger says the job was paid. An auto-claim that runs on
-every entry makes that window more common, so it is closed first:
+- **`MissionTurnInService`** (#6952) is the decision. It takes a completed
+  doc and returns a `TurnInOutcome` (`paid`, `expired`, `egg-unreadable`,
+  `already-turned-in`) without opening any UI; `turnInAll` is the arrival's
+  batch, which adds `failed` for a job that threw (reported, left finished).
+  The board's Turn in and `ArrivalTurnInService` both call it, and both
+  present the outcome; neither pays. A board rescue is handed in with its
+  confirmed terms (`rescue`).
+- **`MissionPayoutService.pay`** is the payout, the one that already existed
+  (the board's and `RescueTurnInService`'s since 2026-12-06), **made
+  reload-safe** (#6951) rather than written a second time.
+  `RescueTurnInService` calls it directly.
 
-1. **The server's word** (§4, §5). Idempotent on the server.
-2. **The items**, owed by the same grant ids as today, non-interactive.
-   A second run finds them `already-granted`.
+The old claim was not reload-safe. The items were owed first by a
+deterministic grant id, but the status flipped **before** `earnMoney` and
+`awardRp`, in separate writes, and the story flags were another. A tab that
+died after the flip lost the money, the rank points and the quest's flags,
+while the ledger said the job was paid. `pay` now runs:
+
+1. **The server's word** (§4, §5), before `pay`. Idempotent on the server.
+2. **The items**, owed by fixed grant ids (`mission:<id>:reward`, `:bonus`,
+   `:treasure`), and the Egg (`:egg`), non-interactive. A second run finds
+   them `already-granted`.
 3. **One profile commit** (`SaveService.claimMissionReward`, the
-   `claimStoryReward` pattern): money, rank points, the crossed tiers' money,
-   the quest's `setsFlags`, a receipt flag `claim:<missionId>`, and one
-   `claim:<missionId>:rank:<tier>` flag per tier crossed. If the receipt is
-   already there, nothing is added and the recorded tiers are returned, so
-   a replay can still show the ceremony it owes.
-4. **The status flip** `completed → claimed`, in the same queued write as
-   the claim record (§9).
-5. **The receipt flags are cleared** once the flip is stored.
+   `claimStoryReward` pattern): money, rank points, the crossed tiers'
+   money, the quest's `setsFlags`, a receipt flag `claim:<missionId>`, and
+   one `claim:<missionId>:rank:<tier>` flag per tier crossed. If the receipt
+   is already there, nothing is added and the recorded tiers are returned,
+   so a replay can still show the ceremony it owes.
+4. **The status flip** `completed → claimed`, with the claim record in the
+   same patch (`setMissionStatus(id, 'claimed', claim)`, §9).
+5. **The receipt flags are cleared** (`clearMissionClaimReceipts`).
+
+Then, outside `pay`, a quest's beat is recorded (§3).
 
 A reload between any two steps:
 
@@ -293,32 +360,36 @@ A reload between any two steps:
 | 3 | Doc still `completed`; receipt found, nothing added; flip; summary shows the job with its rewards |
 | 4 | Doc `claimed`; nothing to claim. The load-time sweep (below) clears the receipt |
 
-A receipt can only outlive its job by dying between steps 4 and 5, so a
-load-time sweep beside `normaliseMissionDocs` clears every `claim:` flag
-whose doc is claimed or missing. The receipts never number more than the
-jobs in flight (at most `BOARD.maxAcceptedMissions`), well inside
-`SAVE_LIMITS.recordEntriesMax`, and a key is at most `claim:` plus a
+`mission-claim-reload.spec.ts` kills the turn-in between each pair. A
+receipt can only outlive its job by dying between steps 4 and 5, so a
+load-time sweep in `SaveService.normaliseMissions`
+(`sweepMissionClaimReceipts` over `staleMissionClaimReceipts`) clears every
+`claim:` flag whose doc is claimed or missing. The receipts never number
+more than the jobs in flight (at most `BOARD.maxAcceptedMissions`), well
+inside `SAVE_LIMITS.recordEntriesMax`, and a key is at most `claim:` plus a
 mission id, inside `recordKeyMax` (128).
 
 **Two tabs, one save:** the database's Web Lock already allows one tab.
 **Two devices, one account:** each device claims from its own local save.
 A device that turns in a job, then another that still holds an older copy
 of the save in which the job is finished, can pay the local reward twice;
-the server's per-user dedupe keeps the vault credit to one. This is
-today's board behavior too, and sync's reconcile on sign-in makes it rare.
-It is not made worse by this plan.
+the server's per-user dedupe keeps the vault credit to one. This was the
+board's behavior too, and sync's reconcile on sign-in makes it rare. This
+plan does not make it worse.
 
 ## 7. Failure cases
 
-- **Offline at return:** daily jobs pay locally (doc 05 §2); rescue jobs
+- **Offline at return:** daily jobs pay locally (doc 05 §2); board rescues
   stay finished (§4); code rescues and story quests pay locally. Nothing
   waits on a network for longer than one timeout.
 - **Full bag or storage:** the step grants non-interactively, so an item
   that does not fit stays owed, and the very next step (the drain) offers
   one make-room panel for every owed item. A dismissed panel leaves the item
-  owed for the next entry, as today. The summary names the item either way,
-  and says "waiting for room" beside one still owed.
-- **Full roster:** no mission reward is a Pokémon today (§1). If one is ever
+  owed for the next entry. The summary names the item either way. (Planned:
+  a "waiting for room" note beside one still owed. Not shipped: the summary
+  is built before the drain runs, so it cannot know, and the drain's own
+  panel says it.)
+- **Full roster:** no mission reward is a Pokémon (§1). If one is ever
   added, it must arrive through a deterministic-id path that refuses twice
   and waits when the roster is full, as `addToRoster` does for gifts; the
   claim must not flip before it is placed or owed.
@@ -326,35 +397,43 @@ It is not made worse by this plan.
   the summary; a rescue hold that ran out is left for the board's reclaim
   (§4).
 - **A sign-out or account switch mid-step:** the step stops at its next
-  check of the visit (`alive()`) and the session, and the profile commit
-  runs under `DatabaseService.withSaveMutation`, so nothing is paid to the
-  wrong save.
-  Whatever was not paid is still `completed` and is taken on the next entry.
+  check of the visit (`alive()`), before each job's payout and before each
+  scene, the summary and the rank-ups. Each job's payout is its own pay-once
+  commit (§6), so whatever was not paid is still `completed` and is taken on
+  the next entry. (Planned: the profile commit under
+  `DatabaseService.withSaveMutation`. Shipped: an ordinary queued
+  `mutateProfile` write, as `claimStoryReward` is.)
 - **A thrown error:** the step reports through
   `crashReports.reportRejection('hub/turn-in')` and the entry flow carries
-  on to the drain and the story beat, as every other step does.
+  on to the drain and the story beat, as every other step does. In a batch,
+  one job that throws is a `failed` row ("Not turned in yet") and the others
+  still pay.
 
 ## 8. What the player sees
 
-1. The run's results screen says "reward handed over in town" instead of
-   "reward waiting at the bulletin board" for each finished job.
-2. The square fades in. If anything is finished, a status line says the
-   jobs are being turned in while the server words come back.
+1. The run's results screen says "reward handed over in town" for each
+   finished job (`story.results.mission-done`).
+2. The square fades in. Finished rescues are paid and play their scenes
+   (step 5). Then, if a daily job or story quest is finished, a notice says
+   the jobs are being turned in while the server words come back.
 3. **One reward scene per story quest**, oldest job first: the client
    walks up, the outro, the thank-you (no handout).
-4. **One summary panel**, "Jobs turned in", in the dialog frame
-   (`PmdDialogFrameComponent`), a heading and a list:
-   - one row per job: its title, what it paid (money, rank points, items,
-     the SOS offer item, a vault credit), and for a rescue job the fallen
-     leader's thank-you;
-   - one row per job that was not paid, saying why and where to finish it;
+4. **One summary panel**, "Jobs turned in"
+   (`TurnInSummaryDialogComponent`, `features/town/ui/dialog/turn-in-summary-dialog/`,
+   in `PmdDialogFrameComponent`), a heading and a list:
+   - one row per paid job: its title and what it paid (money, rank points,
+     items including a treasure, the Egg's outcome, a vault credit);
+   - one row per job that was not paid, saying why (expired, an Egg that
+     could not be read, a turn-in that failed) and, where it can still be
+     paid, to turn it in at the bulletin board;
    - a total line (money and rank points).
-   One button, Continue. Keyboard, pad and pointer all work as in every
-   dialog; Escape and the pad's B close it; focus starts on the heading so a
-   screen reader reads the heading, then the list. Strings are `story.*` keys
-   in en, es and ja.
+   One `libGameBtn` button, Continue. Continue, Escape, the pad's B and the
+   frame's X close it; focus opens parked on the heading so a screen reader
+   reads the heading, then the list. Strings are `story.turn-in-summary.*`
+   keys in en, es and ja. A job another board already took
+   (`already-turned-in`) gets no row.
 5. **Rank-ups**, one ceremony per tier crossed across all the jobs, after
-   the summary (the board's existing dialog, unchanged).
+   the summary (`MissionPayoutService.showRankUps`, unchanged).
 6. The drain, then the hub's story beat if one is due.
 
 A daily-only return with nothing to show but the summary is one panel and
@@ -367,21 +446,24 @@ old way, a Settings row is cheap to add later.
 
 ## 9. The board afterwards
 
-- **A claim record on the doc.** `PmdMissionDoc` gains an optional
-  `claim: { at, via: 'arrival' | 'board', money, rp, items, vaultPoke? }`,
-  written in the same queued write as the status flip. This needs a
-  `pmdMissions` schema bump (version 0 → 1, one migration strategy, the
-  save schema fixture regenerated) and the field in the contracts'
-  `PmdMissionDocSchema`, landed before the game writes it. A server on the
-  old contract strips the field from a restored blob; the doc is then
-  `claimed` with no record, which the board shows as plain "Claimed".
-- **The Accepted tab** keeps listing finished jobs with Claim (anything the
-  arrival could not take, §4–§5). Below them, a "Turned in" section lists
-  the jobs claimed on today's and yesterday's board days with what they
-  paid ("Turned in on return: 300 Poké, 20 RP, Oran Berry"). Rows there are
-  read-only and are not buttons.
-- **The daily tab's** "Claimed" label gains the same detail.
-- **The story tab** is unchanged: a claimed quest leaves it as now
+- **A claim record on the doc** (shipped, #6953 with pmd-shared#95).
+  `PmdMissionDoc` has an optional
+  `claim: { at, via: 'arrival' | 'board', money, rp, items, egg?, vaultPoke? }`
+  (`PmdMissionClaimSchema`), written in the same patch as the status flip.
+  `pmdMissions` is at version 1 with one identity migration strategy and
+  the save schema fixture regenerated. A claimed doc with no record (from
+  before v1, or a blob a server on the old contract stripped) stays valid,
+  and the board shows it as plain "Claimed".
+- **The Accepted tab** keeps listing finished jobs with Claim: anything the
+  arrival could not take (§4–§5), and every finished board rescue the
+  background confirmation has not yet turned in. Below them, a "Turned in"
+  section is planned to list the jobs claimed on today's and yesterday's
+  board days with what they paid ("Turned in on return: 300 Poké, 20 RP,
+  Oran Berry"), as read-only rows that are not buttons. It is not on `main`
+  yet (Open items).
+- **The daily tab's** "Claimed" label gains the same detail, with that
+  section.
+- **The story tab** is unchanged: a claimed quest leaves it as before
   (`claimedQuestIds`).
 
 ## 10. What this plan does not change
@@ -393,25 +475,46 @@ old way, a Settings row is cheap to add later.
   the reward scene a board claim plays (with its handout).
 - The frozen-run review, the thank-yous, gifts and the drain.
 
-**Out of this plan's lane, found on the way:** claimed mission docs are
-never pruned, and the cloud save's schema allows at most 256 mission docs
-(`SAVE_LIMITS.missionsMax`). A player who turns in three dailies a day
-reaches it in about three months, after which `buildSaveBlob`'s parse
-throws and no snapshot is pushed. Claimed daily docs older than the claim
-window can go (the board never shows those days again); claimed story docs
-must stay (`claimedQuestIds`). That belongs in its own ticket.
+**Out of this plan's lane, found on the way, and since done:** claimed
+mission docs were never pruned, and the cloud save's schema allows at most
+256 mission docs (`SAVE_LIMITS.missionsMax`), past which `buildSaveBlob`'s
+parse throws and no snapshot is pushed. `SaveService.pruneClaimedHistory`
+now runs on every `getMissions`, so before each push
+(`shared/lib/mission-ledger/claimed-history.ts`): claimed daily jobs older
+than a week go (#2665, 2026-12-12, `staleClaimedBoardJobs`), claimed board
+rescues accepted more than a week ago go (#6926, 2026-12-16,
+`staleClaimedRescueJobs`), and a ledger still over the cap drops its oldest
+claimed docs (`claimedHistoryOverflow`). Claimed story quests are never
+dropped (`claimedQuestIds`).
 
 ## 11. The children
 
-| # | Child | Repo | After |
+| # | Child | Repo | Shipped |
 |---|---|---|---|
-| 1 | Contracts: optional `claim` record on `PmdMissionDocSchema` | pmd-shared (`pmd-contracts`) | none |
-| 2 | `MissionTurnInService` from the board's `settleClaim`; `SaveService.claimMissionReward` (one commit with the receipt and quest flags); the receipt sweep; the board calls the service. Specs: a reload between each pair of steps pays once | pmd-online | none |
-| 3 | `pmdMissions` v1 with the claim record (migration, fixture); the board's "Turned in" section and the daily tab's detail | pmd-online | 1, 2 |
-| 4 | The arrival step in `performHubEntryFlow`, the parallel server words and status line, the quest scenes without a handout, the summary dialog, rank-ups after it; en/es/ja strings | pmd-online | 2 |
-| 5 | Results screen wording, the dev tools' story-jump line, doc 05 §2 and §5 updated | pmd-online | 4 |
-| 6 | e2e: `hub.spec.ts`'s board test gains the return journey (a job completed through the test API, `reenterScene`, the summary, the board's Turned in row), not a new file | pmd-online | 3, 4 |
+| 1 | Contracts: optional `claim` record on `PmdMissionDocSchema` | pmd-shared (`pmd-contracts`) | pmd-shared#95, pinned by #6953 |
+| 2 | `SaveService.claimMissionReward` (one commit with the receipt and quest flags), the receipt sweep, `MissionPayoutService.pay` reordered; then `MissionTurnInService` from the board's `settleClaim`, the board calling it | pmd-online | #6951 (payout once), #6952 (turn-in decision) |
+| 3 | `pmdMissions` v1 with the claim record (migration, fixture); the board's "Turned in" section and the daily tab's detail | pmd-online | data half #6953; board half not yet |
+| 4 | The arrival step in `performHubEntryFlow`, the parallel server words and notice, the quest scenes without a handout, the summary dialog, rank-ups after it; en/es/ja strings | pmd-online | #6955 |
+| 5 | Results screen wording, the dev tools' story-jump line, doc 05 §2 and §5 updated, this doc brought up to what shipped | pmd-online | wording with #6955; docs 2026-12-17 |
+| 6 | e2e: `hub.spec.ts`'s board test gains the return journey (a job completed through the test API, `reenterScene`, the summary, the board's Turned in row), not a new file | pmd-online | not yet |
 
-Children 2 and 1 can run side by side. 4 does not need 3: until the claim
-record lands, the summary is built from the outcomes in hand, and the board
-shows the job as plain "Claimed".
+## Open items
+
+- pmd-shared#95 done: child 1, the optional claim record in pmd-contracts.
+- #6951 done: child 2's payout half, `MissionPayoutService.pay` paying once
+  across a reload (`claimMissionReward`, the receipt sweep).
+- #6952 done: child 2's decision half, `MissionTurnInService`, called by the
+  board.
+- #6953 done: child 3's data half, `pmdMissions` v1 with the claim record
+  written with the flip.
+- #5360: child 3's board half, the Accepted tab's "Turned in" section and
+  the daily tab's claimed detail (§9). In progress on its own branch; its
+  child ticket id is to replace the parent's here when it merges.
+- #6955 done: child 4, the arrival step, the summary and child 5's code
+  half (results wording, story-jump line).
+- #5360 done: child 5's doc half, this revision and doc 05 §2 and §5
+  (2026-12-17), filed under the parent here until its child ticket id is
+  recorded.
+- #5360: child 6, the e2e return journey in `hub.spec.ts`, after child 3's
+  board half. Its child ticket id is to replace the parent's here when it is
+  filed or found.
