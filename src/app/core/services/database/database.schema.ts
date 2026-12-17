@@ -837,9 +837,14 @@ export const pmdInstallSchema = {
  * Absent on every doc from before and on a claimed doc a server on the old
  * contract stripped, both of which stay valid, so the strategy is the
  * identity. Its shape is pmd-contracts' `PmdMissionClaimSchema`.
+ *
+ * v2 renamed the claim's `items` to `rewardItemIds` (`items` is a Trade Post
+ * request key, and the save and the Trade Post share no vocabulary: api-time's
+ * `no-save-to-vault.spec`). `pmdMissionClaimRewardItemIdsMigration` carries a
+ * v1 claim across.
  */
 export const pmdMissionSchema = {
-    version: 1,
+    version: 2,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -870,17 +875,36 @@ export const pmdMissionSchema = {
                 via: { type: 'string' },
                 money: { type: 'number' },
                 rp: { type: 'number' },
-                items: {
+                rewardItemIds: {
                     type: 'array',
                     items: { type: 'string' },
                 },
                 egg: { type: 'string' },
                 vaultPoke: { type: 'number' },
             },
-            required: ['at', 'via', 'money', 'rp', 'items'],
+            required: ['at', 'via', 'money', 'rp', 'rewardItemIds'],
         },
     },
     required: ['id', 'boardDate', 'missionJson', 'status', 'progress', 'acceptedAt'],
+};
+
+/**
+ * pmdMissions v2: a v1 claim record's `items` becomes `rewardItemIds`, the
+ * same ids in the same order. A doc with no claim, or one already renamed,
+ * passes through untouched.
+ */
+export function pmdMissionClaimRewardItemIdsMigration(doc: unknown): unknown {
+    if (typeof doc !== 'object' || doc === null || Array.isArray(doc)) return doc;
+    const row = doc as Record<string, unknown>;
+    const claim = row['claim'];
+    if (typeof claim !== 'object' || claim === null || Array.isArray(claim) || !('items' in claim)) return doc;
+    const { items, ...rest } = claim as Record<string, unknown>;
+    return { ...row, claim: { ...rest, rewardItemIds: rest['rewardItemIds'] ?? items } };
+}
+
+export const pmdMissionMigrations = {
+    1: (doc: unknown) => doc,
+    2: pmdMissionClaimRewardItemIdsMigration,
 };
 
 /**

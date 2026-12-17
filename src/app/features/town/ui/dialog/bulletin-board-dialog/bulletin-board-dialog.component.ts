@@ -1292,7 +1292,7 @@ export class BulletinBoardDialogComponent {
         const parts = [
             ...(claim.money > 0 ? [this.t('story.board.turned-in.money', { money: claim.money })] : []),
             ...(claim.rp > 0 ? [this.t('story.board.turned-in.rp', { rp: claim.rp })] : []),
-            ...claim.items.map(id => this.itemLabel(id)),
+            ...claim.rewardItemIds.map(id => this.itemLabel(id)),
             ...(claim.egg === 'bag' || claim.egg === 'storage' ? [this.t('story.board.turned-in.egg')] : []),
             ...(claim.vaultPoke ? [this.t('story.board.turned-in.vault', { poke: claim.vaultPoke })] : []),
         ];

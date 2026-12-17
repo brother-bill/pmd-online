@@ -501,13 +501,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdMissions": {
-        "version": 1,
-        "fingerprint": "8b0b9cfa",
+        "version": 2,
+        "fingerprint": "085d51fd",
         "previous": {
-            "version": 0,
-            "commit": "98537f1a",
+            "version": 1,
+            "commit": "8c2a5927",
             "schema": {
-                "version": 0,
+                "version": 1,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -529,6 +529,42 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                     },
                     "acceptedAt": {
                         "type": "string"
+                    },
+                    "claim": {
+                        "type": "object",
+                        "properties": {
+                            "at": {
+                                "type": "string"
+                            },
+                            "via": {
+                                "type": "string"
+                            },
+                            "money": {
+                                "type": "number"
+                            },
+                            "rp": {
+                                "type": "number"
+                            },
+                            "items": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            "egg": {
+                                "type": "string"
+                            },
+                            "vaultPoke": {
+                                "type": "number"
+                            }
+                        },
+                        "required": [
+                            "at",
+                            "via",
+                            "money",
+                            "rp",
+                            "items"
+                        ]
                     }
                 },
                 "required": [

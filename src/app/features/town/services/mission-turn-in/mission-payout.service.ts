@@ -215,14 +215,14 @@ export class MissionPayoutService {
 
 /**
  * The claim record (doc 82 §9, pmd-contracts' `PmdMissionClaimSchema`) of a
- * turn-in that paid `reward` and `items`. Money and rank points as
+ * turn-in that paid `reward` and `rewardItemIds`. Money and rank points as
  * `claimMissionReward` credits them (never below zero); an Egg turned away as
  * a duplicate gave none, so it leaves no `egg`.
  */
 function claimRecord(
     extras: { via: TurnInVia; vaultPoke?: number },
     reward: { money: number; rp: number },
-    items: readonly string[],
+    rewardItemIds: readonly string[],
     egg: EggReceipt | null,
 ): PmdMissionClaim {
     const vaultPoke = Math.max(0, Math.floor(extras.vaultPoke ?? 0));
@@ -231,7 +231,7 @@ function claimRecord(
         via: extras.via,
         money: Math.max(0, reward.money),
         rp: Math.max(0, reward.rp),
-        items: [...items],
+        rewardItemIds: [...rewardItemIds],
         ...(egg !== null && egg !== 'duplicate' ? { egg } : {}),
         ...(vaultPoke > 0 ? { vaultPoke } : {}),
     };

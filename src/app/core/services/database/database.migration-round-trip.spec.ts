@@ -140,9 +140,10 @@ const SAMPLES: Record<string, Doc> = {
         id: 'mission-1',
         boardDate: '2026-01-05',
         missionJson: { kind: 'rescue', target: 'caterpie' },
-        status: 'accepted',
-        progress: { found: false },
+        status: 'claimed',
+        progress: { found: true },
         acceptedAt: '2026-01-05T01:00:00.000Z',
+        claim: { at: '2026-01-05T03:00:00.000Z', via: 'board', money: 120, rp: 10, rewardItemIds: ['oran_berry'] },
     },
     pmdPendingGrants: {
         id: 'mission:mission-1:reward',
@@ -235,13 +236,34 @@ const SAMPLES: Record<string, Doc> = {
 const MIGRATED: Record<string, (doc: Doc) => Doc> = {
     // v18 (doc 87 §9.2.3): every older run played its seed unsalted.
     pmdRunState: doc => ({ ...doc, publicSeed: doc['runSeed'], layoutSource: 'offline' }),
+    // v2: the claim record's `items` is `rewardItemIds`, same ids.
+    pmdMissions: doc => {
+        const { claim, ...rest } = doc;
+        if (!('items' in (claim as Doc))) return doc;
+        const { items, ...paid } = claim as Doc;
+        return { ...rest, claim: { ...paid, rewardItemIds: items } };
+    },
+};
+
+/**
+ * A field a previous version held under another name, written the way that
+ * build wrote it (keyed `collection vN`, so it lapses once the fixture's
+ * previous version moves on). `MIGRATED` states what today's build makes of it.
+ */
+const AS_PREVIOUSLY_WRITTEN: Record<string, (doc: Doc) => Doc> = {
+    // pmdMissions v1 named the claim's item ids `items`.
+    'pmdMissions v1': ({ claim, ...doc }) => {
+        const { rewardItemIds, ...paid } = claim as Doc;
+        return { ...doc, claim: { ...paid, items: rewardItemIds } };
+    },
 };
 
 /** The sample as a save written with `schema` could have held it. */
 function docFor(collection: string, schema: PreviousSchema): Doc {
-    return Object.fromEntries(
+    const doc = Object.fromEntries(
         Object.entries(SAMPLES[collection]).filter(([key]) => key in schema.properties),
     );
+    return AS_PREVIOUSLY_WRITTEN[`${collection} v${schema.version}`]?.(doc) ?? doc;
 }
 
 function identityStrategies(version: number): Record<number, (doc: Doc) => Doc> {
