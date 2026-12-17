@@ -15,12 +15,12 @@ with what each shipped; what is still to land is under Open items.
 in on arrival in the square, with each quest's scene and one "Jobs turned
 in" summary (#6955), through one turn-in decision (`MissionTurnInService`,
 #6952) over a payout made reload-safe (`MissionPayoutService`, #6951), and a
-claim record on every claimed doc (`pmdMissions` v1, #6953). Finished
+claim record on every claimed doc (`pmdMissions` v1, #6953), which the
+board reads back in its "Turned in" section and on the daily tab (§9). Finished
 **rescues** had already turned in by themselves since the owner's pass of
 2026-12-06 (#5785), with their reward scenes back to back, and are not in
 the summary: that pass supersedes the rescue rows §3 and §4 planned. Not yet
-on `main`: the board's "Turned in" section and the daily tab's detail (§9),
-and the e2e journey (§11).
+on `main`: the e2e journey (§11).
 
 **Recommendation, in one paragraph** (as planned, with what shipped in
 brackets). Claim automatically, in the square, as a new step of
@@ -457,12 +457,19 @@ old way, a Settings row is cheap to add later.
 - **The Accepted tab** keeps listing finished jobs with Claim: anything the
   arrival could not take (§4–§5), and every finished board rescue the
   background confirmation has not yet turned in. Below them, a "Turned in"
-  section is planned to list the jobs claimed on today's and yesterday's
-  board days with what they paid ("Turned in on return: 300 Poké, 20 RP,
-  Oran Berry"), as read-only rows that are not buttons. It is not on `main`
-  yet (Open items).
-- **The daily tab's** "Claimed" label gains the same detail, with that
-  section.
+  section lists the jobs turned in on today's and yesterday's game days,
+  newest first (`missionBoardView`'s `turnedIn`), with what each record
+  says it paid: "Turned in on return: 300 Poké, 20 RP, Oran Berry", or
+  "Claimed at the board: …" for a board claim, naming an Egg that reached
+  the bag or Storage and Poké sent to the vault. The day is the claim
+  record's game day, or the board's day for a doc claimed with no record;
+  a story quest or rescue with no record has no day and is left out. A
+  claimed doc with no record reads plain "Claimed". The rows are prose in
+  the tab's one scroll region, beside the cursor list and not in it: no
+  control and no focus stop. A region board and a place's own board scope
+  the section as they scope the tab.
+- **The daily tab's** claimed posting adds the same line after its offer,
+  beside its "Claimed" button; with no record it adds nothing.
 - **The story tab** is unchanged: a claimed quest leaves it as before
   (`claimedQuestIds`).
 
@@ -493,7 +500,7 @@ dropped (`claimedQuestIds`).
 |---|---|---|---|
 | 1 | Contracts: optional `claim` record on `PmdMissionDocSchema` | pmd-shared (`pmd-contracts`) | pmd-shared#95, pinned by #6953 |
 | 2 | `SaveService.claimMissionReward` (one commit with the receipt and quest flags), the receipt sweep, `MissionPayoutService.pay` reordered; then `MissionTurnInService` from the board's `settleClaim`, the board calling it | pmd-online | #6951 (payout once), #6952 (turn-in decision) |
-| 3 | `pmdMissions` v1 with the claim record (migration, fixture); the board's "Turned in" section and the daily tab's detail | pmd-online | data half #6953; board half not yet |
+| 3 | `pmdMissions` v1 with the claim record (migration, fixture); the board's "Turned in" section and the daily tab's detail | pmd-online | data half #6953; board half #5360 (parent, until its child id is recorded) |
 | 4 | The arrival step in `performHubEntryFlow`, the parallel server words and notice, the quest scenes without a handout, the summary dialog, rank-ups after it; en/es/ja strings | pmd-online | #6955 |
 | 5 | Results screen wording, the dev tools' story-jump line, doc 05 §2 and §5 updated, this doc brought up to what shipped | pmd-online | wording with #6955; docs 2026-12-17 |
 | 6 | e2e: `hub.spec.ts`'s board test gains the return journey (a job completed through the test API, `reenterScene`, the summary, the board's Turned in row), not a new file | pmd-online | not yet |
@@ -507,9 +514,9 @@ dropped (`claimedQuestIds`).
   board.
 - #6953 done: child 3's data half, `pmdMissions` v1 with the claim record
   written with the flip.
-- #5360: child 3's board half, the Accepted tab's "Turned in" section and
-  the daily tab's claimed detail (§9). In progress on its own branch; its
-  child ticket id is to replace the parent's here when it merges.
+- #5360 done: child 3's board half, the Accepted tab's "Turned in" section
+  and the daily tab's claimed detail (§9), filed under the parent here until
+  its child ticket id is recorded.
 - #6955 done: child 4, the arrival step, the summary and child 5's code
   half (results wording, story-jump line).
 - #5360 done: child 5's doc half, this revision and doc 05 §2 and §5
