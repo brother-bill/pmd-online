@@ -1,4 +1,6 @@
 import { localizeMissionClient } from '../../../../dungeon/lib/rescue-code/rescue-code-client';
+import { missionTitle } from '../../../lib/missions/mission-title';
+import { eggReceiptLine, vaultCreditLine } from '../../../lib/missions/turn-in-lines';
 import {
     afterRenderEffect,
     ChangeDetectionStrategy,
@@ -16,7 +18,7 @@ import { firstValueFrom } from 'rxjs';
 import type { Subscription } from 'rxjs';
 import type { EffectRef } from '@angular/core';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
-import { MARKET_CONFIG, boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
+import { boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { dungeonNameById, getDungeonById, missionFloorFor } from '../../../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../../../shared/config/item-registry';
@@ -63,7 +65,7 @@ import { rescueRewardClaimed, rescuersOnTheWay, rescueSosTimeLeft, sortRescueJob
 import { offerRescueReclaim } from '../../../../dungeon/services/rescue-reclaim';
 import { RescueConfirmService } from '../../../../dungeon/services/rescue-confirm.service';
 import { MissionPayoutService } from '../../../services/mission-turn-in/mission-payout.service';
-import { MissionTurnInService, postCreditPoke } from '../../../services/mission-turn-in/mission-turn-in.service';
+import { MissionTurnInService } from '../../../services/mission-turn-in/mission-turn-in.service';
 import type { ConfirmedRescue, TurnInPaid } from '../../../services/mission-turn-in/mission-turn-in.service';
 import { rescueShortTime, hasLiveRescueDeadline } from '../../../../dungeon/services/rescue-claim-time';
 import { posterClaimText, rescuerClaimText } from '../../../../dungeon/services/rescue-claim-text';
@@ -2216,37 +2218,15 @@ export class BulletinBoardDialogComponent {
         void this.payout.showRankUps(crossed).catch(this.crashReports.reportRejection('board/rank-up'));
     }
 
-    /**
-     * The vault half of a first completion, as api-time mints it
-     * (`PostCreditService.creditBoardMission`): `postCreditPoke`, plus one
-     * item rolled server-side at a high enough difficulty. Shown only when the server said it minted one.
-     */
+    /** The vault half of a first completion (`turn-in-lines.ts`). */
     private vaultCreditLine(mission: Mission): string {
-        const poke = postCreditPoke(mission);
-        return this.t(
-            mission.difficulty >= MARKET_CONFIG.postCreditItemDifficulty
-                ? 'story.board.vault-credit-item'
-                : 'story.board.vault-credit',
-            { poke },
-        );
+        return vaultCreditLine(mission, (key, params) => this.t(key, params));
     }
 
-    /**
-     * The turn-in receipt's Egg sentence (doc 91 §3.1, §3.4), led by a
-     * space: in the bag, in the Eggs tab because the bag was full, or none
-     * because one is already held. An Egg received before says nothing.
-     */
+    /** The turn-in receipt's Egg sentence, led by a space, or '' (`turn-in-lines.ts`). */
     private eggReceiptLine(receipt: EggReceipt | null): string {
-        switch (receipt) {
-            case 'bag':
-                return ` ${this.t('story.board.egg.received')}`;
-            case 'storage':
-                return ` ${this.t('story.board.egg.received-storage')}`;
-            case 'holding':
-                return ` ${this.t('story.board.egg.not-received')}`;
-            default:
-                return '';
-        }
+        const line = eggReceiptLine(receipt, (key, params) => this.t(key, params));
+        return line ? ` ${line}` : '';
     }
 
     /**
@@ -2331,29 +2311,14 @@ export class BulletinBoardDialogComponent {
         });
     }
 
-    /** The item's registry name — a notice that says "heal_seed" names nothing you own. */
-    private itemName(itemId?: string): string {
-        return (itemId && getItemDef(itemId)?.name) || itemId || '';
-    }
-
     /** A mission's client as the player reads it (rescue codes store English). */
     private clientName(mission: Mission): string {
         return localizeMissionClient(mission.client, (key, params) => this.t(key, params));
     }
 
+    /** The job's title (`mission-title.ts`, shared with the square's turn-in summary). */
     protected missionTitle(mission: Mission): string {
-        switch (mission.type) {
-            case 'rescue':
-                return this.t('story.board.mission-title.rescue', { client: this.clientName(mission), target: mission.target ?? '' });
-            case 'defeat-outlaw':
-                return this.t('story.board.mission-title.defeat-outlaw', { target: mission.target ?? '' });
-            case 'find-item':
-                return this.t('story.board.mission-title.find-item', { client: this.clientName(mission), item: this.itemName(mission.target) });
-            case 'deliver-item':
-                return this.t('story.board.mission-title.deliver-item', { client: this.clientName(mission), item: this.itemName(mission.target) });
-            case 'escort':
-                return this.t('story.board.mission-title.escort', { client: this.clientName(mission) });
-        }
+        return missionTitle(mission, (key, params) => this.t(key, params));
     }
 }
 

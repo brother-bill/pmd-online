@@ -39,6 +39,18 @@ describe('claimRewardScene', () => {
         expect(scene.grant).toBeUndefined();
     });
 
+    it("handout: false keeps the quest's outro and thank-you, and hands over nothing (the arrival, doc 82 §3)", () => {
+        const scene = claimRewardScene(
+            mission({ type: 'rescue', client: 'Growlithe', target: 'Arcanine', reward: { money: 300, rp: 20, item: 'oran_berry' } }),
+            ['Growlithe: "Grandpa is home!"'],
+            undefined,
+            { handout: false },
+        )!;
+        expect(scene.narration).toEqual(['Growlithe: "Grandpa is home!"']);
+        expect(scene.thankers.map(thanker => thanker.species)).toEqual(['Growlithe', 'Arcanine']);
+        expect(scene.rewards).toEqual([]);
+    });
+
     it('a rescue quest stages the one brought home beside the client', () => {
         const scene = claimRewardScene(
             mission({ type: 'rescue', client: 'Growlithe', target: 'Arcanine' }),
