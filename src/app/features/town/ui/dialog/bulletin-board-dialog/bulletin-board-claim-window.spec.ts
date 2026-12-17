@@ -74,8 +74,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
     let completion: BoardCompletionOutcome;
     let expiring: PmdMissionDoc[];
     const completeBoardMission = vi.fn();
-    const earnMoney = vi.fn();
-    const awardRp = vi.fn();
+    const claimMissionReward = vi.fn();
     const grant = vi.fn();
     const abandonMission = vi.fn();
     const setMissionStatus = vi.fn();
@@ -96,11 +95,11 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             return DUNGEON_SPAWN_TABLES;
         };
         heldEgg = null;
-        for (const spy of [completeBoardMission, earnMoney, awardRp, grant, abandonMission, setMissionStatus, expireBoardMissions, receiveEgg]) {
+        for (const spy of [completeBoardMission, claimMissionReward, grant, abandonMission, setMissionStatus, expireBoardMissions, receiveEgg]) {
             spy.mockReset();
         }
         completeBoardMission.mockImplementation(async () => completion);
-        awardRp.mockResolvedValue({ crossed: [] });
+        claimMissionReward.mockResolvedValue({ claimed: true, crossed: [] });
         setMissionStatus.mockResolvedValue(true);
         receiveEgg.mockResolvedValue('bag' satisfies EggReceipt);
         expireBoardMissions.mockImplementation(async () => {
@@ -128,8 +127,8 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
                         expireBoardMissions,
                         abandonMission,
                         setMissionStatus,
-                        earnMoney,
-                        awardRp,
+                        claimMissionReward,
+                        clearMissionClaimReceipts: async () => undefined,
                         mutateProfile: async () => null,
                     },
                 },
@@ -189,8 +188,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             expect(completeBoardMission.mock.invocationCallOrder[0]).toBeLessThan(
                 setMissionStatus.mock.invocationCallOrder[0],
             );
-            expect(earnMoney).toHaveBeenCalledTimes(1);
-            expect(awardRp).toHaveBeenCalledTimes(1);
+            expect(claimMissionReward).toHaveBeenCalledTimes(1);
             expect(notice).toContain(`story.board.vault-credit {"poke":${vaultPoke(target)}}`);
             expect(abandonMission).not.toHaveBeenCalled();
         });
@@ -200,7 +198,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             const notice = await turnIn(target);
 
             expect(completeBoardMission).toHaveBeenCalledWith(YESTERDAY, target.id);
-            expect(earnMoney).toHaveBeenCalledTimes(1);
+            expect(claimMissionReward).toHaveBeenCalledTimes(1);
             expect(notice).toContain(`story.board.vault-credit-item {"poke":${vaultPoke(target)}}`);
         });
 
@@ -208,7 +206,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             completion = { kind: 'unsent' };
             const notice = await turnIn(job(TODAY));
 
-            expect(earnMoney).toHaveBeenCalledTimes(1);
+            expect(claimMissionReward).toHaveBeenCalledTimes(1);
             expect(notice).toMatch(/^story\.board\.notice\.claimed/);
             expect(notice).not.toContain('vault-credit');
         });
@@ -217,7 +215,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             completion = { kind: 'refused', status: 403 };
             const notice = await turnIn(job(TODAY));
 
-            expect(earnMoney).toHaveBeenCalledTimes(1);
+            expect(claimMissionReward).toHaveBeenCalledTimes(1);
             expect(notice).not.toContain('vault-credit');
         });
     });
@@ -231,7 +229,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
 
             expect(completeBoardMission).toHaveBeenCalledWith(TOMORROW, target.id);
             expect(abandonMission).not.toHaveBeenCalled();
-            expect(earnMoney).toHaveBeenCalledTimes(1);
+            expect(claimMissionReward).toHaveBeenCalledTimes(1);
             expect(notice).toMatch(/^story\.board\.notice\.claimed/);
         });
     });
@@ -260,7 +258,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             fixture.detectChanges();
 
             expect(completeBoardMission).toHaveBeenCalledTimes(1);
-            expect(earnMoney).not.toHaveBeenCalled();
+            expect(claimMissionReward).not.toHaveBeenCalled();
             const status = (fixture.nativeElement as HTMLElement).querySelector('[role="status"]')!;
             expect(status.textContent?.trim()).toBe('story.board.turn-in.pending');
             const row = instance['rows']().find(r => r.id === target.id)!;
@@ -280,7 +278,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             await claim;
             fixture.detectChanges();
 
-            expect(earnMoney).toHaveBeenCalledTimes(1);
+            expect(claimMissionReward).toHaveBeenCalledTimes(1);
             expect(instance['notice']()).toMatch(/^story\.board\.notice\.claimed/);
             expect(status.textContent?.trim()).toMatch(/^story\.board\.notice\.claimed/);
             expect(instance['claiming']().has(target.id)).toBe(false);
@@ -321,8 +319,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             expect(completeBoardMission).not.toHaveBeenCalled();
             expect(grant).not.toHaveBeenCalled();
             expect(setMissionStatus).not.toHaveBeenCalled();
-            expect(earnMoney).not.toHaveBeenCalled();
-            expect(awardRp).not.toHaveBeenCalled();
+            expect(claimMissionReward).not.toHaveBeenCalled();
             expect(abandonMission).toHaveBeenCalledWith(target.id);
             expect(notice).toBe('story.board.expired.turn-in');
         });
@@ -335,8 +332,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             expect(completeBoardMission).toHaveBeenCalledTimes(1);
             expect(grant).not.toHaveBeenCalled();
             expect(setMissionStatus).not.toHaveBeenCalled();
-            expect(earnMoney).not.toHaveBeenCalled();
-            expect(awardRp).not.toHaveBeenCalled();
+            expect(claimMissionReward).not.toHaveBeenCalled();
             expect(abandonMission).toHaveBeenCalledWith(target.id);
             expect(notice).toBe('story.board.expired.turn-in');
         });
@@ -362,7 +358,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             completion = { kind: 'recorded', credited: false };
             const notice = await turnIn(job(TODAY));
 
-            expect(earnMoney).toHaveBeenCalledTimes(1);
+            expect(claimMissionReward).toHaveBeenCalledTimes(1);
             expect(notice).toMatch(/^story\.board\.notice\.claimed/);
             expect(notice).not.toContain('vault-credit');
         });
@@ -373,7 +369,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             await Promise.all([instance['claim'](target), instance['claim'](target)]);
 
             expect(completeBoardMission).toHaveBeenCalledTimes(1);
-            expect(earnMoney).toHaveBeenCalledTimes(1);
+            expect(claimMissionReward).toHaveBeenCalledTimes(1);
         });
 
         it('a replay of an older completion refused with 400 pays nothing and is not an error', async () => {
@@ -382,7 +378,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             const instance = await board();
             await expect(instance['claim'](target)).resolves.toBeUndefined();
 
-            expect(earnMoney).not.toHaveBeenCalled();
+            expect(claimMissionReward).not.toHaveBeenCalled();
             expect(instance['notice']()).toBe('story.board.expired.turn-in');
         });
     });
@@ -451,7 +447,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             expect(egg.id).toBe(`mission:${target.id}:egg`);
             expect(receiveEgg).toHaveBeenCalledExactlyOnceWith(egg);
             expect(receiveEgg.mock.invocationCallOrder[0]).toBeLessThan(setMissionStatus.mock.invocationCallOrder[0]);
-            expect(earnMoney).toHaveBeenCalledTimes(1);
+            expect(claimMissionReward).toHaveBeenCalledTimes(1);
             expect(notice).toContain('story.board.egg.received');
             expect(notice).not.toContain('received-storage');
         });
@@ -464,7 +460,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             const notice = await turnIn(eggJob(true));
             expect(notice).toContain('story.board.egg.not-received');
             // The job still pays its money and rank points.
-            expect(earnMoney).toHaveBeenCalledTimes(2);
+            expect(claimMissionReward).toHaveBeenCalledTimes(2);
         });
 
         it('hands over nothing on a notice without one, and loads no table for it', async () => {
@@ -483,7 +479,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             expect(notice).toBe('story.board.egg.unreadable');
             expect(completeBoardMission).not.toHaveBeenCalled();
             expect(setMissionStatus).not.toHaveBeenCalled();
-            expect(earnMoney).not.toHaveBeenCalled();
+            expect(claimMissionReward).not.toHaveBeenCalled();
             expect(receiveEgg).not.toHaveBeenCalled();
         });
 

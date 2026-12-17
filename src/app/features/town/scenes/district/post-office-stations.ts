@@ -144,6 +144,10 @@ export const POST_OFFICE_DESCRIPTOR: DistrictDescriptor = {
     mapJson: 'maps/postoffice.json',
     image: POST_OFFICE_IMAGE,
     zoom: 3,
+    // The room is 368×296 at zoom 3, short of every view, and its walls
+    // mirrored into the margin read as the painting tiling (owner
+    // 2026-12-17, #6940): a plain black margin round the centered room.
+    letterboxMargin: 'black',
     bgm: NORTH_BGM,
     presence: 'zone',
     // What a party card names the place by (`location-label.ts`'s town
