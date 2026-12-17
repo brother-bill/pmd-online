@@ -70,7 +70,10 @@ with walls and a tunnel mouth, drawn in G-3 for the picked variant (doc 87
    post's collider, the atlas and `publish.json`, which lists the new keys,
    the replaced ones and the upload order. The rows above that say
    `base.png` are that hashed painting.
-2. Upload in `publish.json`'s order and purge the two replaced URLs, then
+2. After the pmd-online deploy that carries G-3, never before (owner
+   2026-12-17: the replaced contract would otherwise draw the hole for a
+   build with no station, walls or exit), upload in `publish.json`'s order
+   and purge the two replaced URLs, then
    `pnpm run audit:asset-refs -- --write`, so `scripts/assets/cdn-keys.json`
    holds the new keys.
 3. The code switches the stairwell on by itself when the contract carries

@@ -1001,7 +1001,10 @@ before G-3 the hall would have no way in.
 - #6236 G-3: the code is built (§3.6). Left: the upload of the v5 export
   carrying the H2 pieces, built by `scripts/guild-entrance/tile_concepts.py
   ship` over the live export (its `publish.json` lists the keys and their
-  order; `audit:asset-refs` after the upload), which turns the drawn
+  order; `audit:asset-refs` after the upload). It is uploaded right after
+  the pmd-online deploy that carries G-3, never before (owner 2026-12-17:
+  an older build would draw the hole with no station, walls or exit). That
+  upload turns the drawn
   stairwell, its walk-into step and its lanterns on with no code change; and
   the hall's foot (§3.5.4), an overlay drawn from the H2 stair that needs its
   own upload.
