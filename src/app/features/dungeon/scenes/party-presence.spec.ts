@@ -184,7 +184,7 @@ describe("Illusion's guise on a teammate's ghost (#6486, part 19)", () => {
         const { host, loadPokemon } = makeHost();
         const presence = new PartyPresence(host);
         presence.reconcile([peer({ species: 'Zoroark', il: 'Eevee' })]);
-        expect(loadPokemon.mock.calls.at(-1)?.[2]).toBe('Eevee');
+        expect((loadPokemon.mock.calls.at(-1) as unknown[] | undefined)?.[2]).toBe('Eevee');
     });
 });
 
