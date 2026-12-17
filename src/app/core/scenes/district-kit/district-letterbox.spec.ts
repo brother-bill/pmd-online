@@ -323,6 +323,34 @@ describe('letterbox backdrop', () => {
         expect(mountLetterboxBackdrop(scene as never, undefined, { width: 944, height: 704 })).toEqual({ objects: [], mirrors: [] });
         expect(texture.add).not.toHaveBeenCalled();
     });
+
+    it('a black margin (an interior, owner 2026-12-17, #6940) mounts nothing and clears to plain black', () => {
+        const { scene, made, setBackgroundColor } = fakeScene();
+        const texture = { key: 'post-office', has: vi.fn(() => false), add: vi.fn(), firstFrame: '__BASE' };
+        const painting = { texture, scaleX: 1, scaleY: 1, x: 0, y: 0, frame: { realWidth: 368, realHeight: 296 } };
+        const map = { width: 368, height: 296 };
+        const backdrop = mountLetterboxBackdrop(scene as never, painting as never, map, { x: 0, y: 0, ...map }, 'black');
+        expect(backdrop).toEqual({ objects: [], mirrors: [] });
+        expect(LETTERBOX.black).toBe(0x000000);
+        expect(setBackgroundColor).toHaveBeenCalledTimes(1);
+        expect(setBackgroundColor).toHaveBeenCalledWith(0x000000);
+        expect(made).toEqual([]);
+        expect(scene.add.image).not.toHaveBeenCalled();
+        expect(texture.add).not.toHaveBeenCalled();
+    });
+
+    it('the margin still mirrors by default and when asked for by name', () => {
+        for (const margin of [undefined, 'mirror'] as const) {
+            const { scene, setBackgroundColor } = fakeScene();
+            const texture = { key: 'post-office', has: vi.fn(() => false), add: vi.fn(), firstFrame: '__BASE' };
+            const painting = { texture, scaleX: 1, scaleY: 1, x: 0, y: 0, frame: { realWidth: 368, realHeight: 296 } };
+            const map = { width: 368, height: 296 };
+            const backdrop = mountLetterboxBackdrop(scene as never, painting as never, map, { x: 0, y: 0, ...map }, margin);
+            expect(setBackgroundColor, String(margin)).toHaveBeenCalledWith(LETTERBOX.matte);
+            expect(backdrop.mirrors, String(margin)).toHaveLength(8);
+            expect(texture.add, String(margin)).toHaveBeenCalledTimes(8);
+        }
+    });
 });
 
 /**

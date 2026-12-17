@@ -5,6 +5,8 @@ import { of } from 'rxjs';
 import NORTH from '../../../../../../public/maps/north.json';
 import POST_OFFICE from '../../../../../../public/maps/postoffice.json';
 import { readDistrictMap, type TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
+import { outdoorFitZoom } from '../../../../core/scenes/district-kit/district-letterbox';
+import { UNIT_RENDER_SCALE } from '../../../../shared/lib/canvas-text/device-pixel-canvas';
 import { arrivalPoint, districtExitRects } from '../../../../core/scenes/district-kit/district-descriptor';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { Scenes } from '../../../../shared/enums/scenes';
@@ -141,6 +143,45 @@ describe('the post office is the owner\'s Rescue Team room (doc 87 §2.4)', () =
             for (const turn of turns) expect(turn[0].by, bird).toBe(bird);
         }
     });
+});
+
+/**
+ * The room is smaller than every view, so it is letterboxed. Its margin is
+ * plain black, not the outdoor mirror: walls and corners mirrored into all
+ * four margins read as the painting repeating like a texture (owner,
+ * 2026-12-17, #6940). The fit zoom and the centering stay the outdoor
+ * maps': 3 is the largest whole zoom at which the whole room fits a
+ * 1920×1080 view, so the room is drawn once, whole and centered. A unit
+ * spec, not an e2e: the zoom and the margin are arithmetic over the map.
+ */
+describe('the room sits whole and centered on a plain black margin (#6940)', () => {
+    const map = { width: POST_OFFICE.width * POST_OFFICE.tilewidth, height: POST_OFFICE.height * POST_OFFICE.tileheight };
+
+    it('is the 368×296 room, and asks for a black margin rather than the mirror', () => {
+        expect(map).toEqual({ width: 368, height: 296 });
+        expect(POST_OFFICE_DESCRIPTOR.letterboxMargin).toBe('black');
+        // No inset: the whole painting is the room.
+        expect(POST_OFFICE_DESCRIPTOR.paintingInset).toBeUndefined();
+    });
+
+    for (const [name, view] of [
+        ['1920×1080', { width: 1920, height: 1080 }],
+        ['an ultrawide 2520×1080', { width: 2520, height: 1080 }],
+        ['a phone held sideways, 2338×1080', { width: 2338, height: 1080 }],
+    ] as const) {
+        it(`at ${name}, keeps zoom 3 and fits the whole room inside the view`, () => {
+            const zoom = outdoorFitZoom(POST_OFFICE_DESCRIPTOR, view, map, UNIT_RENDER_SCALE);
+            expect(zoom).toBe(3);
+            const drawn = { width: map.width * zoom, height: map.height * zoom };
+            // Drawn once and whole: no axis of the room runs past the view…
+            expect(drawn.width).toBeLessThanOrEqual(view.width);
+            expect(drawn.height).toBeLessThanOrEqual(view.height);
+            // …and short of it on both, so it is centered on both
+            // (`centreShortBounds`) over the black margin.
+            expect(drawn.width).toBeLessThan(view.width);
+            expect(drawn.height).toBeLessThan(view.height);
+        });
+    }
 });
 
 describe('the Pelipper door leads in and back out (doc 87 §2.1)', () => {

@@ -307,6 +307,11 @@ export const LETTERBOX = {
     bandPx: 160,
     /** The far-out colour the mirror fades into (and the camera's clear colour). */
     matte: 0x0a0c14,
+    /**
+     * A `'black'` margin's clear color: plain black, not the matte (owner
+     * 2026-12-17, #6940: "plain black" round the Pelipper Post).
+     */
+    black: 0x000000,
     /** Under the painting (`DISTRICT_DEPTHS.below` is 0). */
     depth: -10,
 } as const;
@@ -366,6 +371,15 @@ export function letterboxBands(map: Size | ViewRect, bandPx: number = LETTERBOX.
     ];
 }
 
+/**
+ * What fills the margin round a map smaller than the view
+ * (`DistrictDescriptor.letterboxMargin`): the painting's edges mirrored and
+ * faded (`'mirror'`, every outdoor map), or nothing over a plain black clear
+ * color (`'black'`, an interior whose mirrored walls read as the room
+ * repeating, owner 2026-12-17, #6940).
+ */
+export type LetterboxMargin = 'mirror' | 'black';
+
 /** What `mountLetterboxBackdrop` put up: everything, and the mirrored copies on their own. */
 export interface LetterboxBackdrop {
     readonly objects: readonly Phaser.GameObjects.GameObject[];
@@ -381,7 +395,8 @@ export interface LetterboxBackdrop {
 /**
  * Dress the area outside a painted map: each edge and corner band mirrored
  * outward and faded to `LETTERBOX.matte`, which also becomes the
- * camera's clear colour for anything beyond the bands.
+ * camera's clear colour for anything beyond the bands. A `'black'` margin
+ * mounts nothing and clears to `LETTERBOX.black`.
  *
  * Mounted under the painting and entirely OUTSIDE the view rect (the map,
  * less any `PaintingInset`, whose border the caller crops off the painting
@@ -395,9 +410,14 @@ export function mountLetterboxBackdrop(
     map: Size,
     /** The part of the painting the camera shows (`paintingViewRect`); the whole map by default. */
     view: ViewRect = { x: 0, y: 0, width: map.width, height: map.height },
+    margin: LetterboxMargin = 'mirror',
 ): LetterboxBackdrop {
-    scene.cameras.main.setBackgroundColor(LETTERBOX.matte);
     const none: LetterboxBackdrop = { objects: [], mirrors: [] };
+    if (margin === 'black') {
+        scene.cameras.main.setBackgroundColor(LETTERBOX.black);
+        return none;
+    }
+    scene.cameras.main.setBackgroundColor(LETTERBOX.matte);
     const texture = painting?.texture;
     if (!painting || !texture || texture.key === '__MISSING') return none;
     // The mirror slices the painting in its own px, so it needs the painting
