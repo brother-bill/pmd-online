@@ -814,7 +814,7 @@ describe('BulletinBoardDialogComponent', () => {
         const grant = TestBed.inject(ItemGrantService).grant as ReturnType<typeof vi.fn>;
         const bonus = grant.mock.calls.map(([request]) => request as { id: string; itemId: string }).filter(request => request.id.endsWith(':bonus'));
         expect(bonus.map(request => request.itemId)).toEqual(paid ? [paid] : []);
-        expect(setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed');
+        expect(setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed', expect.objectContaining({ via: 'board' }));
     });
 
     /** A completed board rescue turned in, the server refusing it; what the board then did. */
@@ -1334,7 +1334,7 @@ describe('BulletinBoardDialogComponent', () => {
         const r = await turnInConfirmed(lost, 'points-only');
         expect(r.grants).toEqual([]);
         expect(r.claimMissionReward).toHaveBeenCalledExactlyOnceWith('player-rescue-42', { money: 0, rp: r.mission.reward.rp, flags: [] });
-        expect(r.setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed');
+        expect(r.setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed', expect.objectContaining({ via: 'board' }));
         expect(r.notice).toBe(enInstant('story.board.notice.claimed-points-only', { rp: r.mission.reward.rp }));
     });
 
@@ -1352,7 +1352,7 @@ describe('BulletinBoardDialogComponent', () => {
         const r = await turnInConfirmed(capped, 'points-only');
         expect(r.grants).toEqual([]);
         expect(r.claimMissionReward).toHaveBeenCalledExactlyOnceWith('player-rescue-42', { money: 0, rp: 0, flags: [] });
-        expect(r.setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed');
+        expect(r.setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed', expect.objectContaining({ via: 'board' }));
         expect(r.notice).toBe(
             `${enInstant('story.board.notice.rescue-confirmed')} ${enInstant('story.board.notice.rp-withheld')}`,
         );

@@ -501,9 +501,46 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdMissions": {
-        "version": 0,
-        "fingerprint": "39ead3ae",
-        "previous": null
+        "version": 1,
+        "fingerprint": "8b0b9cfa",
+        "previous": {
+            "version": 0,
+            "commit": "98537f1a",
+            "schema": {
+                "version": 0,
+                "primaryKey": "id",
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "maxLength": 64
+                    },
+                    "boardDate": {
+                        "type": "string"
+                    },
+                    "missionJson": {
+                        "type": "object"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "progress": {
+                        "type": "object"
+                    },
+                    "acceptedAt": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "boardDate",
+                    "missionJson",
+                    "status",
+                    "progress",
+                    "acceptedAt"
+                ]
+            }
+        }
     },
     "pmdPendingGrants": {
         "version": 0,

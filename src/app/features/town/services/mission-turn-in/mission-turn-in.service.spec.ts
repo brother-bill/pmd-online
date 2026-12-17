@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG, boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -15,7 +15,7 @@ import { getStoryQuest, storyQuestToMission } from '../../../story/config/story-
 import { StoryQuestService } from '../../../story/services/story-quest.service';
 import { noticeEgg } from '../../lib/eggs/board-egg';
 import { MissionPayoutService, type MissionPayment } from './mission-payout.service';
-import { MissionTurnInService, type ConfirmedRescue } from './mission-turn-in.service';
+import { MissionTurnInService, postCreditPoke, type ConfirmedRescue } from './mission-turn-in.service';
 
 const TODAY = '2026-11-10';
 const YESTERDAY = '2026-11-09';
@@ -156,7 +156,10 @@ describe('MissionTurnInService', () => {
                 pointsOnly: false,
                 flags: undefined,
                 via: 'board',
+                // The Poké the server minted into the vault, for the claim record (doc 82 §9).
+                vaultPoke: Math.floor(mission.reward.money * MARKET_CONFIG.postCreditRate),
             });
+            expect(postCreditPoke(mission)).toBeGreaterThan(0);
             expect(outcome).toEqual({
                 kind: 'paid',
                 payment,
@@ -180,6 +183,12 @@ describe('MissionTurnInService', () => {
                 completion = answer;
                 const outcome = await service().turnIn(daily(TODAY), { via: 'board' });
                 expect(outcome.kind === 'paid' && outcome.vaultCredited).toBe(false);
+                // No vault credit, no vault Poké on the claim record.
+                expect(pay).toHaveBeenLastCalledWith(
+                    expect.anything(),
+                    expect.anything(),
+                    expect.not.objectContaining({ vaultPoke: expect.anything() }),
+                );
                 TestBed.resetTestingModule();
             }
         });

@@ -41,7 +41,7 @@ describe('seeded-gate (doc 87 §4.4, SR-3)', () => {
         const daily = seededEntryInfo({ t }, 'daily');
         expect(daily.result.id).toBe(SEEDED_DAILY_ID);
         expect(daily.facts.map(fact => fact.value)).toEqual([
-            enInstant('dungeon_select.info.value.seeded_floors', { floors: 99 }),
+            enInstant('dungeon_select.info.value.seeded_floors', { floors: 50 }),
             enInstant('dungeon_select.info.value.pit_level', { level: BALANCE.seededRunEntryLevel }),
         ]);
         expect(daily.rules).toContain(enText('dungeon_select.info.seeded_rule.one_attempt'));
@@ -49,6 +49,7 @@ describe('seeded-gate (doc 87 §4.4, SR-3)', () => {
         const preset = seededPresetInfo(t, '2026-W45');
         const weekly = seededEntryInfo({ t, seeded: preset }, 'weekly');
         expect(weekly.result.id).toBe(SEEDED_WEEKLY_ID);
+        expect(weekly.facts[0].value).toBe(enInstant('dungeon_select.info.value.seeded_floors', { floors: 99 }));
         expect(weekly.facts[1].value).toBe(enInstant('dungeon_select.info.value.seeded_preset_level', { level: preset.presetTeam[0].level }));
         expect(weekly.rules[0]).toContain(preset.presetTeam.map(member => member.species).join(', '));
         expect(weekly.rules).toContain(enText('dungeon_select.info.seeded_rule.unlimited'));

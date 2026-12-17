@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { boardEgg } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG, boardEgg } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -20,6 +20,16 @@ import { MissionPayoutService } from './mission-payout.service';
 import type { MissionPayment, TurnInVia } from './mission-payout.service';
 
 export type { TurnInVia } from './mission-payout.service';
+
+/**
+ * The Poké api-time mints into the Post Vault for a daily job's first
+ * completion (`PostCreditService.creditBoardMission`): the reward's money
+ * times `postCreditRate`, rounded down. The board says it, and the claim
+ * record keeps it (doc 82 §9).
+ */
+export function postCreditPoke(mission: Pick<Mission, 'reward'>): number {
+    return Math.floor(mission.reward.money * MARKET_CONFIG.postCreditRate);
+}
 
 /**
  * A board rescue as the server confirmed it (`RescueConfirmService`). The
@@ -98,7 +108,7 @@ interface Asked {
 }
 
 export interface TurnInOptions {
-    /** Who turned it in. Unused until the claim record (doc 82 §9). */
+    /** Who turned it in, for the claim record (doc 82 §9). */
     via: TurnInVia;
     /**
      * Called once, just before the server is asked about a daily job, so the
@@ -234,6 +244,7 @@ export class MissionTurnInService {
             pointsOnly,
             flags: quest?.setsFlags,
             via: options.via,
+            vaultPoke: asked.vaultCredited ? postCreditPoke(paidMission) : undefined,
         });
         if (!payment) return { kind: 'already-turned-in' };
         // The quest's beat, after the commit (`markBeat` is idempotent).

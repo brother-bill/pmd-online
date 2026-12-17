@@ -1,17 +1,17 @@
 import { MARKET_CONFIG } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { EggReceipt } from '../../services/egg.service';
+import { postCreditPoke } from '../../services/mission-turn-in/mission-turn-in.service';
 import type { MissionTitleText } from './mission-title';
 
 /**
  * The vault half of a first completion, as api-time mints it
- * (`PostCreditService.creditBoardMission`): the reward's money times
- * `postCreditRate`, plus one item rolled server-side at a high enough
- * difficulty. Said only when the server said it minted one. The board's
+ * (`PostCreditService.creditBoardMission`): `postCreditPoke`, plus one
+ * item rolled server-side at a high enough difficulty. Said only when the server said it minted one. The board's
  * notice line and the square's turn-in summary both read it.
  */
 export function vaultCreditLine(mission: Mission, t: MissionTitleText): string {
-    const poke = Math.floor(mission.reward.money * MARKET_CONFIG.postCreditRate);
+    const poke = postCreditPoke(mission);
     return t(
         mission.difficulty >= MARKET_CONFIG.postCreditItemDifficulty ? 'story.board.vault-credit-item' : 'story.board.vault-credit',
         { poke },

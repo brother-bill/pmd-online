@@ -829,9 +829,17 @@ export const pmdInstallSchema = {
     required: ['id', 'installId', 'createdAt'],
 };
 
-/** Accepted missions (doc 05 §1): cap 8, mission payload stored verbatim. */
+/**
+ * Accepted missions (doc 05 §1): cap 8, mission payload stored verbatim.
+ *
+ * v1 (doc 82 §9) added the optional `claim`: what the turn-in paid, written
+ * in the same patch as the flip to `claimed` (`SaveService.setMissionStatus`).
+ * Absent on every doc from before and on a claimed doc a server on the old
+ * contract stripped, both of which stay valid, so the strategy is the
+ * identity. Its shape is pmd-contracts' `PmdMissionClaimSchema`.
+ */
 export const pmdMissionSchema = {
-    version: 0,
+    version: 1,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -853,6 +861,23 @@ export const pmdMissionSchema = {
         },
         acceptedAt: {
             type: 'string',
+        },
+        /** v1: what the turn-in paid (doc 82 §9). Only ever on a `claimed` doc. */
+        claim: {
+            type: 'object',
+            properties: {
+                at: { type: 'string' },
+                via: { type: 'string' },
+                money: { type: 'number' },
+                rp: { type: 'number' },
+                items: {
+                    type: 'array',
+                    items: { type: 'string' },
+                },
+                egg: { type: 'string' },
+                vaultPoke: { type: 'number' },
+            },
+            required: ['at', 'via', 'money', 'rp', 'items'],
         },
     },
     required: ['id', 'boardDate', 'missionJson', 'status', 'progress', 'acceptedAt'],
