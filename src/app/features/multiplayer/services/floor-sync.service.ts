@@ -915,9 +915,10 @@ export class FloorSyncService {
     }
 
     /**
-     * The game half of the co-op connection report (owner playtest
-     * 2026-10-06): the owner's report carried only transport facts, while
-     * the fault was in game state. Null off a floor.
+     * The game half of Report a bug's connection section (owner playtest
+     * 2026-10-06, the co-op connection report then): the owner's report
+     * carried only transport facts, while the fault was in game state. Null
+     * off a floor.
      */
     roundDiagnostics(): FloorRoundDiagnostics | null {
         const state = this.state;

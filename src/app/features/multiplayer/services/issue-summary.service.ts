@@ -90,8 +90,7 @@ export class IssueSummaryService {
 
     /**
      * The floor's round state with every peer id swapped for its event-log
-     * alias; null off a floor. The party screen's copy report keeps its own
-     * copy of this until that screen is reworked (#6942).
+     * alias; null off a floor.
      */
     aliasedRoundDiagnostics(): FloorRoundDiagnostics | null {
         const game = this.floorSync.roundDiagnostics();

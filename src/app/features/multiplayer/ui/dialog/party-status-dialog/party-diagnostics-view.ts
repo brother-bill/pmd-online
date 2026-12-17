@@ -10,7 +10,15 @@ import {
     type IssueReportAttempt,
     type IssueReportAttemptConnection,
 } from '../../../lib/issue-report';
-import type { ConnectionReportMember, ConnectionReportTranslate } from './party-connection-report';
+
+/** A member connected now, by name: this screen only. */
+export interface ConnectionReportMember {
+    peerId: string;
+    name: string;
+    species: string;
+}
+
+export type ConnectionReportTranslate = (key: string, params?: Record<string, unknown>) => string;
 
 /**
  * Party Status's diagnostics view, as lines of words. It reads the attempts
@@ -58,8 +66,6 @@ export interface DiagnosticsView {
     roomId: string | null;
     members: DiagnosticsConnectionView[];
     attempts: DiagnosticsAttemptView[];
-    /** The same exported attempts a report carries. */
-    exported: IssueReportAttempt[];
 }
 
 const CANDIDATE_KEY: Record<AppliedCandidateType, string> = {
@@ -248,6 +254,5 @@ export function buildDiagnosticsView(
         members: memberViews(diagnostics, members, t),
         // Newest first: the attempt being investigated is usually the last one.
         attempts: [...exported].reverse().map(attempt => attemptView(attempt, t)),
-        exported,
     };
 }
