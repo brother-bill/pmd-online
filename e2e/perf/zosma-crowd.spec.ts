@@ -113,7 +113,7 @@ async function cutPartySignalling(context: BrowserContext): Promise<void> {
 /** The roster's Join, as a player presses it, then the world's own `in`. */
 async function joinWorld(page: Page): Promise<void> {
     await openHubMenu(page);
-    await hubMenuRow(page, 'Reports & Connection').click();
+    await hubMenuRow(page, 'Zosma & Reports').click();
     await hubMenuRow(page, 'Zosma').click();
     const roster = page.locator('app-world-roster-dialog');
     await expect(roster).toBeVisible();

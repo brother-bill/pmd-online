@@ -78,15 +78,16 @@ let nextDialogId = 0;
  *
  * Players see it as **Connection** (owner 2026-12-17, #6942; "Reports &
  * Connection" from 2026-12-02, "Co-op Party" before): its title, its
- * accessible name and the town menu page's row and the Play Together button
- * that open it. The report left it once Report a bug carried the connection
- * diagnostics itself, so the screen reports nothing and copies nothing: the
- * town menu's main row keeps the name "Reports & Connection", because its
- * page also holds Report a bug.
+ * accessible name and the rows and buttons that open it. The report left
+ * it once Report a bug carried the connection diagnostics itself, so the
+ * screen reports nothing and copies nothing. For the same reason the town
+ * menu has no Connection row since 2026-12-17 (owner, #6979): its main row
+ * is now Zosma & Reports, holding Zosma and Report a bug.
  *
- * Reachable from the town Tab menu, the dungeon ground menu, the dungeon
- * party rail and the Play Together dialog — one opener (`openPartyStatus`)
- * for all four, like the Status panel's.
+ * Reachable from the dungeon ground menu's Team page, the dungeon party
+ * rail and the Play Together dialog, the live in-play views (teammates'
+ * HP, ping, the weak-link hint) — one opener (`openPartyStatus`) for all
+ * three, like the Status panel's.
  *
  * Every number is labelled for what it is. A ping is a round trip this
  * device timed (`rttProbe` → `rttReply`), never a guessed one-way latency;

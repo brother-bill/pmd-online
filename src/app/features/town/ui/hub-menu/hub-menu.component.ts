@@ -32,7 +32,6 @@ import { FriendsService } from '../../../multiplayer/services/friends.service';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { openStatusPanel } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
-import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { openWorldRoster } from '../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
 import { openTeamNameDialog } from '../dialog/team-name-dialog/team-name-dialog.component';
 import { openTownItemUse } from '../dialog/town-item-use-dialog/town-item-use-dialog.component';
@@ -132,13 +131,17 @@ const FRIENDS_ROWS = ['card', 'list'] as const;
 type FriendsRow = (typeof FRIENDS_ROWS)[number];
 
 /**
- * The Reports & Connection page's rows, in order (keyed `online` inside:
- * the row's old name). Zosma is there only while a world is configured and
- * the beta gate has not shut it (`zosmaShown`), and Report a bug (the issue
+ * The Zosma & Reports page's rows, in order (keyed `online` inside: the
+ * row's old name). Zosma is there only while a world is configured and the
+ * beta gate has not shut it (`zosmaShown`), and Report a bug (the issue
  * report, `ISSUE_REPORT_DIALOG`) only in a build with a server
- * (`ONLINE_FEATURES`), since a report is sent to api-time.
+ * (`ONLINE_FEATURES`), since a report is sent to api-time. With both it is
+ * a page; with one the main row is named after that row and opens it; with
+ * neither the main row is not listed (`mainRows`). The Connection row that
+ * headed it went on 2026-12-17 (owner, #6979): the report already carries
+ * the connection diagnostics, and the live party view stays in a dungeon.
  */
-const ONLINE_ROWS = ['coop', 'zosma', 'bug'] as const;
+const ONLINE_ROWS = ['zosma', 'bug'] as const;
 type OnlineRow = (typeof ONLINE_ROWS)[number];
 
 /**
@@ -162,9 +165,10 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  *
  * ## Six rows, and the Register is not one of them
  *
- * Bag, Team, Reports & Connection, Friends, Wiki, Settings (doc 59 §3.2,
+ * Bag, Team, Zosma & Reports, Friends, Wiki, Settings (doc 59 §3.2,
  * regrouped 2026-10-28; Friends added 2026-12-02; Moves moved into Team
- * 2026-12-06), and every action is at most two steps from the main page,
+ * 2026-12-06), five where the build has neither a world nor a server, and
+ * every action is at most two steps from the main page,
  * a move in the square three (Team, Moves, the move).
  * Team is a page of its own, like the dungeon ground menu's party page: the
  * leader and the party, each opening the same Status panel the dungeon
@@ -174,18 +178,21 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * The Team page is a READ page. Editing the party happens only at the team desk (doc 08 §5),
  * and the Register is Chansey's (doc 28 §1), so this menu never opens
  * `TeamManagementDialogComponent` — Chansey's station is its one door.
- * Reports & Connection (keyed `online`, and called Multiplayer until the
- * owner's rename on 2026-12-02: with Friends a row of its own, what it opens
- * is the party status screen, called Connection since #6942, whose
- * connection diagnostics work in a party or not) is that screen, then Zosma
- * while the world is shown, then Report a bug (the one issue report dialog,
- * the same one the Options dialog opens, which carries the connection
- * diagnostics) in a build with a server. Report a
- * bug is a row of this page, not a seventh main row, so the main page stays
- * six and the report is still two steps away. In a build with no server and
- * no world the page would be one row, so the main row opens the screen
- * itself. The screen's title, its accessible name and every row that opens
- * it carry the same name, in en, es and ja.
+ * Zosma & Reports (keyed `online`; Multiplayer until 2026-12-02, then
+ * Reports & Connection until the owner dropped its Connection row on
+ * 2026-12-17, #6979, because Report a bug already carries the connection
+ * diagnostics) is Zosma while the world is shown, then Report a bug (the
+ * one issue report dialog, the same one the Options dialog opens) in a
+ * build with a server. Report a bug is a row of this page, not a seventh
+ * main row, so the main page stays six and the report is still two steps
+ * away. The main row is named after what the page holds (`onlineLabelKey`):
+ * with both rows it is Zosma & Reports, and the page's title is the same
+ * string; with one (Report a bug in the dev and e2e builds, which have no
+ * world; Zosma in a build with a world and no server) it carries that
+ * row's name and opens it itself; with neither it is not listed and the
+ * main page is five. The live party view (Connection: teammates' HP, ping, the
+ * weak-link hint) opens from the dungeon's Team page, the party rail and
+ * Play Together, not from here.
  *
  * ## Travel (fast travel, `town-travel.ts`)
  *
@@ -207,7 +214,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * Friends is a page of Your card (the player card other players see of you,
  * with its Edit look, #4561; on the Team page until 2026-12-06) and the
  * friends list; on a map where no card can open it is one action, so the
- * row opens the list itself, as Reports & Connection does without Zosma.
+ * row opens the list itself, as Zosma & Reports does with only one of its rows.
  * The list is `FRIENDS_DIALOG` (the road sign's Friends tab on its own, the
  * one implementation), with requests waiting on me (Accept / Decline),
  * friends (Visit / Remove) and requests I sent. It is listed signed out too, where it says friends need an account and offers
@@ -415,15 +422,19 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 {{ t('story.hub_menu.travel') }}
             </button>
             }
-            <!-- Reports & Connection and, with a world, Zosma. One action
-                 without one, so then the row opens that screen itself. -->
+            <!-- Zosma & Reports: Zosma with a world, Report a bug with a
+                 server. With one of them the row is named after it and
+                 opens it itself; with neither it is not listed. -->
+            @if (onlineRows().length > 0) {
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
+                data-testid="hub-menu-online"
                 [class.selected]="selectedIndex() === row('online')"
                 (mouseenter)="selectIndex(row('online'))"
                 (click)="openOnline()">
-                {{ t('story.hub_menu.online') }}
+                {{ t(onlineLabelKey()) }}
             </button>
+            }
             <!-- Your card and the friends list, or the list itself where no
                  card can open. Listed signed out too, where it says an
                  account is needed; the count is requests waiting on me. -->
@@ -543,18 +554,9 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             }
             <div class="menu-info">{{ travelInfo() }}</div>
             } @case ('online') {
+            <!-- A page only with both rows (openOnline), so its title is
+                 always Zosma & Reports. -->
             <div class="menu-title">{{ t('story.hub_menu.online') }}</div>
-            <!-- The party status screen, Connection: teammates' HP,
-                 conditions and measured ping, and the connection
-                 diagnostics. Always offered: the diagnostics work outside
-                 a party, where it also says how to form one. -->
-            <button type="button" libGameBtn variant="ghost"
-                class="menu-item"
-                [class.selected]="selectedIndex() === onlineRow('coop')"
-                (mouseenter)="selectIndex(onlineRow('coop'))"
-                (click)="openPartyStatus()">
-                {{ t('story.party.status.open') }}
-            </button>
             <!-- The world roster (doc 50 §7a.2), headed by the Zosma row, so
                  joining and leaving are here too. Absent with no world. -->
             @if (zosmaShown()) {
@@ -937,7 +939,8 @@ export class HubMenuComponent {
             key =>
                 (key !== 'skip' || this.tutorialSkip.eligible()) &&
                 (key !== 'devTools' || this.devTools.canUseDevTools()) &&
-                (key !== 'travel' || this.travelShown()),
+                (key !== 'travel' || this.travelShown()) &&
+                (key !== 'online' || this.onlineRows().length > 0),
         ),
     );
     protected readonly onlineRows = computed<readonly OnlineRow[]>(() =>
@@ -945,6 +948,16 @@ export class HubMenuComponent {
             key => (key !== 'zosma' || this.zosmaShown()) && (key !== 'bug' || this.online),
         ),
     );
+    /**
+     * The `online` main row's name: what it holds. Zosma & Reports over a
+     * page of both, else the one row's own name, since then it opens that
+     * row itself (`openOnline`).
+     */
+    protected readonly onlineLabelKey = computed(() => {
+        const rows = this.onlineRows();
+        if (rows.length !== 1) return 'story.hub_menu.online';
+        return rows[0] === 'zosma' ? 'story.zosma.menu' : 'bugReport.menu.label';
+    });
     protected readonly friendsRows = computed<readonly FriendsRow[]>(() =>
         FRIENDS_ROWS.filter(key => key !== 'card' || this.hubMenu.canOpenOwnCard()),
     );
@@ -1497,12 +1510,14 @@ export class HubMenuComponent {
     }
 
     /**
-     * The Reports & Connection page: the party status screen, then Zosma,
-     * then Report a bug. Without either it would be a page of one row, so
-     * the row opens the screen itself instead.
+     * The Zosma & Reports page: Zosma, then Report a bug. With only one of
+     * them it would be a page of one row, so the row (named after it)
+     * opens it itself instead.
      */
     protected openOnline(): void {
-        if (this.onlineRows().length === 1) return this.openPartyStatus();
+        const rows = this.onlineRows();
+        if (rows.length === 0) return;
+        if (rows.length === 1) return rows[0] === 'zosma' ? this.openWorldRoster() : this.openIssueReport();
         this.menuState.set('online');
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
@@ -1533,11 +1548,6 @@ export class HubMenuComponent {
     protected openMemberStatus(member: PmdRosterEntry): void {
         this.closeMenu();
         openStatusPanel(this.dialogService, rosterStatusSubject(member));
-    }
-
-    protected openPartyStatus(): void {
-        this.closeMenu();
-        openPartyStatus(this.dialogService);
     }
 
     protected openWorldRoster(): void {
@@ -1748,7 +1758,6 @@ export class HubMenuComponent {
         }
         if (this.menuState() === 'online') {
             switch (this.onlineRows()[this.selectedIndex()]) {
-                case 'coop': return this.openPartyStatus();
                 case 'zosma': return this.openWorldRoster();
                 case 'bug': return this.openIssueReport();
             }

@@ -1275,9 +1275,9 @@ export class DungeonGroundMenuComponent {
      * The Team page: you, your allies and your online teammates, then, only
      * in a co-op party, Connection (owner 2026-12-17, #6942): the party
      * status screen, with each teammate's HP, conditions and measured ping
-     * and the connection diagnostics. The same screen the town menu's
-     * Connection row (on its Reports & Connection page) and the party rail
-     * open.
+     * and the connection diagnostics. The same screen the party rail and
+     * Play Together open; the town menu has no Connection row since
+     * 2026-12-17 (#6979), since Report a bug carries the diagnostics.
      */
     private readonly teamRows = computed((): GroundOption[] => {
         const rows = this.partyMembers().map(member =>

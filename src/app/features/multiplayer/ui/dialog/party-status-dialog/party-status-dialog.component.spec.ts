@@ -595,10 +595,10 @@ describe('party status dialog — connection diagnostics', () => {
 
     it('is called Connection in en, es and ja, and every control stays in the tab order (owner 2026-12-17, #6942)', async () => {
         // The row that opens the screen, its title and its accessible name:
-        // one name. The town menu's main row keeps "Reports & Connection",
-        // because its page also holds Report a bug.
+        // one name. The town menu has no Connection row since 2026-12-17
+        // (#6979); its main row is "Zosma & Reports", after what it holds.
         const NAMES = { en: 'Connection', es: 'Conexión', ja: 'つうしん' };
-        const MAIN_ROW = { en: 'Reports & Connection', es: 'Informes y conexión', ja: 'ほうこくと つうしん' };
+        const MAIN_ROW = { en: 'Zosma & Reports', es: 'Zosma e informes', ja: 'Zosmaと ほうこく' };
         for (const lang of ['en', 'es', 'ja'] as const) {
             for (const key of ['story.party.status.open', 'story.party.status.title', 'story.party.status.aria']) {
                 expect(lookup(PACKS[lang], key), `${lang}: ${key}`).toBe(NAMES[lang]);
