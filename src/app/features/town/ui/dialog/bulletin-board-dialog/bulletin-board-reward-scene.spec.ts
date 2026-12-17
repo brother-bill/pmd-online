@@ -60,23 +60,23 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
     let statusAccepted: boolean;
     const close = vi.fn();
     const play = vi.fn();
-    const earnMoney = vi.fn();
-    const awardRp = vi.fn();
+    const claimMissionReward = vi.fn();
     const grant = vi.fn();
 
     beforeEach(async () => {
         order = [];
         statusAccepted = true;
-        for (const spy of [close, play, earnMoney, awardRp, grant]) spy.mockReset();
+        for (const spy of [close, play, claimMissionReward, grant]) spy.mockReset();
         close.mockImplementation(() => void order.push('close'));
         play.mockImplementation(async () => {
             order.push('scene');
             return { granted: true, accepted: [] };
         });
-        earnMoney.mockImplementation(async () => void order.push('money'));
-        awardRp.mockImplementation(async () => {
-            order.push('rp');
-            return { crossed: [] };
+        // The ledger's word: a job it no longer holds as completed pays nothing.
+        claimMissionReward.mockImplementation(async () => {
+            if (!statusAccepted) return null;
+            order.push('pay');
+            return { claimed: true, crossed: [] };
         });
         grant.mockImplementation(async () => void order.push('item'));
 
@@ -103,8 +103,8 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
                             statusAccepted = false;
                             return ok;
                         },
-                        earnMoney,
-                        awardRp,
+                        claimMissionReward,
+                        clearMissionClaimReceipts: async () => undefined,
                         mutateProfile: async () => null,
                     },
                 },
@@ -162,7 +162,7 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
         const mission = storyQuestToMission(quest);
         await claim(doc(mission));
 
-        expect(order).toEqual(['item', 'money', 'rp', 'close', 'scene']);
+        expect(order).toEqual(['item', 'pay', 'close', 'scene']);
         expect(play).toHaveBeenCalledTimes(1);
         expect(play).toHaveBeenCalledWith(claimRewardScene(mission, quest.outro));
         // Presentation only: the scene is handed no grant to make
@@ -177,7 +177,7 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
         await claim(doc(storyQuestToMission(quest)));
 
         expect(recordClaim).toHaveBeenCalledExactlyOnceWith(quest);
-        expect(order).toEqual(['item', 'money', 'rp', 'record', 'close', 'scene']);
+        expect(order).toEqual(['item', 'pay', 'record', 'close', 'scene']);
     });
 
     it('a double press pays and plays once', async () => {
@@ -185,8 +185,7 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
         const board = TestBed.createComponent(BulletinBoardDialogComponent).componentInstance;
         await Promise.all([board['claim'](target), board['claim'](target)]);
 
-        expect(earnMoney).toHaveBeenCalledTimes(1);
-        expect(awardRp).toHaveBeenCalledTimes(1);
+        expect(claimMissionReward).toHaveBeenCalledTimes(1);
         expect(play).toHaveBeenCalledTimes(1);
     });
 
@@ -194,7 +193,7 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
         statusAccepted = false;
         await claim(doc(storyQuestToMission(quest)));
 
-        expect(earnMoney).not.toHaveBeenCalled();
+        expect(order).not.toContain('pay');
         expect(play).not.toHaveBeenCalled();
         expect(close).not.toHaveBeenCalled();
     });
@@ -208,7 +207,7 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
             }),
         );
 
-        expect(earnMoney).toHaveBeenCalledTimes(1);
+        expect(claimMissionReward).toHaveBeenCalledTimes(1);
         expect(play).not.toHaveBeenCalled();
         expect(close).not.toHaveBeenCalled();
     });
@@ -218,7 +217,7 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
 
         await claim(doc({ ...storyQuestToMission(quest), id: 'daily-1', kind: 'daily' }));
 
-        expect(earnMoney).toHaveBeenCalledTimes(1);
+        expect(claimMissionReward).toHaveBeenCalledTimes(1);
         expect(recordClaim).not.toHaveBeenCalled();
     });
 });

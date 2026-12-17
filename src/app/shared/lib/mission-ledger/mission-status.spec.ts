@@ -1,9 +1,13 @@
 import type { Mission } from '@singularity/pmd-contracts';
 import {
     canTransitionMission,
+    isMissionClaimReceiptOf,
     missionBoardView,
+    missionClaimRankReceipt,
+    missionClaimReceipt,
     missionForPickup,
     normaliseMissionDocs,
+    staleMissionClaimReceipts,
     unfinishableEscortJobs,
 } from './mission-status';
 
@@ -160,5 +164,53 @@ describe('unfinishableEscortJobs — escorts to floor 1 leave the save (owner ru
     it('leaves a doc whose mission has no numeric floor alone', () => {
         const broken = { ...doc('broken'), missionJson: { type: 'escort' } };
         expect(unfinishableEscortJobs([broken])).toEqual([]);
+    });
+});
+
+describe('the turn-in receipts (doc 82 §6)', () => {
+    const receipts = (id: string, tiers: number[] = []) => ({
+        [missionClaimReceipt(id)]: true,
+        ...Object.fromEntries(tiers.map(tier => [missionClaimRankReceipt(id, tier), true])),
+    });
+
+    it('names a receipt and its rank receipts under the mission id', () => {
+        expect(missionClaimReceipt('daily-2026-12-17-1')).toBe('claim:daily-2026-12-17-1');
+        expect(missionClaimRankReceipt('daily-2026-12-17-1', 3)).toBe('claim:daily-2026-12-17-1:rank:3');
+        expect(isMissionClaimReceiptOf('claim:a', 'a')).toBe(true);
+        expect(isMissionClaimReceiptOf('claim:a:rank:2', 'a')).toBe(true);
+        // A job whose id merely starts with another's owns none of its flags.
+        expect(isMissionClaimReceiptOf('claim:a-2', 'a')).toBe(false);
+        expect(isMissionClaimReceiptOf('claim:a-2:rank:1', 'a')).toBe(false);
+    });
+
+    it('a healthy save has nothing to sweep', () => {
+        expect(staleMissionClaimReceipts({}, [])).toEqual([]);
+        expect(staleMissionClaimReceipts({ 'story.seen': true }, [{ id: 'a', status: 'claimed' }])).toEqual([]);
+    });
+
+    it("sweeps a claimed job's receipt and its rank receipts (the tab died between the flip and the clear)", () => {
+        expect(staleMissionClaimReceipts(receipts('a', [2, 3]), [{ id: 'a', status: 'claimed' }])).toEqual([
+            'claim:a',
+            'claim:a:rank:2',
+            'claim:a:rank:3',
+        ]);
+    });
+
+    it("sweeps a missing job's receipts", () => {
+        expect(staleMissionClaimReceipts(receipts('gone', [1]), [])).toEqual(['claim:gone', 'claim:gone:rank:1']);
+    });
+
+    it("keeps a completed job's receipts: they are the record that its money was paid", () => {
+        expect(staleMissionClaimReceipts(receipts('a', [2]), [{ id: 'a', status: 'completed' }])).toEqual([]);
+    });
+
+    it('sweeps only what is stale, and never a flag that is not a receipt', () => {
+        const flags = { ...receipts('live', [1]), ...receipts('paid'), ...receipts('live-2'), 'story.claimed': true };
+        const docs = [
+            { id: 'live', status: 'completed' },
+            { id: 'paid', status: 'claimed' },
+        ];
+        // `live-2` has no doc of its own; `live`'s doc does not own it.
+        expect(staleMissionClaimReceipts(flags, docs)).toEqual(['claim:paid', 'claim:live-2']);
     });
 });

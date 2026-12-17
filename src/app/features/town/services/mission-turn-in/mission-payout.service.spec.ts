@@ -20,12 +20,15 @@ const mission = {
 describe('MissionPayoutService', () => {
     let order: string[];
     let statusTaken: boolean;
+    /** What `claimMissionReward` answers: a fresh claim, a replay, or the ledger's refusal. */
+    let claimAnswer: { claimed: boolean; crossed: typeof RANK_TIERS[number][] } | null;
     let eggAnswer: EggReceipt;
     const open = vi.fn(() => ({ closed: of(undefined) }));
 
     function setup(): MissionPayoutService {
         order = [];
         statusTaken = true;
+        claimAnswer = { claimed: true, crossed: [RANK_TIERS[1]] };
         eggAnswer = 'bag';
         open.mockClear();
         TestBed.configureTestingModule({
@@ -34,9 +37,12 @@ describe('MissionPayoutService', () => {
                 {
                     provide: SaveService,
                     useValue: {
+                        claimMissionReward: async (id: string, paid: { money: number; rp: number }) => {
+                            order.push(`pay ${id} money ${paid.money} rp ${paid.rp}`);
+                            return claimAnswer;
+                        },
                         setMissionStatus: async () => { order.push('claimed'); return statusTaken; },
-                        earnMoney: async (n: number) => { order.push(`money ${n}`); },
-                        awardRp: async (n: number) => { order.push(`rp ${n}`); return { oldRp: 0, newRp: n, crossed: [RANK_TIERS[1]] }; },
+                        clearMissionClaimReceipts: async (id: string) => { order.push(`clear ${id}`); },
                     },
                 },
                 { provide: SyncService, useValue: { markDirty: () => order.push('dirty') } },
@@ -53,41 +59,57 @@ describe('MissionPayoutService', () => {
 
     afterEach(() => TestBed.resetTestingModule());
 
-    it('owes the items before the ledger flip, then pays money and RP', async () => {
+    it('owes the items, pays money and RP in one commit, flips the ledger, then clears the receipt', async () => {
         const payout = setup();
         const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: 'oran_berry', treasure: null });
         expect(order).toEqual([
             `grant mission:${mission.id}:reward`,
             `grant mission:${mission.id}:bonus`,
+            `pay ${mission.id} money 40 rp 30`,
             'claimed',
-            'money 40',
-            'rp 30',
+            `clear ${mission.id}`,
             'dirty',
         ]);
         expect(payment?.itemNames).toEqual(['Max Elixir', 'Oran Berry']);
         expect(payment?.crossed).toEqual([RANK_TIERS[1]]);
     });
 
-    it('pays no money or RP for a job the ledger refused', async () => {
+    it('pays no money or RP for a job the ledger refused, and flips nothing', async () => {
         const payout = setup();
+        claimAnswer = null;
+        expect(await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null })).toBeNull();
+        expect(order).toEqual([`grant mission:${mission.id}:reward`, `pay ${mission.id} money 40 rp 30`]);
+    });
+
+    it('returns null when another turn-in won the flip, and leaves its receipt to that one', async () => {
+        const payout = setup();
+        claimAnswer = { claimed: false, crossed: [RANK_TIERS[1]] };
         statusTaken = false;
         expect(await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null })).toBeNull();
-        expect(order).toEqual([`grant mission:${mission.id}:reward`, 'claimed']);
+        expect(order).toEqual([`grant mission:${mission.id}:reward`, `pay ${mission.id} money 40 rp 30`, 'claimed']);
+    });
+
+    it('a replay (receipt found, nothing added) still flips, clears and shows the tiers the first claim recorded', async () => {
+        const payout = setup();
+        claimAnswer = { claimed: false, crossed: [RANK_TIERS[1], RANK_TIERS[2]] };
+        const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null });
+        expect(payment?.crossed).toEqual([RANK_TIERS[1], RANK_TIERS[2]]);
+        expect(order.slice(-3)).toEqual(['claimed', `clear ${mission.id}`, 'dirty']);
     });
 
     it('pays a points-only rescue its RP alone: no reward item, offer, treasure or money', async () => {
         const payout = setup();
         const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: 'oran_berry', treasure: 'max_elixir', pointsOnly: true });
-        expect(order).toEqual(['claimed', 'rp 30', 'dirty']);
+        expect(order).toEqual([`pay ${mission.id} money 0 rp 30`, 'claimed', `clear ${mission.id}`, 'dirty']);
         expect(order.some(step => step.startsWith('grant'))).toBe(false);
         expect(payment).toEqual({ itemNames: [], crossed: [RANK_TIERS[1]], egg: null });
     });
 
     it('pays a points-only rescue nothing at all once the ledger has it', async () => {
         const payout = setup();
-        statusTaken = false;
+        claimAnswer = null;
         expect(await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null, pointsOnly: true })).toBeNull();
-        expect(order).toEqual(['claimed']);
+        expect(order).toEqual([`pay ${mission.id} money 0 rp 30`]);
     });
 
     describe("a daily notice's Egg (doc 91 §3)", () => {
@@ -100,9 +122,9 @@ describe('MissionPayoutService', () => {
             expect(order).toEqual([
                 `grant mission:${daily.id}:reward`,
                 `egg mission:${daily.id}:egg`,
+                `pay ${daily.id} money 40 rp 30`,
                 'claimed',
-                'money 40',
-                'rp 30',
+                `clear ${daily.id}`,
                 'dirty',
             ]);
             expect(payment?.egg).toBe('bag');

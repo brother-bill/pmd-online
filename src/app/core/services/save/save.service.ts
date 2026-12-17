@@ -106,7 +106,11 @@ import {
 import type { FriendAreaSlug } from '../../../shared/lib/camp-housing/camps.config';
 import {
     canTransitionMission,
+    isMissionClaimReceiptOf,
+    missionClaimRankReceipt,
+    missionClaimReceipt,
     normaliseMissionDocs,
+    staleMissionClaimReceipts,
     unfinishableEscortJobs,
 } from '../../../shared/lib/mission-ledger/mission-status';
 import {
@@ -3224,6 +3228,7 @@ export class SaveService {
         const dropped = unfinishableEscortJobs(stored);
         const droppedIds = new Set(dropped.map(doc => doc.id));
         const heals = normaliseMissionDocs(stored.filter(doc => !droppedIds.has(doc.id)));
+        await this.sweepMissionClaimReceipts(stored.filter(doc => !droppedIds.has(doc.id)));
         if (heals.length === 0 && dropped.length === 0) return;
         const collections = await this.db.collections();
         if (dropped.length > 0) {
@@ -3245,6 +3250,27 @@ export class SaveService {
             if (doc) await doc.incrementalPatch({ status: heal.to });
         }
         console.warn('[missions] healed inconsistent mission docs on load', heals);
+    }
+
+    /**
+     * The turn-in receipts a tab left behind by dying between the status flip
+     * and their clear (doc 82 §6, `staleMissionClaimReceipts`), cleared in
+     * one profile write. Reads the profile without creating it: a save with
+     * no profile has no receipts, and this pass must not write one into it.
+     */
+    private async sweepMissionClaimReceipts(docs: readonly PmdMissionDoc[]): Promise<void> {
+        const collections = await this.db.collections();
+        const profile = (await collections.pmdProfile.findOne(PROFILE_ID).exec())?.toJSON() as PmdProfile | undefined;
+        if (!profile || staleMissionClaimReceipts(profile.storyFlags ?? {}, docs).length === 0) return;
+        const cleared = await this.mutateProfile(current => {
+            const stale = new Set(staleMissionClaimReceipts(current.storyFlags, docs));
+            if (stale.size === 0) return { patch: {}, result: [] as string[] };
+            return {
+                patch: { storyFlags: Object.fromEntries(Object.entries(current.storyFlags).filter(([flag]) => !stale.has(flag))) },
+                result: [...stale],
+            };
+        });
+        if (cleared.length > 0) console.warn('[missions] cleared turn-in receipts of claimed or missing jobs on load', cleared);
     }
 
     /** Queued behind every mission write issued before it. */
@@ -3509,6 +3535,77 @@ export class SaveService {
         });
         await this.finishRankAward(award.crossed, award.newRp, award.storyAtGrant, award.claimed, true);
         return { claimed: award.claimed, crossed: award.claimed ? award.crossed : [] };
+    }
+
+    /**
+     * Pay a completed mission's money and rank points (doc 82 §6), once
+     * across a reload. ONE profile commit holds the money, the rank points,
+     * the money of every tier crossed, the quest's `flags`, the receipt
+     * `claim:<missionId>` and one `claim:<missionId>:rank:<tier>` per tier
+     * crossed. The status flip comes after this (`setMissionStatus`), and the
+     * receipts are cleared after the flip (`clearMissionClaimReceipts`).
+     *
+     * - Null, and nothing written, unless the doc is `completed`: a claimed
+     *   job is paid, and the status read and the commit are one step on the
+     *   mission queue, so a claim cannot slip in after another one's flip.
+     * - A receipt already there is a replay (the tab died before the flip):
+     *   nothing is added, `claimed` is false, and `crossed` is the tiers the
+     *   first claim recorded, so the replay still shows the rank-up ceremony
+     *   it owes.
+     *
+     * Audit rows and tier prizes go through `finishRankAward` as in
+     * `claimStoryReward`: audit rows on the first claim only, tier prizes
+     * enqueued again on a replay (their grant ids are fixed).
+     */
+    async claimMissionReward(
+        missionId: string,
+        reward: { money: number; rp: number; flags?: readonly string[] },
+    ): Promise<{ claimed: boolean; crossed: RankTier[] } | null> {
+        const award = await this.queueMissionWrite(async () => {
+            const collections = await this.db.collections();
+            const doc = await collections.pmdMissions.findOne(missionId).exec();
+            if (doc?.status !== 'completed') return null;
+            const receipt = missionClaimReceipt(missionId);
+            return this.mutateProfile(current => {
+                const claimed = current.storyFlags[receipt] !== true;
+                const oldRp = current.rankPoints;
+                const newRp = claimed ? oldRp + Math.max(0, reward.rp) : oldRp;
+                const crossed = claimed
+                    ? tiersCrossed(oldRp, newRp)
+                    : RANK_TIERS.filter(tier => current.storyFlags[missionClaimRankReceipt(missionId, tier.tier)] === true);
+                return {
+                    patch: claimed ? {
+                        money: current.money + Math.max(0, reward.money) + crossed.reduce((sum, tier) => sum + tier.rewardMoney, 0),
+                        rankPoints: newRp,
+                        storyFlags: {
+                            ...current.storyFlags,
+                            ...Object.fromEntries((reward.flags ?? []).map(flag => [flag, true])),
+                            [receipt]: true,
+                            ...Object.fromEntries(crossed.map(tier => [missionClaimRankReceipt(missionId, tier.tier), true])),
+                        },
+                    } : {},
+                    result: { claimed, crossed, newRp, storyAtGrant: current.story },
+                };
+            });
+        });
+        if (!award) return null;
+        // Outside the mission queue: the audit snapshot and the grant ledger
+        // are other services, and nothing they do may wait on this queue.
+        await this.finishRankAward(award.crossed, award.newRp, award.storyAtGrant, award.claimed, true);
+        return { claimed: award.claimed, crossed: award.crossed };
+    }
+
+    /**
+     * Drop a mission's turn-in receipts (`claimMissionReward`), once its doc
+     * is `claimed`. One profile write; nothing to drop writes nothing.
+     */
+    async clearMissionClaimReceipts(missionId: string): Promise<void> {
+        await this.mutateProfile(current => {
+            const kept = Object.entries(current.storyFlags).filter(([flag]) => !isMissionClaimReceiptOf(flag, missionId));
+            return kept.length === Object.keys(current.storyFlags).length
+                ? { patch: {}, result: null }
+                : { patch: { storyFlags: Object.fromEntries(kept) }, result: null };
+        });
     }
 
     private async finishRankAward(crossed: RankTier[], newRp: number, storyAtGrant: PmdProfile['story'], audit = true, requirePersisted = false): Promise<void> {
