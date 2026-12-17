@@ -2641,14 +2641,17 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `${ABILITY_COUNTS.total} abilities have a description written from this game's rules, and the game shows that one. ${abilityGapSentence()}`,
             ], table: ABILITY_TABLE,
             difference: 'Some abilities follow the Mystery Dungeon version. Intimidate cuts incoming physical damage to ×0.8 for as long as you have it. Arena Trap, Shadow Tag and Magnet Pull hold a foe in place for a few turns.' },
-            { title: 'Abilities not implemented yet', paragraphs: [
+            // Only while some ability is left to build: #6486 built the last
+            // ones, and a page saying "0 more abilities" over an empty table
+            // tells a player nothing.
+            ...(ABILITY_COUNTS.unbuilt === 0 ? [] : [{ title: 'Abilities not implemented yet', paragraphs: [
                 `${ABILITY_COUNTS.unbuilt} more abilities belong to a Pokémon and are not implemented yet: they have no dungeon effect of their own. The game shows their main-series summary, given here.`,
                 ABILITY_UNBUILT_EOS.length > 0
                     ? `${ABILITY_UNBUILT_EOS.length} of them are in Explorers of Sky too: ${listAnd(ABILITY_UNBUILT_EOS)}. The rest came to the main series after it.`
                     : 'None of them is in Explorers of Sky: every one came to the main series after it.',
                 'None of them changes how hard a hit lands either: the damage calculator the game uses reads none of them.',
             ], table: ABILITY_UNBUILT,
-            note: 'Not implemented yet, except for what some of them do to damage.' },
+            note: 'Not implemented yet, except for what some of them do to damage.' }]),
             { title: 'Abilities that do nothing on purpose', table: ABILITY_DECLINED },
             { title: 'When boosts stack', paragraphs: [
                 'Every boost to a hit multiplies the damage, so two boosts both count, and the order they come in does not change the result. Only the last step rounds. Battle calculations lists the steps in order.',

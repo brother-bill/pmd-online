@@ -1,0 +1,93 @@
+/**
+ * Illusion (#6486, part 19; pmd-ability-effects.ts, "One-hit shields and
+ * disguises"): who a Zorua or a Zoroark appears as.
+ *
+ * A wild holder wears a species from its own floor's spawn table, picked on
+ * a stream of its own off the floor's seed and its id (`wildIllusionGuise`),
+ * as its moveset is (`wild-moveset.ts`). Every client of a party builds the
+ * same body from the same seed, id and table, so every screen draws the
+ * same guise without a word on the wire, and the gameplay stream never
+ * moves. A holder on a player's team wears the last other member of its
+ * team (`teamIllusionGuise`), set as a floor begins; a party member's leader
+ * tells its teammates through presence `il`.
+ *
+ * The guise is `EntityStats.illusion`. It names the body in the log for the
+ * other side and the other players (`who`, log-ref.ts) and draws it
+ * (the spawner, the scene, a teammate's ghost); a player's own team is
+ * always shown to that player as it is. A hit that takes HP off the holder
+ * ends it (`CombatResolver`, `applyReplicatedHit`), on every copy of the
+ * body, since every copy hears of the hit.
+ */
+import { hashString, mulberry32 } from '@singularity/pmd-contracts';
+import { eosAbilities, getPMDAbilityMechanics } from '../../../../shared/lib/pokemon-data';
+import { mixSeed } from '../../../../shared/lib/util/rng';
+import type { DungeonEntity, IllusionGuise } from './entity-types';
+import { entityName } from './log-ref';
+
+/** Salts the guise stream apart from the moveset stream on the same seed and id. */
+const ILLUSION_SALT = 0x1_11_05_10;
+
+/** True when the ability `name` gives its holder a guise. */
+function isIllusion(name: string): boolean {
+    return getPMDAbilityMechanics(name).some(mechanic => mechanic.kind === 'illusion');
+}
+
+/** True when a body of `species` holds Illusion (either of its abilities, Explorers of Sky's rule). */
+export function speciesHoldsIllusion(species: string): boolean {
+    return eosAbilities(species).some(isIllusion);
+}
+
+/**
+ * True when this body's abilities include Illusion, whatever Gastro Acid
+ * says: its own two, or the one an ability swap left it holding for the
+ * floor (`EntityStats.abilityOverride`, #6486 part 17), which replaces both.
+ */
+export function holdsIllusion(entity: Pick<DungeonEntity, 'stats'>): boolean {
+    const { ability, secondAbility, abilityOverride } = entity.stats;
+    const held = abilityOverride ? [abilityOverride] : [ability, secondAbility];
+    return held.some(name => !!name && isIllusion(name));
+}
+
+/**
+ * The guise a wild `species` wears on this floor: a species of the floor's
+ * spawn table (`pool`, its entries' names) that holds no Illusion itself,
+ * picked evenly on the body's own stream (`floorSeed`, `enemyId`). Undefined
+ * for a species without Illusion, and for a table with nothing else in it.
+ * Draws nothing from the gameplay stream.
+ */
+export function wildIllusionGuise(
+    species: string,
+    pool: readonly { readonly name: string }[],
+    floorSeed: number | undefined,
+    enemyId: string,
+): IllusionGuise | undefined {
+    if (!speciesHoldsIllusion(species)) return undefined;
+    const names = [...new Set(pool.map(entry => entry.name))].filter(name => !speciesHoldsIllusion(name));
+    if (names.length === 0) return undefined;
+    const rng = mulberry32(mixSeed(mixSeed(floorSeed ?? 0, ILLUSION_SALT), hashString(enemyId)));
+    const name = names[Math.min(names.length - 1, Math.floor(rng() * names.length))];
+    return { species: name, name };
+}
+
+/**
+ * The guise a holder on a player's team wears: the last member of `team`
+ * (in team order: leader, allies, then teammate players) that is standing,
+ * is not the holder and is not wearing a guise itself, drawn as its species
+ * and named as its own player names it. Undefined for a body without
+ * Illusion, and for a team with nobody else on it. No draw.
+ */
+export function teamIllusionGuise(holder: DungeonEntity, team: readonly DungeonEntity[]): IllusionGuise | undefined {
+    if (!holdsIllusion(holder)) return undefined;
+    for (let index = team.length - 1; index >= 0; index--) {
+        const member = team[index];
+        if (member === holder || member.id === holder.id || member.stats.hp <= 0) continue;
+        if (member.stats.illusion || holdsIllusion(member)) continue;
+        return { species: member.speciesName, name: entityName(member) };
+    }
+    return undefined;
+}
+
+/** The species a body is drawn as: its guise's while it wears one, else its own. */
+export function drawnSpecies(entity: Pick<DungeonEntity, 'speciesName' | 'stats'>): string {
+    return entity.stats.illusion?.species ?? entity.speciesName;
+}

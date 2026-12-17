@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **203** abilities, held by 1192 bodies (1040 in game).
+- Works: **207** abilities, held by 1197 bodies (1045 in game).
 - Works (damage roll): **47** abilities, held by 349 bodies (327 in game).
 - Damage half only, undocumented: **0** abilities, held by 0 bodies (0 in game).
-- Does nothing: **4** abilities, held by 5 bodies (5 in game).
+- Does nothing: **0** abilities, held by 0 bodies (0 in game).
 - Declined, with a reason: **8** abilities, held by 46 bodies (42 in game).
-- **11** species and formes (9 in game) have no ability that does anything.
+- **6** species and formes (4 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -40,10 +40,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 
 | Ability | Gen | In game | Dex | Reliant | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
-| Illusion | 5 | 2 | 2 | 2 | **Zorua**, **Zoroark** | This Pokemon appears as the last Pokemon in the party until it takes direct damage. |
-| Disguise | 7 | 1 | 1 | 1 | **Mimikyu** | (Mimikyu only) The first hit it takes is blocked, and it takes 1/8 HP damage instead. |
-| Gulp Missile | 8 | 1 | 1 | 1 | **Cramorant** | When hit after Surf/Dive, attacker takes 1/4 max HP and -1 Defense or paralysis. |
-| Ice Face | 8 | 1 | 1 | 1 | **Eiscue** | If Eiscue, the first physical hit it takes deals 0 damage. Effect is restored in Snow. |
 
 ## Abilities with only their damage half
 
@@ -75,14 +71,11 @@ None.
 
 The candidates this audit finds: each ability that does nothing, each with only its damage half, and each body whose second damage ability the calculator never sees. The owner's call (2026-12-06) is to implement them, most common first, which is the order here. Their tracking is `AUDIT_TRACKING` in `scripts/audit-ability-coverage.ts`.
 
-- **Illusion**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon appears as the last Pokemon in the party until it takes direct damage."
-- **Disguise**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "(Mimikyu only) The first hit it takes is blocked, and it takes 1/8 HP damage instead."
-- **Gulp Missile**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "When hit after Surf/Dive, attacker takes 1/4 max HP and -1 Defense or paralysis."
-- **Ice Face**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Eiscue, the first physical hit it takes deals 0 damage. Effect is restored in Snow."
+None today.
 
 ## Open items
 
-- #6486 Build the 4 abilities that do nothing, most common first: Illusion, Disguise, Gulp Missile, Ice Face.
+- none (the audit finds no ability left to build)
 
 ## Species with no working ability
 
@@ -94,12 +87,7 @@ Every ability they hold does nothing or is declined.
 | **Kecleon** | Color Change |
 | **Wormadam** | Anticipation |
 | Arceus | Multitype |
-| **Zorua** | Illusion |
-| **Zoroark** | Illusion |
 | Silvally | RKS System |
-| **Mimikyu** | Disguise |
-| **Cramorant** | Gulp Missile |
-| **Eiscue** | Ice Face |
 | **Flittle** | Anticipation, Frisk |
 
 ## Every ability that works
@@ -251,6 +239,7 @@ Every ability they hold does nothing or is declined.
 | Drought | Works | 2 | 2 |
 | Gooey | Works | 2 | 2 |
 | Hospitality | Works | 2 | 2 |
+| Illusion | Works | 2 | 2 |
 | Immunity | Works | 2 | 2 |
 | Merciless | Works | 2 | 2 |
 | Mummy | Works | 2 | 2 |
@@ -278,6 +267,7 @@ Every ability they hold does nothing or is declined.
 | Cud Chew | Works | 1 | 1 |
 | Dancer | Works | 1 | 1 |
 | Dazzling | Works | 1 | 1 |
+| Disguise | Works | 1 | 1 |
 | Earth Eater | Works | 1 | 1 |
 | Electromorphosis | Works | 1 | 1 |
 | Emergency Exit | Works | 1 | 1 |
@@ -285,8 +275,10 @@ Every ability they hold does nothing or is declined.
 | Friend Guard | Works | 1 | 1 |
 | Fur Coat | Works (damage roll) | 1 | 1 |
 | Good as Gold | Works | 1 | 1 |
+| Gulp Missile | Works | 1 | 1 |
 | Heavy Metal | Works | 1 | 1 |
 | Hunger Switch | Works | 1 | 1 |
+| Ice Face | Works | 1 | 1 |
 | Innards Out | Works | 1 | 1 |
 | Light Metal | Works | 1 | 1 |
 | Lingering Aroma | Works | 1 | 1 |

@@ -737,7 +737,9 @@ export class EnemyEntity implements DungeonEntity {
     showNameplate(): void {
         if (this.nameplate && !this.nameplate.isDestroyed) return;
         if (!this.sprite?.scene) return;
-        this.nameplate = nameplateIfPlaceholder(this.scene, this.sprite, this.speciesName);
+        // Illusion (#6486, part 19): a guise is drawn, and named, as the
+        // Pokémon it is.
+        this.nameplate = nameplateIfPlaceholder(this.scene, this.sprite, this.stats.illusion?.species ?? this.speciesName);
     }
 
     /**

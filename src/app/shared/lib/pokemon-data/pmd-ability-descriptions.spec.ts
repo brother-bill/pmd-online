@@ -664,6 +664,38 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             );
             if (mechanic.terrain) out.push(/It need not be touching the ground/);
             break;
+        case 'hitShield':
+            // Disguise and Ice Face (#6486, part 19): the first hit of a
+            // floor, what it stops, its HP price, the sky that restores it,
+            // and Mold Breaker.
+            out.push(/^The first time on a floor that /, /the hit deals no damage and does nothing else/);
+            out.push(/goes straight through it/, /until the next floor/);
+            if (mechanic.on === 'physical') out.push(/a physical move or a regular attack/, /Special moves are not stopped/);
+            if (mechanic.chipFraction !== undefined) {
+                out.push(`loses ${mechanic.chipFraction === 1 / 8 ? 'an eighth' : `<no wording for ${mechanic.chipFraction}>`} of its maximum HP`);
+            }
+            if (mechanic.restoredIn) out.push(WEATHER_WORDS[mechanic.restoredIn] ?? `<no words for ${mechanic.restoredIn}>`);
+            break;
+        case 'gulpMissile':
+            out.push(
+                ...mechanic.moves,
+                `above ${mechanic.gorgingAtOrBelow === 0.5 ? 'half' : '<no wording>'} its maximum`,
+                `loses ${mechanic.damageFraction === 0.25 ? 'a quarter' : '<no wording>'} of its own maximum HP`,
+                /Defense lowered one stage/,
+                STATUS_WORDS.paralysis!,
+                /Magic Guard keeps the HP loss off/,
+                /it is still standing/,
+            );
+            break;
+        case 'illusion':
+            out.push(
+                /^A wild Zorua or Zoroark appears as some other Pokémon that lives on its floor/,
+                /the log calls it by that name/,
+                /its own player always sees it as it is/,
+                /Its types, moves and stats stay its own/,
+                /takes HP off it ends the illusion/,
+            );
+            break;
         case 'teamPower':
             out.push(
                 `A teammate ${TEAM_REACH} deals ${mechanic.scalar} times the damage with`,

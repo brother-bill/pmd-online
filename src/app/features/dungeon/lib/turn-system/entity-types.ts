@@ -413,6 +413,26 @@ export interface EntityStats {
      */
     commanded?: boolean;
     /**
+     * Disguise / Ice Face (#6486, part 19): the holder's shield took a hit
+     * on this floor (`abilityShieldsHit`), so the next hit lands. On stats
+     * for `pinchWarped`'s reason; the stairs clear it, and so does Ice
+     * Face's hail (`abilityShieldRestores`).
+     */
+    shieldBroken?: boolean;
+    /**
+     * Gulp Missile (#6486, part 19): the forme species of what the holder
+     * caught with Surf or Dive ('Cramorant-Gulping' or 'Cramorant-Gorging'),
+     * spat at the next Pokémon that damages it (`reactToHit`). The
+     * stairs clear it.
+     */
+    gulpMissile?: string;
+    /**
+     * Illusion (#6486, part 19): who this body appears as
+     * (`illusion.ts`): the species it is drawn as, and the name the log
+     * calls it by. Cleared when a hit takes HP off it (`dropIllusion`).
+     */
+    illusion?: IllusionGuise;
+    /**
      * The guard chain (EoS, doc 83 §3.14): how many guards in a row this
      * body has put up, each lowering the next one's odds (BALANCE.protect*,
      * `CombatResolver.rollProtectGuard`). `lastTurn` is the
@@ -461,6 +481,16 @@ export interface EntityStats {
      * Plain data like the rest of stats, so it survives a quicksave.
      */
     stageResetTurn?: number;
+}
+
+/**
+ * Who an Illusion holder appears as (#6486, part 19): the `species` it is
+ * drawn as, and the `name` the log calls it by (a teammate's nickname, or
+ * the species). Plain data: it rides the stats.
+ */
+export interface IllusionGuise {
+    species: string;
+    name: string;
 }
 
 export interface DungeonEntity {
@@ -1060,6 +1090,13 @@ export interface TurnEngineContext {
      * Change before a use); `quiet` prints no line (Hunger Switch's flip).
      */
     changeForme?(body: DungeonEntity, formeSpecies: string, quiet?: boolean): boolean;
+    /**
+     * Illusion (#6486, part 19): `body` took a hit that cost it HP, so its
+     * guise (`EntityStats.illusion`) is gone: the engine clears it and the
+     * scene redraws the body as itself. The resolver prints the line.
+     * Absent (the Colosseum, a headless run): the guise is cleared in place.
+     */
+    dropIllusion?(body: DungeonEntity): void;
     /**
      * Confusion on a throw: the direction a confused thrower's item really
      * flies, or null for a straight throw. Rolled by the THROWER's engine

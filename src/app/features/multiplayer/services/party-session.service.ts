@@ -473,6 +473,15 @@ export interface PeerPresence {
      */
     fm?: string;
     /**
+     * Illusion (#6486, part 19): the species the leader appears as to its
+     * teammates while its guise lasts ('' / absent = itself). Dungeon only,
+     * like `fm`: the teammate's ghost is drawn as that species and the
+     * host's mirror is named by it in the log (`applyPeerPresenceToMirror`);
+     * its stats, types and identity stay the leader's own. Party-only,
+     * never a world key.
+     */
+    il?: string;
+    /**
      * The one ability an ability swap left the leader holding for the rest
      * of this floor (#6486, part 17: Mummy, Trace and the rest;
      * `EntityStats.abilityOverride`; '' / absent = its own). Dungeon only:
@@ -670,6 +679,8 @@ interface PresencePayload {
     mega: string;
     /** A move's forme species in a dungeon ('' = base) — see PeerPresence.fm. */
     fm: string;
+    /** Illusion's guise in a dungeon ('' = none) — see PeerPresence.il. */
+    il: string;
     /** An ability swap's ability on this floor ('' = its own) — see PeerPresence.ab. */
     ab: string;
     /** 1 = the leader is shiny (identity — see PeerPresence.shiny). */
@@ -1068,6 +1079,7 @@ export class PartySessionService {
         spd: 0,
         mega: '',
         fm: '',
+        il: '',
         ab: '',
         shiny: 0,
         tm: '',
@@ -3360,6 +3372,7 @@ export class PartySessionService {
                 | 'spd'
                 | 'mega'
                 | 'fm'
+                | 'il'
                 | 'ab'
                 | 'mvs'
                 | 'wab'

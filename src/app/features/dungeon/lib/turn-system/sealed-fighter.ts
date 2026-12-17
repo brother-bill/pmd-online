@@ -1,5 +1,6 @@
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { heldBonuses } from './held-item-gate';
+import { speciesHoldsIllusion } from './illusion';
 import {
     battleFormeSpecies,
     entryFormeSpecies,
@@ -167,6 +168,10 @@ export function sealPresence<P extends PeerMirrorPresence>(
         level: Math.min(peer.level ?? level, level),
         mega,
         ...(peer.fm !== undefined ? { fm: moveForme } : {}),
+        // Illusion (#6486, part 19): a guise only a seat whose declared
+        // species holds Illusion can wear, so every seat's screen draws and
+        // names it the same; any other seat's claim reads as none.
+        ...(peer.il !== undefined ? { il: speciesHoldsIllusion(decl.species) ? peer.il : '' } : {}),
     };
     delete sealed.atk;
     delete sealed.def;

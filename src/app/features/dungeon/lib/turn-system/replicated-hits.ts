@@ -65,6 +65,8 @@ export function replicatedHitsFromResults(
         };
         // A team cure (Heal Bell, Healing Wish): gone on every copy.
         if (result.cured?.length) hit.cured = [...result.cured];
+        // A spent shield or a spat catch (#6486, part 19): on every copy.
+        if (result.abilityForme) hit.formeAfter = result.abilityForme;
         if (!target) {
             hit.targetEscortId = result.targetId;
         } else if (target.isRemotePeer) {

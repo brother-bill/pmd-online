@@ -58,7 +58,7 @@ import type { AbilityField, CombatEvent, DungeonEntity, EntityAction, EntityStat
 import type { CombatResult } from './combat-result';
 import { moveUseFailed, recordMoveOutcome } from './move-outcome';
 import type { StatusType } from '../../../../shared/types/status';
-import { logLine, type AddMessage, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
+import { logLine, type AddMessage, type LogEntityRef, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import {
     blocksIncomingCrits,
@@ -124,6 +124,12 @@ import {
     hasActiveAbility,
     withAbilitiesSuppressed,
     abilityStanceForme,
+    abilityShieldsHit,
+    abilityGulpCatch,
+    abilityStateForme,
+    applyAbilityFormeAfter,
+    abilityShieldIsBroken,
+    type AbilityShield,
 } from './ability-engine';
 import type { AbilityChange } from './ability-engine';
 import {
@@ -197,7 +203,7 @@ import {
     type StageKey,
     type MoveHealRule,
 } from './move-support';
-import { who } from './log-ref';
+import { who, whoAsItIs } from './log-ref';
 import { smashFacedWall } from './wall-dig';
 import { blastFloor, explosionStopped } from './explosion-blast';
 
@@ -923,8 +929,9 @@ export class CombatResolver {
             this.payAfterUse(attacker, mechanics.hpCost, false, context);
             // Volt Switch's trade does not wait on a hit: the move was used.
             if (mechanics.swapsBehind) this.switchWithTeammateBehind(attacker, action, context);
-            // Nor does Relic Song's forme change.
+            // Nor does Relic Song's forme change, nor Gulp Missile's catch.
             this.switchBattleForme(attacker, moveName, context);
+            this.catchGulpMissile(attacker, moveName, context);
             return [
                 {
                     hit: false,
@@ -1061,6 +1068,9 @@ export class CombatResolver {
 
         // Relic Song (`battle-formes.ts`): its user switches forme after it.
         this.switchBattleForme(attacker, moveName, context);
+        // Gulp Missile (#6486, part 19): Surf or Dive, hit or miss, fills
+        // the user's mouth.
+        this.catchGulpMissile(attacker, moveName, context);
 
         return results;
     }
@@ -1086,6 +1096,7 @@ export class CombatResolver {
             boosts?: Record<string, number>;
             heal?: number;
             cured?: string[];
+            formeAfter?: string;
         },
         real: boolean,
         context: TurnEngineContext,
@@ -1127,12 +1138,28 @@ export class CombatResolver {
         if (effLine) messages.push(effLine);
         if (hit.crit) messages.push(logLine('dungeon.log.combat.critical'));
 
+        // Disguise and Ice Face (#6486, part 19): the host says the hit
+        // landed on the target's shield. Every copy spends it.
+        const shielded =
+            hit.formeAfter !== undefined && !abilityShieldIsBroken(target) && applyAbilityFormeAfter(target, hit.formeAfter);
+        if (shielded && target.stats.shieldBroken) {
+            messages.push(
+                logLine('dungeon.log.ability.shield-took-hit', {
+                    name: who(target),
+                    ability: abilityNamed(target, 'hitShield'),
+                }),
+            );
+        }
         let targetDefeated = false;
         if (hit.damage > 0) {
             if (real) context.recordFatalDamage?.(target, { source: attacker.speciesName, move: moveName, damage: hit.damage });
             target.stats.hp -= hit.damage;
             if (real) noteDamageTaken(target, move?.category, hit.damage);
+            // Illusion (#6486, part 19): a hit that took HP ends the guise on
+            // every copy, as it did on the host's (`dropIllusion`).
+            const guise = target.stats.illusion ? who(target) : undefined;
             messages.push(tookDamage(target, hit.damage));
+            if (guise) this.dropIllusion(target, guise, messages, context);
             if (real) {
                 emitCombat(context, AppEvents.ENTITY_DAMAGED, {
                     entityId: target.id,
@@ -1179,6 +1206,12 @@ export class CombatResolver {
                 target.stats.hp = Math.min(target.stats.maxHp, target.stats.hp + hit.heal);
                 messages.push(recovered(target, hit.heal));
             }
+        }
+        // The forme the hit left our own body's ability in (a busted
+        // Disguise, a spat catch): ours to take. A copy is only told.
+        if (hit.formeAfter !== undefined) {
+            if (!shielded) applyAbilityFormeAfter(target, hit.formeAfter);
+            if (real && target.stats.hp > 0) context.changeForme?.(target, hit.formeAfter, true);
         }
 
         for (const msg of messages) context.addMessage(msg);
@@ -2080,6 +2113,27 @@ export class CombatResolver {
             moveName,
         );
         if (forme !== null) context.changeForme?.(attacker, forme);
+    }
+
+    /**
+     * Gulp Missile (#6486, part 19; pmd-ability-effects.ts, "One-hit shields
+     * and disguises"): Surf or Dive leaves a catch in the user's mouth, an
+     * Arrokuda or a Pikachu by its HP (`abilityGulpCatch`), whatever the
+     * move hit. Any holder keeps the catch (`EntityStats.gulpMissile`); a
+     * team body also takes the catch's forme, through the engine's
+     * `changeForme` (a teammate player's mirror through
+     * `resolvePartyStrike`'s, which rides `self.forme` to its owner). No draw.
+     */
+    private static catchGulpMissile(attacker: DungeonEntity, moveName: string, context: TurnEngineContext): void {
+        const caught = abilityGulpCatch(attacker, moveName);
+        if (!caught) return;
+        attacker.stats.gulpMissile = caught.forme;
+        context.addMessage(caught.high ? 'dungeon.log.ability.gulp-arrokuda' : 'dungeon.log.ability.gulp-pikachu', {
+            name: who(attacker),
+            ability: caught.ability,
+        });
+        if (isEnemy(attacker) && !attacker.isRemotePeer) return;
+        context.changeForme?.(attacker, caught.forme, true);
     }
 
     /**
@@ -3232,6 +3286,13 @@ export class CombatResolver {
             };
         }
 
+        // Disguise and Ice Face (#6486, part 19): the first hit of the floor
+        // that would damage the holder lands on its shield instead. After
+        // the absorbers and Wonder Guard, which turn a hit away before it
+        // lands at all, and before anything below reads what it dealt.
+        const shield = abilityShieldsHit(target, attacker, move, typeless);
+        if (shield) return this.resolveShieldedHit(attacker, target, move, shield, messages, context, damageResult.typeEffectiveness);
+
         if (damageResult.isCritical) {
             messages.push(logLine('dungeon.log.combat.critical'));
         }
@@ -3279,7 +3340,11 @@ export class CombatResolver {
         context.recordFatalDamage?.(target, { source: attacker.speciesName, move: moveName, damage: finalDamage });
         target.stats.hp -= finalDamage;
         noteDamageTaken(target, move?.category, finalDamage);
+        // Illusion (#6486, part 19): the hit is named on the guise it
+        // struck, and then the guise is gone.
+        const guise = target.stats.illusion && hpLost > 0 ? who(target) : undefined;
         messages.push(tookDamage(target, finalDamage));
+        if (guise) this.dropIllusion(target, guise, messages, context);
         this.shareDestinyBond(target, finalDamage, context, messages, attacker);
         if (sturdyGuard) {
             messages.push(
@@ -3451,6 +3516,7 @@ export class CombatResolver {
             statusApplied: [],
             boostDeltas: {},
         };
+        let spatForme: string | undefined;
         if (!targetDefeated) {
             // Anger Point: being crit slams the survivor's offenses to the top
             // of the 0–20 scale. Before the secondaries, so a stat DROP the
@@ -3594,6 +3660,7 @@ export class CombatResolver {
             // holder's own stat changes when hit still happen.
             const skipReaction =
                 iqHitAndRunner(attacker) && chance(HIT_AND_RUNNER_CHANCE);
+            const caught = target.stats.gulpMissile;
             resolveDefenderOnHit(attacker, target, move, finalDamage, onHitHooks, {
                 type: typeless ? undefined : effectType,
                 hpBefore: hpBeforeHit,
@@ -3610,6 +3677,10 @@ export class CombatResolver {
                     attacker,
                 );
             }
+            // Gulp Missile (#6486, part 19): a catch spat is a mouth emptied,
+            // and a team body goes back to its own form, quietly (the spit
+            // has its own line). The forme rides the hit to the other copies.
+            if (caught && !target.stats.gulpMissile) spatForme = this.abilityFormeAfterHit(target, context);
         } else {
             // A knockout still pays out what the hit does for its USER: Power-
             // Up Punch's Attack, Metal Claw's chance at one. Only the effects
@@ -3631,7 +3702,94 @@ export class CombatResolver {
             typeEffectiveness: damageResult.typeEffectiveness,
             statusApplied: secondaries.statusApplied,
             boostDeltas: secondaries.boostDeltas,
+            ...(spatForme ? { abilityForme: spatForme } : {}),
         };
+    }
+
+    /**
+     * Disguise and Ice Face (#6486, part 19; pmd-ability-effects.ts, "One-hit
+     * shields and disguises"): the hit lands on `target`'s shield, which is
+     * spent for the floor. It deals nothing and does nothing else; Disguise's
+     * holder loses its chip of HP in the hit's place, which can knock it
+     * out. A team body takes the shield's broken forme, and the forme rides
+     * the result to the other copies (`ReplicatedHit.formeAfter`). No draw.
+     */
+    private static resolveShieldedHit(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        move: PMDMove | null,
+        shield: AbilityShield,
+        messages: LogLine[],
+        context: TurnEngineContext,
+        typeEffectiveness: number,
+    ): CombatResult {
+        target.stats.shieldBroken = true;
+        messages.push(logLine('dungeon.log.ability.shield-took-hit', { name: who(target), ability: shield.ability }));
+        let targetDefeated = false;
+        const chip = Math.min(shield.chip, Math.max(0, target.stats.hp));
+        if (chip > 0) {
+            context.recordFatalDamage?.(target, { source: attacker.speciesName, move: shield.ability, damage: chip });
+            target.stats.hp -= chip;
+            messages.push(tookDamage(target, chip));
+            emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+                entityId: target.id,
+                damage: chip,
+                remainingHp: Math.max(0, target.stats.hp),
+                visualDelayMs: impactDelayMs(move?.animationType, attacker.position, target.position),
+            });
+            if (target.stats.hp <= 0 && !((target.isPlayer || target.isAlly) && context.tryReviverIntercept?.(target))) {
+                target.stats.hp = 0;
+                targetDefeated = true;
+                messages.push(fainted(target));
+                emitCombat(context, AppEvents.ENTITY_DEFEATED, { entityId: target.id, defeatedBy: attacker.id });
+            }
+        }
+        for (const msg of messages) context.addMessage(msg);
+        const forme = targetDefeated ? undefined : this.abilityFormeAfterHit(target, context, false);
+        return {
+            hit: true,
+            damage: chip,
+            messages,
+            targetDefeated,
+            targetId: target.id,
+            ...moveVfx(move),
+            attackerPosition: { ...attacker.position },
+            targetPosition: { ...target.position },
+            typeEffectiveness,
+            ...(forme ? { abilityForme: forme } : {}),
+        };
+    }
+
+    /**
+     * The forme `target`'s shield or catch now calls for (`abilityStateForme`),
+     * taken through the engine's `changeForme` (a team body; a wild one is
+     * only told), and returned for the hit's result. No draw.
+     */
+    private static abilityFormeAfterHit(target: DungeonEntity, context: TurnEngineContext, quiet = true): string | undefined {
+        const forme = abilityStateForme(target);
+        if (!forme) return undefined;
+        if (isEnemy(target) && !target.isRemotePeer) return forme;
+        context.changeForme?.(target, forme, quiet);
+        return forme;
+    }
+
+    /**
+     * Illusion (#6486, part 19): a hit took HP off `target`, so its guise is
+     * gone. `guise` is the name it went by, for the line. The engine clears
+     * it and redraws the body (`dropIllusion`); a headless run clears it in
+     * place. No draw.
+     */
+    private static dropIllusion(target: DungeonEntity, guise: LogEntityRef, messages: LogLine[], context: TurnEngineContext): void {
+        if (!target.stats.illusion) return;
+        messages.push(
+            logLine('dungeon.log.ability.illusion-broke', {
+                guise,
+                name: whoAsItIs(target),
+                ability: abilityNamed(target, 'illusion') || 'Illusion',
+            }),
+        );
+        if (context.dropIllusion) context.dropIllusion(target);
+        else target.stats.illusion = undefined;
     }
 
     /**

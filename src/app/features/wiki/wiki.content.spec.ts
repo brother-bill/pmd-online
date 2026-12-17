@@ -385,6 +385,9 @@ const CHARGE_DANCE_ABILITIES = ['Wind Power', 'Electromorphosis', 'Dancer', 'Com
 /** Formes that change mid-floor (#6486, part 18). */
 const FORME_ABILITIES = ['Schooling', 'Shields Down', 'Hunger Switch', 'Zero to Hero', 'Stance Change', 'Tera Shift'];
 
+/** One-hit shields and disguises (#6486, part 19). */
+const SHIELD_ABILITIES = ['Illusion', 'Disguise', 'Ice Face', 'Gulp Missile'];
+
 /** Ability swaps (#6486, part 17). */
 const SWAP_ABILITIES = ['Mummy', 'Lingering Aroma', 'Wandering Spirit', 'Receiver', 'Trace'];
 
@@ -473,9 +476,10 @@ describe('player wiki derived tables', () => {
         const missing = [...held].filter(name => !PMD_ABILITY_EFFECTS[name]).sort((a, b) => a.localeCompare(b));
         expect(ABILITY_UNBUILT.rows.map(row => row[0])).toEqual(missing);
         expect(ABILITY_COUNTS.unbuilt).toBe(missing.length);
-        // 31 after #6486 parts 18 and 21, and the parts still building
-        // take it lower; the page has a list to show until the last is built.
-        expect(missing.length).toBeGreaterThan(0);
+        // 31 after #6486 parts 18 and 21; parts 16, 17, 19 and 20 built the
+        // rest, so the list is empty and the page has no table to show.
+        expect(missing).toEqual([]);
+        expect(section('abilities').topics.map(t => t.title)).not.toContain('Abilities not implemented yet');
         for (const [name, holders, effect] of ABILITY_UNBUILT.rows) {
             expect(holders, name).not.toBe('');
             // The words the game itself falls back to for this ability.
@@ -486,11 +490,8 @@ describe('player wiki derived tables', () => {
         // Holders in dex order. (A Mega went by the name the game gives it,
         // Mega Rayquaza, until Delta Stream was built; no Mega's ability is
         // left on the list.)
-        expect(row('Illusion')[1].split(', ')).toEqual(['Zorua', 'Zoroark']);
-        expect(row('Disguise')[1]).toBe('Mimikyu');
         // Missing from the page before: a player meets these in dungeons.
-        // (Mummy was the second until #6486, part 17 built it.)
-        for (const name of ['Illusion']) expect(row(name), name).toBeDefined();
+        // (Illusion and Mummy, the two most common, are built since: #6486 parts 19 and 17.)
         // Built since (#6486), so off the list: each was the most common in its turn.
         for (const name of ['Leaf Guard', 'Infiltrator', 'Healer']) expect(row(name), name).toBeUndefined();
         // And the team abilities built with Healer: a veil, Telepathy, Victory Star, Hospitality.
@@ -555,7 +556,13 @@ describe('player wiki derived tables', () => {
         // And charge, copying and partners (#6486, part 21): Oricorio had
         // nothing else, and Silvally's RKS System is declined with a reason.
         for (const name of CHARGE_DANCE_ABILITIES) expect(row(name), name).toBeUndefined();
-        expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
+        // And the one-hit shields and disguises (#6486, part 19): Illusion,
+        // the most common ability left that did nothing (Zorua and Zoroark
+        // were the first row here), and the three of Mimikyu, Eiscue and
+        // Cramorant, which had nothing else.
+        for (const name of SHIELD_ABILITIES) expect(row(name), name).toBeUndefined();
+        // Nothing left to list, so the gaps page says nothing of abilities.
+        expect(prose('gaps')).not.toContain('abilities that Pokémon have are not implemented yet');
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie,
         // a Granbull's Quick Feet, behind its Intimidate, a Seismitoad's
@@ -573,9 +580,11 @@ describe('player wiki derived tables', () => {
         // Honey Gather was the last (#6486, part 13), and the page says so
         // rather than listing nobody.
         expect(unbuiltEos).toEqual([]);
+        // Since #6486 built the last of them (part 19), no ability is left
+        // to list, and the page drops the topic rather than print an empty
+        // table under "0 more abilities".
         const text = prose('abilities');
-        expect(text).toContain('not implemented yet');
-        expect(text).toContain('None of them is in Explorers of Sky: every one came to the main series after it.');
+        expect(text).not.toContain('not implemented yet');
         expect(text).not.toContain('0 of them are in Explorers of Sky');
         // Every Explorers of Sky ability a Pokémon has is either in the table
         // or named here as not implemented: none is left out.
@@ -603,8 +612,10 @@ describe('player wiki derived tables', () => {
         expect(prose('abilities')).not.toContain('Shadow Shield');
         // Since #6486 part 16 built Seed Sower and Orichalcum Pulse, no
         // unbuilt ability has a damage half left (the audit's "Damage half
-        // only" count is 0, `scripts/audit-ability-coverage.spec.ts`).
-        expect(prose('abilities')).toContain('None of them changes how hard a hit lands either');
+        // only" count is 0, `scripts/audit-ability-coverage.spec.ts`), and
+        // since part 19 no unbuilt ability is left at all, so the topic that
+        // said so is gone with its empty table.
+        expect(prose('abilities')).not.toContain('None of them changes how hard a hit lands either');
     });
 
     it('prints a reason for every ability that does nothing on purpose', () => {

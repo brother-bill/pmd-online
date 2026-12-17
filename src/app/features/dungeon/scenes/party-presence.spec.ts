@@ -9,6 +9,7 @@ import {
     PRESENCE_TICK_MS,
     PartyPresence,
     dungeonPresenceStatus,
+    ghostLook,
     isKnownSpecies,
     type GhostPresence,
     type PartyGhost,
@@ -131,9 +132,18 @@ describe('dungeonPresenceStatus — what we tell the party about ourselves', () 
             spd: 19,
             mega: '',
             fm: '',
+            il: '',
             ab: '',
             mvs: 'Ember,Scratch',
         });
+    });
+
+    it("names Illusion's guise, '' without one (#6486, part 19)", () => {
+        const status = dungeonPresenceStatus(
+            { ...adapter, stats: { ...adapter.stats, illusion: { species: 'Eevee', name: 'Eevee' } } } as unknown as typeof adapter,
+            { dungeonId: '', floor: 1, midStep: false },
+        );
+        expect(status).toMatchObject({ il: 'Eevee' });
     });
 
     it("names a move's forme (Relic Song's Pirouette) beside the mega, '' for the base", () => {
@@ -169,6 +179,21 @@ describe('the presence throttle', () => {
         expect(presence.tickDue(1_000 + PRESENCE_TICK_MS)).toBe(true);
         presence.publishSoon();
         expect(presence.tickDue(1_000 + PRESENCE_TICK_MS + 1)).toBe(true);
+    });
+});
+
+describe("Illusion's guise on a teammate's ghost (#6486, part 19)", () => {
+    it('draws the ghost as the guise, in its plain form, and as itself without one', () => {
+        expect(ghostLook(peer({ species: 'Zoroark', il: 'Eevee', fm: '', mega: '' })).species).toBe('Eevee');
+        expect(ghostLook(peer({ species: 'Zoroark', il: '' })).species).toBe('Zoroark');
+        expect(ghostLook(peer({ species: 'Zoroark', il: 'Unknown' })).species).toBe('Zoroark');
+    });
+
+    it("loads the guise's sprite for the ghost", () => {
+        const { host, loadPokemon } = makeHost();
+        const presence = new PartyPresence(host);
+        presence.reconcile([peer({ species: 'Zoroark', il: 'Eevee' })]);
+        expect((loadPokemon.mock.calls.at(-1) as unknown[] | undefined)?.[2]).toBe('Eevee');
     });
 });
 

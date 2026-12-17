@@ -10,6 +10,11 @@ export interface LogSided {
     readonly isAlly: boolean;
     readonly isRemotePeer?: boolean;
     readonly isPassive?: boolean;
+    /**
+     * Illusion's guise (#6486, part 19, `EntityStats.illusion`): the name
+     * the other side and the other players call the holder while it lasts.
+     */
+    readonly stats?: { readonly illusion?: { readonly name: string } };
 }
 
 /**
@@ -43,5 +48,14 @@ export function entityName(entity: Pick<LogSided, 'speciesName' | 'nickname'>): 
  * it and colors it by side.
  */
 export function who(entity: LogSided): LogEntityRef {
+    const side = logSideOf(entity);
+    // Illusion (#6486, part 19): a foe, or another player's body, goes by
+    // its guise while it wears one; our own team is always itself to us.
+    const guise = side === 'foe' || side === 'peer' ? entity.stats?.illusion?.name : undefined;
+    return entityRef(side, guise ?? entityName(entity));
+}
+
+/** `who` as the body really is, whatever guise it wears: Illusion's own line names both. */
+export function whoAsItIs(entity: LogSided): LogEntityRef {
     return entityRef(logSideOf(entity), entityName(entity));
 }

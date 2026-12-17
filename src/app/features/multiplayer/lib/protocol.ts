@@ -1503,6 +1503,16 @@ export interface ReplicatedHit {
      * `logTo`; an older client ignores it.
      */
     support?: true;
+    /**
+     * The forme the TARGET's own ability left it in on this hit (#6486,
+     * part 19): Disguise's 'Mimikyu-Busted' or Ice Face's 'Eiscue-Noice'
+     * (the hit landed on its shield, which is spent), or Gulp Missile's
+     * 'Cramorant' (it spat its catch). Every copy writes it into the body's
+     * state (`applyAbilityFormeAfter`) and the body's owner takes the
+     * forme. Only a forme the battle-formes table names survives the parse.
+     * An older client ignores it.
+     */
+    formeAfter?: string;
 }
 
 /** Presence-sweep cadence: host checks for departed/hub peers this often. */

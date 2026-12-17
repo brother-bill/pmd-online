@@ -1842,6 +1842,34 @@ function reactToHit(
             if (!(facts?.regular || !move || dexFlags(move)?.['contact'])) break;
             hooks.takeItem(defender, attacker, ability);
             break;
+        case 'gulpMissile': {
+            // Gulp Missile (#6486, part 19): the catch Surf or Dive left in
+            // the holder's mouth is spat at whoever damaged it. Magic Guard
+            // keeps the HP off, and the half that follows still lands. The
+            // resolver re-forms the holder once its mouth is empty. No draw.
+            const caught = defender.stats.gulpMissile;
+            if (!caught) break;
+            defender.stats.gulpMissile = undefined;
+            hooks.addMessage('dungeon.log.ability.gulp-missile', {
+                name: who(defender),
+                ability,
+                target: who(attacker),
+            });
+            if (!abilityBlocksIndirectDamage(attacker)) {
+                hooks.dealRecoil(attacker, Math.max(1, Math.floor(attacker.stats.maxHp * mechanic.damageFraction)));
+            }
+            if (attacker.stats.hp <= 0) break;
+            if (nameId(caught) === nameId(mechanic.catches.high)) {
+                hooks.changeStats?.(attacker, { def: -1 }, defender);
+            } else if (hooks.applyStatus(attacker, 'paralysis', defender)) {
+                hooks.addMessage('dungeon.log.ability.affected', {
+                    name: who(attacker),
+                    source: who(defender),
+                    ability,
+                });
+            }
+            break;
+        }
         default:
             break;
     }
@@ -2275,4 +2303,157 @@ export function abilityStanceForme(
         if (forme !== null) return { ability: name, forme, quiet: false };
     }
     return null;
+}
+
+/*
+ * One-hit shields and disguises (#6486, part 19): Disguise, Ice Face and
+ * Gulp Missile here; Illusion's guise is `illusion.ts`'s
+ * (pmd-ability-effects.ts, "One-hit shields and disguises").
+ */
+
+/** A name reduced the dex's way: 'Mimikyu-Busted' → 'mimikyubusted'. */
+function nameId(name: string | undefined): string {
+    return (name ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * True when `entity` is of the species `ability`'s forme pair belongs to:
+ * a Mimikyu's Disguise, an Eiscue's Ice Face, a Cramorant's Gulp Missile.
+ * The main series gives these to their one species only, and a body that
+ * is not it has nothing to bust, melt or catch with.
+ */
+function ofPairSpecies(entity: DungeonEntity, ability: string): boolean {
+    const pair = abilityFormePair(ability);
+    return !!pair && nameId(pair.base.species) === nameId(entity.speciesName);
+}
+
+/** A shield that took a hit in its holder's place (`abilityShieldsHit`). */
+export interface AbilityShield {
+    ability: string;
+    /** HP the holder loses in the hit's place (Disguise's eighth; 0 for Ice Face). */
+    chip: number;
+    /** The forme the holder takes once the shield is spent. */
+    brokenForme: string;
+}
+
+/**
+ * True when `entity`'s Disguise or Ice Face is spent on this floor: its
+ * stats say so (`EntityStats.shieldBroken`), or it is in the shield's
+ * broken forme, which is how a teammate player's body says it on the wire
+ * (presence `fm`, the combat sheet's `formeSpecies`).
+ */
+export function abilityShieldIsBroken(entity: DungeonEntity): boolean {
+    if (entity.stats?.shieldBroken) return true;
+    const forme = nameId(entity.formeSpecies);
+    return (
+        forme !== '' &&
+        mechanicsOf(entity).some(h => h.mechanic.kind === 'hitShield' && nameId(h.mechanic.brokenForme) === forme)
+    );
+}
+
+/**
+ * Disguise and Ice Face (`hitShield`): the shield that takes this hit in
+ * `target`'s place, or null when the hit lands. A hit that would damage the
+ * holder, from another Pokémon, while the shield is up; Ice Face only for
+ * a physical move or the regular attack (`regular`). Mold Breaker never
+ * gets here: the target's abilities are off for its strike. Reads no RNG.
+ */
+export function abilityShieldsHit(
+    target: DungeonEntity,
+    attacker: DungeonEntity,
+    move: Pick<PMDMove, 'category'> | null,
+    regular: boolean,
+): AbilityShield | null {
+    if (target === attacker || target.id === attacker.id || target.stats.hp <= 0) return null;
+    if (abilityShieldIsBroken(target)) return null;
+    for (const { name, mechanic } of mechanicsOf(target)) {
+        if (mechanic.kind !== 'hitShield' || !ofPairSpecies(target, name)) continue;
+        if (mechanic.on === 'physical' && !regular && move?.category !== 'Physical') continue;
+        const chip = mechanic.chipFraction ? Math.max(1, Math.floor(target.stats.maxHp * mechanic.chipFraction)) : 0;
+        return { ability: name, chip, brokenForme: mechanic.brokenForme };
+    }
+    return null;
+}
+
+/**
+ * Ice Face in hail (`hitShield`'s `restoredIn`): the ability whose spent
+ * shield comes back under `weather` at the end of the holder's turn, and
+ * the forme it goes back to, or null. Reads no RNG.
+ */
+export function abilityShieldRestores(
+    entity: DungeonEntity,
+    weather: string | null | undefined,
+): { ability: string; forme: string } | null {
+    if (!weather || entity.stats.hp <= 0 || !abilityShieldIsBroken(entity)) return null;
+    for (const { name, mechanic } of mechanicsOf(entity)) {
+        if (mechanic.kind !== 'hitShield' || mechanic.restoredIn !== weather || !ofPairSpecies(entity, name)) continue;
+        const pair = abilityFormePair(name);
+        if (pair) return { ability: name, forme: pair.base.species };
+    }
+    return null;
+}
+
+/**
+ * Gulp Missile (`gulpMissile`): what `entity` catches by using `moveName`
+ * (Surf, Dive), as the forme species it shows the catch in, or null: not a
+ * holder of the pair's species, down, or with a catch in its mouth already.
+ * The Gulping Form while its HP is above the mechanic's share, the Gorging
+ * Form at it or below. Reads no RNG.
+ */
+export function abilityGulpCatch(
+    entity: DungeonEntity,
+    moveName: string | undefined,
+): { ability: string; forme: string; high: boolean } | null {
+    if (!moveName || entity.stats.hp <= 0 || entity.stats.gulpMissile) return null;
+    for (const { name, mechanic } of mechanicsOf(entity)) {
+        if (mechanic.kind !== 'gulpMissile' || !ofPairSpecies(entity, name)) continue;
+        if (!mechanic.moves.some(move => nameId(move) === nameId(moveName))) continue;
+        const high = entity.stats.hp > entity.stats.maxHp * mechanic.gorgingAtOrBelow;
+        return { ability: name, forme: high ? mechanic.catches.high : mechanic.catches.low, high };
+    }
+    return null;
+}
+
+/**
+ * The forme species an ability's state puts `entity` in, read off its
+ * stats (#6486, part 19): a spent Disguise or Ice Face's broken forme, a
+ * Gulp Missile catch's forme, else the pair's base. Null for a body none of
+ * these abilities is the pair of. What a team body is re-formed to on a
+ * new floor and after a hit the floor host resolved
+ * (`applyAbilityFormeAfter`).
+ */
+export function abilityStateForme(entity: DungeonEntity): string | null {
+    for (const { name, mechanic } of mechanicsOf(entity)) {
+        if ((mechanic.kind !== 'hitShield' && mechanic.kind !== 'gulpMissile') || !ofPairSpecies(entity, name)) continue;
+        const pair = abilityFormePair(name);
+        if (!pair) continue;
+        if (mechanic.kind === 'hitShield') return entity.stats.shieldBroken ? mechanic.brokenForme : pair.base.species;
+        return entity.stats.gulpMissile ?? pair.base.species;
+    }
+    return null;
+}
+
+/**
+ * A forme the floor host says a hit left `entity`'s ability in
+ * (`ReplicatedHit.formeAfter`), written into the body's own state: a
+ * shield's broken forme spends the shield, the base forme of a Gulp
+ * Missile holder empties its mouth. True when `forme` is one of the shield
+ * or catch formes of this body's abilities. Reads no RNG.
+ */
+export function applyAbilityFormeAfter(entity: DungeonEntity, forme: string): boolean {
+    for (const { name, mechanic } of mechanicsOf(entity)) {
+        if (!ofPairSpecies(entity, name)) continue;
+        if (mechanic.kind === 'hitShield' && nameId(mechanic.brokenForme) === nameId(forme)) {
+            entity.stats.shieldBroken = true;
+            return true;
+        }
+        if (mechanic.kind === 'gulpMissile') {
+            const pair = abilityFormePair(name);
+            if (pair && nameId(pair.base.species) === nameId(forme)) {
+                entity.stats.gulpMissile = undefined;
+                return true;
+            }
+        }
+    }
+    return false;
 }

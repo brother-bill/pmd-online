@@ -138,6 +138,8 @@ export interface PeerMirrorPresence {
     mega?: string;
     /** A move's forme species ('' = base; `PeerPresence.fm`). */
     fm?: string;
+    /** Illusion's guise, a species ('' = none; `PeerPresence.il`). */
+    il?: string;
     /** An ability swap's ability for the floor ('' = its own; `PeerPresence.ab`). */
     ab?: string;
     /** Comma-joined StatusType names ('' = none). */
@@ -225,6 +227,10 @@ export function applyPeerPresenceToMirror(
             mirror.stats.traversal = rebuilt.traversal;
         }
     }
+    // Illusion (#6486, part 19): the guise the owner says its leader wears,
+    // which names the mirror in this game's log (`who`). Nothing in the fight
+    // reads it. Absent (an older peer) keeps the mirror's.
+    if (peer.il !== undefined) mirror.stats.illusion = peer.il ? { species: peer.il, name: peer.il } : undefined;
     // An ability swap (#6486, part 17): the one ability the owner's body
     // holds for the floor, '' for its own. Absent (an older peer) keeps the
     // mirror's, as every field here does.
