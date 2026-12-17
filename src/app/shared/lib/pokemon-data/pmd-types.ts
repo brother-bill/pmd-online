@@ -327,6 +327,27 @@ export interface PMDDamageContext {
      */
     defenderArrivedThisTurn?: boolean;
     /**
+     * Battery, Power Spot (#6486, part 20): the abilities of the attacker's
+     * teammates near it that power its hits (`teamPower`), a question about
+     * the board the calc cannot ask (`abilityTeamPowerAround`). Absent or
+     * empty is exactly no change.
+     */
+    attackerTeamAbilities?: readonly string[];
+    /**
+     * Friend Guard (#6486, part 20): the abilities of the defender's
+     * teammates near it that soften the hits it takes (`teamDamageScalar`,
+     * `abilityTeamGuardsAround`). Absent or empty is exactly no change.
+     */
+    defenderTeamAbilities?: readonly string[];
+    /**
+     * Dark Aura, Fairy Aura, Aura Break and the Ruin four (#6486, part 20):
+     * the abilities of the OTHER bodies whose reach this hit is in
+     * (`FIELD_AURA_KINDS`, `abilityFieldAurasAround`). The two sides' own are
+     * read off `attackerAbilities` and `defenderAbilities`, which are always
+     * in reach. Absent or empty is exactly no change.
+     */
+    fieldAbilities?: readonly string[];
+    /**
      * The floor conditions the calc itself has to know (dungeon moves 2/2):
      * Gravity grounds the defender (Flying types and Levitate lose their
      * Ground immunity), Wonder Room trades every Defense with its Sp. Def,

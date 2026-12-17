@@ -65,6 +65,11 @@ const MODIFIER_KEYS: Readonly<Record<PMDDamageModifierId, string>> = {
     'plus-minus': 'story.wiki.calculator.step.mod.plus-minus',
     'supreme-overlord': 'story.wiki.calculator.step.mod.supreme-overlord',
     stakeout: 'story.wiki.calculator.step.mod.stakeout',
+    'team-power': 'story.wiki.calculator.step.mod.team-power',
+    'friend-guard': 'story.wiki.calculator.step.mod.friend-guard',
+    'type-aura': 'story.wiki.calculator.step.mod.type-aura',
+    'aura-break': 'story.wiki.calculator.step.mod.aura-break',
+    ruin: 'story.wiki.calculator.step.mod.ruin',
     'attack-stage': 'story.wiki.calculator.step.mod.attack-stage',
     'defense-stage': 'story.wiki.calculator.step.mod.defense-stage',
     'move-rule': 'story.wiki.calculator.step.mod.move-rule',
@@ -155,19 +160,18 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
         for (const modifier of trace.modifiers) {
             // Protosynthesis, Quark Drive, Orichalcum Pulse, Hadron Engine:
             // whose ability, which stat, and the sky or terrain that switched
-            // it on.
+            // it on. The damage auras (#6486, part 20): the ability, whose
+            // side it helped or whose stat a Ruin lowered.
             const about = modifier.about;
             steps.push({
                 key: MODIFIER_KEYS[modifier.id],
                 params: {
                     factor: modifier.factor, value: modifier.value,
                     weather: inputs.weather ? { term: WEATHER_KEYS[inputs.weather] } : '',
-                    ...(about ? {
-                        ability: about.ability,
-                        pokemon: about.side === 'attacker' ? attacker : defender,
-                        stat: { term: STAT_KEYS[about.stat] },
-                        condition: { term: CONDITION_KEYS[about.when] ?? about.when },
-                    } : {}),
+                    ...(about ? { ability: about.ability } : {}),
+                    ...(about?.side ? { pokemon: about.side === 'attacker' ? attacker : defender } : {}),
+                    ...(about?.stat ? { stat: { term: STAT_KEYS[about.stat] } } : {}),
+                    ...(about?.when ? { condition: { term: CONDITION_KEYS[about.when] ?? about.when } } : {}),
                 },
             });
         }
