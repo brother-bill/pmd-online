@@ -374,6 +374,11 @@ keyup still reaches Phaser to release keys held before focus moved.
   Play Together dialog, which still names Y and should be moved onto the
   constant the next time that file is open.
 - **Enter** sends only when the input owns it. IME confirmation does not send.
+  A successful send (Enter or the Send button) clears the draft and keeps the
+  composer open with focus in the field, so the next line is typed at once
+  (owner 2026-12-17, #6941; it replaces the 2026-09-21 rule that a send
+  closed the composer). A press on Send puts focus back in the field. Escape,
+  the corner arrow, a click or Tab outside, and pad B or SELECT still rest it.
 - **Escape** closes the composer and returns focus to the game canvas, so
   Space/Enter act on gameplay rather than reopening the pill. The release
   grace prevents the closing key from triggering an underlying game action.
