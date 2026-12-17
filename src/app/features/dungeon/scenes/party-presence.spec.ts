@@ -133,6 +133,7 @@ describe('dungeonPresenceStatus — what we tell the party about ourselves', () 
             mega: '',
             fm: '',
             il: '',
+            ab: '',
             mvs: 'Ember,Scratch',
         });
     });
@@ -151,6 +152,14 @@ describe('dungeonPresenceStatus — what we tell the party about ourselves', () 
             { dungeonId: '', floor: 1, midStep: false },
         );
         expect(status).toMatchObject({ mega: '', fm: 'Meloetta-Pirouette' });
+    });
+
+    it("names an ability swap's ability for the floor (#6486, part 17), '' for its own", () => {
+        const status = dungeonPresenceStatus(
+            { ...adapter, stats: { ...adapter.stats, abilityOverride: 'Mummy' } } as unknown as typeof adapter,
+            { dungeonId: '', floor: 1, midStep: false },
+        );
+        expect(status).toMatchObject({ ab: 'Mummy' });
     });
 
     it('flags a step in flight, names the mega forme, and sends no statuses as empty', () => {

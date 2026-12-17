@@ -162,6 +162,9 @@ export function statsAfterRebuild(carry: PartyCarry): EntityStats {
         pinchWarped: undefined,
         // Ball Fetch's once-a-floor mark, the same.
         ballFetched: undefined,
+        // An ability Mummy, Trace and the rest gave it lasts the floor
+        // (#6486, part 17): the next one starts with its own.
+        abilityOverride: undefined,
         // Commander's once-a-floor mark, the same.
         commanded: undefined,
         // Disguise and Ice Face come back, a Gulp Missile catch is gone,

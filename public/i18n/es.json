@@ -19282,7 +19282,11 @@
                 "gulp-missile": "¡{{name}} escupió su presa a {{target}} con {{ability}}!",
                 "illusion-broke": "¡{{guise}} era en realidad {{name}}! ¡Su {{ability}} se desvaneció!",
                 "dancer": "¡{{ability}} de {{name}} le hizo unirse con {{move}}!",
-                "commander": "¡{{name}} sigue las órdenes de {{ability}} de {{source}}!"
+                "commander": "¡{{name}} sigue las órdenes de {{ability}} de {{source}}!",
+                "ability-given": "¡{{ability}} de {{name}} pasó a {{target}}!",
+                "ability-swapped": "¡{{ability}} de {{name}} intercambió habilidades con {{target}}! Ahora {{name}} tiene {{copied}}.",
+                "received": "¡{{ability}} de {{name}} tomó {{copied}} de {{source}}!",
+                "traced": "¡{{ability}} de {{name}} copió {{copied}} de {{target}}!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",

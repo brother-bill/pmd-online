@@ -2,6 +2,7 @@ import type { StatusType } from '../../types/status';
 import type { TypeName } from '@pkmn/data';
 import type { PMDTerrain } from './pmd-types';
 import { BALANCE } from '../../config/balance.config';
+import { pmdGenerations } from './pmd-generations';
 
 const ABILITY_TUNING = BALANCE.abilities;
 
@@ -134,9 +135,9 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  *
  * `none` means "some OTHER system owns this" and is down to Levitate alone
  * (terrain traversal). Everything this engine will not model carries
- * `kind: 'declined'` WITH a reason, which the wiki prints: nine abilities,
- * for five kinds of reason — no live per-entity typing or ability in the
- * damage path (Color Change, Forecast, Trace), no synchronous spawn path
+ * `kind: 'declined'` WITH a reason, which the wiki prints: eight abilities,
+ * for five kinds of reason — no live per-entity typing in the damage path
+ * (Color Change, Forecast), no synchronous spawn path
  * (Illuminate), the three that only reveal information in the main
  * series, which a dungeon has nothing to act on (Anticipation, Forewarn,
  * Frisk), one Explorers of Sky never made work (Multitype), and one with
@@ -149,7 +150,9 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * Run Away and Stench used to make nine, both declined for want of a
  * Terrified condition. G4d built one (doc 30 §1.1), so both now fire — which
  * is the shape this list is meant to have: a declined reason names a missing
- * PIECE, and building the piece is what takes the row off the list.
+ * PIECE, and building the piece is what takes the row off the list. Trace
+ * made one more until a body's ability could change mid-floor and reach
+ * the other players (#6486, part 17: "Ability swaps" below).
  *
  * A Pokémon has BOTH of its abilities at once (Explorers of Sky's rule,
  * `eosAbilities`), so every row here can be a body's first or its second.
@@ -599,6 +602,44 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * shown to that player as it is. Nothing in the fight reads the guise. A hit
  * that takes HP off the holder ends it, on the copy that resolved it and on
  * every copy the hit is told to (`applyReplicatedHit`).
+ *
+ * ## Ability swaps
+ *
+ * Five abilities change which ability a body holds, and they share one
+ * piece: a floor-scoped override (`EntityStats.abilityOverride`), the one
+ * ability the body holds in place of both of its own until it leaves the
+ * floor. `activeAbilities` (ability-engine.ts) reads it, so every rule in
+ * the engine and the damage context reads it too, and Gastro Acid still
+ * wins: a suppressed body holds nothing, override or not. It lives on the
+ * stats for `pinchWarped`'s reason (a leader switch keeps it), and the
+ * stairs drop it (`statsAfterRebuild`). It reaches the other players on
+ * the combat sheet (`CombatSheet.abilityOverride`) and in presence (`ab`),
+ * through the `parse*` validators, as a forme does; a party member's own
+ * strike that changed it on the floor host comes back in the strike's
+ * `self.ability`. Every change goes through one door,
+ * `TurnEngine.changeAbilities`, which changes all the bodies it is handed
+ * or none: a living body this game owns (its leader and allies; the
+ * enemies on the floor's authority; a teammate player's mirror only while
+ * the floor host resolves that player's own strike).
+ *
+ * Mummy and Lingering Aroma (`contactGivesAbility`) give the holder's
+ * ability to whoever struck it with a contact move or the regular attack,
+ * read in `reactToHit`. Wandering Spirit (`contactSwapsAbility`) trades
+ * instead: the holder takes the attacker's first ability that can be
+ * traded, and the attacker takes Wandering Spirit. Receiver
+ * (`inheritsFaintedAbility`) takes the ability of a teammate within
+ * `BALANCE.abilities.teamAbilityRadius` tiles that faints, read where
+ * Soul-Heart is (`TurnEngine.answerFaint`). Trace (`floorEntryCopyAbility`)
+ * copies the ability of the nearest foe on the floor as it arrives, read
+ * first in `TurnEngine.applyFloorEntryAbilities`, so a copied Intrepid
+ * Sword still takes effect. A body that holds an ability bound to its
+ * species or forme (`UNSWAPPABLE_ABILITIES`: Stance Change, Schooling,
+ * Disguise and the rest) keeps its abilities, and an ability that only
+ * makes sense on its own holder (`UNCOPYABLE_ABILITIES`: Trace itself,
+ * Receiver, Illusion, Wonder Guard and the rest) is never copied. What a
+ * body's abilities did as it was built or as the floor began stays as it
+ * was: Levitate's footing, Klutz's held-item gate (read off the body's own
+ * abilities) and the floor's weather and terrain. None of these draws.
  *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
@@ -1347,7 +1388,37 @@ export type PMDAbilityMechanic =
      * the fight reads it: its types, moves and stats stay its own. Reads no
      * RNG from the gameplay stream.
      */
-    | { kind: 'illusion' };
+    | { kind: 'illusion' }
+
+    /*
+     * Ability swaps (#6486, part 17): see "Ability swaps" in the header.
+     */
+    /**
+     * A contact move or the regular attack that damages the holder gives
+     * the attacker the holder's ability, in place of both of its own, for
+     * the rest of the floor (Mummy, Lingering Aroma). Read in `reactToHit`,
+     * changed by `TurnEngine.changeAbilities`. Reads no RNG.
+     */
+    | { kind: 'contactGivesAbility' }
+    /**
+     * A contact move or the regular attack that damages the holder trades
+     * abilities: the holder takes the attacker's first one that can be
+     * traded, and the attacker takes the holder's (Wandering Spirit). Read
+     * in `reactToHit`. Reads no RNG.
+     */
+    | { kind: 'contactSwapsAbility' }
+    /**
+     * The holder takes the ability of a teammate within `radius` tiles
+     * that faints (Receiver), once, since the ability it takes replaces
+     * this one. Read in `TurnEngine.answerFaint`. Reads no RNG.
+     */
+    | { kind: 'inheritsFaintedAbility'; radius: number }
+    /**
+     * As it arrives on a floor, the holder copies the ability of the
+     * nearest foe on the floor (Trace). Read first in
+     * `TurnEngine.applyFloorEntryAbilities`. Reads no RNG.
+     */
+    | { kind: 'floorEntryCopyAbility' };
 
 /** When a `formeChange` ability switches its holder's forme. */
 export type FormeChangeMoment = 'hpAbove' | 'eachTurn' | 'leavingFloor' | 'floorEntry' | 'stance';
@@ -1522,6 +1593,57 @@ const SHIELD_MOLD = 'A move that ignores abilities, and any move or regular atta
 /** Who is drawn in a shield's other form: a body on a player's team, as `FORME_WHO` says. */
 const SHIELD_LOOK = (forme: string): string =>
     `On a player's team it shows as its ${forme}; a wild one keeps the look it appeared with.`;
+
+/**
+ * The abilities an ability swap never takes off a body or puts on one
+ * (#6486, part 17): each belongs to its holder's species or form, so
+ * Mummy, Lingering Aroma and Wandering Spirit leave a body holding one of
+ * them as it is, and Trace and Receiver never take one. The main series'
+ * list, less the ones no Pokémon here holds.
+ */
+export const UNSWAPPABLE_ABILITIES: ReadonlySet<string> = new Set([
+    'Battle Bond', 'Comatose', 'Commander', 'Disguise', 'Gulp Missile', 'Hunger Switch', 'Ice Face',
+    'Multitype', 'Power Construct', 'RKS System', 'Schooling', 'Shields Down', 'Stance Change',
+    'Tera Shift', 'Zen Mode', 'Zero to Hero',
+]);
+
+/**
+ * The abilities Trace and Receiver never copy (#6486, part 17): the
+ * unswappable ones, and those that only work on the holder they were made
+ * for (an Illusion with no disguise to wear, a Wonder Guard on a body that
+ * is not a Shedinja's one HP) or would copy again (Trace, Receiver).
+ */
+export const UNCOPYABLE_ABILITIES: ReadonlySet<string> = new Set([
+    ...UNSWAPPABLE_ABILITIES,
+    'Flower Gift', 'Forecast', 'Illusion', 'Imposter', 'Neutralizing Gas', 'Power of Alchemy',
+    'Protosynthesis', 'Quark Drive', 'Receiver', 'Trace', 'Wonder Guard',
+]);
+
+/**
+ * An ability name off the wire (`CombatSheet.abilityOverride`, presence
+ * `ab`, a strike's `self.ability`) in the dex's spelling, or undefined for
+ * a name the dex does not know, which the parsers drop rather than refuse
+ * the payload for.
+ */
+export function knownAbilityName(name: string | null | undefined): string | undefined {
+    if (!name) return undefined;
+    const ability = pmdGenerations.get(9).abilities.get(name);
+    return ability?.exists ? ability.name : undefined;
+}
+
+/** How long an ability swap lasts, for the five lines (`EntityStats.abilityOverride`). */
+const UNTIL_FLOOR_ENDS = 'until the end of the floor';
+
+/** Who keeps its abilities through a swap (`UNSWAPPABLE_ABILITIES`), in words. */
+const SWAP_FIXED = 'whose ability belongs to its species or form, such as Stance Change, Schooling or Disguise';
+
+/** What Trace and Receiver never take (`UNCOPYABLE_ABILITIES`), in words. */
+const COPY_REFUSED =
+    'An ability that only works for the Pokémon it belongs to is not taken, such as Trace, Receiver, Illusion or Wonder Guard, and neither is one that belongs to a species or form.';
+
+/** Mummy and Lingering Aroma, one line for the two (`contactGivesAbility`). */
+const GIVES_LINE = (name: string): string =>
+    `When a contact move or the regular attack of another Pokémon damages it, the attacker's ability becomes ${name} in place of both of its own ${UNTIL_FLOOR_ENDS}, so the attacker passes it on in the same way. An attacker that already has ${name} is not changed, and neither is one ${SWAP_FIXED}.`;
 
 /**
  * Steps on the engine's 0–20 stage scale, in the stages a description counts
@@ -2116,17 +2238,11 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Trace: {
         name: 'Trace',
-        description: "It has no effect in this game. In the main series it copies a foe's ability.",
-        // Half of what an ability does here is decided when the entity is
-        // BUILT and cannot be re-decided: Levitate's traversal flags, the
-        // weather a setter already imposed on floor entry, Brick Tough-style
-        // stat edits. And `stats.ability` is not part of the replicated
-        // entity snapshot (doc 10 §2), so a host that Traced would disagree
-        // with every puppet about what the Pokémon can now do.
-        mechanic: {
-            kind: 'declined',
-            reason: 'An ability is partly baked in when a Pokémon is built, and is not replicated to other players, so swapping one mid-floor would work differently on every screen.',
-        },
+        description: `${ON_ARRIVAL}, it copies the ability of the nearest foe on the floor, in place of both of its own, ${UNTIL_FLOOR_ENDS}. The copy takes effect at once, so a copied Intrepid Sword raises its Attack as it arrives, but a copied weather or terrain ability does not change the floor's weather or terrain, which were settled as the floor began. ${COPY_REFUSED}`,
+        // #6486, part 17: declined until a body's ability could change
+        // mid-floor and reach the other players (`abilityOverride`, "Ability
+        // swaps" in the header).
+        mechanic: { kind: 'floorEntryCopyAbility' },
     },
     Truant: {
         name: 'Truant',
@@ -2977,6 +3093,28 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Stakeout',
         description: `Its moves and regular attack deal ${factorText(ABILITY_TUNING.stakeoutScalar)} damage to a Pokémon in the turn it arrives where it stands: everyone on a floor in that floor's first turn, a Pokémon that turns up partway through a floor in its first turn there, and a Pokémon warped to a new spot in the turn it lands.`,
         mechanic: { kind: 'freshTargetPower', scalar: ABILITY_TUNING.stakeoutScalar },
+    },
+    // Ability swaps (#6486, part 17): see that section of the header. Trace
+    // is in its old place above.
+    Mummy: {
+        name: 'Mummy',
+        description: GIVES_LINE('Mummy'),
+        mechanic: { kind: 'contactGivesAbility' },
+    },
+    'Lingering Aroma': {
+        name: 'Lingering Aroma',
+        description: GIVES_LINE('Lingering Aroma'),
+        mechanic: { kind: 'contactGivesAbility' },
+    },
+    'Wandering Spirit': {
+        name: 'Wandering Spirit',
+        description: `When a contact move or the regular attack of another Pokémon damages it, the two trade abilities ${UNTIL_FLOOR_ENDS}: it takes the attacker's first ability that can be traded, in place of both of its own, and the attacker takes Wandering Spirit in place of both of its own. Nothing is traded with an attacker that has no ability working, or one ${SWAP_FIXED}. On a party floor, a Pokémon of a player who is not the floor host trades only when its own hit sets this off.`,
+        mechanic: { kind: 'contactSwapsAbility' },
+    },
+    Receiver: {
+        name: 'Receiver',
+        description: `When a teammate within ${TEAM_RADIUS} tiles of it faints, it takes that teammate's ability in place of both of its own ${UNTIL_FLOOR_ENDS}, giving up Receiver. ${COPY_REFUSED} ${LEADER_FALL_UNCOUNTED}`,
+        mechanic: { kind: 'inheritsFaintedAbility', radius: TEAM_RADIUS },
     },
     // Terrain and weather setters (#6486, part 16): see that section of the header.
     'Electric Surge': {

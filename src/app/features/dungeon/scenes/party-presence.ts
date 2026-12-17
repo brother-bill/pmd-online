@@ -164,6 +164,9 @@ export function dungeonPresenceStatus(
         // Illusion's guise (#6486, part 19, '' = none): teammates draw the
         // ghost as that species and their log calls us by it.
         il: adapter.stats.illusion?.species ?? '',
+        // An ability swap's ability for the floor (#6486, part 17; '' = its
+        // own): the host's mirror holds it for the enemy hits it resolves.
+        ab: adapter.stats.abilityOverride ?? '',
         // Teammates fetch these moves' particles before our first
         // cast reaches them (doc 51 §2)
         mvs: adapter.moves.join(','),

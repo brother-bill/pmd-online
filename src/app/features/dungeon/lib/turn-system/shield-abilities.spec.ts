@@ -369,6 +369,9 @@ describe('Illusion', () => {
         expect(teamIllusionGuise(zoroark, [zoroark, pikachu, eevee])).toEqual({ species: 'Pikachu', name: 'Sparky' });
         expect(teamIllusionGuise(zoroark, [zoroark])).toBeUndefined();
         expect(teamIllusionGuise(pikachu, [zoroark, pikachu])).toBeUndefined();
+        // A Zoroark that Mummy reached holds Mummy alone (#6486, part 17).
+        zoroark.stats.abilityOverride = 'Mummy';
+        expect(holdsIllusion(zoroark)).toBe(false);
     });
 
     it('names a foe or another player by its guise, and our own team as it is', () => {

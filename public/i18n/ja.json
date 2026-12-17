@@ -19282,7 +19282,11 @@
                 "gulp-missile": "{{name}}は {{ability}}で {{target}}に えものを はきだした！",
                 "illusion-broke": "{{guise}}の しょうたいは {{name}}だった！ {{ability}}が とけた！",
                 "dancer": "{{name}}の {{ability}}で いっしょに {{move}}を おどった！",
-                "commander": "{{name}}は {{source}}の {{ability}}の しれいを うけている！"
+                "commander": "{{name}}は {{source}}の {{ability}}の しれいを うけている！",
+                "ability-given": "{{name}}の {{ability}}が {{target}}に うつった！",
+                "ability-swapped": "{{name}}の {{ability}}で {{target}}と とくせいを いれかえた！ {{name}}の とくせいは {{copied}}に なった！",
+                "received": "{{name}}の {{ability}}で {{source}}の {{copied}}を うけついだ！",
+                "traced": "{{name}}の {{ability}}で {{target}}の {{copied}}を コピーした！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",

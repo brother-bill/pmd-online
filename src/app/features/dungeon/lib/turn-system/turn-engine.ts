@@ -125,6 +125,10 @@ import {
     abilityQuickensMove,
     hasAbilityMechanic,
     abilityFaintStages,
+    abilityInheritedOnFaint,
+    abilityLocked,
+    abilityTraceCopy,
+    type AbilityChange,
     abilityKnockoutStages,
     abilityFloorEntryFoeDrop,
     abilityFloorEntrySlow,
@@ -1187,6 +1191,13 @@ export class TurnEngine implements TurnEngineContext {
      * naming the guise.
      */
     onIllusionDropped?: (body: DungeonEntity) => void;
+
+    /**
+     * An ability swap changed what a body holds for the floor
+     * (`changeAbilities`, #6486 part 17: Mummy, Trace and the rest). The
+     * scene sends the leader's to the party in presence (`ab`) at once.
+     */
+    onAbilityChanged?: (body: DungeonEntity) => void;
 
     /**
      * The roster's side of a TM taught to a run copy (the Pit), asked
@@ -2557,6 +2568,34 @@ export class TurnEngine implements TurnEngineContext {
                 ability: abilityNamed(loser, 'unburdenSpeed'),
             });
         }
+        return true;
+    }
+
+    /**
+     * TurnEngineContext: the one door for an ability swap (#6486, part 17;
+     * pmd-ability-effects.ts, "Ability swaps"). Each body in `changes`
+     * holds its new ability in place of both of its own until it leaves
+     * the floor (`EntityStats.abilityOverride`), or, when any one of them
+     * may not change, none does. A body may change when it stands, is no
+     * decoy, holds no ability bound to its species or form
+     * (`abilityLocked`), and is this game's to change: not a foe on a
+     * puppet's game (the floor host owns those), and a teammate player's
+     * mirror only as `resolving`, the mirror whose own strike the floor
+     * host is resolving (`resolvePartyStrike`), which carries it back to
+     * its owner in the strike's `self`. Prints nothing; no draws.
+     */
+    changeAbilities(changes: readonly AbilityChange[], resolving?: DungeonEntity): boolean {
+        if (changes.length === 0) return false;
+        const puppet = this.isPuppet();
+        const may = (body: DungeonEntity): boolean =>
+            body.stats.hp > 0 &&
+            !body.isDecoy &&
+            (body.isRemotePeer ? body === resolving : !(puppet && isEnemy(body))) &&
+            !abilityLocked(body);
+        if (!changes.every(change => may(change.body))) return false;
+        for (const { body, ability } of changes) body.stats.abilityOverride = ability;
+        this.store.syncEntities(this.snapshotEntities());
+        for (const { body } of changes) this.onAbilityChanged?.(body);
         return true;
     }
 
@@ -6243,6 +6282,17 @@ export class TurnEngine implements TurnEngineContext {
             if (holder.isRemotePeer || holder.isDecoy) continue;
             const foe = isEnemy(holder);
             if (foe && puppet) continue;
+            // Receiver (#6486, part 17): a teammate in reach fell, so the
+            // holder takes its ability, through the one door.
+            const received = abilityInheritedOnFaint(holder, fallen);
+            if (received && this.changeAbilities([{ body: holder, ability: received.copied }])) {
+                this.addMessage('dungeon.log.ability.received', {
+                    name: who(holder),
+                    ability: received.ability,
+                    source: who(fallen),
+                    copied: received.copied,
+                });
+            }
             for (const change of abilityFaintStages(holder, fallen)) {
                 const landed = CombatResolver.applyAbilityStages(
                     this,
@@ -7352,6 +7402,9 @@ export class TurnEngine implements TurnEngineContext {
         };
         for (const holder of arrivals) {
             if (!owned(holder)) continue;
+            // Trace (#6486, part 17): first, so a copied entry ability (an
+            // Intrepid Sword) takes effect below with the rest.
+            this.applyTrace(holder);
             // Schooling, Shields Down, Tera Shift (#6486, part 18): the
             // main series' switch-in. `changeForme` refuses a foe.
             this.applyFormeAbility(holder, 'floorEntry');
@@ -7419,6 +7472,24 @@ export class TurnEngine implements TurnEngineContext {
             );
             tell(partner, landed);
         }
+    }
+
+    /**
+     * Trace (#6486, part 17): an arriving `holder` copies the ability of
+     * the nearest foe on the floor (`abilityTraceCopy`), through
+     * `changeAbilities`. True when it did. No draws.
+     */
+    private applyTrace(holder: DungeonEntity): boolean {
+        // Every body standing on the floor, a party member's mirror included.
+        const copy = abilityTraceCopy(holder, this.getFloorBodies());
+        if (!copy || !this.changeAbilities([{ body: holder, ability: copy.copied }])) return false;
+        this.addMessage('dungeon.log.ability.traced', {
+            name: who(holder),
+            ability: copy.ability,
+            target: who(copy.from),
+            copied: copy.copied,
+        });
+        return true;
     }
 
     /**
@@ -8567,6 +8638,12 @@ export class TurnEngine implements TurnEngineContext {
         // our own species' formes only, and never on a body that fell.
         if (self.forme && adapter.stats.hp > 0 && isBattleFormeOf(adapter.speciesName, self.forme)) {
             this.changeForme(adapter, self.forme);
+        }
+        // Mummy, Lingering Aroma, Wandering Spirit (#6486, part 17): the
+        // ability the host's resolution left us holding for the floor. Its
+        // line is already in the strike's log; the door tells the party.
+        if (self.ability && self.ability !== adapter.stats.abilityOverride) {
+            this.changeAbilities([{ body: adapter, ability: self.ability }]);
         }
         this.store.syncEntities(this.snapshotEntities());
     }

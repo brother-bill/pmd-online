@@ -4389,6 +4389,12 @@ export class DungeonScene extends BaseScene {
         // A move switched a party body's forme (Relic Song): its art follows
         this.turnEngine.onFormeChanged = (body, quiet) => this.redrawBattleForme(body, quiet);
         this.turnEngine.onIllusionDropped = body => this.redrawDroppedIllusion(body);
+        // An ability swap (#6486, part 17: Mummy, Trace and the rest): the
+        // leader's new ability goes to the party in presence (`ab`) now, so
+        // the host's mirror holds it for the next enemy hit.
+        this.turnEngine.onAbilityChanged = body => {
+            if (body === this.playerAdapter && this.session.isActive()) this.partyPresence.publishSoon();
+        };
         // …and in the Pit, where the body is a copy, its roster member is
         // asked too, before the disc is spent
         this.turnEngine.onStageRosterTeach = (entity, move) => this.stageRosterTeach(entity, move);

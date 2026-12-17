@@ -39,7 +39,7 @@ import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { DIR_ORDER } from '../../../shared/lib/grid/grid-util';
 import { DETOUR_WIRE_CODE } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import { trapDef } from '../../../shared/config/trap-table';
-import { WEATHER_ABILITY_VERDICTS } from '../../../shared/lib/pokemon-data/pmd-ability-effects';
+import { knownAbilityName, WEATHER_ABILITY_VERDICTS } from '../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { STATUS_META } from '../../dungeon/lib/turn-system/status-engine';
 import { filterChatText } from '../../../shared/lib/chat-filter/chat-filter';
 import { TEAM_NAME_MAX_LENGTH } from '../../../shared/lib/team/team-name';
@@ -662,6 +662,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
         formeSpecies: optional(raw['formeSpecies'], v => id(v)),
         ability: optional(raw['ability'], v => id(v)),
         secondAbility: optional(raw['secondAbility'], v => id(v)),
+        abilityOverride: optional(raw['abilityOverride'], v => id(v)),
         heldItem: optional(raw['heldItem'], v => id(v)),
     };
     const numbers = {
@@ -732,6 +733,13 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
         if (forme) sheet.formeSpecies = forme;
         else delete sheet.formeSpecies;
     }
+    // An ability swap's ability (#6486, part 17), clamped the same way: one
+    // the dex knows, in its spelling, or none (the body's own abilities).
+    if (sheet.abilityOverride !== undefined) {
+        const ability = knownAbilityName(sheet.abilityOverride);
+        if (ability) sheet.abilityOverride = ability;
+        else delete sheet.abilityOverride;
+    }
     if (iqSkills !== undefined) sheet.iqSkills = iqSkills;
     if (sheetStatuses !== undefined) sheet.statuses = sheetStatuses;
     if (statStages !== undefined) sheet.statStages = statStages;
@@ -763,8 +771,10 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     const grudge = optional(value['grudge'], flag);
     const warp = optional(value['warp'], flag);
     const forme = optional(value['forme'], v => id(v));
+    const ability = optional(value['ability'], v => id(v));
     if (bad(damage) || bad(heal) || bad(status) || bad(stages) || bad(stocks)) return null;
     if (bad(cured) || bad(belly) || bad(grudge) || bad(warp) || bad(lastMoveFailed) || bad(forme)) return null;
+    if (bad(ability)) return null;
     const out: PeerSelfEffect = {};
     if (damage !== undefined) out.damage = damage;
     if (heal !== undefined) out.heal = heal;
@@ -780,6 +790,10 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     // label is dropped, as `parseCombatSheet` drops it.
     const knownForme = battleFormeSpecies(forme);
     if (knownForme) out.forme = knownForme;
+    // An ability swap's ability (#6486, part 17): one the dex knows, in its
+    // spelling; another label is dropped, as `parseCombatSheet` drops it.
+    const knownAbility = knownAbilityName(ability);
+    if (knownAbility) out.ability = knownAbility;
     return out;
 }
 
@@ -2882,6 +2896,14 @@ const PRESENCE_OPTIONAL: {
     il: v => {
         const raw = text(v);
         return raw === null ? null : (getPMDSpecies(raw)?.name ?? '');
+    },
+    // The ability an ability swap left the leader holding for the floor
+    // (`PeerPresence.ab`, #6486 part 17): one the dex knows, in its
+    // spelling, or '' (its own). An unknown name reads as its own rather
+    // than costing the heartbeat, as `fm` does.
+    ab: v => {
+        const raw = text(v);
+        return raw === null ? null : (knownAbilityName(raw) ?? '');
     },
     shiny: bit,
     // The town mega forme (`PeerPresence.tm`): the contract's closed set.

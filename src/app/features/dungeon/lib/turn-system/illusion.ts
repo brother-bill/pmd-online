@@ -37,10 +37,15 @@ export function speciesHoldsIllusion(species: string): boolean {
     return eosAbilities(species).some(isIllusion);
 }
 
-/** True when this body's own abilities include Illusion, whatever Gastro Acid says. */
+/**
+ * True when this body's abilities include Illusion, whatever Gastro Acid
+ * says: its own two, or the one an ability swap left it holding for the
+ * floor (`EntityStats.abilityOverride`, #6486 part 17), which replaces both.
+ */
 export function holdsIllusion(entity: Pick<DungeonEntity, 'stats'>): boolean {
-    const { ability, secondAbility } = entity.stats;
-    return [ability, secondAbility].some(name => !!name && isIllusion(name));
+    const { ability, secondAbility, abilityOverride } = entity.stats;
+    const held = abilityOverride ? [abilityOverride] : [ability, secondAbility];
+    return held.some(name => !!name && isIllusion(name));
 }
 
 /**
