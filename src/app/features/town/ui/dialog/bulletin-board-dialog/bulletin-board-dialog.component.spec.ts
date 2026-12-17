@@ -295,6 +295,112 @@ describe('BulletinBoardDialogComponent', () => {
         expect(rows[0].textContent).toContain('Abandon');
     });
 
+    /**
+     * Doc 82 §9: what a turned-in job paid, from its claim record. The
+     * Accepted tab keeps its finished jobs (Claim) and lists, below them,
+     * the jobs claimed on today's and yesterday's game days; the daily tab's
+     * "Claimed" posting says the same.
+     */
+    describe('the "Turned in" section and the claimed detail (doc 82 §9)', () => {
+        let board: Mission[];
+        const today = '2026-10-04';
+
+        beforeEach(() => {
+            // The evening window where UTC (10-05) is a day ahead of the game day (10-04).
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(new Date('2026-10-05T01:30:00Z'));
+            onTestFinished(() => {
+                vi.useRealTimers();
+            });
+            expect(gameDayKey(new Date())).toBe(today);
+            board = generateDailyBoard(today);
+        });
+
+        const doc = (mission: Mission, status: string, extra: Record<string, unknown> = {}) => ({
+            id: mission.id,
+            boardDate: mission.id.slice(6, 16),
+            missionJson: mission,
+            status,
+            progress: {},
+            acceptedAt: `${today}T08:00:00.000Z`,
+            ...extra,
+        });
+        const arrival = { at: '2026-10-04T20:00:00.000Z', via: 'arrival', money: 300, rp: 20, items: ['oran_berry'] };
+        const turnedInText = (el: HTMLElement) =>
+            [...el.querySelectorAll('.turned-in-row')].map(row => row.textContent!.replace(/\s+/g, ' ').trim());
+
+        it('keeps a finished job with Claim and lists the turned-in ones below, with what each paid', async () => {
+            const yesterday = generateDailyBoard('2026-10-03')[0];
+            missionDocs = [
+                doc(board[0], 'completed'),
+                doc(board[1], 'claimed', { claim: arrival }),
+                doc(yesterday, 'claimed', {
+                    claim: { at: '2026-10-03T20:00:00.000Z', via: 'board', money: 120, rp: 10, items: [], egg: 'bag', vaultPoke: 60 },
+                }),
+                // Claimed before the record existed: plain "Claimed".
+                doc(board[2], 'claimed', { acceptedAt: '2026-10-04T07:00:00.000Z' }),
+                // Two days ago: out of the section.
+                doc(generateDailyBoard('2026-10-02')[0], 'claimed', { claim: { ...arrival, at: '2026-10-02T20:00:00.000Z' } }),
+            ];
+
+            const el = await render();
+            clickTab(el, 'Accepted');
+
+            const rows = el.querySelectorAll('.missions li');
+            expect(rows).toHaveLength(1);
+            expect(rows[0].querySelector('button')!.textContent!.trim()).toBe('Claim');
+
+            expect(el.querySelector('.turned-in-heading')!.textContent!.trim()).toBe('Turned in');
+            const region = el.querySelector<HTMLElement>('.tab-panel .turned-in')!;
+            expect(region.getAttribute('aria-labelledby')).toBe(el.querySelector('.turned-in-heading')!.id);
+            const lines = turnedInText(el);
+            expect(lines).toHaveLength(3);
+            expect(lines[0]).toContain('Turned in on return: 300 Poké, 20 RP, Oran Berry');
+            expect(lines[1]).toMatch(/Claimed$/);
+            expect(lines[2]).toContain('Claimed at the board: 120 Poké, 10 RP, an Egg, 60 Poké to your vault wallet');
+        });
+
+        it('makes the turned-in rows text, never buttons or focus stops, outside the cursor list', async () => {
+            missionDocs = [doc(board[0], 'claimed', { claim: arrival })];
+            const el = await render();
+            clickTab(el, 'Accepted');
+            const section = el.querySelector<HTMLElement>('.turned-in')!;
+            expect(section.closest('.missions')).toBeNull();
+            expect(section.querySelectorAll('button, a, [tabindex], [role="button"]')).toHaveLength(0);
+            // The tab's one list row says it has nothing to finish.
+            expect(el.querySelector('.missions li.empty')).not.toBeNull();
+        });
+
+        it('shows no section when nothing was turned in, and none on the other tabs', async () => {
+            missionDocs = [doc(board[0], 'completed')];
+            const el = await render();
+            clickTab(el, 'Accepted');
+            expect(el.querySelector('.turned-in')).toBeNull();
+
+            missionDocs = [doc(board[0], 'claimed', { claim: arrival })];
+            const again = await render();
+            clickTab(again, 'Story');
+            expect(again.querySelector('.turned-in')).toBeNull();
+        });
+
+        it("gives the daily tab's Claimed posting the same detail, and nothing more without a record", async () => {
+            missionDocs = [doc(board[0], 'claimed', { claim: { ...arrival, items: [], rp: 0 } }), doc(board[1], 'claimed')];
+            const el = await render();
+            const rows = [...el.querySelectorAll('.missions li')];
+            expect(rows[0].querySelector('button')!.textContent!.trim()).toBe('Claimed');
+            expect(rows[0].querySelector('.reward-note')!.textContent!.trim()).toBe('Turned in on return: 300 Poké');
+            expect(rows[1].querySelector('button')!.textContent!.trim()).toBe('Claimed');
+            expect(rows[1].querySelector('.reward-note')).toBeNull();
+        });
+
+        it('says "nothing paid" for a turn-in whose record paid nothing', async () => {
+            missionDocs = [doc(board[0], 'claimed', { claim: { ...arrival, money: 0, rp: 0, items: [], egg: 'holding' } })];
+            const el = await render();
+            clickTab(el, 'Accepted');
+            expect(turnedInText(el)[0]).toContain('Turned in on return: nothing paid');
+        });
+    });
+
     it("names a top-rank notice's treasure on its daily row and, once taken, on its Accepted row", async () => {
         // The first game day of the year whose board carries a treasure:
         // the roll is the notice id's, so this is the same day every run.
@@ -1514,6 +1620,27 @@ describe('BulletinBoardDialogComponent', () => {
             const el = await render();
             clickTab(el, 'Accepted');
             expect(rowIds()).toEqual([inside.id]);
+        });
+
+        it('scopes the "Turned in" section by the job\'s dungeon, like the rest of the tab', async () => {
+            const inside = board[0];
+            const regionId = regionOf(inside)!;
+            const outside = board.find(m => regionOf(m) !== regionId)!;
+            missionDocs = [inside, outside].map(mission => ({
+                id: mission.id,
+                boardDate: gameDayKey(new Date()),
+                missionJson: mission,
+                status: 'claimed',
+                progress: {},
+                acceptedAt: '2026-10-05T01:00:00.000Z',
+                claim: { at: '2026-10-05T01:20:00.000Z', via: 'arrival', money: 10, rp: 1, items: [] },
+            }));
+            openFor(regionId);
+            const el = await render();
+            clickTab(el, 'Accepted');
+            const turnedIn = fixture.componentInstance['turnedInRows']().map((row: { id: string }) => row.id);
+            expect(turnedIn).toEqual([inside.id]);
+            expect(el.querySelectorAll('.turned-in-row')).toHaveLength(1);
         });
 
         it('keeps the Expeditions tab, the rescue codes and the Daily Descent on the square', async () => {

@@ -17756,6 +17756,17 @@
                 "pending-action": "Turning in…",
                 "pending-aria": "Turning in {{title}}, please wait"
             },
+            "turned-in": {
+                "heading": "Turned in",
+                "arrival": "Turned in on return: {{paid}}",
+                "board": "Claimed at the board: {{paid}}",
+                "plain": "Claimed",
+                "money": "{{money}} Poké",
+                "rp": "{{rp}} RP",
+                "egg": "an Egg",
+                "vault": "{{poke}} Poké to your vault wallet",
+                "nothing": "nothing paid"
+            },
             "vault-credit": "{{poke}} Poké also went to your vault wallet at the Trade Post.",
             "vault-credit-item": "{{poke}} Poké and an item also went to your vault at the Trade Post.",
             "label": "Bulletin board",

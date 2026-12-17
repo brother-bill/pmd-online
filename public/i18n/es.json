@@ -11445,6 +11445,17 @@
                 "pending-action": "Entregando…",
                 "pending-aria": "Entregando {{title}}, espera un momento"
             },
+            "turned-in": {
+                "heading": "Entregados",
+                "arrival": "Entregado al volver: {{paid}}",
+                "board": "Reclamado en el tablón: {{paid}}",
+                "plain": "Reclamado",
+                "money": "{{money}} Pokés",
+                "rp": "{{rp}} RP",
+                "egg": "un Huevo",
+                "vault": "{{poke}} Pokés al monedero de tu cámara",
+                "nothing": "sin recompensa"
+            },
             "vault-credit": "Además, {{poke}} Pokés fueron al monedero de tu cámara en la Oficina de trueque.",
             "vault-credit-item": "Además, {{poke}} Pokés y un objeto fueron a tu cámara en la Oficina de trueque.",
             "action": {
