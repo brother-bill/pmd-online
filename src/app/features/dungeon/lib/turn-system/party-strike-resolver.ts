@@ -157,6 +157,7 @@ function resolveOnStream(
     const statusesBefore = (mirror.statuses ?? []).map(status => status.type);
     const grudgeBefore = mirror.stats.grudge === true;
     const formeBefore = mirror.formeSpecies;
+    const abilityBefore = mirror.stats.abilityOverride;
     // Belly Drum's and Teleport's halves are the owner's (its Belly, its
     // tile): recorded here, applied by `applyOwnStrikeSelf`.
     let bellyAfter: number | undefined;
@@ -215,6 +216,13 @@ function resolveOnStream(
         // owner's. Our own bodies pass through.
         changeForme: (body, formeSpecies) =>
             body === mirror ? reformMirror(mirror, formeSpecies) : (host.changeForme?.(body, formeSpecies) ?? false),
+        // Mummy, Lingering Aroma, Wandering Spirit (#6486, part 17): the
+        // mirror whose strike this is may change, as the attacker's own
+        // engine would change its body, so the rest of the chain meets the
+        // new ability; it rides `self.ability` back to its owner. The line
+        // is the strike log's, on every screen. Any other mirror is its
+        // owner's alone, and the door refuses it.
+        changeAbilities: (changes, resolving) => host.changeAbilities?.(changes, resolving ?? mirror) ?? false,
         // The owner's PP tracker, not ours: report it, spend nothing here.
         spendExtraPp: (entity, moveName, amount) => {
             if (entity === mirror) extraPp.push({ moveName, amount });
@@ -329,6 +337,10 @@ function resolveOnStream(
     if (mirror.formeSpecies !== formeBefore) {
         self.forme = mirror.formeSpecies ?? battleFormeSpecies(mirror.speciesName) ?? mirror.speciesName;
     }
+    // The ability an ability swap left the attacker holding for the floor
+    // (see `changeAbilities` above). A swap never hands a body back its own.
+    const abilityAfter = mirror.stats.abilityOverride;
+    if (abilityAfter && abilityAfter !== abilityBefore) self.ability = abilityAfter;
 
     const defeats = knockouts(strikes);
     return { direction, confused, strikes, self, log, defeats, extraPp, ...(swapWith !== undefined ? { swapWith } : {}) };

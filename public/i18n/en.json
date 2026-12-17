@@ -19793,7 +19793,11 @@
                 "honey-gather": "{{name}}'s {{ability}} found {{item}}!",
                 "ball-fetch": "{{name}}'s {{ability}} brought back the {{item}}!",
                 "dancer": "{{name}}'s {{ability}} made it join in with {{move}}!",
-                "commander": "{{name}} is taking orders from {{source}}'s {{ability}}!"
+                "commander": "{{name}} is taking orders from {{source}}'s {{ability}}!",
+                "ability-given": "{{name}}'s {{ability}} passed to {{target}}!",
+                "ability-swapped": "{{name}}'s {{ability}} traded abilities with {{target}}! {{name}} now has {{copied}}.",
+                "received": "{{name}}'s {{ability}} took on {{source}}'s {{copied}}!",
+                "traced": "{{name}}'s {{ability}} copied {{target}}'s {{copied}}!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",

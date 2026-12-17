@@ -125,6 +125,7 @@ import {
     withAbilitiesSuppressed,
     abilityStanceForme,
 } from './ability-engine';
+import type { AbilityChange } from './ability-engine';
 import {
     iqHealMultiplier,
     iqBlocksCrit,
@@ -3540,6 +3541,9 @@ export class CombatResolver {
                 // Pickpocket (#6486, part 13): through the turn engine's door.
                 takeItem: (taker: DungeonEntity, from: DungeonEntity, ability: string) =>
                     context.takeItemByAbility?.(taker, from, ability) ?? false,
+                // Mummy, Lingering Aroma, Wandering Spirit (#6486, part 17):
+                // through the turn engine's door, all or nothing.
+                changeAbilities: (changes: readonly AbilityChange[]) => context.changeAbilities?.(changes) ?? false,
                 // Sand Spit, Seed Sower (#6486, part 16): through the turn
                 // engine's door, which owns the sky and the terrain.
                 setField: (holder: DungeonEntity, field: AbilityField, ability: string) =>

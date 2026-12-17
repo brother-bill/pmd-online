@@ -160,6 +160,9 @@ export function dungeonPresenceStatus(
         // above already reflect it; teammates draw the ghost in its art and
         // the host types our mirror by it.
         fm: adapter.formeSpecies ?? '',
+        // An ability swap's ability for the floor (#6486, part 17; '' = its
+        // own): the host's mirror holds it for the enemy hits it resolves.
+        ab: adapter.stats.abilityOverride ?? '',
         // Teammates fetch these moves' particles before our first
         // cast reaches them (doc 51 §2)
         mvs: adapter.moves.join(','),

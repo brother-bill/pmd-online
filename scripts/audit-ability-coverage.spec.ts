@@ -182,6 +182,13 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
         assert.equal(row(name).state, 'works', name);
         assert.equal(row(name).reliant.length, 0, name);
     }
+    // And the ability swaps (#6486, part 17): Mummy left Yamask and
+    // Cofagrigus with nothing that worked, Receiver Passimian and Wandering
+    // Spirit Runerigus, and Trace is declined no more.
+    for (const name of ['Mummy', 'Lingering Aroma', 'Wandering Spirit', 'Receiver', 'Trace']) {
+        assert.equal(row(name).state, 'works', name);
+        assert.equal(row(name).reliant.length, 0, name);
+    }
     // Not built yet: Illusion, the most common ability left that does nothing.
     assert.equal(row('Illusion').state, 'inert');
 });

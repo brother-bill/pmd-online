@@ -9,6 +9,8 @@ import {
     convertedMoveType,
     highestStatBoost,
     highestStatOf,
+    UNCOPYABLE_ABILITIES,
+    UNSWAPPABLE_ABILITIES,
 } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDTerrain } from '../../../../shared/lib/pokemon-data/pmd-types';
 import {
@@ -105,8 +107,21 @@ export function withAbilitiesSuppressed<T>(
  * up a bare body with no stats for a trap that never needed them.
  */
 export function activeAbilities(entity: DungeonEntity): string[] {
+    if (!entity.stats || suppressed(entity)) return [];
+    return heldAbilities(entity);
+}
+
+/**
+ * The abilities this body holds, working or not: the one an ability swap
+ * gave it for the floor (`EntityStats.abilityOverride`, #6486 part 17) in
+ * place of both of its own, else its own in slot order. `activeAbilities`
+ * is this less Gastro Acid and a Mold Breaker; the swaps read this one to
+ * ask what a body has to give or to lose.
+ */
+export function heldAbilities(entity: DungeonEntity): string[] {
     const stats = entity.stats;
-    if (!stats || suppressed(entity)) return [];
+    if (!stats) return [];
+    if (stats.abilityOverride) return [stats.abilityOverride];
     const out: string[] = [];
     if (stats.ability) out.push(stats.ability);
     if (stats.secondAbility && stats.secondAbility !== stats.ability) out.push(stats.secondAbility);
@@ -1488,6 +1503,100 @@ export interface AbilityHitHooks {
      * harness that never reads that row.
      */
     charge?(holder: DungeonEntity): boolean;
+    /**
+     * Give each body in `changes` its new ability for the floor (Mummy,
+     * Lingering Aroma, Wandering Spirit: `contactGivesAbility`,
+     * `contactSwapsAbility`), through the turn engine's one door
+     * (`TurnEngine.changeAbilities`): all of them or none. True when they
+     * changed. Absent in a harness that never reads those rows.
+     */
+    changeAbilities?(changes: readonly AbilityChange[]): boolean;
+}
+
+/** One body's new ability in an ability swap (`TurnEngine.changeAbilities`). */
+export interface AbilityChange {
+    body: DungeonEntity;
+    ability: string;
+}
+
+/*
+ * Ability swaps (#6486, part 17): Mummy, Lingering Aroma and Wandering
+ * Spirit here and in `reactToHit`; Receiver and Trace below, read by the
+ * turn engine (pmd-ability-effects.ts, "Ability swaps").
+ */
+
+/**
+ * True when one of the abilities this body holds belongs to its species or
+ * form (`UNSWAPPABLE_ABILITIES`: Stance Change, Schooling, Disguise …), so
+ * no swap changes it. Read off what it holds, working or not, so Gastro
+ * Acid does not open it up. Reads no RNG.
+ */
+export function abilityLocked(entity: DungeonEntity): boolean {
+    return heldAbilities(entity).some(name => UNSWAPPABLE_ABILITIES.has(name));
+}
+
+/**
+ * The ability Trace or Receiver takes from `source`: its first working
+ * ability that can be copied (`UNCOPYABLE_ABILITIES`), or undefined. A
+ * body under Gastro Acid has none to give.
+ */
+function copyableAbility(source: DungeonEntity): string | undefined {
+    return activeAbilities(source).find(name => !UNCOPYABLE_ABILITIES.has(name));
+}
+
+/** An ability a swap took on, for the log line and the door. */
+export interface AbilityCopy {
+    /** The ability that did it (Receiver, Trace). */
+    ability: string;
+    /** The ability it took. */
+    copied: string;
+    /** Whose ability it took. */
+    from: DungeonEntity;
+}
+
+/**
+ * Receiver (`inheritsFaintedAbility`): the ability `holder` takes because
+ * `fallen`, a teammate within reach, fainted, or undefined. The caller
+ * makes the change through `TurnEngine.changeAbilities`. Reads no RNG.
+ */
+export function abilityInheritedOnFaint(holder: DungeonEntity, fallen: DungeonEntity): AbilityCopy | undefined {
+    if (holder.id === fallen.id || holder.isDecoy || (holder.stats?.hp ?? 0) <= 0) return undefined;
+    if (isEnemy(holder) !== isEnemy(fallen)) return undefined;
+    const receiver = held(holder, 'inheritsFaintedAbility');
+    if (!receiver || chebyshev(holder.position, fallen.position) > receiver.mechanic.radius) return undefined;
+    if (abilityLocked(holder)) return undefined;
+    const copied = copyableAbility(fallen);
+    return copied ? { ability: receiver.name, copied, from: fallen } : undefined;
+}
+
+/**
+ * Trace (`floorEntryCopyAbility`): the ability `holder` copies as it
+ * arrives, from the nearest living foe in `bodies` with one it can copy
+ * (Chebyshev tiles; the first in `bodies` on a tie), or undefined. The
+ * caller makes the change through `TurnEngine.changeAbilities`. Reads no
+ * RNG: the nearest foe, not a random one, so every screen picks the same.
+ */
+export function abilityTraceCopy(holder: DungeonEntity, bodies: readonly DungeonEntity[]): AbilityCopy | undefined {
+    const trace = held(holder, 'floorEntryCopyAbility');
+    if (!trace || abilityLocked(holder)) return undefined;
+    let best: AbilityCopy | undefined;
+    let bestDistance = Infinity;
+    for (const body of bodies) {
+        if (body.id === holder.id || body.isDecoy || (body.stats?.hp ?? 0) <= 0) continue;
+        if (isEnemy(body) === isEnemy(holder)) continue;
+        const distance = chebyshev(body.position, holder.position);
+        if (distance >= bestDistance) continue;
+        const copied = copyableAbility(body);
+        if (!copied) continue;
+        best = { ability: trace.name, copied, from: body };
+        bestDistance = distance;
+    }
+    return best;
+}
+
+/** A contact move or the regular attack (a blow, as the guards read it). */
+function isBlow(move: PMDMove | null, facts?: HitFacts): boolean {
+    return !!(facts?.regular || !move || dexFlags(move)?.['contact']);
 }
 
 
@@ -1666,6 +1775,45 @@ function reactToHit(
                     ability,
                     target: who(attacker),
                     trap: indefiniteTrap(mechanic.trap),
+                });
+            }
+            break;
+        }
+        case 'contactGivesAbility': {
+            // Mummy, Lingering Aroma (#6486, part 17): the attacker's
+            // abilities become the holder's for the floor. One that has it
+            // already, or one whose ability is its species' own, keeps its
+            // own (the door refuses the second too). No draw.
+            if (!hooks.changeAbilities || !isBlow(move, facts)) break;
+            if (heldAbilities(attacker).includes(ability) || abilityLocked(attacker)) break;
+            if (hooks.changeAbilities([{ body: attacker, ability }])) {
+                hooks.addMessage('dungeon.log.ability.ability-given', {
+                    name: who(defender),
+                    ability,
+                    target: who(attacker),
+                });
+            }
+            break;
+        }
+        case 'contactSwapsAbility': {
+            // Wandering Spirit (#6486, part 17): the two trade, the holder
+            // taking the attacker's first ability that can be traded. An
+            // attacker with nothing working has nothing to give. No draw.
+            if (!hooks.changeAbilities || !isBlow(move, facts)) break;
+            if (abilityLocked(attacker) || abilityLocked(defender)) break;
+            const taken = activeAbilities(attacker).find(name => !UNSWAPPABLE_ABILITIES.has(name) && name !== ability);
+            if (!taken) break;
+            if (
+                hooks.changeAbilities([
+                    { body: defender, ability: taken },
+                    { body: attacker, ability },
+                ])
+            ) {
+                hooks.addMessage('dungeon.log.ability.ability-swapped', {
+                    name: who(defender),
+                    ability,
+                    target: who(attacker),
+                    copied: taken,
                 });
             }
             break;

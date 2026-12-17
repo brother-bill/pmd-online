@@ -616,6 +616,42 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             );
             if (mechanic.when === 'eachTurn') out.push(/without a word in the log/, /Aura Wheel/);
             break;
+        case 'contactGivesAbility':
+            // Mummy, Lingering Aroma (#6486, part 17): its own name, the blow,
+            // how long, and who keeps theirs.
+            out.push(
+                /^When a contact move or the regular attack of another Pokémon damages it, the attacker's ability becomes /,
+                /in place of both of its own until the end of the floor/,
+                /already has/,
+                /belongs to its species or form/,
+            );
+            break;
+        case 'contactSwapsAbility':
+            out.push(
+                /^When a contact move or the regular attack of another Pokémon damages it, the two trade abilities until the end of the floor/,
+                /the attacker takes Wandering Spirit/,
+                /no ability working/,
+                /belongs to its species or form/,
+                /On a party floor, a Pokémon of a player who is not the floor host trades only when its own hit sets this off/,
+            );
+            break;
+        case 'inheritsFaintedAbility':
+            out.push(
+                `When a teammate within ${mechanic.radius} tiles of it faints`,
+                /until the end of the floor, giving up Receiver/,
+                /such as Trace, Receiver, Illusion or Wonder Guard/,
+                "A team leader's fall is not counted.",
+            );
+            break;
+        case 'floorEntryCopyAbility':
+            out.push(
+                /^When a floor begins with it there, or when it turns up partway through one, it copies the ability of the nearest foe/,
+                /until the end of the floor/,
+                /a copied Intrepid Sword raises its Attack as it arrives/,
+                /does not change the floor's weather/,
+                /such as Trace, Receiver, Illusion or Wonder Guard/,
+            );
+            break;
         case 'highestStatBoost':
             out.push(
                 mechanic.weather ? /^In sun, / : /^On Electric Terrain, /,
