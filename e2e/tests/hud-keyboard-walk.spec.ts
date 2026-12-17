@@ -27,7 +27,10 @@ import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
  * The chat panel's own keys have a test of their own (#6941, the owner's
  * "keyboard and controller walk, not screenshots"): a send keeps focus in
  * the field, and the collapsed panel's Move and Resize grips grab, step and
- * drop by the keyboard in the square and by a pad on a floor. The pad half
+ * drop by the keyboard in the square and by a pad on a floor. Resize's first
+ * step up expands the collapsed panel to the minimum height and every step
+ * after grows it by one, and the drop ends it expanded at that size (owner
+ * 2026-12-17). The pad half
  * is on a floor because that is where a pad reaches the HUD at all: HUD
  * focus mode (R3, the d-pad, A) is the floor's (`dungeon-hud-overlay`), and
  * in the square a pad's A is the walker's. The geometry of every state is
@@ -287,7 +290,7 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
         expect(await takeTurn(page, () => page.keyboard.press('ArrowLeft')), 'the walker answers the arrows again').toBe(true);
     });
 
-    test('the chat by keyboard and pad: a send keeps the field, the collapsed panel moves and resizes at its own height (#6941)', async ({ game }) => {
+    test('the chat by keyboard and pad: a send keeps the field, the collapsed panel moves at its own height and grows from it (#6941)', async ({ game }) => {
         await game.skipWithoutAssets(DUNGEON_ASSETS);
         const page = game.page;
         const step = BALANCE.chatFloat.stepPx;
@@ -369,14 +372,40 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
             expect(resized.left, 'from the same left edge').toBeCloseTo(moved.left, 0);
             expect(resized.gapUnderFooter, 'no space under the footer').toBeLessThanOrEqual(1);
 
-            // Unfold: the panel grows upward from the same foot.
-            stops.push(...(await tabTo(page, 'chat.fold', 'Shift+Tab')));
+            // Resize up by the keys: the first step is the expand, to the
+            // minimum height (never the saved expanded height), and every
+            // step after grows it by one step; the drop ends it expanded at
+            // the size it was let go at (owner 2026-12-17). A pointer's
+            // growth follows the grip instead, unit-tested in
+            // chat-widget-layout.spec.ts.
+            const grows = 4;
+            const minHeight = await page.evaluate(
+                em => em * parseFloat(getComputedStyle(document.querySelector('app-chat-widget')!).fontSize),
+                BALANCE.chatFloat.minHeightEm,
+            );
             await page.keyboard.press('Enter');
+            expect(await grabbed(page, '.chat-resize'), 'Enter grabbed Resize again').toBe('true');
+            const expandedTo = Math.max(minHeight, resized.height + step);
+            for (let i = 1; i <= grows; i++) {
+                await page.keyboard.press('ArrowUp');
+                // The floating preview is drawn at the next render.
+                await expect
+                    .poll(async () => (await panelBox(page)).height, { message: `step ${i}: expanded, then ${i - 1} step(s) taller` })
+                    .toBeCloseTo(expandedTo + (i - 1) * step, 0);
+                expect((await panelBox(page)).bottom, 'on the same foot').toBeCloseTo(resized.bottom, 0);
+            }
+            const growing = await panelBox(page);
+            expect(growing.folded, 'the preview shows the whole log').toBe(false);
+            await page.keyboard.press('Enter');
+            await expect.poll(() => grabbed(page, '.chat-resize'), { message: 'Enter dropped Resize again' }).toBe('false');
             await expect(panel).not.toHaveClass(/log-folded/);
-            const unfolded = await panelBox(page);
-            expect(unfolded.bottom, 'unfolded on the same foot').toBeCloseTo(resized.bottom, 0);
-            expect(unfolded.top, 'it grew upward').toBeLessThan(resized.top);
-            expect(unfolded.width, 'at the width it was given').toBeCloseTo(resized.width, 0);
+            await expect(page.locator('.chat-panel .log-fold')).toHaveAttribute('aria-expanded', 'true');
+            const grown = await panelBox(page);
+            expect(grown.height, 'expanded at the size it was let go at').toBeCloseTo(growing.height, 0);
+            expect(grown.bottom, 'on the same foot').toBeCloseTo(resized.bottom, 0);
+            expect(grown.left, 'from the same left edge').toBeCloseTo(resized.left, 0);
+            expect(grown.width, 'at the width it was given').toBeCloseTo(resized.width, 0);
+            expect(grown.gapUnderFooter, 'no space under the footer').toBeLessThanOrEqual(1);
             expectSeen(stops);
             await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 

@@ -91,6 +91,7 @@ import {
     movedRect,
     rectToLayout,
     resizedRect,
+    type ResizeInput,
     solveFloatingRect,
     type PanelFrame,
 } from './chat-panel-geometry';
@@ -136,6 +137,17 @@ interface LayoutDrag {
     readonly expandedHeight: number | null;
     /** What a drop saves: the expanded box, for a collapsed panel too. */
     rect: NoticeRect | null;
+    /**
+     * A resize of the collapsed panel that a drop now ends expanded, at
+     * `rect` (`collapsedDragRects`, owner 2026-12-17).
+     */
+    expands: boolean;
+    /**
+     * Steps (keys, the d-pad, the stick) only: how far up the drag stood
+     * after the step that first took it up, px, which was the expand
+     * (`ResizeInput`). Null until a step goes up.
+     */
+    firstUp: number | null;
 }
 
 /** A floating panel's box and the viewport height it was solved in (its foot is a `bottom`). */
@@ -353,7 +365,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.with-keyboard]="keyboardOpen()"
             [class.resting]="!chat.panelOpen()"
             [class.in-dungeon]="store.dungeonActive()"
-            [class.log-folded]="logFolded()"
+            [class.log-folded]="logFolded() && !resizeUnfolded()"
             [class.side-panel]="sidePanel() && !inDock"
             [class.dock-start]="inDock && logPlacement() === 'corner'"
             [class.dock-left]="inDock && logPlacement() === 'left'"
@@ -422,6 +434,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     [aria-label]="t('story.chat.layout.move')"
                     [attr.title]="t('story.chat.layout.moveHint')"
                     (mousedown)="$event.preventDefault()"
+                    (pointerdown)="onHandlePointer($event, true)"
+                    (pointerup)="onHandlePointer($event, false)"
+                    (pointercancel)="onHandlePointer($event, false)"
                     (dragStart)="onLayoutDragStart('move')"
                     (dragMove)="onLayoutDragMove($event)"
                     (dragEnd)="onLayoutDragEnd($event)">
@@ -452,6 +467,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     [aria-label]="t('story.chat.layout.resize')"
                     [attr.title]="t('story.chat.layout.resizeHint')"
                     (mousedown)="$event.preventDefault()"
+                    (pointerdown)="onHandlePointer($event, true)"
+                    (pointerup)="onHandlePointer($event, false)"
+                    (pointercancel)="onHandlePointer($event, false)"
                     (dragStart)="onLayoutDragStart('resize')"
                     (dragMove)="onLayoutDragMove($event)"
                     (dragEnd)="onLayoutDragEnd($event)">
@@ -2173,6 +2191,8 @@ export class ChatWidgetComponent {
     private logScrollTop = 0;
     /** Whether the log was folded the last time it was rendered. */
     private logFoldShown = false;
+    /** Whether a growing resize had the fold lifted the last time it was rendered. */
+    private growShown = false;
 
     /**
      * True when the panel is shut, the log is folded, and nothing new has
@@ -2306,9 +2326,15 @@ export class ChatWidgetComponent {
             const folded = this.logFolded();
             const unfolded = this.logFoldShown && !folded;
             this.logFoldShown = folded;
+            // A resize growing the collapsed panel lifts its fold for the
+            // preview: it shows the newest line at its foot, as folded, and
+            // older ones come in above it as the box grows.
+            const growing = this.resizeUnfolded();
+            const grewOpen = growing && !this.growShown;
+            this.growShown = growing;
             const box = this.logBox()?.nativeElement;
             if (!box) return;
-            if (this.followLatest) box.scrollTop = box.scrollHeight;
+            if (this.followLatest || grewOpen) box.scrollTop = box.scrollHeight;
             // Opening or closing swaps the log for a new element (the
             // resting one renders in the HUD dock, the open one here), and
             // unfolding grows the one box back, so a read position the
@@ -2988,6 +3014,21 @@ export class ChatWidgetComponent {
     private readonly placed = signal<PlacedRect | null>(null);
     /** The floating panel's preview while a handle drags it. */
     private readonly livePlaced = signal<LivePlacedRect | null>(null);
+    /** A resize is growing the collapsed panel: its fold is lifted for the preview (`collapsedDragRects`). */
+    protected readonly resizeUnfolded = signal(false);
+    /**
+     * A pointer is pressed on a handle: the drag it makes is a pointer's,
+     * and anything else (an arrow, the d-pad, the stick) is a step. The
+     * handle moves a panel by a pointer only while one is pressed on it (it
+     * captures it), so this is what tells the two apart for a resize of the
+     * collapsed panel (`ResizeInput`).
+     */
+    private handlePointer = false;
+
+    protected onHandlePointer(event: PointerEvent, down: boolean): void {
+        if (!down) this.handlePointer = false;
+        else if (event.button === 0 && event.isPrimary !== false) this.handlePointer = true;
+    }
     private drag: LayoutDrag | null = null;
     protected readonly layoutDragging = signal(false);
     private placementFrame: number | null = null;
@@ -3115,6 +3156,10 @@ export class ChatWidgetComponent {
      * panel (#6941 bug 1) is dragged at its own height, and what it would
      * save is the expanded panel's: the saved layout's height when it
      * floats, the docked panel's measured unfolded height when docked.
+     * A resize that grows it is the exception (owner 2026-12-17): it grows
+     * from the collapsed height, unfolded, and its drop ends it expanded at
+     * the dragged size, a pointer's once past the minimum height, a key's or
+     * a pad's from its first step (`collapsedDragRects`).
      *
      * A faded panel wakes HERE, before anything is measured: a grab by a
      * press focuses the handle after this (`LibGameDragHandle.grab`), and
@@ -3138,16 +3183,23 @@ export class ChatWidgetComponent {
             saved: { transform: panel.style.transform, width: panel.style.width, height: panel.style.height },
             expandedHeight: collapsed ? this.expandedHeight(panel, frame) : null,
             rect: null,
+            expands: false,
+            firstUp: null,
         };
         this.layoutDragging.set(true);
     }
 
-    /** Out of the idle fade now, the class too, so the box measured next is the one dragged. */
+    /**
+     * Out of the idle fade now, the class too, so the box measured next is
+     * the one dragged. The class goes even when the signal is already down:
+     * focus coming into the panel (a Tab onto the handle) wakes the signal,
+     * and a press before the next render would measure the faded box still
+     * standing, which a resize then grows from.
+     */
     private wakeForGrab(panel: HTMLElement): void {
         clearTimeout(this.idleTimer);
         this.idleTimer = undefined;
-        if (!this.logIdle()) return;
-        this.logIdle.set(false);
+        if (this.logIdle()) this.logIdle.set(false);
         panel.classList.remove('idle');
     }
 
@@ -3176,11 +3228,23 @@ export class ChatWidgetComponent {
             drawn = drag.kind === 'move' ? movedRect(drag.start, dx, dy, drag.frame) : resizedRect(drag.start, dx, dy, drag.frame);
             drag.rect = drawn;
         } else {
-            const rects = collapsedDragRects(drag.kind, drag.start, drag.expandedHeight, dx, dy, drag.frame);
+            // A pointer's growth follows the grip and expands only past the
+            // minimum; a key's or a pad's first step up expands it.
+            if (!this.handlePointer && drag.firstUp === null && dy < 0) drag.firstUp = -dy;
+            const input: ResizeInput = this.handlePointer ? { by: 'pointer' } : { by: 'step', firstUp: drag.firstUp ?? 0 };
+            const rects = collapsedDragRects(drag.kind, drag.start, drag.expandedHeight, dx, dy, drag.frame, input);
             drawn = rects.drawn;
             drag.rect = rects.expanded;
+            drag.expands = rects.expands;
+            // Made taller, the fold is lifted for the preview: the whole log
+            // in the grown box, its newest line at the foot. Its box grows
+            // from the collapsed height, so lifting it moves nothing.
+            this.resizeUnfolded.set(rects.unfolded);
+            // The docked preview's height is written now, not at the next
+            // render, so its fold goes with it (the class the render writes).
+            if (drag.docked) drag.panel.classList.toggle('log-folded', !rects.unfolded && this.logFolded());
         }
-        const sized = drag.expandedHeight === null;
+        const sized = drag.expandedHeight === null || this.resizeUnfolded();
         if (drag.docked) this.previewDocked(drag, drawn, sized);
         else this.livePlaced.set({ rect: drawn, viewportHeight: drag.frame.viewport.height, sized });
     }
@@ -3199,8 +3263,12 @@ export class ChatWidgetComponent {
             drag.panel.style.transform = drag.saved.transform;
             drag.panel.style.width = drag.saved.width;
             drag.panel.style.height = drag.saved.height;
+            // Its fold back as the render last wrote it, which may never have
+            // seen the preview lift it (onLayoutDragMove).
+            drag.panel.classList.toggle('log-folded', this.logFolded());
         }
         this.livePlaced.set(null);
+        this.resizeUnfolded.set(false);
         this.layoutDragging.set(false);
         // The fade held off for the drag; its clock starts again now.
         this.armIdleFade();
@@ -3211,6 +3279,15 @@ export class ChatWidgetComponent {
         const handle = drag.kind === 'move' ? this.moveHandle() : this.resizeHandle();
         const hadFocus = !!handle && this.host.ownerDocument.activeElement === handle.nativeElement;
         this.uiSettings.setChatLayout(rectToLayout(clampPanelRect(drag.rect, drag.frame), drag.frame));
+        if (drag.expands && this.logFolded()) {
+            // The collapsed panel grown by its grip ends expanded at the
+            // size it was let go at (owner 2026-12-17), showing what the
+            // preview showed: the newest line at the foot. A pointer let go
+            // short of the minimum height is not here: it stays collapsed,
+            // the width kept.
+            this.followLatest = true;
+            this.toggleLogFold();
+        }
         this.announceLayout(drag.kind === 'move' ? 'story.chat.layout.moved' : 'story.chat.layout.resized');
         if (drag.docked && hadFocus) {
             setTimeout(() => {
@@ -3226,14 +3303,15 @@ export class ChatWidgetComponent {
      * that puts its box on the preview. Measured rather than derived, so it
      * holds however the dock's lane lays its item out. The panel is redrawn
      * floating on a drop, and its styles put back on a cancel. A collapsed
-     * panel (not `sized`) keeps its own height: only its width is written,
-     * and its measured foot is put on the preview's.
+     * panel (not `sized`) keeps its own height: only its width is written
+     * (a grown one's height is taken back off), and its measured foot is put
+     * on the preview's.
      */
     private previewDocked(drag: LayoutDrag, rect: NoticeRect, sized: boolean): void {
         const panel = drag.panel;
         panel.style.transform = '';
         panel.style.width = `${rect.right - rect.left}px`;
-        if (sized) panel.style.height = `${rect.bottom - rect.top}px`;
+        panel.style.height = sized ? `${rect.bottom - rect.top}px` : drag.saved.height;
         const at = panel.getBoundingClientRect();
         panel.style.transform = `translate(${rect.left - at.left}px, ${rect.bottom - at.bottom}px)`;
     }
