@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **173** abilities, held by 1154 bodies (1018 in game).
+- Works: **177** abilities, held by 1159 bodies (1023 in game).
 - Works (damage roll): **45** abilities, held by 347 bodies (327 in game).
 - Damage half only, undocumented: **10** abilities, held by 10 bodies (1 in game).
-- Does nothing: **26** abilities, held by 30 bodies (20 in game).
-- Declined, with a reason: **8** abilities, held by 51 bodies (48 in game).
-- **29** species and formes (18 in game) have no ability that does anything.
+- Does nothing: **21** abilities, held by 24 bodies (15 in game).
+- Declined, with a reason: **9** abilities, held by 52 bodies (48 in game).
+- **27** species and formes (16 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -43,12 +43,8 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Illusion | 5 | 2 | 2 | 2 | **Zorua**, **Zoroark** | This Pokemon appears as the last Pokemon in the party until it takes direct damage. |
 | Mummy | 5 | 2 | 2 | 2 | **Yamask**, **Cofagrigus** | Pokemon making contact with this Pokemon have their Ability changed to Mummy. |
 | Sand Spit | 8 | 2 | 2 | 0 | **Silicobra**, **Sandaconda** | When this Pokemon is hit by an attack, the effect of Sandstorm begins. |
-| Wind Power | 9 | 2 | 2 | 0 | **Wattrel**, **Kilowattrel** | This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins. |
 | Battery | 7 | 1 | 1 | 1 | **Charjabug** | This Pokemon's allies have the power of their special attacks multiplied by 1.3. |
-| Commander | 9 | 1 | 1 | 1 | **Tatsugiri** | If ally is Dondozo: this Pokemon cannot act or be hit, +2 to all Dondozo's stats. |
-| Dancer | 7 | 1 | 1 | 1 | **Oricorio** | After another Pokemon uses a dance move, this Pokemon uses the same move. |
 | Disguise | 7 | 1 | 1 | 1 | **Mimikyu** | (Mimikyu only) The first hit it takes is blocked, and it takes 1/8 HP damage instead. |
-| Electromorphosis | 9 | 1 | 1 | 0 | **Bellibolt** | This Pokemon gains the Charge effect when it takes a hit from an attack. |
 | Friend Guard | 5 | 1 | 1 | 0 | **Maushold** | This Pokemon's allies receive 3/4 damage from other Pokemon's attacks. |
 | Gulp Missile | 8 | 1 | 1 | 1 | **Cramorant** | When hit after Surf/Dive, attacker takes 1/4 max HP and -1 Defense or paralysis. |
 | Ice Face | 8 | 1 | 1 | 1 | **Eiscue** | If Eiscue, the first physical hit it takes deals 0 damage. Effect is restored in Snow. |
@@ -63,7 +59,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Hadron Engine | 9 | 0 | 1 | 1 | Miraidon | On switch-in, summons Electric Terrain. During Electric Terrain, Sp. Atk is 1.3333x. |
 | Misty Surge | 7 | 0 | 1 | 1 | Tapu Fini | On switch-in, this Pokemon summons Misty Terrain. |
 | Psychic Surge | 7 | 0 | 1 | 1 | Tapu Lele | On switch-in, this Pokemon summons Psychic Terrain. |
-| RKS System | 7 | 0 | 1 | 1 | Silvally | If this Pokemon is a Silvally, its type changes to match its held Memory. |
 | Teravolt | 5 | 0 | 1 | 1 | Zekrom | This Pokemon's moves and their effects ignore the Abilities of other Pokemon. |
 | Turboblaze | 5 | 0 | 1 | 1 | Reshiram | This Pokemon's moves and their effects ignore the Abilities of other Pokemon. |
 
@@ -96,6 +91,7 @@ The probe column is the first grid point that moved: "its Crunch ×1.50" is the 
 | Color Change | 1 | 1 | 1 | The damage calculator is handed the species, and reads its types from there, so a live type change cannot reach a damage roll. |
 | Forecast | 1 | 1 | 1 | Same reason as Color Change — the damage calculator types both sides from the species, so a weather-driven retype would change nothing that hurts. |
 | Multitype | 0 | 1 | 1 | Explorers of Sky never made it work either: the ability is there only as an unused placeholder, and there are no plates to hold. |
+| RKS System | 0 | 1 | 1 | Its type comes from a held Memory, and this game has no Memory items to hold. The damage calculator also types a body from its species, so a held type could not reach a damage roll. |
 
 ## A second damage ability the calculator never sees
 
@@ -110,12 +106,8 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Illusion**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon appears as the last Pokemon in the party until it takes direct damage."
 - **Mummy**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability changed to Mummy."
 - **Sand Spit**: does nothing; held by 2 species met in game (2 in the dex). Main series: "When this Pokemon is hit by an attack, the effect of Sandstorm begins."
-- **Wind Power**: does nothing; held by 2 species met in game (2 in the dex). Main series: "This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins."
 - **Battery**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's allies have the power of their special attacks multiplied by 1.3."
-- **Commander**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If ally is Dondozo: this Pokemon cannot act or be hit, +2 to all Dondozo's stats."
-- **Dancer**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "After another Pokemon uses a dance move, this Pokemon uses the same move."
 - **Disguise**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "(Mimikyu only) The first hit it takes is blocked, and it takes 1/8 HP damage instead."
-- **Electromorphosis**: does nothing; held by 1 species met in game (1 in the dex). Main series: "This Pokemon gains the Charge effect when it takes a hit from an attack."
 - **Friend Guard**: does nothing; held by 1 species met in game (1 in the dex). Main series: "This Pokemon's allies receive 3/4 damage from other Pokemon's attacks."
 - **Gulp Missile**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "When hit after Surf/Dive, attacker takes 1/4 max HP and -1 Defense or paralysis."
 - **Ice Face**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Eiscue, the first physical hit it takes deals 0 damage. Effect is restored in Snow."
@@ -130,7 +122,6 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Hadron Engine**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, summons Electric Terrain. During Electric Terrain, Sp. Atk is 1.3333x."
 - **Misty Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Misty Terrain."
 - **Psychic Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Psychic Terrain."
-- **RKS System**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Silvally, its type changes to match its held Memory."
 - **Teravolt**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves and their effects ignore the Abilities of other Pokemon."
 - **Turboblaze**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves and their effects ignore the Abilities of other Pokemon."
 - **Seed Sower**: only its damage half works (into it: Bullet Seed ×1.14), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 1 species met in game (1 in the dex). Main series: "When this Pokemon is hit by an attack, the effect of Grassy Terrain begins."
@@ -146,7 +137,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 
 ## Open items
 
-- #6486 Build the 26 abilities that do nothing, most common first: Illusion, Mummy, Sand Spit, Wind Power, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Ice Face, Lingering Aroma, Power Spot, Receiver, Wandering Spirit, Aura Break, Delta Stream, Electric Surge, Grassy Surge, Hadron Engine, Misty Surge, Psychic Surge, RKS System, Teravolt, Turboblaze.
+- #6486 Build the 21 abilities that do nothing, most common first: Illusion, Mummy, Sand Spit, Battery, Disguise, Friend Guard, Gulp Missile, Ice Face, Lingering Aroma, Power Spot, Receiver, Wandering Spirit, Aura Break, Delta Stream, Electric Surge, Grassy Surge, Hadron Engine, Misty Surge, Psychic Surge, Teravolt, Turboblaze.
 - #6486 Give the 10 abilities with only their damage half a row of their own, and build the rest of each: Seed Sower, Beads of Ruin, Dark Aura, Fairy Aura, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
 
 ## Species with no working ability
@@ -169,7 +160,6 @@ Every ability they hold does nothing or is declined.
 | Zekrom | Teravolt |
 | Zygarde | Aura Break |
 | **Charjabug** | Battery |
-| **Oricorio** | Dancer |
 | **Passimian** | Receiver |
 | Silvally | RKS System |
 | **Mimikyu** | Disguise |
@@ -182,7 +172,6 @@ Every ability they hold does nothing or is declined.
 | **Stonjourner** | Power Spot |
 | **Eiscue** | Ice Face |
 | **Flittle** | Anticipation, Frisk |
-| **Tatsugiri** | Commander |
 | Miraidon | Hadron Engine |
 
 ## Every ability that works
@@ -343,6 +332,7 @@ Every ability they hold does nothing or is declined.
 | Truant | Works | 2 | 2 |
 | Water Bubble | Works (damage roll) | 2 | 2 |
 | Water Compaction | Works | 2 | 2 |
+| Wind Power | Works | 2 | 2 |
 | Motor Drive | Works | 1 | 3 |
 | Cursed Body | Works | 1 | 2 |
 | Mycelium Might | Works | 1 | 2 |
@@ -352,9 +342,12 @@ Every ability they hold does nothing or is declined.
 | Ball Fetch | Works | 1 | 1 |
 | Berserk | Works | 1 | 1 |
 | Comatose | Works | 1 | 1 |
+| Commander | Works | 1 | 1 |
 | Cud Chew | Works | 1 | 1 |
+| Dancer | Works | 1 | 1 |
 | Dazzling | Works | 1 | 1 |
 | Earth Eater | Works | 1 | 1 |
+| Electromorphosis | Works | 1 | 1 |
 | Emergency Exit | Works | 1 | 1 |
 | Flower Gift | Works (damage roll) | 1 | 1 |
 | Fur Coat | Works (damage roll) | 1 | 1 |

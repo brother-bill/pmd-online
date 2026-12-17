@@ -1034,6 +1034,28 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.slip.applied'),
         expireMsg: msg('dungeon.log.status.slip.expired'),
     },
+
+    // ─── Charged (#6486, part 21) ───
+    // The main series' Charge effect, laid by two abilities (Wind Power,
+    // Electromorphosis) when a hit lands on their holder. Its next
+    // Electric-type move deals `BALANCE.chargedPowerScalar` times the
+    // damage, and using one spends it (`CombatResolver.strikes`).
+    charged: {
+        label: 'Charged',
+        glyph: '⚡',
+        // A power-up's sword, in an Electric yellow no other status wears.
+        icon: 'Sword_Yellow.None',
+        major: false,
+        // Its own power stored up: no harm done, so a Heal Seed, a Wonder
+        // Tile and the AI's "already statused" read all leave it.
+        beneficial: true,
+        // The main series keeps the charge until an Electric move uses it.
+        // Here that is until the floor ends, as Slip's is.
+        duration: null,
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.charged.applied'),
+        expireMsg: msg('dungeon.log.status.charged.expired'),
+    },
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -1194,7 +1216,23 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     // where its holder may walk (`statusTraversal`); neither takes an action.
     dropeye: FREE,
     slip: FREE,
+    // Charged powers up a move (`chargedPowerScalar`); it takes no action.
+    charged: FREE,
 };
+
+/**
+ * Does a status take this body's whole turn by rule, with no roll (sleep,
+ * freeze, petrified, a nap, a cringe, a recharge, Paused …)? The coin-flip
+ * states (paralysis, infatuation) are not read: asking them would draw.
+ * Nothing is spent. Dancer reads it, so a body that could not act does not
+ * dance (`TurnEngine.answerDance`).
+ */
+export function losesTurnOutright(entity: DungeonEntity): boolean {
+    return getStatuses(entity).some(status => {
+        const turn = STATUS_ACTIONS[status.type]?.turn;
+        return turn === 'lost' || turn === 'lostOnce';
+    });
+}
 
 /** The rows `canAct` asks, in table order. */
 const TURN_RULES = (Object.entries(STATUS_ACTIONS) as [StatusType, StatusActionRule][]).filter(
@@ -1767,6 +1805,15 @@ export function isEnduring(entity: DungeonEntity): boolean {
  */
 export function critAssured(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'focusEnergy');
+}
+
+/**
+ * Charged (Wind Power, Electromorphosis, #6486 part 21): the holder's next
+ * Electric-type move deals `BALANCE.chargedPowerScalar` times the damage,
+ * and spends the charge (`CombatResolver.strikes`).
+ */
+export function isCharged(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'charged');
 }
 
 /** Lucky Chant (EoS): no critical hit lands on the holder. */

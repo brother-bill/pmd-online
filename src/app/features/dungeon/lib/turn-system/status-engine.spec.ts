@@ -446,6 +446,9 @@ describe('StatusEngine', () => {
                 // until the floor ends, and a tile that took it off a walker
                 // on water would strand it there.
                 'slip',
+                // Charged (#6486, part 21): the holder's own stored power,
+                // untimed until an Electric move spends it.
+                'charged',
             ]);
         });
 
