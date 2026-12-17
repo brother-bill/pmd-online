@@ -18,6 +18,7 @@ export {
     tauntBlocksMove,
     encoredMove,
     mapDexStatus,
+    statusTraversal,
 } from './status-engine';
 export type { StatusTickEnv } from './status-engine';
 export { genderOf, isOppositeGender } from './gender';

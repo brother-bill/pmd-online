@@ -1264,35 +1264,85 @@ pass:
   rumble as it starts; under reduced motion, one held dusk grade for the
   same span and no rumble. The repeat leaves the counters and the lantern
   alone: those stay A3-0a's.
-- **Door of dusk** (item 4) and the summit set: A3-2a plays over the
-  `door-of-dusk` painting (the door is painted in) with an amber flare; no
-  walkable summit set. Palkia arrives by a fold since 2026-12-14 (#6494):
-  the title screen has no Palkia to borrow, so on "Then the air folds" a
-  pale flash goes over the painting and Palkia opens out of a vertical
-  seam at its mark, from no width to its own (`PaintingCast.enter`'s
-  `arrive: 'fold'`, timings in `PAINTING_FOLD`). The flash peaks at 0.25
-  of a pale violet-white, once, well under the door's own flare (WCAG
-  2.3.1); under reduced motion Palkia is cut onto its mark with no flash.
-  Every other painting entrance still fades in. The evening song cue ("Goodnight") is wired since R20
-  (`story-score.config.ts`), and stops mid-phrase as the door opens.
-  The set itself is painted and collision-mapped since 2026-12-15
-  (`feature/set/temporal-summit.png`, `public/maps/set-temporal-summit.json`
-  with the door, Dialga, Palkia and the pair as points;
-  `docs/reference/story-sets/`), staged for upload; no scene loads it yet.
+- **Door of dusk** (item 4) **and the summit set**: built 2026-12-16
+  (#6733). The set is painted and collision-mapped since 2026-12-15
+  (#6731, `feature/set/temporal-summit.png`, on the CDN;
+  `public/maps/set-temporal-summit.json` with the door, Dialga, Palkia, the
+  pair and the stair's top as points; `docs/reference/story-sets/`). The
+  square, where the beat is still raised, hands A3-2a to
+  `TemporalSummitScene` (R85, a region scene with no region,
+  `region/story-sets.ts`) with the well's reply, and the set tells it
+  (`region/summit-set-cutscene.ts`) at dusk (`lightScene`): the door of
+  dusk (`Door_Dusk.None`) stands shut on the clock face with Dialga beside
+  it on the rim, the pair come up the stair to their marks before it, and
+  Palkia fades in on the rim's other side on "Then the air folds" (a fade
+  on the map: the painting's fold below is the painting's alone, and the
+  title screen has no Palkia to borrow). When the door opens its amber
+  light comes up over the grade (`mapLamp`) and the `partner-town-dusk`
+  painting fades up with it, cropped to the door's opening and seen only
+  there (`doorwayView`). For the visit Dialga turns to the pair, they walk
+  to the door and fade into its light while the Partner shows the hero
+  Evensong, and on the last line they come back out to their marks. In the
+  four seconds of silence the Partner walks up to the threshold for the
+  refusal, then pushes the door shut: its light goes out and the town with
+  it, and at the end the Partner walks past the hero down the stair. The
+  scene resolves with the refusal, which the set saves before the beat
+  (`RegionScene.tellRegionStory`, as A3-4a's nickname), and sends the
+  player back to where they stood. Under reduced motion nobody walks or
+  fades and the camera cuts. The score is the beat's own from the first
+  line ("At the End of the Road", `story-score.config.ts`); the tower plays
+  the evening song ("Goodnight") as the door opens, it stops mid-phrase as
+  the door shuts, and the opening comes back under the hold.
+  The square keeps the painted telling for when the set's painting will not
+  load: over the `door-of-dusk` painting (the door is painted in) with an
+  amber flare, and Palkia arriving by a fold (#6494): on "Then the air
+  folds" a pale flash goes over the painting and Palkia opens out of a
+  vertical seam at its mark, from no width to its own
+  (`PaintingCast.enter`'s `arrive: 'fold'`, timings in `PAINTING_FOLD`).
+  The flash peaks at 0.25 of a pale violet-white, once, well under the
+  door's own flare (WCAG 2.3.1); under reduced motion Palkia is cut onto its
+  mark with no flash. Every other painting entrance still fades in.
 - **Choice in the Partner's voice** (item 5): built with the existing choice
   box, the Partner as the prompt's speaker (portrait and name).
-- **Hideout set and stash panel** (item 7): A3-3b and A3-4a play over the
-  `hideout` painting; no walkable set in a scene. The set is painted and
-  collision-mapped since 2026-12-15 (`feature/set/hideout.png`,
-  `public/maps/set-hideout.json`: the shelf labels, the door, the cushion and
-  Nib's perch as points; `docs/reference/story-sets/`), staged for upload.
-  The labels are narrated lines and,
-  since 2026-12-14, a panel too (`StashLabelsOverlayComponent`, rows from
-  `stash-labels.ts`): four paper tags, a face and the label each (Latias,
-  Whiscash, none for the old dear on Canal Street, the Partner in their own
-  coat). A3-3b puts it up for the labels block and singles out each tag as
-  its line is read; A3-4a shows it for Nib's look along the shelves. The
-  camera does not pan: the panel stands in for the pan.
+- **Hideout set and stash panel** (item 7): built 2026-12-15 (#6732, the
+  panel #6730). The set is painted and collision-mapped (#6731,
+  `feature/set/hideout.png`, `public/maps/set-hideout.json`: the door, the
+  three shelf labels, the Partner's cushion and Nib's perch on the top shelf
+  as points; `docs/reference/story-sets/`). The square, where both beats are
+  still raised, hands A3-3b and A3-4a to `HideoutSetScene` through the R85
+  hand-off (`region-story-handoff.ts`, `hideout-set-cutscenes.ts`), as it
+  hands A3-1a to Halfturn. The set is a region scene with no region behind
+  it (`region/story-sets.ts`): the gate's Visit never offers it, it has no
+  board, trailhead or Spring, and only the hand-off and the dev
+  `enterRegion` hook reach it. Both play by day, with no grade:
+  - A3-3b carries `rascal-report` in the hand-off. The pair come in by the
+    door with the whole room in view; Sableye and Zangoose go to the
+    shelves, and the camera goes to each label as the narrator reads it
+    (Latias's jar, Whiscash's shell, the music box, the Partner's cushion),
+    with the labels' panel up beside it. Sableye fetches the bell off the
+    cushion and hands it back, the gang stands together for "You stole it",
+    and on `report` Magnemite floats in the doorway and everyone turns to it.
+  - A3-4a: Nib on its perch on the top shelf, Sableye and Zangoose below it,
+    the pair in from the door. A graypatch gray comes up over the set, holds
+    and goes (`HIDEOUT_GRAYPATCH`), and the buyer's shadow shows between the
+    far shelves in it and is gone. The panel is up for Nib's look along the
+    shelves, the Partner walks over and sits under the shelf, and the scene
+    resolves with `nib-nickname`, which the set records before the beat, as
+    the square does (`RegionScene.tellRegionStory` records a scene's choice
+    since then; the summit set reuses it for A3-2a's refusal).
+  - Under reduced motion nobody walks and the camera cuts. Each sends the
+    player back to where they stood.
+
+  The set's painting waits on its upload (it is on `PENDING_UPLOAD`, staged
+  in `docs/reference/story-sets/`; Open items). Until it answers on the CDN,
+  the square tells both over the `hideout` painting, as before the set. There
+  the labels are narrated lines and, since 2026-12-14, a panel too
+  (`StashLabelsOverlayComponent`, rows from `stash-labels.ts`): four paper
+  tags, a face and the label each (Latias, Whiscash, none for the old dear
+  on Canal Street, the Partner in their own coat). A3-3b puts it up for the
+  labels block and singles out each tag as its line is read; A3-4a shows it
+  for Nib's look along the shelves. Over the painting the camera does not
+  pan: the panel stands in for the pan.
 - **Chime as a boss** (item 8): a one-floor story run (`skyreach-bell`, Sky
   Tower's tileset) ends in Chime's Keeper scene. Since 2026-12-14 (#6494)
   Chime fights on its chain of light and rings Heal Bell, both read off its
@@ -1357,9 +1407,9 @@ Settled:
   the stairs of The Nightmare floor 6, waved at with any emote or by the
   Partner. Never required.
 
-Still owed (everything below is staged on the square or over a painting):
+Still owed after part 2, each staged on the square or over a painting then, and how each stands now:
 
-- **Inverted graypatch** (item 11): since art pass 2 (2026-11-04) the
+- **Inverted graypatch** (item 11): built 2026-12-14 (#6727). Since art pass 2 (2026-11-04) the
   intro plays over the `inverted-world` painting (doc 68 §3.2), the door
   hanging in it: wired in `GIRATINA_FIRST` (`{ black: true, backdrop:
   'inverted-world' }`), and on the CDN since 2026-11-18. Since 2026-12-14
@@ -1368,15 +1418,20 @@ Still owed (everything below is staged on the square or over a painting):
   ended, on a first visit and a revisit alike: a camera ColorMatrix
   `negative()` over the arena (a flat violet wash without WebGL), the view
   turned 90° at two thirds of Giratina's HP and 180° at one third, turning
-  back to 0° on the last hit, and the paper lantern and the door
+  back to 0° on the last hit, and the paper lanterns and the door
   (`Lantern_Paper.None`, `Door_Dusk.None`) hanging in the walls' dark,
-  swinging slowly. The direction pressed turns with the view, so "up" walks
-  up the screen (`DungeonPlayer.setViewQuarterTurns`). Under Reduce motion
-  the view never turns and the props hang still; only the colors change.
-  Each client turns its own view from its own board's HP: nothing goes on
-  the wire. The kite, the teapot and the swing have no art, and stay in
-  the narrator's line.
-- **Sky of wells** (item 12): since 2026-12-14 a layer drawn in code
+  swinging slowly. Since 2026-12-16 all five props the intro names hang
+  there: the kite and the teapot from the furniture pack's objects sheet
+  as the lantern is (furniture `Toys_Kite`, `Extra_Teapot`), and the swing
+  (`Swing_Rope.None`, painted for the arena from
+  `docs/art/orders/2026-12-16-inverted-arena-swing.md`), every prop's
+  whole drawn extent off the room and its one-tile wall. The direction
+  pressed turns with the view, so "up" walks up the screen
+  (`DungeonPlayer.setViewQuarterTurns`). Under Reduce motion the view
+  never turns and the props hang still; only the colors change. Each
+  client turns its own view from its own board's HP: nothing goes on the
+  wire.
+- **Sky of wells** (item 12): built 2026-12-14 (#6728, the pulses #6729). A layer drawn in code
   (`features/dungeon/scenes/sky-of-wells.ts`), raised in Arceus's scene by
   a block-local `{ sky }` direction: `wells` on the narrator's "The night
   sky over the ruins is full of lights" (the night comes down from above
@@ -1386,7 +1441,19 @@ Still owed (everything below is staged on the square or over a painting):
   fixed seed, so every client and every visit draws the same authored sky,
   offline and online (§15.2). Under Reduce motion the sky is cut in and
   out, with no pan, flicker or pulse. A pack made from the scene drops the
-  direction and reports it (doc 90 §1.6). No online pulses yet (#6493). The
+  direction and reports it (doc 90 §1.6). Online, a few of the other
+  lights pulse (§9, doc 13 §9): the count is the players playing now (`GET
+  /api/pmd/population`'s `online`, polled only by a floor that raises the
+  sky, until the scene ends: `BossFloor`'s `skyPulses`), capped at
+  `BALANCE.skyOfWellsMaxPulses` (7). The count picks the first wells of
+  the layout's own `pulseOrder`, so the same count lights the same wells
+  on every client; the player's own light never pulses (it is marked
+  instead), and a count that is zero or unknown (offline, api-time could
+  not count, a build with no server) leaves the authored sky. Under Reduce
+  motion an online well is a steady glow halfway to its pulse's peak. It
+  is cosmetic: no gate, no beat, nothing on the wire. Doc 13 asks for one
+  light per answerer who played today, and nothing counts that, so
+  players online now stand in for it (Open items). The
   `sky-of-wells` painting (gray daytime wells, not the night of lit well
   mouths the line describes) left `STORY_BACKDROPS` on 2026-11-29 and stays
   out; the CDN still serves it.
@@ -1428,9 +1495,13 @@ Still owed (everything below is staged on the square or over a painting):
   finish; a press reads on (during the crawl it brings the cut at once),
   and the new name is announced as any speaker change is. The ▯▯▯ name is
   the cue that is not color (WCAG 1.4.1). Then the gray takes him from the
-  feet up (`GrayDrain`) and he fades. The act card is the held dialog over
-  the square, after Tyranitar walks off the painting: item 14's act card
-  over a moving shot is not built.
+  feet up (`GrayDrain`) and he fades. The act card is over a moving shot
+  since 2026-12-15 (#6780): it opens as Tyranitar starts walking home,
+  over the summit painting in its blizzard, and the painting stays up
+  until the card closes (`playMap`'s `actCard`, which the square hands it).
+  A reader who outlasts the walk keeps the falling snow behind the card,
+  never the square. Under reduced motion it is a still frame of the summit,
+  Tyranitar already gone from his mark.
 - **Board** (item 15): the mechanism is built (#6490): a notice may carry
   one `action` (`read` or `pay`, `board-notices.ts`), a button that hands
   the board to a board-home beat through the wrongness note's handoff, its
@@ -1894,7 +1965,7 @@ shipped `en.json` lines that are NOT in the doc, by key, for review.
 - `act3.empty-post.open.1`: Morning. For the first time since you came to town, there is no Chimecho at the party post. The slip box is empty. The town has gathered, which it never does.
 - `act3.empty-post.nib.0`: Nib drifts down from the post's roof.
 
-**A3-3b, the stash (told over the `hideout` painting)**
+**A3-3b, the stash (told on the hideout set, or over the `hideout` painting)**
 
 - `act3.stash.open.1`: Nib leads you through the back lanes, by day this time, to a door behind the old mill.
 - `act3.stash.open.2`: Inside: shelves, floor to ceiling. Every stolen thing, and every one labeled in Nib's round handwriting.
@@ -1915,7 +1986,6 @@ shipped `en.json` lines that are NOT in the doc, by key, for review.
 - `act3.climb.ask-opt.later`: Not yet.
 - `act3.climb.go.1`: Then we go up. Both of us.
 - `act3.climb.later.1`: …Okay. It isn't going anywhere. Neither is the bell.
-- `act3.climb.company.1`: This one's just us two. Chime counts heads.
 
 **A3-3d, under the waystation bell**
 
@@ -2306,9 +2376,9 @@ holds it (`after.2b`); the Partner says it out loud, as Darkrai told them
 
 ## Open items
 
-Checked against the code on 2026-12-12. Act 3 is built (§19); §14.1 lists
-what the build approximated, and this is what is still undone. The Long
-Walk's real-time wait (§15.3) is built; whether to keep it is the owner's
+Checked against the code on 2026-12-12; the #6493 rows on 2026-12-16.
+Act 3 is built (§19); §14.1 lists what the build approximated, and this is
+what is still undone. The Long Walk's real-time wait (§15.3) is built; whether to keep it is the owner's
 question in doc 68's Open items (#5072).
 
 - #6487 done **The Vow UI** (item 13): Vow 2 is asked on the Vow page
@@ -2319,16 +2389,32 @@ question in doc 68's Open items (#5072).
   are four board jobs since 2026-12-15 (§14.1, "Return jobs"), and
   Charizard's letter and the OVERDUE charter are board notices with actions
   since 2026-12-14 (§14.1, "Board").
-- #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the summit
-  and the hideout (its stash panel is built, §14.1), and the sky of wells'
-  online pulses (the sky itself is drawn since 2026-12-14,
-  `sky-of-wells.ts`). Giratina's arena (item 11) is turned and inverted
-  since 2026-12-14; of its hanging things only the kite, the teapot and
-  the swing are left, for want of art.
+- #6493 done **Sets now told over paintings** (items 4, 7, 11, 12): all
+  built (§14.1). A3-2a on the Temporal Tower summit set (#6733,
+  2026-12-16), A3-3b and A3-4a on the hideout set with the stash panel
+  (#6732 and #6730, 2026-12-15), both sets painted and mapped by #6731;
+  Giratina's arena turned and inverted (#6727) and the sky of wells drawn
+  (#6728), with its online pulses (#6729), all 2026-12-14. What they left
+  is the two bullets below.
+- none (the owner's upload, a production write; staged in
+  `docs/reference/story-sets/`, on `PENDING_UPLOAD` in
+  `scripts/assets/asset-refs.ts`) **The hideout set's painting**
+  (item 7): `feature/set/hideout.png` is not on the CDN yet, so the square
+  still tells A3-3b and A3-4a over the `hideout` painting. Once it answers,
+  the key comes off `PENDING_UPLOAD` and the set plays with no code change.
+- none (proposed as an api-time ticket by fleet job 10281) **A "played
+  today" count** for the sky of wells (item 12, §9): doc 13 §9 pulses one
+  light per answerer who played today. api-time counts only the players
+  online now (`GET /api/pmd/population`), which the sky uses in its stead;
+  a daily count of distinct players there would let `skyPulses` read it,
+  under the same cap.
 - #6494 done **Keeper staging** (items 3, 4, 8, 14): Chime's chain glow and
   Heal Bell moveset, Palkia's arrival (a flash and an unfold), Alakazam cut
   off mid-line, and the square's rare repeat stutter until A3-2a, all built
   2026-12-14 (§14.1).
+- #6780 done **The act card over the walk home** (item 14): Act 3's card
+  opens over Tyranitar walking off the summit painting, not over the
+  square, since 2026-12-15 (§14.1, the summit).
 - #6495 **Sound** (item 18): wired since 2026-12-13, not generated. Each
   loop is a `shipped: false` row in `ambience-registry.ts` with its brief
   and prompt, held under its scene's music (ducked, never replacing it):

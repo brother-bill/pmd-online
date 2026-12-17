@@ -41,7 +41,8 @@ export const AppEvents = {
     LEVEL_UP: 'level-up',
     TRAP_TRIGGERED: 'trap-triggered',
     /** A trap was seen WITHOUT going off (Trap Seer, Trap Avoider, a
-     *  floater) — the scene draws it exactly like a triggered one. */
+     *  floater), or laid in plain sight (Toxic Debris) — the scene draws it
+     *  exactly like a triggered one. */
     TRAP_REVEALED: 'trap-revealed',
     /** A trap is off the floor for good (Trap Buster smashed it) — the scene
      *  takes its sprite away. A sprung trap does NOT send this: it stays
@@ -195,7 +196,18 @@ export interface EventMap {
     /** Poké value of the goods walked off with (the run-end penalty rides it). */
     [AppEvents.KECLEON_THEFT]: { value: number };
     /** Arc/pierce throw visual (doc 06 §3.6): scene tweens the item sprite. */
-    [AppEvents.PEER_ITEM_HIT]: { peerEntityId: string; itemKey: string };
+    [AppEvents.PEER_ITEM_HIT]: {
+        peerEntityId: string;
+        itemKey: string;
+        /**
+         * This hit carries the item that left OUR bag (doc 39 §3.1, #6482):
+         * the first supportive hit of a throw we resolved ourselves. A co-op
+         * refund for a hit that never reached the floor host pays back only
+         * a marked one. Absent on a second teammate down a piercing line,
+         * and beside a host-resolved throw, whose own intent carries it.
+         */
+        fromBag?: true;
+    };
     /**
      * Spend `itemKey` to bring `peerId` back (doc 10 §5). `thrown` only
      * changes the line in the log — the intent, the spend and the refund are
@@ -239,8 +251,9 @@ export interface EventMap {
     /**
      * A held item left its holder's hand in-dungeon: taken back into the bag
      * (ticket #3111, the mirror of `ITEM_GIVEN`), or used up by an Item
-     * Master ally (IQ), or shaken loose onto the floor by a Trip Trap (an
-     * ally's hand; #5850). The scene persists the empty slot to the holder's
+     * Master ally (IQ), shaken loose onto the floor by a Trip Trap (an
+     * ally's hand; #5850), or taken by a foe's Magician or Pickpocket
+     * (#6486, part 13). The scene persists the empty slot to the holder's
      * roster entry (never in a dojo bout, whose entrants are copies). Without that the item would still be on the roster, and
      * every floor rebuild would hand it out again.
      */

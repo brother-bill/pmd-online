@@ -3,6 +3,8 @@ import { enInstant } from '../../../../../../testing/en-pack';
 import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import { GATE_EVENTS } from '../../../config/gate-events';
 import { REGIONS, placementFor } from '../../../../../shared/config/regions/regions.config';
+import { EVENSONG_PLACE_ID, STORY_PLACE_IDS } from '../../../../../shared/config/regions/story-places';
+import { Scenes } from '../../../../../shared/enums/scenes';
 import { CAMPAIGN_ROUTE, storyActStates, storyLineRoutes } from '../../../../story/lib/campaigns/campaign-route';
 import { defineCampaign } from '../../../../story/lib/campaign';
 import { clearStoryCampaigns, registerStoryCampaign } from '../../../../story/lib/campaign-registry';
@@ -26,6 +28,7 @@ import {
     pickedCurrentAct,
     storyItems,
     storyLineStrip,
+    storyPlaceVisit,
     storyWaiting,
     type ActRow,
     type SetOutListContext,
@@ -151,7 +154,7 @@ describe('set out rows', () => {
     it('the strip: every region in route order, shut ones pickable, requests only in an open one', () => {
         const counts = new Map([[TINY.id, { story: 1, board: 2, taken: 0 }]]);
         const strip = regionStrip(context({ requestCounts: counts, scopeRegion: 'the-sealed-coast' }));
-        expect(strip.map(entry => entry.id)).toEqual(REGIONS.map(region => region.id));
+        expect(strip.map(entry => entry.id)).toEqual([...REGIONS.map(region => region.id), ...STORY_PLACE_IDS]);
         expect(strip[0]).toMatchObject({
             id: 'the-hometown-wilds',
             name: t('dungeon_select.region.the-hometown-wilds.name'),
@@ -161,6 +164,35 @@ describe('set out rows', () => {
         });
         expect(strip[1]).toMatchObject({ id: 'the-sealed-coast', open: false, picked: true, requests: null });
         expect(regionStrip(context()).find(entry => entry.picked)?.id).toBe('the-hometown-wilds');
+    });
+
+    describe('a story place on the strip (Evensong, #6491)', () => {
+        it('comes after every region, shut and request-free until its gate opens', () => {
+            const shut = regionStrip(context()).find(entry => entry.id === EVENSONG_PLACE_ID)!;
+            expect(shut).toEqual({
+                id: EVENSONG_PLACE_ID,
+                name: t('story.region.evensong.name'),
+                open: false,
+                picked: false,
+                requests: null,
+            });
+            const open = regionStrip(context({ openStoryPlaces: new Set([EVENSONG_PLACE_ID]) })).find(entry => entry.id === EVENSONG_PLACE_ID)!;
+            expect(open.open).toBe(true);
+        });
+
+        it('picked, it alone is pressed and Free Exploration lists nothing', () => {
+            const ctx = context({ scopeRegion: EVENSONG_PLACE_ID, openStoryPlaces: new Set([EVENSONG_PLACE_ID]) }, { isRegionArrived: () => true });
+            expect(regionStrip(ctx).filter(entry => entry.picked).map(entry => entry.id)).toEqual([EVENSONG_PLACE_ID]);
+            expect(freeItems(ctx)).toEqual([]);
+            expect(freeItems({ ...ctx, noticesOnly: true })).toEqual([]);
+        });
+
+        it('visits EvensongScene only once open, and never for a region or an unknown id', () => {
+            expect(storyPlaceVisit(EVENSONG_PLACE_ID, true)).toEqual({ regionId: EVENSONG_PLACE_ID, sceneKey: Scenes.RegionEvensong });
+            expect(storyPlaceVisit(EVENSONG_PLACE_ID, false)).toBeNull();
+            expect(storyPlaceVisit('the-sealed-coast', true)).toBeNull();
+            expect(storyPlaceVisit(null, true)).toBeNull();
+        });
     });
 
     it('"Has requests" keeps only the picked region\'s places with requests, flat', () => {
@@ -271,7 +303,6 @@ describe('set out rows', () => {
                 label: 'The Back Lanes',
                 blurb: t(STORY_RUNS[RASCAL_CHASE_ID].waitingKey),
                 floors: 3,
-                blocked: false,
             });
             expect(first).toMatchObject({ id: `act:main:2/story-run:${RASCAL_CHASE_ID}`, beacon: true, act: 2, campaignId: 'act2', depth: 1 });
             expect(t(STORY_RUNS[RASCAL_CHASE_ID].waitingKey)).toBe("Team Rascal's trail is still warm.");
@@ -296,13 +327,6 @@ describe('set out rows', () => {
             expect(items.map(entry => entry.row.kind)).toEqual(['act', 'story-run']);
         });
 
-        it('in a party it says story runs are solo, and is marked blocked', () => {
-            const items = storyItems(context({ actStates: act2Now, storyRuns: [chase], inParty: true }));
-            const row = items.find(entry => entry.row.kind === 'story-run')!.row as StoryRunRow;
-            expect(row.blocked).toBe(true);
-            expect(row.blurb).toBe(t('set_out.story_run.party'));
-        });
-
         it('makes Story the default tab, as a waiting place does', () => {
             expect(storyWaiting(context({ actStates: act2Now, storyRuns: [chase] }))).toBe(true);
             expect(storyWaiting(context({ actStates: act2Now }))).toBe(false);
@@ -312,7 +336,7 @@ describe('set out rows', () => {
             expect(storyItems(context({ actStates: act2Now, storyRuns: [ghost] })).some(e => e.row.kind === 'story-run')).toBe(false);
         });
 
-        it('its detail: the waiting line, the floors and that it is solo, under its act', () => {
+        it('its detail: the waiting line, the floors and that it takes no rescue requests, under its act', () => {
             const items = storyItems(context({ actStates: act2Now, storyRuns: [chase] }));
             const row = items.find(entry => entry.row.kind === 'story-run')!.row as StoryRunRow;
             const detail = storyRunDetail(t, row, 'Act 2 · The Toll');
@@ -324,7 +348,6 @@ describe('set out rows', () => {
                 t('set_out.story_run.floors', { floors: 3 }),
                 t('set_out.story_run.solo'),
             ]);
-            expect(storyRunDetail(t, { ...row, blocked: true }, '').lines[0]).toBe(t('set_out.story_run.party'));
         });
     });
     describe('the story lines (#6365 item 4)', () => {

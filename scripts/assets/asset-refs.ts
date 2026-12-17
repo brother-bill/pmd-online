@@ -78,7 +78,9 @@ export const CDN_ROOTS: readonly string[] = [
  * 2026-11-30, when the owner uploaded the summit's painting
  * (`feature/story/vast-ice-summit.png`). Never add to
  * this for convenience: a new key is uploaded first. Remove a key once it
- * answers 200 (the audit says which) and `--write` records it.
+ * answers 200 (the audit says which) and `--write` records it. The hideout
+ * set's painting (`feature/set/hideout.png`, doc 70 §14 item 7) was the last
+ * entry; it answers 200 since 2026-12-14 and left the list on 2026-12-16.
  */
 export const PENDING_UPLOAD: Readonly<Record<string, string>> = {};
 

@@ -22,7 +22,9 @@ import { getDefaultMoveset } from './entity-stats-factory';
  * `pmdDefaultMoveset` used to take the last four entries verbatim — so a
  * Lv-15 Charmeleon spawned with Scratch / Ember / Ember / Smokescreen and
  * fought the run with three moves in four slots. The level-sync job (#238)
- * measured 74 duplicate pairs over its 2495-pair enumeration.
+ * measured 74 duplicate pairs over its 2495-pair enumeration. Since #6785
+ * the kits come from the modern lists (`defaultMovesetFrom`, the same walk),
+ * which relist far less, but still do.
  *
  * This spec enumerates every species×level the game can actually spawn —
  * all 104 dungeons' per-floor spawn tables, their bosses, the whole Pit
@@ -129,11 +131,13 @@ describe('spawn movesets are sets, never a wasted slot (#238 follow-up)', () => 
 
     it('still fills all four slots when the learnset has four distinct moves', async () => {
         // Deduping must reach BACK for a replacement, not shrink the kit:
-        // Charmeleon@15 was Scratch/Ember/Ember/Smokescreen.
-        const moves = await getDefaultMoveset('Charmeleon', 15);
+        // Charmeleon@15 was Scratch/Ember/Ember/Smokescreen on the Explorers
+        // table. The modern lists relist too: the dex lists Walking Wake's
+        // Bite at 7 twice, so a verbatim last four at 7 would be
+        // Aqua Jet/Twister/Bite/Bite (level 1 puts its status moves first).
+        const moves = await getDefaultMoveset('Walking Wake', 7);
         expect(new Set(moves).size).toBe(4);
-        expect(moves).toContain('Ember');
-        expect(moves).toContain('Smokescreen');
+        expect(moves).toEqual(['Sunny Day', 'Aqua Jet', 'Twister', 'Bite']);
     });
 
     it('returns the short kit honestly when the learnset has nothing else', async () => {

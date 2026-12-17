@@ -227,7 +227,7 @@ describe('boss floor scene ownership', () => {
         const context = Object.assign(h.scene, {
             run: { isPit: () => false, dungeon: () => ({ id: 'mt-blaze', themeTags: ['fire'], boss: { count: 1 } }), enterBossFloor: vi.fn(), isActive: () => true, dl: () => 12 },
             fadeToBlack: vi.fn(), beginFloorEntry: vi.fn(), musicService: { preload: vi.fn() },
-            floorSync: { hostCarryEscorts: vi.fn() }, captureCarryOver: vi.fn(), cleanupTurnSystem: vi.fn(),
+            floorSync: { hostCarryEscorts: vi.fn() }, captureCarryOver: vi.fn(), cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(),
             testApi: { registerBossArenaAmbienceReader: vi.fn() },
             clearBazaarStalls: vi.fn(), children: { list: [] }, dungeonLoader: { atlasKey: () => 'tiles' },
             sheetLoader: h.sheets, assetService: { getAssetUrl: url },
@@ -252,7 +252,7 @@ describe('boss floor scene ownership', () => {
         sidecar(); const h = harness(); await h.show();
         await vi.waitFor(() => expect(h.backdrop.ambienceDiagnostics()?.state).toBe('ready'));
         const context = {
-            bossBackdrop: h.backdrop, closeSparResult: vi.fn(), retireLeavingQuestion: vi.fn(), clearStairsVote: vi.fn(), floorSync: { stopFloor: vi.fn() },
+            bossBackdrop: h.backdrop, closeSparResult: vi.fn(), retireLeavingQuestion: vi.fn(), clearStairsVote: vi.fn(), refundUnsentItems: vi.fn(), floorSync: { stopFloor: vi.fn() },
             destroyGhosts: vi.fn(), enemies: [], testApi: { registerTurnEngine: vi.fn(), registerBossArenaAmbienceReader: vi.fn() },
             clearShopCarpet: vi.fn(), clearBazaarStallSprites: vi.fn(), clearFloorMissionStaging: vi.fn(),
         };
@@ -281,7 +281,7 @@ describe('boss floor scene ownership', () => {
             fadeToBlack: vi.fn(), beginFloorEntry: vi.fn(), musicService: { preload: vi.fn() },
             floorSync: { hostCarryEscorts: vi.fn(), stopFloor: vi.fn() }, captureCarryOver: vi.fn(),
             testApi: { registerTurnEngine: vi.fn(), registerBossArenaAmbienceReader: vi.fn((next?: () => BossArenaBackdropObservation | null) => { reader = next; }) },
-            closeSparResult: vi.fn(), retireLeavingQuestion: vi.fn(), clearStairsVote: vi.fn(), destroyGhosts: vi.fn(), enemies: [],
+            closeSparResult: vi.fn(), retireLeavingQuestion: vi.fn(), clearStairsVote: vi.fn(), refundUnsentItems: vi.fn(), destroyGhosts: vi.fn(), enemies: [],
             clearShopCarpet: vi.fn(), clearBazaarStallSprites: vi.fn(), clearFloorMissionStaging: vi.fn(),
             clearBazaarStalls: vi.fn(), children: { list: [] }, dungeonLoader: { atlasKey: () => 'tiles' },
             sheetLoader: h.sheets, assetService: { getAssetUrl: url },

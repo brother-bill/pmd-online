@@ -108,6 +108,49 @@ export function evolutionHourOf(from: string, to: string): EvolutionHour | undef
     return id && target ? HOUR_EVOLUTIONS[id]?.[target] : undefined;
 }
 
+/**
+ * The forms of each family the hour decides (`HOUR_EVOLUTIONS`' targets, one
+ * group a family): the forms a Pokémon may change between at the Spring
+ * (`hourFormSwapFor`). The Guild Register's `REGISTER_FORM_SWAPS` must hold
+ * the same groups, or the Spring would offer a change the server refuses;
+ * `evolution.spec.ts` holds the two equal.
+ */
+export function hourFormGroups(): string[][] {
+    return Object.values(HOUR_EVOLUTIONS).map(forms => Object.keys(forms));
+}
+
+/** A change of form the Spring may offer (`hourFormSwapFor`): the form of `hour`. */
+export interface HourFormSwap {
+    toSpecies: string;
+    toDexNo: number;
+    toTypes: TypeName[];
+    hour: EvolutionHour;
+}
+
+/**
+ * The form of the current hour a Pokémon of an hour-decided family may change
+ * into, free and as often as wanted (owner, 2026-12-15, #6651: a Lycanroc
+ * becomes the Lycanroc of the hour at the Luminous Spring). Undefined when
+ * `species` is not one of `HOUR_EVOLUTIONS`' targets (Rockruff itself
+ * evolves, it does not change form), or is already the form of the hour.
+ *
+ * The hour is the Spring's to enforce: the Guild Register accepts any change
+ * inside a `REGISTER_FORM_SWAPS` group (`registerSpeciesChange`) and has no
+ * clock to check it against. Pure: the instant is always an argument.
+ */
+export function hourFormSwapFor(species: string, at: Date): HourFormSwap | undefined {
+    const gen = pmdGenerations.get(9);
+    const current = gen.species.get(species);
+    if (!current) return undefined;
+    const family = Object.values(HOUR_EVOLUTIONS).find(forms => Object.hasOwn(forms, current.name));
+    if (!family) return undefined;
+    const hour = evolutionHourAt(at);
+    const formName = Object.keys(family).find(name => family[name] === hour);
+    const form = formName ? gen.species.get(formName) : undefined;
+    if (!form || form.name === current.name) return undefined;
+    return { toSpecies: form.name, toDexNo: form.num, toTypes: [...form.types] as TypeName[], hour };
+}
+
 /** Context an EvoReq is evaluated against. */
 interface EvoContext {
     level: number;

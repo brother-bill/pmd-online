@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import { StoryLanternSchema, type StoryLantern } from '@singularity/pmd-contracts';
 import { SaveService } from '../../../core/services/save/save.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
 import type { PmdRosterEntry, PmdStoryRecord } from '../../../core/services/database/database.service';
@@ -367,6 +368,33 @@ export class StoryStateService {
         });
         if (recorded && owned()) this._revision.update(n => n + 1);
         return recorded && owned();
+    }
+
+    // ─── the player's lantern (doc 92 §6: the story save's lantern field, this save slot's) ───
+
+    /**
+     * The lantern this save slot holds, or null for none (or one this build
+     * cannot read). Nothing in the story reads it (doc 92 §2.3): the wall
+     * and the festival offer do.
+     */
+    async lantern(): Promise<StoryLantern | null> {
+        const parsed = StoryLanternSchema.safeParse((await this.record()).lantern);
+        return parsed.success ? parsed.data : null;
+    }
+
+    /**
+     * Rewrite the lantern from the one stored, inside the save's lock: `next`
+     * gets what is there now and answers the record to keep, or `undefined`
+     * to write nothing. Resolves what was written, or null when nothing was.
+     */
+    async updateLantern(next: (current: StoryLantern | null) => StoryLantern | undefined): Promise<StoryLantern | null> {
+        return this.save.mutateProfile(current => {
+            const record = storyRecordOf(current);
+            const parsed = StoryLanternSchema.safeParse(record.lantern);
+            const lantern = next(parsed.success ? parsed.data : null);
+            if (lantern === undefined) return { patch: {}, result: null };
+            return { patch: { story: toStored({ ...record, lantern }) }, result: lantern };
+        });
     }
 
     // ─── cast (doc 13 §13: recorded, not inferred) ───

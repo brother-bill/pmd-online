@@ -62,12 +62,12 @@ export function regionDetail(t: GateTranslate, row: GroupRow): GateDetail {
 
 /**
  * A story run left for later (R74): what waits, how deep it is and that it
- * is solo. In a party the pane says why Enter is off; `actLabel` is the
- * act's own line ("Act 2 · The Toll").
+ * takes no rescue requests. `actLabel` is the act's own line ("Act 2 · The
+ * Toll").
  */
 export function storyRunDetail(t: GateTranslate, row: StoryRunRow, actLabel: string): GateDetail {
     const lines = [
-        row.blocked ? t('set_out.story_run.party') : row.blurb,
+        row.blurb,
         t('set_out.story_run.floors', { floors: row.floors }),
         t('set_out.story_run.solo'),
     ];

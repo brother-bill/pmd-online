@@ -8,6 +8,7 @@ import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
 import { RP_AWARDS } from '../../../shared/config/rank.config';
+import { RESCUE_CODE_MISSION_PREFIX, RESCUE_MISSION_PREFIX } from '../../../shared/lib/mission-ledger/rescue-mission-ids';
 import { rescueDifficulty, rescueRewardItem } from '../lib/rescue-reward/rescue-reward';
 
 export type { RescueJob } from '@singularity/pmd-contracts';
@@ -184,7 +185,7 @@ function refusalCode<T extends string>(body: unknown, codes: readonly T[]): T | 
  */
 export const RESCUE_REQUEST_TIMEOUT_MS = 6_000;
 
-export const RESCUE_MISSION_PREFIX = 'player-rescue-';
+export { RESCUE_CODE_MISSION_PREFIX, RESCUE_MISSION_PREFIX };
 /** A player rescue's RP: the rank table's `RP_AWARDS.playerRescue` (doc 04), never a second number. */
 export const RESCUE_REWARD_RP = RP_AWARDS.playerRescue;
 
@@ -198,10 +199,9 @@ export function rescueMissionId(jobId: number): string {
  * itself is the mission id, which is what makes the offline path need no
  * schema of its own: the seed, the dungeon and the floor are all in those
  * twenty letters, so anything holding the mission can re-derive the run
- * without a server, a job row or a field on PmdMissionDoc.
+ * without a server, a job row or a field on PmdMissionDoc. Its id starts
+ * with `RESCUE_CODE_MISSION_PREFIX`.
  */
-export const RESCUE_CODE_MISSION_PREFIX = 'player-rescue-code-';
-
 export function rescueCodeMissionId(code: string): string {
     return `${RESCUE_CODE_MISSION_PREFIX}${code}`;
 }

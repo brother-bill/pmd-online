@@ -1,4 +1,5 @@
 import { InjectionToken } from '@angular/core';
+import type { EggItemBinding } from '../../../shared/lib/items/egg-item-binding';
 
 /** The waiting Egg a run carries, as the walk needs it (doc 91 §2.2). */
 export interface EggWalk {
@@ -17,7 +18,7 @@ export interface EggWalk {
  * The dungeon comes before the town in `FEATURE_ORDER`, so it cannot import
  * the egg service. It asks through this token, which the town fills
  * (`provideCarriedEgg()` in `app.config.ts`). Without a provider there is no
- * Egg, which is a run that walks none.
+ * Egg, which is a run that walks none and binds no egg item.
  */
 export interface CarriedEgg {
     /**
@@ -31,6 +32,13 @@ export interface CarriedEgg {
      * in the bag.
      */
     addSteps(id: string, steps: number): Promise<number | null>;
+    /**
+     * Every egg item bound to the Pokémon it hatched with (doc 91 §6): what
+     * the run's exclusive set (`exclusiveBagEntries`) needs to name an egg
+     * item with its roster id. A binding helps only while its item is in the
+     * bag and its Pokémon is on the team, which the set's builder checks.
+     */
+    itemBindings(): Promise<EggItemBinding[]>;
 }
 
 export const CARRIED_EGG = new InjectionToken<CarriedEgg>('CARRIED_EGG', {
@@ -38,5 +46,6 @@ export const CARRIED_EGG = new InjectionToken<CarriedEgg>('CARRIED_EGG', {
     factory: () => ({
         walking: () => Promise.resolve(null),
         addSteps: () => Promise.resolve(null),
+        itemBindings: () => Promise.resolve([]),
     }),
 });

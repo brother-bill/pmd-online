@@ -135,6 +135,21 @@ test('mainQuestShape gives Frosty Forest\'s Articuno its EoS level kit, as the b
     );
 });
 
+test('mainQuestShape gives Western Cave\'s Mewtwo the kit its registry row names, as the boss floor does', () => {
+    const def = getDungeonById('western-cave')!;
+    assert.deepEqual(
+        mainQuestShape(def, []).bosses.map(boss => `${boss.species} ${boss.kit} ${boss.moves?.join('/')}`),
+        ['Mewtwo named Disable/Confusion/Barrier'],
+    );
+});
+
+test('enumerateMoves takes a named boss kit as written', async () => {
+    const sources = fixtureSources([{ species: 'Gamma', level: 10, kit: 'named', moves: ['Barrier'], boss: true }]);
+    const usage = await enumerateMoves(sources);
+    assert.deepEqual([...usage.get('Barrier')!.bosses], ['Gamma']);
+    assert.ok(!sources.calls.some(call => call.includes('Gamma 10')), 'no kit was built for it');
+});
+
 test('enumerateMoves records every route: learnsets, eggs, TMs, enemies, bosses, the dojo and starters', async () => {
     const sources = fixtureSources([
         { species: 'Alpha', level: 12, kit: 'default', boss: false },
@@ -321,6 +336,35 @@ test('renderAudit with no candidates says so in both sections', async () => {
     assert.match(section(text, 'Needs a decision'), /\nNone today\.\n/);
     assert.match(section(text, 'Open items'), /\n- none \(the audit finds no difference and no unchecked move\)\n/);
     assert.deepEqual(await docFollowups(text), []);
+});
+
+test('classify reads the three moves modern learnsets put in an enemy kit (#6785), and Freeze-Dry, as their reference rows say', async () => {
+    // Hawlucha, Primeape and Tauros spawn knowing the three since the dungeon
+    // reads modern level-up lists. Flying Press and Freeze-Dry shared one
+    // type-effectiveness seam, fixed on 2026-12-16: both are checked and
+    // match, so neither is a candidate any more.
+    const differs: Record<string, string | null> = {
+        'Flying Press': null,
+        'Freeze-Dry': null,
+        'Rage Fist': 'fixed-damage',
+        'Raging Bull': 'protection',
+    };
+    const usage = new Map<string, MoveUsage>();
+    for (const name of Object.keys(differs)) {
+        usage.set(name, { learnset: new Set(['Alpha']), egg: new Set(), tm: false, enemies: new Set(['Alpha']), bosses: new Set(), dojo: new Set(), starters: new Set() });
+    }
+    const rows = classify(usage);
+    for (const row of rows) {
+        const owner = differs[row.name];
+        assert.equal(row.priority, true, row.name);
+        assert.equal(row.unchecked, null, `${row.name} has its MD_REFERENCE row`);
+        assert.deepEqual(row.gaps.map(gap => gap.owner), owner ? [owner] : [], `${row.name}: ${owner ? `differs, owned by ${owner}` : 'matches'}`);
+    }
+    for (const id of ['flyingpress', 'freezedry']) assert.equal(AUDIT_TRACKING[id], undefined, `${id} needs no tracking row`);
+    const open = section(renderAudit(rows), 'Open items');
+    assert.doesNotMatch(open, /\*\*Flying Press\*\*/);
+    assert.doesNotMatch(open, /\*\*Freeze-Dry\*\*/);
+    assert.deepEqual(await docFollowups(renderAudit(rows)), []);
 });
 
 test('every shipped tracking row opens with a ticket id or a reason', () => {

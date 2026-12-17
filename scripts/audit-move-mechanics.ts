@@ -9,16 +9,16 @@
  *
  * "Every move the game can use" is the union of:
  *
- *   - every species' level-up learnset through level 100: the EoS table
- *     (`pmd-learnset.generated.ts`) where it has the species, the @pkmn
- *     level-up sources otherwise, filtered by `filterImplementedMoves`. That
- *     is `relearnableMoves`, the shipped function, at MAX_LEVEL.
+ *   - every species' level-up learnset through level 100: its modern
+ *     level-up list (`levelUpLearnset`, the newest generation that teaches
+ *     it anything by level, #6785), filtered by `filterImplementedMoves`.
+ *     That is `relearnableMoves`, the shipped function, at MAX_LEVEL.
  *   - egg moves (`eggMovesFor`) and the TM discs in `ITEM_REGISTRY`.
  *   - enemy kits: `getDefaultMoveset(species, level)` over every spawn table
  *     at the levels a run spawns it (the main quest, story runs and
  *     descents, the weekly raids and the Pit), the boss kits
  *     (`getBossMoveset` at the boss-floor cap, or the default kit for a
- *     swarm or a guardian held to its EoS kit, as `boss-floor.ts` picks
+ *     swarm or a guardian held to its level kit, as `boss-floor.ts` picks
  *     through `bossUsesLevelKit`), and the dojo's bouts.
  *   - the starters and partners, by level 20: their level-5 default kit and
  *     every level-up move through level 20.
@@ -40,6 +40,7 @@ import { BALANCE, getEnemyBpCap } from '../src/app/shared/config/balance.config'
 import {
     DUNGEON_REGISTRY,
     bandFloorFor,
+    bossFixedKit,
     bossLevel,
     bossUsesLevelKit,
     clampSpawnLevel,
@@ -100,9 +101,14 @@ export const AUDIT_DOC_PATH = 'docs/design/83-move-balance-audit.md';
 export interface KitRequest {
     species: string;
     level: number;
-    /** `default` is `getDefaultMoveset`; `boss` is `getBossMoveset` at `bpCap`. */
-    kit: 'default' | 'boss';
+    /**
+     * `default` is `getDefaultMoveset`; `boss` is `getBossMoveset` at `bpCap`;
+     * `named` is a registry row's own list (`bossFixedKit`), in `moves`.
+     */
+    kit: 'default' | 'boss' | 'named';
     bpCap?: number;
+    /** A `named` kit's moves. */
+    moves?: readonly string[];
     /** Whether the body is a boss (a guardian, a swarm member, a crew member). */
     boss: boolean;
 }
@@ -123,7 +129,7 @@ export interface RunShape {
 export function runKits(shape: RunShape): KitRequest[] {
     const seen = new Map<string, KitRequest>();
     const add = (request: KitRequest) => {
-        const key = `${request.species}|${request.level}|${request.kit}|${request.bpCap ?? ''}`;
+        const key = `${request.species}|${request.level}|${request.kit}|${request.bpCap ?? ''}|${request.moves?.join(',') ?? ''}`;
         if (!seen.has(key)) seen.set(key, request);
     };
     for (let floor = 1; floor <= shape.floors; floor++) {
@@ -135,15 +141,24 @@ export function runKits(shape: RunShape): KitRequest[] {
 
 /**
  * A boss floor's bodies (`BossFloor`'s `movesFor`): a swarm (`count` above
- * one) or a guardian held to its EoS kit keeps the level kit
- * (`bossUsesLevelKit` says which), a lone guardian fights with
- * `getBossMoveset` at the cap. `species` is one body per slot (a crew), or
- * each forme of a `phases` boss.
+ * one) or a guardian the registry holds to it keeps the level kit
+ * (`bossUsesLevelKit` says which), or the list its row names in its place
+ * (`named`, `bossFixedKit`), a lone guardian fights with `getBossMoveset` at
+ * the cap. `species` is one body per slot (a crew), or each forme of a
+ * `phases` boss.
  */
-export function bossKits(species: readonly string[], level: number, levelKit: boolean, bpCap: number): KitRequest[] {
-    return species.map(name =>
-        levelKit ? { species: name, level, kit: 'default' as const, boss: true } : { species: name, level, kit: 'boss' as const, bpCap, boss: true },
-    );
+export function bossKits(
+    species: readonly string[],
+    level: number,
+    levelKit: boolean,
+    bpCap: number,
+    named: (species: string) => readonly string[] | undefined = () => undefined,
+): KitRequest[] {
+    return species.map((name): KitRequest => {
+        if (!levelKit) return { species: name, level, kit: 'boss', bpCap, boss: true };
+        const moves = named(name);
+        return moves ? { species: name, level, kit: 'named', moves, boss: true } : { species: name, level, kit: 'default', boss: true };
+    });
 }
 
 /** A regular floor's spawns from a table, as `buildEnemyPool` and `spawnLevelFor` pick them. */
@@ -172,7 +187,7 @@ export function mainQuestShape(def: DungeonDef, table: readonly SpawnEntry[]): R
                 entry => !entry.floors || (floor >= entry.floors[0] && floor <= entry.floors[1]),
                 entry => (entry.level === undefined ? dungeonEnemyLevel(def, floor) : clampSpawnLevel(entry.level, dl, floor, def.floors)),
             ),
-        bosses: bossKits(phases, bossLevel(dl), bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: false }), bossBpCap(dl)),
+        bosses: bossKits(phases, bossLevel(dl), bossUsesLevelKit(def.boss, { crew: false, raid: false, pit: false }), bossBpCap(dl), name => bossFixedKit(def.boss, name)),
     };
 }
 
@@ -191,7 +206,13 @@ function descentShape(source: DungeonDef, table: readonly SpawnEntry[], descent:
                 entry => (entry.level === undefined ? enemyLevelForFloor(dl, floor, def.floors) : clampSpawnLevel(entry.level, dl, floor, def.floors)),
             );
         },
-        bosses: bossKits(crew ?? [def.boss.species], bossLevel(dl), bossUsesLevelKit(def.boss, { crew: !!crew, raid: false, pit: false }), bossBpCap(dl)),
+        bosses: bossKits(
+            crew ?? [def.boss.species],
+            bossLevel(dl),
+            bossUsesLevelKit(def.boss, { crew: !!crew, raid: false, pit: false }),
+            bossBpCap(dl),
+            name => (crew ? undefined : bossFixedKit(def.boss, name)),
+        ),
     };
 }
 
@@ -336,12 +357,14 @@ export async function enumerateMoves(sources: MoveSources): Promise<Map<string, 
 
     const kits = new Map<string, Promise<readonly string[]>>();
     const kitOf = (request: KitRequest): Promise<readonly string[]> => {
-        const key = `${request.species}|${request.level}|${request.kit}|${request.bpCap ?? ''}`;
+        const key = `${request.species}|${request.level}|${request.kit}|${request.bpCap ?? ''}|${request.moves?.join(',') ?? ''}`;
         let kit = kits.get(key);
         if (!kit) {
-            kit = request.kit === 'boss'
-                ? sources.bossMoveset(request.species, request.level, request.bpCap ?? BALANCE.bossMoveBpCap)
-                : sources.defaultMoveset(request.species, request.level);
+            kit = request.kit === 'named'
+                ? Promise.resolve(request.moves ?? [])
+                : request.kit === 'boss'
+                  ? sources.bossMoveset(request.species, request.level, request.bpCap ?? BALANCE.bossMoveBpCap)
+                  : sources.defaultMoveset(request.species, request.level);
             kits.set(key, kit);
         }
         return kit;
@@ -974,8 +997,8 @@ export function renderAudit(rows: readonly MoveRow[], tracking: AuditTracking = 
     lines.push('The table behind [doc 83](83-move-balance.md): each move any route reaches, the');
     lines.push('doc-83 categories `getMoveMechanics` puts it in, where its fields come from, who');
     lines.push('uses it, and what could go wrong with it. The routes are every species\' level-up');
-    lines.push('learnset (`relearnableMoves` at level 100, which is the EoS table, then @pkmn, then');
-    lines.push('`filterImplementedMoves`), egg moves, TM discs, the enemy kits of every spawn table');
+    lines.push('learnset (`relearnableMoves` at level 100: the newest generation\'s level-up list,');
+    lines.push('then `filterImplementedMoves`), egg moves, TM discs, the enemy kits of every spawn table');
     lines.push('at every level a run spawns it (main quest, story runs and descents, weekly raids,');
     lines.push('the Pit), the boss kits, the dojo\'s bouts, and the starters and partners by level 20.');
     lines.push('');

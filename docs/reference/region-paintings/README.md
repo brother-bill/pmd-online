@@ -58,9 +58,12 @@ hill, the tower and the plaza's lantern are cut to their own pixels.
 the points in yellow and the square exit in cyan.
 
 **Points.** A `square` exit (8×24 on the left edge, on the lane), a `spawn`
-just inside it, and anchors `bakery` (at its door), `step` (on the blue step),
+just inside it (moved from y 196 to 188 with the district, #6491: the
+walker's 16px feet box hangs BELOW the sprite's point, and at 196 it overlapped
+the lane's south edge), and anchors `bakery` (at its door), `step` (on the blue step),
 `river` (beside the bench), `tower` (at its door, on the plaza) and `hill` (on
 the hill road near the top). A 16px body flooded from the spawn over the
 emitted rectangles reaches every one of them and the exit. The map has no
-`board` or `trailhead` point yet. Those, and the map's row in `REGION_MAPS`,
-come with the district itself (#6491).
+`board` or `trailhead` point, and needs none: Evensong is a story place, not a
+region with postings or dungeons. Its row in `REGION_MAPS` is `EVENSONG_MAP`
+(#6491).

@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
 import { GhostTrack } from '../../lib/ghost-motion/ghost-track';
+import { ghostInView } from '../../lib/ghost-motion/ghost-view';
 import { inject, isDevMode } from '@angular/core';
 import { DistrictScene, GHOST_LABEL_DY_PX } from '../district/district.scene';
 import { drawnGhostBox, ghostAtPoint, onGhostDestroyed } from '../district/peer-ghosts';
@@ -47,6 +48,7 @@ import type { RoadSignpost, SquareRoad, SquareStationKey } from './square-statio
 import { Scenes } from '../../../../shared/enums/scenes';
 import { AppEvents } from '../../../../shared/events';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
+import { EggHatchService } from '../../services/egg-hatch.service';
 import { PartyRejoinService } from '../../../multiplayer/services/party-rejoin.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
@@ -71,6 +73,7 @@ import { PIT_ID, pitName } from '../../../../shared/config/pit-config';
 import { isJoinRunChoice, isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
 import type { SetOutResult } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component';
 import { isRegionSceneKey } from '../region/region-scene-keys';
+import type { RascalReport } from '../region/region-story-handoff';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import { getStoryQuest, storyQuestTitle } from '../../../story/config/story-quests';
 import { act1DeskNews } from '../../../story/config/act1-leads.config';
@@ -87,22 +90,19 @@ import { parkedDescentBeat } from './parked-descent';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
 import {
-    ACT2_SQUARE_CAST,
     ACT2_SQUARE_DEX_NOS,
-    ACT2_SQUARE_LINES,
     act2SquareAnimations,
     playRascalChaseOffer,
     playRascalHeist,
     playTeamAlakazamAgain,
     CHIME_POST_STATION,
 } from './act2-square-cutscenes';
-import { castLines } from '../../../story/scenes/story-staging';
 import { mountSquareWeather, type SquareWeatherLook } from './square-weather-look';
 import { squareWeatherReadyGate, type SquareWeatherEntry } from './square-weather-gate';
 import { playSquareStutter, type SquareStutterHandle } from './square-stutter-look';
 import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers, twoWeathersAnimations } from './act2-shore-cutscenes';
 import { oldWellAnimations, playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
-import { ACT2_DINNER_DEX_NOS, playKecleonDinner } from './act2-kecleon-dinner';
+import { ACT2_DINNER_DEX_NOS, kecleonDinnerAnimations, playKecleonDinner } from './act2-kecleon-dinner';
 import { KECLEON_DINNER_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import type { SquareWeather } from '../../../story/lib/square-weather';
 import {
@@ -217,7 +217,7 @@ import {
 import { weatherSkyTexture } from './summit-blizzard';
 import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { HubGalleryStage } from './hub-gallery-stage';
-import { playHubGhostMove, updateHubGhostAnimation } from './hub-ghost-animation';
+import { playHubGhostMove, showHubGhostNow, updateHubGhostAnimation } from './hub-ghost-animation';
 import {
     animatedPropHandle,
     ensureAnimatedProp,
@@ -256,6 +256,18 @@ import {
 } from './square-old-well';
 import type { SleeperIdentity } from './square-sleeper';
 import { CHALK_STAR_BEAT, CHALK_STAR_KEY, chalkStarInteractable, chalkStarShown, mountChalkStar } from './square-chalk-star';
+import {
+    LANTERN_WALL_KEY,
+    lanternWallFootprint,
+    lanternWallGlow,
+    lanternWallInteractable,
+    lanternWallSlots,
+    mountLanternWall,
+    type LanternWallArt,
+} from './square-lantern-wall';
+import { LanternWallService } from '../../../story/services/lantern-wall.service';
+import { lanternWallRows } from '../../../story/lib/lantern-wall';
+import { LANTERN_DIALOG } from '../../../../core/dialogs/lantern.dialog';
 import {
     JIRACHI,
     JIRACHI_ASLEEP_LINE_KEY,
@@ -296,15 +308,23 @@ import {
     TEAM_ALAKAZAM_DEX_NOS,
 } from './team-alakazam-cutscene';
 import { INTRO_BEAT, TUTORIAL_BEAT, beachOwed } from '../../../story/scenes/beach-intro/intro-owed';
-import { GUILD_TOUR_BEAT, guildTourHandOffData } from '../district/guild-tour-handoff';
+import { GUILD_TOUR_BEAT, guildTourHandOffData, readGuildTourHandOff, type GuildTourHandOff } from '../district/guild-tour-handoff';
 import {
     askGuildTour,
     playDeskNews,
     GUILD_TOUR_DEX_NOS,
     playSquareTour,
+    playStairsTour,
     playTourSkip,
     type GuildTourContext,
 } from '../district/guild-tour-cutscene';
+import {
+    GUILD_STAIRS_BEAT,
+    GUILD_STAIRS_DARK_LINE,
+    GUILD_STAIRS_EXIT,
+    GUILD_STAIRS_STATION,
+    guildStairsLampHeld,
+} from './square-guild-stairs';
 import {
     loadVignetteBell,
     playVignetteBell,
@@ -461,8 +481,43 @@ const JIRACHI_SLEEPER: SleeperIdentity = {
     lineKey: JIRACHI_ASLEEP_LINE_KEY,
 };
 
+/** One peer mirrored in the square (`HubWorldScene.hubGhosts`). */
+interface HubGhost {
+    species: string;
+    /** Species + coat the body was built in (`peerSpriteIdentity`). */
+    identity: string;
+    sprite: Phaser.GameObjects.Sprite;
+    shadow: Phaser.GameObjects.Sprite;
+    label: Phaser.GameObjects.Text;
+    /** The label's colour now — a party tag's, or `PMD_INFO` (set only on a change). */
+    labelColour: string;
+    driver: PMDAnimationDriver;
+    /** Timestamped position+facing reports, drawn an adaptive delay in the past (`GhostTrack`). */
+    track: GhostTrack;
+    /** lastSeen of the newest snapshot, to dedupe presence reports. */
+    lastSeen: number;
+    /** The accessories string last put on the body (re-parsed only on a change). */
+    accessories: string;
+    /** When the label was last re-derived (a new report, or `townGhostLabelRefreshMs`). */
+    labelAt: number;
+    walking: boolean;
+    flourishUntil: number;
+    direction: Direction8;
+    /** Last fishing pose seen (presence fs) — splash fires on edges. */
+    fs: number;
+    /**
+     * Near enough the camera's view to be drawn (`ghostInView`, #5460
+     * step 2). False: hidden and inactive, so Phaser does not animate
+     * it, and the frame loop only moves it.
+     */
+    inView: boolean;
+    /** Whether the driver had the shadow up when the ghost was culled (it is put back as it was). */
+    shadowShown: boolean;
+}
+
 export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly grants = inject(ItemGrantService);
+    private readonly eggHatch = inject(EggHatchService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
     private readonly missionPlanAnswer = inject(MissionPlanAnswerService);
@@ -535,6 +590,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     private hubVisitId = 0;
     private readonly auth = inject(PmdAuthService);
+    private readonly lanternWall = inject(LanternWallService);
     private frozenRunReview?: { visit: number; account: number; promise: Promise<void> };
     /**
      * Who each townsfolk was stood up as this visit, by row id: a line set
@@ -545,33 +601,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly townsfolkRows: readonly SquareTownsfolk[] = SQUARE_TOWNSFOLK;
 
     /** Everyone mirrored in the square (doc 10 §2 presence; strangers too in a world, doc 50 §7.1), by peer id. */
-    private hubGhosts = new Map<
-        string,
-        {
-            species: string;
-            /** Species + coat the body was built in (`peerSpriteIdentity`). */
-            identity: string;
-            sprite: Phaser.GameObjects.Sprite;
-            shadow: Phaser.GameObjects.Sprite;
-            label: Phaser.GameObjects.Text;
-            /** The label's colour now — a party tag's, or `PMD_INFO` (set only on a change). */
-            labelColour: string;
-            driver: PMDAnimationDriver;
-            /** Timestamped position+facing reports, drawn an adaptive delay in the past (`GhostTrack`). */
-            track: GhostTrack;
-            /** lastSeen of the newest snapshot, to dedupe presence reports. */
-            lastSeen: number;
-            /** The accessories string last put on the body (re-parsed only on a change). */
-            accessories: string;
-            /** When the label was last re-derived (a new report, or `townGhostLabelRefreshMs`). */
-            labelAt: number;
-            walking: boolean;
-            flourishUntil: number;
-            direction: Direction8;
-            /** Last fishing pose seen (presence fs) — splash fires on edges. */
-            fs: number;
-        }
-    >();
+    private hubGhosts = new Map<string, HubGhost>();
     private hubGhostsLoading = new Map<string, string>();
     /** Latest row per peer, so a late pre-evolution atlas cannot mount. */
     private hubGhostsWanted = new Map<string, PeerPresence>();
@@ -601,6 +631,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private crackedBell?: Phaser.GameObjects.Image;
     /** The chalk star on the crossroads stone after Act 4's epilogue (`square-chalk-star.ts`, A4-7e). */
     private chalkStar?: Phaser.GameObjects.Graphics;
+    /**
+     * The lantern wall from the first festival on (`square-lantern-wall.ts`,
+     * doc 92 §2.1): its art, its posts' collider, the frame listener that
+     * lights it at night, and the lanterns it was drawn with.
+     */
+    private lanternWallArt?: LanternWallArt;
+    private lanternWallSolid?: Phaser.GameObjects.Rectangle;
+    private lanternWallGlowOff?: () => void;
+    private lanternWallDrawn?: string;
     /** The line the mounted Jirachi mumbles (it is remounted when the Week moves on). */
     private jirachiSleeperLine?: string;
     /** The square visit (`hubVisitId`) that last pushed the Lantern Festival (`maybePushFestival`). */
@@ -855,9 +894,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     private arrivalSetOut: SetOutResult | null = null;
 
+    /**
+     * A1-4's tour back from the Guild Grounds for its last leg, down the
+     * guild's stairs (doc 87 §4, `playStairsTour`), taken at entry like a
+     * follow. Read per entry, as the follow is.
+     */
+    private arrivalGuildTour: GuildTourHandOff | null = null;
+
     protected override onInit(data?: object): void {
         this.arrivalFollow = followRunIn(data);
         this.arrivalSetOut = setOutIn(data);
+        this.arrivalGuildTour = readGuildTourHandOff(data, 'stairs');
         this.pleaUnanswered = (data as { pleaUnanswered?: unknown } | undefined)?.pleaUnanswered === true;
     }
 
@@ -875,6 +922,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     protected override resetVisitState(): void {
         this.tutorialPartyDeferred = false;
+        this.guildStairsLit = false;
+        this.guildStairsDarkShown = false;
         this.guildLight?.destroy();
         this.guildLight = undefined;
         this.hubVisitId++;
@@ -894,6 +943,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.jirachiSleeperLine = undefined;
         this.chalkStar?.destroy();
         this.chalkStar = undefined;
+        this.takeDownLanternWall();
         this.oldWell?.destroy();
         this.oldWell = undefined;
         this.oldWellLook = undefined;
@@ -1004,6 +1054,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.remembered = await this.featureGates.refresh();
         if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
         void this.refreshGuildWaiting().catch(this.crashReports.reportRejection('hub/guild-waiting'));
+        // Lit or dark before the lamps are staged, so the stairs' lanterns
+        // are right on the first frame the fade-in shows (doc 87 §3.3).
+        this.guildStairsLit = await this.readGuildStairsLit();
+        if (!this.scene.isActive() || visitId !== this.hubVisitId) return;
 
         this.particleLoader.initFromCache(this);
         this.sheetLoader.initFromCache(this);
@@ -1271,7 +1325,53 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             case 'appraisal':
                 this.openSimpleDialog(AppraisalDialogComponent);
                 return;
+            // The Lampkeepers' Guild's stairs (doc 87 §3): down into the hall,
+            // or, before Team Alakazam's scene opens the guild's books, the
+            // dark hole's line (§3.3).
+            case GUILD_STAIRS_STATION:
+                await this.useGuildStairs();
+                return;
         }
+    }
+
+    /**
+     * Whether the guild's stairs are lit and open this visit (doc 87 §3.3):
+     * from the end of Team Alakazam's scene on (`GUILD_STAIRS_BEAT`). Read at
+     * entry (`onDistrictCreate`), and set by that scene's ending as the lamps
+     * come on. Before, the hole is dark, its lanterns are held out of the lamp
+     * layer and nothing goes down it.
+     */
+    private guildStairsLit = false;
+
+    /** Read whether the guild's stairs are lit (`guildStairsLit`); an unreadable save keeps them dark. */
+    private async readGuildStairsLit(): Promise<boolean> {
+        try {
+            return await this.storyState.hasBeat(GUILD_STAIRS_BEAT);
+        } catch {
+            return false;
+        }
+    }
+
+    /** The dark hole's line has been said on this approach (re-armed as the player walks off, like a shut road's). */
+    private guildStairsDarkShown = false;
+
+    /**
+     * The stairs' `[E]` / pad X: down into the hall, arriving at the stairs'
+     * foot (`GUILD_HALL_DESCRIPTOR.spawns[HubWorld]`); dark, its line.
+     */
+    private async useGuildStairs(): Promise<void> {
+        if (!this.guildStairsLit) {
+            this.guildStairsDarkShown = true;
+            await this.sayStory([this.storyText(GUILD_STAIRS_DARK_LINE)]);
+            return;
+        }
+        await this.goDownGuildStairs();
+    }
+
+    /** Down the stairs into the hall (a lazy scene), the walker held under the fade. */
+    private async goDownGuildStairs(data: object = { from: Scenes.HubWorld }): Promise<void> {
+        if (this.player) this.player.inputLocked = true;
+        await this.transitionToLazy(Scenes.GuildHall, data);
     }
 
     /**
@@ -1442,11 +1542,14 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /**
      * A1-4 at the desk (R84): Ampharos asks whether to see the town on the
-     * way. The tour pans the square's stalls and hands off to the Guild
-     * Grounds, which tell their half and hand off to the hall; Skip goes
-     * straight to the hall. Either way the hall plays the induction. A tour
-     * that fails here still lands in the hall, so the player is never left
-     * at a desk that has already started; one whose visit ended goes nowhere.
+     * way. The tour pans the square's stalls (the guild's stairs among them)
+     * and hands off to the Guild Grounds, which tell their half and hand
+     * back to the square for the stairs (`continueGuildTour`), down them into
+     * the hall; Skip looks at the stairs and goes straight down them (doc 87
+     * §4). Either way the hall plays the induction, arrived in at the stairs'
+     * foot. A tour that fails here still lands in the hall, so the player is
+     * never left at a desk that has already started; one whose visit ended
+     * goes nowhere.
      */
     private async startGuildTour(script: StoryScript): Promise<void> {
         const visitId = this.hubVisitId;
@@ -1479,13 +1582,48 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         holdCameraAt(this.cameras.main, left);
         if (this.player) this.player.inputLocked = true;
         if (next === 'hall') {
-            // Straight into the hall, by the door's curtain, as if up the north road and in.
-            await this.transitionToLazy(Scenes.GuildHall, guildTourHandOffData('hall', Scenes.DistrictNorth));
+            // Straight down the stairs beside the desk, arriving at their foot.
+            await this.goDownGuildStairs(guildTourHandOffData('hall', Scenes.HubWorld));
             return;
         }
         await this.fadeOut(500);
         if (!alive()) return;
         await this.transitionTo(Scenes.DistrictNorth, guildTourHandOffData('grounds', 'hub'));
+    }
+
+    /**
+     * The tour's last leg (doc 87 §4), back from the Guild Grounds at the
+     * north road's landing: the camera pans down to the guild's stairs (a cut
+     * under reduced motion), Ampharos's word, and down them into the hall,
+     * arriving at the stairs' foot with the tour. Told or not (no cast, a
+     * failure, reported), the tour goes on into the hall, as long as this
+     * visit is still the player's; nothing is recorded here.
+     */
+    private async continueGuildTour(): Promise<void> {
+        const visitId = this.hubVisitId;
+        const alive = () => this.scene.isActive() && visitId === this.hubVisitId;
+        if (this.player) this.player.inputLocked = true;
+        // Where the tour left the camera (on the stairs): the scene's end
+        // re-follows the walker, and that follow snaps the scroll there.
+        let left: { x: number; y: number } | null = null;
+        try {
+            const script = await this.buildStoryScript();
+            if (script && alive()) {
+                await this.runStoryScene(
+                    script,
+                    [...GUILD_TOUR_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                    async () => {
+                        await playStairsTour(this.guildTourContext(script));
+                        left = { x: this.cameras.main.scrollX, y: this.cameras.main.scrollY };
+                    },
+                );
+            }
+        } catch (error) {
+            this.crashReports.reportRejection('hub/guild-tour-stairs')(error);
+        }
+        if (!alive()) return;
+        holdCameraAt(this.cameras.main, left);
+        await this.goDownGuildStairs(guildTourHandOffData('hall', Scenes.HubWorld));
     }
 
     /** What the tour needs from the square, inside `runStoryScene`. */
@@ -1519,10 +1657,33 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.jirachiSleeper.answer();
             return Promise.resolve(true);
         }
+        if (key === LANTERN_WALL_KEY && this.lanternWallArt) {
+            if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return Promise.resolve(false);
+            void this.openLanternWall();
+            return Promise.resolve(true);
+        }
         if (key !== SQUARE_MAILBOX_KEY || !this.gifts.signedIn()) return super.interactWith(key);
         if (this.dialogBusy || this.cutsceneActive || this.isUiCaptured()) return Promise.resolve(false);
         void this.openGifts({ mode: 'mailbox' });
         return Promise.resolve(true);
+    }
+
+    /**
+     * The lantern wall's panel (doc 92 §2.4), holding the square's input
+     * until it closes; the wall is drawn again after, with the lantern just
+     * written and the day's sample the panel read.
+     */
+    private async openLanternWall(): Promise<void> {
+        this.dialogBusy = true;
+        try {
+            const ref = this.dialogService.openDialog(LANTERN_DIALOG, { data: { mode: 'wall' } });
+            await firstValueFrom(ref.closed, { defaultValue: null });
+        } catch (error) {
+            this.crashReports.reportRejection('hub/lantern-wall')(error);
+        } finally {
+            this.dialogBusy = false;
+        }
+        if (this.scene.isActive()) void this.refreshLanternWall();
     }
 
     /** The gifts dialog, holding the square's input until it closes. */
@@ -1543,6 +1704,20 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.dialogBusy = true;
         const ref = this.dialogService.open(component, data === undefined ? undefined : { data });
         ref.closed.subscribe(() => (this.dialogBusy = false));
+    }
+
+    /** `openSimpleDialog`, resolving once the dialog closes (A3-7e's act card, held over the summit). */
+    private async openDialogUntilClosed(
+        component: Parameters<typeof this.dialogService.open>[0],
+        data?: unknown,
+    ): Promise<void> {
+        this.dialogBusy = true;
+        try {
+            const ref = this.dialogService.open(component, data === undefined ? undefined : { data });
+            await firstValueFrom(ref.closed, { defaultValue: undefined });
+        } finally {
+            this.dialogBusy = false;
+        }
     }
 
     // ─── the daily cycle (doc 20 §8 / doc 21 §4) ───
@@ -1925,6 +2100,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             smooth: Boolean(v5),
             // A flame shows in any twilight, at full by night (`nightGlowPresence`).
             ...(v5 ? { presence: () => nightGlowPresence(this.outdoorLightingFrame().duskMix) } : {}),
+            // The guild stairs' lanterns stay dark until the guild's books open (doc 87 §3.3).
+            held: id => guildStairsLampHeld(id, this.guildStairsLit),
         });
         if (v5) await this.createSquareV5Extras(current, reducedMotion);
     }
@@ -2317,6 +2494,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                     state.closedShown = false;
                 }
             }
+            // …and the dark stairs' line, once the player walks off the hole.
+            const stairs = this.guildStairsDarkShown ? this.stationAt(GUILD_STAIRS_STATION) : null;
+            if (stairs && Math.hypot(sprite.x - stairs.x, sprite.y - stairs.y) > this.layout.roadRearmDistance) {
+                this.guildStairsDarkShown = false;
+            }
         });
     }
 
@@ -2377,6 +2559,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * (owner playtest 2026-11-22, `square-gate-sign.ts`), on a square that
      * has one.
      */
+    /**
+     * The guild's stairs are a station with its own prompt ("The Lampkeepers'
+     * Guild"), not a road: walking down into them is a way out, but no road
+     * sign, chevron or second prompt is drawn on the steps.
+     */
+    protected override exitSignShown(name: string): boolean {
+        return name !== GUILD_STAIRS_EXIT;
+    }
+
     protected override moreExitSigns(): ExitSign[] {
         const sign = squareGateSign(this.layout.gateTrigger, { width: this.map.widthPx, height: this.map.heightPx });
         return sign ? [sign] : [];
@@ -2414,6 +2605,16 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     protected override canDepart(name: string): boolean {
         if (this.hubMenu.open()) return false;
+        // Down the guild's stairs (doc 87 §3.2), where the square draws them:
+        // open once they are lit; dark, the hole says so once per approach.
+        if (name === GUILD_STAIRS_EXIT) {
+            if (this.guildStairsLit) return true;
+            if (!this.guildStairsDarkShown) {
+                this.guildStairsDarkShown = true;
+                void this.sayStory([this.storyText(GUILD_STAIRS_DARK_LINE)]);
+            }
+            return false;
+        }
         const state = this.roads.get(name);
         if (!state) return false;
         if (state.remembered) return true;
@@ -2432,6 +2633,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      */
     protected override departTo(exit: DistrictExit): Promise<void> {
         switch (exit.to) {
+            // Down the guild's stairs: the hall is its own chunk.
+            case Scenes.GuildHall:
+                return this.transitionToLazy(Scenes.GuildHall, { from: exit.spawnOnArrival });
             case Scenes.Plot:
                 return this.transitionTo(Scenes.Plot, { from: exit.spawnOnArrival });
             case Scenes.DistrictSouth:
@@ -2682,6 +2886,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             accessories: ghost.driver.getAccessories(),
             accessoriesDrawn: ghost.driver.accessoryImages().filter(image => image.visible).length,
             label: ghost.label.text,
+            // Held but not drawn while false (#5460 step 2): the crowd probe
+            // counts ghosts held (the list) and ghosts drawn (these).
+            inView: ghost.inView,
         }));
     }
 
@@ -2724,19 +2931,40 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.reconcileHubGhosts();
 
         const now = Date.now();
-        for (const ghost of this.hubGhosts.values()) {
+        // Only the ghosts near the camera's view are drawn and animated
+        // (#5460 step 2: at 199 ghosts the client was what gave first). The
+        // view is last frame's, which the margin more than covers.
+        const view = this.hubGhosts.size > 0 ? this.cameras.main.worldView : undefined;
+        const margins = { marginPx: BALANCE.townGhostCullMarginPx, hysteresisPx: BALANCE.townGhostCullHysteresisPx };
+        for (const [peerId, ghost] of this.hubGhosts) {
+            // Every ghost is sampled and moved, drawn or not: where it is
+            // decides whether it is in view.
             const { x, y, moving, dir, dx, dy } = ghost.track.sample(now);
             ghost.sprite.setPosition(x, y);
             ghost.shadow.setPosition(x, y);
             ghost.label.setPosition(x, y - GHOST_LABEL_DY_PX);
-            // Re-sorted wherever it is re-positioned (W8): a teammate walking
-            // past you passes behind you and then in front, as you do them.
-            sortMonByFeet(ghost.sprite, ghost.shadow);
-
+            const inView = !view || ghostInView({ x, y }, view, margins, ghost.inView);
+            if (!inView) {
+                if (ghost.inView) this.cullHubGhost(ghost);
+                else if (ghost.shadow.visible) {
+                    // The driver put its shadow up while it was out of view
+                    // (an emote it was already playing ended): kept for later.
+                    ghost.shadowShown = true;
+                    ghost.shadow.setVisible(false);
+                }
+                continue;
+            }
             // Face what the segment we're rendering reported; fall back to
             // inferring from the segment delta for peers without dir
             const segDir = dir ?? this.hubDirectionFrom(dx, dy, ghost.direction);
-            updateHubGhostAnimation(ghost, moving, segDir, now);
+            if (!ghost.inView) {
+                this.showHubGhost(peerId, ghost, moving, segDir, now);
+            } else {
+                updateHubGhostAnimation(ghost, moving, segDir, now);
+            }
+            // Re-sorted wherever it is re-positioned (W8): a teammate walking
+            // past you passes behind you and then in front, as you do them.
+            sortMonByFeet(ghost.sprite, ghost.shadow);
         }
 
         if (now - this.lastHubPresenceSync < HubWorldScene.SQUARE_PRESENCE_SEND_MS) return;
@@ -2818,20 +3046,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 // The party tag follows presence too (doc 50 §7a.3). Re-derived
                 // on a new report, and now and then for what is not in the
                 // record (joining their party, a language switch).
-                if (fresh || now - existing.labelAt >= BALANCE.townGhostLabelRefreshMs) {
-                    existing.labelAt = now;
-                    const label = this.hubGhostLabel(peer);
-                    if (label.text !== existing.label.text) existing.label.setText(label.text);
-                    if (label.colour !== existing.labelColour) {
-                        existing.labelColour = label.colour;
-                        existing.label.setColor(label.colour);
-                    }
+                // A ghost out of view is re-labeled when it comes back (`showHubGhost`).
+                if (existing.inView && (fresh || now - existing.labelAt >= BALANCE.townGhostLabelRefreshMs)) {
+                    this.refreshHubGhostLabel(existing, peer, now);
                 }
                 // Splash edge (fs 2 = bite/landing): same '!' the owner sees
                 const fs = peer.fs ?? 0;
                 if (fs !== existing.fs) {
                     existing.fs = fs;
-                    if (fs === 2) void new CutsceneDirector(this).emote(existing.sprite, '!');
+                    if (fs === 2 && existing.inView) void new CutsceneDirector(this).emote(existing.sprite, '!');
                 }
                 continue;
             }
@@ -2839,6 +3062,58 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.hubGhostsLoading.set(peer.peerId, identity);
             void this.spawnHubGhost(peer);
         }
+    }
+
+    /** Reword and recolor a ghost's label from its peer's row (set only on a change). */
+    private refreshHubGhostLabel(
+        ghost: { label: Phaser.GameObjects.Text; labelColour: string; labelAt: number },
+        peer: PeerPresence,
+        now: number,
+    ): void {
+        ghost.labelAt = now;
+        const label = this.hubGhostLabel(peer);
+        if (label.text !== ghost.label.text) ghost.label.setText(label.text);
+        if (label.colour !== ghost.labelColour) {
+            ghost.labelColour = label.colour;
+            ghost.label.setColor(label.colour);
+        }
+    }
+
+    /**
+     * A ghost that left the camera's view: hidden (body, shadow, label and
+     * what it wears) and its body and shadow set inactive, so Phaser stops
+     * stepping their animations. It stays in `hubGhosts`, held and moved:
+     * only drawing stops. Off the map it also drops out of everything that
+     * reads a drawn body (`visible` / `active`): the bushes' rustle, the
+     * player card's hit test and the walk-up list.
+     */
+    private cullHubGhost(ghost: HubGhost): void {
+        ghost.inView = false;
+        // The shadow is the driver's to show (it waits for a live frame), so
+        // it is put back as the driver left it, not simply shown.
+        ghost.shadowShown = ghost.shadow.visible;
+        // A move flourish has nobody to watch it; coming back shows the walk or idle.
+        ghost.flourishUntil = 0;
+        ghost.sprite.setVisible(false).setActive(false);
+        ghost.shadow.setVisible(false).setActive(false);
+        ghost.label.setVisible(false);
+        for (const image of ghost.driver.accessoryImages()) image.setVisible(false);
+    }
+
+    /**
+     * A culled ghost back in view, drawn this frame as it is now: its current
+     * walk or idle in its current facing (never the frame it was hidden on)
+     * and a freshly derived label. What it wears follows the body in the
+     * same frame (the accessory rig reads `visible` on postupdate).
+     */
+    private showHubGhost(peerId: string, ghost: HubGhost, moving: boolean, direction: Direction8, now: number): void {
+        ghost.inView = true;
+        ghost.sprite.setActive(true).setVisible(true);
+        ghost.shadow.setActive(true).setVisible(ghost.shadowShown);
+        ghost.label.setVisible(true);
+        showHubGhostNow(ghost, moving, direction);
+        const peer = this.hubGhostsWanted.get(peerId);
+        if (peer) this.refreshHubGhostLabel(ghost, peer, now);
     }
 
     /**
@@ -2933,6 +3208,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 flourishUntil: 0,
                 direction: dir,
                 fs: 0,
+                // Culled on the first frame it is out of view, like any other.
+                inView: true,
+                shadowShown: false,
             };
             this.hubGhosts.set(peerId, ghost);
             // However the body dies (a peer leaving, a rebuild, the display
@@ -2966,7 +3244,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     /** A teammate flourished a move (doc 08) — their ghost plays it, then idles. */
     private playGhostEmote(peerId: string, moveName: string): void {
         const ghost = this.hubGhosts.get(peerId);
-        if (!ghost) return;
+        // Out of view nobody sees it, and its body is not animating.
+        if (!ghost?.inView) return;
         // A flourish can arrive before the delayed stop-walking presence.
         // Play it now and protect it from that stale motion/idle stream.
         playHubGhostMove(ghost, moveName, Date.now());
@@ -3173,6 +3452,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await loading.whenClear(this.scene.key);
             if (!alive()) return;
         }
+        // Back from the Guild Grounds with A1-4's tour (doc 87 §4): its last
+        // leg, down the guild's stairs into the hall, is this entry's story,
+        // and the hall's induction plays next. Nothing else is offered over it.
+        const guildTour = this.arrivalGuildTour;
+        this.arrivalGuildTour = null;
+        if (guildTour) {
+            await this.continueGuildTour();
+            return;
+        }
         // Walked here to follow the party (doc 50 §7a.5): that comes first,
         // before anything else in this sequence can own the screen. A follow
         // that sits out (SOS, parked run kept, another raid week) leaves the
@@ -3280,6 +3568,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.crashReports.reportRejection('hub/owed-grants')(error);
         }
         if (!alive()) return;
+        // Eggs (doc 91 §2.3, §6): a hatched baby's egg item that had no
+        // registry row when it hatched is handed over once it has one, and an
+        // Egg that can hatch now gets one notice saying so. Never a dialog by
+        // itself: the Hatch is the player's, at Kangaskhan Storage.
+        try {
+            await this.eggHatch.deliverOwedItems();
+            if (alive()) await this.eggHatch.noticeIfReady();
+        } catch (error) {
+            this.crashReports.reportRejection('hub/egg-hatch')(error);
+        }
+        if (!alive()) return;
         // The Old Well stands before the entry's scene plays, so a scene that
         // walks past it or frames its corner (the walk to the gate, the Return,
         // Two seats at the stone beside it) finds it there (owner playtest
@@ -3287,6 +3586,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // is read again after the beat below, for the scene that changes its
         // look (Team Alakazam's map lists it).
         await this.refreshOldWell();
+        if (!alive()) return;
+        // The lantern wall too: Pecharunt's epilogue line stands by it.
+        await this.refreshLanternWall();
         if (!alive()) return;
         const beat = await this.maybePlayStoryCutscenes();
         // Jirachi sleeps on the crossroads stone while the Week runs, which
@@ -3297,6 +3599,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         if (alive()) void this.refreshChalkStar();
         // The Old Well in the plaza's corner: gray from Team Alakazam's map, its colour back on day 7.
         if (alive()) void this.refreshOldWell();
+        // The lantern wall, up from the first festival's night on (doc 92 §2.1).
+        if (alive()) void this.refreshLanternWall();
         // Movement 3's two weathers, rain or sun by game day, until the Clash
         // (and redrawn at once when the dev tools pin a weather).
         if (alive()) void this.refreshSquareWeather();
@@ -3648,7 +3952,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         // A2-2c (doc 68 §2.4): the heist, then "after them?".
                         const answer = await this.playAct2Square('heist', ctx => playRascalHeist(ctx), script);
                         await this.recordStoryBeat(due, beat);
-                        if (answer === 'go' && alive()) await this.launchRascalChase(script);
+                        if (answer === 'go' && alive()) await this.launchStoryRun(RASCAL_CHASE_ID);
                         return beat;
                     }
                     case 'act2.two-weathers': {
@@ -3692,7 +3996,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                     }
                     case KECLEON_DINNER_BEAT:
                         // A2-5e (doc 68 §2.7): the epilogue, the entry after the act card.
-                        await this.playAct2Square(null, ctx => playKecleonDinner(ctx), script, ACT2_DINNER_DEX_NOS);
+                        await this.playAct2Square(null, ctx => playKecleonDinner(ctx), script, ACT2_DINNER_DEX_NOS, kecleonDinnerAnimations(script));
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     // ─── Act 3 (doc 70), Movements 0 to 3 ───
@@ -3723,9 +4027,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         return beat;
                     case 'act3.offer': {
                         // A3-2a: the refusal, in the Partner's words (`refusal`).
+                        // Told on the Temporal Tower summit set (doc 70 §14
+                        // item 4): the square hands it off with the well's
+                        // reply, and the set plays it, saves the refusal,
+                        // records the beat and sends the player back here
+                        // (`TemporalSummitScene`). Over the door-of-dusk
+                        // painting, here, only when the set's painting will
+                        // not load.
                         const said = await this.storyState.getChoice(WELL_REPLY_CHOICE.id);
                         if (!alive()) return null;
                         const wellReply = (REFUSAL_WELL_LINES as readonly string[]).includes(said ?? '') ? (said as WellReply) : null;
+                        if (await this.handOffRegionStory({ beat: ACT3_BEATS.offer, wellReply }, alive)) return beat;
                         const refusal = await this.playAct2Square(null, ctx => playHourBefore(ctx, { wellReply }), script, ACT3_SQUARE_DEX_NOS);
                         if (!alive()) return null;
                         if (refusal) await this.storyState.setChoice(REFUSAL_CHOICE.id, refusal);
@@ -3754,22 +4066,33 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         return beat;
                     }
                     case 'act3.stash': {
+                        // A3-3b: told on Team Rascal's hideout set, with
+                        // `rascal-report` handed over for Magnemite in the
+                        // doorway: the square hands it off, and the set plays
+                        // it, records the beat and sends the player back here
+                        // (`HideoutSetScene`). Over the `hideout` painting,
+                        // here, only when the set's own painting will not load.
                         const rascalReport = await this.rascalReport();
                         if (!alive()) return null;
+                        if (await this.handOffRegionStory({ beat: ACT3_BEATS.stash, rascalReport }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playStash(ctx, { rascalReport }), script, ACT3_SQUARE_DEX_NOS, stashAnimations(script));
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     }
                     case 'act3.chime': {
                         // A3-3d is the Skyreach story run (`story-runs.config.ts`);
-                        // its beat is played by Chime's fall, not here.
-                        // In a party the Partner says it is solo, and nothing is asked.
-                        const answer = await this.playAct2Square(null, ctx => playChimeClimbOffer(ctx, { company }), script, ACT3_SQUARE_DEX_NOS);
+                        // its beat is played by Chime's fall, not here. In a
+                        // party a "go" starts it for the whole party (doc 68 §3.8).
+                        const answer = await this.playAct2Square(null, ctx => playChimeClimbOffer(ctx), script, ACT3_SQUARE_DEX_NOS);
                         if (answer === 'go' && alive()) await this.launchStoryRun(SKYREACH_BELL_ID);
                         return null;
                     }
                     case 'act3.nib': {
                         // A3-4a: Nib's name, and the one it is given (`nib-nickname`).
+                        // Told on the hideout set as A3-3b is; the set records
+                        // the nickname and then the beat, as this does over the
+                        // painting.
+                        if (await this.handOffRegionStory({ beat: ACT3_BEATS.nib }, alive)) return beat;
                         const nickname = await this.playAct2Square(null, ctx => playNib(ctx), script, ACT3_SQUARE_DEX_NOS);
                         if (!alive()) return null;
                         if (nickname) await this.storyState.setChoice(NIB_NICKNAME_CHOICE.id, nickname);
@@ -3812,11 +4135,27 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         return beat;
                     }
                     case 'act3.map': {
-                        // A3-7e: the act finale, then the act card over the walk home.
-                        await this.playAct2Square(null, ctx => playMap(ctx), script, ACT3_NORTH_DEX_NOS);
-                        await this.recordStoryBeat(due, beat);
+                        // A3-7e: the act finale, and the act card over
+                        // Tyranitar's walk home on the summit (doc 70 §14
+                        // item 14): `playMap` calls `actCard` as the walk
+                        // starts and holds the painting until it closes.
+                        // Recorded first, then the card, as before.
                         const act4 = storyCampaign('act4');
-                        if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, act3CompleteCard(act4 !== undefined && act4.released !== false));
+                        const card = act3CompleteCard(act4 !== undefined && act4.released !== false);
+                        let carded = false;
+                        const actCard = async (): Promise<void> => {
+                            carded = true;
+                            await this.recordStoryBeat(due, beat);
+                            if (alive()) await this.openDialogUntilClosed(ActCompleteDialogComponent, card);
+                        };
+                        await this.playAct2Square(null, ctx => playMap(ctx, { actCard }), script, ACT3_NORTH_DEX_NOS);
+                        // The scene never reached the walk (`runStoryScene`
+                        // resolved without playing it): record and open
+                        // the card over the square, as before.
+                        if (!carded) {
+                            await this.recordStoryBeat(due, beat);
+                            if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, card);
+                        }
                         return beat;
                     }
                     // §10.1's letter and charter are the board's notices
@@ -3935,6 +4274,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         const raw = await this.storyState.getChoice(BLANK_LANTERN_CHOICE.id);
                         const lantern = raw === 'name' || raw === 'song' || raw === 'fit' ? (raw as BlankLanternAnswer) : null;
                         if (!alive()) return null;
+                        // Told in Evensong itself (`evensong-region-cutscene.ts`), which
+                        // records it and sends the player back here; over the
+                        // `partner-town-dusk` painting only when the town's will not load.
+                        if (await this.handOffRegionStory({ beat: 'epilogue.evensong', lantern }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playEvensong(this.act4Context(ctx), { lantern }), script, ACT4_SQUARE_DEX_NOS);
                         await this.recordStoryBeat(due, beat);
                         return beat;
@@ -3952,11 +4295,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                     }
                     case 'act2.rascal-chase': {
                         // The chase is a story run (`story-runs.config.ts`); its
-                        // beat is played by the gang's fall, not here. The square
-                        // still starts it solo only: in a party the Partner says
-                        // so, and nothing is asked (part 2 of #6488 opens this door).
-                        const answer = await this.playAct2Square(null, ctx => playRascalChaseOffer(ctx, { company }), script);
-                        if (answer === 'go' && alive()) await this.launchRascalChase(script);
+                        // beat is played by the gang's fall, not here. In a party
+                        // a "go" starts it for the whole party (doc 68 §3.8).
+                        const answer = await this.playAct2Square(null, ctx => playRascalChaseOffer(ctx), script);
+                        if (answer === 'go' && alive()) await this.launchStoryRun(RASCAL_CHASE_ID);
                         return null;
                     }
                     // The `square.pond` unlock scene went south with the pond (doc
@@ -4127,7 +4469,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         });
     }
 
-    /** `rascal-report` (A2-2c), as Act 3's scenes read it. */
     /**
      * The dragon the team asked at A3-7b (`north-dragon`): recorded by A3-7c
      * from the beat that played; Reshiram when neither has (a dev jump).
@@ -4138,7 +4479,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         return (await this.storyState.hasBeat('act3.zekrom')) ? 'zekrom' : 'reshiram';
     }
 
-    private async rascalReport(): Promise<'report' | 'let' | null> {
+    /** `rascal-report` (A2-2c), as Act 3's scenes read it. */
+    private async rascalReport(): Promise<RascalReport | null> {
         const said = await this.storyState.getChoice(RASCAL_REPORT_CHOICE_ID);
         return said === 'report' || said === 'let' ? said : null;
     }
@@ -4170,25 +4512,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
-     * Into the back lanes after Team Rascal (doc 68 §2.4): the solo story
-     * run. A party never gets here (the chase offer says so instead).
-     */
-    private async launchRascalChase(script: StoryScript): Promise<void> {
-        if (this.session.isActive() && this.session.hasCompany()) {
-            await this.sayStory(castLines(script, ACT2_SQUARE_CAST, s => this.storyState.speciesName(s))(ACT2_SQUARE_LINES.offer.company));
-            return;
-        }
-        await this.launchStoryRun(RASCAL_CHASE_ID);
-    }
-
-    /**
      * A story run started from the gate's Story tab (R74): the Back Lanes
-     * after "Not tonight", the climb after "Not yet". Solo, as from the
-     * square: the gate does not offer it in a party, and a party formed
-     * while the gate closed starts nothing here either.
+     * after "Not tonight", the climb after "Not yet". As from the square, in
+     * a party it is the party's run (`launchStoryRun`).
      */
     private async launchStoryRunFromGate(id: string): Promise<void> {
-        if (this.session.isActive() && this.session.hasCompany()) return;
         if (await this.offerUnfinishedRunFirst(id)) return;
         await this.launchStoryRun(id);
     }
@@ -4202,9 +4530,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      *
      * With company it is the party's run (doc 68 §3.2 item 5b): the run
      * start goes out through `startPartyRun`, a resume on its parked floor,
-     * and every member follows (`followPartyRun`). The square and the gate
-     * still refuse to start one in a party (`launchRascalChase`,
-     * `launchStoryRunFromGate`) until that door is opened.
+     * and every member follows (`followPartyRun`), from the square's offer
+     * and the gate's Story tab alike.
      */
     private async launchStoryRun(id: string, parked?: PmdRunState): Promise<void> {
         const state = parked ?? (await this.db.listRunStates()).find(candidate => candidate.dungeonId === id);
@@ -4309,6 +4636,57 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         } catch (error) {
             this.crashReports.reportRejection('hub/chalk-star')(error);
         }
+    }
+
+    /**
+     * The lantern wall (`square-lantern-wall.ts`, doc 92 §2.1): up from the
+     * first festival's beat (`act2.jirachi-day-4`) on, with this save's own
+     * lantern first, the town's, and the day's sample of other players' when
+     * the panel has read it this game day (the square never reads it on
+     * entry: doc 92 §5.4's one read a day is the panel's). Drawn again only
+     * when what it shows changed; taken down when the beat is gone (the dev
+     * tools' story reset).
+     */
+    private async refreshLanternWall(): Promise<void> {
+        const visitId = this.hubVisitId;
+        const current = () => this.scene.isActive() && visitId === this.hubVisitId;
+        try {
+            if (!(await this.lanternWall.wallStands())) {
+                if (current()) this.takeDownLanternWall();
+                return;
+            }
+            const [own, townsfolk] = await Promise.all([this.lanternWall.own(), this.lanternWall.townsfolk()]);
+            if (!current()) return;
+            const slots = lanternWallSlots(lanternWallRows({ own, townsfolk, server: this.lanternWall.cachedWall() }));
+            const drawn = JSON.stringify(slots);
+            if (this.lanternWallArt && this.lanternWallDrawn === drawn) return;
+            this.takeDownLanternWall();
+            this.lanternWallArt = mountLanternWall(this, slots);
+            this.lanternWallDrawn = drawn;
+            const day = BALANCE.lanternWall.dayGlow;
+            const light = () => this.lanternWallArt?.glow.setAlpha(lanternWallGlow(this.outdoorLightingFrame().emissiveStrength, day));
+            light();
+            this.lanternWallGlowOff = this.onFrame('update', light);
+            // The frame's foot: the walker bumps into it rather than through it.
+            this.lanternWallSolid = this.addSolidRect(lanternWallFootprint());
+            this.addInteractable(lanternWallInteractable());
+        } catch (error) {
+            this.crashReports.reportRejection('hub/lantern-wall')(error);
+        }
+    }
+
+    /** Take the wall down: its art, collider, light and prompt. */
+    private takeDownLanternWall(): void {
+        if (!this.lanternWallArt) return;
+        this.lanternWallGlowOff?.();
+        this.lanternWallGlowOff = undefined;
+        this.lanternWallArt.frame.destroy();
+        this.lanternWallArt.glow.destroy();
+        this.lanternWallArt = undefined;
+        this.lanternWallDrawn = undefined;
+        this.lanternWallSolid?.destroy();
+        this.lanternWallSolid = undefined;
+        this.interactables.remove(LANTERN_WALL_KEY);
     }
 
     /**
@@ -4552,9 +4930,23 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         }),
                     endSting: () => this.musicService.crossfadeTo(this.mapMusic(), 900),
                     restoreCamera: () => this.restoreCameraFollow(),
+                    stairsAt: () => this.stationAt(GUILD_STAIRS_STATION),
+                    lightStairs: () => { this.guildStairsLit = true; },
+                    frameOn: (point, ms) => this.frameCameraOn(point, ms),
                 }),
             teamAlakazamAnimations(),
         );
+    }
+
+    /** A story's camera to a point: a pan, or a cut under reduced motion (the tour's rule). */
+    private async frameCameraOn(point: StagePoint, ms: number): Promise<void> {
+        if (this.effectiveReducedMotion()) {
+            const camera = this.cameras.main;
+            camera.stopFollow();
+            camera.centerOn(point.x, point.y);
+            return;
+        }
+        await this.sceneDirector?.panTo(point, ms);
     }
 
     /** A1-6 vignette #1: hub entry after dungeon 4, plays once. */

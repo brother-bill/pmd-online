@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../config/balance.config';
 import {
+    eggBindings,
     eggRecordOf,
     emptyEggsRecord,
     waitingEgg,
     withArrivalStamped,
+    withEggHatched,
+    withEggItemGiven,
     withEggPlace,
     withEggSteps,
     withNewEgg,
@@ -179,5 +182,40 @@ describe('changes to the waiting Egg', () => {
         for (const steps of [0, -4, Number.NaN, Number.POSITIVE_INFINITY]) {
             expect(withEggSteps(record, WAITING.id, steps), String(steps)).toBe(record);
         }
+    });
+});
+
+describe('the hatch on the record (doc 91 §8, EG-6)', () => {
+    const record = (): PmdEggsRecord => ({ v: 1, eggs: [WAITING, HATCHED] });
+
+    it('drops an Egg that hatched with no item: its roster entry is the record now', () => {
+        const next = withEggHatched(record(), WAITING.id, { rosterId: 'pichu-1', itemId: null, hatchedAt: 1_766_000_000_000 });
+        expect(next.eggs).toEqual([HATCHED]);
+        expect(waitingEgg(next)).toBeNull();
+    });
+
+    it('keeps an Egg that brought an item, as the binding of the item to its Pokémon', () => {
+        const next = withEggHatched(record(), WAITING.id, { rosterId: 'pichu-1', itemId: 'thundershard', hatchedAt: 1_766_000_000_000.7 });
+        expect(next.eggs[0]).toEqual({ ...WAITING, state: 'hatched', rosterId: 'pichu-1', itemId: 'thundershard', hatchedAt: 1_766_000_000_000 });
+        expect(eggBindings(next).map(egg => egg.id)).toEqual([WAITING.id, HATCHED.id]);
+        // Read back as stored, a second hatch of the same id finds no waiting Egg.
+        const read = eggRecordOf(next, false);
+        expect(read).toEqual(next);
+        expect(withEggHatched(read, WAITING.id, { rosterId: 'x', itemId: null, hatchedAt: 1 })).toBe(read);
+    });
+
+    it('hatches only the waiting Egg it names', () => {
+        const before = record();
+        expect(withEggHatched(before, 'mission:other:egg', { rosterId: 'r', itemId: null, hatchedAt: 1 })).toBe(before);
+    });
+
+    it('marks a binding’s item handed over once, and reads the mark back', () => {
+        const given = withEggItemGiven(record(), HATCHED.id);
+        expect(given.eggs[1]).toEqual({ ...HATCHED, itemGiven: true });
+        expect(withEggItemGiven(given, HATCHED.id)).toBe(given);
+        expect(withEggItemGiven(given, WAITING.id)).toBe(given);
+        expect(eggRecordOf(given, true)).toEqual(given);
+        // Only a hatch carries the mark.
+        expect(eggRecordOf(stored({ ...WAITING, itemGiven: true }), true).eggs[0]).toEqual(WAITING);
     });
 });

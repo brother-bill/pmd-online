@@ -204,5 +204,13 @@ describe('CARRIED_EGG, the dungeon\'s door (§2.2)', () => {
         const walk = TestBed.inject(CARRIED_EGG);
         expect(await walk.walking()).toBeNull();
         expect(await walk.addSteps('x', 1)).toBeNull();
+        expect(await walk.itemBindings()).toEqual([]);
+    });
+
+    it('names every egg item bound to its Pokémon, and no Egg without one (doc 91 §6)', async () => {
+        const bound: PmdEgg = { ...WAITING, id: 'mission:d0:egg', state: 'hatched', rosterId: 'pichu-1', itemId: 'thundershard', hatchedAt: NOW_MS };
+        const plain: PmdEgg = { ...bound, id: 'mission:d9:egg', rosterId: 'pichu-2', itemId: null };
+        setup({ eggs: [WAITING, bound, plain], runEgg: true });
+        expect(await TestBed.inject(CARRIED_EGG).itemBindings()).toEqual([{ itemId: 'thundershard', rosterId: 'pichu-1' }]);
     });
 });

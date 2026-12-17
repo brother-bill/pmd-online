@@ -34,7 +34,7 @@ export const GUILD_HALL_STAGING_BOUND_MS = 3000;
 
 /**
  * The Lampkeepers' Guild's hall (R83): the room the A1-4 induction is
- * played in, walkable, down the Guild Grounds' tree-hut door.
+ * played in, walkable, down the guild's stairs in the square (doc 87 §3).
  *
  * Everything a map needs (the painting, the colliders, the camera, the
  * walker, the `[E]` prompt, the way out, presence and ghosts, the story host)

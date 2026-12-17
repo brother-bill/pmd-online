@@ -79,13 +79,16 @@ export interface BossDef {
      */
     phases?: readonly string[];
     /**
-     * `level`: the guardian fights with its Explorers of Sky level-up kit at
-     * its level (`getDefaultMoveset`, the four moves EoS's table has taught
-     * it by then), not `getBossMoveset`'s strongest moves from anywhere in
-     * the gen-9 learnset. Set with `levelKit` and read only through
-     * `bossUsesLevelKit`, which says where it holds.
+     * `level`: the guardian fights with its level-up kit at its level
+     * (`getDefaultMoveset`, the four latest moves its modern level-up list
+     * has taught it by then, #6785), not `getBossMoveset`'s strongest moves
+     * from anywhere in the gen-9 learnset. A move list: the guardian fights
+     * with exactly those moves, where the level kit would hold (a kit tuned
+     * by hand, Western Cave's Mewtwo). Set with `levelKit` and read only
+     * through `bossUsesLevelKit` (where either holds) and `bossFixedKit`
+     * (the list).
      */
-    kit?: 'level';
+    kit?: 'level' | readonly string[];
     /**
      * Perish Song reaches this guardian. Bosses resist the song by default
      * (owner 2026-12-07: "bosses resisting Perish Song is the norm"), so
@@ -101,8 +104,8 @@ export interface BossDef {
 /**
  * Whether a boss floor's body fights with the level kit (`getDefaultMoveset`)
  * rather than the guardian kit (`getBossMoveset`). A swarm always has (two
- * Hyper Fang Bidoofs would end a fresh starter). A `kit: 'level'` guardian
- * has where it stands as itself in its own dungeon: not as a crew's stand-in,
+ * Hyper Fang Bidoofs would end a fresh starter). A guardian with a `kit`
+ * (`level`, or a list `bossFixedKit` reads) has it where it stands as itself in its own dungeon: not as a crew's stand-in,
  * not as a weekly raid's boss and not as a Pit trial, which keep the guardian
  * kit they were tuned with.
  */
@@ -111,7 +114,17 @@ export function bossUsesLevelKit(
     where: { crew: boolean; raid: boolean; pit: boolean },
 ): boolean {
     if ((boss.count ?? 1) > 1) return true;
-    return boss.kit === 'level' && !where.crew && !where.raid && !where.pit;
+    return boss.kit !== undefined && !where.crew && !where.raid && !where.pit;
+}
+
+/**
+ * The move list a `levelKit(def, moves)` guardian fights with in place of
+ * `getDefaultMoveset`, for `species` (a body of the guardian's own species;
+ * any other body keeps the level kit). Undefined for every other boss.
+ * Read it only where `bossUsesLevelKit` holds.
+ */
+export function bossFixedKit(boss: Pick<BossDef, 'kit' | 'species'>, species: string): readonly string[] | undefined {
+    return typeof boss.kit === 'object' && species === boss.species ? boss.kit : undefined;
 }
 
 /**
@@ -594,9 +607,13 @@ export function halfwayAt(dungeon: DungeonDef, halfway: DungeonHalfway): Dungeon
     return { ...dungeon, halfway };
 }
 
-/** Wrap a registry row so its guardian fights with its EoS level-up kit (`BossDef.kit`), as `darkened` does darkness. */
-export function levelKit(dungeon: DungeonDef): DungeonDef {
-    return { ...dungeon, boss: { ...dungeon.boss, kit: 'level' } };
+/**
+ * Wrap a registry row so its guardian fights with its level-up kit
+ * (`BossDef.kit`), or with `moves` where the level kit would hold, as
+ * `darkened` does darkness.
+ */
+export function levelKit(dungeon: DungeonDef, moves?: readonly string[]): DungeonDef {
+    return { ...dungeon, boss: { ...dungeon.boss, kit: moves ?? 'level' } };
 }
 
 /** Wrap a registry row with its own buried-item density, as `darkened` does darkness. */
@@ -678,20 +695,37 @@ function def(
     };
 }
 
+/**
+ * Western Cave's Mewtwo's kit (`levelKit`'s list): its Explorers of Sky
+ * level-up kit at the Lv 10 it is met at, one 50-power attack (doc 01,
+ * "Western Cave's Mewtwo retuned").
+ */
+export const WESTERN_CAVE_MEWTWO_KIT: readonly string[] = ['Disable', 'Confusion', 'Barrier'];
+
 /** Doc 02 §4 — the full boss ↔ dungeon mapping, strict National Dex order. */
 export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(1, 'Tiny Woods', 'TinyWoods', 'Bidoof', 399, ['forest'], 2),
-    // Articuno is held to Explorers of Sky (owner 2026-12-06, after "hail
-    // plus a room-wide attack feels unfair"): at Lv 9 EoS has taught it Gust,
-    // Powder Snow and Mist, so Ancient Power (EoS Lv 29) and Ice Shard (Lv 15)
-    // come off. Powder Snow's room range and the hail are EoS's or milder.
+    // Articuno is held to its level kit (owner 2026-12-06, after "hail plus
+    // a room-wide attack feels unfair"): by the Lv 7 it is met at
+    // (`dungeonBossLevel`) its modern level-up list (`levelUpLearnset`, #6785)
+    // has taught it Gust, Mist and Powder Snow, so Ancient Power and Ice
+    // Shard, the guardian kit's picks, come off. Powder Snow's room range and
+    // the hail are EoS's or milder.
     levelKit(def(2, 'Frosty Forest', 'FrostyForest', 'Articuno', 144, ['ice', 'forest'])),
     def(3, 'Mt. Thunder', 'MtThunder', 'Zapdos', 145, ['electric', 'mountain']),
     // Moltres and Mewtwo are eased as Articuno is (owner 2026-12-09,
     // docs/audit/early-xp.md): two levels off, half the HP wall, and the
-    // moves EoS teaches them by their Lv 9 and 10 instead of the guardian kit.
+    // moves their level-up list teaches them by their Lv 9 and 10 instead of
+    // the guardian kit. Moltres reads the modern list (`levelUpLearnset`,
+    // #6785): Gust, Leer and Ember.
     levelKit(def(4, 'Mt. Blaze', 'MtBlaze', 'Moltres', 146, ['fire', 'mountain'])),
-    levelKit(def(5, 'Western Cave', 'WesternCave1', 'Mewtwo', 150, ['cave'])),
+    // Mewtwo keeps the Explorers of Sky kit the owner eased it with. The
+    // modern list's Lv 10 kit (Life Dew, Confusion, Swift, Ancient Power: two
+    // 60-power attacks and a heal) took a played party's clear from Lv 12 to
+    // 76%, and a weak-kit starter's party to about half. With this kit it is
+    // 97%, every starter's party 67% or more (doc 01, "Western Cave's Mewtwo
+    // retuned", 2026-12-16).
+    levelKit(def(5, 'Western Cave', 'WesternCave1', 'Mewtwo', 150, ['cave']), WESTERN_CAVE_MEWTWO_KIT),
     buried(def(6, 'Buried Relic', 'BuriedRelic1', 'Mew', 151, ['ruin']), 12),
     def(7, 'Lightning Field', 'LightningField', 'Raikou', 243, ['electric', 'meadow']),
     def(8, 'Deep Dark Crater', 'DeepDarkCrater', 'Entei', 244, ['fire', 'cave']),

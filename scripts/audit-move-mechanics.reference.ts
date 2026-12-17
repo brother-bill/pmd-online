@@ -534,6 +534,48 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         file: RESOLVER,
         source: `${BP}Tera_Blast_(move)`,
     },
+    // Read 2026-12-16, the same way, when the dungeon's modern level-up
+    // learnsets (#6785) put these three in an enemy kit: Hawlucha, Primeape
+    // and Tauros now spawn knowing them. Each was measured through the
+    // shipped `calculatePMDDamage` against a same-power move of its type.
+    // The two type rules below were fixed on 2026-12-16: the damage path reads
+    // each slot under the move's own rule, through the dungeon chart
+    // (`moveSlotFactor` in pmd-damage.ts, `pmd-damage-move-type-rules.spec.ts`).
+    flyingpress: {
+        explorers: 'Super Mystery Dungeon: a Fighting and Flying move that damages the enemy in front; both types count against the target. Main series: Flying\'s effectiveness is multiplied into Fighting\'s, while STAB, plates and berries read Fighting alone.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: 'src/app/shared/lib/pokemon-data/pmd-damage.ts',
+        source: `${BP}Flying_Press_(move)`,
+    },
+    // Not one the audit flagged: Freeze-Dry sits in the status category, so
+    // the audit read it as checked. Measuring Flying Press found the same
+    // seam under it (2026-12-16).
+    freezedry: {
+        explorers: 'Super Mystery Dungeon and Rescue Team DX: damage, super effective against Water types, and it may freeze the target. Main series: always ×2 into a Water type.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: 'src/app/shared/lib/pokemon-data/pmd-damage.ts',
+        source: `${BP}Freeze-Dry_(move)`,
+    },
+    ragefist: {
+        explorers: 'No Mystery Dungeon game. Main series: 50 power, plus 50 for each time a damaging move hit the user during the battle, up to 350 after six hits (a confused self-hit and a hit on its substitute do not count).',
+        differs: true,
+        gap: 'plain 50-power damage: the hits its user takes never raise it, and "during the battle" needs a dungeon reading (the floor, or the run)',
+        owner: 'fixed-damage',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/fixed-damage.ts',
+        source: `${BP}Rage_Fist_(move)`,
+    },
+    ragingbull: {
+        explorers: 'No Mystery Dungeon game. Main series: Brick Break\'s rule, removing Reflect, Light Screen and Aurora Veil from the target\'s side before the damage; a Paldean Tauros makes it Fighting, Fire or Water by its breed, any other user Normal. Only the plain Tauros spawns here, so Normal is right.',
+        differs: true,
+        gap: 'plain damage: the target\'s Reflect and Light Screen stay, as they do under Brick Break here, an EoS move',
+        owner: 'protection',
+        file: RESOLVER,
+        source: `${BP}Raging_Bull_(move)`,
+    },
 };
 
 // ─── Tracking ──────────────────────────────────────────────────────────────

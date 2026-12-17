@@ -32,25 +32,33 @@ import { BALANCE } from '../../../../shared/config/balance.config';
  *   on the bell frame, Slowpoke on the path and the pair on the bank
  *   (`HALFTURN_STAGING`).
  * - A3-2a "The Hour Before": the offer at the top of the tower, and the
- *   refusal in the Partner's words (`refusal`). Over the `door-of-dusk`
- *   painting (there is no walkable summit set, §14 item 4), Dialga and
- *   Palkia either side of the door and the pair before it
+ *   refusal in the Partner's words (`refusal`). Since doc 70 §14 item 4 the
+ *   square hands it to the Temporal Tower summit set
+ *   (`region/summit-set-cutscene.ts`, with these lines), which tells it
+ *   with the lit door on the map, saves the refusal and sends the player
+ *   back; `playHourBefore` is the telling over the `door-of-dusk` painting
+ *   the square falls back to while the set's painting will not load, Dialga
+ *   and Palkia either side of the door and the pair before it
  *   (`HOUR_BEFORE_STAGING`).
  * - A3-2b "The Long Walk": the next dusk, the bell handed to Chime. Its
  *   lines are here; it is told at the Skyreach waystation, where it happens
  *   (`region/skyreach-long-walk-cutscene.ts`): the square hands it over.
  * - A3-3a "The empty post": Zangoose at the party post from here on.
- * - A3-3b "The stash": over the hideout painting (no walkable set, §14 item 7),
- *   with the gang, the pair and the Partner's bell on it (`STASH_STAGING`),
- *   and Nib's labels on their panel while they are read (`ctx.stash`,
- *   `stash-labels.ts`).
+ * - A3-3b "The stash": since R85 the square hands it to Team Rascal's
+ *   hideout set (`region/hideout-set-cutscenes.ts`, with these lines), which
+ *   tells it and sends the player back; `playStash` is the telling over the
+ *   hideout painting (§14 item 7) the square falls back to while the set's
+ *   painting will not load, with the gang, the pair and the Partner's bell on
+ *   it (`STASH_STAGING`), and Nib's labels on their panel while they are read
+ *   (`ctx.stash`, `stash-labels.ts`).
  * - The climb offer: the square asks whether to go up to Chime tonight; the
  *   climb is the Skyreach story run (`story-runs.config.ts`), and Chime's
  *   fall at its end plays `act3.chime` (`keeper-scenes.act3.ts`). The
  *   Partner asks it beside the walker, as Act 2's chase offer
  *   (`playSquareReask`).
- * - A3-4a "Nib": the morning after, over the hideout painting, Nib on the top
- *   shelf and the gang and the pair below it (`NIB_STAGING`); `nib-nickname`.
+ * - A3-4a "Nib": the morning after, handed to the hideout set as A3-3b is;
+ *   `playNib` is the fallback over the hideout painting, Nib on the top shelf
+ *   and the gang and the pair below it (`NIB_STAGING`); `nib-nickname`.
  *
  * Every line is a key in `ACT3_SQUARE_LINES` (the story browser's Script tab
  * imports it). Stage directions live in the play functions. The context is
@@ -425,8 +433,6 @@ export const ACT3_SQUARE_LINES = {
         go: [partner('story.act3.climb.go.1', 'Determined')],
         // R74: like the chase, the climb waits on the gate's Story tab.
         later: [partner('story.act3.climb.later.1', 'Sad'), partner('story.act3.climb.later.2')],
-        /** A party in the square: the climb is solo, as Act 2's chase was. */
-        company: [partner('story.act3.climb.company.1')],
     },
     // A3-4a
     nib: {
@@ -974,7 +980,11 @@ export function refusalLine(ctx: Pick<Act2SquareContext, 'script'>, wellReply: W
     };
 }
 
-async function askRefusal(ctx: Act2SquareContext, wellReply: WellReply | null): Promise<RefusalAnswer> {
+/**
+ * Ask the refusal (`refusalLine`) and read the answer: a box closed without
+ * one is `door`. The summit set asks it the same way (`summit-set-cutscene.ts`).
+ */
+export async function askRefusal(ctx: Pick<Act2SquareContext, 'script' | 'say'>, wellReply: WellReply | null): Promise<RefusalAnswer> {
     const result = await ctx.say([refusalLine(ctx, wellReply)]);
     const picked = result[REFUSAL_CHOICE.id];
     return picked === 'trade' || picked === 'well' ? picked : 'door';
@@ -1221,10 +1231,10 @@ export async function playStash(ctx: Act2SquareContext, opts: { rascalReport: 'r
 /**
  * The climb offer: go up to Chime tonight, or later (asked again on the next
  * square entry). The Partner asks it beside the walker (`playSquareReask`),
- * and the way out is the north road. In a party the climb is solo, so the
- * Partner says that instead and nothing is asked.
+ * and the way out is the north road. In a party it is asked the same way; a
+ * "go" starts the climb for the whole party (doc 68 §3.8).
  */
-export async function playChimeClimbOffer(ctx: Act2SquareContext, opts: { company?: boolean } = {}): Promise<ChimeClimbAnswer> {
+export async function playChimeClimbOffer(ctx: Act2SquareContext): Promise<ChimeClimbAnswer> {
     const say = linesFor(ctx);
     const { script } = ctx;
     const L = ACT3_SQUARE_LINES.climb;
@@ -1237,10 +1247,9 @@ export async function playChimeClimbOffer(ctx: Act2SquareContext, opts: { compan
     };
     return playSquareReask(ctx, {
         ask,
-        lines: { go: say(L.go), later: say(L.later), company: say(L.company) },
+        lines: { go: say(L.go), later: say(L.later) },
         // Up the north road; straight up from the walker on a map without one.
         leaveToward: ctx.roadAt?.('north') ?? { x: ctx.playerSprite.x, y: ctx.playerSprite.y - 200 },
-        company: opts.company ?? false,
     });
 }
 

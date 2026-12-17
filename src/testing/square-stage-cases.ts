@@ -168,6 +168,10 @@ export function squareContext(square: SquareCase, player: MapPoint, overrides: R
         crossfadeToHubTheme: () => undefined,
         restoreTheme: () => undefined,
         restoreCamera: () => undefined,
+        // Team Alakazam's ending (doc 87 §3.3): the guild's stairs, lit; the camera framed on them.
+        stairsAt: () => stationAt('stairs'),
+        lightStairs: () => undefined,
+        frameOn: async () => undefined,
         ...overrides,
     };
 }

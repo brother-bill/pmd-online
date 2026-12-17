@@ -20,6 +20,7 @@ import { PECHARUNT_ALSO_PLAYS } from '../../../dungeon/scenes/keeper-scenes.act4
 import { Scenes } from '../../../../shared/enums/scenes';
 import { NORTH_STATIONS } from '../../../town/scenes/district/guild-grounds-stations';
 import { SOUTH_STATIONS } from '../../../town/scenes/district/landing-stations';
+import { POST_OFFICE_STATIONS } from '../../../town/scenes/district/post-office-stations';
 
 describe('STORY_BEAT_DEV_INFO', () => {
     it('names every beat the campaigns write, and nothing else', () => {
@@ -36,6 +37,7 @@ describe('STORY_BEAT_TRIGGERS', () => {
     const stationsOf: Readonly<Record<string, readonly string[]>> = {
         [Scenes.DistrictNorth]: NORTH_STATIONS.map(s => s.key),
         [Scenes.DistrictSouth]: SOUTH_STATIONS.map(s => s.key),
+        [Scenes.PostOffice]: POST_OFFICE_STATIONS.map(s => s.key),
     };
 
     it('names the trigger of every beat whose home is a map, and of nothing else', () => {

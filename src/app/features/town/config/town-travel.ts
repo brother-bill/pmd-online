@@ -1,3 +1,4 @@
+import type { WorldRoomKey } from '@singularity/pmd-contracts';
 import { Scenes } from '../../../shared/enums/scenes';
 import type { TownFeatureId } from '../../../shared/config/town/town-features';
 
@@ -36,6 +37,13 @@ export interface TownTravelStop {
     readonly beat?: string;
     /** The town feature the stop's door opens on (absent: always open). */
     readonly feature?: TownFeatureId;
+    /**
+     * The Zosma room a player at this stop stands in (doc 50 §15, #6462):
+     * its row shows that room's population while the player is in Zosma.
+     * Absent for a stop that is in no room (the Guild Hall is a `zone`
+     * presence, the camp a plot).
+     */
+    readonly room?: WorldRoomKey;
 }
 
 /**
@@ -47,7 +55,7 @@ export interface TownTravelStop {
 export const TOWN_TRAVEL_STOPS: readonly TownTravelStop[] = [
     // The square's middle, as the main menu's Play arrives (`'plaza'`): by
     // the Kecleon Shop, a few steps from every station.
-    { id: 'square', scene: Scenes.HubWorld, from: 'plaza', here: [Scenes.HubWorld] },
+    { id: 'square', scene: Scenes.HubWorld, from: 'plaza', here: [Scenes.HubWorld], room: 'hub' },
     // Along the west road, as the square's road lands (`'hub'`); open on
     // the road's own beat. The house is the camp's, so it is "here" too.
     {
@@ -58,9 +66,10 @@ export const TOWN_TRAVEL_STOPS: readonly TownTravelStop[] = [
         beat: 'square.plot',
     },
     // Up the north road, in at the Guild Grounds' south opening.
-    { id: 'grounds', scene: Scenes.DistrictNorth, from: 'hub', here: [Scenes.DistrictNorth] },
-    // Out of the tree-hut door, on the lawn below it (the hall's way back).
-    { id: 'guild', scene: Scenes.DistrictNorth, from: Scenes.GuildHall, here: [Scenes.GuildHall] },
+    { id: 'grounds', scene: Scenes.DistrictNorth, from: 'hub', here: [Scenes.DistrictNorth], room: 'north' },
+    // At the top of the guild's stairs in the square, east of Ampharos's
+    // shop (the hall's way back up, doc 87 §3.2).
+    { id: 'guild', scene: Scenes.HubWorld, from: Scenes.GuildHall, here: [Scenes.GuildHall] },
     // Out of the café's door, on the picnic lawn (the café's way back), on
     // the door's own gate.
     {
@@ -69,10 +78,11 @@ export const TOWN_TRAVEL_STOPS: readonly TownTravelStop[] = [
         from: Scenes.Restaurant,
         here: [Scenes.Restaurant],
         feature: 'restaurant',
+        room: 'restaurant',
     },
     // Down the south road, at the top of the beach path: the pond, the
     // Trade Post and the spring are one screen.
-    { id: 'landing', scene: Scenes.DistrictSouth, from: 'hub', here: [Scenes.DistrictSouth] },
+    { id: 'landing', scene: Scenes.DistrictSouth, from: 'hub', here: [Scenes.DistrictSouth], room: 'south' },
 ];
 
 /** The stop with this id, or undefined for an id that is not one. */

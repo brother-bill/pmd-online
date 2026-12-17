@@ -3,9 +3,10 @@ import type Phaser from 'phaser';
 import { TestEventEmitter } from '../../../../../testing/phaser.mock';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
+import OBJECTS from '../../../../../testing/fixtures/objects-manifest.json';
 import { STORY_PROPS, storyPropTextureKey } from '../../../story/scenes/story-backdrops';
 import { LANTERN_ART } from '../../../story/scenes/story-lantern-art';
-import { INVERTED_ARENAS, invertedArenaFor } from '../../config/inverted-arena.config';
+import { INVERTED_ARENAS, invertedArenaFor, type InvertedArenaPropArt } from '../../config/inverted-arena.config';
 import { INVERTED_ARENA_WASH_COLOR, InvertedArena, quarterTurnsForShare } from './inverted-arena';
 
 /**
@@ -19,6 +20,34 @@ import { INVERTED_ARENA_WASH_COLOR, InvertedArena, quarterTurnsForShare } from '
 const ROW = INVERTED_ARENAS['world-abyss'];
 const FRAME_MS = 1000 / 60;
 const QUARTER = Math.PI / 2;
+/** `buildBossArena`'s grid and room, in tiles. */
+const GRID = { width: 21, height: 17 };
+const ROOM = { left: 4, right: 16, top: 3, bottom: 13 };
+const TILE_PX = tileToWorld(1) - tileToWorld(0);
+
+/** The texture each art is drawn under, and the objects-pack sheet it is cut from (the door is a story prop). */
+const ART_TEXTURE: Record<InvertedArenaPropArt, string> = {
+    door: storyPropTextureKey('doorDusk'),
+    lantern: LANTERN_ART.texture,
+    kite: 'inverted-arena-kite',
+    teapot: 'inverted-arena-teapot',
+    swing: 'inverted-arena-swing',
+};
+const ART_SHEET: Partial<Record<InvertedArenaPropArt, string>> = {
+    lantern: 'Lantern_Paper.None',
+    kite: 'Toys_Kite.None',
+    teapot: 'Extra_Teapot.None',
+    swing: 'Swing_Rope.None',
+};
+/**
+ * The frame of a sheet the objects-manifest fixture does not list yet. The
+ * swing's is the uploaded file's (24x38, one frame, the ropes meeting at
+ * its top center), as `docs/art/orders/2026-12-16-inverted-arena-swing.md`
+ * ordered it (24 wide, 36 to 40 tall).
+ */
+const UNLISTED_FRAMES: Readonly<Record<string, { frame_width: number; frame_height: number }>> = {
+    'Swing_Rope.None': { frame_width: 24, frame_height: 38 },
+};
 
 function imageStub(key: string, x: number, y: number) {
     const image = {
@@ -43,7 +72,7 @@ function rectStub(color: number) {
     return rect;
 }
 
-function fakeScene(opts: { webgl: boolean; art?: boolean }) {
+function fakeScene(opts: { webgl: boolean; art?: boolean; cached?: boolean }) {
     const events = new TestEventEmitter();
     const matrixCalls: string[] = [];
     const filters = {
@@ -84,18 +113,19 @@ function fakeScene(opts: { webgl: boolean; art?: boolean }) {
                 return rect;
             },
         },
-        // The art already in the cache (or, `art: false`, no asset joiner at all).
+        // The art already in the cache (or, `art: false`, no asset joiner at
+        // all; `cached: false`, a joiner and nothing cached, so it is fetched).
         assetUrl: opts.art === false ? undefined : (path: string) => `https://cdn.test/${path}`,
         load: loader,
-        textures: { exists: () => opts.art !== false },
+        textures: { exists: () => opts.art !== false && opts.cached !== false },
         time: { delayedCall: vi.fn() },
         events,
     } as unknown as Phaser.Scene;
     return { scene, camera, filters, matrixCalls, images, rects, events };
 }
 
-function arena(opts: { webgl?: boolean; art?: boolean; share?: number | null; reduced?: boolean } = {}) {
-    const h = fakeScene({ webgl: opts.webgl ?? true, art: opts.art });
+function arena(opts: { webgl?: boolean; art?: boolean; cached?: boolean; share?: number | null; reduced?: boolean } = {}) {
+    const h = fakeScene({ webgl: opts.webgl ?? true, art: opts.art, cached: opts.cached });
     const state = { share: opts.share ?? 1 as number | null, reduced: opts.reduced ?? false };
     const inputTurns: number[] = [];
     const subject = new InvertedArena(h.scene, ROW, {
@@ -131,12 +161,45 @@ describe('the inverted arena config', () => {
         }
     });
 
-    it('turns 90° and then 180°, and hangs only the props that have art, off the room', () => {
+    it('turns 90° and then 180°, and hangs all five props: the door, the lantern, the kite, the teapot and the swing', () => {
         expect(ROW.quarterTurnAt).toEqual([0.66, 0.33]);
-        expect(new Set(ROW.props.map(p => p.art))).toEqual(new Set(['door', 'lantern']));
+        expect(new Set(ROW.props.map(p => p.art))).toEqual(new Set(['door', 'lantern', 'kite', 'teapot', 'swing']));
+        // No two swing together.
+        expect(new Set(ROW.props.map(p => p.swayPhase)).size).toBe(ROW.props.length);
+    });
+
+    it('every prop hangs in the walls\' dark', () => {
+        const tiles = new Set<string>();
+        // The room and its one-tile wall, in world px.
+        const lit = {
+            left: (ROOM.left - 1) * TILE_PX,
+            right: (ROOM.right + 2) * TILE_PX,
+            top: (ROOM.top - 1) * TILE_PX,
+            bottom: (ROOM.bottom + 2) * TILE_PX,
+        };
         for (const prop of ROW.props) {
-            const inRoom = prop.tile.x >= 4 && prop.tile.x <= 16 && prop.tile.y >= 3 && prop.tile.y <= 13;
-            expect(inRoom, `${prop.art} at ${prop.tile.x},${prop.tile.y}`).toBe(false);
+            const { x, y } = prop.tile;
+            const where = `${prop.art} at ${x},${y}`;
+            expect(x >= 0 && x < GRID.width && y >= 0 && y < GRID.height, `${where}: on the grid`).toBe(true);
+            const inRoom = x >= ROOM.left && x <= ROOM.right && y >= ROOM.top && y <= ROOM.bottom;
+            expect(inRoom, `${where}: off the room`).toBe(false);
+            expect(tiles.has(`${x},${y}`), `${where}: a tile of its own`).toBe(false);
+            tiles.add(`${x},${y}`);
+
+            const sheetKey = ART_SHEET[prop.art];
+            if (!sheetKey) continue;
+            const sheet = OBJECTS.sheets.find(s => s.key === sheetKey) ?? UNLISTED_FRAMES[sheetKey];
+            expect(sheet, `${sheetKey} in the objects manifest`).toBeDefined();
+            if (!sheet) continue;
+            const halfWidth = (sheet.frame_width * prop.scale) / 2;
+            const drawn = {
+                left: tileToWorld(x) - halfWidth,
+                right: tileToWorld(x) + halfWidth,
+                top: tileToWorld(y),
+                bottom: tileToWorld(y) + sheet.frame_height * prop.scale,
+            };
+            const clear = drawn.right <= lit.left || drawn.left >= lit.right || drawn.bottom <= lit.top || drawn.top >= lit.bottom;
+            expect(clear, `${where}: drawn ${JSON.stringify(drawn)} clear of the room and its wall ${JSON.stringify(lit)}`).toBe(true);
         }
     });
 });
@@ -250,13 +313,13 @@ describe('InvertedArena', () => {
         expect(h.lastInput()).toBe(0);
     });
 
-    it('hangs the door and the paper lantern from their tiles, swinging from the top edge', async () => {
+    it('hangs the door, the paper lantern, the kite, the teapot and the swing from their tiles, swinging from the top edge', async () => {
         const h = arena();
         await h.subject.propsHung;
         expect(h.images).toHaveLength(ROW.props.length);
         ROW.props.forEach((prop, i) => {
             const image = h.images[i];
-            expect(image.key).toBe(prop.art === 'door' ? storyPropTextureKey('doorDusk') : LANTERN_ART.texture);
+            expect(image.key).toBe(ART_TEXTURE[prop.art]);
             expect({ x: image.x, y: image.y }).toEqual({ x: tileToWorld(prop.tile.x), y: tileToWorld(prop.tile.y) });
             expect({ originX: image.originX, originY: image.originY, scale: image.scale }).toEqual({ originX: 0.5, originY: 0, scale: prop.scale });
         });
@@ -267,6 +330,17 @@ describe('InvertedArena', () => {
         h.run(BALANCE.invertedArena.swayPeriodMs / 4);
         expect(angles()).not.toEqual(before);
         for (const angle of angles()) expect(Math.abs(angle)).toBeLessThanOrEqual(BALANCE.invertedArena.swayDegrees);
+    });
+
+    it('fetches each art from its CDN path under the arena\'s texture key', () => {
+        const h = arena({ cached: false });
+        const asked = new Map((h.scene.load.image as unknown as ReturnType<typeof vi.fn>).mock.calls.map(([key, url]) => [key, url]));
+        expect(asked.get('inverted-arena-kite')).toBe('https://cdn.test/objects/Toys_Kite.None.png');
+        expect(asked.get('inverted-arena-teapot')).toBe('https://cdn.test/objects/Extra_Teapot.None.png');
+        expect(asked.get('inverted-arena-swing')).toBe('https://cdn.test/objects/Swing_Rope.None.png');
+        expect(asked.get(LANTERN_ART.texture)).toBe(`https://cdn.test/${LANTERN_ART.path}`);
+        expect(asked.get(storyPropTextureKey('doorDusk'))).toBe(`https://cdn.test/objects/${STORY_PROPS.doorDusk}.png`);
+        h.subject.destroy();
     });
 
     it('holds the props still under Reduce motion', async () => {

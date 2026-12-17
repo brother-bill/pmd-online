@@ -45,6 +45,14 @@
  * the user and its team in the room, each turning away one kind of move
  * the way Protect turns away every kind. What each holds against is
  * `guardHolds` in `move-rules/protection.ts`.
+ *
+ * The tenth is the two the lookalike seeds give (doc 06 §3.12, #6643), each
+ * with that seed as its only producer: Dropeye (the Dropeye Seed) and Slip
+ * (the Slip Seed).
+ *
+ * The eleventh is Charged (#6486, part 21), the main series' Charge effect,
+ * whose producers are two ABILITIES, Wind Power and Electromorphosis. The
+ * move Charge still only raises a stage (its own audit's business).
  */
 export type StatusType =
     | 'sleep'
@@ -156,4 +164,13 @@ export type StatusType =
     /** Crafty Shield: status moves from other Pokémon are turned away. */
     | 'craftyShield'
     /** Mat Block: damaging moves from other Pokémon are turned away. */
-    | 'matBlock';
+    | 'matBlock'
+    /**
+     * Dropeye (Dropeye Seed, EoS): poor vision. The leader sees only the
+     * hallway box around itself, even in a room, and keeps its map.
+     */
+    | 'dropeye'
+    /** Slip (Slip Seed, EoS): the holder can walk on water. Not lava, not a chasm. */
+    | 'slip'
+    /** Charged (Wind Power, Electromorphosis): its next Electric-type move deals double damage. */
+    | 'charged';

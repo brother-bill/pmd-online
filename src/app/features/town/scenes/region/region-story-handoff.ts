@@ -2,6 +2,9 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
 import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
 import type { NorthDragon } from '../hub-world/act3-north-cutscenes';
+import { REFUSAL_WELL_LINES, type WellReply } from '../hub-world/act3-square-cutscenes';
+import type { BlankLanternAnswer } from '../hub-world/act4-square-cutscenes';
+import { ACT4_EPILOGUE_BEATS } from '../../../story/lib/campaigns/act4-epilogue.campaign';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { isRecord } from '../../../../shared/lib/util/is-record';
 import { isDirection8 } from '../../../../shared/lib/grid/heading';
@@ -25,6 +28,18 @@ import { REGION_PAINTINGS, type RegionMapScene } from './region-paintings';
  *   not there to stand on (`waitsForPainting`): the player never sees the
  *   flat missing-painting stand-in in a story moment. Once told, the player
  *   goes back to where they stood at home (`back`).
+ * - A3-3b, the stash, and A3-4a, Nib: the square to Team Rascal's hideout,
+ *   a story set rather than a region (`HideoutSetScene`), on the same terms:
+ *   over the `hideout` painting at home while the set's painting will not
+ *   load, and home again once told.
+ * - A3-2a, the Hour Before: the square to the Temporal Tower summit, a story
+ *   set (`story-sets.ts`, doc 70 §14.1) rather than a region, told as the
+ *   painted ones are. Its scene resolves with the refusal it was answered
+ *   with, which the region records before the beat, as A3-4a's nickname.
+ * - A4-7c, Evensong: the square to Evensong, the Partner's town (a story
+ *   place walked like a region), on the same terms: over the
+ *   `partner-town-dusk` painting at home while the town's own painting will
+ *   not load, and home again once told. It carries `blank-lantern`.
  *
  * Its own small file so the square and the Landing (in the main bundle) can
  * build the transition data without pulling the region chunk in with it.
@@ -43,6 +58,31 @@ export interface CharizardGoesStory {
     dragon: NorthDragon;
 }
 
+/** `rascal-report` (A2-2c): whether the team reported Team Rascal to Magnemite, or let them go. */
+export type RascalReport = 'report' | 'let';
+
+/** The stash (A3-3b): `rascal-report`, for Magnemite in the doorway (null: never answered). */
+export interface StashStory {
+    beat: typeof ACT3_BEATS.stash;
+    rascalReport: RascalReport | null;
+}
+
+/**
+ * The Hour Before (A3-2a): what the hero said at the well (`well-reply`,
+ * A2-5d), which labels the refusal's middle option and leaves it out when
+ * the save never answered it.
+ */
+export interface HourBeforeStory {
+    beat: typeof ACT3_BEATS.offer;
+    wellReply: WellReply | null;
+}
+
+/** Evensong (A4-7c): `blank-lantern` (A2-4b), for the Partner's line at the tower (null: never answered). */
+export interface EvensongStory {
+    beat: typeof ACT4_EPILOGUE_BEATS.evensong;
+    lantern: BlankLanternAnswer | null;
+}
+
 /** The scenes that carry nothing but their beat. */
 export type PlainRegionStoryBeat =
     | 'act2.saltlight'
@@ -51,15 +91,16 @@ export type PlainRegionStoryBeat =
     | typeof ACT3_BEATS.halfturn
     | typeof ACT3_BEATS.theRoadNorth
     | typeof ACT4_BEATS.lastlight
-    | typeof ACT4_BEATS.masks;
+    | typeof ACT4_BEATS.masks
+    | typeof ACT3_BEATS.nib;
 
 /** One region story, by its beat. */
-export type RegionStory = LongWalkStory | CharizardGoesStory | { beat: PlainRegionStoryBeat };
+export type RegionStory = LongWalkStory | CharizardGoesStory | StashStory | HourBeforeStory | EvensongStory | { beat: PlainRegionStoryBeat };
 
 export type RegionStoryBeat = RegionStory['beat'];
 
 export interface RegionStoryRow {
-    /** The region map that tells it. */
+    /** The region map (or story set) that tells it. */
     scene: RegionMapScene;
     /** True when the player goes back home once it is told; false when they stay on the region. */
     returns: boolean;
@@ -82,6 +123,10 @@ export const REGION_STORIES: Readonly<Record<RegionStoryBeat, RegionStoryRow>> =
     [ACT3_BEATS.charizardGoes]: { scene: Scenes.RegionObservatory, returns: true, waitsForPainting: true },
     [ACT4_BEATS.lastlight]: { scene: Scenes.RegionLastlight, returns: true, waitsForPainting: true },
     [ACT4_BEATS.masks]: { scene: Scenes.RegionLastlight, returns: true, waitsForPainting: true },
+    [ACT3_BEATS.stash]: { scene: Scenes.SetHideout, returns: true, waitsForPainting: true },
+    [ACT3_BEATS.nib]: { scene: Scenes.SetHideout, returns: true, waitsForPainting: true },
+    [ACT3_BEATS.offer]: { scene: Scenes.SetTemporalSummit, returns: true, waitsForPainting: true },
+    [ACT4_EPILOGUE_BEATS.evensong]: { scene: Scenes.RegionEvensong, returns: true, waitsForPainting: true },
 };
 
 /** The CDN path of the painting a region story stands on. */
@@ -122,6 +167,9 @@ export function regionStoryHandOffData(handOff: RegionStoryHandOff): { from: 'ga
 function copyStory(story: RegionStory): RegionStory {
     if (story.beat === ACT3_BEATS.longWalk) return { beat: story.beat, night: story.night, tookEmber: story.tookEmber };
     if (story.beat === ACT3_BEATS.charizardGoes) return { beat: story.beat, dragon: story.dragon };
+    if (story.beat === ACT3_BEATS.stash) return { beat: story.beat, rascalReport: story.rascalReport };
+    if (story.beat === ACT3_BEATS.offer) return { beat: story.beat, wellReply: story.wellReply };
+    if (story.beat === ACT4_EPILOGUE_BEATS.evensong) return { beat: story.beat, lantern: story.lantern };
     return { beat: story.beat };
 }
 
@@ -167,6 +215,21 @@ function readStory(story: unknown): RegionStory | null {
     if (beat === ACT3_BEATS.charizardGoes) {
         const { dragon } = story;
         return dragon === 'reshiram' || dragon === 'zekrom' ? { beat, dragon } : null;
+    }
+    if (beat === ACT3_BEATS.stash) {
+        // Null is a carried answer (never asked); a missing field is not the shape.
+        const { rascalReport } = story;
+        return rascalReport === 'report' || rascalReport === 'let' || rascalReport === null ? { beat, rascalReport } : null;
+    }
+    if (beat === ACT3_BEATS.offer) {
+        const { wellReply } = story;
+        if (wellReply === null) return { beat, wellReply };
+        return (REFUSAL_WELL_LINES as readonly unknown[]).includes(wellReply) ? { beat, wellReply: wellReply as WellReply } : null;
+    }
+    if (beat === ACT4_EPILOGUE_BEATS.evensong) {
+        // Null is a carried answer (never asked); a missing field is not the shape.
+        const { lantern } = story;
+        return lantern === 'name' || lantern === 'song' || lantern === 'fit' || lantern === null ? { beat, lantern } : null;
     }
     if (beat !== ACT3_BEATS.longWalk) return { beat };
     const { night, tookEmber } = story;

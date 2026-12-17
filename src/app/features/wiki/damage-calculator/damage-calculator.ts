@@ -20,7 +20,16 @@ import {
 import { clamp } from '../../../shared/lib/util/clamp';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { scaledBossMaxHp, bossHpMultiplier } from '../../multiplayer/lib/run-entrants';
-import { abilityAbsorbs, abilityWondersGuard, activeAbilities, activeAbility, hasActiveAbility } from '../../dungeon/lib/turn-system/ability-engine';
+import {
+    abilityAbsorbs,
+    abilityNamed,
+    abilityStrikesAgainScale,
+    abilityStrongWindsOnFloor,
+    abilityWondersGuard,
+    activeAbilities,
+    activeAbility,
+    hasActiveAbility,
+} from '../../dungeon/lib/turn-system/ability-engine';
 import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, EntityStats, EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
 import { landedDamage, type LandedDamage, type LandedDamageLayers } from '../../dungeon/lib/turn-system/landed-damage';
@@ -244,6 +253,12 @@ export interface MatchupResult {
     noDamage: NoDamageReason | null;
     /** The damage one strike lands: lowest and highest roll. */
     range: readonly [number, number];
+    /**
+     * Parental Bond (#6486, part 14): the second strike a team leader's move
+     * that strikes once lands, at `scale` of the damage (the resolver's
+     * `damageScale`, on the floor factor's slot). Null otherwise.
+     */
+    secondStrike: { ability: string; scale: number; range: readonly [number, number] } | null;
     /** Hits to bring the defender down from full HP: with the best rolls, and with the worst. */
     hitsToDefeat: readonly [number, number] | null;
 }
@@ -310,6 +325,8 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         isCritical: inputs.critical,
         isTeamMember: !foeAttacks,
         weather: inputs.weather || undefined,
+        // Delta Stream (#6486, part 16): the two bodies are the whole floor.
+        ...(abilityStrongWindsOnFloor([attackerBody, defenderBody]) ? { strongWinds: true } : {}),
         // The paper bodies' stats, the held item's bonus in them: the
         // calc rolls with the body's own numbers, as in a dungeon.
         attackerStats: attackerBody.stats,
@@ -349,6 +366,14 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
                 : null;
     const landed = rolls.map(roll => (noDamage ? 0 : roll.landed));
     const range = [Math.min(...landed), Math.max(...landed)] as const;
+    // Parental Bond: only a leader's move repeats (`TurnEngine.executeExtraSwing`).
+    const againScale = foeAttacks || noDamage || pmdMove.category === 'Status' ? 0 : abilityStrikesAgainScale(attackerBody, !hits);
+    const again = againScale > 0
+        ? engine.damageRolls.map(roll => landedDamage(roll, { ...layers, floorScalar: layers.floorScalar * againScale }).landed)
+        : [];
+    const secondStrike = againScale > 0
+        ? { ability: abilityNamed(attackerBody, 'moveStrikesAgain'), scale: againScale, range: [Math.min(...again), Math.max(...again)] as const }
+        : null;
     return {
         inputs,
         attackerTypes: attackerBody.stats.types as TypeName[],
@@ -364,6 +389,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         rolls,
         noDamage,
         range,
+        secondStrike,
         hitsToDefeat: range[0] > 0 ? [Math.ceil(defenderHp / range[1]), Math.ceil(defenderHp / range[0])] : null,
     };
 }

@@ -103,11 +103,11 @@
             "reason": "internal 1: CSS grid template"
         },
         "src/app/features/dev-tools/lib/music-page/music-usage.ts": {
-            "count": 53,
+            "count": 57,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/story-dev/story-dev-arrival.ts": {
-            "count": 22,
+            "count": 23,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/story-dev/story-dev-catalog.ts": {
@@ -475,7 +475,7 @@
             "reason": "internal 8: sidecar validator problems; logged/tested only"
         },
         "src/app/features/town/lib/story-script/story-script-catalog.ts": {
-            "count": 682,
+            "count": 713,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-script/story-script-repeats.ts": {
@@ -611,7 +611,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1437,
+            "count": 1481,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -659,8 +659,8 @@
             "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 352,
-            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line and the Stamina Band's held line included: #5348; TM_LIST's and SCARLET_VIOLET_TM_LIST's move names, which stay English (owner)"
+            "count": 384,
+            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line, the Stamina Band's held line and the lookalikes' names, disguise lines and wiki-only truth lines (doc 06 §3.12) included: #5348; TM_LIST's and SCARLET_VIOLET_TM_LIST's move names, which stay English (owner)"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
             "count": 72,
@@ -731,8 +731,8 @@
             "reason": "internal 1: Error.message of OnlineFeaturesUnavailableError"
         },
         "src/app/shared/lib/pokemon-data/battle-formes.ts": {
-            "count": 3,
-            "reason": "data-known 3: the move name (moves stay English, owner 2026-12-03) and the two forme names, English like a Mega's displayName (species and formes are #5348)"
+            "count": 20,
+            "reason": "data-known 20: Relic Song (moves stay English, owner 2026-12-03), the six forme abilities' names, and the fourteen forme names, English like a Mega's displayName (abilities, species and formes are #5348)"
         },
         "src/app/shared/lib/pokemon-data/egg-moves.generated.ts": {
             "count": 1514,
@@ -759,7 +759,7 @@
             "reason": "internal 6: EOS_NOT_STAGES reasons, why an EoS move keeps the dex stages; read by specs and developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
-            "count": 373,
+            "count": 583,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {
@@ -767,7 +767,7 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-damage.ts": {
-            "count": 7,
+            "count": 16,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-iq-data.generated.ts": {
@@ -776,10 +776,6 @@
         },
         "src/app/shared/lib/pokemon-data/pmd-iq-effects.ts": {
             "count": 105,
-            "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
-        },
-        "src/app/shared/lib/pokemon-data/pmd-learnset.generated.ts": {
-            "count": 3359,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-mega.ts": {

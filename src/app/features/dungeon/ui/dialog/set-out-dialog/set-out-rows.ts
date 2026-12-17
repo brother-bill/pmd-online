@@ -1,6 +1,12 @@
 import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
 import type { RegionDef } from '../../../../../shared/config/regions/regions.config';
 import { REGIONS, dungeonIdsInRegion, getRegion } from '../../../../../shared/config/regions/regions.config';
+import {
+    STORY_PLACE_IDS,
+    STORY_PLACE_NAME_KEYS,
+    STORY_PLACE_SCENE_KEYS,
+    isStoryPlace,
+} from '../../../../../shared/config/regions/story-places';
 import type { ActiveGateEvent } from '../../../config/gate-events';
 import {
     isRouteRequired,
@@ -58,8 +64,8 @@ export interface ActRow {
 
 /**
  * A story run waiting to be started (R74: the Back Lanes after "Not
- * tonight"), listed under its act on the Story tab. Story runs are solo:
- * in a party the row says so and does not launch (`blocked`).
+ * tonight"), listed under its act on the Story tab. In a party it starts
+ * for the whole party, as from the square (doc 68 §3.8).
  */
 export interface StoryRunRow {
     readonly kind: 'story-run';
@@ -69,11 +75,9 @@ export interface StoryRunRow {
     readonly campaignId: string;
     readonly act: number;
     readonly label: string;
-    /** The run's waiting line, or why a party cannot set out on it. */
+    /** The run's waiting line. */
     readonly blurb: string;
     readonly floors: number;
-    /** In a party: shown, never launched. */
-    readonly blocked: boolean;
 }
 
 export type SetOutRow = GateRow | ActRow | StoryRunRow;
@@ -129,15 +133,19 @@ export interface SetOutListContext {
     readonly storyDungeons: ReadonlySet<string>;
     /** Story runs whose beat is due (R74), listed under their act; none by default. */
     readonly storyRuns?: readonly WaitingStoryRun[];
-    /** In a party: the gate does not start a story run for a party yet (#6488), so their rows do not launch. */
-    readonly inParty?: boolean;
     readonly requestCounts: ReadonlyMap<string, PlaceRequestCounts>;
     /** The rail's filter: only places with requests, story quests included (Story and Free Exploration). */
     readonly noticesOnly: boolean;
     readonly events: readonly ActiveGateEvent[];
     readonly specials: GateSpecials;
-    /** The region picked on the strip (or the map): Free Exploration lists it alone; the first region when unset. */
+    /**
+     * The region picked on the strip (or the map): Free Exploration lists it
+     * alone; the first region when unset. A story place's id (Evensong) is
+     * picked on the strip too, and lists nothing.
+     */
     readonly scopeRegion?: string | null;
+    /** The story places this save has opened (`storyPlaceOpen`); none when unset. */
+    readonly openStoryPlaces?: ReadonlySet<string>;
     /** The Events tab's type chip. */
     readonly eventFilter?: EventFilter;
 }
@@ -207,6 +215,7 @@ function pickedRegion(ctx: Pick<SetOutListContext, 'scopeRegion'>): RegionDef | 
  * the filter on, only the places with requests, flat.
  */
 export function freeItems(ctx: SetOutListContext): SetOutItem[] {
+    if (isStoryPlace(ctx.scopeRegion)) return [];
     const region = pickedRegion(ctx);
     if (!region || !ctx.rows.isRegionArrived(region.id)) return [];
     if (ctx.noticesOnly) {
@@ -230,12 +239,17 @@ export interface RegionStripEntry {
     readonly requests: PlaceRequestCounts | null;
 }
 
-/** Every region, in route order, as the strip's buttons. */
+/**
+ * Every region, in route order, as the strip's buttons, then each story
+ * place (Evensong): shut until its gate opens, and holding no places and no
+ * requests, only its Visit.
+ */
 export function regionStrip(
-    ctx: Pick<SetOutListContext, 't' | 'rows' | 'requestCounts' | 'scopeRegion'>,
+    ctx: Pick<SetOutListContext, 't' | 'rows' | 'requestCounts' | 'scopeRegion' | 'openStoryPlaces'>,
 ): RegionStripEntry[] {
-    const picked = pickedRegion(ctx)?.id;
-    return REGIONS.map(region => {
+    const placePicked = isStoryPlace(ctx.scopeRegion) ? ctx.scopeRegion : null;
+    const picked = placePicked ?? pickedRegion(ctx)?.id;
+    const regions = REGIONS.map(region => {
         const open = ctx.rows.isRegionArrived(region.id);
         return {
             id: region.id,
@@ -245,11 +259,24 @@ export function regionStrip(
             requests: open ? regionRequestCounts(ctx.requestCounts, dungeonIdsInRegion(region.id), ctx.rows.isUnlocked) : null,
         };
     });
+    const places = STORY_PLACE_IDS.map(id => ({
+        id,
+        name: ctx.t(STORY_PLACE_NAME_KEYS[id]),
+        open: ctx.openStoryPlaces?.has(id) ?? false,
+        picked: id === picked,
+        requests: null,
+    }));
+    return [...regions, ...places];
 }
 
 /** Visit [region] (doc 68 §5, R2): the region's map, while it is reached and has one; else null. */
 export function regionVisit(region: RegionDef | undefined, open: boolean): { regionId: string; sceneKey: string } | null {
     return region?.mapSceneKey && open ? { regionId: region.id, sceneKey: region.mapSceneKey } : null;
+}
+
+/** Visit [story place]: its map's scene, once its gate is open; else null (and null for any other id). */
+export function storyPlaceVisit(id: string | null | undefined, open: boolean): { regionId: string; sceneKey: string } | null {
+    return isStoryPlace(id) && open ? { regionId: id, sceneKey: STORY_PLACE_SCENE_KEYS[id] } : null;
 }
 
 /** A region's places, its routes' included, flat (the filter shows no route folds). */
@@ -314,13 +341,12 @@ export function actRow(ctx: SetOutListContext, act: CampaignRouteAct): ActRow {
 
 /** A waiting story run as its row, or null for an id that is no story run's. */
 export function storyRunRow(
-    ctx: Pick<SetOutListContext, 't' | 'inParty'>,
+    ctx: Pick<SetOutListContext, 't'>,
     run: WaitingStoryRun,
     act: Pick<CampaignRouteAct, 'act' | 'campaignId'>,
 ): StoryRunRow | null {
     const def = storyRun(run.runId);
     if (!def) return null;
-    const blocked = ctx.inParty === true;
     return {
         kind: 'story-run',
         id: `story-run:${run.runId}`,
@@ -328,9 +354,8 @@ export function storyRunRow(
         campaignId: act.campaignId,
         act: act.act,
         label: storyRunDisplayName(run.runId, ctx.t) ?? def.def.displayName,
-        blurb: ctx.t(blocked ? 'set_out.story_run.party' : def.waitingKey),
+        blurb: ctx.t(def.waitingKey),
         floors: def.def.floors,
-        blocked,
     };
 }
 

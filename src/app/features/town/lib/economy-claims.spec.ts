@@ -407,13 +407,17 @@ describe('economy claims — the Secret Bazaar (secret-bazaar.config.ts)', () =>
         // `dungeon.log.bazaar.no-swap` and the bag untouched. A3-4b's
         // keepsakes are worth 0 too, so a job's keepsake is never swapped away.
         const empty = Object.values(ITEM_REGISTRY).filter(item => bazaarTradeReturn(1, item.id, 1) === null);
-        // The Egg too (doc 91 §8): never sold, so Swalot offers it no row at all.
-        expect(empty.map(item => item.id).sort()).toEqual(
-            [...Object.values(KEEPSAKE_ITEMS), 'egg', 'poke_money', 'watering_can'].sort(),
-        );
-        expect(empty.every(item => item.sellPrice === 0)).toBe(true);
         const floorItems = Object.values(ITEM_REGISTRY).filter(item => item.floorLoot && item.sellPrice > 0);
         const cheapest = Math.min(...floorItems.map(item => item.sellPrice));
+        // The Egg too (doc 91 §8): never sold, so Swalot offers it no row at
+        // all. And the Plain Seed (doc 06 §3.12), worth 1 Poké, less than
+        // every floor item: one alone buys nothing, so the swap is refused
+        // the same way.
+        expect(empty.map(item => item.id).sort()).toEqual(
+            [...Object.values(KEEPSAKE_ITEMS), 'egg', 'plain_seed', 'poke_money', 'watering_can'].sort(),
+        );
+        expect(empty.every(item => item.sellPrice * BALANCE.secretBazaarTradeShare < cheapest)).toBe(true);
+        expect(empty.filter(item => item.sellPrice > 0).map(item => item.id)).toEqual(['plain_seed']);
         const tied = floorItems.filter(item => item.sellPrice === cheapest);
         expect(tied.length).toBeGreaterThanOrEqual(2);
         for (const item of tied) {

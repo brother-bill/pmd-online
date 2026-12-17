@@ -3,6 +3,7 @@ import type { Provider } from '@angular/core';
 import {
     PLAYER_STORY_SHELF,
     type PlayerStoryPlayOutcome,
+    type PlayerStoryImportOutcome,
     type PlayerStoryShelf,
     type PlayerStoryShelfListing,
     type PlayerStoryTemplateEntry,
@@ -73,6 +74,10 @@ export class LazyPlayerStoryShelf implements PlayerStoryShelf {
         return (await this.load()).play(id);
     }
 
+    async show(id: string): Promise<PlayerStoryPlayOutcome> {
+        return (await this.load()).show(id);
+    }
+
     async edit(id: string | null): Promise<void> {
         return (await this.load()).edit(id);
     }
@@ -83,6 +88,10 @@ export class LazyPlayerStoryShelf implements PlayerStoryShelf {
 
     async fromTemplate(id: string): Promise<PlayerStoryTemplateOutcome> {
         return (await this.load()).fromTemplate(id);
+    }
+
+    async importStory(): Promise<PlayerStoryImportOutcome> {
+        return (await this.load()).importStory();
     }
 
     private load(): Promise<PlayerStoryShelf> {

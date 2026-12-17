@@ -104,6 +104,8 @@ export interface PlayerStoryShelfEntry {
     readonly scenes: number;
     /** When this device last saved it (`Date.now()`). */
     readonly savedAt: number;
+    /** It stands a scene on a map, so it plays only alone and is never shown to a party (doc 90 §9). */
+    readonly solo: boolean;
 }
 
 /** The player's stories on this device, newest first, and how many could not be read. */
@@ -123,6 +125,10 @@ export type PlayerStoryPlayOutcome =
     | 'unreadable'
     /** It stands a scene on a map, which plays only alone (doc 90 §9), and other players are here. */
     | 'solo'
+    /** Shown to the party (doc 90 §9): nobody in it chose to watch, so nothing played. */
+    | 'nobody'
+    /** Shown to the party: nobody else is in it now. */
+    | 'alone'
     /** Nothing can play a pack in this build, or right now. */
     | 'unavailable';
 
@@ -145,6 +151,9 @@ export interface PlayerStoryTemplateEntry {
 /** How starting from a template went: the editor opened on a copy (and has closed), or this save is not offered that template. */
 export type PlayerStoryTemplateOutcome = 'opened' | 'missing';
 
+/** How importing a story file went (doc 90 §7): kept, by its title; or nothing kept (the player closed the importer). */
+export type PlayerStoryImportOutcome = { readonly imported: ScenePack['title'] } | null;
+
 /**
  * What the scene ledger's second tab, "Your stories" (doc 90 §3, Q9),
  * reads: the player's own scene packs, and Play and Edit. They live in
@@ -162,12 +171,20 @@ export interface PlayerStoryShelf {
     list(): Promise<PlayerStoryShelfListing>;
     /** Play the pack `id` from its start. Resolves when it is over. */
     play(id: string): Promise<PlayerStoryPlayOutcome>;
+    /**
+     * Show the pack `id` to the party (doc 90 §9): each member is asked
+     * whether to watch, and it plays here and for each who said Watch.
+     * Resolves when it is over.
+     */
+    show(id: string): Promise<PlayerStoryPlayOutcome>;
     /** Open the scene editor on the pack `id`, or on a new one with null. Resolves when the editor closes. */
     edit(id: string | null): Promise<void>;
     /** The templates this save is offered, hand-written ones first, then the story's in story order (doc 90 §5). */
     templates(): Promise<readonly PlayerStoryTemplateEntry[]>;
     /** Open the scene editor on a new story copied from the template `id`. Resolves when the editor closes. */
     fromTemplate(id: string): Promise<PlayerStoryTemplateOutcome>;
+    /** Open the importer for a story file or a pasted story. Resolves when it closes. */
+    importStory(): Promise<PlayerStoryImportOutcome>;
 }
 
 /** No stories: nothing kept, nothing to play, nothing to open. */
@@ -175,9 +192,11 @@ export const NO_PLAYER_STORY_SHELF: PlayerStoryShelf = {
     available: () => false,
     list: () => Promise.resolve({ entries: [], unreadable: 0 }),
     play: () => Promise.resolve('unavailable'),
+    show: () => Promise.resolve('unavailable'),
     edit: () => Promise.resolve(),
     templates: () => Promise.resolve([]),
     fromTemplate: () => Promise.resolve('missing'),
+    importStory: () => Promise.resolve(null),
 };
 
 export const PLAYER_STORY_SHELF = new InjectionToken<PlayerStoryShelf>('PLAYER_STORY_SHELF', {

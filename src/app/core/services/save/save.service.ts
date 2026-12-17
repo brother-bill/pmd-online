@@ -64,6 +64,7 @@ import {
     getPMDSpriteInfo,
     getPMDSpecies,
     iqGainFor,
+    speciesIqGain,
     clampIq,
     rollGender,
     speciesGenders,
@@ -112,6 +113,10 @@ import {
     expiredBoardJobs,
     staleClaimedBoardJobs,
 } from '../../../shared/lib/mission-ledger/board-claim-window';
+import {
+    claimedHistoryOverflow,
+    staleClaimedRescueJobs,
+} from '../../../shared/lib/mission-ledger/claimed-history';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
@@ -1925,6 +1930,8 @@ export class SaveService {
         const roster = await this.getRoster();
         const member = roster.find(r => r.id === memberId);
         if (!member) return 0;
+        // A Gummi only: the Gravelyrock's IQ comes with a dungeon's belly.
+        if (getItemDef(itemId)?.effect.kind !== 'iq-gain') return 0;
         const gain = this.gummiGainFor(member, itemId);
         if (gain <= 0) return 0;
         if (!(await this.removeFromBag(itemId, 1))) return 0;
@@ -1967,6 +1974,11 @@ export class SaveService {
     /** Type-derived (or flat) IQ a Gummi grants this member; 0 if invalid. */
     gummiGainFor(member: PmdRosterEntry, itemId: string): number {
         const def = getItemDef(itemId);
+        // The Gravelyrock (a lookalike, doc 06 §3.12): IQ for its species
+        // alone, eaten in a dungeon. Town has no use for it (`townUseKind`).
+        if (def?.effect.kind === 'lookalike' && def.effect.variant === 'species-iq') {
+            return speciesIqGain(def.effect, member.species);
+        }
         if (def?.effect.kind !== 'iq-gain') return 0;
         const species = getPMDSpecies(member.species);
         if (def.effect.flat === undefined && !species) return 0;
@@ -3238,7 +3250,7 @@ export class SaveService {
     /** Queued behind every mission write issued before it. */
     getMissions(): Promise<PmdMissionDoc[]> {
         return this.queueMissionWrite(async () => {
-            await this.pruneClaimedBoardMissions();
+            await this.pruneClaimedHistory();
             return this.readMissions();
         });
     }
@@ -3317,19 +3329,38 @@ export class SaveService {
     }
 
     /**
-     * Drop the claimed daily board jobs older than a week
-     * (`staleClaimedBoardJobs`): history that fills the save until the cloud
-     * refuses it as too large (a heavy player's ledger reached the 256-doc
-     * cap on 2026-12-10). The game day is the device's: a week of margin
-     * makes a day's drift irrelevant. The caller holds the mission queue.
+     * Keep claimed history from filling the save (`claimed-history.ts`):
+     * drop the claimed daily board jobs older than a week
+     * (`staleClaimedBoardJobs`) and the claimed board rescues accepted more
+     * than a week ago (`staleClaimedRescueJobs`), then, if the ledger is
+     * still over `SAVE_LIMITS.missionsMax`, the oldest claimed docs until it
+     * fits (`claimedHistoryOverflow`), so the cloud can never refuse the save
+     * as too large on the ledger's account (PMD-ONLINE-CV). Story quests and
+     * anything not yet claimed are never touched. Every push reads the ledger
+     * through `getMissions`, so this runs before each one. The clock is the
+     * device's: a week of margin makes a day's drift irrelevant. The caller
+     * holds the mission queue.
      */
-    private async pruneClaimedBoardMissions(): Promise<void> {
-        const stale = staleClaimedBoardJobs(await this.readMissions(), gameDayKey(new Date()));
-        if (stale.length === 0) return;
+    private async pruneClaimedHistory(): Promise<void> {
+        const docs = await this.readMissions();
+        const now = new Date();
+        const stale = [
+            ...staleClaimedBoardJobs(docs, gameDayKey(now)),
+            ...staleClaimedRescueJobs(docs, now.getTime()),
+        ];
+        const staleIds = new Set(stale.map(doc => doc.id));
+        const overflow = claimedHistoryOverflow(docs.filter(doc => !staleIds.has(doc.id)));
+        if (stale.length === 0 && overflow.length === 0) return;
         const collections = await this.db.collections();
-        for (const job of stale) {
+        for (const job of [...stale, ...overflow]) {
             const doc = await collections.pmdMissions.findOne(job.id).exec();
             if (doc && doc.status === 'claimed') await doc.remove();
+        }
+        if (overflow.length > 0) {
+            console.warn(
+                '[missions] the ledger was over the save cap after pruning; dropped the oldest claimed docs',
+                overflow.map(doc => doc.id),
+            );
         }
     }
 

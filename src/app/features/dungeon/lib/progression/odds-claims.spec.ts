@@ -338,8 +338,10 @@ describe('boss recruitment (doc 03 §2, boss-floor.ts maybeRecruitBoss)', () => 
         expect(bossRecruitChance.length).toBeLessThanOrEqual(1);
         // And the caller builds its mods from rank and the leader's item only
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
+        expect(recruit).toContain('const mods = { rankBonus: rankForRp(profile.rankPoints).recruitBonus,');
+        // The item read is Klutz-aware since #2890 (the leader's body can silence its Friend Bow).
         expect(recruit).toContain(
-            'const mods = { rankBonus: rankForRp(profile.rankPoints).recruitBonus, itemBonus: getItemDef(leader?.heldItem ?? \'\')?.held?.recruitBonus ?? 0, };',
+            'itemBonus: heldBonuses({ heldItem: leader?.heldItem, stats: this.host.playerAdapter?.stats })?.recruitBonus ?? 0, };',
         );
         expect(recruit).not.toContain('iqBonus');
         // The wild roll at the same leader is up to 44.5 points better than the boss's 15

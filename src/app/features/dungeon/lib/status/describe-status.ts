@@ -460,6 +460,13 @@ function statusParams(status: EntityStatus): Record<string, string | number> {
             return { damage: BALANCE.setDamageAmount };
         case 'blinker':
             return { tiles: BALANCE.blinkerSightTiles };
+        case 'charged':
+            // Wind Power and Electromorphosis's charge (#6486, part 21).
+            return { scalar: BALANCE.abilities.chargedPowerScalar };
+        case 'dropeye':
+            // The box on a floor with no darkness; a dark floor's own box is
+            // the sentence's "or a dark floor's own distance".
+            return { tiles: BALANCE.dropeyeSightTiles };
         case 'whiffer':
             // The share of an ordinary roll that still lands, off the same
             // stage table the accuracy check reads — so the sentence moves

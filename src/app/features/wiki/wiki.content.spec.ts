@@ -12,7 +12,7 @@ import {
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
-    IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
+    IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
@@ -339,6 +339,50 @@ describe('battle calculations', () => {
     });
 });
 
+/** The abilities that change a stat when hit (#6486, part 8). */
+const HIT_STAT_ABILITIES = [
+    'Weak Armor', 'Stamina', 'Wind Rider', 'Rattled', 'Thermal Exchange', 'Water Compaction',
+    'Cotton Down', 'Gooey', 'Justified', 'Steam Engine', 'Anger Shell', 'Berserk',
+];
+
+/** The afflictions the holder spreads (#6486, part 11). */
+const AFFLICTING_ABILITIES = ['Poison Touch', 'Toxic Chain', 'Poison Puppeteer', 'Corrosion', 'Cursed Body', 'Toxic Debris'];
+
+/** The answers to a stat change (#6486, part 12). */
+const STAT_ANSWER_ABILITIES = ['Defiant', 'Competitive', 'Opportunist', 'Full Metal Body', 'Guard Dog'];
+
+/** Finding and taking items (#6486, part 13). */
+const ITEM_ABILITIES = ['Honey Gather', 'Ball Fetch', 'Magician', 'Pickpocket'];
+
+/** Move type, weight and an extra hit (#6486, part 14). */
+const TYPE_WEIGHT_ABILITIES = ['Refrigerate', 'Aerilate', 'Pixilate', 'Parental Bond', 'Heavy Metal', 'Light Metal', 'Stakeout'];
+
+/** The highest stat, in sun or on Electric Terrain (#6486, part 15). */
+const HIGHEST_STAT_ABILITIES = ['Protosynthesis', 'Quark Drive'];
+
+/** Terrain and weather setters (#6486, part 16). */
+const FIELD_SETTER_ABILITIES = [
+    'Sand Spit', 'Seed Sower', 'Electric Surge', 'Grassy Surge', 'Misty Surge', 'Psychic Surge',
+    'Hadron Engine', 'Orichalcum Pulse', 'Delta Stream',
+];
+
+/** Charge, copying and partners (#6486, part 21); RKS System is a declined row. */
+const CHARGE_DANCE_ABILITIES = ['Wind Power', 'Electromorphosis', 'Dancer', 'Commander', 'RKS System'];
+
+/** Formes that change mid-floor (#6486, part 18). */
+const FORME_ABILITIES = ['Schooling', 'Shields Down', 'Hunger Switch', 'Zero to Hero', 'Stance Change', 'Tera Shift'];
+
+/** Ability swaps (#6486, part 17). */
+const SWAP_ABILITIES = ['Mummy', 'Lingering Aroma', 'Wandering Spirit', 'Receiver', 'Trace'];
+
+/** The travel-speed and floor-entry abilities (#6486, part 10). */
+const FLOOR_ENTRY_ABILITIES = ['Quick Feet', 'Slow Start', 'Supersweet Syrup', 'Intrepid Sword', 'Dauntless Shield'];
+
+/** The abilities that answer a faint (#6486, part 9). */
+const KNOCKOUT_ABILITIES = [
+    'Moxie', 'Beast Boost', 'Chilling Neigh', 'Grim Neigh', 'Soul-Heart', 'Supreme Overlord', 'Innards Out',
+];
+
 describe('player wiki derived tables', () => {
     it('describes exactly the traps the trap table can lay', () => {
         expect(Object.keys(WIKI_CURATED.trapEffects).sort()).toEqual(TRAP_DEFS.map(def => def.type).sort());
@@ -416,7 +460,9 @@ describe('player wiki derived tables', () => {
         const missing = [...held].filter(name => !PMD_ABILITY_EFFECTS[name]).sort((a, b) => a.localeCompare(b));
         expect(ABILITY_UNBUILT.rows.map(row => row[0])).toEqual(missing);
         expect(ABILITY_COUNTS.unbuilt).toBe(missing.length);
-        expect(missing.length).toBeGreaterThan(50);
+        // 31 after #6486 parts 18 and 21, and the parts still building
+        // take it lower; the page has a list to show until the last is built.
+        expect(missing.length).toBeGreaterThan(0);
         for (const [name, holders, effect] of ABILITY_UNBUILT.rows) {
             expect(holders, name).not.toBe('');
             // The words the game itself falls back to for this ability.
@@ -424,12 +470,14 @@ describe('player wiki derived tables', () => {
             expect(effect.length, name).toBeGreaterThan(10);
         }
         const row = (name: string) => ABILITY_UNBUILT.rows.find(r => r[0] === name)!;
-        // Holders in dex order; a Mega by the name the game gives it.
-        expect(row('Moxie')[1].split(', ').slice(0, 3)).toEqual(['Sandile', 'Krokorok', 'Krookodile']);
-        expect(row('Aerilate')[1]).toBe('Mega Pinsir, Mega Salamence');
-        expect(row('Parental Bond')[1]).toBe('Mega Kangaskhan');
+        // Holders in dex order. (A Mega went by the name the game gives it,
+        // Mega Rayquaza, until Delta Stream was built; no Mega's ability is
+        // left on the list.)
+        expect(row('Illusion')[1].split(', ')).toEqual(['Zorua', 'Zoroark']);
+        expect(row('Battery')[1]).toBe('Charjabug');
         // Missing from the page before: a player meets these in dungeons.
-        for (const name of ['Regenerator', 'Moxie', 'Quick Feet']) expect(row(name), name).toBeDefined();
+        // (Mummy was the second until #6486, part 17 built it.)
+        for (const name of ['Illusion']) expect(row(name), name).toBeDefined();
         // Built since (#6486), so off the list: each was the most common in its turn.
         for (const name of ['Leaf Guard', 'Infiltrator', 'Healer']) expect(row(name), name).toBeUndefined();
         // And the team abilities built with Healer: a veil, Telepathy, Victory Star, Hospitality.
@@ -445,21 +493,72 @@ describe('player wiki derived tables', () => {
         for (const name of ['Prankster', 'Triage', 'Stall', 'Mycelium Might', 'Armor Tail', 'Dazzling', 'Queenly Majesty']) {
             expect(row(name), name).toBeUndefined();
         }
+        // And the abilities that act as their holder leaves the fight (#6486, part 7).
+        for (const name of ['Regenerator', 'Emergency Exit', 'Wimp Out']) expect(row(name), name).toBeUndefined();
+        // And the stat changes when hit (#6486, part 8), Weak Armor and Rattled first.
+        for (const name of HIT_STAT_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the knockout abilities (#6486, part 9), Moxie first: the most
+        // common ability left that did nothing, which this page listed here.
+        for (const name of KNOCKOUT_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the travel-speed and floor-entry abilities (#6486, part 10),
+        // Quick Feet first: the most common ability left that did nothing.
+        for (const name of FLOOR_ENTRY_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the afflictions the holder spreads (#6486, part 11), Poison
+        // Touch first: the most common ability left that did nothing.
+        for (const name of AFFLICTING_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the answers to a stat change (#6486, part 12), Defiant first:
+        // the most common ability left that did nothing.
+        for (const name of STAT_ANSWER_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And finding and taking items (#6486, part 13), Honey Gather first:
+        // the most common ability left that did nothing, and the last one
+        // Explorers of Sky has.
+        for (const name of ITEM_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And move type, weight and an extra hit (#6486, part 14): Refrigerate,
+        // Aerilate, Pixilate and Parental Bond, whose damage half alone
+        // worked (Mega Pinsir's and Mega Kangaskhan's rows were here), and
+        // Duraludon's two, which it had nothing else of.
+        for (const name of TYPE_WEIGHT_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the highest stat, in sun or on Electric Terrain (#6486, part
+        // 15): Protosynthesis, the most common ability left that did nothing
+        // (Great Tusk, Scream Tail and Brute Bonnet led its row here), and
+        // Quark Drive, which the Iron Pokémon had nothing else of.
+        for (const name of HIGHEST_STAT_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the terrain and weather setters (#6486, part 16): Sand Spit,
+        // the most common ability left that did nothing, the four Surges,
+        // Hadron Engine and Delta Stream (Mega Rayquaza's row was here), and
+        // Seed Sower and Orichalcum Pulse, whose damage half alone worked.
+        for (const name of FIELD_SETTER_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the formes that change mid-floor (#6486, part 18): Wishiwashi,
+        // Minior, Morpeko, Palafin, Aegislash and Terapagos had nothing else.
+        for (const name of FORME_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the ability swaps (#6486, part 17): Yamask, Cofagrigus,
+        // Passimian and Runerigus had nothing else, and Trace was declined.
+        for (const name of SWAP_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And charge, copying and partners (#6486, part 21): Oricorio had
+        // nothing else, and Silvally's RKS System is declined with a reason.
+        for (const name of CHARGE_DANCE_ABILITIES) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
-        // which is how it left out a Deerling's Sap Sipper (built since) and
-        // would leave out a Sandile's Moxie.
-        expect(row('Moxie')[1].split(', ')).toContain('Sandile');
+        // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie,
+        // a Granbull's Quick Feet, behind its Intimidate, a Seismitoad's
+        // Poison Touch, behind its Swift Swim, a Gothita's Competitive,
+        // behind its Frisk, and a Duraludon's Heavy Metal, behind its Light
+        // Metal. All are built since, and no Pokémon is left whose second
+        // ability is unbuilt (#6486, part 14), so `missing` above, built from
+        // both slots, is what holds the rule.
     });
 
     it('names the Explorers of Sky abilities that are not implemented yet, plainly', () => {
         const eos = new Set<string>([...pmdGenerations.get(4).abilities].map(a => a.name));
         const unbuiltEos = ABILITY_UNBUILT.rows.map(row => row[0]).filter(name => eos.has(name));
         expect(ABILITY_UNBUILT_EOS).toEqual(unbuiltEos);
-        expect(unbuiltEos.length).toBeGreaterThan(0);
+        // Honey Gather was the last (#6486, part 13), and the page says so
+        // rather than listing nobody.
+        expect(unbuiltEos).toEqual([]);
         const text = prose('abilities');
         expect(text).toContain('not implemented yet');
-        for (const name of unbuiltEos) expect(text, name).toContain(name);
+        expect(text).toContain('None of them is in Explorers of Sky: every one came to the main series after it.');
+        expect(text).not.toContain('0 of them are in Explorers of Sky');
         // Every Explorers of Sky ability a Pokémon has is either in the table
         // or named here as not implemented: none is left out.
         const held = new Set<string>();
@@ -519,8 +618,10 @@ describe('player wiki derived tables', () => {
     });
 
     it('builds the item catalogue from the registry and covers everything but furniture, retired items and the Egg', () => {
+        // The lookalikes have a table of their own (doc 06 §3.12), and are in
+        // no category table: there their row would tell their disguise.
         const catalogue = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
-            KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE];
+            KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE, LOOKALIKE_TABLE];
         const listed = catalogue.flatMap(table => table.rows.map(row => row[0]));
         const names = new Set(Object.values(ITEM_REGISTRY).map(item => item.name));
         for (const name of listed) expect(names.has(name), name).toBe(true);
@@ -535,6 +636,26 @@ describe('player wiki derived tables', () => {
         for (const table of catalogue) for (const row of table.rows) expect(row[1].length, row[0]).toBeGreaterThan(5);
         expect(KEY_BOX_TABLE.rows.map(row => row[0])).toContain('Link Box');
         expect(TOOL_TABLE.rows.map(row => row[0])).toContain('Watering Can');
+        // The Plain Seed is a real seed, not a lookalike.
+        expect(SEED_ORB_TABLE.rows.map(row => row[0])).toContain('Plain Seed');
+    });
+
+    it('tells each lookalike’s truth in one table, and in no category table (doc 06 §3.12)', () => {
+        const lookalikes = Object.values(ITEM_REGISTRY).filter(item => item.lookalike);
+        expect(LOOKALIKE_TABLE.headings).toEqual(['Item', 'Looks like', 'What it really does', 'Sells for']);
+        expect(LOOKALIKE_TABLE.rows.map(row => row[0])).toEqual(lookalikes.map(item => item.name).sort((a, b) => a.localeCompare(b)));
+        for (const item of lookalikes) {
+            const row = LOOKALIKE_TABLE.rows.find(r => r[0] === item.name)!;
+            expect(row[2], item.id).toBe(item.lookalike!.truth);
+            expect(row[3], item.id).toBe(`${item.sellPrice} Poké`);
+        }
+        expect(LOOKALIKE_TABLE.rows.find(r => r[0] === 'Oren Berry')![1]).toBe('Oran Berry');
+        expect(LOOKALIKE_TABLE.rows.find(r => r[0] === 'Gaggle Specs')![1]).toBe('Goggle Specs');
+        const categoryRows = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
+            KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE].flatMap(table => table.rows.map(row => row[0]));
+        for (const item of lookalikes) expect(categoryRows, item.id).not.toContain(item.name);
+        const topic = section('items').topics.find(t => t.title === 'Lookalike items')!;
+        expect(topic.table).toBe(LOOKALIKE_TABLE);
     });
 
     it('says "Tradable at the Trade Post" only of what the Post will list', () => {
@@ -863,7 +984,10 @@ describe('player wiki lines the #5448 audits corrected', () => {
     });
 
     it('reads the Gummi belly and IQ from the registry; every Gummi raises IQ, the Rainbow Gummi too (Discord 2026-12-08)', () => {
+        // The Wander Gummi is named Gummi and raises no IQ, but it is a
+        // lookalike (doc 06 §3.12), not food: it is in its own table.
         expect(BELLY_GUMMIS).toEqual([]);
+        expect(ITEM_REGISTRY['wander_gummi'].effect.kind).not.toBe('iq-gain');
         const food = section('items').topics.find(t => t.title === 'Food, berries and drinks')!.paragraphs!.join(' ');
         expect(food).toContain('Gummis raise IQ (see Recruitment & IQ).');
         expect(food).not.toContain('Rainbow Gummi');

@@ -68,12 +68,59 @@ const SCALAR_WORDS: Record<string, Record<number, string>> = {
     floorEntryTeamHeal: { 0.25: 'a quarter of its maximum HP' },
     berryHeal: { [1 / 3]: 'a third of its maximum HP' },
     berryEffectScalar: { 2: 'double' },
+    leaveHeal: { [1 / 3]: 'a third of its maximum HP' },
+    pinchWarp: { 0.5: 'above half its maximum HP to half or less' },
+    hitStatChange: { 0.5: 'from above half its maximum HP to half or less' },
+    moveStrikesAgain: { 0.25: 'dealing a quarter of the damage' },
+    weightScalar: { 2: 'counts as twice as heavy', 0.5: 'counts as half as heavy' },
+    freshTargetPower: { 2: 'deal double damage' },
+    highestStatBoost: { 1.3: 'its highest stat is 1.3 times as high' },
+    fieldStatBoost: { [4 / 3]: 'a third higher' },
+    formeChange: { 0.25: 'while its HP is above a quarter of its maximum', 0.5: 'while its HP is above half of its maximum' },
 };
+
+/** How a terrain is named in a line (`terrainSetter`, `hitSetsField`, `fieldStatBoost`). */
+const TERRAIN_WORDS: Record<string, string> = {
+    electricTerrain: 'Electric Terrain',
+    grassyTerrain: 'Grassy Terrain',
+    mistyTerrain: 'Misty Terrain',
+    psychicTerrain: 'Psychic Terrain',
+};
+
+/** Why a terrain an ability lays is solo-only, as its lines say it. */
+const TERRAIN_SOLO_ONLY = [/^In a solo run, /, /On a party floor it lays none/];
 
 /** How a line names the team abilities' reach (`teammatesNear`). */
 const TEAM_REACH = `within ${BALANCE.abilities.teamAbilityRadius} tiles of it`;
 
 const STAT_WORDS: Record<'atk' | 'def' | 'spa', string> = { atk: 'Attack', def: 'Defense', spa: 'Special Attack' };
+
+/** When the floor-entry abilities act (`TurnEngine.applyFloorEntryAbilities`), as their lines open. */
+const ON_ARRIVAL = /^When a floor begins with it there, or when it turns up partway through one, /;
+
+/** How an on-hit stat change's line names each stat it moves (`hitStatChange`). */
+const HIT_STAT_WORDS: Record<'atk' | 'def' | 'spa' | 'spd', RegExp> = {
+    atk: /\bAttack\b/,
+    def: /\bDefense\b/,
+    spa: /\bSpecial Attack\b/,
+    spd: /\bSpecial Defense\b/,
+};
+
+/** How an on-hit stat change's line names the hits that set it off. */
+function hitTriggerWords(on: Extract<PMDAbilityMechanic, { kind: 'hitStatChange' }>['on']): (string | RegExp)[] {
+    switch (on) {
+        case 'any':
+            return [/another Pokémon's attack damages it|When a hit takes it/];
+        case 'physical':
+            return [/physical move or a regular attack damages it/];
+        case 'contact':
+            return [/contact move or a regular attack damages it/];
+        case 'wind':
+            return [/Wind moves/];
+        default:
+            return on.types.map(type => `${type}-type`);
+    }
+}
 
 function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
     switch (mechanic.kind) {
@@ -101,6 +148,21 @@ function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
             return mechanic.fraction;
         case 'berryEffectScalar':
             return mechanic.scalar;
+        case 'leaveHeal':
+            return mechanic.fraction;
+        case 'pinchWarp':
+            return mechanic.hpFraction;
+        case 'hitStatChange':
+            return mechanic.crossesHp;
+        case 'moveStrikesAgain':
+            return mechanic.damageScale;
+        case 'weightScalar':
+        case 'freshTargetPower':
+        case 'highestStatBoost':
+        case 'fieldStatBoost':
+            return mechanic.scalar;
+        case 'formeChange':
+            return mechanic.fraction;
         default:
             return undefined;
     }
@@ -161,7 +223,8 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             );
             break;
         case 'weatherSetter':
-            out.push(/^In a solo run, /, /On a party floor it does nothing\./, WEATHER_WORDS[mechanic.weather]);
+            // Settled for every team on a party floor (floor-weather.ts, `wab`).
+            out.push(/^When a floor begins with it on the floor, /, /On a party floor it counts too/, WEATHER_WORDS[mechanic.weather]);
             if (mechanic.weather === 'sandstorm') out.push(`${BALANCE.damagingWeatherTurns} turns`);
             break;
         case 'speedBoost':
@@ -312,6 +375,280 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         case 'statusMoldBreaker':
             out.push(/the target's abilities do nothing against them/, /damaging moves are not changed/);
+            break;
+        case 'leaveHeal':
+            out.push(/leaves a floor by the stairs/, /pitfall/, /hands the lead to a teammate/, /Heal Block stops it/);
+            break;
+        case 'pinchWarp':
+            out.push(/^The first time on a floor that a hit/, /Warp Trap/, /Suction Cups or Ingrain/, /A team's leader is never affected/);
+            break;
+        case 'hitStatChange':
+            out.push(...hitTriggerWords(mechanic.on));
+            if (mechanic.on !== 'wind') out.push(/and it survives/);
+            for (const [stat, stages] of Object.entries(mechanic.stages)) {
+                if (!stages) continue;
+                if (stat === 'spe') {
+                    // One level, however many stages: the dungeon's speed rule.
+                    const who = mechanic.target === 'holder' ? 'it' : mechanic.target === 'attacker' ? 'the attacker' : 'moves';
+                    out.push(new RegExp(`${who === 'moves' ? '' : who + ' '}moves one level ${stages > 0 ? 'faster' : 'slower'} for a while`));
+                    continue;
+                }
+                out.push(HIT_STAT_WORDS[stat as 'atk' | 'def' | 'spa' | 'spd'], stages > 0 ? /\brises?\b/ : /\bfalls?\b/);
+                out.push(`by ${STAGE_WORDS[Math.abs(stages)]} stage${Math.abs(stages) === 1 ? '' : 's'}`);
+            }
+            if (mechanic.target === 'around') {
+                out.push(`within ${mechanic.radius ?? BALANCE.abilities.cottonDownRadius} tiles of it`, /A team's leader is never slowed/);
+            }
+            break;
+        case 'knockoutStatRise':
+            out.push(/^When its move or its regular attack knocks out another Pokémon and it is still standing/, /rises by one stage/);
+            if (mechanic.stat === 'highest') {
+                out.push(/its highest stat of Attack, Defense, Special Attack, Special Defense and Speed/, /moves one level faster for a while/);
+            } else if (mechanic.stat === 'spe') {
+                out.push(/moves one level faster for a while/);
+            } else {
+                out.push(new RegExp(`its ${HIT_STAT_WORDS[mechanic.stat].source} rises`));
+            }
+            break;
+        case 'faintStatRise':
+            out.push(/^When any other Pokémon on the floor faints/, /A team leader's fall is not counted/);
+            if (mechanic.stat !== 'spe') out.push(new RegExp(`its ${HIT_STAT_WORDS[mechanic.stat].source} rises by one stage`));
+            break;
+        case 'faintedTeamPower':
+            out.push(
+                `${pct(mechanic.step)} more damage for each Pokémon on its own side that has fainted on this floor`,
+                `counting up to ${mechanic.max} of them`,
+                /A team leader's fall is not counted/,
+            );
+            break;
+        case 'knockoutHurtsAttacker':
+            out.push(/^When a move or a regular attack knocks it out/, /loses as much HP as the hit took from it/, /Magic Guard/, /Damp does not stop it/);
+            break;
+        case 'afflictedSpeedUp':
+            out.push(
+                /^While it has a harmful status, it moves /,
+                `moves ${STAGE_WORDS[mechanic.levels]} level${mechanic.levels === 1 ? '' : 's'} faster`,
+                /when the last one is cured or wears off/,
+                /Paralysis here does not slow a Pokémon but makes it lose turns, and it still loses them/,
+            );
+            break;
+        case 'floorEntrySlow':
+            out.push(
+                ON_ARRIVAL,
+                `moves one level slower for its next ${mechanic.turns} turns`,
+                /Its Attack is not lowered/,
+                /A Wonder Tile ends the slowdown early/,
+            );
+            break;
+        case 'floorEntryStatRise':
+            out.push(ON_ARRIVAL, new RegExp(`its ${STAT_WORDS[mechanic.stat]} rises by one stage[.]$`));
+            break;
+        case 'floorEntryFoeDrop':
+            out.push(
+                ON_ARRIVAL,
+                `each Pokémon on the other side within ${mechanic.radius} tiles of it loses one stage of evasion`,
+                /cannot lower, or one under Mist, keeps its evasion/,
+            );
+            break;
+        case 'strikeStatus':
+            out.push(
+                mechanic.contactOnly
+                    ? /^When its contact move or its regular attack damages another Pokémon and leaves it standing/
+                    : /^When its move or its regular attack damages another Pokémon and leaves it standing/,
+                `${pct(mechanic.chance)} chance`,
+                STATUS_WORDS[mechanic.status] ?? `<no word for ${mechanic.status}>`,
+                /Shield Dust is not affected/,
+            );
+            break;
+        case 'poisonConfuses':
+            out.push(/its move or its regular attack poisons or badly poisons/, /\bconfused\b/);
+            break;
+        case 'poisonsAnyType':
+            out.push(/Poison and bad poison it lays/, /Poison- and Steel-type/);
+            break;
+        case 'hitDisablesMove':
+            out.push(
+                /^When another Pokémon's move damages it and it survives/,
+                `${pct(mechanic.chance)} chance to be disabled`,
+                /regular attack is not a move, so it cannot be disabled/,
+            );
+            break;
+        case 'hitLaysTrap':
+            out.push(
+                /^In a solo run, when a wild Pokémon with it survives a physical hit from the player's team/,
+                `a ${mechanic.trap} Trap, already seen, appears on the attacker's tile`,
+                /on the player's team it does nothing/,
+                /on a party floor it does nothing/,
+            );
+            break;
+        case 'dropAnswer':
+            out.push(
+                `For each of its stats a foe lowers, its ${STAT_WORDS[mechanic.stat]} rises by ${STAGE_WORDS[mechanic.stages] ?? `<${mechanic.stages}>`} stage`,
+                /movement speed counts/,
+                /Contrary turns into a drop/,
+                /A drop it makes itself does not, nor one that is kept off/,
+                /Intimidate here is a flat cut .* so it does not set it off/,
+            );
+            break;
+        case 'copyFoeRaise':
+            out.push(
+                /^In a solo run, /,
+                `when a foe within ${mechanic.radius} tiles of it has a stat raised, it gets the same raise, once`,
+                /never copied in turn/,
+                /On a party floor it does nothing\./,
+            );
+            break;
+        case 'intimidateImmunity':
+            out.push(/Intimidate does not cut the damage of its physical hits/);
+            break;
+        case 'moveAnchor':
+            out.push(/Another Pokémon's Roar, Whirlwind, Dragon Tail, Circle Throw or Fling cannot move it from its tile/, /warp trap/);
+            break;
+        case 'floorEntryFind':
+            out.push(
+                /^When a floor begins, if it is on a player's team, is not the leader and holds nothing,/,
+                `a ${pct(mechanic.chance)} chance to find a Nectar and hold it`,
+            );
+            break;
+        case 'fetchMissedThrow':
+            out.push(/^Once a floor, while it holds nothing,/, /throws that hits no Pokémon comes back to it/, /Its own throws come back to it first/);
+            break;
+        case 'strikeTakesItem':
+        case 'contactTakesItem':
+            out.push(
+                mechanic.kind === 'strikeTakesItem'
+                    ? /^When its move or regular attack damages a foe that holds an item, and leaves it standing,/
+                    : /^When a foe that holds an item hits it with a contact move or a regular attack, and it survives,/,
+                /it takes that item into its own empty hands/,
+                /stuck in place, or held by Sticky Hold, stays put/,
+                /Unburden answers the loss/,
+                /A wild Pokémon drops what it took where it faints/,
+                /On a party floor only the floor host's game moves an item/,
+            );
+            break;
+        case 'convertMoveType':
+            out.push(
+                `Its ${mechanic.from}-type moves are ${mechanic.to}-type moves, with a fifth more power`,
+                `Everything that reads a move's type reads ${mechanic.to}`,
+                /A move whose type comes from something else keeps it/,
+                /Its regular attack stays typeless/,
+            );
+            break;
+        case 'moveStrikesAgain':
+            out.push(
+                /^When it leads a player's team, each damaging move it uses strikes a second time/,
+                /for the one PP the move costs/,
+                /A move that deals a set amount, such as Seismic Toss, deals it in full again/,
+                /A move that already strikes more than once, and its regular attack, strike as usual/,
+            );
+            break;
+        case 'weightScalar':
+            out.push(
+                /wherever a move reads a Pokémon's weight/,
+                mechanic.scalar > 1
+                    ? /Low Kick and Grass Knot hit it harder, Heavy Slam and Heat Crash hit it less hard, and its own Heavy Slam and Heat Crash hit harder/
+                    : /Low Kick and Grass Knot hit it less hard, Heavy Slam and Heat Crash hit it harder, and its own Heavy Slam and Heat Crash hit less hard/,
+                /the two cancel out/,
+            );
+            break;
+        case 'freshTargetPower':
+            out.push(/^Its moves and regular attack deal/, /in the turn it arrives where it stands/, /warped/);
+            break;
+        case 'terrainSetter':
+            out.push(
+                ...TERRAIN_SOLO_ONLY,
+                `${TERRAIN_WORDS[mechanic.terrain]} covers the whole floor`,
+                /until another terrain replaces it or a move ends it/,
+                /the first of Electric, Grassy, Misty and Psychic Terrain/,
+            );
+            break;
+        case 'hitSetsField':
+            out.push(/another Pokémon's move or regular attack damages it and it survives/);
+            if (mechanic.weather) {
+                out.push(WEATHER_WORDS[mechanic.weather], `${BALANCE.damagingWeatherTurns} turns`, /floor host's game starts it/);
+            }
+            if (mechanic.terrain) {
+                out.push(
+                    ...TERRAIN_SOLO_ONLY,
+                    TERRAIN_WORDS[mechanic.terrain],
+                    `${BALANCE.floorConditionTurns[mechanic.terrain]} turns`,
+                );
+            }
+            break;
+        case 'fieldStatBoost':
+            out.push(
+                mechanic.weather ? /In sun, however it came, / : /On Electric Terrain, however it came, /,
+                mechanic.stat === 'atk' ? /its Attack is/ : /its Special Attack is/,
+                mechanic.stat === 'atk' ? /its physical moves and its regular attack deal a third more damage/ : /its special moves deal a third more damage/,
+            );
+            if (mechanic.terrain) out.push(/It need not be touching the ground/);
+            break;
+        case 'strongWinds':
+            out.push(/While it is on the floor, no move is super effective on a Pokémon for being Flying-type/, /Electric-, Ice- and Rock-type moves/);
+            break;
+        case 'formeChange':
+            // Every forme ability says who changes and, but for Hunger
+            // Switch's same-stat flip, what a change of forme keeps.
+            out.push("Only a Pokémon on a player's team changes: a wild one stays in the form it appeared in.");
+            if (mechanic.when !== 'eachTurn') out.push(/with whatever it has gained on top kept and its HP at the same share/);
+            out.push(
+                {
+                    hpAbove: /^As a floor begins with it there, and at the end of each of its turns/,
+                    eachTurn: /^At the end of each of its turns/,
+                    leavingFloor: /by leaving a floor through the stairs or a pitfall, or as a team leader by handing the lead/,
+                    floorEntry: /^As a floor begins with it there/,
+                    stance: /^Just before an Aegislash uses a damaging move or its regular attack/,
+                }[mechanic.when],
+            );
+            if (mechanic.when === 'eachTurn') out.push(/without a word in the log/, /Aura Wheel/);
+            break;
+        case 'contactGivesAbility':
+            // Mummy, Lingering Aroma (#6486, part 17): its own name, the blow,
+            // how long, and who keeps theirs.
+            out.push(
+                /^When a contact move or the regular attack of another Pokémon damages it, the attacker's ability becomes /,
+                /in place of both of its own until the end of the floor/,
+                /already has/,
+                /belongs to its species or form/,
+            );
+            break;
+        case 'contactSwapsAbility':
+            out.push(
+                /^When a contact move or the regular attack of another Pokémon damages it, the two trade abilities until the end of the floor/,
+                /the attacker takes Wandering Spirit/,
+                /no ability working/,
+                /belongs to its species or form/,
+                /On a party floor, a Pokémon of a player who is not the floor host trades only when its own hit sets this off/,
+            );
+            break;
+        case 'inheritsFaintedAbility':
+            out.push(
+                `When a teammate within ${mechanic.radius} tiles of it faints`,
+                /until the end of the floor, giving up Receiver/,
+                /such as Trace, Receiver, Illusion or Wonder Guard/,
+                "A team leader's fall is not counted.",
+            );
+            break;
+        case 'floorEntryCopyAbility':
+            out.push(
+                /^When a floor begins with it there, or when it turns up partway through one, it copies the ability of the nearest foe/,
+                /until the end of the floor/,
+                /a copied Intrepid Sword raises its Attack as it arrives/,
+                /does not change the floor's weather/,
+                /such as Trace, Receiver, Illusion or Wonder Guard/,
+            );
+            break;
+        case 'highestStatBoost':
+            out.push(
+                mechanic.weather ? /^In sun, / : /^On Electric Terrain, /,
+                /makes the moves it strikes with that stat hit harder/,
+                /makes the moves that strike that stat hurt it less/,
+                `If Speed is highest, it moves ${STAGE_WORDS[mechanic.speedLevels]} level faster instead`,
+                mechanic.weather ? /for as long as the sun lasts/ : /for as long as the terrain lasts/,
+                /without stages/,
+                /on a tie the first of Attack, Defense, Special Attack, Special Defense and Speed wins/,
+            );
+            if (mechanic.terrain) out.push(/It need not be touching the ground/);
             break;
         default:
             break;

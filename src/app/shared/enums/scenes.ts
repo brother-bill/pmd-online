@@ -49,10 +49,16 @@ export enum Scenes {
     Colosseum = 'ColosseumScene',
     /**
      * The Lampkeepers' Guild's hall (R83): the room the A1-4 induction is
-     * played in, walkable. Reached through the tree-hut door on the Guild
-     * Grounds, and a district map like any other (`guild-hall.scene.ts`).
+     * played in, walkable. Reached down the guild's stairs in the square
+     * (doc 87 §3), and a district map like any other (`guild-hall.scene.ts`).
      */
     GuildHall = 'GuildHallScene',
+    /**
+     * The Pelipper Post Office (doc 87 §2): the room behind the Guild
+     * Grounds' Pelipper door, where the postmaster and the sorter keep the
+     * Trade Post. A district map like the guild hall (`post-office.scene.ts`).
+     */
+    PostOffice = 'PostOfficeScene',
     /**
      * A developer map preview of a painting with no walkable map of its own
      * (a boss arena's backdrop, a story stage): Dev tools → Maps → Map
@@ -75,4 +81,19 @@ export enum Scenes {
     RegionHarrowfield = 'HarrowfieldScene',
     /** Lastlight, the World's Edge's lamp at the end of the road (doc 71 §2). */
     RegionLastlight = 'LastlightScene',
+    /**
+    /**
+     * The story sets (doc 70 §14.1): a walkable map for a beat that has no
+     * place of its own, told on it when the square hands the beat over
+     * (R85) and reached no other way (no Visit on the gate). Team Rascal's
+     * hideout behind the old mill, A3-3b's and A3-4a's.
+     */
+    SetHideout = 'HideoutSetScene',
+    /** The top of Temporal Tower at dusk, A3-2a's story set. */
+    SetTemporalSummit = 'TemporalSummitScene',
+    /**
+     * Evensong, the Partner's town after the epilogue (doc 71 A4-7c, §15
+     * item 14): a story place, not a `REGIONS` row, walked like a region map.
+     */
+    RegionEvensong = 'EvensongScene',
 }

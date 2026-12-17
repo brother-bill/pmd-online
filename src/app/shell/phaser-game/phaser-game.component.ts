@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { SparArenaEntryService } from '../../features/multiplayer/services/spar-arena-entry.service';
 import { PartyInviteService } from '../../features/multiplayer/services/party-invite.service';
+import { PartyStoryListener } from '../../features/player-stories/services/party-story-listener';
 import { WorldRestartNoticeService } from '../../features/multiplayer/services/world-restart-notice.service';
 import { PartyWorldOfferService } from '../../features/multiplayer/services/party-world-offer.service';
 import { TradePromptService } from '../../features/multiplayer/services/trade-prompt.service';
@@ -346,6 +347,9 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // also makes the trade session's boot call, which rolls the trade
         // ledger forward before gameplay can move a bag stack (TR-2, TR-4).
         inject(TradePromptService).start();
+        // And a party member's story (doc 90 §9): an offer can land at any
+        // moment, and asks this player whether to watch it.
+        inject(PartyStoryListener).start();
         // A scene ledger replay's parked save, left by a reload mid-replay,
         // goes back before the player plays on (`SceneLedgerStageService`).
         inject(SceneLedgerStageService).start();

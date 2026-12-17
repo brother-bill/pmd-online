@@ -5,7 +5,8 @@
  * gate's setting-out strip never disagree about where somebody is. It reads
  * the coarse `location` every build sends, and the two party-only fields a
  * newer build adds: `dungeonId` ("Mt. Faraway B6F" instead of "B6F") and
- * `placeKey` (a region map's region, or a town room such as the guild hall). Anything it
+ * `placeKey` (a region map's region, a story place such as Evensong, or a
+ * town room such as the guild hall). Anything it
  * cannot resolve falls back to what an older build would have said.
  */
 import { dungeonNameById } from '../../../shared/config/dungeon-registry';
@@ -14,6 +15,7 @@ import { RAID_ID } from '../../../shared/config/raid-config';
 import { getRegion, placementFor } from '../../../shared/config/regions/regions.config';
 import { REGION_ICON_IDS, type RegionIconId } from '../../../shared/components/region-icon/region-icon.types';
 import { locationKeyFor, type PresenceLocation } from '../../../shared/config/scene-registry';
+import { storyPlaceNameKey } from '../../../shared/config/regions/story-places';
 
 /**
  * The town's rooms whose presence is a `zone` (R83's guild hall: a presence
@@ -22,8 +24,11 @@ import { locationKeyFor, type PresenceLocation } from '../../../shared/config/sc
  * "Friend Area".
  */
 export const GUILD_HALL_PLACE_KEY = 'guild-hall';
+/** The Pelipper Post Office's (doc 87 §2.4), the hall's shape. */
+export const POST_OFFICE_PLACE_KEY = 'post-office';
 export const TOWN_PLACE_LABEL_KEYS: Readonly<Record<string, string>> = {
     [GUILD_HALL_PLACE_KEY]: 'story.party.location.guildHall',
+    [POST_OFFICE_PLACE_KEY]: 'story.party.location.postOffice',
 };
 
 /** The presence fields the label reads: a structural slice of `PeerPresence`. */
@@ -60,6 +65,9 @@ export function locationLabelFor(presence: LocationLabelInput, t: LocationTransl
     }
     const region = presence.placeKey ? getRegion(presence.placeKey) : undefined;
     if (region) return t(`${region.keyBase}.name`);
+    // A story place walked like a region map (Evensong), which no region names.
+    const storyPlace = storyPlaceNameKey(presence.placeKey);
+    if (storyPlace) return t(storyPlace);
     const townPlace = presence.placeKey && Object.hasOwn(TOWN_PLACE_LABEL_KEYS, presence.placeKey)
         ? TOWN_PLACE_LABEL_KEYS[presence.placeKey]
         : undefined;

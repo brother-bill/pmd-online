@@ -1,12 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslateLoader } from '@ngx-translate/core';
 import {
+    OwnStorySuggestionPageSchema,
     STORY_SUGGESTION_ERRORS,
     STORY_SUGGESTION_LOCALES,
     SubmitStorySuggestionSchema,
     flattenPack,
     pmdStory,
     type FlatPack,
+    type OwnStorySuggestion,
     type StorySuggestionLocale,
 } from '@singularity/pmd-contracts';
 import { firstValueFrom } from 'rxjs';
@@ -63,8 +65,40 @@ export type StorySuggestionOutcome =
     | 'failed'
     | 'unavailable-build';
 
-/** The route, from its contract (`pmdSubmitStorySuggestion`). */
+/**
+ * What `mine()` read.
+ *
+ * - `mine`: the player's own suggestions, every status, newest first.
+ * - `guest`: nobody is signed in; nothing was asked.
+ * - `failed`: no answer, an answer nobody planned for, or one the contract's
+ *   schema refuses.
+ * - `unavailable-build`: a build with no server; nothing was asked.
+ */
+export type OwnStorySuggestions =
+    | { readonly kind: 'mine'; readonly items: readonly OwnStorySuggestion[] }
+    | { readonly kind: 'guest' | 'failed' | 'unavailable-build' };
+
+/**
+ * How a withdraw ended. The dialog keys each one.
+ *
+ * - `withdrawn` (204): deleted; it no longer waits.
+ * - `not-found` (404): no such suggestion of the player's (already gone).
+ * - `reviewed` (409): approved or rejected meanwhile, so it stays.
+ * - `signed-out`, `throttled` (429), `failed`, `unavailable-build`: as for a send.
+ */
+export type StorySuggestionWithdrawOutcome = 'withdrawn' | 'not-found' | 'reviewed' | 'signed-out' | 'throttled' | 'failed' | 'unavailable-build';
+
+/** The routes, from their contract. */
 const SUGGEST_PATH = pmdStory.pmdSubmitStorySuggestion.path;
+const MINE_PATH = pmdStory.pmdListMyStorySuggestions.path;
+const WITHDRAW_PATH = pmdStory.pmdWithdrawStorySuggestion.path;
+
+const WITHDRAW_BY_STATUS: Readonly<Record<number, StorySuggestionWithdrawOutcome>> = {
+    401: 'signed-out',
+    404: 'not-found',
+    409: 'reviewed',
+    429: 'throttled',
+};
 
 /** The schema's refusals the dialog tells apart; any other issue is `invalid`. */
 const REFUSALS: readonly (readonly [string, StorySuggestionOutcome])[] = [
@@ -97,6 +131,13 @@ const BY_STATUS: Readonly<Record<number, StorySuggestionOutcome>> = {
  *   stamp applies) once each per session.
  * - `submit(draft)`: checked first, sent with the session cookie, answered
  *   with a {@link StorySuggestionOutcome}.
+ * - `mine()`: the signed-in player's own suggestions
+ *   (`GET /pmd/story/suggestions/mine`, doc 90 §13.5's author view, PS-13),
+ *   whichever page sent them, the wiki's included: the same store. Never
+ *   another player's: the route answers only the caller's. Each call asks
+ *   again; the Lines dialog keeps the answer for its life and asks again
+ *   after a send or a withdraw.
+ * - `withdraw(id)`: takes back one of them while it waits.
  */
 @Injectable({ providedIn: 'root' })
 export class StorySuggestionService {
@@ -154,6 +195,57 @@ export class StorySuggestionService {
                 this.auth,
             );
             return await outcomeOf(response);
+        } catch {
+            return 'failed';
+        }
+    }
+
+    /**
+     * The player's own suggestions, every status, newest first, read page by
+     * page (`BALANCE.storySuggestionsMine`). Signed in only: a guest, or a
+     * build with no server, asks nothing. Never throws.
+     */
+    async mine(): Promise<OwnStorySuggestions> {
+        if (!this.online) return { kind: 'unavailable-build' };
+        if (!this.auth.isSignedIn()) return { kind: 'guest' };
+        const { pageSize, maxPages } = BALANCE.storySuggestionsMine;
+        const items: OwnStorySuggestion[] = [];
+        let cursor: string | null = null;
+        try {
+            for (let page = 0; page < maxPages; page++) {
+                const query = new URLSearchParams({ limit: String(pageSize) });
+                if (cursor !== null) query.set('cursor', cursor);
+                const response = await pmdApiFetch(
+                    `${MINE_PATH}?${query}`,
+                    { headers: { Accept: 'application/json' }, signal: timeoutSignal(BALANCE.bugReport.sendTimeoutMs) },
+                    this.auth,
+                );
+                if (response.status === 401) return { kind: 'guest' };
+                if (!response.ok) return { kind: 'failed' };
+                const parsed = OwnStorySuggestionPageSchema.safeParse(await response.json());
+                if (!parsed.success) return { kind: 'failed' };
+                items.push(...parsed.data.items);
+                if (!parsed.data.hasMore || parsed.data.nextCursor === null) break;
+                cursor = parsed.data.nextCursor;
+            }
+        } catch {
+            return { kind: 'failed' };
+        }
+        return { kind: 'mine', items };
+    }
+
+    /** Withdraw the player's suggestion `id` while it waits, or say why not. Never throws. */
+    async withdraw(id: string): Promise<StorySuggestionWithdrawOutcome> {
+        if (!this.online) return 'unavailable-build';
+        if (!this.auth.isSignedIn()) return 'signed-out';
+        try {
+            const response = await pmdApiFetch(
+                WITHDRAW_PATH.replace('{id}', encodeURIComponent(id)),
+                { method: 'DELETE', headers: { Accept: 'application/json' }, signal: timeoutSignal(BALANCE.bugReport.sendTimeoutMs) },
+                this.auth,
+            );
+            if (response.ok) return 'withdrawn';
+            return WITHDRAW_BY_STATUS[response.status] ?? 'failed';
         } catch {
             return 'failed';
         }

@@ -7,6 +7,7 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { PLAYER_STORY_SHELF, SceneLedgerService } from '../../../services/scene-ledger.service';
 import type {
     LedgerReplayResult,
@@ -126,7 +127,8 @@ function writeOpen(open: ReadonlySet<string>): void {
  * Under the list, "Start from a template" (doc 90 §5) lists the templates
  * the shelf offers this save (one from the story only once its scene is
  * seen), with "Lines from the story" folded, as it holds a row per scene;
- * Use opens the editor on a copy, as New story does.
+ * Use opens the editor on a copy, as New story does. Import a story (doc 90
+ * §7) opens the importer beside New story, and names the story it kept.
  */
 @Component({
     selector: 'app-scene-ledger-dialog',
@@ -151,8 +153,12 @@ function writeOpen(open: ReadonlySet<string>): void {
                         <p class="ledger-hint" data-testid="player-stories-unavailable">{{ t('story.ledger.stories.unavailable') }}</p>
                     } @else {
                         <p class="ledger-hint">{{ t('story.ledger.stories.hint') }}</p>
-                        <button type="button" libGameBtn class="new-story" data-testid="player-story-new" [disabled]="storyBusy()"
-                            (click)="newStory()">{{ t('story.ledger.stories.new') }}</button>
+                        <span class="story-starts">
+                            <button type="button" libGameBtn class="new-story" data-testid="player-story-new" [disabled]="storyBusy()"
+                                (click)="newStory()">{{ t('story.ledger.stories.new') }}</button>
+                            <button type="button" libGameBtn variant="secondary" class="new-story" data-testid="player-story-import"
+                                [disabled]="storyBusy()" (click)="importStory()">{{ t('story.ledger.stories.import') }}</button>
+                        </span>
                         @if (stories(); as listing) {
                             @if (listing.entries.length === 0) {
                                 <p class="ledger-hint" data-testid="player-stories-empty">{{ t('story.ledger.stories.empty') }}</p>
@@ -166,10 +172,19 @@ function writeOpen(open: ReadonlySet<string>): void {
                                             <button type="button" libGameBtn variant="secondary" data-story-play [disabled]="storyBusy()"
                                                 [attr.aria-label]="t('story.ledger.stories.play-named', { title: titleOf(entry) })"
                                                 (click)="playStory(entry)">{{ t('story.ledger.stories.play') }}</button>
+                                            @if (partyHere()) {
+                                                <button type="button" libGameBtn variant="secondary" data-story-show
+                                                    [disabled]="storyBusy() || entry.solo"
+                                                    [attr.aria-label]="t('story.ledger.stories.show-named', { title: titleOf(entry) })"
+                                                    (click)="showStory(entry)">{{ t('story.ledger.stories.show') }}</button>
+                                            }
                                             <button type="button" libGameBtn variant="secondary" data-story-edit [disabled]="storyBusy()"
                                                 [attr.aria-label]="t('story.ledger.stories.edit-named', { title: titleOf(entry) })"
                                                 (click)="editStory(entry)">{{ t('story.ledger.stories.edit') }}</button>
                                         </span>
+                                        @if (partyHere() && entry.solo) {
+                                            <span class="story-solo" data-story-solo>{{ t('story.ledger.stories.show-solo') }}</span>
+                                        }
                                     </li>
                                 }
                             </ul>
@@ -484,8 +499,14 @@ function writeOpen(open: ReadonlySet<string>): void {
                 gap: 6px;
             }
 
-            .new-story {
+            .story-starts {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
                 align-self: flex-start;
+            }
+
+            .new-story {
                 min-height: var(--ui-target-min, 24px);
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.4;
@@ -518,6 +539,14 @@ function writeOpen(open: ReadonlySet<string>): void {
             .story-actions {
                 display: flex;
                 gap: 6px;
+            }
+
+            /* Why Show the party is off for this story (doc 90 §9): in words, beside it. */
+            .story-solo {
+                flex-basis: 100%;
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.4;
+                color: var(--pmd-info);
             }
 
             .templates {
@@ -574,6 +603,9 @@ export class SceneLedgerDialogComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly data = inject<SceneLedgerDialogData | null>(DIALOG_DATA, { optional: true });
     protected readonly shelf = inject(PLAYER_STORY_SHELF);
+    private readonly party = inject(PartySessionService);
+    /** Others are in the party: a story can be shown to them (doc 90 §9). */
+    protected readonly partyHere = computed(() => this.party.peers().length > 0);
 
     protected readonly acts = signal<SceneLedgerAct[]>([]);
     protected readonly loaded = signal(false);
@@ -676,6 +708,21 @@ export class SceneLedgerDialogComponent {
             .finally(() => this.storyBusy.set(false));
     }
 
+    /** The importer over the ledger (doc 90 §7); the list is read again once it closes, and a story kept is named. */
+    protected importStory(): void {
+        if (this.storyBusy()) return;
+        this.storyBusy.set(true);
+        this.status.set('');
+        void this.shelf
+            .importStory()
+            .then(outcome => {
+                if (outcome) this.status.set(this.t('story.ledger.stories.imported', { title: textOf(outcome.imported, key => this.t(key)) }));
+                this.loadStories();
+            })
+            .catch(this.crashReports.reportRejection('scene-ledger/import-story'))
+            .finally(() => this.storyBusy.set(false));
+    }
+
     /** The scene editor over the ledger; the list is read again once it closes. */
     private openEditor(id: string | null): void {
         if (this.storyBusy()) return;
@@ -694,13 +741,27 @@ export class SceneLedgerDialogComponent {
      * the ledger opens again on this tab after.
      */
     protected playStory(entry: PlayerStoryShelfEntry): void {
+        this.sitStory(entry, 'play');
+    }
+
+    /**
+     * Show one of the player's stories to the party (doc 90 §9): each member
+     * is asked whether to watch, and it plays here for the player and every
+     * one who said Watch. As Play, the dialogs close first and the ledger
+     * opens again on this tab after, saying how it went.
+     */
+    protected showStory(entry: PlayerStoryShelfEntry): void {
+        if (entry.solo) return;
+        this.sitStory(entry, 'show');
+    }
+
+    private sitStory(entry: PlayerStoryShelfEntry, how: 'play' | 'show'): void {
         if (this.storyBusy()) return;
         this.storyBusy.set(true);
         const shelf = this.shelf;
         const dialogs = this.dialogs;
         dialogs.closeAll();
-        void shelf
-            .play(entry.id)
+        void (how === 'play' ? shelf.play(entry.id) : shelf.show(entry.id))
             .then(storyResult => {
                 dialogs.open<SceneLedgerDialogComponent, SceneLedgerDialogData, void>(SceneLedgerDialogComponent, {
                     data: { tab: 'stories', storyResult },

@@ -2,6 +2,7 @@ import type { DamageSource } from './defeat-report';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { TypeName } from '@pkmn/data';
 import type { PMDStatStages } from '../../../../shared/lib/pokemon-data';
+import type { PMDTerrain } from '../../../../shared/lib/pokemon-data/pmd-types';
 import type { TerrainTraversal } from './terrain-traversal';
 import type { AllyTactic } from './ally-tactics';
 import type { AddMessage, LogLine, LogParams } from '../../../../shared/lib/log-line/log-line';
@@ -22,6 +23,17 @@ export interface TravelSpeedChange {
     stages: number;
     /** The holder's world ticks left before this change wears off. */
     turnsLeft: number;
+    /**
+     * The ability that laid it (#6486, part 10): Slow Start's timed slow, so
+     * it can be told from the rest, or Quick Feet's held rise.
+     */
+    ability?: string;
+    /**
+     * Never counts down (`turnsLeft` is not read): it lasts until its
+     * ability lifts it (`holdTravelSpeed`), or a wipe takes every change.
+     * Quick Feet's, for as long as the holder has a harmful status.
+     */
+    held?: boolean;
 }
 
 export interface EntityStatus {
@@ -169,7 +181,9 @@ export interface EntityAction {
      * Confusion (doc 07 §1) rewrote this action's direction. Carried so the
      * resolver knows the swing is a flailing one: a confused attack ignores
      * the move's own side filter and hits whoever is standing there,
-     * teammates included.
+     * teammates included. A blinkered Pokémon's swing at whatever stopped
+     * its walk carries it too (`EnemyAI.blinkeredTurn`, #6643): it cannot
+     * see whose side the body in its way is on, so it treats it as a foe.
      */
     confused?: boolean;
     /**
@@ -364,6 +378,41 @@ export interface EntityStats {
      */
     grudge?: boolean;
     /**
+     * Emergency Exit / Wimp Out (#6486, part 7): set once the ability has
+     * fired on this floor (`abilityPinchWarp`), so it fires only the first
+     * time a hit takes the holder to half its HP. On stats rather than the
+     * body because a leader switch rebuilds every body on the same floor and
+     * keeps their stats (`statsAfterRebuild` with a `board`); the stairs
+     * clear it with the rest of the floor state.
+     */
+    pinchWarped?: boolean;
+    /**
+     * Ball Fetch (#6486, part 13): set once the holder has brought a missed
+     * throw back on this floor (`abilityFetchesMissedThrow`), so it does so
+     * once a floor. On stats for `pinchWarped`'s reason: a leader switch
+     * keeps it, and the stairs clear it.
+     */
+    ballFetched?: boolean;
+    /**
+     * Ability swaps (#6486, part 17): the one ability this body holds in
+     * place of both of its own (`ability`, `secondAbility`) for the rest of
+     * the floor, which Mummy, Lingering Aroma, Wandering Spirit, Receiver
+     * or Trace gave it. `activeAbilities` reads it, so every ability rule
+     * and the damage context do too, and Gastro Acid still switches it off.
+     * Set only through the engine's `changeAbilities`. On stats for
+     * `pinchWarped`'s reason: a leader switch keeps it, and the stairs clear
+     * it (`statsAfterRebuild`). It reaches the party on the combat sheet
+     * (`CombatSheet.abilityOverride`) and in presence (`ab`).
+     */
+    abilityOverride?: string;
+    /**
+     * Commander (#6486, part 21): set once a Commander holder near this
+     * Dondozo has raised its stats on this floor (`abilityCommandedPartner`),
+     * so it does so once a floor. On stats for `pinchWarped`'s reason: a
+     * leader switch keeps it, and the stairs clear it.
+     */
+    commanded?: boolean;
+    /**
      * The guard chain (EoS, doc 83 §3.14): how many guards in a row this
      * body has put up, each lowering the next one's odds (BALANCE.protect*,
      * `CombatResolver.rollProtectGuard`). `lastTurn` is the
@@ -476,7 +525,8 @@ export interface DungeonEntity {
     /**
      * The dex species of the forme this body fights in when a move switched
      * it (`battle-formes.ts`: Relic Song takes Meloetta to
-     * 'Meloetta-Pirouette'), absent for the base forme. Stats, types and
+     * 'Meloetta-Pirouette'), or its ability did (Schooling takes Wishiwashi
+     * to 'Wishiwashi-School'), absent for the base forme. Stats, types and
      * ability already reflect it (`reformStats`); `speciesName` stays the
      * identity, as with `megaForme`. Set only through the engine's
      * `changeForme`, on a party-side body.
@@ -551,6 +601,13 @@ export interface DungeonEntity {
      * living party" or "the enemies left on the floor" need no decoy branch.
      */
     isDecoy?: boolean;
+    /**
+     * Blinker (#6643): this AI-driven body's last turn was the swing at
+     * whatever stopped its straight walk, so its next walk sets off in a
+     * new random direction (`EnemyAI.blinkeredTurn`). Owner-local AI
+     * memory, like `lastKnownPlayerPos`: never on the wire.
+     */
+    blinkerSwung?: boolean;
 
     waitForAction(engine: TurnEngineContext, movementOnly?: boolean): Promise<EntityAction>;
     executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void>;
@@ -604,6 +661,12 @@ type CombatEventKey =
 export type CombatEvent = {
     [K in CombatEventKey]: { event: K; payload: EventMap[K] };
 }[CombatEventKey];
+
+/**
+ * What an ability's hit changes on the floor (`hitSetsField`: Sand Spit,
+ * Seed Sower): a sky, by the store's token, or a terrain.
+ */
+export type AbilityField = { weather: 'sandstorm' } | { terrain: PMDTerrain };
 
 export interface TurnEngineContext {
     /**
@@ -672,8 +735,40 @@ export interface TurnEngineContext {
      *  without this a non-host's thrown seed slept the enemy on their
      *  screen only while the host's authoritative AI kept attacking. */
     reportEnemyItemEffect?(enemyId: string, statuses: string[]): void;
+    /**
+     * MP: replicate stat changes an ABILITY put on an enemy that was not
+     * the strike's target (Cotton Down's reach, #6486 part 8): the target's
+     * own ride the hit's result.
+     */
+    reportEnemyBoosts?(enemyId: string, boosts: Record<string, number>): void;
+    /**
+     * Moxie and its kin (#6486, part 9): `knocker`'s strike knocked
+     * `defeated` out, so its knockout abilities raise its stats
+     * (`TurnEngine.creditKnockout`). The faint handler calls it for our own
+     * strikes; `resolvePartyStrike` for a party member's mirror.
+     */
+    creditKnockout?(knocker: DungeonEntity, defeated: DungeonEntity): void;
+    /**
+     * Supreme Overlord (#6486, part 9): how many bodies on `entity`'s side
+     * have fainted on this floor (`TurnEngine.faintedTeammates`). Absent in
+     * a context with no floor (the Colosseum's pit): 0.
+     */
+    faintedTeammates?(entity: DungeonEntity): number;
+    /**
+     * Stakeout (#6486, part 14): did `entity` arrive where it stands this
+     * turn (as the floor began, turning up partway through, or warped:
+     * `TurnEngine.arrivedThisTurn`)? Absent in a context with no floor: no.
+     */
+    arrivedThisTurn?(entity: DungeonEntity): boolean;
     /** MP: true on a non-host client (enemy state is host-authoritative). */
     isMpPuppet?(): boolean;
+    /**
+     * MP: true on a party floor, on the floor host's game as on the others
+     * (`isMpPuppet` is the non-host half). Opportunist (#6486, part 12)
+     * reads it: a raise worked out on one game reaches the others as a
+     * number, which a holder there never sees. Absent: a solo floor.
+     */
+    partyFloor?(): boolean;
     /**
      * A mission objective staged on THIS floor is still unfinished, so its
      * exit staircase asks before leaving (owner 2026-10-05).
@@ -860,6 +955,46 @@ export interface TurnEngineContext {
      */
     getFloorBodies?(): DungeonEntity[];
     /**
+     * Toxic Debris (#6486, part 11): lay a seen `trapType` on `at`. True when
+     * it was laid; false on a party floor (a laid trap has no party wire
+     * field) or a tile that cannot take a trap.
+     */
+    layAbilityTrap?(at: GridPosition, trapType: string): boolean;
+    /**
+     * Magician and Pickpocket (#6486, part 13): move `loser`'s held item
+     * into `taker`'s empty hands by `ability`, printing the line. True when
+     * it moved; false where `abilityTheftRefusal` refuses (a party
+     * member's body, a puppet's game, full hands, a stuck item, Sticky
+     * Hold).
+     */
+    takeItemByAbility?(taker: DungeonEntity, loser: DungeonEntity, ability: string): boolean;
+    /**
+     * Ability swaps (#6486, part 17): give each body in `changes` its new
+     * ability for the rest of the floor (`EntityStats.abilityOverride`).
+     * All of them or none: true when every body is one this game may
+     * change (living, no decoy, not a body whose ability belongs to its
+     * species or form; a foe only on the floor's authority; a teammate
+     * player's mirror only when it is `resolving`, the mirror whose own
+     * strike the floor host is resolving, which reports it in `self`).
+     * Prints nothing: the caller says which ability did it.
+     */
+    changeAbilities?(changes: readonly { body: DungeonEntity; ability: string }[], resolving?: DungeonEntity): boolean;
+    /**
+     * Sand Spit and Seed Sower (#6486, part 16): `holder`'s `ability` starts
+     * `field`'s sky or lays its terrain, printing the lines. True when the
+     * floor changed; false when it already had it, when this game does not
+     * own the sky (a party guest), or for a terrain on a party floor.
+     */
+    setFieldByAbility?(holder: DungeonEntity, field: AbilityField, ability: string): boolean;
+    /**
+     * Ball Fetch (#6486, part 13): `thrower`'s `itemKey` reached no body and
+     * would come down at `at`; an empty-handed holder on the thrower's team
+     * that this game owns takes it into its hands instead, once a floor.
+     * True when one did (it printed the line), and the item is no longer
+     * the floor's.
+     */
+    fetchMissedThrow?(itemKey: string, thrower: DungeonEntity, at: GridPosition): boolean;
+    /**
      * The team LEADER. Deliberately separate from `getAllAllies`, which
      * excludes them: anything that asks "who else is on my side of the floor"
      * (Plus/Minus's pairing, Damp's presence check) means the whole party,
@@ -921,8 +1056,10 @@ export interface TurnEngineContext {
      * scene, which redraws the sprite. True when the body changed. Only a
      * party-side body changes; the engine refuses an enemy and a teammate
      * player's mirror. Absent (the Colosseum, a headless run): no change.
+     * An ability's forme comes through here too (#6486, part 18: Stance
+     * Change before a use); `quiet` prints no line (Hunger Switch's flip).
      */
-    changeForme?(body: DungeonEntity, formeSpecies: string): boolean;
+    changeForme?(body: DungeonEntity, formeSpecies: string, quiet?: boolean): boolean;
     /**
      * Confusion on a throw: the direction a confused thrower's item really
      * flies, or null for a straight throw. Rolled by the THROWER's engine
@@ -955,6 +1092,12 @@ export interface TurnEngineContext {
      * does, rather than at the next checkpoint (`persistLeader`).
      */
     moveTaught?(entity: DungeonEntity): void;
+    /**
+     * The player's side ate a Dough Seed (#6643): arm the run's extra Poké
+     * piles for the next floor. False when it does nothing here (an Aegis
+     * Cave) or nothing listens, and the item says so.
+     */
+    eatDoughSeed?(): boolean;
     /**
      * A TM is about to teach `entity` `move`, the body's own side already
      * settled and the disc not yet spent. A run copy (the Pit) asks the

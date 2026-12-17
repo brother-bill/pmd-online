@@ -9,11 +9,11 @@ import {
     pmdGenerations,
 } from '../../../../shared/lib/pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../../shared/config/balance.config';
-import { chance, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
+import { chance, pick, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
 import { ALL_OFFSETS, chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
-import { battleStatsOf, strikeMoveAccuracy } from './strike-inputs';
+import { battleStatsOf, strikeMoveAccuracy, strikeSpeciesOf, strongWindsOf, terrainOf } from './strike-inputs';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
@@ -69,6 +69,7 @@ import {
     countsAsAsleep,
     hasAfflictingStatus,
     hasStatus,
+    isBlinded,
     isExposed,
     isInvisibleToEnemies,
     isPoisoned,
@@ -88,6 +89,7 @@ import {
 import { crowdSafeStep, lowHpStepBack } from './ally-positioning';
 import {
     abilityBlocksMoveFlag,
+    abilityMoveType,
     abilityTurnsStatusMove,
     activeAbilities,
     activeAbility,
@@ -95,6 +97,7 @@ import {
     withAbilitiesSuppressed,
 } from './ability-engine';
 import { explosionFizzles } from './explosion-blast';
+import { heldBonuses } from './held-item-gate';
 
 /**
  * PMD-faithful enemy AI.
@@ -320,10 +323,18 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // Orb, Grimy Food, Run Away and Stench are their only sources, so
         // there is no cast for a weight to apply to. `undefined` is the
         // honest entry: if one ever gets a move, it gets a row here.
+        // (What a blinkered Pokémon DOES is `blinkeredTurn`'s, not a score.)
         blinker: undefined,
         terrified: undefined,
         muzzled: undefined,
         invisible: undefined,
+        // The lookalike seeds' two (doc 06 §3.12): a Dropeye Seed and a Slip
+        // Seed are their only sources, so the same honest `undefined`.
+        dropeye: undefined,
+        slip: undefined,
+        // Charged (#6486, part 21): Wind Power and Electromorphosis lay it,
+        // never a move (the move Charge only raises a stage here).
+        charged: undefined,
 
         // The last three (doc 30 §1.1). Smokescreen, Worry Seed and Embargo
         // are plain afflictions aimed at a foe, and scored as the plain ones
@@ -779,7 +790,7 @@ function hasMoveOfType(entities: DungeonEntity[], type: string): boolean {
         e.moves?.some(name => {
             try {
                 const move = getPMDMove(name);
-                return move.type === type && move.category !== 'Status';
+                return abilityMoveType(e, move) === type && move.category !== 'Status';
             } catch {
                 return false;
             }
@@ -855,7 +866,7 @@ function sureDamage(
     context: TurnEngineContext,
 ): number {
     try {
-        const result = calculatePMDDamage(attacker.speciesName, foe.speciesName, moveName, {
+        const result = calculatePMDDamage(strikeSpeciesOf(attacker), strikeSpeciesOf(foe), moveName, {
             attackerHp: attacker.stats.hp,
             defenderHp: foe.stats.hp,
             attackerLevel: attacker.stats.level,
@@ -876,6 +887,8 @@ function sureDamage(
             isCritical: false,
             isTeamMember: true,
             weather: context.getWeather?.() ?? undefined,
+            ...terrainOf(context.getFloorConditions?.() ?? []),
+            ...strongWindsOf(context, attacker, foe),
             attackerStats: battleStatsOf(attacker),
             defenderStats: battleStatsOf(foe),
             attackerIq: attacker.stats.iq ?? 0,
@@ -939,6 +952,12 @@ export class EnemyAI {
         context: TurnEngineContext,
         movementOnly = false,
     ): EntityAction {
+        // Blinker (#6643): it cannot see, so nothing below — no target, no
+        // leader, no orders — reaches it. It walks straight and swings at
+        // whatever stops it.
+        if (isBlinded(entity)) return this.blinkeredTurn(entity, context, movementOnly);
+        if (entity.blinkerSwung) entity.blinkerSwung = undefined;
+
         // Per-entity terrain rules (water/lava/ghost-walls) when available —
         // a Magikarp paths through pools, a Geodude paths around them.
         const isWalkable = (pos: GridPosition) =>
@@ -2028,8 +2047,9 @@ export class EnemyAI {
     /**
      * Find this turn's hostile target. There is no sticky aggro or damage/
      * threat table: every decision recomputes from the live board. A decoy
-     * overrides real bodies; ally IQ may instead prefer low HP or high level;
-     * otherwise the nearest visible, living hostile wins by Chebyshev distance.
+     * overrides real bodies, then a Gaggle Specs holder overrides the rest;
+     * ally IQ may instead prefer low HP or high level; otherwise the nearest
+     * visible, living hostile wins by Chebyshev distance.
      * Equal distances keep the first x-then-y scan result, making the choice
      * deterministic without consuming RNG.
      *
@@ -2071,6 +2091,17 @@ export class EnemyAI {
         let decoy: DungeonEntity | undefined;
         let decoyDist = Infinity;
         /**
+         * Gaggle Specs (a lookalike, doc 06 §3.12; EoS: "makes the Pokémon
+         * stand out, making it easier to be hit by enemies"): the nearest
+         * holder in sight outranks every plain target and the IQ priorities,
+         * and ranks below a decoy. An Invisible holder is still walked past
+         * by the checks below: standing out is no use to one nobody can see.
+         * Read through `heldBonuses`, so Klutz turns it off. A party peer's
+         * mirror holds the item its last `CombatSheet` named.
+         */
+        let gaggle: DungeonEntity | undefined;
+        let gaggleDist = Infinity;
+        /**
          * Ties among equally near targets. A dungeon keeps the first the
          * scan meets, which is the WESTMOST: harmless there, but in the
          * Colosseum two mirrored armies are not mirrored by it (the east
@@ -2098,9 +2129,11 @@ export class EnemyAI {
         const consider = (dx: number, dy: number): void => {
             const dist = Math.max(Math.abs(dx), Math.abs(dy));
             if (dist > sightRange) return;
-            // The prune can't skip a tile that might hold a decoy, so it
-            // only applies once one has been found (or never will be).
-            if (!priority && dist >= bestDist && dist >= decoyDist && !(symmetricTies && dist === bestDist)) return;
+            // Nothing at or past a decoy already found can beat it. Short of
+            // one, the prune can't skip a tile that might hold a decoy or a
+            // Gaggle holder, so it only applies once each has been found.
+            if (dist >= decoyDist) return;
+            if (!priority && dist >= bestDist && dist >= gaggleDist && !(symmetricTies && dist === bestDist)) return;
             const pos = { x: entity.position.x + dx, y: entity.position.y + dy };
             const target = context.getEntityAt(pos);
             if (
@@ -2132,6 +2165,13 @@ export class EnemyAI {
                 if (dist < decoyDist) {
                     decoy = target;
                     decoyDist = dist;
+                }
+                return;
+            }
+            if (heldBonuses(target)?.foesTargetFirst) {
+                if (dist < gaggleDist) {
+                    gaggle = target;
+                    gaggleDist = dist;
                 }
                 return;
             }
@@ -2167,7 +2207,7 @@ export class EnemyAI {
                 for (let dy = -sightRange; dy <= sightRange; dy++) consider(dx, dy);
             }
         }
-        return decoy ?? best;
+        return decoy ?? gaggle ?? best;
     }
 
     // ─── Attacking ───
@@ -2255,7 +2295,7 @@ export class EnemyAI {
         let allies = 0;
         for (const t of caught) {
             if (t.stats.hp <= 0 || t.id === entity.id) continue;
-            const eff = t.stats.types.length > 0 ? calcPMDTypeEffectiveness(move.type, t.stats.types, gen) : 1;
+            const eff = t.stats.types.length > 0 ? calcPMDTypeEffectiveness(abilityMoveType(entity, move), t.stats.types, gen) : 1;
             if (areHostile(entity, t)) foes += eff;
             else allies += eff;
         }
@@ -2464,7 +2504,7 @@ export class EnemyAI {
             if (move.category === 'Status') continue;
             let score = move.basePower || 40;
             if (foe.stats.types.length > 0) {
-                const effectiveness = calcPMDTypeEffectiveness(move.type, foe.stats.types, gen);
+                const effectiveness = calcPMDTypeEffectiveness(abilityMoveType(entity, move), foe.stats.types, gen);
                 if (effectiveness > 1) score *= 1.5;
                 else if (effectiveness < 1 && effectiveness > 0) score *= 0.5;
             }
@@ -2563,7 +2603,7 @@ export class EnemyAI {
         }
         let score = move.basePower || 40;
         if (target.stats.types.length > 0) {
-            const eff = calcPMDTypeEffectiveness(move.type, target.stats.types, pmdGenerations.get(9));
+            const eff = calcPMDTypeEffectiveness(abilityMoveType(entity, move), target.stats.types, pmdGenerations.get(9));
             if (eff > 1) score *= 1.5;
             else if (eff < 1 && eff > 0) score *= 0.5;
         }
@@ -2895,7 +2935,7 @@ export class EnemyAI {
             for (const target of targets) {
                 if (target.stats.types.length > 0) {
                     const effectiveness = calcPMDTypeEffectiveness(
-                        move.type,
+                        abilityMoveType(entity, move),
                         target.stats.types,
                         gen,
                         erratic,
@@ -3685,6 +3725,52 @@ export class EnemyAI {
         }
 
         return null;
+    }
+
+    // ─── Blinker ───
+
+    /**
+     * A blinkered Pokémon's turn, Explorers of Sky's AI half of the state
+     * (#6643): "A non-player character will move in a random direction until
+     * it cannot move further before attacking" (Bulbapedia, Status condition
+     * (Mystery Dungeon), Blinker). Foes and partners alike, since both decide
+     * here; the leader is the player's, and Blinker cuts its sight instead
+     * (`TurnEngine.visibleArea`).
+     *
+     * - It steps the way it faces while it can (`canMoveTo`: walls, corners,
+     *   bodies, its own terrain). It sees no trap, so it avoids none.
+     * - Stopped, it swings the regular attack that way, at the wall or the
+     *   body in it, whoever that is. Blind, it picks no move for a target it
+     *   cannot see, so the swing spends no PP. The swing carries `confused`,
+     *   the resolver's flag for a swing that ignores sides: Explorers of Sky's
+     *   blinkered Pokémon "will treat allies as enemies", so a teammate in
+     *   the way is hit like a foe.
+     * - The turn after a swing it sets off in a random open direction (one
+     *   `pick`), so it does not hammer the same wall until the state ends.
+     *   Boxed in, it swings again.
+     * - A movement-only turn that is stopped waits.
+     */
+    private static blinkeredTurn(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        movementOnly: boolean,
+    ): EntityAction {
+        if (entity.blinkerSwung) {
+            entity.blinkerSwung = undefined;
+            const open = getAdjacentPositions(entity.position).filter(a => context.canMoveTo(entity, a.pos));
+            if (open.length > 0) {
+                const { pos, dir } = pick(open);
+                return { type: 'move', direction: dir, targetPosition: pos };
+            }
+        }
+        const offset = DIRECTION_OFFSETS[entity.direction];
+        const ahead = { x: entity.position.x + offset.x, y: entity.position.y + offset.y };
+        if (context.canMoveTo(entity, ahead)) {
+            return { type: 'move', direction: entity.direction, targetPosition: ahead };
+        }
+        if (movementOnly) return { type: 'wait' };
+        entity.blinkerSwung = true;
+        return { type: 'attack', direction: entity.direction, moveName: undefined, confused: true };
     }
 
     // ─── Wandering ───

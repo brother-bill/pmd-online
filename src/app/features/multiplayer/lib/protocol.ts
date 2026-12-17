@@ -405,6 +405,15 @@ export interface CombatSheet {
      * says the body has one.
      */
     secondAbility?: string;
+    /**
+     * The one ability an ability swap left the body holding for the floor
+     * (`EntityStats.abilityOverride`, #6486 part 17: Mummy, Trace and the
+     * rest), in place of `ability` and `secondAbility`, sent only while it
+     * holds one. Whole, like `formeSpecies`: a sheet without it is a body
+     * holding its own abilities, which is also what every build from before
+     * it sends. `parseCombatSheet` keeps only an ability the dex knows.
+     */
+    abilityOverride?: string;
     heldItem?: string;
     /** The IQ skills the resolver consults, by name (`IQ_SKILLS`). */
     iqSkills?: string[];
@@ -500,6 +509,15 @@ export interface PeerSelfEffect {
      * (`TurnEngine.applyOwnStrikeSelf`).
      */
     forme?: string;
+    /**
+     * The ability an ability swap left the attacker holding for the floor,
+     * when the strike changed it (#6486, part 17: its contact hit on a
+     * Mummy, a Lingering Aroma or a Wandering Spirit). The host changes its
+     * mirror as it resolves (`resolvePartyStrike`) and records it here; the
+     * owner gives its own body the same (`TurnEngine.applyOwnStrikeSelf`).
+     * An older owner ignores it, and its next sheet says it holds its own.
+     */
+    ability?: string;
 }
 
 /** One swing of a resolved action: its particles, its sound, what it hit. */

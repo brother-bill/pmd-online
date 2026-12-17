@@ -149,8 +149,10 @@ describe('hub ambient props (doc 30 §3.2, A6)', () => {
         // Twelve since doc 30 §1.3.4 stood Xatu in the south-east plaza,
         // thirteen while the wares were back off the plot with Sudowoodo
         // (owner 2026-10-13), and twelve again since his stall went out to
-        // the player's base (owner playtest 2026-11-21).
-        expect(stations).toHaveLength(12); // Meowth now runs the casino in the Play Yard.
+        // the player's base (owner playtest 2026-11-21). Thirteen since the
+        // Lampkeepers' Guild's stairs down into its hall became a station of
+        // their own (doc 87 §3, #6236).
+        expect(stations).toHaveLength(13); // Meowth now runs the casino in the Play Yard.
         expect(stations.map(s => s.key)).toContain('gate');
         // An exemption that names a station which no longer exists is an
         // exemption that silently stopped applying to anything.

@@ -303,8 +303,11 @@ function sceneObjectKeys(object: unknown): string[] {
  * Deliberately NOT keyed by map. Doc 32 §3 moved `megashop`, `dojo`, `yard`
  * and `rps` onto the Guild Grounds and `pond` and `post` onto the Landing,
  * and every one of them opens the identical dialog there; `team` went north
- * with them and came back to the square with the owner's 2026-09-15 playtest
- * without this table noticing either trip. It is the DIALOG, not the counter,
+ * with them and came back to the square with the owner's 2026-09-15 playtest,
+ * and `post` went on to the Pelipper Post Office behind the Guild Grounds'
+ * Pelipper door (doc 87 §2), without this table noticing any trip. `post`
+ * opens the Post on the Market, as the postmaster does; the sorter's opening
+ * counter is `openDistrictStation('sorter')` in the post office itself. It is the DIALOG, not the counter,
  * so a move costs it nothing. What it cannot do — and never could — is prove
  * the station is walkable, which is what the per-map reach specs are for.
  */
@@ -1814,6 +1817,18 @@ export class TestApiService implements TestApiHookSink {
                 if (scene?.scene?.key !== Scenes.DistrictNorth) return null;
                 return scene.streetLampReport?.() ?? null;
             },
+            /**
+             * Evensong's door lamps (`EvensongScene.lampReport`, doc 71 A4-7c):
+             * each lamp's dusk state and glow alphas. Null off Evensong.
+             */
+            evensongLamps: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    scene?: { key?: string };
+                    lampReport?: () => unknown;
+                } | null;
+                if (scene?.scene?.key !== Scenes.RegionEvensong) return null;
+                return scene.lampReport?.() ?? null;
+            },
             squareV5: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
                     scene?: { key?: string };
@@ -2584,6 +2599,40 @@ export class TestApiService implements TestApiHookSink {
                 } finally {
                     loop?.wake();
                 }
+            },
+            /**
+             * A waiting Egg in the Eggs tab of Kangaskhan's storage (doc 91
+             * §8), walked `steps` and arrived at `receivedAt` (epoch ms on
+             * the server's clock; pin `serverClock` to make it due). What a
+             * board turn-in, a day and 250 dungeon steps would leave, without
+             * them. Replaces any Egg already waiting. Inside `arrange` on a
+             * standing scene.
+             *
+             *   await api.arrangeEgg({ species: 'Pichu', gender: 'F', steps: 250, receivedAt })
+             */
+            arrangeEgg: async (egg: { species: string; gender: 'M' | 'F' | null; steps: number; receivedAt: number; floor?: number }) => {
+                const floor = egg.floor ?? (egg.gender === 'F' ? 2 : 1);
+                await this.save.mutateTownRecords(() => ({
+                    patch: {
+                        eggs: {
+                            v: 1,
+                            eggs: [{
+                                id: `mission:e2e-${floor}-${egg.species.toLowerCase()}:egg`,
+                                species: egg.species,
+                                gender: egg.gender,
+                                floor,
+                                receivedAt: egg.receivedAt,
+                                place: 'storage',
+                                steps: egg.steps,
+                                state: 'waiting',
+                                rosterId: null,
+                                itemId: null,
+                                hatchedAt: null,
+                            }],
+                        },
+                    },
+                    result: undefined,
+                }));
             },
             /**
              * The save a found child leaves behind, without the floor: the
@@ -4604,7 +4653,12 @@ export class TestApiService implements TestApiHookSink {
              * all (owner 2026-09-21).
              *
              *   __pmdTestApi.worldGhosts()
-             *   // [{ peerId, x, y, depth, direction, walking, species }]
+             *   // [{ peerId, x, y, depth, direction, walking, species, inView }]
+             *
+             * The square and the districts hold everyone in their room but
+             * draw only the ghosts near the camera's view, and say which with
+             * `inView` (#5460 step 2). The plot and the Stadium draw every
+             * ghost they list, and say `inView: true` for each.
              */
             worldGhosts: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {

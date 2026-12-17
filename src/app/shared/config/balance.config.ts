@@ -650,6 +650,15 @@ export const BALANCE = {
      */
     partyMaxInboundBytes: 1024 * 1024,
     /**
+     * The largest story a party member may show the party (doc 90 §9,
+     * PS-12): an `spPack`'s canonical JSON, judged from its length before it
+     * is parsed (`parseScenePackOffer`). The contract's own ceiling for a
+     * pack (`SCENE_PACK_LIMITS.packBytes`, 256 KiB), well inside
+     * `partyMaxInboundBytes` even with the JSON escaping a string carried in
+     * a message adds. `story-share.spec.ts` holds the two equal.
+     */
+    scenePackMaxBytes: 256 * 1024,
+    /**
      * Per-peer receive budgets on the party room, per channel name: tokens
      * a second (`rate`) and the largest burst after a quiet spell (`burst`),
      * a bucket for each sender and channel (`receive-budget.ts`, the twin of
@@ -677,6 +686,11 @@ export const BALANCE = {
      *   intents up to it carry a whole round or tick at once, so their burst
      *   is far above any round; they exist to stop a flood, not to shape.
      * - `rhythm` (the Stadium): the world relay's coordinator row, with room.
+     * - a story shown to the party (doc 90 §9): `spPack` is the story
+     *   itself, up to 256 KiB, and an honest host sends one a sitting, so
+     *   it is the tightest row there is; `spHave` is one answer a guest an
+     *   offer; `spPhase` is the host's stream, a message at each scene and
+     *   choice and a resend every `partyPhaseResendMs`, modest.
      * - `default`: every other channel (votes, spar, trade, tables' hello,
      *   answers like `snap` and `homeSnap`), all of them a few a second at
      *   most.
@@ -703,6 +717,9 @@ export const BALANCE = {
         ckIntent: { rate: 40, burst: 120 },
         ckFrame: { rate: 40, burst: 120 },
         rhythm: { rate: 10, burst: 30 },
+        spPack: { rate: 0.05, burst: 2 },
+        spHave: { rate: 0.5, burst: 4 },
+        spPhase: { rate: 4, burst: 20 },
     } satisfies ReceiveBudgetTable,
     partyReceiveStrikeLimit: 20,
     partyReceiveStrikeWindowMs: 60_000,
@@ -1199,6 +1216,20 @@ export const BALANCE = {
      */
     townGhostLabelRefreshMs: 500,
     /**
+     * How far past the camera's view (world px, each side) a square ghost
+     * still counts as in view and is drawn and animated (`ghost-view.ts`,
+     * #5460 step 2). About a long floating label's width: the label hangs
+     * centered over the feet, which are the point tested, so a body whose
+     * feet are just off screen can still have half its name on it.
+     */
+    townGhostCullMarginPx: 80,
+    /**
+     * The band (world px) past `townGhostCullMarginPx` that a ghost already
+     * in view must also cross before it is culled. A ghost standing or
+     * pacing on the edge stays drawn rather than flickering in and out.
+     */
+    townGhostCullHysteresisPx: 24,
+    /**
      * How far in the past a peer's ghost is drawn (`GhostTrack`,
      * `features/town/lib/ghost-motion`): the square's and every district's,
      * the plot's and the Stadium's. Entity interpolation needs the next
@@ -1451,10 +1482,14 @@ export const BALANCE = {
      *
      * Mt. Blaze's Moltres and Western Cave's Mewtwo are eased the same way
      * (owner 2026-12-09, docs/audit/early-xp.md): two levels off (Lv 11 → 9,
-     * 12 → 10), half the HP wall and their EoS level kit (`levelKit`). At
+     * 12 → 10), half the HP wall and their level kit (`levelKit`: the moves
+     * their modern level-up list, `levelUpLearnset`, teaches by then). At
      * Lv 11 and 12 with a 4.5× wall, no team in the opening sim cleared
      * either from the level it arrives with, and a solo team still cleared
-     * Mt. Blaze 9% of the time from Lv 12.
+     * Mt. Blaze 9% of the time from Lv 12. Mewtwo fights with its Explorers
+     * kit since 2026-12-16 (`WESTERN_CAVE_MEWTWO_KIT`): the modern list's
+     * kit took a played party's clear to 76%, and a lower HP wall was the
+     * other lever measured (doc 01, "Western Cave's Mewtwo retuned").
      * Every other boss keeps `bossLevel`.
      */
     openingBossLevelEase: {
@@ -1609,6 +1644,38 @@ export const BALANCE = {
         recentErrors: 5,
         recentErrorMessageChars: 300,
         sendTimeoutMs: 15_000,
+    },
+
+    /**
+     * The player's own story suggestions in the scene ledger (#6273 part 4,
+     * `StorySuggestionService.mine`). The author's list
+     * (`GET /pmd/story/suggestions/mine`) is keyset-paged with no status
+     * filter, newest first, so the Lines dialog reads pages of `pageSize`
+     * (the contract's `PAGE_LIMIT_MAX`) until it ends or `maxPages` have
+     * been read. 200 may wait at once (`STORY_SUGGESTION_LIMITS.openPerUser`),
+     * so five pages hold every waiting one unless a player also has hundreds
+     * of reviewed ones newer than it. A give-up bound, not balance.
+     */
+    storySuggestionsMine: {
+        pageSize: 100,
+        maxPages: 5,
+    },
+
+    /**
+     * The lantern wall (doc 92, `LanternWallService`). `readTimeoutMs` bounds
+     * `GET /pmd/lanterns`: past it the wall is the town's and yours, as with
+     * no answer at all. `writeTimeoutMs` bounds the queued
+     * `PUT /pmd/lanterns/mine`, which stays pending when it runs out.
+     * `dayGlow` is how strongly the square's wall lanterns glow in full
+     * daylight, as a share of their night strength: the town's own night
+     * (`LightingFrame.emissiveStrength`) carries them the rest of the way,
+     * so they are lit at dusk and night and dark by day (doc 92 §2.1).
+     * Give-up bounds and a look, not balance.
+     */
+    lanternWall: {
+        readTimeoutMs: 10_000,
+        writeTimeoutMs: 10_000,
+        dayGlow: 0.1,
     },
 
     /**
@@ -1905,10 +1972,11 @@ export const BALANCE = {
     /**
      * How many of the sky of wells' lights pulse at most (doc 70 §9, doc 13
      * §9: "online, a few of the lights pulse, one for each answerer who
-     * played today"). The count is `GET /api/pmd/population`'s `online`
-     * (tabs past the title in the last 90 s, standing in for "played
-     * today"), capped here so the sky stays a handful of pulses over the
-     * authored one, never a field of them.
+     * played today"). The count is `GET /api/pmd/population`'s
+     * `playedToday` (distinct tabs that heartbeat during the game day), or
+     * its `online` (tabs past the title in the last 90 s) when it has none,
+     * capped here so the sky stays a handful of pulses over the authored
+     * one, never a field of them.
      */
     skyOfWellsMaxPulses: 7,
 
@@ -2289,6 +2357,12 @@ export const BALANCE = {
     playerStories: {
         /** Every pack's canonical JSON, summed: 64 packs at the contract's ceiling. */
         packStoreBytes: 16 * 1024 * 1024,
+        /**
+         * The problems a refused import lists under its reason (doc 90 §7,
+         * PS-10); past this it says how many more. A hostile file can hold
+         * thousands, and a list that long reads as nothing at all.
+         */
+        importProblemsShown: 20,
         /** Every picture's re-encoded PNG, summed (doc 90 §6: 32 MiB in the store). */
         imageStoreBytes: 32 * 1024 * 1024,
         /**
@@ -2357,6 +2431,27 @@ export const BALANCE = {
         editorAutosaveMs: 800,
         /** Undo steps the scene editor keeps (doc 90 §4.2); the oldest goes first. */
         editorUndoSteps: 200,
+        /**
+         * A story shown to the party (doc 90 §9, PS-12). The host asks the
+         * party and waits this long for each guest's Watch or Not now; one
+         * that has not answered by then (a build without the channels, a
+         * player away from the keys) is not watching, and the sitting starts
+         * with whoever said Watch. The host may start sooner.
+         */
+        partyOfferMs: 30_000,
+        /**
+         * A guest who said Watch waits this long for the story itself, and
+         * then for the host's start, before giving up on the sitting.
+         */
+        partyPackWaitMs: 20_000,
+        /** The host says again where its sitting has got to this often, for a guest that missed a phase. */
+        partyPhaseResendMs: 3_000,
+        /**
+         * A guest held at a scene or a choice until the host's stream gets
+         * there (`sceneWaitNotice`'s bound): after this, the notice offers
+         * Stop watching.
+         */
+        partyWaitLeaveAfterMs: 20_000,
     },
 
     /**
@@ -2574,9 +2669,10 @@ export const BALANCE = {
     },
 
     /**
-     * A town map's night track (`DistrictDescriptor.nightBgm`, the square and
-     * the base camp): how often a standing map checks the lighting clock's
-     * phase, and the crossfade when night falls or ends under the player.
+     * A town map's night or dusk track (`DistrictDescriptor.nightBgm`, the
+     * square and the base camp; `duskBgm`, Evensong's tower): how often a
+     * standing map checks the lighting clock's phase, and the crossfade when
+     * its phase begins or ends under the player.
      */
     nightMusic: {
         checkMs: 5_000,
@@ -2798,8 +2894,11 @@ export const BALANCE = {
      * the mob cap exists to stop lvl-8 Zubats spamming Sludge Bomb, but a
      * guardian using its 40-BP filler forever is why Articuno tickled.
      * 60 keeps early guardians at Shock Wave-class moves, not Discharge.
-     * Articuno itself no longer reads it: Frosty Forest holds it to its EoS
-     * level kit (`levelKit` in the dungeon registry, owner 2026-12-06).
+     * Articuno's, Moltres's and Mewtwo's kits are not picked under it: their
+     * dungeons hold them to their level kit (`levelKit` in the dungeon
+     * registry, the moves their modern level-up list teaches by their level;
+     * owner 2026-12-06 and 2026-12-09), Mewtwo to its Explorers one
+     * (`WESTERN_CAVE_MEWTWO_KIT`, 2026-12-16).
      */
     bossMoveBpCap: 60,
     /**
@@ -3337,6 +3436,13 @@ export const BALANCE = {
         recklessScalar: 1.5,
         /** Thick Fat: Fire- and Ice-type damage taken, the main series' half. */
         thickFatScalar: 0.5,
+        /** Heatproof: Fire-type damage taken, the main series' half. */
+        heatproofFireScalar: 0.5,
+        /**
+         * Download: the damage of a hit whose attacking stat it raises, the
+         * main series' one stage (×1.5) laid on the damage.
+         */
+        downloadScalar: 1.5,
         /** Dry Skin: Fire-type damage taken, EoS's ×1.5. */
         drySkinFireScalar: 1.5,
         /**
@@ -3406,6 +3512,165 @@ export const BALANCE = {
          * end of the next turn".
          */
         cudChewDelayTurns: 1,
+        /**
+         * Regenerator (#6486, part 7): the share of max HP the holder gets
+         * back as it leaves the fight, which a dungeon reads as leaving a
+         * floor by the stairs or handing over the lead. The main series'
+         * third, on a switch out.
+         */
+        regeneratorHealFraction: 1 / 3,
+        /**
+         * Emergency Exit and Wimp Out (#6486, part 7): a hit that takes the
+         * holder from above this share of its max HP to this share or less
+         * warps it away, once a floor. The main series' half, where it
+         * switches out.
+         */
+        pinchWarpHpFraction: 0.5,
+        /**
+         * Cotton Down (#6486, part 8): a hit the holder survives slows every
+         * other Pokémon within this many tiles, Chebyshev, either side. A
+         * dungeon has no "field", so the reading is the bodies around the
+         * holder, at the team abilities' reach. Our pick.
+         */
+        cottonDownRadius: 2,
+        /**
+         * Anger Shell and Berserk (#6486, part 8): a hit that takes the
+         * holder from above this share of its max HP to this share or less
+         * changes its stats. The main series' half.
+         */
+        pinchStatsHpFraction: 0.5,
+        /**
+         * Supreme Overlord (#6486, part 9): the holder's attacks deal this
+         * much more damage for each Pokémon on its side that has fainted on
+         * the floor, up to `supremeOverlordMaxFainted` of them. The main
+         * series' tenth more power per fainted ally, up to five.
+         */
+        supremeOverlordStep: 0.1,
+        supremeOverlordMaxFainted: 5,
+        /**
+         * Slow Start (#6486, part 10): how many of the holder's own turns it
+         * moves one level slower after it arrives on a floor. Explorers of
+         * Sky's seven (the DS games' Travel Speed drop on floor entry, with
+         * Attack untouched; the main series' five turns of halved Attack and
+         * Speed is a switch-in a dungeon reads as floor entry).
+         */
+        slowStartTurns: 7,
+        /**
+         * Supersweet Syrup (#6486, part 10): as the holder arrives on a
+         * floor, its foes within this many tiles, Chebyshev, lose one stage
+         * of evasion. A dungeon has no "opposing side of the field", so the
+         * reading is the foes around the holder, at Unnerve's reach. Our pick.
+         */
+        supersweetSyrupRadius: 2,
+        /**
+         * Poison Touch (#6486, part 11): the chance the holder's contact
+         * move, or its regular attack, poisons a target it leaves standing.
+         * The main series' 30% is Poison Point's too, and Explorers of Sky
+         * reads Poison Point at 12%, so its twin is read at 12% here.
+         */
+        poisonTouchChance: 0.12,
+        /**
+         * Toxic Chain (#6486, part 11): the chance any damaging hit of the
+         * holder's badly poisons a target it leaves standing. The main
+         * series' 30%, read at the 12% Explorers of Sky gives the contact
+         * abilities. Our pick.
+         */
+        toxicChainChance: 0.12,
+        /**
+         * Cursed Body (#6486, part 11): the chance a move that damages the
+         * holder, and leaves it standing, is disabled for its user. The
+         * main series' 30%, read at the 12% Explorers of Sky gives the
+         * contact abilities. Our pick.
+         */
+        cursedBodyChance: 0.12,
+        /**
+         * Defiant and Competitive (#6486, part 12): the stages of Attack (or
+         * Special Attack) the holder gains for each of its stats another
+         * Pokémon's doing lowers. The main series' two.
+         */
+        dropAnswerStages: 2,
+        /**
+         * Opportunist (#6486, part 12): a stat raise one of the holder's foes
+         * gets within this many tiles, Chebyshev, is copied onto the holder.
+         * A dungeon has no "opposing side of the field", so the reading is
+         * the foes around the holder, at Unnerve's reach. Our pick.
+         */
+        opportunistRadius: 2,
+        /**
+         * Honey Gather (#6486, part 13): the chance, as a floor begins, that
+         * an empty-handed teammate with it finds a Nectar and holds it.
+         * Explorers of Sky raised the odds of Nectar in a Treasure Box, and
+         * Super Mystery Dungeon gave a chance at one on a new floor; this is
+         * the second, at a rate of our own. Our pick.
+         */
+        honeyGatherChance: 0.1,
+        /**
+         * Parental Bond (#6486, part 14): the share of its damage the second
+         * strike of the holder's move deals. The main series' quarter.
+         */
+        parentalBondSecondStrikeScale: 0.25,
+        /**
+         * Heavy Metal and Light Metal (#6486, part 14): the factor on the
+         * holder's weight wherever a move reads it (Low Kick, Grass Knot,
+         * Heavy Slam, Heat Crash). The main series' double and half.
+         */
+        heavyMetalWeightScalar: 2,
+        lightMetalWeightScalar: 0.5,
+        /**
+         * Stakeout (#6486, part 14): the factor on the damage of the
+         * holder's hit on a target that arrived on its tile this turn. The
+         * main series doubles the attacking stat against a Pokémon that
+         * switched in, which doubles the hit.
+         */
+        stakeoutScalar: 2,
+        /**
+         * Protosynthesis and Quark Drive (#6486, part 15): the factor on the
+         * holder's highest stat in sun, or on Electric Terrain. The main
+         * series' 1.3 for every stat but Speed; a Speed that is highest is
+         * one movement-speed level instead (`speedLevelsPerBoost`), as every
+         * speed change in a dungeon is.
+         */
+        highestStatScalar: 1.3,
+        /**
+         * Orichalcum Pulse and Hadron Engine (#6486, part 16): the factor on
+         * the holder's Attack in sun, or its Special Attack on Electric
+         * Terrain. The main series' 5461/4096, which is a third to within
+         * a ten-thousandth, so a line can say "a third".
+         */
+        fieldStatScalar: 4 / 3,
+        /**
+         * Charged (#6486, part 21): the factor on the damage of the holder's
+         * next Electric-type move, which spends the charge. Wind Power and
+         * Electromorphosis lay it. The main series doubles that move's power.
+         */
+        chargedPowerScalar: 2,
+        /**
+         * Dancer (#6486, part 21): a dance move another Pokémon uses within
+         * this many tiles, Chebyshev, is copied by the holder, once a turn.
+         * A dungeon has no "field", so the reading is the bodies around the
+         * holder, at Opportunist's reach. Our pick.
+         */
+        dancerRadius: 2,
+        /**
+         * Commander (#6486, part 21): the stages each of a Dondozo
+         * teammate's Attack, Defense, Special Attack and Special Defense
+         * rises by as a floor begins with the holder near it (within
+         * `teamAbilityRadius`), and its movement speed one level for a
+         * while. The main series' two.
+         */
+        commanderStages: 2,
+        /**
+         * Schooling (#6486, part 18): Wishiwashi fights in School Form while
+         * its HP is above this share of its maximum, and in Solo Form at it
+         * or below. The main series' quarter.
+         */
+        schoolingHpFraction: 0.25,
+        /**
+         * Shields Down (#6486, part 18): Minior fights in Meteor Form while
+         * its HP is above this share of its maximum, and in Core Form at it
+         * or below. The main series' half.
+         */
+        shieldsDownHpFraction: 0.5,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───
@@ -3716,6 +3981,20 @@ export const BALANCE = {
      */
     blinkerTurns: 15,
     blinkerSightTiles: 1,
+    /**
+     * Dropeye (the Dropeye Seed, a lookalike, doc 06 §3.12): the leader's
+     * sight is the hallway box everywhere, rooms included, for Explorers of
+     * Sky's 40-49 turns (`DROPEYE_TURN_RANGE`, [40, 50)). On a dark floor
+     * the box is the floor's own (`darknessSightTiles`); on a floor with no
+     * darkness it is `dropeyeSightTiles`, Sky's 2 for a floor whose range is
+     * unset (`GetVisibilityRange`). The map stays: Sky blacks the minimap
+     * out for Blinker alone.
+     *
+     * Slip (the Slip Seed) has no number here: Sky's `SLIP_TURN_RANGE` is
+     * 127, its "infinite", so it lasts until the floor ends.
+     */
+    dropeyeTurns: { min: 40, max: 49 },
+    dropeyeSightTiles: 2,
     /**
      * Terrified: the holder is too frightened to attack. Status moves still
      * work, which is the exact inverse of Taunt and folds into the same gate.
@@ -4214,6 +4493,16 @@ export const BALANCE = {
      * money level is held to at least DL 1, whose least pile is 13.
      */
     moneyPileMin: 5,
+    /**
+     * The Dough Seed's extra Poké piles (#6643): eaten, the NEXT floor gets
+     * this many more, each worth an ordinary pile of that floor
+     * (`layDoughSeedPiles`, floor-dressing.ts). An ordinary floor holds
+     * about 0.7 piles (density ~3 items at `moneyPileChance` 0.22), so four
+     * is a floor that plainly pays: about 240 Poké at DL 10 (piles of ~60),
+     * just under that dungeon's clear (`clearMoneyPerDL`, 250). Fewer when
+     * the floor has too few free room tiles.
+     */
+    doughSeedPiles: 4,
     /**
      * Victory money for a dungeon clear (`clearMoney`, doc 03 §1): this times
      * the dungeon level, paid on every clear. It was 50 + 25·DL, and the flat
@@ -4807,6 +5096,18 @@ export const BALANCE = {
     monsterHouseMinAmbushMs: 3000,
 
     /**
+     * Longest the leader's next turn waits, in ms, for a sprung Monster
+     * House's wave to land (`TurnEngine.waitForHouseWave`). The wave loads a
+     * sprite per member, about 1.8s on a warm CDN. Before this hold the
+     * leader kept walking through that load and could be out of the room
+     * before anything arrived. As in Explorers of Sky, the house now springs
+     * and its Pokémon are there before you act again. The bound is what a
+     * stalled CDN costs: a pause, then the turn goes on and the wave lands
+     * when its sprites do, as it always did.
+     */
+    monsterHouseWaveHoldMs: 4000,
+
+    /**
      * The ambush drop-in (`monster-house-drop.ts`): the wave falls into the
      * room instead of appearing in it.
      *
@@ -5015,6 +5316,18 @@ export const BALANCE = {
      * is what it did before.
      */
     stickyTrapHeldItemWeight: 1,
+    /**
+     * No-Slip Cap (a lookalike, doc 06 §3.12): the chance, each personal
+     * turn while a team member holds one, that one clean bag pile turns
+     * sticky (`TurnEngine.rollNoSlipCap`).
+     *
+     * ASSUMED, not Explorers of Sky's: Sky's rate is not in this repo's
+     * data, and the item text says only that the bag's items turn sticky
+     * over time. 1 in 50 glues down about one pile every fifty turns, a
+     * handful over a floor, which is "slowly" without emptying a bag in
+     * one floor. Replace it when Sky's number is found.
+     */
+    noSlipCapStickyChancePerTurn: 0.02,
     /**
      * Wonder Tile: how many status conditions one tile may shake off at
      * once. EoS wipes the lot, and so do we — the knob exists so a future

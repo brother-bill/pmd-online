@@ -24,7 +24,7 @@ import { oldWellMark } from './act2-well-cutscene';
 import { OLD_WELL_POINT } from './square-old-well';
 import { BELL_RING_SFX } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { HILL_SET } from './hill-set';
-import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { CUTSCENE_WALK_ANIMATIONS, LITTLE_DANCE_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 
 /**
  * A4-6c "The Return", staged in the square (story consistency report
@@ -93,6 +93,10 @@ async function recordedRun(
         wait: async () => undefined,
         sparkle: async () => undefined,
         emote: async (target: unknown, glyph: string) => void order.push(`emote ${glyph} ${sprites.get(target) ?? '?'}`),
+        dance: async (actor: StageActor, danceOpts: { facing?: string; reducedMotion?: boolean }) => {
+            order.push(`dance ${sprites.get(actor.sprite) ?? '?'} ${danceOpts.facing} ${danceOpts.reducedMotion ? 'still' : 'moving'}`);
+            return { hopped: !danceOpts.reducedMotion };
+        },
     };
     let result: ReturnCrossing | null = null;
     await playOnSquare(
@@ -349,6 +353,16 @@ describe('A4-6c "The Return": the hill, on the square as A1-6 set it (doc 71 §1
         expect(run.actors.get('Eevee')?.direction).toBe('left');
     });
 
+    it('has the hero do the little dance where they sit, on its line, the two-step alone under reduced motion', async () => {
+        for (const still of [false, true]) {
+            const run = await recordedRun(LIVE, 'go', { still });
+            const dances = run.order.filter(entry => entry.startsWith('dance '));
+            expect(dances).toEqual([`dance Pikachu ${HILL_SET.facing} ${still ? 'still' : 'moving'}`]);
+            const danced = run.order.indexOf(dances[0]);
+            expect(danced).toBeGreaterThan(at(run.order, `say ${L.dance[1].key}`));
+        }
+    });
+
     it('under reduced motion the lean is a cut, and nobody on the hill walks', async () => {
         const run = await recordedRun(LIVE, 'go', { still: true });
         expect(run.order).not.toContain('walk Eevee');
@@ -356,13 +370,13 @@ describe('A4-6c "The Return": the hill, on the square as A1-6 set it (doc 71 §1
         expect(run.lines.map(line => line.key)).toEqual((await recordedRun(LIVE, 'go')).lines.map(line => line.key));
     });
 
-    it('declares the hill\'s pair: the hero sits, the Partner walks (the lean)', () => {
+    it('declares the hill\'s pair: the hero sits and dances, the Partner walks (the lean)', () => {
         const script = new StoryScript({ instant: (key: string) => key }, {
             hero: { species: 'Pikachu', dexNo: 25, name: 'Hero' },
             partner: { species: 'Eevee', dexNo: 133, name: 'Partner' },
         } as never);
         expect(returnHillAnimations(script)).toEqual([
-            { species: 'Pikachu', animations: [...SPRITE_STILL_ANIMATIONS] },
+            { species: 'Pikachu', animations: [...SPRITE_STILL_ANIMATIONS, ...LITTLE_DANCE_ANIMATIONS] },
             { species: 'Eevee', animations: [...CUTSCENE_WALK_ANIMATIONS] },
         ]);
     });

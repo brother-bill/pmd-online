@@ -19,12 +19,13 @@
  *   a base could stand on them (2026-10-15 to 2026-11-05); no scene reads
  *   them as a house any more.
  * - **interior** — a room behind a town door, painted 1:1 and walked as a
- *   district: the guild hall under the Guild Grounds (the tree-hut door),
- *   and the Pelipper Post Office (doc 87 §2.4 and §1.4, the owner's Rescue
- *   Team painting; its scene, G-5, is what will load it).
+ *   district: the guild hall down the stairs in the square (doc 87 §3), and
+ *   the Pelipper Post Office behind the Guild Grounds' Pelipper door (doc 87
+ *   §2.4 and §1.4, the owner's Rescue Team painting, `PostOfficeScene`).
  * - **other** — every other map: the town (square and both roads), the
  *   region maps (doc 68), the story sets (`set-*`, doc 70 §14.1: Team
- *   Rascal's hideout and the Temporal Tower summit, staged in
+ *   Rascal's hideout, which `HideoutSetScene` walks, and the Temporal Tower
+ *   summit, which `TemporalSummitScene` walks; both staged in
  *   `docs/reference/story-sets/`), and two imports nothing plays (the hut,
  *   and the PMDO `peak` camp, which has no collision layer).
  *
@@ -62,7 +63,7 @@ export const MAP_KINDS = {
     // Other: the town, the region maps, the story sets, and imports nothing plays.
     square: 'other', north: 'other', south: 'other',
     'region-saltlight': 'other', 'region-skyreach': 'other', 'region-halfturn': 'other',
-    'region-harrowfield': 'other', 'region-lastlight': 'other', 'region-observatory': 'other',
+    'region-harrowfield': 'other', 'region-lastlight': 'other', 'region-observatory': 'other', 'region-evensong': 'other',
     'set-hideout': 'other', 'set-temporal-summit': 'other',
     hut: 'other', peak: 'other',
 } as const satisfies Readonly<Record<string, MapKind>>;

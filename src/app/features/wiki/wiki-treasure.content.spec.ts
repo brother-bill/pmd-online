@@ -137,6 +137,12 @@ describe('wiki: evolution (player report 2026-12-03)', () => {
         });
     });
 
+    it('says a Lycanroc may change into the form of the hour, free, and no longer that it keeps its form (#6651)', () => {
+        const words = topicText(topic('Rockruff and the hour'));
+        expect(words).toContain('A Lycanroc can change into the form of the hour at the Luminous Spring, free and as often as you like');
+        expect(words).not.toContain('keeps its form');
+    });
+
     it('states the daily notice treasure from BALANCE', () => {
         const { boardTreasureChance, boardTreasureMinDifficulty } = BALANCE.evolutionItems;
         expect(topicText(topic('Where evolution items come from')))

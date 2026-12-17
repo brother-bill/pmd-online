@@ -70,7 +70,7 @@ import { STORY_GUESTS } from '../../../dungeon/scenes/story-guests';
 import { CHIME_NAME, CHIMECHO, JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene';
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../scenes/hub-world/act2-square-cutscenes';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../../scenes/district/act2-landing-cutscenes';
-import { ACT2_CAFE_CAST, ACT2_CAFE_LINES } from '../../scenes/district/act2-cafe-cutscene';
+import { ACT2_CAFE_CAST, ACT2_CAFE_LINES, CAFE_DANCE_LINE } from '../../scenes/district/act2-cafe-cutscene';
 import {
     GROUNDS_TOUR_STOPS,
     GUILD_DESK_NEWS,
@@ -79,6 +79,7 @@ import {
     groundsStopLine,
     type GroundsTourPlace,
 } from '../../scenes/district/guild-tour-cutscene';
+import { GUILD_STAIRS_LIT_LINE } from '../../scenes/hub-world/team-alakazam-cutscene';
 import type { SceneCastMember, SceneLine } from '../../../story/scenes/story-staging';
 import type { StoryMapCue, StoryMapPlace, StoryMapView } from '../story-map/story-map';
 import { STORY_MAP_STEPS } from '../story-map/story-map-views';
@@ -126,7 +127,7 @@ import {
     ACT2_FESTIVAL_WAVES,
     BLANK_LANTERN_CHOICE,
 } from '../../scenes/district/act2-festival-cutscene';
-import { ACT2_DINNER_CAST, ACT2_DINNER_LINES } from '../../scenes/hub-world/act2-kecleon-dinner';
+import { ACT2_DINNER_CAST, ACT2_DINNER_LINES, DINNER_DANCE_LINE } from '../../scenes/hub-world/act2-kecleon-dinner';
 import { ACT2_SALTLIGHT_EPILOGUE_CAST, ACT2_SALTLIGHT_EPILOGUE_LINES } from '../../scenes/district/act2-saltlight-epilogue';
 import { KECLEON_DINNER_BEAT, MEWTWO_PAYOFF_BEAT, SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../../story/config/story-runs.config';
@@ -164,8 +165,8 @@ import {
     ACT3_KEEPER_SCENES,
 } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../scenes/hub-world/act3-north-cutscenes';
-import { ACT4_RETURN_VOICE_CAST, ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE, ACT4_SQUARE_VOICES, RETURN_CROSSING_CHOICE } from '../../scenes/hub-world/act4-square-cutscenes';
-import { ACT4_FESTIVAL_LINES, ACT4_FESTIVAL_SPEAKERS } from '../../scenes/district/act4-festival-cutscene';
+import { ACT4_RETURN_VOICE_CAST, ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE, ACT4_SQUARE_VOICES, EVENSONG_DANCE_LINE, RETURN_CROSSING_CHOICE } from '../../scenes/hub-world/act4-square-cutscenes';
+import { ACT4_FESTIVAL_DANCE_LINES, ACT4_FESTIVAL_LINES, ACT4_FESTIVAL_SPEAKERS } from '../../scenes/district/act4-festival-cutscene';
 import { CHALK_STAR_LINES } from '../../scenes/hub-world/square-chalk-star';
 import {
     CALYREX_FIRST,
@@ -366,6 +367,7 @@ const SQUARE_TOUR_STOP_NAMES: Readonly<Record<string, string>> = {
     bank: "Persian's bank",
     board: 'job board',
     gate: 'dungeon gate',
+    stairs: "guild's stairs east of Ampharos's shop",
 };
 
 /** The Guild Grounds' tour stops, as the Script tab names them. */
@@ -451,7 +453,7 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
     if ('silhouette' in entry) return stage(silhouetteWords(entry.silhouette));
     if ('shade' in entry) return stage(shadeWords(entry));
     if ('ascend' in entry) return stage('The hero goes white, shrinks into a small light and rises up out of sight, shedding twinkles, and is gone (a fade under Reduce motion).');
-    if ('sky' in entry) return stage(entry.sky === 'wells' ? 'The camera tilts up: a night sky full of small lit well mouths, flickering (still under Reduce motion).' : entry.sky === 'yours' ? 'One small light, low on the horizon, pulses brighter: yours.' : 'The camera comes back down from the sky.');
+    if ('sky' in entry) return stage(entry.sky === 'wells' ? 'The camera tilts up: a night sky full of small lit well mouths, flickering (still under Reduce motion). Online, a few of them pulse, one for each player playing now, up to a handful.' : entry.sky === 'yours' ? 'One small light, low on the horizon, pulses brighter: yours.' : 'The camera comes back down from the sky.');
     if ('prop' in entry) return stage(`Prop: ${entry.prop}${entry.at === 'hero' ? ', over the hero' : ''}.`);
     if ('cameo' in entry) return stage(`${entry.cameo.species} appears in the painting.`);
     if ('pause' in entry) return stage(`A silence, ${Math.round(entry.pause / 1000)} seconds, no box.`);
@@ -992,7 +994,7 @@ const ACT1_OPENING: ScriptSection = {
         {
             id: 'team-alakazam',
             title: 'Team Alakazam passes through',
-            where: 'The square, the first entry after Tiny Woods falls. The clerk is whichever of Chansey, Kangaskhan or Persian is standing there; the scene ends on the guild desk, the way from the player in words (team-alakazam-cutscene.ts).',
+            where: "The square, the first entry after Tiny Woods falls. The clerk is whichever of Chansey, Kangaskhan or Persian is standing there; the scene ends on the guild desk and the stairs beside it, whose lamps come on (team-alakazam-cutscene.ts, doc 87 §3.3).",
             beatId: 'act1.alakazam-sighting',
             entries: [
                 stage('A flash at the dungeon gate: three famous Pokémon. The townsfolk notice first.'),
@@ -1015,12 +1017,14 @@ const ACT1_OPENING: ScriptSection = {
                 partner('story.act1.alakazam.after.1'),
                 stage("The camera goes to Ampharos at the guild desk, his house in the square's south-east corner; a \"!\" over him."),
                 { ...partner('story.act1.alakazam.after.2'), params: { way: 'southeast' } },
+                stage("The camera holds on the desk and the dark stairwell east of Ampharos's shop together. The two lamps over its opening come on; a \"!\" over the stairs."),
+                partner(GUILD_STAIRS_LIT_LINE),
             ],
         },
         {
             id: 'guild-induction',
             title: "The Lampkeepers' Guild induction",
-            where: "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts).",
+            where: "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then down the guild's stairs beside his shop into the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts, doc 87 §4).",
             beatId: 'act1.guild-induction',
             entries: [
                 stage('At his desk in the square, the Partner tells Ampharos about Team Alakazam first.'),
@@ -1047,14 +1051,21 @@ const ACT1_OPENING: ScriptSection = {
                                 [as('Ampharos')(groundsStopLine(stop.place, false))],
                             ),
                         ]),
-                        stage('The camera goes to the tree-hut door.'),
+                        stage('The camera goes to the road back down to the square.'),
                         as('Ampharos')('story.act1.guild.tour.grounds.hall'),
                         partner('story.act1.guild.tour.grounds.partner'),
+                        stage("The Grounds fade; the square comes up at the north road's landing, and the camera pans down to the guild's stairs."),
+                        as('Ampharos')('story.act1.guild.tour.stairs.1'),
+                        partner('story.act1.guild.tour.stairs.partner'),
                         as('Ampharos')('story.act1.guild.tour.inside'),
                     ],
-                    skip: [as('Ampharos')('story.act1.guild.tour.skip.1'), as('Ampharos')('story.act1.guild.tour.inside')],
+                    skip: [
+                        stage("The camera goes to the guild's stairs beside the desk."),
+                        as('Ampharos')('story.act1.guild.tour.skip.1'),
+                        as('Ampharos')('story.act1.guild.tour.inside'),
+                    ],
                 }, 'Ampharos'),
-                stage('The guild hall. Sentret, the hero and the Partner on the floor; Ampharos is not at the ladder yet.'),
+                stage('Down the stairs: the guild hall, arrived in at their foot. Sentret, the hero and the Partner on the floor; Ampharos is not at the ladder yet.'),
                 as('Sentret')('story.act1.guild.forms.1'),
                 as('Sentret')('story.act1.guild.forms.2'),
                 partner('story.act1.guild.forms.3'),
@@ -1162,8 +1173,8 @@ const SQUARE: ScriptSection = {
         },
         {
             id: 'square-post',
-            title: "Pelipper's post station",
-            where: 'The Landing (south road), at the Trade Post counter, the first visit (post-intro-cutscene.ts).',
+            title: 'The Pelipper Post Office',
+            where: "The Pelipper Post Office (the Guild Grounds' Pelipper door), at either window of the counter, the first time the Post is open (post-intro-cutscene.ts).",
             beatId: 'square.post-intro',
             entries: [
                 narrator('story.square.post.intro.1'),
@@ -1171,7 +1182,23 @@ const SQUARE: ScriptSection = {
                 as('Pelipper')('story.square.post.intro.3'),
                 as('Pelipper')('story.square.post.intro.4'),
                 as('Pelipper')('story.square.post.intro.5'),
-                when('every visit after the first', [as('Pelipper')('story.square.post.return.1')]),
+                as('Pelipper')('story.square.post.intro.sorter'),
+                when('a later walk-up to the postmaster, one turn each time', [
+                    as('Pelipper')('story.square.post.return.1'),
+                    as('Pelipper')('story.district.postOffice.postmaster.greeting.1'),
+                    as('Pelipper')('story.district.postOffice.postmaster.greeting.2'),
+                    as('Pelipper')('story.district.postOffice.sorter.reply.2'),
+                    as('Pelipper')('story.district.postOffice.postmaster.greeting.3'),
+                    as('Pelipper')('story.district.postOffice.sorter.reply.3'),
+                ]),
+                when('a later walk-up to the sorter, one turn each time', [
+                    as('Pelipper')('story.district.postOffice.sorter.greeting.1'),
+                    as('Pelipper')('story.district.postOffice.sorter.greeting.2'),
+                    as('Pelipper')('story.district.postOffice.sorter.greeting.3'),
+                    as('Pelipper')('story.district.postOffice.postmaster.reply.3'),
+                    as('Pelipper')('story.district.postOffice.sorter.greeting.4'),
+                ]),
+                when('while the Post is not open yet, either bird', [as('Pelipper')('story.square.post.closed')]),
             ],
         },
     ],
@@ -1833,7 +1860,9 @@ const ACT2: ScriptSection = {
             beatId: 'act2.cafe-visitor',
             entries: [
                 stage('The camera pans to the café. Latias sits at the front table, in plain sight; Spinda is at the door.'),
-                ...table(L_CAFE.open, ACT2_CAFE_CAST),
+                ...table(L_CAFE.open.slice(0, CAFE_DANCE_LINE), ACT2_CAFE_CAST),
+                stage('The hero does the little dance where they stand: a two-step wiggle and a hop.'),
+                ...table(L_CAFE.open.slice(CAFE_DANCE_LINE), ACT2_CAFE_CAST),
                 stage('Latias turns to the door and hums (a ♪ over her head).'),
                 ...table(L_CAFE.ask, ACT2_CAFE_CAST),
                 stage('Latias lifts off and flies away over the trees behind the café.'),
@@ -1868,20 +1897,14 @@ const ACT2: ScriptSection = {
             beatId: 'act2.rascal-chase',
             entries: [
                 stage('The Partner steps up beside the hero, and the two turn to each other.'),
-                when(
-                    'in a party',
-                    [...table(L_OFFER.company, ACT2_SQUARE_CAST), stage('Nothing is asked: the chase is for two.')],
-                    [
-                        choice(RASCAL_CHASE_CHOICE.id, RASCAL_CHASE_CHOICE.offerPrompt, {
-                            go: [
-                                stage('Both turn to the gate. The Partner takes a step toward it: "!".'),
-                                ...table(L_OFFER.go, ACT2_SQUARE_CAST),
-                                stage('Into the back lanes (the story run).'),
-                            ],
-                            later: [stage('The Partner: "…".'), ...table(L_OFFER.later, ACT2_SQUARE_CAST)],
-                        }, 'partner'),
+                choice(RASCAL_CHASE_CHOICE.id, RASCAL_CHASE_CHOICE.offerPrompt, {
+                    go: [
+                        stage('Both turn to the gate. The Partner takes a step toward it: "!".'),
+                        ...table(L_OFFER.go, ACT2_SQUARE_CAST),
+                        stage('Into the back lanes (the story run; in a party, the whole party).'),
                     ],
-                ),
+                    later: [stage('The Partner: "…".'), ...table(L_OFFER.later, ACT2_SQUARE_CAST)],
+                }, 'partner'),
                 stage('The Partner goes.'),
             ],
         },
@@ -2116,10 +2139,14 @@ const ACT2: ScriptSection = {
             where: 'The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Only for a save whose team carried both messages, the Kecleon board quest (kecleon-messages: claiming the second leg records quest.kecleon-messages), and never once A3-0a has played.',
             beatId: KECLEON_DINNER_BEAT,
             entries: [
-                stage("Dusk. The camera on the green Kecleon's counter; one table in front of the brothers' stall."),
+                stage("Dusk. The camera on the green Kecleon's counter; one table in front of the brothers' stall, the hero and the Partner sitting at it, facing the stall."),
                 ...table(ACT2_DINNER_LINES.open, ACT2_DINNER_CAST),
                 ...table(ACT2_DINNER_LINES.table, ACT2_DINNER_CAST),
-                ...table(ACT2_DINNER_LINES.meal, ACT2_DINNER_CAST),
+                ...table(ACT2_DINNER_LINES.meal.slice(0, DINNER_DANCE_LINE), ACT2_DINNER_CAST),
+                stage('The hero does the little dance at the table: a two-step wiggle and a hop.'),
+                ...table(ACT2_DINNER_LINES.meal.slice(DINNER_DANCE_LINE, DINNER_DANCE_LINE + 1), ACT2_DINNER_CAST),
+                stage('The Partner turns to the hero.'),
+                ...table(ACT2_DINNER_LINES.meal.slice(DINNER_DANCE_LINE + 1), ACT2_DINNER_CAST),
                 stage('The dusk lifts: the next morning.'),
                 ...table(ACT2_DINNER_LINES.morning, ACT2_DINNER_CAST),
                 ...table(ACT2_DINNER_LINES.close, ACT2_DINNER_CAST),
@@ -2267,29 +2294,33 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-hour-before',
             title: 'The Hour Before',
-            where: 'The square, the entry after both Movement 1 Keepers, told over the door-of-dusk painting (A3-2a, key scene, personal; act3-square-cutscenes.ts). No walkable summit set.',
+            where: "The square, the entry after both Movement 1 Keepers (A3-2a, key scene, personal). The square hands it to the Temporal Tower summit set, which tells it at dusk with the lit door, records the refusal and the beat, and sends the player back to where they stood (region/summit-set-cutscene.ts). Told on the square over the door-of-dusk painting, Palkia folding in with a flash, only when the set's painting will not load (act3-square-cutscenes.ts). Music: the story score's, from the first line.",
             beatId: 'act3.offer',
             entries: [
-                stage('Black. The top of Temporal Tower at dusk. No music while they argue.'),
+                stage('The square fades out; the top of Temporal Tower at dusk. The door of dusk stands shut on the clock face, Dialga beside it on the rim. The pair come up the stair to their marks before it, and on the first line Palkia fades in on the rim\'s other side.'),
                 ...t3(A3.offer.open),
                 ...t3(A3.offer.quarrel),
                 ...t3(A3.offer.lane),
                 ...t3(A3.offer.offer),
-                stage('An amber glow comes up in the dark: the door of dusk.'),
+                stage('"Goodnight" starts. Everyone turns to the door: its amber light comes up, and the Partner\'s town at dusk shows through its opening, and only there.'),
                 ...t3(A3.offer.door.slice(0, 1)),
                 ...t3(A3.offer.visit.slice(0, 1)),
-                stage("The town's dusk painting comes up over the summit: the pair on Evensong's lane, below the tower."),
+                stage('The pair walk up to the door and fade into its light; the camera rests on the door, the town in it.'),
                 ...t3(A3.offer.visit.slice(1, -1)),
-                stage('The town lifts; the summit again.'),
+                stage('The pair come back out of the light and walk to their marks; the summit again.'),
                 ...t3(A3.offer.visit.slice(-1)),
                 ...t3(A3.offer.door.slice(1)),
-                stage('Four seconds of silence, no box.'),
+                stage('Four seconds of silence, no box. The Partner walks up to the threshold.'),
                 ...t3(A3.offer.threshold),
                 stage("The refusal, in the Partner's voice (the prompt carries the Partner's portrait)."),
                 REFUSAL_SCRIPT,
+                stage('The door\'s light goes out, and the town in it with it.'),
                 ...t3(A3.offer.shut),
+                stage('Dialga and Palkia face each other again; the score\'s opening comes back under them.'),
                 ...t3(A3.offer.hold),
+                stage('The Partner fades out down the stair; the hero turns to follow.'),
                 ...t3(A3.offer.close),
+                stage('The set fades out; back in the square, where the player stood.'),
             ],
         },
         {
@@ -2336,18 +2367,23 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-stash',
             title: 'The stash',
-            where: "Team Rascal's hideout behind the old mill, told over its painting from the square (A3-3b, key scene). No walkable hideout set.",
+            where: "Team Rascal's hideout behind the old mill (A3-3b, key scene). The square hands it to the hideout set, which tells it by day and sends the player back to where they stood (region/hideout-set-cutscenes.ts). Until the set's painting is on the CDN (it waits on its upload), and whenever it will not load, the square tells it over the hideout painting instead, the labels' panel standing in for the camera (act3-square-cutscenes.ts).",
             beatId: 'act3.stash',
             entries: [
-                stage('Black.'),
+                stage('The square fades out; the hideout by day. The pair just inside the door, Sableye and Zangoose by the middle shelf, Nib floating by its own handwriting.'),
                 ...t3(A3.stash.open),
-                stage("The labels' panel comes up: four paper tags, each a face and Nib's words (none for the old dear on Canal Street). Each is singled out as it is read, and the panel goes after the last."),
+                stage("Sableye and Zangoose go to the shelves. The labels' panel comes up: four paper tags, each a face and Nib's words (none for the old dear on Canal Street). The camera goes to each label on the shelves as it is read, its tag singled out, and the panel goes after the last."),
                 ...t3(A3.stash.labels),
-                ...t3(A3.stash.bell),
+                stage("Sableye goes to the Partner's cushion, where the bell is; Nib drifts above it."),
+                ...t3(A3.stash.bell.slice(0, -1)),
+                stage('Sableye walks over to the Partner: "!".'),
+                ...t3(A3.stash.bell.slice(-1)),
+                stage('The pair step closer; the gang stand together by the middle shelf.'),
                 ...t3(A3.stash.why),
                 ...t3(A3.stash.slips),
-                when('if the team reported Team Rascal (rascal-report = report)', t3(A3.stash.report)),
+                when('if the team reported Team Rascal (rascal-report = report)', [stage('Magnemite floats in the doorway, and everyone turns to it.'), ...t3(A3.stash.report)]),
                 ...t3(A3.stash.decided),
+                stage('The set fades out; back in the square, where the player stood.'),
             ],
         },
         {
@@ -2366,24 +2402,18 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-chime-climb',
             title: 'Up to the waystation',
-            where: 'The square, beside the walker, every entry after the stash until the climb (the way into A3-3d; playChimeClimbOffer, act3-square-cutscenes.ts). A party is told the climb is for two.',
+            where: 'The square, beside the walker, every entry after the stash until the climb (the way into A3-3d; playChimeClimbOffer, act3-square-cutscenes.ts).',
             beatId: 'act3.chime',
             entries: [
                 stage('The Partner steps up beside the hero, and the two turn to each other.'),
-                when(
-                    'in a party',
-                    [...t3(A3.climb.company), stage('Nothing is asked: the climb is for two.')],
-                    [
-                        choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, {
-                            go: [
-                                stage('Both turn to the north road. The Partner takes a step toward it: "!".'),
-                                ...t3(A3.climb.go),
-                                stage('Into the Skyreach story run.'),
-                            ],
-                            later: [stage('The Partner: "…".'), ...t3(A3.climb.later)],
-                        }, 'partner'),
+                choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, {
+                    go: [
+                        stage('Both turn to the north road. The Partner takes a step toward it: "!".'),
+                        ...t3(A3.climb.go),
+                        stage('Into the Skyreach story run (in a party, the whole party).'),
                     ],
-                ),
+                    later: [stage('The Partner: "…".'), ...t3(A3.climb.later)],
+                }, 'partner'),
                 stage('The Partner goes.'),
             ],
         },
@@ -2398,12 +2428,12 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-nib',
             title: 'Nib',
-            where: 'The square, the morning after Chime, told over the hideout painting and gray (A3-4a, key scene). Music: the story score\'s (story-score.config.ts).',
+            where: "The square, the morning after Chime (A3-4a, key scene). The square hands it to the hideout set, which tells it by day, records nib-nickname and the beat, and sends the player back to where they stood (region/hideout-set-cutscenes.ts). Until the set's painting is on the CDN (it waits on its upload), and whenever it will not load, the square tells it over the hideout painting and gray instead (act3-square-cutscenes.ts). Music: the story score's (story-score.config.ts).",
             beatId: 'act3.nib',
             entries: [
-                stage('Black, a graypatch gray through it.'),
+                stage('The square fades out; the hideout by day. ▯▯▯ on its perch on the top shelf, Sableye and Zangoose below it looking up, the pair in from the door.'),
                 ...t3(A3.nib.open),
-                stage('Between the far shelves, in the gray, a peach-shaped shadow fades in (the Pecharunt sprite, tinted black).'),
+                stage('A gray comes up over the shelves (a graypatch), holds and goes. Between the far shelves, in the gray, a peach-shaped shadow fades in (the Pecharunt sprite, tinted black).'),
                 ...t3(A3.nib.shadow.slice(0, 1)),
                 stage('The shadow fades; "!" over the hero.'),
                 ...t3(A3.nib.shadow.slice(1)),
@@ -2420,6 +2450,7 @@ const ACT3: ScriptSection = {
                 { ...t3(A3.nib.tried)[0], params: { nib: 'Keepsake' } },
                 stage('From here the nameplate reads "▯ " and the nickname.'),
                 ...t3(A3.nib.after),
+                stage('The set fades out; back in the square, where the player stood.'),
             ],
         },
         { id: 'revisit-dialga', title: 'Dialga, again', where: "Temporal Tower boss floor, every visit after Act 3's scene (DIALGA_REVISIT).", dungeonId: 'temporal-tower', entries: keeperSceneEntries(DIALGA_REVISIT, 'Dialga') },
@@ -2440,7 +2471,7 @@ const ACT3: ScriptSection = {
             beatId: 'act3.worst-oath',
             entries: [...n3(N.oath.open), ...n3(N.oath.words), when('rascal-report = report', n3(N.oath.report))],
         },
-        { id: 'act3-giratina', title: 'Giratina', where: 'World Abyss boss floor (A3-4d, key scene; yveltal-question).', beatId: 'act3.giratina', dungeonId: 'world-abyss', entries: keeperSceneEntries(GIRATINA_FIRST, 'Giratina') },
+        { id: 'act3-giratina', title: 'Giratina', where: "World Abyss boss floor (A3-4d, key scene; yveltal-question). The fight is on Giratina's inverted arena: its colors turned negative, the view turned 90° at two thirds of Giratina's HP and 180° at one third and back on the last hit (the keys turn with it), a door and three paper lanterns hanging in the walls' dark (inverted-arena.config.ts). Under Reduce motion only the colors change. The kite, the teapot and the swing are only in the lines.", beatId: 'act3.giratina', dungeonId: 'world-abyss', entries: keeperSceneEntries(GIRATINA_FIRST, 'Giratina') },
         {
             id: 'act3-grief-talk',
             title: 'The grief talk',
@@ -2453,6 +2484,7 @@ const ACT3: ScriptSection = {
                 when('yveltal-question = deny', n3(N.grief.deny)),
                 when('yveltal-question = silent', n3(N.grief.silent)),
                 ...n3(N.grief.talk),
+                stage('The hero does the little dance where they sit, and stops halfway: one step of the two-step, then still.'),
                 ...n3(N.grief.dance.slice(0, 1)),
                 stage('The Partner turns to the hero.'),
                 ...n3(N.grief.dance.slice(1, 3)),
@@ -2493,7 +2525,7 @@ const ACT3: ScriptSection = {
             ],
         },
         { id: 'act3-darkrai', title: 'Darkrai', where: 'Dark Crater boss floor (A3-5b, key scene; darkrai-verdict).', beatId: 'act3.darkrai', dungeonId: 'dark-crater', entries: keeperSceneEntries(DARKRAI_FIRST, 'Darkrai') },
-        { id: 'act3-arceus', title: 'Arceus', where: 'Hidden Land boss floor (A3-6a, key scene; Vow 2).', beatId: 'act3.arceus', dungeonId: 'hidden-land', entries: keeperSceneEntries(ARCEUS_FIRST, 'Arceus') },
+        { id: 'act3-arceus', title: 'Arceus', where: 'Hidden Land boss floor (A3-6a, key scene; Vow 2). The sky of wells is drawn over the top of the view, the same authored sky on every client and every visit; online, a few of its lights pulse for the players playing now (sky-of-wells.ts).', beatId: 'act3.arceus', dungeonId: 'hidden-land', entries: keeperSceneEntries(ARCEUS_FIRST, 'Arceus') },
         { id: 'act3-shaymin', title: 'Shaymin', where: 'Sky Peak Summit boss floor (optional).', beatId: 'act3.shaymin', dungeonId: 'sky-peak-summit', entries: keeperSceneEntries(SHAYMIN_FIRST, 'Shaymin') },
         {
             id: 'act3-road-north',
@@ -2592,7 +2624,7 @@ const ACT3: ScriptSection = {
                 }, 'hero'),
             ],
         },
-        { id: 'revisit-giratina', title: 'Giratina, again', where: "World Abyss boss floor, every visit after Act 3's scene.", dungeonId: 'world-abyss', entries: keeperSceneEntries(GIRATINA_REVISIT, 'Giratina') },
+        { id: 'revisit-giratina', title: 'Giratina, again', where: "World Abyss boss floor, every visit after Act 3's scene. The fight is on the same inverted, turning arena as the first.", dungeonId: 'world-abyss', entries: keeperSceneEntries(GIRATINA_REVISIT, 'Giratina') },
         { id: 'revisit-regigigas', title: 'Regigigas, again', where: "Concealed Ruins boss floor, every visit after Act 3's scene.", dungeonId: 'concealed-ruins', entries: keeperSceneEntries(REGIGIGAS_REVISIT, 'Regigigas') },
         { id: 'revisit-cresselia', title: 'Cresselia, again', where: "The Nightmare boss floor, every visit after Act 3's scene.", dungeonId: 'the-nightmare', entries: keeperSceneEntries(CRESSELIA_REVISIT, 'Cresselia') },
         { id: 'revisit-darkrai', title: 'Darkrai, again', where: "Dark Crater boss floor, every visit after Act 3's scene.", dungeonId: 'dark-crater', entries: keeperSceneEntries(DARKRAI_REVISIT, 'Darkrai') },
@@ -2617,6 +2649,13 @@ const t4 = (lines: readonly SceneLine[]): ScriptLine[] =>
               }
             : line,
     );
+/** A4-7e's Kecleon bargain (`act4-kecleon-bargain` in hub-chatter.ts): the green brother at `shop` first, then the TM shop's, in turn. */
+const KECLEON_BARGAIN: readonly SceneLine[] = [
+    { who: 'kecleon', key: 'story.chatter.act4-kecleon-bargain.1' },
+    { who: 'tmshop', key: 'story.chatter.act4-kecleon-bargain.2' },
+    { who: 'kecleon', key: 'story.chatter.act4-kecleon-bargain.3' },
+    { who: 'tmshop', key: 'story.chatter.act4-kecleon-bargain.4' },
+];
 const F4 = ACT4_FESTIVAL_LINES;
 const t4f = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT4_FESTIVAL_SPEAKERS);
 const DESCENT = (floors: number, full: number) => stage(`A story descent: ${floors} of ${full} floors. The stairs below the Keeper are roped off.`);
@@ -2822,8 +2861,12 @@ const ACT4: ScriptSection = {
                 when('blank-lantern = song', t4f(F4.song)),
                 when('blank-lantern = fit (or unanswered)', t4f(F4.fit)),
                 when('if the team has the ribbon (act4.enamorus)', t4f(F4.ribbon)),
-                stage('The pair turn to each other; each pops a ♪ and dances (a hop).'),
-                ...t4f(F4.dance),
+                stage('The pair turn to each other, each with a ♪.'),
+                ...t4f(F4.dance.slice(0, ACT4_FESTIVAL_DANCE_LINES.hero)),
+                stage('The hero does the little dance: a two-step wiggle and a hop.'),
+                ...t4f(F4.dance.slice(ACT4_FESTIVAL_DANCE_LINES.hero, ACT4_FESTIVAL_DANCE_LINES.partner)),
+                stage('The Partner does the little dance, badly: two rounds, and a stumble on the third (it stops after one step).'),
+                ...t4f(F4.dance.slice(ACT4_FESTIVAL_DANCE_LINES.partner)),
                 ...t4f(F4.hero),
                 stage("The Partner's full lantern lights brightest on the water."),
                 stage('The Lamp oath. The cast turns to the pond, a glyph running along the row; then everyone on stage says it in one box, every face in a row (Bidoof and the two Lati only when they stand on the bank).'),
@@ -2904,7 +2947,7 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-three-seats',
             title: 'Three seats',
-            where: 'The square, the first entry after the farewell, on the square\'s own hill at dusk, A1-6\'s set (A4-6b, key scene). A player gets the Return straight on when it is due; it is the next point.',
+            where: "The square, the first entry after the farewell, on the square's own hill at evening, A1-6's set: the live map, not a painting (A4-6b, key scene; playThreeSeats, hill-set.ts). A player gets the Return straight on when it is due; it is the next point.",
             beatId: 'act4.three-seats',
             entries: withStoryMap([
                 stage('The square fades to its hill at evening, as A1-6 set it; the walker hides. Tyranitar sits facing the town with Starly on his head, two empty places beside him. At the footsteps Alakazam walks up the slope to the middle one.'),
@@ -2918,7 +2961,7 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-return',
             title: 'The Return',
-            where: 'The Old Well at dusk, then the hill (A4-6c, key scene, personal; return-crossing is this client\'s own). Then the act card.',
+            where: "The square's own Old Well at dusk, then the square's own hill at evening, A1-6's set (A4-6c, key scene, personal; return-crossing is this client's own; playReturn, hill-set.ts). Then the act card.",
             beatId: 'act4.return',
             entries: [
                 stage('Black. The walker hides; the Partner sits alone on the rim of the Old Well. Dusk tint; the black lifts on the well.'),
@@ -2951,19 +2994,26 @@ const ACT4: ScriptSection = {
                 when('vow-3 = remember', t4(A4.return.remember)),
                 when('vow-3 = thanks', t4(A4.return.thanks)),
                 when('vow-3 = count', t4(A4.return.count)),
-                ...t4(A4.return.dance),
+                ...t4(A4.return.dance.slice(0, 1)),
+                stage('The hero does the little dance where they sit: a two-step wiggle and a hop. The Partner leans in.'),
+                ...t4(A4.return.dance.slice(1)),
                 stage('The act card: Act 4: The Silent Chasm.'),
             ],
         },
         {
             id: 'act4-names',
             title: 'Names, out loud',
-            where: 'The square, the first entry after the act card (A4-7a, key scene). The square hands it to the guild hall, which tells it on its own floor and sends the player back to where they stood (guild-hall-names-cutscene.ts). Told on the square over the guild hall painting only when the hall\'s painting will not load (act4-square-cutscenes.ts). Nib is "Nib" from here on.',
+            where: 'The square, the first entry after the act card (A4-7a, key scene). The square hands it to the guild hall, the room under the guild\'s stairs beside Ampharos\'s shop, which tells it on its own floor, records the beat and sends the player back to where they stood (guild-hall-story.ts, guild-hall-names-cutscene.ts). Told on the square over the guild hall painting only when the hall\'s painting will not load (act4-square-cutscenes.ts). Nib is "Nib" from here on.',
             beatId: 'epilogue.names',
             entries: [
                 stage('The square fades out; the guild hall. Ampharos with his list at the foot of the ladder, Sentret by its board, Team Rascal either side of the pair on the cobbles, Nib floating between.'),
                 ...t4(A4.names.open),
-                ...t4(A4.names.call),
+                ...t4(A4.names.call.slice(0, 1)),
+                stage('Everyone turns to Nib.'),
+                ...t4(A4.names.call.slice(1, 2)),
+                stage('The name rings: a ♪ over Nib, and the "name returned" stinger.'),
+                ...t4(A4.names.call.slice(2)),
+                stage('Nib starts: a hop (none under Reduce motion) and a "!".'),
                 ...t4(A4.names.nib),
                 when('if Nib had a nickname (nib-nickname)', t4(A4.names.nickname)),
                 ...t4(A4.names.gang),
@@ -2991,12 +3041,14 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-evensong',
             title: 'Evensong',
-            where: "The Partner's town at dusk, told over its painting: no Evensong district yet (A4-7c, key scene).",
+            where: "The square, the entry after the post (A4-7c, key scene). The square hands it to Evensong, the Partner's town, a walkable district this scene's beat opens on the Set Out gate's region strip, which tells it at dusk and sends the player back to where they stood (evensong-region-cutscene.ts). Told on the square over its painting only when the district's painting will not load (playEvensong, act4-square-cutscenes.ts).",
             beatId: 'epilogue.evensong',
             entries: [
-                stage('Black.'),
+                stage('The square fades out; Evensong at dusk. The pair walk in by the lane from the square to the bakery, where Slurpuff stands at the door.'),
                 ...t4(A4.evensong.open),
-                ...t4(A4.evensong.lane),
+                ...t4(A4.evensong.lane.slice(0, EVENSONG_DANCE_LINE)),
+                stage('The Partner does the little dance: a two-step wiggle and a hop.'),
+                ...t4(A4.evensong.lane.slice(EVENSONG_DANCE_LINE)),
                 ...t4(A4.evensong.lamps),
                 ...t4(A4.evensong.step),
                 stage('"Goodnight", from the tower.'),
@@ -3005,7 +3057,7 @@ const ACT4: ScriptSection = {
                 when('blank-lantern = song', t4(A4.evensong.song)),
                 when('blank-lantern = fit', t4(A4.evensong.fit)),
                 ...t4(A4.evensong.river),
-                stage('The black lifts.'),
+                stage('The screen fades, and the player is back in the square.'),
             ],
         },
         {
@@ -3032,10 +3084,18 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-ambient',
             title: 'The days after',
-            where: "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts): what the town says and shows over the following days.",
+            where: "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts, square-pois.ts, board-notices.ts, hub-chatter.ts): what the town says and shows over the following days.",
             entries: [
                 stage('A small star drawn in chalk on the crossroads stone, where Jirachi slept. The player walks up to it.'),
                 ...CHALK_STAR_LINES.map(narrator),
+                stage('Pecharunt, small and sulky, by the Old Well, holding a lantern wrong. It stays. One line a talk, in turn.'),
+                as('Pecharunt')('story.square.townsfolk.pecharunt.1'),
+                as('Pecharunt')('story.square.townsfolk.pecharunt.2'),
+                as('Pecharunt')('story.square.townsfolk.pecharunt.3'),
+                stage('The job board, once: a notice from Cubchoo.'),
+                narrator('story.act4.epilogue.cubchoo.notice'),
+                stage("Overheard in the square, between the Kecleon shop and the TM shop: ambient chatter, over the speakers' heads."),
+                ...t4(KECLEON_BARGAIN).map(line => ({ ...line, bubble: true as const })),
             ],
         },
         { id: 'revisit-calyrex', title: 'Calyrex, again', where: "Apple Woods boss floor, every visit after Act 4's scene.", dungeonId: 'apple-woods', entries: keeperSceneEntries(CALYREX_REVISIT, 'Calyrex') },

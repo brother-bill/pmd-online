@@ -133,8 +133,8 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     },
     'square.post-intro': {
         chapter: 'S-6',
-        title: "Pelipper's post station",
-        scene: "Pelipper's Trade Post counter on the Landing (south road).",
+        title: 'The Pelipper Post Office',
+        scene: "The Pelipper Post Office's counter, behind the Guild Grounds' Pelipper door (north road).",
     },
     'act2.sea-sound': {
         chapter: 'A2-0a',
@@ -184,7 +184,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act2.rascal-chase': {
         chapter: 'A2-2c+',
         title: 'The back-lanes chase',
-        scene: "Offered on square entry after the heist: a solo three-floor story run through the back lanes; the gang's fall plays it.",
+        scene: "Offered on square entry after the heist: a three-floor story run through the back lanes, for a party too; the gang's fall plays it.",
     },
     'act2.latios': {
         chapter: 'A2-2d',
@@ -319,7 +319,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.offer': {
         chapter: 'A3-2a',
         title: 'The Hour Before',
-        scene: 'Square entry after both Keepers, over the door-of-dusk painting; the refusal (personal).',
+        scene: 'Square entry after both Keepers, handed to the Temporal Tower summit set (the door-of-dusk painting if the set will not load); the refusal (personal).',
     },
     'act3.long-walk': {
         chapter: 'A3-2b',
@@ -568,7 +568,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'epilogue.evensong': {
         chapter: 'A4-7c',
         title: 'Evensong',
-        scene: 'Square entry, over the Partner\'s town at dusk; blank-lantern.',
+        scene: "Square entry after the post: handed to Evensong's own map, which tells it at dusk and sends the player back; blank-lantern. Over the Partner's town painting only when the district's painting will not load.",
     },
     'epilogue.well': {
         chapter: 'A4-7d',

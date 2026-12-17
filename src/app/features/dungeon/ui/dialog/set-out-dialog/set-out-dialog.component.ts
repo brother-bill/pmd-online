@@ -44,6 +44,14 @@ import { PIT_ID } from '../../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../../shared/config/raid-config';
 import { REGIONS, dungeonIdsInRegion, getRegion, placementFor } from '../../../../../shared/config/regions/regions.config';
 import {
+    STORY_PLACE_IDS,
+    STORY_PLACE_LOCKED_KEYS,
+    STORY_PLACE_NAME_KEYS,
+    isStoryPlace,
+    storyPlaceOpen,
+} from '../../../../../shared/config/regions/story-places';
+import { buildGateSnapshot } from '../../../../story/services/gate-snapshot';
+import {
     WORLD_MAP_DAILY_NODE,
     WORLD_MAP_PIT_NODE,
     WORLD_MAP_RAID_NODE,
@@ -138,6 +146,7 @@ import {
     regionStrip,
     regionVisit,
     storyItems,
+    storyPlaceVisit,
     storyLineStrip,
     storyWaiting,
     type SetOutItem,
@@ -1310,7 +1319,7 @@ export class SetOutDialogComponent {
      */
     protected readonly scopeRegion = computed(() => {
         const pick = this.regionPick();
-        if (pick && getRegion(pick)) return pick;
+        if (pick && (getRegion(pick) || isStoryPlace(pick))) return pick;
         return gateRegionDefault(this.storedRegion, REGIONS, id => this.progress.isRegionArrived(id));
     });
     /** The node under the map's cursor (selection in the Map view). */
@@ -1334,6 +1343,8 @@ export class SetOutDialogComponent {
     private readonly board = computed<readonly Mission[]>(() => generateDailyBoard(this.serverClock.gameDay()));
     /** The "Has requests" filter, remembered on this device. */
     protected readonly noticesOnly = signal(readGateNoticesOnly());
+    /** The story places this save has opened (Evensong after `epilogue.evensong`), read through `evaluateGate`. */
+    private readonly openStoryPlaces = signal<ReadonlySet<string>>(new Set());
     /** Which route beats this save has played (act states, G5). */
     private readonly playedBeats = signal<ReadonlySet<string>>(new Set());
     /** The last Jirachi day played, 0 before day 1 (the Events countdown, G6). */
@@ -1365,11 +1376,6 @@ export class SetOutDialogComponent {
     private readonly storyRuns = signal<readonly WaitingStoryRun[]>([]);
     /** The Team Log's Story page, as the director reads it: what the marker points at. */
     private readonly storyJournal = signal<readonly StoryJournalRow[]>([]);
-    /**
-     * In a party, as the square reads it (`launchRascalChase`): story runs
-     * are solo, so a story-run row says so and Enter stays off.
-     */
-    protected readonly inParty = computed(() => this.session.isActive() && this.session.hasCompany());
     /** Dungeon id → the story descent's floors, while one applies (doc 69 D16). */
     private readonly storyDescents = signal<ReadonlyMap<string, StoryDescentDef>>(new Map());
     protected readonly bagSummary = signal('');
@@ -1508,7 +1514,6 @@ export class SetOutDialogComponent {
         actStates: this.actStates(),
         storyDungeons: this.storyDungeons(),
         storyRuns: this.storyRuns(),
-        inParty: this.inParty(),
         requestCounts: this.counts(),
         noticesOnly: this.noticesOnly(),
         events: this.events(),
@@ -1518,6 +1523,7 @@ export class SetOutDialogComponent {
             seeded: this.specialsOpen() ? this.seededEntries() : null,
         },
         scopeRegion: this.scopeRegion(),
+        openStoryPlaces: this.openStoryPlaces(),
         eventFilter: this.eventFilter(),
     }));
 
@@ -1637,6 +1643,7 @@ export class SetOutDialogComponent {
 
     /** Over the list: an open region's open count and tiers, a shut one's rumor. */
     protected readonly regionLine = computed(() => {
+        if (isStoryPlace(this.scopeRegion())) return this.t('set_out.regions.place_line');
         const row = this.pickedRegionItem()?.row;
         if (row?.kind !== 'region') return '';
         return row.open ? `${row.blurb} · ${row.level}` : row.blurb;
@@ -1695,6 +1702,12 @@ export class SetOutDialogComponent {
 
     /** What an empty list says: a shut region why it is shut, a filter how to undo it, else the tab's own sentence. */
     protected readonly emptyText = computed(() => {
+        const place = this.scopeRegion();
+        if (this.tab() === 'free' && isStoryPlace(place)) {
+            return this.openStoryPlaces().has(place)
+                ? this.t('set_out.regions.place_empty', { place: this.t(STORY_PLACE_NAME_KEYS[place]) })
+                : this.t('set_out.detail.locked_line', { reason: this.t(STORY_PLACE_LOCKED_KEYS[place]) });
+        }
         const region = this.pickedRegionItem()?.row;
         if (this.tab() === 'free' && region?.kind === 'region' && !region.open) {
             return this.t('set_out.detail.locked_line', { reason: region.level });
@@ -1804,7 +1817,7 @@ export class SetOutDialogComponent {
      */
     protected isInert(row: SetOutRow): boolean {
         if (this.layout() === 'narrow') return false;
-        return (row.kind === 'dungeon' && !row.unlocked) || (row.kind === 'story-run' && row.blocked);
+        return row.kind === 'dungeon' && !row.unlocked;
     }
 
     /**
@@ -2113,16 +2126,15 @@ export class SetOutDialogComponent {
 
     /**
      * Visit for the region picked on the strip, while the strip is on screen
-     * and the region is reached and has a map: the button at the strip's
-     * end, and pad Y.
+     * and the region is reached and has a map, or for a story place once it
+     * is open: the button at the strip's end, and pad Y.
      */
     protected readonly visitTarget = computed(() => {
         if (this.tab() !== 'free' || this.view() !== 'list') return null;
-        const id = this.scopeRegion();
-        const region = id ? getRegion(id) : undefined;
-        const target = regionVisit(region, !!id && this.progress.isRegionArrived(id));
+        const target = this.visitFor(this.scopeRegion());
         if (!target) return null;
-        const name = this.t(`${region!.keyBase}.name`);
+        const region = getRegion(target.regionId);
+        const name = this.t(region ? `${region.keyBase}.name` : STORY_PLACE_NAME_KEYS[target.regionId]);
         return {
             ...target,
             label: this.t('set_out.regions.visit', { region: name }),
@@ -2215,10 +2227,10 @@ export class SetOutDialogComponent {
         );
     });
 
-    /** The selected story run while it can be started (solo only), else null (R74). */
+    /** The selected story run, solo or in a party, else null (R74). */
     private readonly storyRunEntry = computed(() => {
         const row = this.selectedItem()?.row;
-        return row?.kind === 'story-run' && !row.blocked ? row : null;
+        return row?.kind === 'story-run' ? row : null;
     });
 
     /** The selected place's name while it can be entered, else ''. */
@@ -2250,6 +2262,7 @@ export class SetOutDialogComponent {
         void this.loadStoryDescents();
         void this.loadClockNudge();
         void this.loadRouteBeats();
+        void this.loadStoryPlaces();
         void this.loadBagSummary();
         void this.loadJirachiWeek();
         void this.loadSeededRecord();
@@ -2394,10 +2407,13 @@ export class SetOutDialogComponent {
      * rebuilt under it, the strip is not).
      */
     protected pickRegion(regionId: string): void {
-        if (!getRegion(regionId)) return;
+        const place = isStoryPlace(regionId);
+        if (!getRegion(regionId) && !place) return;
         this.closePage(false);
         this.regionPick.set(regionId);
-        writeGateRegion(regionId);
+        // A story place lists nothing, so the device keeps remembering the
+        // region whose places it lists.
+        if (!place) writeGateRegion(regionId);
     }
 
     /**
@@ -2608,9 +2624,9 @@ export class SetOutDialogComponent {
         return answer?.go === true;
     }
 
-    /** Visit [region] (R2): only a region that has a map and is open gets here. */
+    /** Visit [region] (R2): only a region that has a map and is open, or an open story place, gets here. */
     protected visit(regionId: string): void {
-        const target = regionVisit(getRegion(regionId), this.progress.isRegionArrived(regionId));
+        const target = this.visitFor(regionId);
         if (!target) return;
         this.dialogRef.close({ kind: 'visit', regionId: target.regionId, sceneKey: target.sceneKey });
     }
@@ -2921,6 +2937,27 @@ export class SetOutDialogComponent {
             );
         } catch {
             // The pane stays usable without a profile; quests appear on the next refresh.
+        }
+    }
+
+    /** Where Visit goes for a strip id: a reached region's map, an open story place's, or nowhere. */
+    private visitFor(id: string | null): { regionId: string; sceneKey: string } | null {
+        if (!id) return null;
+        if (isStoryPlace(id)) return storyPlaceVisit(id, this.openStoryPlaces().has(id));
+        return regionVisit(getRegion(id), this.progress.isRegionArrived(id));
+    }
+
+    /**
+     * Which story places this save has opened (doc 71 §16.1, §28): each
+     * place's gate read through `evaluateGate` over the save's snapshot.
+     * Until it answers, or if the read fails, every one stays shut.
+     */
+    private async loadStoryPlaces(): Promise<void> {
+        try {
+            const snapshot = buildGateSnapshot({ profile: await this.save.getProfile(), clearedIds: this.progress.clearedIds() });
+            this.openStoryPlaces.set(new Set(STORY_PLACE_IDS.filter(id => storyPlaceOpen(id, snapshot))));
+        } catch {
+            // Shut is the safe answer: the strip says why, and the next open reads again.
         }
     }
 

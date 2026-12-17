@@ -220,8 +220,15 @@ describe('the CombatSheet validator clamps numbers and refuses shapes', () => {
     });
 
     it('clamps a forme the table does not name to none, the base forme, rather than refuse the body', () => {
-        expect(parseCombatSheet({ species: 'Aegislash', formeSpecies: 'Aegislash-Blade' })).toEqual({
+        expect(parseCombatSheet({ species: 'Deoxys', formeSpecies: 'Deoxys-Attack' })).toEqual({
+            species: 'Deoxys',
+        });
+    });
+
+    it("keeps an ability's forme, which the table names beside the moves' (#6486, part 18)", () => {
+        expect(parseCombatSheet({ species: 'Aegislash', formeSpecies: 'aegislash-blade' })).toEqual({
             species: 'Aegislash',
+            formeSpecies: 'Aegislash-Blade',
         });
     });
 });
@@ -342,9 +349,20 @@ describe('host-authoritative combat: events (doc 55 §4.2)', () => {
     it("keeps a strike's self forme only when the battle-formes table names it, and refuses a non-label", () => {
         const spelled = event({ ...STRIKE_RESOLVED, self: { forme: 'meloetta' } })?.body;
         expect(spelled?.kind === 'strikeResolved' ? spelled.self : undefined).toEqual({ forme: 'Meloetta' });
-        const unknown = event({ ...STRIKE_RESOLVED, self: { heal: 2, forme: 'Aegislash-Blade' } })?.body;
+        const unknown = event({ ...STRIKE_RESOLVED, self: { heal: 2, forme: 'Deoxys-Attack' } })?.body;
         expect(unknown?.kind === 'strikeResolved' ? unknown.self : undefined).toEqual({ heal: 2 });
+        // Stance Change's Blade Forme rides back from the floor host (#6486, part 18).
+        const blade = event({ ...STRIKE_RESOLVED, self: { forme: 'Aegislash-Blade' } })?.body;
+        expect(blade?.kind === 'strikeResolved' ? blade.self : undefined).toEqual({ forme: 'Aegislash-Blade' });
         expect(event({ ...STRIKE_RESOLVED, self: { forme: 3 } })).toBeNull();
+    });
+
+    it("keeps a strike's self ability only when the dex knows it, and refuses a non-label (#6486, part 17)", () => {
+        const mummy = event({ ...STRIKE_RESOLVED, self: { ability: 'mummy' } })?.body;
+        expect(mummy?.kind === 'strikeResolved' ? mummy.self : undefined).toEqual({ ability: 'Mummy' });
+        const unknown = event({ ...STRIKE_RESOLVED, self: { heal: 2, ability: 'Not An Ability' } })?.body;
+        expect(unknown?.kind === 'strikeResolved' ? unknown.self : undefined).toEqual({ heal: 2 });
+        expect(event({ ...STRIKE_RESOLVED, self: { ability: 3 } })).toBeNull();
     });
 
     it('carries hpAfter and fainted on an enemyActed hit, and leaves an older host\'s hit as it was', () => {

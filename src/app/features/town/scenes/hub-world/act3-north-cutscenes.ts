@@ -1,6 +1,6 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
-import { CUTSCENE_WALK_ANIMATIONS, HUB_STATION_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { CUTSCENE_WALK_ANIMATIONS, HUB_STATION_ANIMATIONS, LITTLE_DANCE_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import type { Direction8 } from '../../../../shared/types/grid';
@@ -436,16 +436,26 @@ export const GRIEF_GLYPHS = {
     silent: { over: 'hero', glyph: '…' },
 } as const satisfies Record<string, { over: 'hero' | 'partner'; glyph: string }>;
 
-/** What A3-4e loads before it plays (the hub passes it to `playAct2Square`): the pair, who sit and turn and never walk. */
+/**
+ * What A3-4e loads before it plays (the hub passes it to `playAct2Square`):
+ * the pair, who sit and turn and never walk, and the hero's half of the
+ * little dance (`LITTLE_DANCE_ANIMATIONS`, the one declaration every scene
+ * that dances makes).
+ */
 export function griefTalkAnimations(script: StoryScript): CutsceneAnimationDecl {
-    return [script.cast.hero.species, script.cast.partner.species].map(species => ({ species, animations: HUB_STATION_ANIMATIONS }));
+    const hero = script.cast.hero.species;
+    const partner = script.cast.partner.species;
+    const dancer = { species: hero, animations: [...new Set([...HUB_STATION_ANIMATIONS, ...LITTLE_DANCE_ANIMATIONS])] };
+    return hero === partner ? [dancer] : [dancer, { species: partner, animations: HUB_STATION_ANIMATIONS }];
 }
 
 /**
  * A3-4e: two sitting, backs to the camera, at night. A cut to the square's
  * hill under a night grade, the walker hidden and the pair spawned on it
  * facing up (away from the camera). The Partner turns to the hero to ask;
- * a deny or a silence (`yveltal-question`) each gets its glyph. They face
+ * a deny or a silence (`yveltal-question`) each gets its glyph. On the
+ * berries the hero's feet do the little dance and stop halfway (the first
+ * held step, then still; the same under Reduce motion). They face
  * the night again before the cut back. A pair that will not load leaves the
  * lines to play over the empty hill.
  */
@@ -491,6 +501,10 @@ export async function playGriefTalk(ctx: Act2SquareContext, opts: { question: st
         // to the Partner for "somebody used to do that", the Partner to the hero.
         await ctx.say(
             cueLines(say(L.dance), {
+                // "Halfway through, they stop."
+                0: () => {
+                    if (hero) void ctx.director.dance(hero, { facing: 'up', reducedMotion: ctx.reducedMotion(), halfway: true });
+                },
                 1: () => {
                     if (partner && hero) partner.faceToward(hero.position);
                 },
@@ -741,6 +755,16 @@ export const MAP_DRAIN = {
     walkMs: 5200,
 } as const;
 
+/** What the hub hands A3-7e (`playMap`). */
+export interface PlayMapOptions {
+    /**
+     * Opens the act card and resolves when it closes. Called as Tyranitar's
+     * walk home starts (once `story.act3.map.walk.1` closes), and the
+     * painting stays up until it resolves.
+     */
+    actCard?: () => Promise<void>;
+}
+
 /**
  * A3-7e: the summit, in a gray blizzard. Alakazam sits on the summit's
  * painting with Tyranitar at his shoulder (`SUMMIT_STAGING`, the marks
@@ -766,17 +790,22 @@ export const MAP_DRAIN = {
  *   drifting up a little, as the line that says so shows; Tyranitar is left
  *   facing the place he sat;
  * - Tyranitar walks home off the right of the frame on the last line, the
- *   snow still falling, and the blizzard goes with the painting (the hub
- *   opens the act card after this resolves).
+ *   snow still falling. As that line closes the act card opens
+ *   (`opts.actCard`, the hub's; doc 70 §14 item 14), over the walk rather
+ *   than after it: the scene waits for both the walk and the card, and only
+ *   then do the blizzard and the painting lift. A reader who outlasts the
+ *   walk still gets the card over the falling snow on the summit, never over
+ *   the square. With no `actCard` the painting lifts once the walk is done.
  *
  * Under reduced motion nothing sweeps, gusts or walks: the color drains
  * from his whole body as slow fades at the same three turns, he fades
  * where he sat, the snow is a still sheet, and Tyranitar is gone from his
- * mark on the last line. A sprite that will not load in time is left out,
- * and on plain black nobody is staged and nothing falls; the lines still
- * play.
+ * mark on the last line, so the card opens over a still frame of the
+ * summit. A sprite that will not load in time is left out, and on plain
+ * black nobody is staged and nothing falls; the lines still play, and the
+ * card opens at the same point.
  */
-export async function playMap(ctx: Act2SquareContext): Promise<void> {
+export async function playMap(ctx: Act2SquareContext, opts: PlayMapOptions = {}): Promise<void> {
     const lines = linesFor(ctx);
     // The map on screen: the blank corner filling in, line by line (`STORY_MAP_STEPS`).
     const say = (table: readonly SceneLine[]) => cueLines(lines(table), storyMapCues(ctx.map, table, STORY_MAP_STEPS.summit));
@@ -854,7 +883,9 @@ export async function playMap(ctx: Act2SquareContext): Promise<void> {
         // Tyranitar walks home alone, off the right of the frame, as the last line is read.
         const home = tyranitar ? walkHome(black, tyranitar, still) : Promise.resolve();
         await ctx.say(say(L.walk));
-        await home;
+        // The act card over the walk (item 14): opened at once, not after
+        // the walk, and the painting held until both are done.
+        await Promise.all([home, opts.actCard?.()]);
         const liftMs = still ? 0 : 900;
         await Promise.all([blizzard?.fadeOut(liftMs), black.lift(liftMs)]);
     } finally {

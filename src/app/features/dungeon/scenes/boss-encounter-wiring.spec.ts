@@ -228,7 +228,7 @@ describe('boss encounter scene wiring', () => {
                 unstickAll: vi.fn(async () => 0),
             },
             db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn() },
-            cleanupTurnSystem: vi.fn(), changeScene: vi.fn(),
+            cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(), changeScene: vi.fn(),
             dialogService: { open: vi.fn(() => ({ closed: of(undefined) })) },
         });
         const boss = bossOf(scene, {

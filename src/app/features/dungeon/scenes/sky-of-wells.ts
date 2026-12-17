@@ -24,9 +24,11 @@ import { DUNGEON_ACTOR_DEPTH } from '../../../shared/lib/pokemon-sprite/dungeon-
  * seeded gameplay stream.
  *
  * Online, a few of the lights pulse (doc 70 §9, doc 13 §9: "one for each
- * answerer who played today"). Nothing counts "played today", so the count
- * is the players playing now (`GET /api/pmd/population`'s `online`, read
- * through `skyPulses`), capped at `BALANCE.skyOfWellsMaxPulses`. It is a
+ * answerer who played today"). The count is the distinct tabs that sent a
+ * heartbeat during the game day (`GET /api/pmd/population`'s `playedToday`,
+ * read through `skyPulses`; a player in two tabs counts twice), or the
+ * players playing now (its `online`) from a server that does not send it or
+ * could not count it, capped at `BALANCE.skyOfWellsMaxPulses`. It is a
  * frame input, not another layout: the wells that pulse are the first ones
  * of the layout's own `pulseOrder`, so the same count lights the same wells
  * on every client. The player's own never pulses (it is marked instead),
@@ -293,7 +295,7 @@ export interface SkyOfWellsOptions {
     /** The layout's seed; the authored sky's by default. */
     readonly seed?: number;
     /**
-     * Players online, read each frame (`BossEncounterContext.skyPulses`):
+     * Players who played today, read each frame (`BossEncounterContext.skyPulses`):
      * that many lights pulse, up to `BALANCE.skyOfWellsMaxPulses`. Absent,
      * null or zero: the authored sky. A still sky (Reduce motion) is drawn
      * when it comes up and when it is marked, so it reads the count then.

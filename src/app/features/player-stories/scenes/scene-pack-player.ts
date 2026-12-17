@@ -1,4 +1,4 @@
-import type { ScenePack, ScenePackAct, ScenePackDirection, ScenePackImageSlot, ScenePackScene } from '@singularity/pmd-contracts';
+import type { ScenePack, ScenePackAct, ScenePackBlock, ScenePackDirection, ScenePackImageSlot, ScenePackScene } from '@singularity/pmd-contracts';
 import type { StoryLine, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PackRuntime, resolvePremises, type PackEndReason } from '../lib/pack-runtime';
 import type { PackSpeech } from '../lib/pack-speech';
@@ -53,6 +53,44 @@ export interface PackPlayerDeps {
     isActive?(): boolean;
 }
 
+/** Where a sitting has got to: a scene starting or a choice being asked, after `step` blocks taken. */
+export interface PackPartyPoint {
+    /** The scene playing (the one starting, for a scene). */
+    readonly scene: string;
+    /** `PackRuntime.blocksPlayed` there: it only grows, the same on every client that played the same answers. */
+    readonly step: number;
+}
+
+/**
+ * A sitting played with the party (doc 90 §9, PS-12): what the party session
+ * hooks into. Absent, the sitting is one player's alone.
+ *
+ * The host's hooks announce: `begin` the premises it settled, `reach` each
+ * point as it gets there. A guest's hooks hold: `reach` waits until the
+ * host's stream has got there, and resolves false when the guest stops
+ * watching. Every client asks a party choice as a vote; a `local` choice
+ * is each client's own, as it is played alone.
+ */
+export interface PackPartyHooks {
+    /** The premises are settled and the first scene is next. */
+    begin?(premises: ReadonlyMap<string, string>): void;
+    /**
+     * A scene is about to start or a choice to be asked, the box before it
+     * closed. Resolves true to play on, false to stop the sitting here.
+     */
+    reach(point: PackPartyPoint): Promise<boolean>;
+    /**
+     * A party choice's vote: `line` is the box's line for it, which the hook
+     * hands back with the vote's progress on it; `verdict` is the option
+     * the party chose, an id of `block`'s options.
+     */
+    vote(
+        block: Extract<ScenePackBlock, { kind: 'choice' }>,
+        visit: number,
+        line: StoryLine,
+    ): { readonly line: StoryLine; readonly verdict: Promise<string> };
+}
+
 export interface PackPlayOptions {
     /**
      * Premise answers by id (a party host's, or the editor's preview), or
@@ -62,6 +100,8 @@ export interface PackPlayOptions {
     readonly premises?: Readonly<Record<string, string>> | 'ask';
     /** The play cap (`SCENE_PACK_LIMITS.playedBlocks` by default); a spec lowers it. */
     readonly cap?: number;
+    /** Play it with the party (doc 90 §9): absent, alone. */
+    readonly party?: PackPartyHooks;
 }
 
 /** How a sitting ended, and what it remembered (for a spec, or a party's report). */
@@ -81,6 +121,12 @@ export class ScenePackPlayer {
         const active = () => this.deps.isActive?.() !== false;
         const premises = opts.premises === 'ask' ? await this.askPremises(pack, active) : resolvePremises(pack, opts.premises);
         const runtime = new PackRuntime(pack, { premises: Object.fromEntries(premises), cap: opts.cap });
+        const party = opts.party;
+        /** Times each choice has been asked, for a party vote's id: a looped choice is a new vote. */
+        const visits = new Map<string, number>();
+        let sceneId = pack.start.scene;
+        const reach = async (scene: string): Promise<boolean> => !party || (await party.reach({ scene, step: runtime.blocksPlayed }));
+        if (party && active()) party.begin?.(premises);
         let batch: StoryLine[] = [];
         const flush = async () => {
             if (batch.length === 0) return;
@@ -106,14 +152,26 @@ export class ScenePackPlayer {
                 await flush();
                 if (!active()) break;
                 if (step.kind === 'scene') {
+                    sceneId = step.scene.id;
+                    if (!(await reach(sceneId)) || !active()) break;
                     const { missingPicture } = await stage.setScene(step.act, step.scene);
                     if (missingPicture && active()) await this.deps.say(speech.pictureMissing(missingPicture.alt));
                 } else if (step.kind === 'choice') {
+                    if (!(await reach(sceneId)) || !active()) break;
                     const line = speech.choice(step.block);
                     stage.speaking?.(line);
-                    const picked = await this.deps.say([line]);
-                    if (!active()) break;
-                    runtime.answer(picked[step.block.id] ?? '');
+                    if (party && !step.block.local) {
+                        const visit = (visits.get(step.block.id) ?? 0) + 1;
+                        visits.set(step.block.id, visit);
+                        const vote = party.vote(step.block, visit, line);
+                        const [, option] = await Promise.all([this.deps.say([vote.line]), vote.verdict]);
+                        if (!active()) break;
+                        runtime.answer(option);
+                    } else {
+                        const picked = await this.deps.say([line]);
+                        if (!active()) break;
+                        runtime.answer(picked[step.block.id] ?? '');
+                    }
                 } else if (step.block.do === 'prompt') {
                     await this.deps.say([speech.prompt(step.block)]);
                 } else {

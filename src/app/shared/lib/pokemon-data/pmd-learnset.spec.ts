@@ -1,48 +1,5 @@
-import { PMD_LEARNSET } from './pmd-learnset.generated';
-import {
-    defaultMovesetFrom,
-    levelUpLearnset,
-    movesLearnedAt,
-    pmdDefaultMoveset,
-    pmdLevelUpMoves,
-    pmdMovesLearnedAt,
-} from './pmd-learnset';
+import { defaultMovesetFrom, levelUpLearnset, movesLearnedAt } from './pmd-learnset';
 import type { LevelUpRow } from './pmd-learnset';
-
-describe('pmd-learnset (generated EoS import)', () => {
-    it('imported broadly with ordered [level, move] pairs', () => {
-        expect(Object.keys(PMD_LEARNSET).length).toBeGreaterThanOrEqual(480);
-        expect(PMD_LEARNSET['bulbasaur'][0]).toEqual([1, 'Tackle']);
-        // levels are non-decreasing
-        for (const id of ['bulbasaur', 'charmander', 'pikachu']) {
-            const levels = PMD_LEARNSET[id].map(([lv]) => lv);
-            expect(levels).toEqual([...levels].sort((a, b) => a - b));
-        }
-    });
-
-    it('resolves the PMD-authentic Charmander learnset', () => {
-        expect(pmdMovesLearnedAt('Charmander', 7)).toEqual(['Ember']);
-        expect(pmdMovesLearnedAt('Charmander', 25)).toEqual(['Fire Fang']); // PMD-specific
-        expect(pmdMovesLearnedAt('Charmander', 4)).toEqual([]); // in-table but nothing at 4
-    });
-
-    it('default moveset = most-recent 4 level-up moves at or below the level', () => {
-        // Charmander ≤20: Growl,Scratch(1),Ember(7),Smokescreen(10),Dragon Rage(16),Scary Face(19)
-        expect(pmdDefaultMoveset('Charmander', 20)).toEqual([
-            'Ember',
-            'Smokescreen',
-            'Dragon Rage',
-            'Scary Face',
-        ]);
-    });
-
-    it('gen 5+ / unknown species return null → caller falls back to @pkmn', () => {
-        expect(pmdLevelUpMoves('Snivy')).toBeNull(); // gen 5, not in EoS table
-        expect(pmdMovesLearnedAt('Snivy', 5)).toBeNull();
-        expect(pmdDefaultMoveset('Snivy', 5)).toBeNull();
-        expect(pmdLevelUpMoves('NotARealPokemon')).toBeNull();
-    });
-});
 
 describe('levelUpLearnset (the newest generation per species, #6785)', () => {
     it('reads Scarlet/Violet for Gardevoir: Moonblast at 49, Dazzling Gleam on evolving', async () => {
@@ -74,6 +31,20 @@ describe('levelUpLearnset (the newest generation per species, #6785)', () => {
             const levels = (await levelUpLearnset(name)).map(([lv]) => lv);
             expect(levels).toEqual([...levels].sort((a, b) => a - b));
         }
+    });
+
+    it('puts status moves before damaging ones within a level, each group in the dex order (modern-learnsets.md §2.3)', async () => {
+        const pikachu = await levelUpLearnset('Pikachu');
+        expect(movesLearnedAt(pikachu, 1)).toEqual([
+            'Charm', 'Growl', 'Nasty Plot', 'Play Nice', 'Sweet Kiss', 'Tail Whip',
+            'Nuzzle', 'Quick Attack', 'Thunder Shock',
+        ]);
+        // The last four distinct then lean towards attacks.
+        expect(defaultMovesetFrom(pikachu, 5)).toEqual(['Nuzzle', 'Quick Attack', 'Thunder Shock', 'Thunder Wave']);
+        expect(defaultMovesetFrom(await levelUpLearnset('Eevee'), 5)).toEqual(['Tail Whip', 'Covet', 'Tackle', 'Sand Attack']);
+        expect(defaultMovesetFrom(await levelUpLearnset('Skitty'), 5)).toEqual(['Tail Whip', 'Fake Out', 'Tackle', 'Foresight']);
+        // Mewtwo's level 1, which its level kit (Western Cave's guardian) reads.
+        expect(movesLearnedAt(await levelUpLearnset('Mewtwo'), 1)).toEqual(['Disable', 'Life Dew', 'Confusion', 'Swift']);
     });
 
     it('falls back to the base species for a form with no level-up list of its own', async () => {

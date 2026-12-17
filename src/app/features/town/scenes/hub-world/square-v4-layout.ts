@@ -9,6 +9,8 @@ import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/di
 import type { MapPoint, MapRect, TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { WALKER_BODY_DY } from '../../../../shared/class/walker-body';
+import { Scenes } from '../../../../shared/enums/scenes';
+import { GUILD_STAIRS_ARRIVAL_FACING, GUILD_STAIRS_STATION, SQUARE_GUILD_STAIRS_ARRIVAL } from './square-guild-stairs';
 
 /**
  * Pokémon Square v4 (owner 2026-10-22): the square built from its art
@@ -54,7 +56,9 @@ export function v4Stations(
     const crossroadsGuild = v4GuildOnCrossroads(contract);
     return shipped.map(station => {
         const { swappable: _shipped, ...rest } = station;
-        const point = contract.stations[station.key];
+        // A station the contract names no point for (the guild's stairs,
+        // placed from code on v5 by `v5Stations`) stands at the shipped point.
+        const point = contract.stations[station.key] ?? { x: station.x, y: station.y };
         const swappable = station.key === 'guild' && crossroadsGuild;
         return {
             ...rest,
@@ -204,7 +208,14 @@ export function v4Descriptor(
             ...Object.fromEntries(roads.map(road => [road.name, road.returnSpawn])),
             // Home from a region map: just west of the gate (`regionArrival`).
             ...(contract.stations['gate'] ? { region: regionArrival(contract.stations['gate']) } : {}),
+            // Up the guild's stairs from the hall: at the stairs' own point
+            // on this square (v5's stair head, `v5Stations`), doc 87 §3.2.
+            [Scenes.GuildHall]: contract.stations[GUILD_STAIRS_STATION] ?? SQUARE_GUILD_STAIRS_ARRIVAL,
         },
+        // …facing out into the square, away from the hole.
+        ...(contract.stations[GUILD_STAIRS_STATION]
+            ? { spawnFacings: { ...HUB_DESCRIPTOR.spawnFacings, [Scenes.GuildHall]: GUILD_STAIRS_ARRIVAL_FACING } }
+            : {}),
         exits: Object.fromEntries(roads.map(road => [road.name, road.exit])),
     };
 }
@@ -230,7 +241,9 @@ export function v4PresenceAnchors(
         // puts him on the crossroads pairs with the crossroads on the wire
         // instead, so the anchor never drags one corner onto the other.
         const wire = station.key === 'guild' && crossroadsGuild ? SQUARE_GUILD_CROSSROADS : station;
-        anchors.push({ name: station.key, wire: { x: wire.x, y: wire.y }, here: contract.stations[station.key] });
+        // The guild's stairs pair the fallback's point with v5's stair head
+        // (`v5Stations`); a contract with no point for one pairs it with itself.
+        anchors.push({ name: station.key, wire: { x: wire.x, y: wire.y }, here: contract.stations[station.key] ?? { x: wire.x, y: wire.y } });
     }
     anchors.push({ name: 'visitor', wire: shipped.visitor, here: contract.stations['visitor'] });
     for (const road of shipped.roads) {

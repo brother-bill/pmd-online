@@ -12,7 +12,7 @@ import { DEFAULT_PMD_STAT_STAGES, entryFormeSpecies, isBattleFormeOf } from '../
  * dungeon's version has more to move — the turn engine, the PP tracker, the
  * carried stats, the roster's own idea of who leads — so it is written as a
  * script over a host interface rather than as another method buried in the
- * 6k-line scene. The scene implements the seven steps; the ORDER and the
+ * 6k-line scene. The scene implements the eight steps; the ORDER and the
  * refusals live here, and are specced here.
  *
  * The invariants a switch must leave behind, and the step that owns each:
@@ -158,6 +158,15 @@ export function statsAfterRebuild(carry: PartyCarry): EntityStats {
         travelSpeedBase: undefined,
         charging: undefined,
         lastDamageTaken: undefined,
+        // Emergency Exit's once-a-floor mark: a new floor, a new first hit.
+        pinchWarped: undefined,
+        // Ball Fetch's once-a-floor mark, the same.
+        ballFetched: undefined,
+        // An ability Mummy, Trace and the rest gave it lasts the floor
+        // (#6486, part 17): the next one starts with its own.
+        abilityOverride: undefined,
+        // Commander's once-a-floor mark, the same.
+        commanded: undefined,
     };
 }
 
@@ -258,12 +267,18 @@ export function repointPartyCarry(
 
 /**
  * Everything the switch script needs from the dungeon scene. Kept narrow on
- * purpose: each method is one of the seven steps, so the spec asserts the
+ * purpose: each method is one of the eight steps, so the spec asserts the
  * script, not the scene.
  */
 export interface LeaderSwitchHost {
     /** The candidates + store flags for `leaderSwitchRefusal`. */
     request(allyId: string): LeaderSwitchRequest;
+    /**
+     * The old leader leaves the fight: Regenerator heals it here
+     * (`TurnEngine.regenerateOnLeaving('leader')`), before `captureParty`
+     * snapshots the HP it takes back into the line as an ally.
+     */
+    leaderStepsDown(): void;
     /** Snapshot every living party member's stats/moves/PP. */
     captureParty(): void;
     /**
@@ -286,13 +301,15 @@ export interface LeaderSwitchHost {
  *
  * Order matters and is the reason this is a script:
  *   1. refuse early — nothing below is undoable cheaply;
- *   2. capture the party BEFORE the roster moves, so the snapshot is of the
+ *   2. let the old leader step down (Regenerator heals it), so the capture
+ *      below holds the HP it goes back into the line with;
+ *   3. capture the party BEFORE the roster moves, so the snapshot is of the
  *      board as the player last saw it;
- *   3. repoint the carry while we still know who the old leader was;
- *   4. promote in the roster;
- *   5. rebuild (input + camera + HUD in one step, by construction);
- *   6. drop the old leader's targeting;
- *   7. say so.
+ *   4. repoint the carry while we still know who the old leader was;
+ *   5. promote in the roster;
+ *   6. rebuild (input + camera + HUD in one step, by construction);
+ *   7. drop the old leader's targeting;
+ *   8. say so.
  */
 export async function switchDungeonLeader(
     host: LeaderSwitchHost,
@@ -304,6 +321,7 @@ export async function switchDungeonLeader(
 
     const candidate = request.candidates.find(c => c.id === allyId)!;
 
+    host.leaderStepsDown();
     host.captureParty();
     if (!host.repointCarry(allyId)) return 'ally-down';
     await host.promoteInRoster(allyId);

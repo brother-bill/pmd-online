@@ -201,6 +201,19 @@ async function walkAxis(
  */
 const DOOR_COLUMN_X = 218;
 
+/**
+ * The row the walk west to `DOOR_COLUMN_X` goes along: the forest's arrival
+ * row until its re-lay for the 19×19 yard (1074dd4e6, #6142) moved the spawn
+ * 80px south, to (350,384). There the Sudowoodo stall (`WARES_STALLS.forest`,
+ * (284,404), its box x 260 to 308, y 390 to 422) is beside the arrival, and
+ * the 16px feet box reaches 392 on the spawn row, so a walk west along it
+ * stops on the stall at x 316. So the walk goes north first, to this row:
+ * the leg's 20px window, 284 to 324, keeps the feet box clear of the stall
+ * (from y 382 up) and of the campfire (y 247 to 257, so from y 266 down),
+ * and the column at the spawn's x (350) is open between them.
+ */
+const WEST_ROW_Y = 304;
+
 async function openPlot(page: Page): Promise<void> {
     await page.evaluate(() => (window as any).__pmdTestApi.openPlot());
     await page.waitForFunction(
@@ -282,15 +295,17 @@ test.describe('the base stands on the ground you picked (doc 33 §3, W5a)', () =
 
         // ─── walk to the door ───
         // One axis at a time — a diagonal into a tree band wedges, and every
-        // camp has one: along the arrival row to a column that leads to the
-        // door (`walkAxis`), then straight up it until the house stops the
-        // walker on its doorstep. The column is the forest's own geometry, so
-        // the walk lands by collision, not by a band: see `DOOR_COLUMN_X`.
+        // camp has one: north off the arrival to a row clear of the stall
+        // (`WEST_ROW_Y`), along it to a column that leads to the door
+        // (`walkAxis`), then straight up it until the house stops the walker
+        // on its doorstep. The column is the forest's own geometry, so the
+        // walk lands by collision, not by a band: see `DOOR_COLUMN_X`.
         const door = base.door!;
         expect(door, 'the forest door the column below is measured from').toEqual({ x: 228, y: 204 });
         await waitForPlayerControl(page);
         const spawn = (await walkerRested(page))!;
-        const column = await walkAxis(page, 'x', DOOR_COLUMN_X, spawn.x >= DOOR_COLUMN_X ? 1 : -1, 20);
+        const row = await walkAxis(page, 'y', WEST_ROW_Y, spawn.y >= WEST_ROW_Y ? 1 : -1, 20);
+        const column = await walkAxis(page, 'x', DOOR_COLUMN_X, row.x >= DOOR_COLUMN_X ? 1 : -1, 20);
         const at = await leanUntilParked(page, 'ArrowUp', 'up to the house front');
         expect(at.x, `still in the door's column, from ${column.x}`).toBe(column.x);
         expect(at.y, 'parked on the doorstep, against the house').toBe(door.y);

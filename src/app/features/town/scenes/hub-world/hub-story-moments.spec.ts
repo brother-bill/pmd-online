@@ -7,8 +7,9 @@ import { fakeStoryDirector } from '../../../../../testing/fake-story-director';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { ACT2_SQUARE_LINES } from './act2-square-cutscenes';
-import { ACT3_SQUARE_LINES } from './act3-square-cutscenes';
+import { RASCAL_CHASE_CHOICE } from './act2-square-cutscenes';
+import { CHIME_CLIMB_CHOICE } from './act3-square-cutscenes';
+import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../../story/config/story-runs.config';
 import { CHAT_INTRO_DEX_NOS, CHAT_INTRO_SFX } from './chat-intro-cutscene';
 import { TUTORIAL_PARTY_PLEA_DEX_NOS, tutorialPartyPleaAnimations } from './tutorial-party-plea-cutscene';
 
@@ -519,37 +520,33 @@ describe('tutorial first-visit seam ownership', () => {
 });
 
 /**
- * The two square re-asks (`act2.rascal-chase`, `act3.chime`) in a party: the
- * company line used to be said here, outside any scene. It is the play
- * function's now (`{ company }`), staged with the Partner beside the walker
- * like the ask it stands in for (`square-reask-cutscene.spec.ts` stages it).
+ * The two square re-asks (`act2.rascal-chase`, `act3.chime`) in a party
+ * (#6488): the scene asks the same choice it asks solo, and a "go" starts
+ * the story run through `launchStoryRun`, which takes it to the party
+ * (`story-run-resume.spec.ts`). Staged in `square-reask-cutscene.spec.ts`.
  */
-describe('HubWorldScene hub-enter moment — the square re-asks, with company', () => {
+describe('HubWorldScene hub-enter moment — the square re-asks, in a party too', () => {
     const REASKS = [
-        { beat: 'act2.rascal-chase', company: ACT2_SQUARE_LINES.offer.company, launch: 'launchRascalChase' },
-        { beat: 'act3.chime', company: ACT3_SQUARE_LINES.climb.company, launch: 'launchStoryRun' },
+        { beat: 'act2.rascal-chase', choiceId: RASCAL_CHASE_CHOICE.id, runId: RASCAL_CHASE_ID },
+        { beat: 'act3.chime', choiceId: CHIME_CLIMB_CHOICE.id, runId: SKYREACH_BELL_ID },
     ] as const;
 
-    /** The square, handed `beat` by the director, with the scene's own stage stubbed out. */
-    function reaskScene(beat: string, party: boolean) {
+    /** The square, handed `beat` by the director, with the scene's own stage stubbed out and the box answering `answer`. */
+    function reaskScene(beat: string, party: boolean, answer: 'go' | 'later') {
         const made = makeScene({ held: ['act1.awakening', 'act1.tutorial'], party });
-        const plays: ((ctx: unknown) => Promise<unknown>)[] = [];
-        const launches = { launchRascalChase: vi.fn(async () => undefined), launchStoryRun: vi.fn(async () => undefined) };
+        const asked: string[] = [];
+        const launchStoryRun = vi.fn(async () => undefined);
         Object.assign(made.scene, {
             raiseStoryMoment: vi.fn(async () => ({ beat: { id: beat } })),
-            playAct2Square: vi.fn(async (_cast: unknown, play: (ctx: unknown) => Promise<unknown>) => {
-                plays.push(play);
-                return 'later';
-            }),
-            ...launches,
+            playAct2Square: vi.fn(async (_cast: unknown, play: (ctx: unknown) => Promise<unknown>) => sceneAnswers(play, answer, asked)),
+            launchStoryRun,
         });
-        return { ...made, plays, launches };
+        return { ...made, asked, launchStoryRun };
     }
 
-    /** Play a captured scene body over a stage whose sprite never loads: what the Partner says, choice ids for a box. */
-    async function sceneSays(play: (ctx: unknown) => Promise<unknown>) {
-        const lines: string[] = [];
-        const answer = await play({
+    /** Play a captured scene body over a stage whose sprite never loads, every choice box answered `answer`. */
+    function sceneAnswers(play: (ctx: unknown) => Promise<unknown>, answer: string, asked: string[]) {
+        return play({
             script: new StoryScript({ instant: (key: string) => key }, {
                 hero: { species: 'Pikachu', dexNo: 25, name: 'Hero' },
                 partner: { species: 'Eevee', dexNo: 133, name: 'Partner' },
@@ -562,33 +559,33 @@ describe('HubWorldScene hub-enter moment — the square re-asks, with company', 
             roadAt: () => ({ x: 100, y: 20 }),
             reducedMotion: () => true,
             say: async (said: StoryLine[]) => {
-                lines.push(...said.map(line => line.choice?.id ?? line.text));
-                return {};
+                const choice = said.find(line => line.choice)?.choice;
+                if (!choice) return {};
+                asked.push(choice.id);
+                return { [choice.id]: answer };
             },
         });
-        return { lines, answer };
     }
 
     for (const reask of REASKS) {
-        it(`${reask.beat}: says the company line inside the staged scene, asks nothing and launches nothing`, async () => {
-            const { scene, said, plays, launches } = reaskScene(reask.beat, true);
-            expect(await enterSquare(scene)).toBeNull();
-            // Not said inline by the square any more: the scene says it.
-            expect(said).toEqual([]);
-            expect(plays).toHaveLength(1);
-            const { lines, answer } = await sceneSays(plays[0]);
-            expect(lines).toEqual(reask.company.map(line => line.key));
-            expect(answer).toBe('later');
-            expect(launches[reask.launch]).not.toHaveBeenCalled();
-        });
+        for (const party of [true, false]) {
+            const who = party ? 'in a party' : 'solo';
+            it(`${reask.beat}, ${who}: asks the choice, and a "go" starts the story run`, async () => {
+                const { scene, said, asked, launchStoryRun } = reaskScene(reask.beat, party, 'go');
+                expect(await enterSquare(scene)).toBeNull();
+                // Nothing is said inline by the square: the scene says it all.
+                expect(said).toEqual([]);
+                expect(asked).toEqual([reask.choiceId]);
+                expect(launchStoryRun).toHaveBeenCalledExactlyOnceWith(reask.runId);
+            });
 
-        it(`${reask.beat}: solo, the same scene asks instead of the company line`, async () => {
-            const { scene, plays } = reaskScene(reask.beat, false);
-            expect(await enterSquare(scene)).toBeNull();
-            const { lines } = await sceneSays(plays[0]);
-            expect(lines).not.toEqual(expect.arrayContaining(reask.company.map(line => line.key)));
-            expect(lines.length).toBeGreaterThan(1);
-        });
+            it(`${reask.beat}, ${who}: a "later" starts nothing`, async () => {
+                const { scene, asked, launchStoryRun } = reaskScene(reask.beat, party, 'later');
+                expect(await enterSquare(scene)).toBeNull();
+                expect(asked).toEqual([reask.choiceId]);
+                expect(launchStoryRun).not.toHaveBeenCalled();
+            });
+        }
     }
 });
 
@@ -631,5 +628,72 @@ describe('HubWorldScene hub-enter moment — A4-7a goes to the guild hall', () =
         expect(stubs.playAct2Square).toHaveBeenCalledOnce();
         expect(stubs.recordStoryBeat).toHaveBeenCalledOnce();
         expect(stubs.recordStoryBeat.mock.calls[0][1]).toBe('epilogue.names');
+    });
+});
+
+/**
+ * A4-7c, Evensong (#6903): the square hands it to Evensong, which tells it
+ * on the town's own map, records it and sends the player back
+ * (`evensong-region-cutscene.spec.ts`). Only when the town's painting will
+ * not load does the square tell it over `partner-town-dusk` (`playEvensong`),
+ * as before, and record it itself.
+ */
+describe('HubWorldScene hub-enter moment — A4-7c goes to Evensong', () => {
+    function evensongScene(opts: { townLoads: boolean; lantern: string | null }) {
+        const made = makeScene({ held: ['act1.awakening', 'act1.tutorial'] });
+        const told = new Error('told by playEvensong');
+        Object.assign(made.scene, {
+            raiseStoryMoment: vi.fn(async () => ({ beat: { id: 'epilogue.evensong' } })),
+            handOffRegionStory: vi.fn(async () => opts.townLoads),
+            playAct2Square: vi.fn(async () => undefined),
+            recordStoryBeat: vi.fn(async () => undefined),
+            // `playEvensong` reads Reduce motion first off the context it is handed.
+            act4Context: vi.fn(() => ({
+                script: new StoryScript({ instant: (key: string) => key }, {
+                    hero: { species: 'Pikachu', dexNo: 25, name: 'Hero' },
+                    partner: { species: 'Eevee', dexNo: 133, name: 'Partner' },
+                }),
+                speciesName: (species: string) => species,
+                reducedMotion: () => {
+                    throw told;
+                },
+            })),
+        });
+        Object.assign((made.scene as unknown as { storyState: object }).storyState, {
+            getChoice: vi.fn(async (id: string) => (id === 'blank-lantern' ? opts.lantern : null)),
+        });
+        const stubs = made.scene as unknown as Record<'handOffRegionStory' | 'playAct2Square' | 'recordStoryBeat' | 'act4Context', ReturnType<typeof vi.fn>>;
+        return { scene: made.scene, stubs, told };
+    }
+
+    it('hands it to Evensong with the `blank-lantern` answer, and neither plays nor records it in the square', async () => {
+        const { scene, stubs } = evensongScene({ townLoads: true, lantern: 'song' });
+        expect(await enterSquare(scene)).toBe('epilogue.evensong');
+        expect(stubs.handOffRegionStory).toHaveBeenCalledOnce();
+        expect(stubs.handOffRegionStory.mock.calls[0][0]).toEqual({ beat: 'epilogue.evensong', lantern: 'song' });
+        expect(stubs.playAct2Square).not.toHaveBeenCalled();
+        expect(stubs.recordStoryBeat).not.toHaveBeenCalled();
+    });
+
+    it('hands a save that never answered the lantern (or answered something else) over with none', async () => {
+        for (const lantern of [null, 'bell']) {
+            const { scene, stubs } = evensongScene({ townLoads: true, lantern });
+            await enterSquare(scene);
+            expect(stubs.handOffRegionStory.mock.calls[0][0]).toEqual({ beat: 'epilogue.evensong', lantern: null });
+        }
+    });
+
+    it("tells it over the painting (`playEvensong`) and records it here when the town's painting will not load", async () => {
+        const { scene, stubs, told } = evensongScene({ townLoads: false, lantern: 'fit' });
+        expect(await enterSquare(scene)).toBe('epilogue.evensong');
+        expect(stubs.handOffRegionStory.mock.calls[0][0]).toEqual({ beat: 'epilogue.evensong', lantern: 'fit' });
+        expect(stubs.playAct2Square).toHaveBeenCalledOnce();
+        expect(stubs.recordStoryBeat).toHaveBeenCalledOnce();
+        expect(stubs.recordStoryBeat.mock.calls[0][1]).toBe('epilogue.evensong');
+        // The telling it hands the square is the painting's, on the square's Act 4 context.
+        const [, play] = stubs.playAct2Square.mock.calls[0] as [unknown, (ctx: unknown) => Promise<void>];
+        const squareCtx = { scene: 'the square' };
+        await expect(play(squareCtx)).rejects.toBe(told);
+        expect(stubs.act4Context).toHaveBeenCalledWith(squareCtx);
     });
 });

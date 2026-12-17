@@ -34,6 +34,8 @@ import { ServerClock } from '../../../../../core/services/clock/server-clock.ser
 import type { JirachiWeekState } from '../../../../story/lib/jirachi-week';
 import { CAMPAIGN_ROUTE } from '../../../../story/lib/campaigns/campaign-route';
 import { REGIONS } from '../../../../../shared/config/regions/regions.config';
+import { EVENSONG_PLACE_ID, STORY_PLACE_IDS } from '../../../../../shared/config/regions/story-places';
+import { Scenes } from '../../../../../shared/enums/scenes';
 import { RASCAL_CHASE_ID, STORY_RUNS, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
 import type { StoryJournalRow } from '../../../../story/lib/story-journal';
 import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
@@ -174,6 +176,7 @@ describe('SetOutDialogComponent', () => {
                         isUnlocked: (id: string) => unlockAll || id === TINY_WOODS.id,
                         isRegionArrived: (id: string) => arrivedRegions.has(id),
                         isCleared: () => cleared,
+                        clearedIds: () => new Set<string>(),
                     },
                 },
                 {
@@ -743,7 +746,10 @@ describe('SetOutDialogComponent', () => {
             const strip = regionStrip()!;
             expect(strip.getAttribute('role')).toBe('toolbar');
             expect(strip.getAttribute('aria-label')).toBe(enText('set_out.regions.label'));
-            expect(regionButtons().map(b => b.getAttribute('data-set-out-region'))).toEqual(REGIONS.map(region => region.id));
+            expect(regionButtons().map(b => b.getAttribute('data-set-out-region'))).toEqual([
+                ...REGIONS.map(region => region.id),
+                ...STORY_PLACE_IDS,
+            ]);
             expect(pickedRegion()).toBe('the-hometown-wilds');
             expect(regionButtons().filter(b => b.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
             // One Tab stop for the whole strip.
@@ -921,6 +927,85 @@ describe('SetOutDialogComponent', () => {
             visitButton()!.click();
             await settle();
             expect(closed).toHaveBeenCalledWith({ kind: 'visit', regionId: SEALED.id, sceneKey: SEALED.mapSceneKey });
+        });
+
+        describe('Evensong, a story place at the strip\'s end (#6491, doc 71 §16.1, §28)', () => {
+            const evensong = () => regionButton(EVENSONG_PLACE_ID);
+            const name = () => enText('story.region.evensong.name');
+
+            it('before epilogue.evensong: shut, its list says why, no Visit, and the device keeps its region', async () => {
+                localStorage.setItem('pmd:gate-region', 'the-hometown-wilds');
+                storyBeats = { 'spine.act4.epilogue.complete': true };
+                await openFree();
+                expect(evensong().querySelector('.region-btn-lock')).not.toBeNull();
+                expect(evensong().textContent).toContain(name());
+                expect(evensong().getAttribute('aria-label')).toBe(`${name()}, ${enText('set_out.row.locked')}`);
+                evensong().click();
+                await settle();
+                expect(pickedRegion()).toBe(EVENSONG_PLACE_ID);
+                expect(pane().querySelector('.place-list')).toBeNull();
+                expect(pane().querySelector('.places .empty')!.textContent!.trim()).toBe(
+                    enInstant('set_out.detail.locked_line', { reason: enText('story.region.evensong.locked') }),
+                );
+                expect(pane().querySelector('[data-set-out-region-line]')!.textContent).toContain(enText('set_out.regions.place_line'));
+                expect(visitButton()).toBeNull();
+                expect(localStorage.getItem('pmd:gate-region')).toBe('the-hometown-wilds');
+            });
+
+            it('after epilogue.evensong: open, it lists nothing, and Visit closes into EvensongScene', async () => {
+                storyBeats = { 'spine.epilogue.evensong': true };
+                const { closed } = await openFree();
+                expect(evensong().querySelector('.region-btn-lock')).toBeNull();
+                expect(evensong().getAttribute('aria-label')).toBe(name());
+                evensong().click();
+                await settle();
+                expect(pane().querySelector('.place-list')).toBeNull();
+                expect(pane().querySelector('.places .empty')!.textContent!.trim()).toBe(
+                    enInstant('set_out.regions.place_empty', { place: name() }),
+                );
+                const visit = visitButton()!;
+                expect(visit.textContent).toContain(enInstant('set_out.regions.visit', { region: name() }));
+                expect(visit.getAttribute('aria-label')).toBe(enInstant('set_out.regions.visit_aria', { region: name() }));
+                visit.click();
+                await settle();
+                expect(closed).toHaveBeenCalledWith({ kind: 'visit', regionId: EVENSONG_PLACE_ID, sceneKey: Scenes.RegionEvensong });
+            });
+
+            it('pad Y is its Visit once open, and does nothing while it is shut', async () => {
+                TestBed.inject(InputDeviceService).use('gamepad');
+                const { closed } = await openFree();
+                evensong().click();
+                await settle();
+                pad('pmdSetOutVisit', 'down');
+                await settle();
+                expect(closed).not.toHaveBeenCalled();
+            });
+
+            it('pad Y walks into Evensong once open', async () => {
+                TestBed.inject(InputDeviceService).use('gamepad');
+                storyBeats = { 'spine.epilogue.evensong': true };
+                const { closed } = await openFree();
+                evensong().click();
+                await settle();
+                expect(visitButton()!.textContent).toContain(enInstant('set_out.footer.pad_hint', { button: 'Y' }));
+                pad('pmdSetOutVisit', 'down');
+                await settle();
+                expect(closed).toHaveBeenCalledWith({ kind: 'visit', regionId: EVENSONG_PLACE_ID, sceneKey: Scenes.RegionEvensong });
+            });
+
+            it('Enter and Space press it from the keyboard', async () => {
+                storyBeats = { 'spine.epilogue.evensong': true };
+                await openFree();
+                evensong().focus();
+                expect(pressActivationKey(evensong(), 'Enter')).toBe(true);
+                await settle();
+                expect(pickedRegion()).toBe(EVENSONG_PLACE_ID);
+                regionButton('the-hometown-wilds').click();
+                await settle();
+                expect(pressActivationKey(evensong(), ' ')).toBe(true);
+                await settle();
+                expect(pickedRegion()).toBe(EVENSONG_PLACE_ID);
+            });
         });
 
         it('pad Y is Visit for the picked region, and its button says (Y); nothing to visit, Y does nothing', async () => {
@@ -1306,21 +1391,21 @@ describe('SetOutDialogComponent', () => {
             expect(closed).toHaveBeenCalledWith({ kind: 'story-run', runId: RASCAL_CHASE_ID });
         });
 
-        it('in a party it stays solo: the row says so, is inert, and Enter stays off', async () => {
+        it('in a party it is open too: its own waiting line, not inert, and Enter starts it for the party (#6488)', async () => {
             heistNight();
             peers = [{ peerId: 'p1', species: 'Eevee', level: 20, name: 'Ann' }];
             const { closed } = await open();
             tab('set_out.tab.story.name').click();
             await settle();
             const run = storyRunRow()!;
-            expect(run.textContent).toContain(enText('set_out.story_run.party'));
-            expect(run.getAttribute('aria-disabled')).toBe('true');
+            expect(run.textContent).toContain("Team Rascal's trail is still warm.");
+            expect(run.getAttribute('aria-disabled')).toBeNull();
             run.click();
             await settle();
-            expect(enterButton().getAttribute('aria-disabled')).toBe('true');
+            expect(enterButton().getAttribute('aria-disabled')).not.toBe('true');
             enterButton().click();
             await settle();
-            expect(closed).not.toHaveBeenCalled();
+            expect(closed).toHaveBeenCalledWith({ kind: 'story-run', runId: RASCAL_CHASE_ID });
         });
 
         it('nothing due: no story-run row', async () => {

@@ -5,6 +5,8 @@ import { resolvePoiAnchor } from '../district/district-poi';
 import { REGIONS } from '../../../../shared/config/regions/regions.config';
 import { regionVisit } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-rows';
 import {
+    EVENSONG_LAMPS,
+    EVENSONG_MAP,
     LASTLIGHT_MAP,
     REGION_BOARD_LABEL,
     REGION_BOARD_STATION,
@@ -22,6 +24,12 @@ import { REGIONAL_SPRINGS } from '../../../dungeon/lib/progression/regional-evol
 import { mapReach, type ObstacleFixture } from '../../../../../testing/station-reach';
 import { poiPlacementProblems } from '../../../../../testing/poi-placement';
 import { isRegionSceneKey } from './region-scene-keys';
+import { EVENSONG_PLACE_ID, storyPlaceNameKey } from '../../../../shared/config/regions/story-places';
+import { BOSS_ENDING_BGM, NIGHT_TOWN_BGM, STORY_BGM } from '../../../../shared/config/music-registry';
+import { Scenes } from '../../../../shared/enums/scenes';
+
+/** The region maps that are `REGIONS` rows: every one but a story place's (Evensong). */
+const REGION_ROW_MAPS = REGION_MAPS.filter(region => storyPlaceNameKey(region.regionId) === undefined);
 
 function jsonOf(path: string): TiledMapJson {
     return JSON.parse(readFileSync(resolve('public', path), 'utf8')) as TiledMapJson;
@@ -59,9 +67,10 @@ describe('region maps (doc 68 §5)', () => {
                 for (const poi of region.pois) expect(resolvePoiAnchor(poi, map.anchors), poi.id).not.toBeNull();
             });
 
-            it('is the region its config names, sends its place and has a scene to load', () => {
+            it('is the region its config names (or a story place), sends its place and has a scene to load', () => {
                 const def = REGIONS.find(r => r.id === region.regionId);
-                expect(def?.mapSceneKey).toBe(region.descriptor.key);
+                if (storyPlaceNameKey(region.regionId)) expect(def).toBeUndefined();
+                else expect(def?.mapSceneKey).toBe(region.descriptor.key);
                 expect(region.descriptor.placeKey).toBe(region.regionId);
                 expect(isRegionSceneKey(region.descriptor.key)).toBe(true);
                 expect(regionZoneId(region.regionId)).toBe(`region:${region.regionId}`);
@@ -112,22 +121,23 @@ describe('region maps (doc 68 §5)', () => {
     // Where each stands, and that it can be walked to: region-station-reach.spec.ts.
     describe("a region's notice board", () => {
         it('stands one on every region map, at its map\'s own point', () => {
-            for (const region of REGION_MAPS) {
+            for (const region of REGION_ROW_MAPS) {
+                expect(region.board, region.regionId).toBeDefined();
                 const station = regionBoardStation(region);
                 expect(station, region.regionId).toEqual({
                     key: REGION_BOARD_STATION,
                     anchor: 'board',
-                    x: region.board.x,
-                    y: region.board.y,
-                    labelKey: region.board.labelKey,
+                    x: region.board!.x,
+                    y: region.board!.y,
+                    labelKey: region.board!.labelKey,
                 });
-                expect(mapOf(region.descriptor.mapJson).anchors.get('board'), region.regionId).toEqual({ x: region.board.x, y: region.board.y });
+                expect(mapOf(region.descriptor.mapJson).anchors.get('board'), region.regionId).toEqual({ x: region.board!.x, y: region.board!.y });
             }
         });
 
         it("opens the region's postings, or at Lastlight Kirlia's own board", () => {
-            for (const region of REGION_MAPS.filter(row => row !== LASTLIGHT_MAP)) {
-                expect(region.board, region.regionId).toEqual({ x: region.board.x, y: region.board.y, labelKey: REGION_BOARD_LABEL });
+            for (const region of REGION_ROW_MAPS.filter(row => row !== LASTLIGHT_MAP)) {
+                expect(region.board, region.regionId).toEqual({ x: region.board!.x, y: region.board!.y, labelKey: REGION_BOARD_LABEL });
                 expect(regionBoardDialogData(region), region.regionId).toEqual({ regionId: region.regionId });
             }
             expect(LASTLIGHT_MAP.board).toEqual({
@@ -149,12 +159,13 @@ describe('region maps (doc 68 §5)', () => {
     // it opens Set Out on the region (region.scene.spec.ts), every dungeon listed.
     describe("a region's trailhead", () => {
         it('stands one on every region map, at its map\'s own point, named for the gate it opens', () => {
-            for (const region of REGION_MAPS) {
+            for (const region of REGION_ROW_MAPS) {
+                expect(region.trailhead, region.regionId).toBeDefined();
                 expect(regionTrailheadStation(region), region.regionId).toEqual({
                     key: REGION_TRAILHEAD_STATION,
                     anchor: 'trailhead',
-                    x: region.trailhead.x,
-                    y: region.trailhead.y,
+                    x: region.trailhead!.x,
+                    y: region.trailhead!.y,
                     labelKey: REGION_TRAILHEAD_LABEL,
                 });
                 expect(mapOf(region.descriptor.mapJson).anchors.get('trailhead'), region.regionId).toEqual(region.trailhead);
@@ -163,8 +174,8 @@ describe('region maps (doc 68 §5)', () => {
     });
 
     it('gives each mapped region a Visit on the Set Out gate\'s region strip, once it is reached', () => {
-        expect(REGION_MAPS.length).toBeGreaterThan(0);
-        for (const region of REGION_MAPS) {
+        expect(REGION_ROW_MAPS.length).toBeGreaterThan(0);
+        for (const region of REGION_ROW_MAPS) {
             const def = REGIONS.find(r => r.id === region.regionId);
             expect(regionVisit(def, true), region.regionId).toEqual({ regionId: region.regionId, sceneKey: region.descriptor.key });
             expect(regionVisit(def, false), region.regionId).toBeNull();
@@ -177,4 +188,72 @@ describe('region maps (doc 68 §5)', () => {
         }
     });
 
+    /**
+     * Evensong (doc 71 A4-7c, §15 item 14, #6491): the Partner's town after
+     * the epilogue, a story place walked like a region map.
+     */
+    describe('Evensong', () => {
+        const path = EVENSONG_MAP.descriptor.mapJson;
+        const map = mapOf(path);
+
+        it('is a story place, not a region: named as one, with no board, trailhead or Spring', () => {
+            expect(EVENSONG_MAP.regionId).toBe(EVENSONG_PLACE_ID);
+            expect(REGIONS.some(region => region.id === EVENSONG_PLACE_ID)).toBe(false);
+            expect(storyPlaceNameKey(EVENSONG_MAP.descriptor.placeKey)).toBe('story.region.evensong.name');
+            expect(EVENSONG_MAP.descriptor.key).toBe(Scenes.RegionEvensong);
+            expect(regionZoneId(EVENSONG_MAP.regionId)).toBe('region:evensong');
+            expect(regionBoardStation(EVENSONG_MAP)).toBeNull();
+            expect(regionTrailheadStation(EVENSONG_MAP)).toBeNull();
+            expect(regionSpringStation(EVENSONG_MAP)).toBeNull();
+            expect(regionBoardDialogData(EVENSONG_MAP)).toEqual({ regionId: EVENSONG_PLACE_ID });
+        });
+
+        it('sings "Goodnight" from the tower at dusk, over the evening theme by day and the town\'s night after dark', () => {
+            expect(EVENSONG_MAP.descriptor.duskBgm).toBe(BOSS_ENDING_BGM.goodnight);
+            expect(EVENSONG_MAP.descriptor.bgm).toBe(STORY_BGM.endOfDay);
+            expect(EVENSONG_MAP.descriptor.nightBgm).toBe(NIGHT_TOWN_BGM);
+            // A dusk track needs the outdoor cycle to have a dusk at all (`placeTrackAt`).
+            expect(EVENSONG_MAP.descriptor.lighting).toBeDefined();
+        });
+
+        it('stands Slurpuff at the bakery, someone small on the blue step, Whiscash by the river and Chime at the tower', () => {
+            const people = EVENSONG_MAP.pois.flatMap(poi => (poi.npcs ?? []).map(npc => [poi.anchor, npc.species]));
+            expect(people).toEqual([
+                ['bakery', 'Slurpuff'],
+                ['step', 'Togekiss'],
+                ['river', 'Whiscash'],
+                ['tower', 'Chimecho'],
+            ]);
+            // The Darkrai on the hill road comes no closer: nobody stands there.
+            expect(EVENSONG_MAP.pois.some(poi => poi.anchor === 'hill')).toBe(false);
+            for (const poi of EVENSONG_MAP.pois) {
+                const lines = [...(poi.npcs ?? []).flatMap(npc => (npc.response.kind === 'talk' ? npc.response.lines : [])),
+                    ...(poi.inspect?.response.kind === 'talk' ? poi.inspect.response.lines : [])];
+                for (const line of lines) expect(line.startsWith('story.region.evensong.'), line).toBe(true);
+            }
+        });
+
+        it('places every townsfolk and the lamp where a player can walk up to them', () => {
+            const fixture = fixtureOf(path);
+            expect(poiPlacementProblems(EVENSONG_MAP.pois, {
+                map: EVENSONG_MAP.descriptor.key,
+                fixture,
+                spawn: EVENSONG_MAP.descriptor.spawnDefault,
+                anchors: map.anchors,
+                stations: [],
+            })).toEqual([]);
+        });
+
+        it('lights a lamp at each painted post, on the painting, each with its own id', () => {
+            expect(EVENSONG_LAMPS.length).toBeGreaterThanOrEqual(6);
+            expect(new Set(EVENSONG_LAMPS.map(lamp => lamp.id)).size).toBe(EVENSONG_LAMPS.length);
+            for (const lamp of EVENSONG_LAMPS) {
+                expect(lamp.light.x, lamp.id).toBeGreaterThan(0);
+                expect(lamp.light.x, lamp.id).toBeLessThan(map.widthPx);
+                expect(lamp.light.y, lamp.id).toBeGreaterThan(0);
+                // The flame hangs above the post's foot.
+                expect(lamp.light.y, lamp.id).toBeLessThan(lamp.y);
+            }
+        });
+    });
 });

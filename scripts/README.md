@@ -114,7 +114,6 @@ table is a pmd-shared PR plus the pointer bumps that mount it.
 | [`generate-move-data.ts`](generate-move-data.ts) | `generate:move-data` | Explorers of Sky move PP, accuracy and descriptions |
 | [`generate-recruit-data.ts`](generate-recruit-data.ts) | `generate:recruit-data` | Explorers of Sky recruit rates |
 | [`generate-iq-data.ts`](generate-iq-data.ts) | `generate:iq-data` | Explorers of Sky IQ skills and groups |
-| [`generate-learnset-data.ts`](generate-learnset-data.ts) | `generate:learnset-data` | Explorers of Sky level-up learnsets |
 | [`generate-evolution-data.ts`](generate-evolution-data.ts) | `generate:evolution-data` | Explorers of Sky evolution methods |
 | [`faq-source.ts`](faq-source.ts) | — | Not a generator: where the Explorers of Sky generators (spawn tables, moves, recruit rates, IQ, learnsets, evolutions) find their guides, which are not in the repository ([`docs/faq/README.md`](../docs/faq/README.md)) |
 | [`generate-evolution-edges.ts`](generate-evolution-edges.ts) | `generate:evolution-edges`; `--check` is `validate:evolution-edges` | The evolution edges the Guild Register accepts (doc 28) |
@@ -230,6 +229,7 @@ is part of the e2e suite, and none is in `package.json` unless named below.
 | [`capture-menu-chrome.cjs`](capture-menu-chrome.cjs) | The main menu and the dungeon's Tab menu pages (Actions, Moves, Items, Party) at 2560x1440 and a 390x844 touch phone, with each page's title / label left edges and row heights logged |
 | [`capture-lake-scenery.cjs`](capture-lake-scenery.cjs) | Whiscash Pond's lake at Low and High once its scenery models are in, with the slots and files that stood |
 | [`capture-portrait-town.cjs`](capture-portrait-town.cjs) | The square at 390×844 and 844×390 with touch, a 390×844 window without, and 1920×1080, the chat resting and composing, with the canvas and chat field measured (`records/review/portrait-town/README.md`) |
+| [`capture-egg-art.cjs`](capture-egg-art.cjs) | Doc 91 §4, §9 (EG-8): the Egg's art, drawn by [`egg-art/draw-eggs.mjs`](egg-art/draw-eggs.mjs) and staged under `docs/art/eggs/cdn/`, served in place of the CDN's: the Eggs tab, the bag tab's Egg tile and the hatch dialog at each frame of the strip; `--cdn` shows the fallbacks instead |
 | [`capture-guild-entrance-2d.cjs`](capture-guild-entrance-2d.cjs) | Doc 87 §3.5: each entrance concept that [`guild-entrance/tile_concepts.py`](guild-entrance/tile_concepts.py) built from real tiles (and audits), loaded into the game as a v5 export and captured at the square's own camera, day and night, the player at the stairs, with 2x crops and the shipped square at the same spot; and the 5327 fallback with the entrance's prompt |
 | [`capture-guild-entrance.cjs`](capture-guild-entrance.cjs) | Doc 87 §3.5.8, the first round: the hole by Ampharos on both squares at day and night, and the three 3D blockouts ([`guild-entrance/entrance-blockouts.mjs`](guild-entrance/entrance-blockouts.mjs)) as 3D views and composited onto the square and the hall |
 | [`capture-town-lighting.cjs`](capture-town-lighting.cjs) | The square and the Guild Grounds at pinned hours |

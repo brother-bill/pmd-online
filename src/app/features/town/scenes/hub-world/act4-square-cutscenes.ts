@@ -4,7 +4,7 @@ import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story
 import { BACKDROP_UNDER_CAST_DEPTH, castLines, lightScene, overBlack, sceneLine, sceneThought, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
 import { stageDirection, type CutsceneAnimationDecl, type StageActor, type StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
-import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { CUTSCENE_WALK_ANIMATIONS, LITTLE_DANCE_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { offViewClearancePx } from '../../../../shared/lib/cutscene-stage/off-view';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import { setPokemonBaseTint } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
@@ -1587,10 +1587,10 @@ export function returnKitchenAnimations(script: StoryScript): CutsceneAnimationD
     return paintingAnimations([{ species: script.cast.hero.species, walks: true }]);
 }
 
-/** What A4-6c's hill loads (declared in the scene): the pair sit, turn and hop; the Partner leans in (a short walk). */
+/** What A4-6c's hill loads (declared in the scene): the pair sit and turn; the hero does the little dance; the Partner leans in (a short walk). */
 export function returnHillAnimations(script: StoryScript): CutsceneAnimationDecl {
     return declareAnimations([
-        { species: script.cast.hero.species, animations: SPRITE_STILL_ANIMATIONS },
+        { species: script.cast.hero.species, animations: [...SPRITE_STILL_ANIMATIONS, ...LITTLE_DANCE_ANIMATIONS] },
         { species: script.cast.partner.species, animations: CUTSCENE_WALK_ANIMATIONS },
     ]);
 }
@@ -1652,10 +1652,11 @@ export function returnWellAnimations(script: StoryScript): CutsceneAnimationDecl
  * their paw (a ♪ over them). Then the square's own hill, as A1-6 set it
  * (`raiseHillSet`, doc 71 §15 item 13), with the pair sitting on it facing
  * the town, a tail flame on the ridge as a flare, Vow 3's echo (the Partner
- * turns to the hero for it) and the little dance (the hero hops where they
- * sit, and the Partner leans in, `RETURN_HILL_MARKS`). Reduced motion: no
- * walk, no fades, no flare and no hop, the hero set down beside the well and
- * the Partner's lean a cut. A sprite that does not load is left out; every
+ * turns to the hero for it) and the little dance (the hero does it where
+ * they sit, `CutsceneDirector.dance`, and the Partner leans in,
+ * `RETURN_HILL_MARKS`). Reduced motion: no walk, no fades and no flare, the
+ * dance its two-step alone, the hero set down beside the well and the
+ * Partner's lean a cut. A sprite that does not load is left out; every
  * line still plays.
  * Resolves with the crossing's answer, null when unanswered.
  */
@@ -1791,7 +1792,7 @@ export async function playReturn(
                 0: toHero,
                 // "You do the little dance, sitting down. {{partner}} leans on you."
                 1: () => {
-                    void set.hop(seated.hero, 2);
+                    if (seated.hero) void director.dance(seated.hero, { facing: HILL_SET.facing, reducedMotion: still });
                     const partner = seated.partner;
                     if (!partner) return;
                     const lean = set.at(RETURN_HILL_MARKS.lean);
@@ -2127,22 +2128,61 @@ export const EVENSONG_LAMPS = [
     { x: 224, y: 118 },
 ] as const;
 
+/**
+ * A4-7c's marks on the `partner-town-dusk` painting (painting px): the pair
+ * on the lane below the tower, uphill of the lamps (`EVENSONG_LAMPS`), the
+ * Partner facing down the lane to the left, where the bakery is, and the
+ * hero beside them. The lane's stones are the painting's floor
+ * (`story-backdrop-anchors.spec.ts`), and each mark stands clear of every
+ * lamp.
+ */
+export const EVENSONG_STAGING = {
+    hero: { at: { x: 216, y: 133 }, facing: 'up-right' },
+    partner: { at: { x: 232, y: 131 }, facing: 'left' },
+    scale: 0.6,
+} as const satisfies Record<string, PaintingMark | number>;
+
+/** What A4-7c loads (declared in the scene): the pair stand and turn, and the Partner does the little dance. */
+export function evensongAnimations(script: StoryScript): CutsceneAnimationDecl {
+    return paintingAnimations([{ species: script.cast.hero.species }, { species: script.cast.partner.species, dances: true }]);
+}
+
+/** Where in `ACT4_SQUARE_LINES.evensong.lane` the Partner does the little dance at Slurpuff's bun. */
+export const EVENSONG_DANCE_LINE = ACT4_SQUARE_LINES.evensong.lane.findIndex(line => line.key === 'story.act4.evensong.lane.1b');
+
 /** `blank-lantern` (doc 68 A2-4b), as Evensong reads it. */
 export type BlankLanternAnswer = 'name' | 'song' | 'fit';
 
 /**
- * A4-7c: the Partner's town at dusk. No Evensong district yet (doc 71 §15
- * item 14): told over the town's dusk painting (`partner-town-dusk`), to
- * "Goodnight" from the tower.
+ * A4-7c: the Partner's town at dusk, as the square tells it when Evensong's
+ * own painting will not load. The square hands the scene to the district
+ * (`evensong-region-cutscene.ts`, R85), which tells these lines on its map;
+ * this is the fallback: told over the town's dusk painting
+ * (`partner-town-dusk`), to "Goodnight" from the tower. The pair stand on the lane
+ * (`EVENSONG_STAGING`), and at Slurpuff's bakery the Partner bites the bun
+ * and does the little dance (R61; the two-step alone under Reduce motion).
+ * On plain black nobody is staged and the lines play as they are.
  */
 export async function playEvensong(ctx: Act4SquareContext, opts: { lantern: BlankLanternAnswer | null }): Promise<void> {
     const say = linesFor(ctx);
     const L = ACT4_SQUARE_LINES.evensong;
     const still = ctx.reducedMotion();
     const black = await overBackdrop(ctx.scene, 'partner-town-dusk', still ? 0 : 700);
+    let pair: PaintingCast<'hero' | 'partner'> | null = null;
     try {
+        pair = await PaintingCast.stand(ctx, black, pairRoles(ctx.script, EVENSONG_STAGING, EVENSONG_STAGING.scale), {
+            still,
+            animations: evensongAnimations(ctx.script),
+        });
+        const partner = pair.actor('partner');
         await ctx.say(say(L.open));
-        await ctx.say(say(L.lane));
+        await ctx.say(
+            cueLines(say(L.lane), {
+                [EVENSONG_DANCE_LINE]: () => {
+                    if (partner) void ctx.director.dance(partner, { facing: EVENSONG_STAGING.partner.facing, reducedMotion: still });
+                },
+            }),
+        );
         // Lamps lit door by door down the lane (`Lantern_Stone_Lit`, art pass 2).
         for (const [i, at] of EVENSONG_LAMPS.entries()) {
             void placeStoryProp(ctx.scene, black, 'lanternLit', at, { scale: 0.5, inMs: still ? 0 : 500 + i * 600 });
@@ -2157,6 +2197,7 @@ export async function playEvensong(ctx: Act4SquareContext, opts: { lantern: Blan
         await black.lift(still ? 0 : 900);
     } finally {
         black.destroy();
+        pair?.dismiss();
         ctx.restoreTheme();
         ctx.restoreCamera();
     }

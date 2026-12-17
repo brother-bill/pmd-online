@@ -3,6 +3,8 @@
 // stage-audit: features/town/scenes/region/halfturn-region-cutscene.spec.ts
 // stage-audit: features/town/scenes/region/observatory-region-cutscenes.spec.ts
 // stage-audit: features/town/scenes/region/lastlight-region-cutscenes.spec.ts
+// stage-audit: features/town/scenes/region/hideout-set-cutscenes.spec.ts
+// stage-audit: features/town/scenes/region/summit-set-cutscene.spec.ts
 import type Phaser from 'phaser';
 import type { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import type { CutsceneStage, StageActor, StageFooting, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -17,6 +19,7 @@ import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-p
 import { poiNpcPoint } from '../district/district-poi';
 import type { RegionMapDef } from './region-maps';
 import type { StoryMapStage } from '../../lib/story-map/story-map';
+import type { StashLabelsStage } from '../../lib/stash-labels/stash-labels';
 
 /**
  * What a story scene told on a region map needs from it (`RegionScene`,
@@ -38,6 +41,15 @@ export interface RegionStoryContext {
     anchor(name: string): StagePoint | null;
     reducedMotion(): boolean;
     playSfx(key: string): void;
+    /**
+     * The beat's music cue (`story-score.config.ts`), its opening track again
+     * after the cue, and a fade of the music out: the square's own three
+     * (`Act2SquareContext`), for A3-2a's evening song. Absent (a spec's
+     * stand-in context), nothing plays or stops.
+     */
+    playScoreCue?(): void;
+    playScoreOpening?(): void;
+    stopMusic?(fadeMs: number): void;
     setPlayerVisible(visible: boolean): void;
     /** Stand the walker on a point, facing a way, without a walk. */
     standPlayer(at: StagePoint, facing: Direction8): void;
@@ -49,7 +61,27 @@ export interface RegionStoryContext {
      * context), the scene plays without it.
      */
     map?: StoryMapStage;
+    /**
+     * Nib's stash labels on their panel (`stash-labels.ts`, doc 70 §14 item
+     * 7), as the square's context has them; the story host takes the panel
+     * down when the scene ends. Absent, the scene plays without it.
+     */
+    stash?: StashLabelsStage;
 }
+
+/** A choice the player made in a region story, for the region to record (`StoryStateService.setChoice`). */
+export interface RegionStoryChoice {
+    readonly id: string;
+    readonly value: string;
+}
+
+/**
+ * How a region story's telling ended: true once told to its last line, or
+ * told with the player's answer to a choice in it, which the region records
+ * before the beat (`RegionScene.tellRegionStory`), as the square does after
+ * its own telling. False when it was not told.
+ */
+export type RegionStoryTold = boolean | { readonly choice: RegionStoryChoice };
 
 /** A point moved by an offset. */
 export interface MarkOffset {

@@ -135,8 +135,6 @@ export const ACT2_SQUARE_LINES = {
     offer: {
         go: [partner('story.act2.rascal.offer.go.1', 'Determined')],
         later: [partner('story.act2.rascal.offer.later.1'), partner('story.act2.rascal.offer.later.2')],
-        /** A party in the square: the chase is solo (doc 68 §3.2). */
-        company: [partner('story.act2.rascal.offer.company.1')],
     },
 } as const satisfies Record<string, Record<string, readonly SceneLine[]>>;
 
@@ -339,17 +337,16 @@ export async function playRascalHeist(ctx: Act2SquareContext): Promise<RascalCha
 
 /**
  * A square entry after a "later": the Partner asks again, beside the walker
- * (`playSquareReask`), and the way out is the gate. In a party the chase is
- * solo, so the Partner says that instead and nothing is asked.
+ * (`playSquareReask`), and the way out is the gate. In a party it is asked
+ * the same way; a "go" starts the chase for the whole party (doc 68 §3.8).
  */
-export async function playRascalChaseOffer(ctx: Act2SquareContext, opts: { company?: boolean } = {}): Promise<RascalChaseAnswer> {
+export async function playRascalChaseOffer(ctx: Act2SquareContext): Promise<RascalChaseAnswer> {
     const say = linesFor(ctx);
     const L = ACT2_SQUARE_LINES.offer;
     return playSquareReask(ctx, {
         ask: () => askChase(ctx, RASCAL_CHASE_CHOICE.offerPrompt),
-        lines: { go: say(L.go), later: say(L.later), company: say(L.company) },
+        lines: { go: say(L.go), later: say(L.later) },
         leaveToward: ctx.waypoint('gate'),
-        company: opts.company ?? false,
     });
 }
 
@@ -375,12 +372,10 @@ export type SquareReaskAnswer = 'go' | 'later';
 export interface SquareReask {
     /** Show the Partner's choice box; closed without an answer is a "later". */
     ask(): Promise<SquareReaskAnswer>;
-    /** Already resolved against the scene's cast. `company` is said in place of the ask. */
-    lines: { go: StoryLine[]; later: StoryLine[]; company: StoryLine[] };
+    /** Already resolved against the scene's cast. */
+    lines: { go: StoryLine[]; later: StoryLine[] };
     /** The way out a "go" takes: the gate, a road's landing. */
     leaveToward: StagePoint;
-    /** A party in the square: the run is solo, so the Partner says so and nothing is asked. */
-    company: boolean;
 }
 
 /** What a square re-ask loads before it stages (`CutsceneStage.ensureLoaded`): the Partner's idle and its step. */
@@ -396,8 +391,6 @@ export function squareReaskAnimations(script: StoryScript): CutsceneAnimationDec
  * - `go`: both face the way out, the Partner a step along it, and a '!' over
  *   the Partner.
  * - `later`: a '…' over the Partner.
- * - `company`: the Partner says the party line, turned to the hero, and the
- *   answer is a "later", so nothing starts.
  *
  * Under reduced motion nobody walks: the Partner turns where it stands. A
  * Partner whose sprite does not load leaves the lines to play alone. The
@@ -419,10 +412,6 @@ export async function playSquareReask(ctx: Act2SquareContext, reask: SquareReask
         if (partner) {
             partner.faceToward(walker);
             ctx.facePlayer?.(stageDirection(partner.position.x - walker.x, partner.position.y - walker.y));
-        }
-        if (reask.company) {
-            await ctx.say(reask.lines.company);
-            return 'later';
         }
         const answer = await reask.ask();
         if (answer === 'go') {

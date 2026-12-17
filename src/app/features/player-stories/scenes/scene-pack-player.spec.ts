@@ -3,7 +3,7 @@ import { SCENE_PACK_FORMAT, SCENE_PACK_VERSION, type ScenePack, type ScenePackBl
 import { StoryScript } from '../../story/lib/story-script';
 import type { StoryLine, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PackSpeech } from '../lib/pack-speech';
-import { ScenePackPlayer, type PackStage } from './scene-pack-player';
+import { ScenePackPlayer, type PackPartyHooks, type PackPartyPoint, type PackStage } from './scene-pack-player';
 
 /**
  * The player's half above the stage (doc 90 §2, PS-5): lines that follow
@@ -158,5 +158,77 @@ describe('ScenePackPlayer', () => {
         const result = await player.play(loop, { cap: 10 });
         expect(result.reason).toBe('cap');
         expect(result.blocksPlayed).toBe(10);
+    });
+
+    describe('with the party (doc 90 §9)', () => {
+        const fork = (local: boolean): ScenePackBlock => ({
+            kind: 'choice',
+            id: 'way',
+            prompt: { text: 'Which way?' },
+            ...(local ? { local: true as const } : {}),
+            options: [
+                { id: 'left', label: { text: 'Left' }, replies: [say('went left')] },
+                { id: 'right', label: { text: 'Right' }, replies: [say('went right')] },
+            ],
+        });
+
+        function hooks(verdict = 'right', stopAt?: number) {
+            const reached: PackPartyPoint[] = [];
+            const votes: { id: string; visit: number }[] = [];
+            let began: ReadonlyMap<string, string> | null = null;
+            const party: PackPartyHooks = {
+                begin: premises => {
+                    began = premises;
+                },
+                reach: point => {
+                    reached.push(point);
+                    return Promise.resolve(stopAt === undefined || point.step < stopAt);
+                },
+                vote: (block, visit, line) => {
+                    votes.push({ id: block.id, visit });
+                    return { line, verdict: Promise.resolve(verdict) };
+                },
+            };
+            return { party, reached, votes, began: () => began };
+        }
+
+        it('reaches each scene and choice with the blocks taken so far, and plays the vote\'s verdict over its own pick', async () => {
+            const { player, log } = harness({ way: 'left' });
+            const { party, reached, votes, began } = hooks('right');
+            const result = await player.play(pack([say('one'), say('two'), fork(false)]), { party });
+
+            expect(began()).toEqual(new Map());
+            expect(reached).toEqual([{ scene: 's', step: 0 }, { scene: 's', step: 3 }]);
+            expect(votes).toEqual([{ id: 'way', visit: 1 }]);
+            expect(log.filter(entry => entry.startsWith('say:'))).toEqual(['say:one|two', 'say:Which way?', 'say:went right']);
+            expect(result.choices.get('way')).toBe('right');
+        });
+
+        it('asks a local choice on this client alone: no vote', async () => {
+            const { player, log } = harness({ way: 'left' });
+            const { party, votes } = hooks('right');
+            await player.play(pack([fork(true)]), { party });
+
+            expect(votes).toEqual([]);
+            expect(log).toContain('say:went left');
+        });
+
+        it('counts each time a looped choice is asked, so each is a new vote', async () => {
+            const { player } = harness();
+            const { party, votes } = hooks('left');
+            await player.play(pack([fork(false), { kind: 'goto', act: 'a', scene: 's' }]), { party, cap: 9 });
+
+            expect(votes.map(vote => vote.visit)).toEqual([1, 2, 3]);
+        });
+
+        it('stops where the party says to, and still strikes the stage', async () => {
+            const { player, log } = harness();
+            const { party } = hooks('left', 1);
+            const result = await player.play(pack([say('one'), fork(false), say('never')]), { party });
+
+            expect(result.reason).toBe('left');
+            expect(log).not.toContain('say:Which way?');
+            expect(log.at(-1)).toBe('strike');
+        });
     });
 });

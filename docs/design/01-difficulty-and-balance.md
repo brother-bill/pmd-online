@@ -350,6 +350,88 @@ five bosses (Lv 10, its HP wall halved, the guardian kit in the game where
 the sim gives every boss its level kit, so the sim reads it softer than it
 plays). It was not part of this change.
 
+### Western Cave's Mewtwo retuned (2026-12-16)
+
+#6785 moved every level kit onto the modern level-up lists
+(`docs/audit/modern-learnsets.md` §3). Mewtwo, eased above with its
+Explorers kit (Disable, Confusion, Barrier: one 50-power attack), came out
+of it at Lv 10 with Life Dew, Confusion, Swift and Ancient Power: three
+attacks, two of them 60-power, and a heal for its side. Its fight got
+harder, while every other opening guardian's got softer or stayed. The
+weak-kit starters' parties fell hardest.
+
+**Measured** with `OPENING_SIM_RUNS=3 OPENING_SIM_PARTNER_STEP=5
+OPENING_SIM_DUNGEONS=western-cave OPENING_SIM_LEVEL=12 pnpm run
+sim:opening`, every candidate from the same build and seeds, through the
+sim's what-ifs `OPENING_SIM_BOSS_HP_SCALE` and `OPENING_SIM_BOSS_KIT`. The
+targets are the table above's Western Cave row (41 / 16 / 92). "Distance"
+sums the three gaps. "Spread" is the standard deviation of the 19 starters'
+clear rates, with the worst starter's rate in brackets.
+
+| Mewtwo | solo played / solo skipped / party played | distance | spread, solo played | spread, party played |
+|---|---|---|---|---|
+| modern kit, HP scale 0.5 (before) | 54 / 22 / 76 | 35 | 26.5 (11) | 21.2 (19) |
+| modern kit, HP scale 0.45 | 61 / 29 / 84 | 41 | 26.2 (22) | 17.6 (32) |
+| modern kit, HP scale 0.4 | 69 / 36 / 88 | 52 | 25.5 (22) | 15.8 (39) |
+| modern kit, HP scale 0.35 | 77 / 41 / 93 | 62 | 20.5 (44) | 12.6 (49) |
+| Disable, Life Dew, Confusion, Swift (its list before Lv 8), HP scale 0.5 | 68 / 36 / 85 | 54 | 23.9 (27) | 18.1 (35) |
+| **Disable, Confusion, Barrier, HP scale 0.5 (after)** | **77 / 38 / 97** | 63 | 21.5 (33) | **7.4 (67)** |
+| Disable, Confusion, Barrier, HP scale 0.6 | 68 / 27 / 95 | 41 | 25.6 (22) | 11.0 (51) |
+
+The solo targets cannot be met by easing Mewtwo. The solo rows were already
+13 and 6 points over them before this change, and both levers raise every
+row. The solo gain is the team side's: modern kits gave Squirtle, Shinx and
+Eevee new attacks (modern-learnsets §1.1), as at Mt. Blaze, where the audit
+kept the same gain. So the levers are compared on what they can reach, the
+party row and the spread:
+
+- **A lower HP wall** reaches the party target only at 0.35 (93). There it
+  is as far from the targets as the kit (62 against 63), and its party
+  spread is wider (12.6 against 7.4, worst starter 49 against 67).
+- **The Explorers kit** has the smallest spread of every candidate, and it
+  gives the weak-kit starters back their parties of before #6785
+  (Chikorita, Vulpix, Cyndaquil 98 / 96 / 84 in the audit's "before").
+  It is also the fight the owner chose on 2026-12-09.
+
+**What changed.** Western Cave's registry row names the kit
+(`levelKit(def, WESTERN_CAVE_MEWTWO_KIT)`, `BossDef.kit` holding a move
+list, read through `bossFixedKit`). It holds exactly where the level kit
+would: Mewtwo as itself in its own dungeon, never as a crew's stand-in, a
+raid boss or a Pit trial. `BALANCE.openingBossHpScale['western-cave']` stays
+0.5. Barrier is not on the modern list (gen 8 dropped it), but the game
+plays it, and Disable and Confusion are still on the modern list at Lv 1.
+The sim reads the row too (`opening-run-sim.ts`).
+
+By starter, solo played / solo skipped / party played:
+
+| starter | before | HP scale 0.35 | after |
+|---|---|---|---|
+| Bulbasaur | 73 / 20 / 93 | 93 / 27 / 100 | 93 / 13 / 100 |
+| Charmander | 56 / 11 / 75 | 78 / 28 / 100 | 78 / 50 / 100 |
+| Chikorita | 33 / 0 / 39 | 53 / 20 / 72 | 47 / 0 / 95 |
+| Chimchar | 39 / 17 / 68 | 56 / 28 / 96 | 67 / 28 / 98 |
+| Cyndaquil | 11 / 6 / 51 | 44 / 17 / 84 | 67 / 17 / 93 |
+| Eevee | 100 / 72 / 100 | 100 / 100 / 100 | 100 / 78 / 100 |
+| Mudkip | 53 / 33 / 88 | 93 / 60 / 96 | 87 / 47 / 100 |
+| Phanpy | 28 / 22 / 75 | 50 / 39 / 96 | 72 / 44 / 100 |
+| Pikachu | 50 / 17 / 86 | 72 / 22 / 96 | 72 / 28 / 100 |
+| Piplup | 50 / 17 / 74 | 78 / 39 / 96 | 83 / 33 / 100 |
+| Riolu | 56 / 6 / 70 | 89 / 11 / 96 | 33 / 0 / 98 |
+| Shinx | 83 / 50 / 96 | 94 / 72 / 100 | 100 / 61 / 100 |
+| Skitty | 11 / 0 / 19 | 44 / 17 / 49 | 33 / 11 / 67 |
+| Squirtle | 89 / 44 / 96 | 94 / 72 / 100 | 100 / 67 / 100 |
+| Torchic | 83 / 0 / 95 | 100 / 39 / 100 | 100 / 44 / 100 |
+| Totodile | 78 / 44 / 95 | 100 / 78 / 100 | 100 / 72 / 100 |
+| Treecko | 78 / 28 / 93 | 100 / 44 / 100 | 94 / 44 / 100 |
+| Turtwig | 22 / 17 / 60 | 56 / 33 / 82 | 72 / 44 / 100 |
+| Vulpix | 28 / 6 / 72 | 61 / 22 / 95 | 56 / 33 / 98 |
+
+Riolu is the one starter the kit makes harder solo (56 → 33), not traced
+run by run. The likely reason: Confusion, super effective on a Fighting
+type, is now the only attack Mewtwo picks, and Barrier raises its Defense
+against Riolu's physical kit. Riolu's party clears 98%. Skitty, already the weakest (its Lv 12 kit has one attack), rose in
+every column.
+
 ## Damage audit 2026-12-06
 
 The owner, after playing Tiny Woods on the new build: the early difficulty
@@ -541,6 +623,13 @@ notice.
 
 Checked against the code on 2026-12-12. The damage audit's rows that are
 not a match or a recorded departure, each with where it stands.
+
+- #6785 done: **Western Cave's Mewtwo fights with its Explorers kit again**
+  ("Western Cave's Mewtwo retuned", 2026-12-16). A played party clears
+  from Lv 12 97% (was 76%). The solo rows stay over this doc's 2026-12-09
+  targets from the team side's modern kits, which no Mewtwo lever lowers.
+  The table's last row (the same kit at HP scale 0.6) is the measured way
+  back toward them, if the owner wants the solo rows lower.
 
 - #6479 done: **the wiki says what the regular attack hits as** (row 5,
   2026-12-14). The Battle calculations page's "STAB and the regular attack"

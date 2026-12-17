@@ -25,7 +25,10 @@ import type { EntityStats, TravelSpeedChange } from './entity-types';
  *    off on its own clock.
  *
  * Every writer of a TIMED change comes through `addTimedTravelSpeed` /
- * `raiseTimedTravelSpeedTo`. A PERMANENT source (Unburden, Speed Boost,
+ * `raiseTimedTravelSpeedTo`. An ABILITY's change is one of the counters
+ * too, tagged with the ability's name (#6486, part 10): Slow Start's timed
+ * slow, and Quick Feet's HELD rise, which never counts down and is laid and
+ * lifted by `holdTravelSpeed` as its condition comes and goes. A PERMANENT source (Unburden, Speed Boost,
  * Steadfast) comes through `raiseTravelSpeedBase`, so it is not lost when a
  * slow underneath it wears off. A wipe (Wonder Tile, a new floor, a spar
  * reset) is `resetTravelSpeed`.
@@ -74,6 +77,8 @@ export function addTimedTravelSpeed(
     stats: EntityStats,
     stages: number,
     turns = travelSpeedChangeTurns(stages),
+    /** The ability laying it, which tags the counter (Slow Start's). */
+    ability?: string,
 ): number {
     if (stages === 0) return 0;
     const level = stats.travelSpeed ?? 1;
@@ -82,11 +87,43 @@ export function addTimedTravelSpeed(
     if (stages > 0 && stage >= MAX_STAGE) return 0;
     const running = stats.travelSpeedChanges ?? [];
     const base = running.length > 0 ? stats.travelSpeedBase ?? level : level;
-    const changes = [...running, { stages, turnsLeft: Math.max(1, turns) }];
+    const change: TravelSpeedChange = { stages, turnsLeft: Math.max(1, turns), ...(ability ? { ability } : {}) };
+    const changes = [...running, change];
     stats.travelSpeedBase = base;
     stats.travelSpeedChanges = changes;
     stats.travelSpeed = settledLevel(base, changes);
     return Math.sign(stages);
+}
+
+/**
+ * Lay, change or lift `ability`'s HELD change (Quick Feet's): `stages` 0
+ * lifts it. A held change never counts down; it stays until this lifts it
+ * or a wipe (`resetTravelSpeed`) takes every change, after which the next
+ * call lays it again. It is laid even with the level at a bound, where the
+ * sum is held anyway, so a slow wearing off underneath it uncovers it.
+ * Returns the level change it made right now.
+ */
+export function holdTravelSpeed(stats: EntityStats, ability: string, stages: number): number {
+    const running = stats.travelSpeedChanges ?? [];
+    const current = running.find(change => change.held && change.ability === ability);
+    if ((current?.stages ?? 0) === stages) return 0;
+    const before = stats.travelSpeed ?? 1;
+    const base = running.length > 0 ? stats.travelSpeedBase ?? before : before;
+    const rest = running.filter(change => change !== current);
+    const changes = stages === 0 ? rest : [...rest, { stages, turnsLeft: 1, ability, held: true }];
+    if (changes.length === 0) {
+        resetTravelSpeed(stats, base);
+    } else {
+        stats.travelSpeedBase = base;
+        stats.travelSpeedChanges = changes;
+        stats.travelSpeed = settledLevel(base, changes);
+    }
+    return stats.travelSpeed - before;
+}
+
+/** Is a change `ability` laid still running on this body (Slow Start's slow, Quick Feet's rise)? */
+export function hasAbilityTravelSpeed(stats: EntityStats, ability: string): boolean {
+    return (stats.travelSpeedChanges ?? []).some(change => change.ability === ability);
 }
 
 /**
@@ -132,8 +169,8 @@ export interface TravelSpeedTick {
 }
 
 /**
- * One world tick of the holder's own clock: every counter counts down, and
- * the ones that reach zero are taken off. Returns the level change when one
+ * One world tick of the holder's own clock: every counter but a held one
+ * counts down, and the ones that reach zero are taken off. Returns the level change when one
  * ending moved it. A counter can end without moving it: a slow that was
  * already held at half speed by a second slow, say.
  */
@@ -142,9 +179,10 @@ export function tickTravelSpeedChanges(stats: EntityStats): TravelSpeedTick | nu
     if (!running || running.length === 0) return null;
     const before = stats.travelSpeed ?? 1;
     const base = stats.travelSpeedBase ?? before;
+    // A held change (Quick Feet's) does not count down: its ability lifts it.
     const left = running
-        .map(change => ({ ...change, turnsLeft: change.turnsLeft - 1 }))
-        .filter(change => change.turnsLeft > 0);
+        .map(change => (change.held ? change : { ...change, turnsLeft: change.turnsLeft - 1 }))
+        .filter(change => change.held || change.turnsLeft > 0);
     if (left.length === 0) {
         resetTravelSpeed(stats, base);
     } else {

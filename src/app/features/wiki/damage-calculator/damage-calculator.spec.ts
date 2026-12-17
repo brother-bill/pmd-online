@@ -180,6 +180,93 @@ describe('the explanation', () => {
         expect(guard?.params['factor']).toBeCloseTo(0.5, 12);
     });
 
+    it('shows a converted move type, a weight an ability changed, and a second strike (#6486, part 14)', () => {
+        const refrigerated = calculateMatchup(variant(c => {
+            c.attacker = { species: 'Aurorus', level: 30, ability: 'Refrigerate', item: '', stage: 0 };
+            c.defender = { species: 'Dratini', level: 30, ability: 'Shed Skin', item: '', stage: 0 };
+            c.move = 'Tackle';
+        }));
+        expect(refrigerated.moveType).toBe('Ice');
+        const conversion = damageSteps(refrigerated).find(step => step.key === 'story.wiki.calculator.step.type-conversion');
+        expect(conversion?.params).toMatchObject({ ability: 'Refrigerate', from: { term: TYPE_KEYS.Normal }, to: { term: TYPE_KEYS.Ice } });
+
+        const kicked = calculateMatchup(variant(c => {
+            c.attacker = { species: 'Machop', level: 30, ability: 'Guts', item: '', stage: 0 };
+            c.defender = { species: 'Duraludon', level: 30, ability: 'Light Metal', item: '', stage: 0 };
+            c.move = 'Low Kick';
+        }));
+        // Duraludon has both, so they cancel out.
+        expect(damageSteps(kicked).find(step => step.key === 'story.wiki.calculator.step.weight')?.params)
+            .toMatchObject({ ability: 'Light Metal + Heavy Metal', factor: 1, kg: 40 });
+
+        const bonded = calculateMatchup(variant(c => {
+            c.attacker = { species: 'Kangaskhan-Mega', level: 30, ability: 'Parental Bond', item: '', stage: 0 };
+            c.move = 'Body Slam';
+        }));
+        const scale = BALANCE.abilities.parentalBondSecondStrikeScale;
+        expect(bonded.secondStrike).toEqual({
+            ability: 'Parental Bond', scale,
+            range: [Math.max(1, Math.floor(bonded.range[0] * scale)), Math.max(1, Math.floor(bonded.range[1] * scale))],
+        });
+        expect(damageSteps(bonded).at(-1)?.key).toBe('story.wiki.calculator.step.second-strike');
+        // A foe's never repeats: only a leader's does.
+        expect(calculateMatchup(variant(c => {
+            c.attacker = { species: 'Kangaskhan-Mega', level: 30, ability: 'Parental Bond', item: '', stage: 0 };
+            c.move = 'Body Slam';
+            c.side = 'foe';
+        })).secondStrike).toBeNull();
+    });
+
+    it('shows Protosynthesis raising the highest stat in sun, on either side of the hit (#6486, part 15)', () => {
+        const sunny = calculateMatchup(variant(c => {
+            c.attacker = { species: 'Great Tusk', level: 30, ability: 'Protosynthesis', item: '', stage: 0 };
+            c.move = 'Tackle';
+            c.weather = 'sunny';
+        }));
+        const step = damageSteps(sunny).find(line => line.key === 'story.wiki.calculator.step.mod.highest-stat');
+        expect(step?.params).toMatchObject({
+            ability: 'Protosynthesis', pokemon: 'Great Tusk', factor: BALANCE.abilities.highestStatScalar,
+            stat: { term: STAT_KEYS.atk }, condition: { term: WEATHER_KEYS.sunny },
+        });
+        const clear = calculateMatchup(variant(c => {
+            c.attacker = { species: 'Great Tusk', level: 30, ability: 'Protosynthesis', item: '', stage: 0 };
+            c.move = 'Tackle';
+        }));
+        expect(damageSteps(clear).some(line => line.key === 'story.wiki.calculator.step.mod.highest-stat')).toBe(false);
+        expect(sunny.range[1]).toBeGreaterThan(clear.range[1]);
+
+        // Scream Tail's Special Defense is its highest: a special hit on it in sun.
+        const guarded = calculateMatchup(variant(c => {
+            c.defender = { species: 'Scream Tail', level: 30, ability: 'Protosynthesis', item: '', stage: 0 };
+            c.weather = 'sunny';
+        }));
+        const guard = damageSteps(guarded).find(line => line.key === 'story.wiki.calculator.step.mod.highest-stat');
+        expect(guard?.params).toMatchObject({ pokemon: 'Scream Tail', stat: { term: STAT_KEYS.spd } });
+        expect(guard?.params['factor']).toBeCloseTo(1 / BALANCE.abilities.highestStatScalar, 12);
+    });
+
+    it('shows Orichalcum Pulse raising Attack in sun, and Delta Stream sheltering a Flying type (#6486, part 16)', () => {
+        const koraidon = (weather: CalcInputs['weather']) => calculateMatchup(variant(c => {
+            c.attacker = { species: 'Koraidon', level: 30, ability: 'Orichalcum Pulse', item: '', stage: 0 };
+            c.move = 'Tackle';
+            c.weather = weather;
+        }));
+        const sunny = koraidon('sunny');
+        const step = damageSteps(sunny).find(line => line.key === 'story.wiki.calculator.step.mod.field-stat');
+        expect(step?.params).toMatchObject({
+            ability: 'Orichalcum Pulse', pokemon: 'Koraidon', factor: BALANCE.abilities.fieldStatScalar,
+            stat: { term: STAT_KEYS.atk }, condition: { term: WEATHER_KEYS.sunny },
+        });
+        expect(damageSteps(koraidon('')).some(line => line.key === 'story.wiki.calculator.step.mod.field-stat')).toBe(false);
+
+        const thunderbolt = (ability: string) => calculateMatchup(variant(c => {
+            c.attacker = { species: 'Rayquaza-Mega', level: 30, ability, item: '', stage: 0 };
+            c.defender = { species: 'Pidgeot', level: 30, ability: 'Keen Eye', item: '', stage: 0 };
+            c.move = 'Thunderbolt';
+        }));
+        expect(thunderbolt('Delta Stream').range[1]).toBeLessThan(thunderbolt('Air Lock').range[1]);
+    });
+
     it('says why a hit does nothing', () => {
         const result = calculateMatchup(variant(c => {
             c.defender = { species: 'Lanturn', level: 5, ability: 'Volt Absorb', item: '', stage: 0 };
@@ -203,6 +290,11 @@ describe('its words', () => {
         variant(c => { c.attacker.species = 'Rattata'; c.attacker.ability = 'Run Away'; c.move = 'Tackle'; c.defender.species = 'Gastly'; }),
         variant(c => { c.defender = { species: 'Shedinja', level: 5, ability: 'Wonder Guard', item: '', stage: 0 }; c.move = 'Tackle'; }),
         variant(c => { c.attacker.species = 'Machop'; c.attacker.ability = 'Guts'; c.move = 'Karate Chop'; c.burned = true; c.screen = true; }),
+        variant(c => { c.attacker = { species: 'Aurorus', level: 30, ability: 'Refrigerate', item: '', stage: 0 }; c.move = 'Tackle'; }),
+        variant(c => { c.attacker = { species: 'Kangaskhan-Mega', level: 30, ability: 'Parental Bond', item: '', stage: 0 }; c.move = 'Body Slam'; }),
+        variant(c => { c.attacker.species = 'Machop'; c.attacker.ability = 'Guts'; c.move = 'Low Kick'; c.defender = { species: 'Duraludon', level: 5, ability: 'Light Metal', item: '', stage: 0 }; }),
+        variant(c => { c.attacker = { species: 'Great Tusk', level: 30, ability: 'Protosynthesis', item: '', stage: 0 }; c.move = 'Tackle'; c.weather = 'sunny'; }),
+        variant(c => { c.attacker = { species: 'Koraidon', level: 30, ability: 'Orichalcum Pulse', item: '', stage: 0 }; c.move = 'Tackle'; c.weather = 'sunny'; }),
     ].flatMap(inputs => damageSteps(calculateMatchup(inputs)));
 
     it('reach every kind of line, and every line has a row in en, es and ja', () => {

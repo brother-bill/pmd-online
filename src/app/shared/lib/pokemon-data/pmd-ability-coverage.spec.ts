@@ -32,6 +32,9 @@ function ratio(ability: string, move: string, side: Side, extra: Partial<PMDDama
     return total(move, side, ability, extra) / total(move, side, null, extra);
 }
 
+/** A Mew whose Defense is under its Sp. Def (Download reads the two). */
+const LOW_DEFENSE = { atk: 100, def: 80, spAtk: 100, spDef: 120 };
+
 /** [ability, move, side, the ratio its line promises, context]. */
 const PROMISED: [string, string, Side, number, Partial<PMDDamageContext>?][] = [
     ['Strong Jaw', 'Crunch', 'attacker', 1.5],
@@ -58,6 +61,17 @@ const PROMISED: [string, string, Side, number, Partial<PMDDamageContext>?][] = [
     ['Sand Force', 'Rock Slide', 'attacker', 1],
     ['Sand Force', 'Surf', 'attacker', 1, { weather: 'sandstorm' }],
     ['Purifying Salt', 'Shadow Ball', 'defender', 0.5],
+    // Applied by pmd-damage, not the calc (#6486). Mew's two defenses are
+    // equal, so Download raises the special side.
+    ['Heatproof', 'Flamethrower', 'defender', 0.5],
+    ['Heatproof', 'Surf', 'defender', 1],
+    ['Download', 'Flamethrower', 'attacker', 1.5],
+    ['Download', 'Tackle', 'attacker', 1],
+    // A target whose Defense is the lower: the physical side, and under
+    // Wonder Room (the two traded, as the calc reads them) the special one.
+    ['Download', 'Tackle', 'attacker', 1.5, { defenderStats: LOW_DEFENSE }],
+    ['Download', 'Flamethrower', 'attacker', 1, { defenderStats: LOW_DEFENSE }],
+    ['Download', 'Flamethrower', 'attacker', 1.5, { defenderStats: LOW_DEFENSE, wonderRoom: true }],
 ];
 
 describe('pmd-ability coverage: the damage halves the rows promise', () => {
@@ -103,6 +117,33 @@ describe('pmd-ability coverage: the damage halves the rows promise', () => {
         expect(hit('Aqua Tail', both, ['Telepathy']) / hit('Aqua Tail', ['Thick Fat'], ['Telepathy'])).toBeCloseTo(1.5, 1);
         // Thick Fat still halves Ice taken with Huge Power beside it.
         expect(hit('Ice Beam', ['Telepathy'], both) / hit('Ice Beam', ['Telepathy'], ['Huge Power'])).toBeCloseTo(0.5, 1);
+    });
+
+    it.each([
+        ['Weak Armor', 'Bullet Seed'],
+        ['Stamina', 'Bullet Seed'],
+        ['Water Compaction', 'Water Shuriken'],
+        ['Wind Rider', 'Hurricane'],
+    ])('never hands the calc %s, which the resolver applies when a hit lands (#6486, part 8)', (ability, move) => {
+        // The calc changed the stat between the strikes of one multi-strike
+        // roll (Bullet Seed ×1.41 into Weak Armor), and zeroed a wind hit
+        // into Wind Rider. The dungeon rolls each strike alone and turns the
+        // wind move away first, so neither was ever its rule there; now the
+        // calc holds none of them, whatever the strike count.
+        expect(PMD_ABILITY_EFFECTS[ability]?.mechanic.kind).not.toBe('smogonDamage');
+        expect(ratio(ability, move, 'defender')).toBe(1);
+    });
+
+    it.each([
+        ['Intrepid Sword', 'Tackle', 'attacker'],
+        ['Dauntless Shield', 'Tackle', 'defender'],
+    ] as const)('never hands the calc %s, whose stage the floor entry raises for real (#6486, part 10)', (ability, move, side) => {
+        // The calc added its +1 stage to every hit (Tackle ×1.47 from Zacian,
+        // ×0.68 into Zamazenta), before the floor began and after a Wonder
+        // Tile took the stage away. The stage is raised on the stage path as
+        // the holder arrives now, and the damage step reads it from there.
+        expect(PMD_ABILITY_EFFECTS[ability]?.mechanic.kind).toBe('floorEntryStatRise');
+        expect(ratio(ability, move, side)).toBe(1);
     });
 
     it('gives the calc Bruxish’s Strong Jaw, never its Dazzling, which the resolver applies', () => {

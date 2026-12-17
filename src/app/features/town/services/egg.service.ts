@@ -5,13 +5,18 @@ import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { CARRIED_EGG, type CarriedEgg, type EggWalk } from '../../../core/services/town-ledger/carried-egg';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EGG_ITEM_ID } from '../../../shared/config/item-registry';
+import type { EggItemBinding } from '../../../shared/lib/items/egg-item-binding';
 import {
+    eggBindings,
     eggRecordOf,
     waitingEgg,
+    withEggHatched,
+    withEggItemGiven,
     withArrivalStamped,
     withEggPlace,
     withEggSteps,
     withNewEgg,
+    type EggHatch,
     type EggPlace,
     type NewEgg,
     type PmdEgg,
@@ -53,7 +58,7 @@ export type EggTakeAlong = 'bag' | 'full' | 'none';
  *
  * Nothing here grants, walks or hatches by itself. EG-4's turn-in calls
  * `receive`, the dungeon walks through `CARRIED_EGG` (EG-5), and the hatch
- * (EG-6) writes the hatched entry.
+ * (`EggHatchService`, EG-6) writes the hatched entry through `markHatched`.
  */
 @Injectable({ providedIn: 'root' })
 export class EggService implements CarriedEgg {
@@ -131,6 +136,55 @@ export class EggService implements CarriedEgg {
         if (await this.save.removeFromBag(EGG_ITEM_ID, 1)) return true;
         await this.settle('bag');
         return false;
+    }
+
+    /**
+     * The waiting Egg where a hatch in town can reach it (doc 91 §2.3): in
+     * the town bag, or in the Eggs tab. An Egg in a parked run's bag is with
+     * that team, waiting on a rescue, and hatches once it is home.
+     */
+    async hatchable(): Promise<PmdEgg | null> {
+        const [carriage, records] = await Promise.all([this.carriage(), this.save.getTownRecords()]);
+        const egg = waitingEgg(eggRecordOf(records.eggs, carried(carriage)));
+        if (!egg) return null;
+        return carriage.inBag || (egg.place === 'storage' && !carriage.inRun) ? egg : null;
+    }
+
+    /**
+     * Write the hatch of the waiting Egg `id` (doc 91 §8), once its roster
+     * entry has landed: the record first (hatched, or gone without an item),
+     * then the `egg` item out of the bag. Cut off between the two, the item
+     * left behind has no waiting record, which the reader takes as nothing.
+     * Whether the Egg was the one waiting.
+     */
+    async markHatched(id: string, hatch: EggHatch): Promise<boolean> {
+        const carriage = await this.carriage();
+        const hatched = await this.mutate(carriage, record => {
+            const next = withEggHatched(record, id, hatch);
+            return { next, result: next !== record };
+        });
+        if (hatched && carriage.inBag) await this.save.removeFromBag(EGG_ITEM_ID, 1);
+        return hatched;
+    }
+
+    /** The hatched Eggs binding an egg item to their Pokémon (doc 91 §6). */
+    async bindings(): Promise<PmdEgg[]> {
+        return eggBindings(await this.record());
+    }
+
+    /** `CarriedEgg.itemBindings`: each hatched Egg's item and the Pokémon it is bound to. */
+    async itemBindings(): Promise<EggItemBinding[]> {
+        const bound: EggItemBinding[] = [];
+        for (const egg of await this.bindings()) {
+            if (egg.itemId !== null && egg.rosterId !== null) bound.push({ itemId: egg.itemId, rosterId: egg.rosterId });
+        }
+        return bound;
+    }
+
+    /** Mark the hatched Egg `id`'s item handed over (its grant is in the ledger). */
+    async markItemGiven(id: string): Promise<void> {
+        const carriage = await this.carriage();
+        await this.mutate(carriage, record => ({ next: withEggItemGiven(record, id), result: undefined }));
     }
 
     /** `CarriedEgg.walking`: the waiting Egg, read as in the run's bag. */

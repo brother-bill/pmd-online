@@ -11,10 +11,14 @@ import { DistrictScene, standArrivalAt } from '../district/district.scene';
 import { LandingScene } from '../district/landing.scene';
 import { HubWorldScene } from '../hub-world/hub-world.scene';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
+import { regionCase } from '../../../../../testing/region-stage-cases';
 import { regionStoryScript, regionStoryStaging, regionTellingDouble } from '../../../../../testing/region-story-staging.fake';
 import type { RegionStoryContext } from './region-story-staging';
 import { HARROWFIELD_MAP, REGION_MAPS, SALTLIGHT_MAP, SKYREACH_MAP } from './region-maps';
-import { HalfturnScene, HarrowfieldScene, LastlightScene, ObservatoryScene, SaltlightScene, SkyreachStepsScene } from './region.scene';
+import { EvensongScene, HalfturnScene, HarrowfieldScene, HideoutSetScene, LastlightScene, ObservatoryScene, SaltlightScene, SkyreachStepsScene, TemporalSummitScene } from './region.scene';
+import { HIDEOUT_SET, STORY_SETS } from './story-sets';
+import { REFUSAL_CHOICE } from '../hub-world/act3-square-cutscenes';
+import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import {
     REGION_STORIES,
     readRegionStoryHandOff,
@@ -33,6 +37,10 @@ import { playHarrowfieldOnMap } from './harrowfield-region-cutscene';
 import { playHalfturnOnMap } from './halfturn-region-cutscene';
 import { playObservatoryOnMap } from './observatory-region-cutscenes';
 import { playLastlightOnMap, playMasksOnMap } from './lastlight-region-cutscenes';
+import { playNibOnSet } from './hideout-set-cutscenes';
+import { evensongMapAnimations } from './evensong-region-cutscene';
+import { ACT4_SQUARE_LINES } from '../hub-world/act4-square-cutscenes';
+import { EVENSONG_MAP } from './region-maps';
 
 /**
  * R85: the story scenes a town map hands to the region map they happen on.
@@ -46,11 +54,13 @@ import { playLastlightOnMap, playMasksOnMap } from './lastlight-region-cutscenes
  *   region's painting where the home has a painted telling to fall back on,
  *   and does nothing without it.
  * - **The homes:** the Landing hands over A2-1a and A2-5e; the square A3-1a,
- *   A3-7a, A3-7c (with its dragon), A4-1a, A4-2a and Kirlia's masks talk;
- *   each tells its painted version when the hand-off does not happen.
- * - **The region:** it tells the scene, records the beat, and sends the
- *   player back where they stood; a failed scene records nothing and sends
- *   nobody anywhere.
+ *   A3-3b (with `rascal-report`), A3-4a, A3-7a, A3-7c (with its dragon),
+ *   A4-1a, A4-2a, Kirlia's masks talk and A4-7c (with `blank-lantern`); each
+ *   tells its painted version when the hand-off does not happen.
+ * - **The region:** it tells the scene, records the choice the scene asked
+ *   (once, before the beat), records the beat, and sends the player back
+ *   where they stood; a failed scene records nothing and sends nobody
+ *   anywhere. The hideout is a story set told the same way.
  */
 
 const PLAIN_BEATS = [
@@ -61,6 +71,7 @@ const PLAIN_BEATS = [
     ACT3_BEATS.theRoadNorth,
     ACT4_BEATS.lastlight,
     ACT4_BEATS.masks,
+    ACT3_BEATS.nib,
 ] as const;
 
 /** A story with the fields its beat carries. */
@@ -69,8 +80,15 @@ const storyOf = (beat: RegionStoryBeat): RegionStory =>
         ? { beat, night: false, tookEmber: false }
         : beat === ACT3_BEATS.charizardGoes
           ? { beat, dragon: 'zekrom' }
-          : { beat };
+          : beat === ACT3_BEATS.stash
+            ? { beat, rascalReport: 'report' }
+            : beat === ACT3_BEATS.offer
+              ? { beat, wellReply: null }
+              : beat === 'epilogue.evensong'
+                ? { beat, lantern: 'song' }
+            : { beat };
 const BACK: RegionStoryBack = { scene: Scenes.DistrictSouth, at: { x: 312, y: 248 }, facing: 'up-left' };
+const HIDEOUT_ANCHORS = regionCase(HIDEOUT_SET).anchors;
 
 describe('the region story table', () => {
     it('tells each scene on its region, and the ones that were painted go back home after', () => {
@@ -84,22 +102,31 @@ describe('the region story table', () => {
         expect(REGION_STORIES[ACT3_BEATS.charizardGoes]).toEqual(painted(Scenes.RegionObservatory));
         expect(REGION_STORIES[ACT4_BEATS.lastlight]).toEqual(painted(Scenes.RegionLastlight));
         expect(REGION_STORIES[ACT4_BEATS.masks]).toEqual(painted(Scenes.RegionLastlight));
-        expect(Object.keys(REGION_STORIES)).toHaveLength(9);
+        // Team Rascal's hideout is a story set, told on the same terms (doc 70 §14 item 7).
+        expect(REGION_STORIES[ACT3_BEATS.stash]).toEqual(painted(Scenes.SetHideout));
+        expect(REGION_STORIES[ACT3_BEATS.nib]).toEqual(painted(Scenes.SetHideout));
+        // A3-2a on the Temporal Tower summit, a story set (doc 70 §14 item 4).
+        expect(REGION_STORIES[ACT3_BEATS.offer]).toEqual(painted(Scenes.SetTemporalSummit));
+        // A4-7c in the Partner's town, a story place walked like a region (#6903).
+        expect(REGION_STORIES['epilogue.evensong']).toEqual(painted(Scenes.RegionEvensong));
+        expect(Object.keys(REGION_STORIES)).toHaveLength(13);
     });
 
     it('loads the region map\'s own painting under the region map\'s own texture key', () => {
         for (const beat of Object.keys(REGION_STORIES) as RegionStoryBeat[]) {
-            const map = REGION_MAPS.find(region => region.descriptor.key === REGION_STORIES[beat].scene)!;
+            const map = [...REGION_MAPS, ...STORY_SETS].find(region => region.descriptor.key === REGION_STORIES[beat].scene)!;
             expect(regionStoryPainting(beat), beat).toBe(map.descriptor.image);
             expect(regionPaintingTextureKey(beat), beat).toBe(belowTextureKey(map.descriptor));
         }
+        expect(regionPaintingTextureKey('epilogue.evensong')).toBe(belowTextureKey(EVENSONG_MAP.descriptor));
+        expect(regionStoryPainting('epilogue.evensong')).toBe(EVENSONG_MAP.descriptor.image);
     });
 
     it('leaves every beat\'s home where it was: the director still raises it at the town map', () => {
         const homeOf = (id: string) => BUILT_IN_STORY_CAMPAIGNS.flatMap(campaign => campaign.beats).find(beat => beat.id === id)?.home;
         expect(homeOf('act2.saltlight')).toEqual({ kind: 'district', id: Scenes.DistrictSouth });
         expect(homeOf(SALTLIGHT_EPILOGUE_BEAT)).toEqual({ kind: 'district', id: Scenes.DistrictSouth });
-        for (const beat of [ACT4_BEATS.harrowfield, ACT3_BEATS.halfturn, ACT3_BEATS.theRoadNorth, ACT3_BEATS.charizardGoes, ACT4_BEATS.lastlight, ACT4_BEATS.masks]) {
+        for (const beat of [ACT4_BEATS.harrowfield, ACT3_BEATS.halfturn, ACT3_BEATS.stash, ACT3_BEATS.nib, ACT3_BEATS.offer, ACT3_BEATS.theRoadNorth, ACT3_BEATS.charizardGoes, ACT4_BEATS.lastlight, ACT4_BEATS.masks, 'epilogue.evensong']) {
             expect(homeOf(beat), beat).toEqual({ kind: 'hub' });
         }
         expect(homeOf(ACT3_BEATS.longWalk)).toEqual(expect.objectContaining({ kind: 'hub' }));
@@ -127,6 +154,61 @@ describe('the hand-off data', () => {
         // Only its own fields cross.
         const data = regionStoryHandOffData({ story: { beat: ACT3_BEATS.charizardGoes, dragon: 'reshiram', extra: 1 } as unknown as RegionStory, back: null });
         expect(data.regionStory.story).toEqual({ beat: ACT3_BEATS.charizardGoes, dragon: 'reshiram' });
+    });
+
+    it('carries `rascal-report` with A3-3b, unanswered included, and nothing that is not an answer', () => {
+        for (const rascalReport of ['report', 'let', null] as const) {
+            const handOff: RegionStoryHandOff = { story: { beat: ACT3_BEATS.stash, rascalReport }, back: BACK };
+            const data = regionStoryHandOffData(handOff);
+            expect(data.from).toBe('gate');
+            expect(readRegionStoryHandOff(data, Scenes.SetHideout)).toEqual(handOff);
+        }
+        const bent = (story: unknown) => ({ regionStory: { story, back: null } });
+        expect(readRegionStoryHandOff(bent({ beat: ACT3_BEATS.stash }), Scenes.SetHideout)).toBeNull();
+        expect(readRegionStoryHandOff(bent({ beat: ACT3_BEATS.stash, rascalReport: 'forgive' }), Scenes.SetHideout)).toBeNull();
+        // Only its own fields cross, and only the hideout reads it.
+        const data = regionStoryHandOffData({ story: { beat: ACT3_BEATS.stash, rascalReport: 'let', extra: 1 } as unknown as RegionStory, back: null });
+        expect(data.regionStory.story).toEqual({ beat: ACT3_BEATS.stash, rascalReport: 'let' });
+        expect(readRegionStoryHandOff(data, Scenes.RegionHalfturn)).toBeNull();
+    });
+
+    it('carries A3-4a to the hideout with nothing but its beat: its nickname is asked there', () => {
+        const data = regionStoryHandOffData({ story: { beat: ACT3_BEATS.nib, nickname: 'tag' } as unknown as RegionStory, back: BACK });
+        expect(data.regionStory.story).toEqual({ beat: ACT3_BEATS.nib });
+        expect(readRegionStoryHandOff(data, Scenes.SetHideout)).toEqual({ story: { beat: ACT3_BEATS.nib }, back: BACK });
+        expect(readRegionStoryHandOff(data, Scenes.RegionLastlight)).toBeNull();
+    });
+
+    it('carries the well\'s reply with A3-2a to the summit set, and nothing that is not one', () => {
+        for (const wellReply of ['unwish', 'met', 'sit', null] as const) {
+            const handOff: RegionStoryHandOff = { story: { beat: ACT3_BEATS.offer, wellReply }, back: BACK };
+            expect(readRegionStoryHandOff(regionStoryHandOffData(handOff), Scenes.SetTemporalSummit)).toEqual(handOff);
+        }
+        const bent = (story: unknown) => ({ regionStory: { story, back: null } });
+        expect(readRegionStoryHandOff(bent({ beat: ACT3_BEATS.offer }), Scenes.SetTemporalSummit)).toBeNull();
+        expect(readRegionStoryHandOff(bent({ beat: ACT3_BEATS.offer, wellReply: 'wish' }), Scenes.SetTemporalSummit)).toBeNull();
+        // Told on the set and nowhere else.
+        expect(readRegionStoryHandOff(bent({ beat: ACT3_BEATS.offer, wellReply: 'met' }), Scenes.RegionSkyreach)).toBeNull();
+        const data = regionStoryHandOffData({ story: { beat: ACT3_BEATS.offer, wellReply: 'sit', extra: 1 } as unknown as RegionStory, back: null });
+        expect(data.regionStory.story).toEqual({ beat: ACT3_BEATS.offer, wellReply: 'sit' });
+    });
+
+    it('carries `blank-lantern` with A4-7c to Evensong, unanswered included, and nothing that is not an answer', () => {
+        for (const lantern of ['name', 'song', 'fit', null] as const) {
+            const handOff: RegionStoryHandOff = { story: { beat: 'epilogue.evensong', lantern }, back: BACK };
+            const data = regionStoryHandOffData(handOff);
+            expect(data.from).toBe('gate');
+            expect(readRegionStoryHandOff(data, Scenes.RegionEvensong)).toEqual(handOff);
+        }
+        const bent = (story: unknown) => ({ regionStory: { story, back: null } });
+        // A missing field is not the shape; null is a carried answer.
+        expect(readRegionStoryHandOff(bent({ beat: 'epilogue.evensong' }), Scenes.RegionEvensong)).toBeNull();
+        expect(readRegionStoryHandOff(bent({ beat: 'epilogue.evensong', lantern: 'bell' }), Scenes.RegionEvensong)).toBeNull();
+        expect(readRegionStoryHandOff(bent({ beat: 'epilogue.evensong', lantern: 1 }), Scenes.RegionEvensong)).toBeNull();
+        // Only its own fields cross, and only Evensong reads it.
+        const data = regionStoryHandOffData({ story: { beat: 'epilogue.evensong', lantern: 'fit', extra: 1 } as unknown as RegionStory, back: null });
+        expect(data.regionStory.story).toEqual({ beat: 'epilogue.evensong', lantern: 'fit' });
+        expect(readRegionStoryHandOff(data, Scenes.RegionLastlight)).toBeNull();
     });
 
     it('is read only by the region that tells it, and only in its own shape', () => {
@@ -246,6 +328,20 @@ describe('the hand-off from a town map', () => {
         expect(fading.scene['transitionToLazy']).not.toHaveBeenCalled();
     });
 
+    it('waits for the hideout set\'s own painting before handing A3-3b off, and hands off nothing without it', async () => {
+        const run = townMap({ painting: 'arrives' });
+        expect(await run.handOff(ACT3_BEATS.stash)).toBe(true);
+        expect(run.events).toEqual([`load:cdn/${HIDEOUT_SET.descriptor.image}`, 'fade-out', `hand-off:${Scenes.SetHideout}`]);
+        expect(readRegionStoryHandOff(run.scene['transitionToLazy'].mock.calls[0][1], Scenes.SetHideout)).toEqual({
+            story: { beat: ACT3_BEATS.stash, rascalReport: 'report' },
+            back: { scene: Scenes.DistrictSouth, at: { x: 140, y: 96 }, facing: 'left' },
+        });
+        const missing = townMap({ painting: 'missing' });
+        expect(await missing.handOff(ACT3_BEATS.nib)).toBe(false);
+        expect(missing.events).toEqual([`load:cdn/${HIDEOUT_SET.descriptor.image}`]);
+        expect(missing.scene['transitionToLazy']).not.toHaveBeenCalled();
+    });
+
     it('hands the Long Walk off without waiting for a painting, and with no way back', async () => {
         const run = townMap({ painting: 'missing' });
         expect(await run.handOff(ACT3_BEATS.longWalk)).toBe(true);
@@ -302,7 +398,7 @@ describe('the Landing hands Saltlight\'s scenes to Saltlight', () => {
     });
 });
 
-function square(handedOff: boolean, beat: string = ACT4_BEATS.harrowfield) {
+function square(handedOff: boolean, beat: string = ACT4_BEATS.harrowfield, choices: Record<string, string> = {}) {
     const due = { campaignId: beat.split('.')[0], beat: { id: beat }, delivery: 'home' };
     const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
         hubVisitId: 0,
@@ -321,7 +417,7 @@ function square(handedOff: boolean, beat: string = ACT4_BEATS.harrowfield) {
         storyState: {
             hasBeat: async () => true,
             cast: async () => regionStoryScript().cast,
-            getChoice: vi.fn(async () => null),
+            getChoice: vi.fn(async (id: string) => choices[id] ?? null),
             setChoice: vi.fn(async () => undefined),
             markBeat: vi.fn(async () => undefined),
         },
@@ -388,6 +484,86 @@ describe('the square hands Halfturn, the Observatory and Lastlight to their maps
     });
 });
 
+describe('the square hands A4-7c to Evensong', () => {
+    it.each([['name'], ['song'], ['fit'], [null]] as const)('hands it off with `blank-lantern` = %s, and neither tells nor records it here', async said => {
+        const run = square(true, 'epilogue.evensong', said ? { 'blank-lantern': said } : {});
+        expect(await run.enter()).toBe('epilogue.evensong');
+        expect(run.scene['handOffRegionStory']).toHaveBeenCalledWith({ beat: 'epilogue.evensong', lantern: said }, expect.any(Function));
+        expect(run.scene['playAct2Square']).not.toHaveBeenCalled();
+        expect(run.scene['recordStoryBeat']).not.toHaveBeenCalled();
+    });
+
+    it('tells it over the `partner-town-dusk` painting and records it, as before, when the town\'s painting will not load', async () => {
+        const run = square(false, 'epilogue.evensong', { 'blank-lantern': 'song' });
+        expect(await run.enter()).toBe('epilogue.evensong');
+        expect(run.scene['playAct2Square']).toHaveBeenCalledTimes(1);
+        expect(run.scene['recordStoryBeat']).toHaveBeenCalledWith(run.due, 'epilogue.evensong');
+    });
+});
+
+describe('the square hands the stash and Nib to Team Rascal\'s hideout', () => {
+    it.each([['report'], ['let'], [null]] as const)('hands A3-3b off with `rascal-report` = %s, and neither tells nor records it here', async said => {
+        const run = square(true, ACT3_BEATS.stash, said ? { 'rascal-report': said } : {});
+        expect(await run.enter()).toBe(ACT3_BEATS.stash);
+        expect(run.scene['handOffRegionStory']).toHaveBeenCalledWith({ beat: ACT3_BEATS.stash, rascalReport: said }, expect.any(Function));
+        expect(run.scene['playAct2Square']).not.toHaveBeenCalled();
+        expect(run.scene['recordStoryBeat']).not.toHaveBeenCalled();
+    });
+
+    it('hands A3-4a off, and records neither the nickname nor the beat here', async () => {
+        const run = square(true, ACT3_BEATS.nib);
+        expect(await run.enter()).toBe(ACT3_BEATS.nib);
+        expect(run.scene['handOffRegionStory']).toHaveBeenCalledWith({ beat: ACT3_BEATS.nib }, expect.any(Function));
+        expect(run.scene['playAct2Square']).not.toHaveBeenCalled();
+        expect(run.scene['storyState'].setChoice).not.toHaveBeenCalled();
+        expect(run.scene['recordStoryBeat']).not.toHaveBeenCalled();
+    });
+
+    it('tells A3-3b over the `hideout` painting and records it, as before, when the set\'s painting will not load', async () => {
+        const run = square(false, ACT3_BEATS.stash, { 'rascal-report': 'report' });
+        expect(await run.enter()).toBe(ACT3_BEATS.stash);
+        expect(run.scene['playAct2Square']).toHaveBeenCalledTimes(1);
+        expect(run.scene['recordStoryBeat']).toHaveBeenCalledWith(run.due, ACT3_BEATS.stash);
+    });
+
+    it('tells A3-4a over the `hideout` painting, records the nickname and then the beat, when the set\'s painting will not load', async () => {
+        const run = square(false, ACT3_BEATS.nib);
+        run.scene['playAct2Square'].mockResolvedValueOnce('tag');
+        expect(await run.enter()).toBe(ACT3_BEATS.nib);
+        expect(run.scene['playAct2Square']).toHaveBeenCalledTimes(1);
+        expect(run.scene['storyState'].setChoice).toHaveBeenCalledWith('nib-nickname', 'tag');
+        expect(run.scene['recordStoryBeat']).toHaveBeenCalledWith(run.due, ACT3_BEATS.nib);
+        expect(run.scene['storyState'].setChoice.mock.invocationCallOrder[0]).toBeLessThan(run.scene['recordStoryBeat'].mock.invocationCallOrder[0]);
+    });
+});
+
+describe('the square hands A3-2a to the Temporal Tower summit set', () => {
+    it('hands it off with the well\'s reply, and neither tells it, saves the refusal nor records the beat here', async () => {
+        const run = square(true, ACT3_BEATS.offer);
+        run.scene['storyState'].getChoice.mockImplementation(async (id: string) => (id === 'well-reply' ? 'met' : null));
+        expect(await run.enter()).toBe(ACT3_BEATS.offer);
+        expect(run.scene['handOffRegionStory']).toHaveBeenCalledWith({ beat: ACT3_BEATS.offer, wellReply: 'met' }, expect.any(Function));
+        expect(run.scene['playAct2Square']).not.toHaveBeenCalled();
+        expect(run.scene['storyState'].setChoice).not.toHaveBeenCalled();
+        expect(run.scene['recordStoryBeat']).not.toHaveBeenCalled();
+    });
+
+    it('hands a save that never answered the well off with no reply', async () => {
+        const run = square(true, ACT3_BEATS.offer);
+        await run.enter();
+        expect(run.scene['handOffRegionStory']).toHaveBeenCalledWith({ beat: ACT3_BEATS.offer, wellReply: null }, expect.any(Function));
+    });
+
+    it('falls back to the door-of-dusk painting when the set\'s painting will not load: told, the refusal saved once, the beat recorded', async () => {
+        const run = square(false, ACT3_BEATS.offer);
+        run.scene['playAct2Square'].mockResolvedValueOnce('trade');
+        expect(await run.enter()).toBe(ACT3_BEATS.offer);
+        expect(run.scene['playAct2Square']).toHaveBeenCalledTimes(1);
+        expect(run.scene['storyState'].setChoice.mock.calls).toEqual([[REFUSAL_CHOICE.id, 'trade']]);
+        expect(run.scene['recordStoryBeat']).toHaveBeenCalledWith(run.due, ACT3_BEATS.offer);
+    });
+});
+
 // ─── the region tells it, records it, and sends the player home ───
 
 const regionProto = (proto: object) => proto as Record<string, (this: unknown, ...args: unknown[]) => unknown>;
@@ -419,6 +595,9 @@ describe('the region tells a handed-over scene', () => {
             [Scenes.RegionObservatory, ObservatoryScene],
             [Scenes.RegionHarrowfield, HarrowfieldScene],
             [Scenes.RegionLastlight, LastlightScene],
+            [Scenes.SetHideout, HideoutSetScene],
+            [Scenes.SetTemporalSummit, TemporalSummitScene],
+            [Scenes.RegionEvensong, EvensongScene],
         ] as const;
         for (const [key, scene] of scenes) {
             for (const beat of Object.keys(REGION_STORIES) as RegionStoryBeat[]) {
@@ -437,6 +616,53 @@ describe('the region tells a handed-over scene', () => {
         expect(run.said).not.toContain('story.act3.charizard-goes.reshiram');
     });
 
+    it('the hideout tells A3-3b with the `rascal-report` it was handed, and A3-4a', async () => {
+        const tell = (story: RegionStory) => regionProto(HideoutSetScene.prototype)['regionStory'].call({}, story) as {
+            where: string;
+            play: (ctx: RegionStoryContext) => Promise<unknown>;
+        } | null;
+        expect(tell({ beat: ACT3_BEATS.nib })).toEqual(expect.objectContaining({ where: 'hideout/nib', play: playNibOnSet }));
+        const anchor = (name: string) => HIDEOUT_ANCHORS.get(name) ?? null;
+        for (const rascalReport of ['report', 'let', null] as const) {
+            const telling = tell({ beat: ACT3_BEATS.stash, rascalReport })!;
+            expect(telling.where).toBe('hideout/stash');
+            const run = regionStoryStaging({ anchor });
+            await expect(telling.play(run.ctx)).resolves.toBe(true);
+            expect(run.said.includes('story.act3.stash.report.1'), String(rascalReport)).toBe(rascalReport === 'report');
+        }
+    });
+
+    it('Evensong tells A4-7c, with the `blank-lantern` it was handed, and nothing else', async () => {
+        const tell = (story: RegionStory) => regionProto(EvensongScene.prototype)['regionStory'].call({}, story) as {
+            where: string;
+            play: (ctx: RegionStoryContext) => Promise<unknown>;
+        } | null;
+        for (const beat of Object.keys(REGION_STORIES) as RegionStoryBeat[]) {
+            if (beat !== 'epilogue.evensong') expect(tell(storyOf(beat)), beat).toBeNull();
+        }
+        const anchors = regionCase(EVENSONG_MAP).anchors;
+        const L = ACT4_SQUARE_LINES.evensong;
+        for (const lantern of ['name', 'song', 'fit', null] as const) {
+            const telling = tell({ beat: 'epilogue.evensong', lantern })!;
+            expect(telling.where).toBe('evensong/evensong');
+            // On the map (`playEvensongOnMap`): its own cast declared, every line, the answer's alone.
+            const run = regionStoryStaging({ anchor: name => anchors.get(name) ?? null });
+            await expect(telling.play(run.ctx)).resolves.toBe(true);
+            expect(run.stage.ensureLoaded).toHaveBeenCalledWith(evensongMapAnimations(run.raw.script));
+            for (const answer of ['name', 'song', 'fit'] as const) {
+                expect(run.said.includes(L[answer][0].key), `${lantern}: ${answer}`).toBe(answer === lantern);
+            }
+        }
+    });
+
+    it('the summit set tells A3-2a and nothing else', () => {
+        const tell = (beat: RegionStoryBeat) => regionProto(TemporalSummitScene.prototype)['regionStory'].call({}, storyOf(beat)) as { where: string } | null;
+        expect(tell(ACT3_BEATS.offer)).toEqual(expect.objectContaining({ where: 'temporal-summit/hour-before' }));
+        for (const beat of Object.keys(REGION_STORIES) as RegionStoryBeat[]) {
+            if (beat !== ACT3_BEATS.offer) expect(tell(beat), beat).toBeNull();
+        }
+    });
+
     it('takes the story off its own arrival only', () => {
         const data = regionStoryHandOffData({ story: { beat: 'act2.saltlight' }, back: BACK });
         const saltlight = { region: SALTLIGHT_MAP } as Record<string, unknown>;
@@ -448,6 +674,7 @@ describe('the region tells a handed-over scene', () => {
     });
 
     const telling = (opts: { told?: unknown; throws?: boolean; recordThrows?: boolean } = {}) => {
+        const setChoice = vi.fn(async () => undefined);
         const run = regionTellingDouble(SaltlightScene.prototype, {
             regionStory: () => ({
                 where: 'saltlight/saltlight',
@@ -457,11 +684,62 @@ describe('the region tells a handed-over scene', () => {
                     return opts.told ?? true;
                 },
             }),
+            storyState: { setChoice },
         });
         if (opts.recordThrows) run.playedBeat.mockRejectedValueOnce(new Error('the save is closed'));
         const tell = (handOff: RegionStoryHandOff) => regionProto(SaltlightScene.prototype)['tellRegionStory'].call(run.scene, handOff) as Promise<boolean>;
-        return { ...run, tell };
+        return { ...run, tell, setChoice };
     };
+
+    const NICKNAMED = { choice: { id: 'nib-nickname', value: 'hey-you' } };
+    const NIB: RegionStoryHandOff = { story: { beat: ACT3_BEATS.nib }, back: BACK };
+
+    it('records the choice a scene resolves with, once, then the beat, then sends the player home', async () => {
+        const run = telling({ told: NICKNAMED });
+        expect(await run.tell(NIB)).toBe(true);
+        expect(run.setChoice).toHaveBeenCalledTimes(1);
+        expect(run.setChoice).toHaveBeenCalledWith('nib-nickname', 'hey-you');
+        expect(run.playedBeat).toHaveBeenCalledTimes(1);
+        expect(run.playedBeat).toHaveBeenCalledWith(ACT3_BEATS.nib, expect.any(Function));
+        expect(run.setChoice.mock.invocationCallOrder[0]).toBeLessThan(run.playedBeat.mock.invocationCallOrder[0]);
+        expect(run.playedBeat.mock.invocationCallOrder[0]).toBeLessThan(run.transitionTo.mock.invocationCallOrder[0]);
+    });
+
+    it('records no choice for a scene that asks none', async () => {
+        const run = telling();
+        expect(await run.tell({ story: { beat: 'act2.saltlight' }, back: BACK })).toBe(true);
+        expect(run.setChoice).not.toHaveBeenCalled();
+    });
+
+    it('records neither the choice nor the beat when the scene throws, and sends nobody anywhere', async () => {
+        const run = telling({ throws: true });
+        expect(await run.tell(NIB)).toBe(false);
+        expect(run.crashReports.wheres()).toEqual(['saltlight/saltlight']);
+        expect(run.setChoice).not.toHaveBeenCalled();
+        expect(run.playedBeat).not.toHaveBeenCalled();
+        expect(run.transitionTo).not.toHaveBeenCalled();
+        expect(run.fadeIn).not.toHaveBeenCalled();
+    });
+
+    it('records neither when the visit ends before the answer is written', async () => {
+        const run = telling({ told: NICKNAMED });
+        run.scene['runStoryScene'] = vi.fn(async () => {
+            run.leave();
+            return NICKNAMED;
+        });
+        expect(await run.tell(NIB)).toBe(false);
+        expect(run.setChoice).not.toHaveBeenCalled();
+        expect(run.playedBeat).not.toHaveBeenCalled();
+    });
+
+    it('records no beat when the choice could not be written (reported), and still sends the player home', async () => {
+        const run = telling({ told: NICKNAMED });
+        run.setChoice.mockRejectedValueOnce(new Error('the save is closed'));
+        expect(await run.tell(NIB)).toBe(false);
+        expect(run.crashReports.wheres()).toEqual(['saltlight/saltlight']);
+        expect(run.playedBeat).not.toHaveBeenCalled();
+        expect(run.transitionTo).toHaveBeenCalledTimes(1);
+    });
 
     it('records the beat, then sends the player back where they stood, facing as they were', async () => {
         const run = telling();
@@ -511,5 +789,73 @@ describe('the region tells a handed-over scene', () => {
         expect(await run.tell({ story: { beat: 'act2.saltlight' }, back: BACK })).toBe(false);
         expect(run.playedBeat).not.toHaveBeenCalled();
         expect(run.transitionTo).not.toHaveBeenCalled();
+    });
+});
+
+describe('the summit set tells A3-2a, saves the refusal once, and sends the player home', () => {
+    const OFFER: RegionStoryHandOff = { story: { beat: ACT3_BEATS.offer, wellReply: 'met' }, back: { scene: Scenes.HubWorld, at: { x: 40, y: 60 }, facing: 'up' } };
+
+    /** The real telling on a scene double; the refusal box answers `answer` (undefined: closed without one). */
+    const summit = (opts: { answer?: string; throws?: boolean } = {}) => {
+        const staging = regionStoryStaging({ anchor: () => null });
+        const say = staging.raw.say.getMockImplementation()!;
+        const asked: StoryLine[] = [];
+        staging.raw.say.mockImplementation(async (lines: (string | StoryLine)[]) => {
+            const result = await say(lines);
+            const choice = lines.find((line): line is StoryLine => typeof line !== 'string' && !!line.choice);
+            if (choice) asked.push(choice);
+            if (opts.throws && choice) throw new Error('the box threw');
+            return choice && opts.answer ? { [REFUSAL_CHOICE.id]: opts.answer } : result;
+        });
+        const setChoice = vi.fn(async () => undefined);
+        const run = regionTellingDouble(TemporalSummitScene.prototype, {
+            storyState: { setChoice },
+            regionStoryContext: () => staging.ctx,
+        });
+        const tell = () => regionProto(TemporalSummitScene.prototype)['tellRegionStory'].call(run.scene, OFFER) as Promise<boolean>;
+        return { ...run, setChoice, asked, tell };
+    };
+
+    it('saves the refusal picked, once, before the beat, then goes home', async () => {
+        const run = summit({ answer: 'well' });
+        expect(await run.tell()).toBe(true);
+        expect(run.setChoice.mock.calls).toEqual([[REFUSAL_CHOICE.id, 'well']]);
+        expect(run.playedBeat).toHaveBeenCalledWith(ACT3_BEATS.offer, expect.any(Function));
+        expect(run.setChoice.mock.invocationCallOrder[0]).toBeLessThan(run.playedBeat.mock.invocationCallOrder[0]);
+        expect(run.transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, { standAt: { x: 40, y: 60, facing: 'up' } });
+    });
+
+    it('asks it in the Partner\'s voice, with the well\'s option labeled by the reply it was handed', async () => {
+        const run = summit({ answer: 'trade' });
+        await run.tell();
+        expect(run.asked).toHaveLength(1);
+        const [line] = run.asked;
+        expect(line.choice?.options.map(option => option.key)).toEqual(['trade', 'well', 'door']);
+        expect(line.choice?.options.find(option => option.key === 'well')?.label).toBe(`${REFUSAL_CHOICE.prompt}-opt.well-met`);
+    });
+
+    it('saves `door` for a box closed without an answer, as the square does', async () => {
+        const run = summit();
+        await run.tell();
+        expect(run.setChoice.mock.calls).toEqual([[REFUSAL_CHOICE.id, 'door']]);
+    });
+
+    it('saves nothing and records nothing when the scene throws, or the visit ends before the record', async () => {
+        const threw = summit({ answer: 'well', throws: true });
+        expect(await threw.tell()).toBe(false);
+        expect(threw.crashReports.wheres()).toEqual(['temporal-summit/hour-before']);
+        const left = summit({ answer: 'well' });
+        const play = left.scene['runStoryScene'] as ReturnType<typeof vi.fn>;
+        play.mockImplementationOnce(async (_script: unknown, _portraits: unknown, run: () => Promise<unknown>) => {
+            const told = await run();
+            left.leave();
+            return told;
+        });
+        expect(await left.tell()).toBe(false);
+        for (const run of [threw, left]) {
+            expect(run.setChoice).not.toHaveBeenCalled();
+            expect(run.playedBeat).not.toHaveBeenCalled();
+            expect(run.transitionTo).not.toHaveBeenCalled();
+        }
     });
 });

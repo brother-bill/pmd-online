@@ -146,7 +146,7 @@
             {"kind":"line","depth":2,"speaker":"Bidoof","key":"story.act1.bidoof.outro.refuse.1"},
             {"kind":"line","depth":2,"speaker":"Bidoof","key":"story.act1.bidoof.outro.refuse.2"}
         ]},
-        {"id": "team-alakazam", "title": "Team Alakazam passes through", "where": "The square, the first entry after Tiny Woods falls. The clerk is whichever of Chansey, Kangaskhan or Persian is standing there; the scene ends on the guild desk, the way from the player in words (team-alakazam-cutscene.ts).", "rows": [
+        {"id": "team-alakazam", "title": "Team Alakazam passes through", "where": "The square, the first entry after Tiny Woods falls. The clerk is whichever of Chansey, Kangaskhan or Persian is standing there; the scene ends on the guild desk and the stairs beside it, whose lamps come on (team-alakazam-cutscene.ts, doc 87 §3.3).", "rows": [
             {"kind":"direction","depth":0,"text":"A flash at the dungeon gate: three famous Pokémon. The townsfolk notice first."},
             {"kind":"line","depth":0,"speaker":"Chansey","key":"story.act1.alakazam.react.1"},
             {"kind":"direction","depth":0,"text":"The team walks into the square, talking."},
@@ -166,9 +166,11 @@
             {"kind":"direction","depth":0,"text":"Gone between two flashes."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act1.alakazam.after.1"},
             {"kind":"direction","depth":0,"text":"The camera goes to Ampharos at the guild desk, his house in the square's south-east corner; a \"!\" over him."},
-            {"kind":"line","depth":0,"speaker":"partner","key":"story.act1.alakazam.after.2"}
+            {"kind":"line","depth":0,"speaker":"partner","key":"story.act1.alakazam.after.2"},
+            {"kind":"direction","depth":0,"text":"The camera holds on the desk and the dark stairwell east of Ampharos's shop together. The two lamps over its opening come on; a \"!\" over the stairs."},
+            {"kind":"line","depth":0,"speaker":"partner","key":"story.act1.alakazam.after.3"}
         ]},
-        {"id": "guild-induction", "title": "The Lampkeepers' Guild induction", "where": "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts).", "rows": [
+        {"id": "guild-induction", "title": "The Lampkeepers' Guild induction", "where": "Ampharos's desk in the square, a tour of the town (guild-tour-cutscene.ts), then down the guild's stairs beside his shop into the guild hall, where the induction plays and the beat is recorded (guild-induction-cutscene.ts, doc 87 §4).", "rows": [
             {"kind":"direction","depth":0,"text":"At his desk in the square, the Partner tells Ampharos about Team Alakazam first."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act1.guild.tour.news.1"},
             {"kind":"line","depth":0,"speaker":"Ampharos","key":"story.act1.guild.tour.news.2"},
@@ -185,6 +187,8 @@
             {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.square.board"},
             {"kind":"direction","depth":2,"text":"The camera pans to the dungeon gate."},
             {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.square.gate"},
+            {"kind":"direction","depth":2,"text":"The camera pans to the guild's stairs east of Ampharos's shop."},
+            {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.square.stairs"},
             {"kind":"direction","depth":2,"text":"The camera goes to the north road."},
             {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.square.north"},
             {"kind":"line","depth":2,"speaker":"partner","key":"story.act1.guild.tour.square.partner"},
@@ -210,14 +214,18 @@
             {"kind":"line","depth":3,"speaker":"Ampharos","key":"story.act1.guild.tour.grounds.yard.open"},
             {"kind":"condition","depth":2,"text":"Otherwise"},
             {"kind":"line","depth":3,"speaker":"Ampharos","key":"story.act1.guild.tour.grounds.yard.soon"},
-            {"kind":"direction","depth":2,"text":"The camera goes to the tree-hut door."},
+            {"kind":"direction","depth":2,"text":"The camera goes to the road back down to the square."},
             {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.grounds.hall"},
             {"kind":"line","depth":2,"speaker":"partner","key":"story.act1.guild.tour.grounds.partner"},
+            {"kind":"direction","depth":2,"text":"The Grounds fade; the square comes up at the north road's landing, and the camera pans down to the guild's stairs."},
+            {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.stairs.1"},
+            {"kind":"line","depth":2,"speaker":"partner","key":"story.act1.guild.tour.stairs.partner"},
             {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.inside"},
             {"kind":"option","depth":1,"key":"story.act1.guild.tour.ask-opt.skip"},
+            {"kind":"direction","depth":2,"text":"The camera goes to the guild's stairs beside the desk."},
             {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.skip.1"},
             {"kind":"line","depth":2,"speaker":"Ampharos","key":"story.act1.guild.tour.inside"},
-            {"kind":"direction","depth":0,"text":"The guild hall. Sentret, the hero and the Partner on the floor; Ampharos is not at the ladder yet."},
+            {"kind":"direction","depth":0,"text":"Down the stairs: the guild hall, arrived in at their foot. Sentret, the hero and the Partner on the floor; Ampharos is not at the ladder yet."},
             {"kind":"line","depth":0,"speaker":"Sentret","key":"story.act1.guild.forms.1"},
             {"kind":"line","depth":0,"speaker":"Sentret","key":"story.act1.guild.forms.2"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act1.guild.forms.3"},
@@ -287,14 +295,28 @@
             {"kind":"line","depth":1,"speaker":"Alakazam","key":"story.yard.opening.4"},
             {"kind":"line","depth":0,"speaker":"Munchlax","key":"story.yard.opening.5"}
         ]},
-        {"id": "square-post", "title": "Pelipper's post station", "where": "The Landing (south road), at the Trade Post counter, the first visit (post-intro-cutscene.ts).", "rows": [
+        {"id": "square-post", "title": "The Pelipper Post Office", "where": "The Pelipper Post Office (the Guild Grounds' Pelipper door), at either window of the counter, the first time the Post is open (post-intro-cutscene.ts).", "rows": [
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.square.post.intro.1"},
             {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.2"},
             {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.3"},
             {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.4"},
             {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.5"},
-            {"kind":"condition","depth":0,"text":"Every visit after the first"},
-            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.square.post.return.1"}
+            {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.sorter"},
+            {"kind":"condition","depth":0,"text":"A later walk-up to the postmaster, one turn each time"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.square.post.return.1"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.postmaster.greeting.1"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.postmaster.greeting.2"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.reply.2"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.postmaster.greeting.3"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.reply.3"},
+            {"kind":"condition","depth":0,"text":"A later walk-up to the sorter, one turn each time"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.greeting.1"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.greeting.2"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.greeting.3"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.postmaster.reply.3"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.greeting.4"},
+            {"kind":"condition","depth":0,"text":"While the Post is not open yet, either bird"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.square.post.closed"}
         ]}
     ]},
     {"id": "act1-keepers", "title": "Act 1 · The Keepers", "scenes": [
@@ -2042,6 +2064,7 @@
             {"kind":"line","depth":0,"speaker":"Spinda","key":"story.act2.cafe.spinda.1"},
             {"kind":"line","depth":0,"speaker":"Spinda","key":"story.act2.cafe.spinda.2"},
             {"kind":"line","depth":0,"speaker":"Latias","key":"story.act2.cafe.latias.1"},
+            {"kind":"direction","depth":0,"text":"The hero does the little dance where they stand: a two-step wiggle and a hop."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act2.cafe.dance.0"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act2.cafe.dance.1"},
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act2.cafe.dance.2"},
@@ -2114,19 +2137,15 @@
         ]},
         {"id": "act2-rascal-chase-offer", "title": "After Team Rascal", "where": "The square, beside the walker, any entry after a \"later\", until the chase is won (playRascalChaseOffer, act2-square-cutscenes.ts).", "rows": [
             {"kind":"direction","depth":0,"text":"The Partner steps up beside the hero, and the two turn to each other."},
-            {"kind":"condition","depth":0,"text":"In a party"},
-            {"kind":"line","depth":1,"speaker":"partner","key":"story.act2.rascal.offer.company.1"},
-            {"kind":"direction","depth":1,"text":"Nothing is asked: the chase is for two."},
-            {"kind":"condition","depth":0,"text":"Otherwise"},
-            {"kind":"prompt","depth":1,"speaker":"partner","key":"story.act2.rascal.offer.ask"},
-            {"kind":"option","depth":2,"key":"story.act2.rascal.offer.ask-opt.go"},
-            {"kind":"direction","depth":3,"text":"Both turn to the gate. The Partner takes a step toward it: \"!\"."},
-            {"kind":"line","depth":3,"speaker":"partner","key":"story.act2.rascal.offer.go.1"},
-            {"kind":"direction","depth":3,"text":"Into the back lanes (the story run)."},
-            {"kind":"option","depth":2,"key":"story.act2.rascal.offer.ask-opt.later"},
-            {"kind":"direction","depth":3,"text":"The Partner: \"…\"."},
-            {"kind":"line","depth":3,"speaker":"partner","key":"story.act2.rascal.offer.later.1"},
-            {"kind":"line","depth":3,"speaker":"partner","key":"story.act2.rascal.offer.later.2"},
+            {"kind":"prompt","depth":0,"speaker":"partner","key":"story.act2.rascal.offer.ask"},
+            {"kind":"option","depth":1,"key":"story.act2.rascal.offer.ask-opt.go"},
+            {"kind":"direction","depth":2,"text":"Both turn to the gate. The Partner takes a step toward it: \"!\"."},
+            {"kind":"line","depth":2,"speaker":"partner","key":"story.act2.rascal.offer.go.1"},
+            {"kind":"direction","depth":2,"text":"Into the back lanes (the story run; in a party, the whole party)."},
+            {"kind":"option","depth":1,"key":"story.act2.rascal.offer.ask-opt.later"},
+            {"kind":"direction","depth":2,"text":"The Partner: \"…\"."},
+            {"kind":"line","depth":2,"speaker":"partner","key":"story.act2.rascal.offer.later.1"},
+            {"kind":"line","depth":2,"speaker":"partner","key":"story.act2.rascal.offer.later.2"},
             {"kind":"direction","depth":0,"text":"The Partner goes."}
         ]},
         {"id": "act2-rascal-chase", "title": "The back-lanes chase", "where": "The Back Lanes, a three-floor story run in the rain, its boss floor (story-runs.config.ts). Winning it plays act2.rascal-chase.", "rows": [
@@ -2813,7 +2832,7 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.keeper.reward.revisit"}
         ]},
         {"id": "act2-epilogue-kecleon-dinner", "title": "Epilogue: the Kecleon brothers' dinner", "where": "The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Only for a save whose team carried both messages, the Kecleon board quest (kecleon-messages: claiming the second leg records quest.kecleon-messages), and never once A3-0a has played.", "rows": [
-            {"kind":"direction","depth":0,"text":"Dusk. The camera on the green Kecleon's counter; one table in front of the brothers' stall."},
+            {"kind":"direction","depth":0,"text":"Dusk. The camera on the green Kecleon's counter; one table in front of the brothers' stall, the hero and the Partner sitting at it, facing the stall."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act2.epilogue.dinner.open.1"},
             {"kind":"line","depth":0,"speaker":"Kecleon","key":"story.act2.epilogue.dinner.kecleon.1"},
             {"kind":"line","depth":0,"speaker":"Kecleon","key":"story.act2.epilogue.dinner.tmshop.1"},
@@ -2821,7 +2840,9 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act2.epilogue.dinner.meal.1"},
             {"kind":"line","depth":0,"speaker":"Kecleon","key":"story.act2.epilogue.dinner.tmshop.2"},
             {"kind":"line","depth":0,"speaker":"Kecleon","key":"story.act2.epilogue.dinner.kecleon.3"},
+            {"kind":"direction","depth":0,"text":"The hero does the little dance at the table: a two-step wiggle and a hop."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act2.epilogue.dinner.meal.2"},
+            {"kind":"direction","depth":0,"text":"The Partner turns to the hero."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act2.epilogue.dinner.meal.3"},
             {"kind":"direction","depth":0,"text":"The dusk lifts: the next morning."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act2.epilogue.dinner.morning.1"},
@@ -3048,8 +3069,8 @@
             {"kind":"direction","depth":0,"text":"Phione is gone."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.keeper.phione.first.after.1"}
         ]},
-        {"id": "act3-hour-before", "title": "The Hour Before", "where": "The square, the entry after both Movement 1 Keepers, told over the door-of-dusk painting (A3-2a, key scene, personal; act3-square-cutscenes.ts). No walkable summit set.", "rows": [
-            {"kind":"direction","depth":0,"text":"Black. The top of Temporal Tower at dusk. No music while they argue."},
+        {"id": "act3-hour-before", "title": "The Hour Before", "where": "The square, the entry after both Movement 1 Keepers (A3-2a, key scene, personal). The square hands it to the Temporal Tower summit set, which tells it at dusk with the lit door, records the refusal and the beat, and sends the player back to where they stood (region/summit-set-cutscene.ts). Told on the square over the door-of-dusk painting, Palkia folding in with a flash, only when the set's painting will not load (act3-square-cutscenes.ts). Music: the story score's, from the first line.", "rows": [
+            {"kind":"direction","depth":0,"text":"The square fades out; the top of Temporal Tower at dusk. The door of dusk stands shut on the clock face, Dialga beside it on the rim. The pair come up the stair to their marks before it, and on the first line Palkia fades in on the rim's other side."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.open.1"},
             {"kind":"line","depth":0,"speaker":"Dialga","key":"story.act3.offer.1"},
             {"kind":"line","depth":0,"speaker":"Palkia","key":"story.act3.offer.2"},
@@ -3082,10 +3103,10 @@
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.17c"},
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act3.offer.17d","thought":true},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.17e"},
-            {"kind":"direction","depth":0,"text":"An amber glow comes up in the dark: the door of dusk."},
+            {"kind":"direction","depth":0,"text":"\"Goodnight\" starts. Everyone turns to the door: its amber light comes up, and the Partner's town at dusk shows through its opening, and only there."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.door.1"},
             {"kind":"line","depth":0,"speaker":"Dialga","key":"story.act3.offer.visit.0"},
-            {"kind":"direction","depth":0,"text":"The town's dusk painting comes up over the summit: the pair on Evensong's lane, below the tower."},
+            {"kind":"direction","depth":0,"text":"The pair walk up to the door and fade into its light; the camera rests on the door, the town in it."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.visit.1"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.visit.2"},
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act3.offer.visit.3"},
@@ -3095,10 +3116,10 @@
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.visit.7"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.visit.8"},
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act3.offer.visit.9","thought":true},
-            {"kind":"direction","depth":0,"text":"The town lifts; the summit again."},
+            {"kind":"direction","depth":0,"text":"The pair come back out of the light and walk to their marks; the summit again."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.visit.10"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.door.2"},
-            {"kind":"direction","depth":0,"text":"Four seconds of silence, no box."},
+            {"kind":"direction","depth":0,"text":"Four seconds of silence, no box. The Partner walks up to the threshold."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.18"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.19"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.offer.20"},
@@ -3114,7 +3135,9 @@
             {"kind":"direction","depth":2,"text":"(offered when the hero answered the well \"sit\", well-reply)"},
             {"kind":"option","depth":1,"key":"story.act3.offer.refusal.ask-opt.door"},
             {"kind":"direction","depth":2,"text":"The Partner says nothing at all."},
+            {"kind":"direction","depth":0,"text":"The door's light goes out, and the town in it with it."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.shut.1"},
+            {"kind":"direction","depth":0,"text":"Dialga and Palkia face each other again; the score's opening comes back under them."},
             {"kind":"line","depth":0,"speaker":"Dialga","key":"story.act3.offer.22"},
             {"kind":"line","depth":0,"speaker":"Palkia","key":"story.act3.offer.23"},
             {"kind":"line","depth":0,"speaker":"Dialga","key":"story.act3.offer.24"},
@@ -3122,7 +3145,9 @@
             {"kind":"line","depth":0,"speaker":"Dialga","key":"story.act3.offer.26"},
             {"kind":"line","depth":0,"speaker":"Palkia","key":"story.act3.offer.26b"},
             {"kind":"line","depth":0,"speaker":"Dialga","key":"story.act3.offer.26c"},
-            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.close.1"}
+            {"kind":"direction","depth":0,"text":"The Partner fades out down the stair; the hero turns to follow."},
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.offer.close.1"},
+            {"kind":"direction","depth":0,"text":"The set fades out; back in the square, where the player stood."}
         ]},
         {"id": "act3-long-walk", "title": "The Long Walk", "where": "The Skyreach waystation, on the Skyreach Steps map (A3-2b, key scene; skyreach-long-walk-cutscene.ts). The square hands it off at the first entry at or after the next dusk (the real-time wait, doc 70 §15.3): a fade, and the scene plays on arrival.", "rows": [
             {"kind":"direction","depth":0,"text":"A dusk grade on the Steps (night after 21:00). Chime stands beside Bronzong at the bell at the top."},
@@ -3187,19 +3212,22 @@
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act3.empty-post.wrapper.2","thought":true},
             {"kind":"direction","depth":0,"text":"Zangoose stays behind the counter."}
         ]},
-        {"id": "act3-stash", "title": "The stash", "where": "Team Rascal's hideout behind the old mill, told over its painting from the square (A3-3b, key scene). No walkable hideout set.", "rows": [
-            {"kind":"direction","depth":0,"text":"Black."},
+        {"id": "act3-stash", "title": "The stash", "where": "Team Rascal's hideout behind the old mill (A3-3b, key scene). The square hands it to the hideout set, which tells it by day and sends the player back to where they stood (region/hideout-set-cutscenes.ts). Until the set's painting is on the CDN (it waits on its upload), and whenever it will not load, the square tells it over the hideout painting instead, the labels' panel standing in for the camera (act3-square-cutscenes.ts).", "rows": [
+            {"kind":"direction","depth":0,"text":"The square fades out; the hideout by day. The pair just inside the door, Sableye and Zangoose by the middle shelf, Nib floating by its own handwriting."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.open.2"},
-            {"kind":"direction","depth":0,"text":"The labels' panel comes up: four paper tags, each a face and Nib's words (none for the old dear on Canal Street). Each is singled out as it is read, and the panel goes after the last."},
+            {"kind":"direction","depth":0,"text":"Sableye and Zangoose go to the shelves. The labels' panel comes up: four paper tags, each a face and Nib's words (none for the old dear on Canal Street). The camera goes to each label on the shelves as it is read, its tag singled out, and the panel goes after the last."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.label.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.label.2"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.label.3"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.label.4"},
+            {"kind":"direction","depth":0,"text":"Sableye goes to the Partner's cushion, where the bell is; Nib drifts above it."},
             {"kind":"line","depth":0,"speaker":"Sableye","key":"story.act3.stash.1"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.stash.2"},
             {"kind":"line","depth":0,"speaker":"Sableye","key":"story.act3.stash.3"},
+            {"kind":"direction","depth":0,"text":"Sableye walks over to the Partner: \"!\"."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.give.1"},
+            {"kind":"direction","depth":0,"text":"The pair step closer; the gang stand together by the middle shelf."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.stash.4"},
             {"kind":"line","depth":0,"speaker":"Sableye","key":"story.act3.stash.5"},
             {"kind":"line","depth":0,"speaker":"Zangoose","key":"story.act3.stash.6"},
@@ -3222,11 +3250,13 @@
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.stash.18b"},
             {"kind":"line","depth":0,"speaker":"Sableye","key":"story.act3.stash.19"},
             {"kind":"condition","depth":0,"text":"If the team reported Team Rascal (rascal-report = report)"},
+            {"kind":"direction","depth":1,"text":"Magnemite floats in the doorway, and everyone turns to it."},
             {"kind":"line","depth":1,"speaker":"Magnemite","key":"story.act3.stash.report.1"},
             {"kind":"line","depth":1,"speaker":"Sableye","key":"story.act3.stash.report.2"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.stash.20"},
             {"kind":"line","depth":0,"speaker":"Sableye","key":"story.act3.stash.21"},
-            {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.stash.22"}
+            {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.stash.22"},
+            {"kind":"direction","depth":0,"text":"The set fades out; back in the square, where the player stood."}
         ]},
         {"id": "act3-soul-dew", "title": "The Soul Dew", "where": "Spinda's Café in the Guild Grounds, on arrival after the stash (A3-3c, trimmable; act3-soul-dew-cutscene.ts). Never pushed; the square nudges.", "rows": [
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.soul-dew.open.1"},
@@ -3252,21 +3282,17 @@
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.soul-dew.partner.1"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.soul-dew.partner.2"}
         ]},
-        {"id": "act3-chime-climb", "title": "Up to the waystation", "where": "The square, beside the walker, every entry after the stash until the climb (the way into A3-3d; playChimeClimbOffer, act3-square-cutscenes.ts). A party is told the climb is for two.", "rows": [
+        {"id": "act3-chime-climb", "title": "Up to the waystation", "where": "The square, beside the walker, every entry after the stash until the climb (the way into A3-3d; playChimeClimbOffer, act3-square-cutscenes.ts).", "rows": [
             {"kind":"direction","depth":0,"text":"The Partner steps up beside the hero, and the two turn to each other."},
-            {"kind":"condition","depth":0,"text":"In a party"},
-            {"kind":"line","depth":1,"speaker":"partner","key":"story.act3.climb.company.1"},
-            {"kind":"direction","depth":1,"text":"Nothing is asked: the climb is for two."},
-            {"kind":"condition","depth":0,"text":"Otherwise"},
-            {"kind":"prompt","depth":1,"speaker":"partner","key":"story.act3.climb.ask"},
-            {"kind":"option","depth":2,"key":"story.act3.climb.ask-opt.go"},
-            {"kind":"direction","depth":3,"text":"Both turn to the north road. The Partner takes a step toward it: \"!\"."},
-            {"kind":"line","depth":3,"speaker":"partner","key":"story.act3.climb.go.1"},
-            {"kind":"direction","depth":3,"text":"Into the Skyreach story run."},
-            {"kind":"option","depth":2,"key":"story.act3.climb.ask-opt.later"},
-            {"kind":"direction","depth":3,"text":"The Partner: \"…\"."},
-            {"kind":"line","depth":3,"speaker":"partner","key":"story.act3.climb.later.1"},
-            {"kind":"line","depth":3,"speaker":"partner","key":"story.act3.climb.later.2"},
+            {"kind":"prompt","depth":0,"speaker":"partner","key":"story.act3.climb.ask"},
+            {"kind":"option","depth":1,"key":"story.act3.climb.ask-opt.go"},
+            {"kind":"direction","depth":2,"text":"Both turn to the north road. The Partner takes a step toward it: \"!\"."},
+            {"kind":"line","depth":2,"speaker":"partner","key":"story.act3.climb.go.1"},
+            {"kind":"direction","depth":2,"text":"Into the Skyreach story run (in a party, the whole party)."},
+            {"kind":"option","depth":1,"key":"story.act3.climb.ask-opt.later"},
+            {"kind":"direction","depth":2,"text":"The Partner: \"…\"."},
+            {"kind":"line","depth":2,"speaker":"partner","key":"story.act3.climb.later.1"},
+            {"kind":"line","depth":2,"speaker":"partner","key":"story.act3.climb.later.2"},
             {"kind":"direction","depth":0,"text":"The Partner goes."}
         ]},
         {"id": "act3-chime", "title": "Under the waystation bell", "where": "Skyreach Steps at night, a one-floor story run, its boss floor (A3-3d, key scene; story-runs.config.ts). Chime falling plays act3.chime.", "rows": [
@@ -3317,11 +3343,11 @@
             {"kind":"direction","depth":0,"text":"Chime is gone."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.chime.bell.after.1"}
         ]},
-        {"id": "act3-nib", "title": "Nib", "where": "The square, the morning after Chime, told over the hideout painting and gray (A3-4a, key scene). Music: the story score's (story-score.config.ts).", "rows": [
-            {"kind":"direction","depth":0,"text":"Black, a graypatch gray through it."},
+        {"id": "act3-nib", "title": "Nib", "where": "The square, the morning after Chime (A3-4a, key scene). The square hands it to the hideout set, which tells it by day, records nib-nickname and the beat, and sends the player back to where they stood (region/hideout-set-cutscenes.ts). Until the set's painting is on the CDN (it waits on its upload), and whenever it will not load, the square tells it over the hideout painting and gray instead (act3-square-cutscenes.ts). Music: the story score's (story-score.config.ts).", "rows": [
+            {"kind":"direction","depth":0,"text":"The square fades out; the hideout by day. ▯▯▯ on its perch on the top shelf, Sableye and Zangoose below it looking up, the pair in from the door."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.nib.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.nib.open.2"},
-            {"kind":"direction","depth":0,"text":"Between the far shelves, in the gray, a peach-shaped shadow fades in (the Pecharunt sprite, tinted black)."},
+            {"kind":"direction","depth":0,"text":"A gray comes up over the shelves (a graypatch), holds and goes. Between the far shelves, in the gray, a peach-shaped shadow fades in (the Pecharunt sprite, tinted black)."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.nib.shadow.1"},
             {"kind":"direction","depth":0,"text":"The shadow fades; \"!\" over the hero."},
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act3.nib.shadow.2","thought":true},
@@ -3347,7 +3373,8 @@
             {"kind":"line","depth":2,"speaker":"Sableye","key":"story.act3.nib.hey-you.1"},
             {"kind":"line","depth":0,"speaker":"▯▯▯","key":"story.act3.nib.8"},
             {"kind":"direction","depth":0,"text":"From here the nameplate reads \"▯ \" and the nickname."},
-            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.nib.after.1"}
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.nib.after.1"},
+            {"kind":"direction","depth":0,"text":"The set fades out; back in the square, where the player stood."}
         ]},
         {"id": "revisit-dialga", "title": "Dialga, again", "where": "Temporal Tower boss floor, every visit after Act 3's scene (DIALGA_REVISIT).", "rows": [
             {"kind":"direction","depth":0,"text":"Dialga arrives (loud)."},
@@ -3413,7 +3440,7 @@
             {"kind":"condition","depth":0,"text":"Rascal-report = report"},
             {"kind":"line","depth":1,"speaker":"Magnemite","key":"story.act3.oath.report.1"}
         ]},
-        {"id": "act3-giratina", "title": "Giratina", "where": "World Abyss boss floor (A3-4d, key scene; yveltal-question).", "rows": [
+        {"id": "act3-giratina", "title": "Giratina", "where": "World Abyss boss floor (A3-4d, key scene; yveltal-question). The fight is on Giratina's inverted arena: its colors turned negative, the view turned 90° at two thirds of Giratina's HP and 180° at one third and back on the last hit (the keys turn with it), a door and three paper lanterns hanging in the walls' dark (inverted-arena.config.ts). Under Reduce motion only the colors change. The kite, the teapot and the swing are only in the lines.", "rows": [
             {"kind":"direction","depth":0,"text":"Giratina arrives (solemn)."},
             {"kind":"direction","depth":0,"text":"Black screen, the inverted-world painting in it."},
             {"kind":"direction","depth":0,"text":"Giratina appears in the painting."},
@@ -3458,6 +3485,7 @@
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.grief.6"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.grief.7"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.grief.8"},
+            {"kind":"direction","depth":0,"text":"The hero does the little dance where they sit, and stops halfway: one step of the two-step, then still."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.grief.dance.0"},
             {"kind":"direction","depth":0,"text":"The Partner turns to the hero."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.grief.dance.1"},
@@ -3601,13 +3629,13 @@
             {"kind":"line","depth":1,"speaker":"Darkrai","key":"story.keeper.darkrai.first.outro.condemn"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.keeper.darkrai.first.reward"}
         ]},
-        {"id": "act3-arceus", "title": "Arceus", "where": "Hidden Land boss floor (A3-6a, key scene; Vow 2).", "rows": [
+        {"id": "act3-arceus", "title": "Arceus", "where": "Hidden Land boss floor (A3-6a, key scene; Vow 2). The sky of wells is drawn over the top of the view, the same authored sky on every client and every visit; online, a few of its lights pulse for the players playing now (sky-of-wells.ts).", "rows": [
             {"kind":"direction","depth":0,"text":"Arceus arrives (calm)."},
             {"kind":"direction","depth":0,"text":"The hero turns to Arceus."},
             {"kind":"direction","depth":0,"text":"The Partner turns to Arceus."},
             {"kind":"line","depth":0,"speaker":"Arceus","key":"story.keeper.arceus.first.intro.1"},
             {"kind":"line","depth":0,"speaker":"Arceus","key":"story.keeper.arceus.first.intro.2"},
-            {"kind":"direction","depth":0,"text":"The camera tilts up: a night sky full of small lit well mouths, flickering (still under Reduce motion)."},
+            {"kind":"direction","depth":0,"text":"The camera tilts up: a night sky full of small lit well mouths, flickering (still under Reduce motion). Online, a few of them pulse, one for each player playing now, up to a handful."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.keeper.arceus.first.intro.3"},
             {"kind":"line","depth":0,"speaker":"Arceus","key":"story.keeper.arceus.first.intro.4"},
             {"kind":"line","depth":0,"speaker":"Arceus","key":"story.keeper.arceus.first.intro.5"},
@@ -3864,7 +3892,7 @@
             {"kind":"option","depth":1,"key":"story.act3.charter.ask-opt.leave"},
             {"kind":"line","depth":2,"speaker":"Persian","key":"story.act3.charter.leave.1"}
         ]},
-        {"id": "revisit-giratina", "title": "Giratina, again", "where": "World Abyss boss floor, every visit after Act 3's scene.", "rows": [
+        {"id": "revisit-giratina", "title": "Giratina, again", "where": "World Abyss boss floor, every visit after Act 3's scene. The fight is on the same inverted, turning arena as the first.", "rows": [
             {"kind":"direction","depth":0,"text":"Giratina arrives (solemn)."},
             {"kind":"line","depth":0,"speaker":"Giratina","key":"story.keeper.giratina.revisit.intro.1"},
             {"kind":"line","depth":0,"speaker":"Giratina","key":"story.keeper.giratina.revisit.challenge.1"},
@@ -4040,6 +4068,7 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.calyrex.first.meal.0"},
             {"kind":"line","depth":0,"speaker":"Calyrex","key":"story.act4.calyrex.first.meal.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.calyrex.first.meal.2"},
+            {"kind":"direction","depth":0,"text":"The hero does the little dance."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.calyrex.first.meal.3"},
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act4.calyrex.first.meal.4"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.calyrex.first.meal.5"},
@@ -4058,7 +4087,7 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.calyrex.first.crossing.1"},
             {"kind":"direction","depth":0,"text":"A silhouette (them): the hero's shape, larger, backlit by lamplight, no face."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.calyrex.first.crossing.2"},
-            {"kind":"direction","depth":0,"text":"The silhouette (them) does the little dance in place (2 hops)."},
+            {"kind":"direction","depth":0,"text":"The silhouette (them) does the little dance: a two-step wiggle and a hop."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.calyrex.first.crossing.3"},
             {"kind":"direction","depth":0,"text":"The silhouette (them) fades away."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.calyrex.first.crossing.4"},
@@ -4133,6 +4162,7 @@
             {"kind":"line","depth":2,"speaker":"Calyrex","key":"story.act4.calyrex.first.rev.8"},
             {"kind":"option","depth":1,"key":"story.act4.calyrex.crossing-reply-opt.dance"},
             {"kind":"line","depth":2,"speaker":"narrator","key":"story.act4.calyrex.first.reply.dance.0"},
+            {"kind":"direction","depth":2,"text":"The hero does the little dance."},
             {"kind":"line","depth":2,"speaker":"partner","key":"story.act4.calyrex.first.reply.dance.1"},
             {"kind":"line","depth":2,"speaker":"Calyrex","key":"story.act4.calyrex.first.rev.1"},
             {"kind":"line","depth":2,"speaker":"Calyrex","key":"story.act4.calyrex.first.rev.2"},
@@ -4468,13 +4498,15 @@
             {"kind":"line","depth":1,"speaker":"partner","key":"story.act4.festival.lantern.fit.1"},
             {"kind":"condition","depth":0,"text":"If the team has the ribbon (act4.enamorus)"},
             {"kind":"line","depth":1,"speaker":"narrator","key":"story.act4.festival.ribbon.0"},
-            {"kind":"direction","depth":0,"text":"The pair turn to each other; each pops a ♪ and dances (a hop)."},
+            {"kind":"direction","depth":0,"text":"The pair turn to each other, each with a ♪."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.festival.dance.0"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.festival.dance.1"},
+            {"kind":"direction","depth":0,"text":"The hero does the little dance: a two-step wiggle and a hop."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.festival.dance.2"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.festival.dance.3"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.festival.dance.4"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.festival.dance.5"},
+            {"kind":"direction","depth":0,"text":"The Partner does the little dance, badly: two rounds, and a stumble on the third (it stops after one step)."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.festival.dance.6"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.festival.dance.7"},
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act4.festival.dance.8"},
@@ -4796,7 +4828,7 @@
             {"kind":"direction","depth":0,"text":"Played by Pecharunt's scene above: the farewell, Vow 3, the hero rising out of the Chasm as a light (a fade under Reduce motion), the bell, a quiet beat, then the white, the credits, and the results titled \"The bell rang\" (never \"Dungeon cleared!\"). Its last line:"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.pecharunt.first.bell.3"}
         ]},
-        {"id": "act4-three-seats", "title": "Three seats", "where": "The square, the first entry after the farewell, on the square's own hill at dusk, A1-6's set (A4-6b, key scene). A player gets the Return straight on when it is due; it is the next point.", "rows": [
+        {"id": "act4-three-seats", "title": "Three seats", "where": "The square, the first entry after the farewell, on the square's own hill at evening, A1-6's set: the live map, not a painting (A4-6b, key scene; playThreeSeats, hill-set.ts). A player gets the Return straight on when it is due; it is the next point.", "rows": [
             {"kind":"direction","depth":0,"text":"The square fades to its hill at evening, as A1-6 set it; the walker hides. Tyranitar sits facing the town with Starly on his head, two empty places beside him. At the footsteps Alakazam walks up the slope to the middle one."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.three-seats.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.three-seats.open.2"},
@@ -4818,7 +4850,7 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.three-seats.close.2"},
             {"kind":"direction","depth":0,"text":"The hill fades back to the square."}
         ]},
-        {"id": "act4-return", "title": "The Return", "where": "The Old Well at dusk, then the hill (A4-6c, key scene, personal; return-crossing is this client's own). Then the act card.", "rows": [
+        {"id": "act4-return", "title": "The Return", "where": "The square's own Old Well at dusk, then the square's own hill at evening, A1-6's set (A4-6c, key scene, personal; return-crossing is this client's own; playReturn, hill-set.ts). Then the act card.", "rows": [
             {"kind":"direction","depth":0,"text":"Black. The walker hides; the Partner sits alone on the rim of the Old Well. Dusk tint; the black lifts on the well."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.return.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.return.open.2"},
@@ -4884,17 +4916,21 @@
             {"kind":"condition","depth":0,"text":"Vow-3 = count"},
             {"kind":"line","depth":1,"speaker":"partner","key":"story.act4.return.vow.count"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.return.dance.1"},
+            {"kind":"direction","depth":0,"text":"The hero does the little dance where they sit: a two-step wiggle and a hop. The Partner leans in."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.return.dance.2"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.return.dance.3"},
             {"kind":"direction","depth":0,"text":"The act card: Act 4: The Silent Chasm."}
         ]},
-        {"id": "act4-names", "title": "Names, out loud", "where": "The square, the first entry after the act card (A4-7a, key scene). The square hands it to the guild hall, which tells it on its own floor and sends the player back to where they stood (guild-hall-names-cutscene.ts). Told on the square over the guild hall painting only when the hall's painting will not load (act4-square-cutscenes.ts). Nib is \"Nib\" from here on.", "rows": [
+        {"id": "act4-names", "title": "Names, out loud", "where": "The square, the first entry after the act card (A4-7a, key scene). The square hands it to the guild hall, the room under the guild's stairs beside Ampharos's shop, which tells it on its own floor, records the beat and sends the player back to where they stood (guild-hall-story.ts, guild-hall-names-cutscene.ts). Told on the square over the guild hall painting only when the hall's painting will not load (act4-square-cutscenes.ts). Nib is \"Nib\" from here on.", "rows": [
             {"kind":"direction","depth":0,"text":"The square fades out; the guild hall. Ampharos with his list at the foot of the ladder, Sentret by its board, Team Rascal either side of the pair on the cobbles, Nib floating between."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.names.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.names.open.2"},
             {"kind":"line","depth":0,"speaker":"Ampharos","key":"story.act4.names.1"},
+            {"kind":"direction","depth":0,"text":"Everyone turns to Nib."},
             {"kind":"line","depth":0,"speaker":"Everyone","key":"story.act4.names.2","voice":"story.speaker.everyone"},
+            {"kind":"direction","depth":0,"text":"The name rings: a ♪ over Nib, and the \"name returned\" stinger."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.names.3"},
+            {"kind":"direction","depth":0,"text":"Nib starts: a hop (none under Reduce motion) and a \"!\"."},
             {"kind":"line","depth":0,"speaker":"Nib","key":"story.act4.names.4"},
             {"kind":"line","depth":0,"speaker":"Sableye","key":"story.act4.names.4b"},
             {"kind":"condition","depth":0,"text":"If Nib had a nickname (nib-nickname)"},
@@ -4931,12 +4967,13 @@
             {"kind":"line","depth":0,"speaker":"Chime","key":"story.act4.post.7"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.post.close.1"}
         ]},
-        {"id": "act4-evensong", "title": "Evensong", "where": "The Partner's town at dusk, told over its painting: no Evensong district yet (A4-7c, key scene).", "rows": [
-            {"kind":"direction","depth":0,"text":"Black."},
+        {"id": "act4-evensong", "title": "Evensong", "where": "The square, the entry after the post (A4-7c, key scene). The square hands it to Evensong, the Partner's town, a walkable district this scene's beat opens on the Set Out gate's region strip, which tells it at dusk and sends the player back to where they stood (evensong-region-cutscene.ts). Told on the square over its painting only when the district's painting will not load (playEvensong, act4-square-cutscenes.ts).", "rows": [
+            {"kind":"direction","depth":0,"text":"The square fades out; Evensong at dusk. The pair walk in by the lane from the square to the bakery, where Slurpuff stands at the door."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.evensong.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.evensong.open.2"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.evensong.lane.1"},
             {"kind":"line","depth":0,"speaker":"Slurpuff","key":"story.act4.evensong.slurpuff.1"},
+            {"kind":"direction","depth":0,"text":"The Partner does the little dance: a two-step wiggle and a hop."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.evensong.lane.1b"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.evensong.lane.1c"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.evensong.lane.2"},
@@ -4964,7 +5001,7 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.evensong.river.1"},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.act4.evensong.whiscash.1"},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.act4.evensong.whiscash.2"},
-            {"kind":"direction","depth":0,"text":"The black lifts."}
+            {"kind":"direction","depth":0,"text":"The screen fades, and the player is back in the square."}
         ]},
         {"id": "act4-well", "title": "The well", "where": "The Old Well in the square, at dusk (A4-7d, trimmable; act4-square-cutscenes.ts). Played only when faraway-ember = take; recorded either way.", "rows": [
             {"kind":"direction","depth":0,"text":"A dusk grade. The hero and the Partner stand before the Old Well, where the cracked bell hangs, and the camera pans to it."},
@@ -4980,10 +5017,21 @@
             {"kind":"direction","depth":0,"text":"The board, once."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.road-home.notice"}
         ]},
-        {"id": "act4-ambient", "title": "The days after", "where": "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts): what the town says and shows over the following days.", "rows": [
+        {"id": "act4-ambient", "title": "The days after", "where": "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts, square-pois.ts, board-notices.ts, hub-chatter.ts): what the town says and shows over the following days.", "rows": [
             {"kind":"direction","depth":0,"text":"A small star drawn in chalk on the crossroads stone, where Jirachi slept. The player walks up to it."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.square.poi.chalk-star.1"},
-            {"kind":"line","depth":0,"speaker":"narrator","key":"story.square.poi.chalk-star.2"}
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.square.poi.chalk-star.2"},
+            {"kind":"direction","depth":0,"text":"Pecharunt, small and sulky, by the Old Well, holding a lantern wrong. It stays. One line a talk, in turn."},
+            {"kind":"line","depth":0,"speaker":"Pecharunt","key":"story.square.townsfolk.pecharunt.1"},
+            {"kind":"line","depth":0,"speaker":"Pecharunt","key":"story.square.townsfolk.pecharunt.2"},
+            {"kind":"line","depth":0,"speaker":"Pecharunt","key":"story.square.townsfolk.pecharunt.3"},
+            {"kind":"direction","depth":0,"text":"The job board, once: a notice from Cubchoo."},
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.epilogue.cubchoo.notice"},
+            {"kind":"direction","depth":0,"text":"Overheard in the square, between the Kecleon shop and the TM shop: ambient chatter, over the speakers' heads."},
+            {"kind":"line","depth":0,"speaker":"Kecleon","key":"story.chatter.act4-kecleon-bargain.1","bubble":true},
+            {"kind":"line","depth":0,"speaker":"Kecleon","key":"story.chatter.act4-kecleon-bargain.2","bubble":true},
+            {"kind":"line","depth":0,"speaker":"Kecleon","key":"story.chatter.act4-kecleon-bargain.3","bubble":true},
+            {"kind":"line","depth":0,"speaker":"Kecleon","key":"story.chatter.act4-kecleon-bargain.4","bubble":true}
         ]},
         {"id": "revisit-calyrex", "title": "Calyrex, again", "where": "Apple Woods boss floor, every visit after Act 4's scene.", "rows": [
             {"kind":"direction","depth":0,"text":"Calyrex arrives (calm)."},

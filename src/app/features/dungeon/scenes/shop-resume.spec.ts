@@ -167,7 +167,7 @@ describe('shop state across save/resume', () => {
             },
             db: { clearRunState: vi.fn() },
             syncService: { pushSnapshot: async () => {} },
-            cleanupTurnSystem: vi.fn(),
+            cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(),
             dialogService: { open },
             changeScene: vi.fn(),
         } as unknown as DungeonScene;

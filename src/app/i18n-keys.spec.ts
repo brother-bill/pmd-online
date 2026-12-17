@@ -107,6 +107,8 @@ import type { LoadingStatus } from './core/services/scene/scene-loading.service'
 import type { StatusWeather } from './features/dungeon/lib/status/describe-status';
 import { GRAPHICS_MODES } from './shared/lib/graphics/graphics-settings';
 import { TOWN_TRAVEL_STOPS } from './features/town/config/town-travel';
+import { LANTERN_WORD_GROUPS, LANTERN_WORD_IDS } from '@singularity/pmd-contracts';
+import { LANTERN_OWNERS, LANTERN_TOWN_WORDS } from './features/story/config/lantern-townsfolk.config';
 
 /**
  * Every i18n key the app names has an English row.
@@ -230,6 +232,7 @@ const SUBTREE_READS: Readonly<Record<string, string>> = {
     // in all three packs.
     'story.playerStories.editor': 'the scene editor builds its keys from this prefix (doc 90 §4.6)',
     'story.playerStories.templates': 'the template shelf builds its keys from this prefix; templates.spec.ts resolves every one (doc 90 §5)',
+    'story.playerStories.import': 'the story importer builds its keys from this prefix; pack-file.spec.ts resolves every one in all three packs (doc 90 §7)',
 };
 
 // ─── the families ──────────────────────────────────────────────────────────
@@ -294,7 +297,7 @@ const STATUS_TYPES = members<StatusType>()([
     'counter', 'mirrorCoat', 'metalBurst',
     'enduring', 'focusEnergy', 'aquaRing', 'wish', 'sureShot', 'setDamage', 'luckyChant', 'followMe',
     'paused', 'healBlock', 'gastroAcid', 'destinyBond', 'wideGuard', 'quickGuard',
-    'craftyShield', 'matBlock',
+    'craftyShield', 'matBlock', 'dropeye', 'slip', 'charged',
 ]);
 const STATION_TAGS = members<StationTag | HudStage>()([
     'crate', 'board', 'pan', 'pot', 'stove', 'press', 'sink', 'rack', 'bin',
@@ -310,6 +313,14 @@ const ACT4_WILD_KEEPERS = ['calyrex', 'enamorus', 'okidogi', 'munkidori', 'fezan
  * where its values come from.
  */
 const FAMILIES: Readonly<Record<string, Family>> = {
+    // The lantern wall (doc 92, `lib/lantern-wall.ts`): the closed vocabulary's
+    // words, every one listed in pmd-contracts (retired ones still read), the
+    // townsfolk's own words and owners (`lantern-townsfolk.config.ts`), and the
+    // picker's six headings.
+    'story.lanterns.word.*': one(LANTERN_WORD_IDS),
+    'story.lanterns.town.*': one(LANTERN_TOWN_WORDS),
+    'story.lanterns.owner.*': one(LANTERN_OWNERS),
+    'story.lanterns.group.*': one(LANTERN_WORD_GROUPS),
     // Story quest titles (`StoryQuestDef.titleKey`): one per quest.
     'story.quest-title.*': one(STORY_QUESTS.map(quest => quest.id)),
     // Nib's nickname (doc 70 A3-4a, `nibNameKey`): the choice's options.
@@ -595,7 +606,7 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.restaurant.station.tag.*': one(STATION_TAGS),
     // How one of the player's stories played, when it went wrong (the scene
     // ledger's Your stories tab, `storyResultKey`; doc 90 §3).
-    'story.ledger.stories.result.*': one(members<Exclude<PlayerStoryPlayOutcome, 'played'>>()(['missing', 'unreadable', 'solo', 'unavailable'])),
+    'story.ledger.stories.result.*': one(members<Exclude<PlayerStoryPlayOutcome, 'played'>>()(['missing', 'unreadable', 'solo', 'nobody', 'alone', 'unavailable'])),
     'story.restaurant.tutorial.coach.*': one(COACH_STEPS),
     'story.restaurant.prompt.*': one(promptWords()),
     'story.restaurant.prompt.key.*': one(
