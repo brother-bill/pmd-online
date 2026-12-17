@@ -3664,6 +3664,27 @@ export const BALANCE = {
          */
         fieldAuraRadius: 4,
         /**
+         * Charged (#6486, part 21): the factor on the damage of the holder's
+         * next Electric-type move, which spends the charge. Wind Power and
+         * Electromorphosis lay it. The main series doubles that move's power.
+         */
+        chargedPowerScalar: 2,
+        /**
+         * Dancer (#6486, part 21): a dance move another Pokémon uses within
+         * this many tiles, Chebyshev, is copied by the holder, once a turn.
+         * A dungeon has no "field", so the reading is the bodies around the
+         * holder, at Opportunist's reach. Our pick.
+         */
+        dancerRadius: 2,
+        /**
+         * Commander (#6486, part 21): the stages each of a Dondozo
+         * teammate's Attack, Defense, Special Attack and Special Defense
+         * rises by as a floor begins with the holder near it (within
+         * `teamAbilityRadius`), and its movement speed one level for a
+         * while. The main series' two.
+         */
+        commanderStages: 2,
+        /**
          * Schooling (#6486, part 18): Wishiwashi fights in School Form while
          * its HP is above this share of its maximum, and in Solo Form at it
          * or below. The main series' quarter.

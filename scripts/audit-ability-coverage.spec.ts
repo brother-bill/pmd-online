@@ -41,8 +41,11 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
     // Built by this pass: a row each, so the game shows its own line.
     assert.equal(row('Strong Jaw').state, 'works-damage');
     assert.equal(row('Water Bubble').state, 'works-damage');
-    // Not built yet: Commander means nothing without a Dondozo to ride.
-    assert.equal(row('Commander').state, 'inert');
+    // Built since (#6486, part 21): Commander has no Dondozo to ride here,
+    // so it raises a Dondozo teammate's stats instead, and Tatsugiri holds
+    // something that works.
+    assert.equal(row('Commander').state, 'works');
+    assert.ok(!row('Commander').reliant.some(body => body.name === 'Tatsugiri'));
     // Built since (#6486): Fomantis held Leaf Guard alone, and it works now.
     assert.equal(row('Leaf Guard').state, 'works');
     assert.ok(!row('Leaf Guard').reliant.some(body => body.name === 'Fomantis'));
@@ -149,6 +152,14 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
     for (const name of ['Prism Armor', 'Shadow Shield']) assert.equal(row(name).state, 'works-damage', name);
     assert.ok(!row('Battery').reliant.some(body => body.name === 'Charjabug'));
     assert.ok(!row('Power Spot').reliant.some(body => body.name === 'Stonjourner'));
+    // And charge, copying and partners (#6486, part 21), the last of the
+    // audit: Oricorio held Dancer alone. RKS System is declined, for want of
+    // a Memory to hold.
+    for (const name of ['Wind Power', 'Electromorphosis', 'Dancer', 'Commander']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Dancer').reliant.some(body => body.name === 'Oricorio'));
+    assert.equal(row('RKS System').state, 'declined');
     // And the formes that change mid-floor (#6486, part 18): each is the one
     // ability of the one species that holds it.
     for (const name of ['Schooling', 'Shields Down', 'Hunger Switch', 'Zero to Hero', 'Stance Change', 'Tera Shift']) {

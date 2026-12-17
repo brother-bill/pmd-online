@@ -373,6 +373,9 @@ const DAMAGE_AURA_ABILITIES = [
     'Tablets of Ruin', 'Vessel of Ruin', 'Prism Armor', 'Shadow Shield', 'Teravolt', 'Turboblaze',
 ];
 
+/** Charge, copying and partners (#6486, part 21); RKS System is a declined row. */
+const CHARGE_DANCE_ABILITIES = ['Wind Power', 'Electromorphosis', 'Dancer', 'Commander', 'RKS System'];
+
 /** Formes that change mid-floor (#6486, part 18). */
 const FORME_ABILITIES = ['Schooling', 'Shields Down', 'Hunger Switch', 'Zero to Hero', 'Stance Change', 'Tera Shift'];
 
@@ -461,9 +464,9 @@ describe('player wiki derived tables', () => {
         const missing = [...held].filter(name => !PMD_ABILITY_EFFECTS[name]).sort((a, b) => a.localeCompare(b));
         expect(ABILITY_UNBUILT.rows.map(row => row[0])).toEqual(missing);
         expect(ABILITY_COUNTS.unbuilt).toBe(missing.length);
-        // 28 after #6486 part 20 (fewer as the parts beside it land); the
-        // page has a list to show until the last is built.
-        expect(missing.length).toBeGreaterThan(10);
+        // 31 after #6486 parts 18 and 21, and the parts still building
+        // take it lower; the page has a list to show until the last is built.
+        expect(missing.length).toBeGreaterThan(0);
         for (const [name, holders, effect] of ABILITY_UNBUILT.rows) {
             expect(holders, name).not.toBe('');
             // The words the game itself falls back to for this ability.
@@ -529,6 +532,9 @@ describe('player wiki derived tables', () => {
         // And the formes that change mid-floor (#6486, part 18): Wishiwashi,
         // Minior, Morpeko, Palafin, Aegislash and Terapagos had nothing else.
         for (const name of FORME_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And charge, copying and partners (#6486, part 21): Oricorio had
+        // nothing else, and Silvally's RKS System is declined with a reason.
+        for (const name of CHARGE_DANCE_ABILITIES) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie,
