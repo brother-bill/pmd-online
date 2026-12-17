@@ -315,8 +315,9 @@
  *     2026-12-12 (release 2026.12.12+644e99c, generator 15), so no v18
  *     build had shipped and it joined 18 too.
  * 19 — the first version after 17 to ship (deployed 2026-12-17, played by
- *     the seeded runs from game day 2026-12-18: pmd-shared #90's pin, the
- *     only one after 17's). It carries all of 18 above (Monster Houses, the
+ *     the seeded runs from game day 2026-12-17: pmd-shared #90's pin, the
+ *     only one after 17's, moved a day earlier by #96 since production had
+ *     played no seeded run). It carries all of 18 above (Monster Houses, the
  *     modern wild movesets and their tie order) and, of its own, the
  *     lookalikes (#6643, the last block of doc 06 §3.12;
  *     docs/audit/loot-pool-sources.md §9). On a floor a `LOOKALIKE_LOOT`

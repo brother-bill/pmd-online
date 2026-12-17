@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { Mission } from '@singularity/pmd-contracts';
+import type { Mission, PmdMissionClaim } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc } from '../../../../core/services/database/database.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
@@ -17,10 +17,9 @@ import type { StoryTextData, StoryTextResult } from '../../../story/ui/dialog/st
 
 /**
  * Who turned a job in: the bulletin board's Turn in, or the square on the
- * team's return (doc 82). Carried to the claim record (doc 82 §9); nothing
- * reads it yet.
+ * team's return (doc 82). Written to the claim record (doc 82 §9).
  */
-export type TurnInVia = 'board' | 'arrival';
+export type TurnInVia = PmdMissionClaim['via'];
 
 /** What a turn-in paid, once the ledger took it. */
 export interface MissionPayment {
@@ -73,8 +72,16 @@ export class MissionPayoutService {
      * press cannot pay twice. A player who already holds an Egg gets none.
      *
      * `flags` are a story quest's `setsFlags`, written in the same commit as
-     * the money and rank points (doc 82 §6). `via` is who turned it in, for
-     * the claim record; unused until then.
+     * the money and rank points (doc 82 §6).
+     *
+     * `via` is who turned it in and `vaultPoke` the Poké api-time minted into
+     * the Post Vault for it, when the caller was told (a daily job's first
+     * completion). Both go into the claim record (doc 82 §9), which this
+     * builds from what it paid and writes with the status flip: the money
+     * and rank points as credited (zeros for "points only", and for rank
+     * points a rescue's pair caps withheld, as `rescueMissionAsPaid` left
+     * them), the item ids in the order paid, and where the Egg went (none
+     * for a duplicate).
      */
     async pay(
         doc: Pick<PmdMissionDoc, 'id'>,
@@ -85,12 +92,14 @@ export class MissionPayoutService {
             egg?: NewEgg | null;
             pointsOnly?: boolean;
             flags?: readonly string[];
-            via?: TurnInVia;
+            via: TurnInVia;
+            vaultPoke?: number;
         },
     ): Promise<MissionPayment | null> {
         const flags = extras.flags ?? [];
         if (extras.pointsOnly) {
-            const crossed = await this.claim(doc.id, { money: 0, rp: mission.reward.rp, flags });
+            const reward = { money: 0, rp: mission.reward.rp, flags };
+            const crossed = await this.claim(doc.id, reward, claimRecord(extras, reward, [], null));
             if (!crossed) return null;
             this.sync.markDirty();
             return { itemNames: [], crossed, egg: null };
@@ -132,13 +141,13 @@ export class MissionPayoutService {
         // A daily notice's Egg (doc 91 §3.4): the egg service refuses a
         // second one, and an id it has received before.
         const egg = extras.egg ? await this.eggs.receive(extras.egg) : null;
-        const crossed = await this.claim(doc.id, { money: mission.reward.money, rp: mission.reward.rp, flags });
+        const reward = { money: mission.reward.money, rp: mission.reward.rp, flags };
+        const itemIds = [mission.reward.item, extras.bonusItem, extras.treasure].filter((id): id is string => !!id);
+        const crossed = await this.claim(doc.id, reward, claimRecord(extras, reward, itemIds, egg));
         if (!crossed) return null;
         // A hub checkpoint for the save snapshot
         this.sync.markDirty();
-        const itemNames = [mission.reward.item, extras.bonusItem, extras.treasure]
-            .filter((id): id is string => !!id)
-            .map(id => getItemDef(id)?.name ?? id);
+        const itemNames = itemIds.map(id => getItemDef(id)?.name ?? id);
         return { itemNames, crossed, egg };
     }
 
@@ -154,17 +163,19 @@ export class MissionPayoutService {
      *   tiers it recorded come back for the ceremony.
      * - The state machine's word is final: only a `completed` doc becomes
      *   `claimed`, once, and a flip that loses (another turn-in got there
-     *   first) pays this caller nothing more and returns null.
+     *   first) pays this caller nothing more and returns null. The claim
+     *   record rides in the flip's own patch, so a refused flip writes none.
      * - A receipt left by a tab that died after the flip is swept at load
      *   (`SaveService.normaliseMissions`).
      */
     private async claim(
         missionId: string,
         reward: { money: number; rp: number; flags: readonly string[] },
+        record: PmdMissionClaim,
     ): Promise<RankTier[] | null> {
         const claim = await this.save.claimMissionReward(missionId, reward);
         if (!claim) return null;
-        if (!(await this.save.setMissionStatus(missionId, 'claimed'))) return null;
+        if (!(await this.save.setMissionStatus(missionId, 'claimed', record))) return null;
         await this.save.clearMissionClaimReceipts(missionId);
         return claim.crossed;
     }
@@ -200,4 +211,28 @@ export class MissionPayoutService {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
+}
+
+/**
+ * The claim record (doc 82 §9, pmd-contracts' `PmdMissionClaimSchema`) of a
+ * turn-in that paid `reward` and `items`. Money and rank points as
+ * `claimMissionReward` credits them (never below zero); an Egg turned away as
+ * a duplicate gave none, so it leaves no `egg`.
+ */
+function claimRecord(
+    extras: { via: TurnInVia; vaultPoke?: number },
+    reward: { money: number; rp: number },
+    items: readonly string[],
+    egg: EggReceipt | null,
+): PmdMissionClaim {
+    const vaultPoke = Math.max(0, Math.floor(extras.vaultPoke ?? 0));
+    return {
+        at: new Date().toISOString(),
+        via: extras.via,
+        money: Math.max(0, reward.money),
+        rp: Math.max(0, reward.rp),
+        items: [...items],
+        ...(egg !== null && egg !== 'duplicate' ? { egg } : {}),
+        ...(vaultPoke > 0 ? { vaultPoke } : {}),
+    };
 }

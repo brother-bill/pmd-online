@@ -4,7 +4,7 @@ import type { StoryQuestDef } from '../../../../story/config/story-quests';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_SEGMENT_FLOORS, pitName } from '../../../../../shared/config/pit-config';
 import { RAID_FLOORS, RAID_ID } from '../../../../../shared/config/raid-config';
-import { SEEDED_RUN_FLOORS } from '@singularity/pmd-contracts';
+import { SEEDED_RUN_FLOORS_BY_MODE } from '@singularity/pmd-contracts';
 import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID } from '../../../lib/seeded-run';
 import {
     bossMatchup,
@@ -350,9 +350,9 @@ export interface SeededInfoContext {
 }
 
 /**
- * The Daily Descent and the Weekly Trial (doc 87 §4.1, SR-3): 99 floors in
- * the Pit's shape, the team synced or preset, a fixed kit, nothing kept.
- * The facts are the at-a-glance line's two (floors, the level everyone
+ * The Daily Descent and the Weekly Trial (doc 87 §4.1, SR-3): 50 floors and
+ * 99 in the Pit's shape (`SEEDED_RUN_FLOORS_BY_MODE`), the team synced or
+ * preset, a fixed kit, nothing kept. The facts are the at-a-glance line's two (floors, the level everyone
  * enters at); where the attempt stands and the time left are the event
  * panel's (`seeded-gate.ts`).
  */
@@ -363,7 +363,7 @@ export function seededEntryInfo(ctx: Pick<GateInfoContext, 't' | 'seeded'>, mode
     const team = ctx.seeded?.presetTeam ?? [];
     const presetLevel = team[0]?.level ?? null;
     const facts = [
-        fact('floors', t('dungeon_select.info.value.seeded_floors', { floors: SEEDED_RUN_FLOORS })),
+        fact('floors', t('dungeon_select.info.value.seeded_floors', { floors: SEEDED_RUN_FLOORS_BY_MODE[mode] })),
         weekly
             ? fact(
                   'entry_level',
