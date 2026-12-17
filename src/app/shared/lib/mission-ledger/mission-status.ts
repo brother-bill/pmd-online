@@ -1,4 +1,5 @@
-import { isUnfinishableEscort, type Mission } from '@singularity/pmd-contracts';
+import { gameDayKey, isUnfinishableEscort, type Mission } from '@singularity/pmd-contracts';
+import { previousDayKey } from './board-claim-window';
 
 /**
  * The accepted-mission ledger's rules (doc 05 §1), pure so they can be held
@@ -84,6 +85,34 @@ export function missionForPickup<D extends MissionDocLike>(
 }
 
 /**
+ * The fields the board's "Turned in" section reads (doc 82 §9): a daily
+ * job's board day, and the claim record's time. Both optional, so a doc of
+ * any age is one.
+ */
+export interface TurnedInDocLike extends MissionDocLike {
+    boardDate?: string;
+    claim?: { at: string };
+}
+
+/**
+ * The game day a claimed doc was turned in on: its claim record's, or, for
+ * a doc claimed before the record existed (or one a server on the old
+ * contract stripped), its board's, since a daily job is turned in on its
+ * board's day or the next. Null when neither says: a story quest or a
+ * rescue claimed with no record has no day to show it under.
+ */
+export function turnedInDay(doc: Pick<TurnedInDocLike, 'boardDate' | 'claim'>): string | null {
+    const ms = doc.claim ? Date.parse(doc.claim.at) : NaN;
+    if (Number.isFinite(ms)) return gameDayKey(new Date(ms));
+    return doc.boardDate ? doc.boardDate : null;
+}
+
+/** When a claimed doc was turned in, for "newest first": the record's time, else its acceptance. */
+function turnedInAt(doc: TurnedInDocLike): string {
+    return doc.claim?.at ?? doc.acceptedAt;
+}
+
+/**
  * What the bulletin board shows, derived from each doc's status and nothing
  * else — there is no second "accepted" list to fall out of step with it.
  *
@@ -92,15 +121,38 @@ export function missionForPickup<D extends MissionDocLike>(
  * - `taken` / `claimed`: how the daily tab labels a posting that already has
  *   a doc. It cannot be accepted again either way (the id is the doc's key);
  *   the label just has to say which.
+ * - `turnedIn`: the Accepted tab's "Turned in" section (doc 82 §9), the
+ *   claimed docs turned in on game day `today` or the day before
+ *   (`turnedInDay`), newest first. A day AFTER `today` counts too: an
+ *   unsynced device clock a day behind reads today's claim as tomorrow's
+ *   (`isBoardClaimOpen` makes the same allowance). Empty without `today`
+ *   or with one that is not a day key.
  */
-export function missionBoardView<D extends MissionDocLike>(
+export function missionBoardView<D extends TurnedInDocLike>(
     docs: readonly D[],
-): { active: D[]; taken: ReadonlySet<string>; claimed: ReadonlySet<string> } {
+    today?: string,
+): { active: D[]; taken: ReadonlySet<string>; claimed: ReadonlySet<string>; turnedIn: D[] } {
     const active = docs.filter(doc => doc.status !== 'claimed');
+    const claimedDocs = docs.filter(doc => doc.status === 'claimed');
+    const yesterday = today === undefined ? null : previousDayKey(today);
+    const turnedIn = yesterday === null
+        ? []
+        : claimedDocs
+            .filter(doc => {
+                const day = turnedInDay(doc);
+                // `YYYY-MM-DD` labels order as strings do.
+                return day !== null && day >= yesterday;
+            })
+            .sort((a, b) => {
+                const [at, bt] = [turnedInAt(a), turnedInAt(b)];
+                if (at !== bt) return at < bt ? 1 : -1;
+                return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+            });
     return {
         active,
         taken: new Set(active.map(doc => doc.id)),
-        claimed: new Set(docs.filter(doc => doc.status === 'claimed').map(doc => doc.id)),
+        claimed: new Set(claimedDocs.map(doc => doc.id)),
+        turnedIn,
     };
 }
 

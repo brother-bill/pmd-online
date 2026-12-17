@@ -11522,6 +11522,17 @@
                 "pending-action": "報告中…",
                 "pending-aria": "{{title}}を報告しています。少しお待ちください"
             },
+            "turned-in": {
+                "heading": "報告済み",
+                "arrival": "帰ってきて報告：{{paid}}",
+                "board": "掲示板で受け取り：{{paid}}",
+                "plain": "受け取り済み",
+                "money": "{{money}}ポケ",
+                "rp": "{{rp}} RP",
+                "egg": "タマゴ",
+                "vault": "金庫のおサイフに{{poke}}ポケ",
+                "nothing": "報酬なし"
+            },
             "vault-credit": "こうかんポストの金庫のおサイフにも{{poke}}ポケが届きました。",
             "vault-credit-item": "こうかんポストの金庫にも{{poke}}ポケとどうぐが届きました。",
             "action": {
