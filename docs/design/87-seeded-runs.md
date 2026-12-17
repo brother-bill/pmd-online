@@ -194,16 +194,27 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
 
 ### §4.1 The two runs
 
-- **The Daily Descent:** one seed per game day. It is **99 floors in the
-  Pit's shape**: 5-floor segments skinned as registry dungeons, here in an
-  order drawn from the day's seed rather than the dex order. It opens
+- **The Daily Descent:** one seed per game day. It is **50 floors in the
+  Pit's shape** (owner 2026-12-17, #6962; it was 99 until then, and no
+  production seeded run was ever played at 99): 5-floor segments skinned as
+  registry dungeons, here in an order drawn from the day's seed rather than
+  the dex order. Its ten segments are drawn from ten bands of the registry,
+  so floor 50 is in the last band as the weekly's floor 99 is. The run's
+  length is `SEEDED_RUN_FLOORS_BY_MODE` (pmd-contracts `seeded-gen.ts`),
+  and the app reads it off the run (`run.floors`). Its depth ramp
+  (`pitEnemyLevel`, `pitDungeonLevel`, and through the DL the loot band, the
+  shop and the map size) is stretched over its 50 floors
+  (`seededRampFloor`, `seeded-run.ts`), so its floor 50 plays at the
+  weekly's floor 99. The Pit's `PIT_BOSS_INTERVAL` (50) puts no arena on it:
+  a seeded run never reads the Pit's boss rule. It opens
   with the Pit and the raid, once Tiny Woods is cleared
   (`SPECIALS_OPEN_AFTER`, `gate-rows.ts`), so nobody needs Act 8. **Any team** of
   your own, entered at a synced level, with your bag left in town and a
   fixed starting kit. **One attempt.** A reload resumes the attempt as it
-  does today. Giving up, fainting or reaching the 99th floor ends it. (Q2,
+  does today. Giving up, fainting or reaching the 50th floor ends it. (Q2,
   Q4.)
-- **The Weekly Trial:** one seed per game week, the same shape, played with
+- **The Weekly Trial:** one seed per game week, the same shape at **99
+  floors** (20 segments, the last one four floors long), played with
   **the week's preset team and kit**. The preset comes from a schedule table
   in pmd-contracts (`SEEDED_WEEKLY_SCHEDULE`, `RAID_SCHEDULE`'s pattern),
   and its rows are authored like dojo bouts: species, level, moves, held
@@ -291,7 +302,8 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
   team is the preset as written.
 - **The daily's kit is the weekly's base kit** (`SEEDED_DAILY_KIT`: three Oran
   Berries, a Reviver Seed, two Big Apples). The weekly's kit is the preset's bag.
-- **No boss floors.** The 99th floor's stairs end the run as a clear.
+- **No boss floors.** The last floor's stairs (the daily's 50th, the weekly's
+  99th) end the run as a clear.
 - **Rest gives the attempt up.** A seeded run never parks and is never
   quicksaved. The ground menu's Rest row asks first and then ends the run as a
   walk-out. A reload resumes the attempt through SR-3's record instead

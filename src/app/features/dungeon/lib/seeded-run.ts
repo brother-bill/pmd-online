@@ -1,4 +1,5 @@
 import {
+    SEEDED_RUN_MAX_FLOORS,
     seededSegmentAt,
     type SeededRunMode,
     type SeededKitItem,
@@ -80,6 +81,28 @@ export function seededSegmentDef(run: SeededRun, floor: number): DungeonDef | un
     const clamped = Math.min(run.floors, Math.max(1, Math.floor(floor)));
     const id = seededSegmentAt(run, clamped);
     return id === null ? undefined : getDungeonById(id);
+}
+
+/**
+ * The floor of the depth ramp that floor `floor` of `run` plays at (#6962).
+ *
+ * A seeded run climbs the Pit's ramp (`pitEnemyLevel`, `pitDungeonLevel`),
+ * cut at the longest run's last floor (`SEEDED_RUN_MAX_FLOORS`, the
+ * weekly's 99). A shorter run is stretched over the same ramp, first floor
+ * to first floor and last to last, so the 50-floor daily's floor 50 gets
+ * the enemy level, boss level and DL (and with it the loot band, the shop's
+ * wares, the chamber's box and the map's size) that the weekly's floor 99
+ * gets. The weekly's floors map to themselves.
+ *
+ * What a floor wears and who lives there is its segment's registry dungeon
+ * (`seededSegmentDef`), already cut by the run's own length, so it is not
+ * read through this.
+ */
+export function seededRampFloor(run: Pick<SeededRun, 'floors'>, floor: number): number {
+    const last = Math.max(1, Math.floor(run.floors));
+    const at = Math.min(last, Math.max(1, Math.floor(floor)));
+    if (last === 1 || last === SEEDED_RUN_MAX_FLOORS) return at;
+    return 1 + Math.round(((at - 1) * (SEEDED_RUN_MAX_FLOORS - 1)) / (last - 1));
 }
 
 /** i18n keys of the refusals (`seededRunRefusal`), en/es/ja in `public/i18n`. */

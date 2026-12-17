@@ -350,9 +350,10 @@ export interface SeededInfoContext {
 }
 
 /**
- * The Daily Descent and the Weekly Trial (doc 87 §4.1, SR-3): 50 floors and
- * 99 in the Pit's shape (`SEEDED_RUN_FLOORS_BY_MODE`), the team synced or
- * preset, a fixed kit, nothing kept. The facts are the at-a-glance line's two (floors, the level everyone
+ * The Daily Descent and the Weekly Trial (doc 87 §4.1, SR-3): 50 and 99
+ * floors (`SEEDED_RUN_FLOORS_BY_MODE`, the length every run of the mode
+ * has) in the Pit's shape, the team synced or preset, a fixed kit, nothing kept.
+ * The facts are the at-a-glance line's two (floors, the level everyone
  * enters at); where the attempt stands and the time left are the event
  * panel's (`seeded-gate.ts`).
  */
