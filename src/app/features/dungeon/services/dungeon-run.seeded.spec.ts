@@ -151,15 +151,15 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
         expect(run.cafeMealOn(1)).toBeNull();
     });
 
-    it('is 99 floors in the Pit\'s shape, ended by the last floor\'s stairs', () => {
+    it('is 50 floors in the Pit\'s shape (the weekly 99), ended by the last floor\'s stairs', () => {
         const day = daily();
         expect(run.startSeededRun(day)).toBeNull();
 
-        expect(run.totalFloors()).toBe(99);
+        expect(run.totalFloors()).toBe(50);
         expect(run.stairsLeadToBoss(5)).toBe(false);
-        expect(run.stairsLeadToBoss(98)).toBe(false);
-        expect(run.endsSeededRun(98)).toBe(false);
-        expect(run.endsSeededRun(99)).toBe(true);
+        expect(run.stairsLeadToBoss(49)).toBe(false);
+        expect(run.endsSeededRun(49)).toBe(false);
+        expect(run.endsSeededRun(50)).toBe(true);
         // The Pit's depth ramp.
         run.seededAdvanceTo(30);
         expect(run.enemyLevelFor(30)).toBe(pitEnemyLevel(30));

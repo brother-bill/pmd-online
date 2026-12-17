@@ -11648,7 +11648,7 @@
             "tabs-label": "Secciones del tablón de anuncios",
             "title": "Tablón de anuncios",
             "seeded": {
-                "notice": "Descenso diario: ya está la semilla de hoy. 99 pisos, los mismos para todos, un intento. {{status}}.",
+                "notice": "Descenso diario: ya está la semilla de hoy. 50 pisos, los mismos para todos, un intento. {{status}}.",
                 "open": "Abrir el Descenso diario"
             },
             "notice-action": {
@@ -21444,7 +21444,7 @@
                 "preset": "El equipo de esta semana: {{preset}} ({{team}}).",
                 "seed_daily": "Semilla de hoy: {{key}}, número {{seed}}. Todos recorren los mismos pisos y encuentran los mismos Pokémon.",
                 "seed_weekly": "Semilla de esta semana: {{key}}, número {{seed}}. Todos recorren los mismos pisos y encuentran los mismos Pokémon y objetos.",
-                "what_daily": "99 pisos con la forma del Pozo, y cada tramo de cinco luce otra mazmorra. Lleva el equipo que quieras: todos entran al mismo nivel con el mismo equipo inicial, y los objetos y los Pokémon variocolor se sortean de nuevo en cada intento. Un intento al día.",
+                "what_daily": "50 pisos con la forma del Pozo, y cada tramo de cinco luce otra mazmorra. Lleva el equipo que quieras: todos entran al mismo nivel con el mismo equipo inicial, y los objetos y los Pokémon variocolor se sortean de nuevo en cada intento. Un intento al día.",
                 "what_weekly": "99 pisos con la forma del Pozo, con el equipo y la bolsa fijados para la semana. Inténtalo cuantas veces quieras: cuenta tu mejor intento.",
                 "share": "Al final, Copiar resultado te da una línea para compartir.",
                 "recorded": "Con sesión iniciada y en línea, el servidor registra tu intento y lo clasifica en la tabla de amigos: primero el piso más hondo, luego el tiempo que midió el servidor. Un intento empezado sin conexión nunca se registra."
