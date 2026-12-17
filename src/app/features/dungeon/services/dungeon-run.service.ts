@@ -803,8 +803,8 @@ export class DungeonRunService implements RunInPlay {
 
     /**
      * Enter a seeded run (doc 87 §4.1 and §4.3, SR-2): the Daily Descent
-     * (`seededRunFor`) or the Weekly Trial (`seededWeekFor`), 99 floors in
-     * the Pit's shape, each 5-floor segment wearing the registry dungeon the
+     * (`seededRunFor`, 50 floors) or the Weekly Trial (`seededWeekFor`, 99),
+     * in the Pit's shape, each 5-floor segment wearing the registry dungeon the
      * day drew for it (`seededSegmentDef`).
      *
      * Returns why this build refuses the run (`seededRunRefusal`: another
@@ -910,7 +910,7 @@ export class DungeonRunService implements RunInPlay {
 
     /**
      * Do this floor's stairs END a seeded run (doc 87 §4.1: reaching the
-     * 99th floor ends it)? The last floor has no boss arena and no floor
+     * run's last floor, the daily's 50th or the weekly's 99th, ends it)? The last floor has no boss arena and no floor
      * below: its stairs are the run's clear.
      */
     endsSeededRun(currentFloor: number): boolean {
