@@ -14,6 +14,7 @@ import {
     abilityEndTurnCureChance,
     abilityNamed,
     abilityAfflictedSpeed,
+    abilityHighestStatSpeed,
     abilityStatusBleed,
     abilityStatusDuration,
     abilityBypassesScreens,
@@ -41,6 +42,8 @@ import {
     type GuardedAttack,
 } from '../../../../shared/lib/pokemon-data/move-rules/protection';
 import { who } from './log-ref';
+import { activeTerrain } from './floor-conditions';
+import type { FloorConditionType } from './floor-condition-type';
 
 /**
  * One `applyMsg`/`expireMsg` row: the status's own line, named by key.
@@ -1939,6 +1942,13 @@ export class StatusEngine {
      */
     getFloorBodies?: () => readonly DungeonEntity[];
 
+    /**
+     * The floor conditions, for a speed an ability holds only on a terrain
+     * (Quark Drive on Electric Terrain). The turn engine sets it; unset, no
+     * terrain is on the floor.
+     */
+    getFloorConditions?: () => readonly FloorConditionType[];
+
     private redrawIndicator(entity: DungeonEntity, statuses: EntityStatus[]): void {
         if (this.showIndicator) this.showIndicator(entity, statuses);
         else entity.updateStatusIndicator?.(statuses);
@@ -2020,7 +2030,7 @@ export class StatusEngine {
             }
         }
         // Quick Feet: a harmful status on the holder moves it a level faster.
-        this.syncAfflictedSpeed(entity, addMessage);
+        this.syncHeldSpeed(entity, addMessage);
         return true;
     }
 
@@ -2053,37 +2063,49 @@ export class StatusEngine {
      * does not own the body's statuses (a puppet's enemies).
      */
     tickTravelSpeed(entity: DungeonEntity, addMessage?: AddMessage): void {
-        // Quick Feet's rise is checked again first: a status list written
+        // The held rises are checked again first: a status list written
         // whole (a party sync, a floor's clear) never passes `apply` or
-        // `remove`, and a Wonder Tile wipes the rise with every other change.
-        this.syncAfflictedSpeed(entity, addMessage);
+        // `remove`, a Wonder Tile wipes a rise with every other change, and
+        // the sky and the terrain change with no call here at all.
+        this.syncHeldSpeed(entity, addMessage);
         const changed = tickTravelSpeedChanges(entity.stats);
         if (changed) addMessage?.(travelSpeedRestoredKey(changed), { name: who(entity) });
     }
 
     /**
-     * Quick Feet (#6486, part 10): hold the holder one level faster while it
-     * has a harmful status, and lift that when the last one goes, or when the
-     * ability is off (Gastro Acid). The rise is a HELD travel-speed change
-     * tagged with the ability (`holdTravelSpeed`), so it sits beside the
-     * timed ones and outlasts none of them. Called as a status lands
-     * (`apply`), as one comes off (`remove`), and on every speed tick. A
+     * The speed an ability HOLDS while its condition does, laid and lifted
+     * here. Quick Feet (#6486, part 10): one level faster while the holder
+     * has a harmful status. Protosynthesis and Quark Drive (#6486, part 15):
+     * one level faster while the sun, or Electric Terrain, is on the floor
+     * and the holder's highest stat is Speed. Each is lifted when its
+     * condition goes, or when the ability is off (Gastro Acid). A rise is a
+     * HELD travel-speed change tagged with the ability (`holdTravelSpeed`),
+     * so it sits beside the timed ones and outlasts none of them. Called as
+     * a status lands (`apply`), as one comes off (`remove`), and on every
+     * speed tick, which is where a change of sky or terrain is noticed. A
      * party member's mirror is left to its own client. No RNG.
      */
-    syncAfflictedSpeed(entity: DungeonEntity, addMessage?: AddMessage): void {
+    syncHeldSpeed(entity: DungeonEntity, addMessage?: AddMessage): void {
         const stats = entity.stats;
         if (!stats || entity.isRemotePeer) return;
         const before = stats.travelSpeed ?? 1;
-        const feet = abilityAfflictedSpeed(entity, hasAfflictingStatus(entity));
+        const heldBefore = new Map((stats.travelSpeedChanges ?? [])
+            .filter(change => change.held && change.ability)
+            .map(change => [change.ability, change.stages]));
+        const rises = [
+            abilityAfflictedSpeed(entity, hasAfflictingStatus(entity)),
+            abilityHighestStatSpeed(entity, this.getWeather?.(), activeTerrain(this.getFloorConditions?.() ?? [])),
+        ].filter((rise): rise is { ability: string; levels: number } => rise !== undefined);
         for (const change of stats.travelSpeedChanges ?? []) {
-            if (change.held && change.ability && change.ability !== feet?.ability) {
+            if (change.held && change.ability && !rises.some(rise => rise.ability === change.ability)) {
                 holdTravelSpeed(stats, change.ability, 0);
             }
         }
-        if (feet) holdTravelSpeed(stats, feet.ability, feet.levels);
+        for (const rise of rises) holdTravelSpeed(stats, rise.ability, rise.levels);
         const after = stats.travelSpeed ?? 1;
-        if (after > before && feet) {
-            addMessage?.('dungeon.log.ability.movement-speed-up', { name: who(entity), ability: feet.ability });
+        const risen = rises.find(rise => rise.levels > (heldBefore.get(rise.ability) ?? 0));
+        if (after > before && risen) {
+            addMessage?.('dungeon.log.ability.movement-speed-up', { name: who(entity), ability: risen.ability });
         } else if (after < before) {
             addMessage?.(travelSpeedRestoredKey({ before, after }), { name: who(entity) });
         }
@@ -2592,7 +2614,7 @@ export class StatusEngine {
             entity.statuses = [];
             this.redrawIndicator(entity, []);
             for (const status of cleared) this.onRemoved?.(entity, status.type);
-            this.syncAfflictedSpeed(entity);
+            this.syncHeldSpeed(entity);
         }
     }
 
@@ -2629,7 +2651,7 @@ export class StatusEngine {
         this.onRemoved?.(entity, type);
         // Quick Feet: the last harmful status gone takes its rise with it.
         // Quietly: the cure's own line is the news.
-        if (!STATUS_META[type].beneficial) this.syncAfflictedSpeed(entity);
+        if (!STATUS_META[type].beneficial) this.syncHeldSpeed(entity);
     }
 
     private rollDuration([min, max]: readonly [number, number]): number {

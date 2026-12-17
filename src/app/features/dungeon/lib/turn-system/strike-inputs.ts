@@ -10,6 +10,7 @@
  * the resolver, in the order they always had.
  */
 import {
+    formeMoveType,
     getMoveMechanics,
     getPMDMove,
     hiddenPlaceOf,
@@ -60,7 +61,7 @@ import {
     iqErraticPlayer,
     iqSureHit,
 } from './iq-skills';
-import { floorMoveType, wonderRoomActive } from './floor-conditions';
+import { activeTerrain, floorMoveType, wonderRoomActive } from './floor-conditions';
 import { weatherAccuracyStages, weatherSureHit } from './weather-rules';
 
 /** What one use of a move settled before it reached any target. */
@@ -243,6 +244,24 @@ export interface StrikeMoveType {
     abilityType: TypeName | undefined;
     /** The type every type-keyed reaction reads; none for a typeless swing. */
     effectType: TypeName | undefined;
+    /**
+     * The type the attacker's forme gives the move, when it is not the
+     * dex's (Aura Wheel in Morpeko's Hangry Mode is Dark, `formeMoveType`):
+     * already in `variableType`, and told to the calc, whose own type steps
+     * read the move it is handed.
+     */
+    formeType?: TypeName;
+}
+
+/**
+ * The species the damage roll reads for a body: the forme it fights in
+ * (`DungeonEntity.formeSpecies`: Relic Song's Pirouette, Schooling's School
+ * Form, Stance Change's Blade Forme), else its own. The roll takes the
+ * same-type bonus and a weight-keyed move's weight off it, and the body's
+ * live stats beside it are already the forme's (`reformStats`).
+ */
+export function strikeSpeciesOf(entity: DungeonEntity): string {
+    return entity.formeSpecies ?? entity.speciesName;
 }
 
 /**
@@ -270,8 +289,10 @@ export function strikeMoveType(
     // so every type-keyed reaction (Flash Fire, Volt Absorb) reads that too.
     const weather = context.getWeather?.() ?? undefined;
     const attackerTypes = attacker.stats.types;
+    // Aura Wheel's type follows Morpeko's mode (#6486, part 18).
+    const formeType = move && !typeless ? formeMoveType(attacker.speciesName, attacker.formeSpecies, move.id) : undefined;
     const variableType = move
-        ? variableMoveType(move.id, { dungeonId, naturalGiftItem, weather, attackerTypes })
+        ? (variableMoveType(move.id, { dungeonId, naturalGiftItem, weather, attackerTypes }) ?? formeType)
         : undefined;
     const conditions = context.getFloorConditions?.() ?? [];
     // Normalize: every move the holder uses is Normal-type (its regular
@@ -288,7 +309,16 @@ export function strikeMoveType(
           ? 'Normal'
           : floorMoveType(variableType ?? move?.type, conditions, move?.name, attacker);
     const effectType = typeless ? undefined : (floorType ?? abilityType ?? variableType ?? move?.type);
-    return { dungeonId, naturalGiftItem, variableType, conditions, floorType, abilityType, effectType };
+    return {
+        dungeonId,
+        naturalGiftItem,
+        variableType,
+        conditions,
+        floorType,
+        abilityType,
+        effectType,
+        ...(formeType && move && formeType !== move.type ? { formeType } : {}),
+    };
 }
 
 /**
@@ -386,8 +416,18 @@ function moveOrNull(moveName: string): PMDMove | null {
  * number.
  */
 export function battleStatsOf(entity: DungeonEntity): PMDBattleStats {
-    const { atk, def, spAtk, spDef } = entity.stats;
-    return { atk, def, spAtk, spDef };
+    const { atk, def, spAtk, spDef, speed } = entity.stats;
+    return { atk, def, spAtk, spDef, speed };
+}
+
+/**
+ * The damage context's `terrain`: the floor's terrain when one is on it,
+ * else nothing, so a strike on a floor without one keeps the context it
+ * always had. The enemy AI's estimate reads it too.
+ */
+export function terrainOf(conditions: readonly FloorConditionType[]): Pick<PMDDamageContext, 'terrain'> {
+    const terrain = activeTerrain(conditions);
+    return terrain ? { terrain } : {};
 }
 
 /**
@@ -409,7 +449,7 @@ export function strikeDamageContext(
 ): Partial<PMDDamageContext> {
     const move = moveOrNull(moveName);
     const rule = move ? moveDamageRule(move.id) : undefined;
-    const { dungeonId, naturalGiftItem, conditions, floorType } = strikeMoveType(attacker, move, context, typeless);
+    const { dungeonId, naturalGiftItem, conditions, floorType, formeType } = strikeMoveType(attacker, move, context, typeless);
     const { hits } = getMoveMechanics(moveName);
     // The regular attack wears Tackle's stats but is not Tackle: it never ranks.
     const moveRank = typeless || !move ? 1 : strikeMoveRank(attacker, move.id, use);
@@ -476,6 +516,9 @@ export function strikeDamageContext(
         isCritical,
         isTeamMember: context.neutralSides === true || attacker.isPlayer || attacker.isAlly,
         weather: context.getWeather?.() ?? undefined,
+        // Quark Drive's terrain (#6486, part 15), as the sky above is
+        // Protosynthesis's. Written only when a terrain is on the floor.
+        ...terrainOf(conditions),
         // The bodies' stats as they are (owner 2026-12-07): vitamins, a
         // held item, Aggressor / Defender, an outlaw's edge, a Mega forme,
         // a level cap and a Colosseum kit are all already in them. Foul
@@ -505,7 +548,7 @@ export function strikeDamageContext(
         // The floor conditions the calc has to know (floor-conditions.ts).
         ...(conditions.includes('gravity') ? { gravity: true } : {}),
         ...(wonderRoomActive(conditions) ? { wonderRoom: true } : {}),
-        ...(floorType ? { moveType: floorType } : {}),
+        ...(floorType ? { moveType: floorType } : formeType ? { moveType: formeType } : {}),
         // The attacker's rank in this move (doc 87 §3.1). Only a rank above
         // 1 is written, so a rankless strike's context is what it always was.
         ...(moveRank > 1 ? { moveRank } : {}),

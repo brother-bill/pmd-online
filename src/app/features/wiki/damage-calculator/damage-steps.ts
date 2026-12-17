@@ -58,6 +58,7 @@ const MODIFIER_KEYS: Readonly<Record<PMDDamageModifierId, string>> = {
     'thick-fat': 'story.wiki.calculator.step.mod.thick-fat',
     heatproof: 'story.wiki.calculator.step.mod.heatproof',
     download: 'story.wiki.calculator.step.mod.download',
+    'highest-stat': 'story.wiki.calculator.step.mod.highest-stat',
     weather: 'story.wiki.calculator.step.mod.weather',
     intimidate: 'story.wiki.calculator.step.mod.intimidate',
     'plus-minus': 'story.wiki.calculator.step.mod.plus-minus',
@@ -67,6 +68,18 @@ const MODIFIER_KEYS: Readonly<Record<PMDDamageModifierId, string>> = {
     'defense-stage': 'story.wiki.calculator.step.mod.defense-stage',
     'move-rule': 'story.wiki.calculator.step.mod.move-rule',
     'move-rank': 'story.wiki.calculator.step.mod.move-rank',
+};
+
+/**
+ * The sky or terrain a modifier read (`PMDDamageModifierAbout.when`), by
+ * the HUD's weather names and the log's floor condition names.
+ */
+const CONDITION_KEYS: Readonly<Record<string, string>> = {
+    ...WEATHER_KEYS,
+    electricTerrain: 'dungeon.log.weather.condition.name.electricTerrain',
+    grassyTerrain: 'dungeon.log.weather.condition.name.grassyTerrain',
+    mistyTerrain: 'dungeon.log.weather.condition.name.mistyTerrain',
+    psychicTerrain: 'dungeon.log.weather.condition.name.psychicTerrain',
 };
 
 const NO_DAMAGE_KEYS: Readonly<Record<NoDamageReason, string>> = {
@@ -139,11 +152,20 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
             middle: trace.middle ?? 0, after: trace.afterType ?? 0,
         });
         for (const modifier of trace.modifiers) {
+            // Protosynthesis, Quark Drive: whose ability, which stat, and the
+            // sky or terrain that switched it on.
+            const about = modifier.about;
             steps.push({
                 key: MODIFIER_KEYS[modifier.id],
                 params: {
                     factor: modifier.factor, value: modifier.value,
                     weather: inputs.weather ? { term: WEATHER_KEYS[inputs.weather] } : '',
+                    ...(about ? {
+                        ability: about.ability,
+                        pokemon: about.side === 'attacker' ? attacker : defender,
+                        stat: { term: STAT_KEYS[about.stat] },
+                        condition: { term: CONDITION_KEYS[about.when] ?? about.when },
+                    } : {}),
                 },
             });
         }

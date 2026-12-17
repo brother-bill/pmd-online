@@ -1,5 +1,6 @@
 import type { StatusType } from '../../types/status';
 import type { TypeName } from '@pkmn/data';
+import type { PMDTerrain } from './pmd-types';
 import { BALANCE } from '../../config/balance.config';
 
 const ABILITY_TUNING = BALANCE.abilities;
@@ -282,7 +283,7 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * holds a one-level rise, which never counts down, for as long as the
  * holder has a harmful status (`hasAfflictingStatus`); the status engine
  * lays and lifts it as a status lands or comes off, and checks it again on
- * every speed tick (`StatusEngine.syncAfflictedSpeed`). Paralysis here is
+ * every speed tick (`StatusEngine.syncHeldSpeed`). Paralysis here is
  * a chance to lose the turn, not a slowdown, so the main series' "ignores
  * the Speed drop" has nothing to act on: the turns paralysis takes, it
  * still takes. Neither draws from the seeded stream.
@@ -416,6 +417,63 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * began, turning up partway through, or warped. A late arrival lands in the
  * world phase, after every swing of its turn, so its turn is the next one.
  *
+ * ## The highest stat, in sun or on Electric Terrain
+ *
+ * Protosynthesis and Quark Drive (`highestStatBoost`) raise the holder's
+ * highest stat while the floor's sky is sun or its terrain is Electric
+ * Terrain. No Booster Energy exists here, so the floor is the only switch.
+ * The highest stat is read off the body's own five stats, without stages,
+ * Attack first on a tie (`highestStatOf`, the rule Beast Boost reads too).
+ * Attack, Special Attack, Defense or Special Defense is
+ * `BALANCE.abilities.highestStatScalar` times as high, a pmd-damage step
+ * on the hits the holder strikes with that stat or takes on it, off the
+ * sky (`weather`) and the terrain (`terrain`) the damage context carries;
+ * the calc's own rule needs a stat it is never told, so it holds neither
+ * (`APPLIED_HERE`). Speed is one movement-speed level instead, as every
+ * speed change in a dungeon is: a held travel-speed change, beside Quick
+ * Feet's, that the status engine checks on every speed tick against the
+ * floor it reads (`StatusEngine.syncHeldSpeed`). Quark Drive needs no
+ * footing: Electric Terrain's own boost reaches only a grounded mover,
+ * but the ability reads the floor, so a floating Iron Moth has it too.
+ *
+ * ## Formes that change mid-floor
+ *
+ * Six abilities switch their holder between two formes of its species
+ * (`formeChange`): Schooling, Shields Down, Hunger Switch, Zero to Hero,
+ * Stance Change and Tera Shift. Which two is `battle-formes.ts`'s ability
+ * table, beside Relic Song's move table, so the party wire's allow-list for
+ * a forme (presence `fm`, `CombatSheet.formeSpecies`, a strike's
+ * `self.forme`) takes the new formes by itself. When is the mechanic's
+ * `when`, read by ability-engine.ts (`abilityFormeAt`, `abilityStanceForme`)
+ * at four sites. At the end of each of the holder's turns
+ * (`TurnEngine.tickFormeAbilities`, beside Speed Boost's tick): Schooling
+ * and Shields Down read the holder's HP against
+ * `BALANCE.abilities.schoolingHpFraction` and `shieldsDownHpFraction`, and
+ * Hunger Switch flips. As a floor begins with the holder on it
+ * (`TurnEngine.applyFloorEntryAbilities`): the two HP readings again, the
+ * main series' switch-in, and Tera Shift. As the holder leaves a floor
+ * (`TurnEngine.regenerateOnLeaving`, beside Regenerator): Zero to Hero,
+ * whose main-series "switching out" is the dungeon's leaving a floor, as
+ * Regenerator's is, so a Palafin is a Hero from its second floor on. Just
+ * before a use (`CombatResolver.strikes`): Stance Change, Blade Forme for
+ * a damaging move or the regular attack, Shield Forme for King's Shield,
+ * so the hit is worked out in the new forme.
+ *
+ * Each change goes through the engine's one door, `changeForme`, which
+ * Relic Song uses too: `reformStats` moves the species' share of each stat,
+ * the types and the ability, and the scene redraws the sprite in the
+ * forme's art (the base forme's where SpriteCollab has none). The damage
+ * roll reads the forme's species (`strikeSpeciesOf`), so its weight and
+ * types count. As with Relic Song, only a body on a player's team changes
+ * (the leader, its own allies, and a teammate player's body through its
+ * own game or the floor host's mirror): nothing redraws a wild Pokémon in
+ * another forme or tells a party which forme it is in, so a wild holder
+ * stays in the forme it appeared in. Hunger Switch's flip is silent, as it
+ * is in the main series, and is not told to the party as a line; its
+ * ghost follows presence `fm`. Aura Wheel's type follows Morpeko's mode
+ * (`formeMoveType`). Shields Down's Meteor Form also keeps every major
+ * status off its holder (`statusImmunity`'s `forme`). Nothing here draws.
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
  * lists them by name as not implemented yet. None of them is Explorers of
@@ -491,7 +549,13 @@ export type PMDAbilityMechanic =
      * With `weather`, only while that sky is up: Leaf Guard's sun, read where
      * the status lands (`StatusEngine.getWeather`).
      */
-    | { kind: 'statusImmunity'; statuses: StatusType[]; weather?: string }
+    | {
+          kind: 'statusImmunity';
+          statuses: StatusType[];
+          weather?: string;
+          /** Only while the holder is in this forme (`DungeonEntity.formeSpecies`): Shields Down's Meteor Form. */
+          forme?: string;
+      }
     /** The holder's stats can't be lowered by opponents (Clear Body, White Smoke…; Big Pecks: Defense only). */
     | { kind: 'statDropImmunity'; only?: 'atk' | 'def' | 'accuracy' }
     /** The holder can never be struck by a critical hit (Battle/Shell Armor). */
@@ -830,7 +894,7 @@ export type PMDAbilityMechanic =
      * While the holder has a harmful status it moves `levels` faster, a
      * change that never counts down and comes off with the last affliction
      * (Quick Feet). Laid and lifted by the status engine
-     * (`StatusEngine.syncAfflictedSpeed`, through `abilityAfflictedSpeed`).
+     * (`StatusEngine.syncHeldSpeed`, through `abilityAfflictedSpeed`).
      * Reads no RNG.
      */
     | { kind: 'afflictedSpeedUp'; levels: number }
@@ -996,7 +1060,53 @@ export type PMDAbilityMechanic =
      * `PMDDamageContext.defenderArrivedThisTurn`, which the turn engine keeps
      * (`TurnEngine.arrivedThisTurn`).
      */
-    | { kind: 'freshTargetPower'; scalar: number };
+    | { kind: 'freshTargetPower'; scalar: number }
+    /*
+     * The highest stat, in sun or on Electric Terrain (#6486, part 15): see
+     * that section of the header.
+     */
+    /**
+     * While the floor's sky is `weather` (Protosynthesis) or its terrain is
+     * `terrain` (Quark Drive), the holder's highest stat (`highestStatOf`)
+     * is `scalar` times as high: a pmd-damage step on the hits it strikes
+     * with that stat or takes on it (`highestStatBoost`). A Speed that is
+     * highest is `speedLevels` movement-speed levels instead, a held
+     * travel-speed change the status engine lays and lifts
+     * (`StatusEngine.syncHeldSpeed`, through `abilityHighestStatSpeed`).
+     * Reads no RNG.
+     */
+    | { kind: 'highestStatBoost'; weather?: string; terrain?: PMDTerrain; scalar: number; speedLevels: number }
+    /*
+     * Formes that change mid-floor (#6486, part 18): see that section of
+     * the header.
+     */
+    /**
+     * Switches a holder of the pair's species between the two formes its
+     * ability names (`abilityFormePair`, battle-formes.ts), at the moment
+     * `when` names:
+     *  - `hpAbove`: the other forme while its HP is above `fraction` of its
+     *    maximum, the base at that share or below, as a floor begins and at
+     *    the end of each of its turns (Schooling, Shields Down);
+     *  - `eachTurn`: the other forme from the one it is in, at the end of
+     *    each of its turns (Hunger Switch);
+     *  - `leavingFloor`: the other forme as it leaves a floor, for good
+     *    (Zero to Hero);
+     *  - `floorEntry`: the other forme as a floor begins with it there, for
+     *    good (Tera Shift);
+     *  - `stance`: the other forme just before a damaging move or its
+     *    regular attack, the base just before `baseMove` (Stance Change).
+     * Read through `abilityFormeAt` and `abilityStanceForme`; changed by the
+     * engine's `changeForme`. Reads no RNG.
+     */
+    | {
+          kind: 'formeChange';
+          when: FormeChangeMoment;
+          fraction?: number;
+          baseMove?: string;
+      };
+
+/** When a `formeChange` ability switches its holder's forme. */
+export type FormeChangeMoment = 'hpAbove' | 'eachTurn' | 'leavingFloor' | 'floorEntry' | 'stance';
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -1101,6 +1211,13 @@ const shareText = (share: number): string =>
 const factorText = (factor: number): string =>
     ({ 1.5: 'one and a half times', 2: 'double', 3: 'triple' } as Record<number, string>)[factor] ?? `${factor} times`;
 
+/**
+ * Protosynthesis and Quark Drive, one line for the two (`highestStatBoost`):
+ * `when` opens it ("In sun"), `lasts` names what has to hold.
+ */
+const HIGHEST_STAT_LINE = (when: string, lasts: string, extra = ''): string =>
+    `${when}, its highest stat is ${ABILITY_TUNING.highestStatScalar} times as high. An Attack or Special Attack that is highest makes the moves it strikes with that stat hit harder, its regular attack striking with Attack, and a Defense or Special Defense that is highest makes the moves that strike that stat hurt it less. If Speed is highest, it moves one level faster instead, for as long as ${lasts}.${extra} Its stats are compared as they are, without stages, and on a tie the first of Attack, Defense, Special Attack, Special Defense and Speed wins.`;
+
 /** A weight factor in words ("twice as heavy"), for Heavy Metal's and Light Metal's lines. */
 const weightText = (factor: number): string =>
     ({ 2: 'twice as heavy', 0.5: 'half as heavy' } as Record<number, string>)[factor] ?? `${factor} times as heavy`;
@@ -1127,6 +1244,22 @@ const WEIGHT_LINE = (scalar: number, other: string): string => {
     const [heavier, lighter] = scalar > 1 ? ['harder', 'less hard'] : ['less hard', 'harder'];
     return `It counts as ${weightText(scalar)} wherever a move reads a Pokémon's weight: Low Kick and Grass Knot hit it ${heavier}, Heavy Slam and Heat Crash hit it ${lighter}, and its own Heavy Slam and Heat Crash hit ${heavier}. With ${other} as well, the two cancel out.`;
 };
+
+/**
+ * Who a `formeChange` ability switches, for the six lines that say it: a
+ * body on a player's team, as Relic Song's change (`changeForme`).
+ */
+const FORME_WHO = "Only a Pokémon on a player's team changes: a wild one stays in the form it appeared in.";
+
+/** What a change of forme keeps (`reformStats`), for the six lines. */
+const FORME_KEEPS = "Its stats become the new form's, with whatever it has gained on top kept and its HP at the same share of its maximum.";
+
+/**
+ * Schooling and Shields Down, one line for the two (`formeChange`'s
+ * `hpAbove`): `fraction` is the tuned share, in words.
+ */
+const FORME_HP_LINE = (species: string, alternate: string, base: string, fraction: number, extra = ''): string =>
+    `As a floor begins with it there, and at the end of each of its turns, ${species} takes ${alternate} while its HP is above ${shareText(fraction)} of its maximum, and ${base} at ${shareText(fraction)} or below.${extra} ${FORME_KEEPS} ${FORME_WHO}`;
 
 /**
  * Steps on the engine's 0–20 stage scale, in the stages a description counts
@@ -2432,6 +2565,73 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: WEIGHT_LINE(ABILITY_TUNING.lightMetalWeightScalar, 'Heavy Metal'),
         mechanic: { kind: 'weightScalar', scalar: ABILITY_TUNING.lightMetalWeightScalar },
     },
+    Protosynthesis: {
+        name: 'Protosynthesis',
+        description: HIGHEST_STAT_LINE('In sun', 'the sun lasts'),
+        mechanic: {
+            kind: 'highestStatBoost',
+            weather: 'sunny',
+            scalar: ABILITY_TUNING.highestStatScalar,
+            speedLevels: ABILITY_TUNING.speedLevelsPerBoost,
+        },
+    },
+    'Quark Drive': {
+        name: 'Quark Drive',
+        description: HIGHEST_STAT_LINE(
+            'On Electric Terrain',
+            'the terrain lasts',
+            ' It need not be touching the ground, as a move the terrain powers up must.',
+        ),
+        mechanic: {
+            kind: 'highestStatBoost',
+            terrain: 'electricTerrain',
+            scalar: ABILITY_TUNING.highestStatScalar,
+            speedLevels: ABILITY_TUNING.speedLevelsPerBoost,
+        },
+    },
+    Schooling: {
+        name: 'Schooling',
+        description: FORME_HP_LINE(
+            'a Wishiwashi',
+            'its School Form',
+            'its Solo Form',
+            ABILITY_TUNING.schoolingHpFraction,
+            ' School Form is far stronger in every stat but Speed.',
+        ),
+        mechanic: { kind: 'formeChange', when: 'hpAbove', fraction: ABILITY_TUNING.schoolingHpFraction },
+    },
+    'Shields Down': {
+        name: 'Shields Down',
+        description: FORME_HP_LINE(
+            'a Minior',
+            'its Meteor Form',
+            'its Core Form',
+            ABILITY_TUNING.shieldsDownHpFraction,
+            ' In Meteor Form no harmful status lands on it: it cannot be put to sleep, made drowsy, poisoned, badly poisoned, burned, paralyzed, frozen or petrified, or given a nightmare, and Rest fails for it. Core Form hits harder and is faster, Meteor Form is sturdier.',
+        ),
+        mechanic: { kind: 'formeChange', when: 'hpAbove', fraction: ABILITY_TUNING.shieldsDownHpFraction },
+        also: [{ kind: 'statusImmunity', statuses: [...MAJOR_STATUSES_AND_DROWSY], forme: 'Minior-Meteor' }],
+    },
+    'Hunger Switch': {
+        name: 'Hunger Switch',
+        description: `At the end of each of its turns, a Morpeko switches between its Full Belly Mode and its Hangry Mode, without a word in the log. The two modes have the same stats; its Aura Wheel is an Electric-type move in Full Belly Mode and a Dark-type move in Hangry Mode. ${FORME_WHO}`,
+        mechanic: { kind: 'formeChange', when: 'eachTurn' },
+    },
+    'Zero to Hero': {
+        name: 'Zero to Hero',
+        description: `The first time a Palafin leaves the fight, by leaving a floor through the stairs or a pitfall, or as a team leader by handing the lead to a teammate, it takes its Hero Form and keeps it for the rest of the exploration, so from its second floor on it fights as a Hero. Hero Form is far stronger. ${FORME_KEEPS} ${FORME_WHO}`,
+        mechanic: { kind: 'formeChange', when: 'leavingFloor' },
+    },
+    'Stance Change': {
+        name: 'Stance Change',
+        description: `Just before an Aegislash uses a damaging move or its regular attack, it takes its Blade Forme, and just before it uses King's Shield, its Shield Forme, so the move is worked out in the new forme. Blade Forme trades the Shield Forme's Defense and Special Defense for Attack and Special Attack. ${FORME_KEEPS} ${FORME_WHO}`,
+        mechanic: { kind: 'formeChange', when: 'stance', baseMove: "King's Shield" },
+    },
+    'Tera Shift': {
+        name: 'Tera Shift',
+        description: `As a floor begins with it there, a Terapagos takes its Terastal Form, and keeps it for the rest of the exploration. Terastal Form is stronger in every stat, and its ability is Tera Shell in place of Tera Shift. ${FORME_KEEPS} ${FORME_WHO}`,
+        mechanic: { kind: 'formeChange', when: 'floorEntry' },
+    },
     Stakeout: {
         name: 'Stakeout',
         description: `Its moves and regular attack deal ${factorText(ABILITY_TUNING.stakeoutScalar)} damage to a Pokémon in the turn it arrives where it stands: everyone on a floor in that floor's first turn, a Pokémon that turns up partway through a floor in its first turn there, and a Pokémon warped to a new spot in the turn it lands.`,
@@ -2463,6 +2663,61 @@ export function convertedMoveType(
 /** Does `ability` convert a move's type (`convertMoveType`)? */
 export function convertsMoveType(ability: string): boolean {
     return getPMDAbilityMechanics(ability).some(mechanic => mechanic.kind === 'convertMoveType');
+}
+
+/** The order `highestStatOf` reads a body's stats in: the first wins a tie. */
+export const HIGHEST_STAT_ORDER: readonly HitStat[] = ['atk', 'def', 'spa', 'spd', 'spe'];
+
+/**
+ * A body's highest stat, as it is, without stages: the first of
+ * `HIGHEST_STAT_ORDER` on a tie. Beast Boost's rise and Protosynthesis's
+ * and Quark Drive's boost read this one rule.
+ */
+export function highestStatOf(stats: Readonly<Record<HitStat, number>>): HitStat {
+    let best: HitStat = HIGHEST_STAT_ORDER[0];
+    for (const stat of HIGHEST_STAT_ORDER) {
+        if (stats[stat] > stats[best]) best = stat;
+    }
+    return best;
+}
+
+/** What `highestStatBoost` raises right now: the ability, the stat, and by how much. */
+export interface HighestStatBoost {
+    ability: string;
+    stat: HitStat;
+    /** The factor on a battle stat (Attack to Special Defense). */
+    scalar: number;
+    /** The movement-speed levels a Speed that is highest gives instead. */
+    speedLevels: number;
+    /** The sky or the terrain that switched it on: the store's own token. */
+    when: string;
+}
+
+/**
+ * Protosynthesis, Quark Drive: the boost `abilities` give a body with
+ * `stats` under the floor's `weather` and `terrain`, or undefined when none
+ * is on. Read by pmd-damage for the four battle stats and by the turn
+ * system for Speed (`abilityHighestStatSpeed`), so the two agree.
+ */
+export function highestStatBoost(
+    abilities: readonly string[],
+    weather: string | null | undefined,
+    terrain: string | null | undefined,
+    stats: Readonly<Record<HitStat, number>>,
+): HighestStatBoost | undefined {
+    for (const ability of abilities) {
+        for (const mechanic of getPMDAbilityMechanics(ability)) {
+            if (mechanic.kind !== 'highestStatBoost') continue;
+            const when = mechanic.weather !== undefined && mechanic.weather === weather
+                ? mechanic.weather
+                : mechanic.terrain !== undefined && mechanic.terrain === terrain
+                    ? mechanic.terrain
+                    : undefined;
+            if (when === undefined) continue;
+            return { ability, stat: highestStatOf(stats), scalar: mechanic.scalar, speedLevels: mechanic.speedLevels, when };
+        }
+    }
+    return undefined;
 }
 
 /** The factor `abilities` put on their holder's weight (`weightScalar`): 1 for none. */

@@ -132,8 +132,19 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
         assert.equal(row(name).state, 'works', name);
     }
     assert.ok(!row('Heavy Metal').reliant.some(body => body.name === 'Duraludon'));
-    // Not built yet: Protosynthesis, the most common ability left that does nothing.
-    assert.equal(row('Protosynthesis').state, 'inert');
+    // And the highest stat, in sun or on Electric Terrain (#6486, part 15):
+    // Protosynthesis was the most common ability left that did nothing, and
+    // its holders and Quark Drive's had nothing else that worked.
+    for (const name of ['Protosynthesis', 'Quark Drive']) assert.equal(row(name).state, 'works', name);
+    assert.ok(!row('Protosynthesis').reliant.some(body => body.name === 'Great Tusk'));
+    // And the formes that change mid-floor (#6486, part 18): each is the one
+    // ability of the one species that holds it.
+    for (const name of ['Schooling', 'Shields Down', 'Hunger Switch', 'Zero to Hero', 'Stance Change', 'Tera Shift']) {
+        assert.equal(row(name).state, 'works', name);
+        assert.equal(row(name).reliant.length, 0, name);
+    }
+    // Not built yet: Illusion, the most common ability left that does nothing.
+    assert.equal(row('Illusion').state, 'inert');
 });
 
 test('lists no body whose second damage ability the calc never holds', () => {

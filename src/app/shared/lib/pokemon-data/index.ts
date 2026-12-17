@@ -8,6 +8,7 @@ export type {
     PMDVfxAnchor,
     PMDStatStages,
     PMDBattleStats,
+    PMDTerrain,
     PMDDamageContext,
     PMDDamageResult,
     PMDSpriteInfo,
@@ -74,9 +75,14 @@ export {
     megaFormeByStone,
 } from './pmd-mega';
 
-// Formes a move switches (Relic Song: Meloetta's Aria and Pirouette)
-export type { BattleForme, BattleFormeToggle } from './battle-formes';
+// Formes a move switches (Relic Song: Meloetta's Aria and Pirouette), or an
+// ability (Schooling, Shields Down, Hunger Switch, Zero to Hero, Stance Change, Tera Shift)
+export type { AbilityFormePair, BattleForme, BattleFormePair, BattleFormeToggle } from './battle-formes';
 export {
+    abilityFormePair,
+    abilityFormeTarget,
+    formeMoveType,
+    isAbilityFormeOf,
     battleFormeDisplayName,
     battleFormeSpecies,
     currentFormeSpecies,

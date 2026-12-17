@@ -2478,6 +2478,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Fog multiplies Electric moves by ${BALANCE.fogElectricScalar}. Cloudy multiplies every move that is not Normal by ${BALANCE.cloudyNonNormalScalar}.`,
                 'Intimidate multiplies incoming physical damage by 0.8. Plus and Minus boost special moves while the pair is on the floor.',
                 `Stakeout multiplies a hit by ${BALANCE.abilities.stakeoutScalar} on a Pokémon that arrived where it stands this turn.`,
+                `Protosynthesis in sun, and Quark Drive on Electric Terrain, make their holder’s highest stat ×${BALANCE.abilities.highestStatScalar}: an Attack or Special Attack multiplies the holder’s hits that strike with it, and a Defense or Special Defense divides the hits it takes on that stat. A Speed that is highest is one movement-speed level instead. The calculator on this page offers no terrain, so it never applies Quark Drive.`,
                 'That number is spread into 16 rolls from 87.5% to 112.5%, each rounded down, at least 1. One roll is picked.',
                 `Burn multiplies a physical hit by ${BALANCE.burnPhysicalScalar}, unless the attacker has Guts.`,
                 `An enemy hitting your side: ${ENEMY_DAMAGE_SCALAR_WORDS}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,

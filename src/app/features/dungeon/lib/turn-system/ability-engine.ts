@@ -3,8 +3,14 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
 import type { HitStat, MoveFlagImmunity, WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
-import { convertedMoveType } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
-import { getPMDAbilityMechanics, moveIgnoresAbilities, pmdGenerations } from '../../../../shared/lib/pokemon-data';
+import { convertedMoveType, highestStatBoost, highestStatOf } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
+import {
+    abilityFormePair,
+    abilityFormeTarget,
+    getPMDAbilityMechanics,
+    moveIgnoresAbilities,
+    pmdGenerations,
+} from '../../../../shared/lib/pokemon-data';
 import { PMD_NEUTRAL } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { raiseTravelSpeedBase } from './travel-speed';
@@ -152,6 +158,8 @@ export function hasActiveAbility(entity: DungeonEntity, name: string): boolean {
  * Own Tempo, Inner Focus, Water Veil, Magma Armor, Vital Spirit, Comatose).
  * A row with a `weather` holds only under that sky (Leaf Guard in sun), so
  * the caller passes the floor's weather; without it such a row never holds.
+ * A row with a `forme` holds only while the body is in it (Shields Down's
+ * Meteor Form).
  */
 export function abilityBlocksStatus(
     entity: DungeonEntity,
@@ -162,7 +170,9 @@ export function abilityBlocksStatus(
         h =>
             h.mechanic.kind === 'statusImmunity' &&
             h.mechanic.statuses.includes(status) &&
-            (h.mechanic.weather === undefined || h.mechanic.weather === weather),
+            (h.mechanic.weather === undefined || h.mechanic.weather === weather) &&
+            // Shields Down's Meteor Form (#6486, part 18): only in that forme.
+            (h.mechanic.forme === undefined || h.mechanic.forme === entity.formeSpecies),
     );
 }
 
@@ -1608,21 +1618,18 @@ export interface KnockoutStatChange {
     stages: Partial<Record<HitStat, number>>;
 }
 
-/** Beast Boost's reading: the holder's highest stat as it stands, Attack first on a tie. */
-const BEAST_BOOST_ORDER: readonly [HitStat, (stats: DungeonEntity['stats']) => number][] = [
-    ['atk', stats => stats.atk],
-    ['def', stats => stats.def],
-    ['spa', stats => stats.spAtk],
-    ['spd', stats => stats.spDef],
-    ['spe', stats => stats.speed],
-];
+/** A body's five stats as it has them, keyed as `highestStatOf` reads them. */
+function fiveStatsOf(entity: DungeonEntity): Record<HitStat, number> {
+    const { atk, def, spAtk, spDef, speed } = entity.stats;
+    return { atk, def, spa: spAtk, spd: spDef, spe: speed };
+}
 
+/**
+ * Beast Boost's reading (and Protosynthesis's): the holder's highest stat
+ * as it stands, Attack first on a tie (`highestStatOf`).
+ */
 function highestStat(entity: DungeonEntity): HitStat {
-    let best = BEAST_BOOST_ORDER[0];
-    for (const entry of BEAST_BOOST_ORDER) {
-        if (entry[1](entity.stats) > best[1](entity.stats)) best = entry;
-    }
-    return best[0];
+    return highestStatOf(fiveStatsOf(entity));
 }
 
 /**
@@ -1693,7 +1700,7 @@ export function abilityInnardsOut(
  * Quick Feet: the ability and the speed levels it holds `entity` faster by
  * while `afflicted` (the caller's `hasAfflictingStatus`), or undefined when
  * it holds none, or no rise is due. The status engine lays and lifts the
- * change (`StatusEngine.syncAfflictedSpeed`). Reads no RNG.
+ * change (`StatusEngine.syncHeldSpeed`). Reads no RNG.
  */
 export function abilityAfflictedSpeed(
     entity: DungeonEntity,
@@ -1702,6 +1709,26 @@ export function abilityAfflictedSpeed(
     const feet = held(entity, 'afflictedSpeedUp');
     if (!feet) return undefined;
     return { ability: feet.name, levels: afflicted ? feet.mechanic.levels : 0 };
+}
+
+/**
+ * Protosynthesis, Quark Drive (#6486, part 15): the ability and the speed
+ * levels it holds `entity` faster by under the floor's `weather` and
+ * `terrain` (the floor's active terrain, or null), or undefined when it
+ * holds neither. The levels are 0 while the sky or terrain is not its own,
+ * or its highest stat is not Speed: the four battle stats are pmd-damage's
+ * step (`highestStatBoost`). The status engine lays and lifts the change
+ * (`StatusEngine.syncHeldSpeed`). Reads no RNG.
+ */
+export function abilityHighestStatSpeed(
+    entity: DungeonEntity,
+    weather: string | null | undefined,
+    terrain: string | null | undefined,
+): { ability: string; levels: number } | undefined {
+    const holder = held(entity, 'highestStatBoost');
+    if (!holder) return undefined;
+    const boost = highestStatBoost(activeAbilities(entity), weather, terrain, fiveStatsOf(entity));
+    return { ability: boost?.ability ?? holder.name, levels: boost?.stat === 'spe' ? boost.speedLevels : 0 };
 }
 
 /** Slow Start: the slow `entity` takes as it arrives on a floor, or undefined. Reads no RNG. */
@@ -1804,4 +1831,92 @@ export function abilityRaiseCopiers(raised: DungeonEntity, bodies: readonly Dung
  */
 export function abilityHoldsAgainstMoves(entity: DungeonEntity): string | undefined {
     return held(entity, 'moveAnchor')?.name;
+}
+
+/** When the turn engine asks a `formeChange` ability for its forme (`abilityFormeAt`). */
+export type FormeAbilityMoment = 'turnEnd' | 'floorEntry' | 'leavingFloor';
+
+/** A forme an ability switches its holder to: which ability, and the forme species. */
+export interface AbilityFormeChange {
+    ability: string;
+    forme: string;
+    /** Hunger Switch's flip, which prints no line and is not told to the party as one. */
+    quiet: boolean;
+}
+
+/** True when `entity` is in the alternate forme of `ability`'s pair. */
+function inAlternateForme(entity: DungeonEntity, ability: string): boolean {
+    const pair = abilityFormePair(ability);
+    const forme = entity.formeSpecies;
+    return !!pair && forme !== undefined && forme.toLowerCase() === pair.alternate.species.toLowerCase();
+}
+
+/**
+ * Formes that change mid-floor (#6486, part 18): the forme this body's
+ * ability switches it to at `moment`, or null when it stays as it is.
+ * `turnEnd` (the end of each of its turns): Schooling and Shields Down
+ * read its HP against their share (`hpAbove`), Hunger Switch flips.
+ * `floorEntry` (a floor begins with it there): the HP readings again, and
+ * Tera Shift. `leavingFloor` (the stairs, a pitfall, a leader stepping
+ * down): Zero to Hero. Only a body of the pair's species, standing, ever
+ * changes (`abilityFormeTarget`). Reads no RNG.
+ */
+export function abilityFormeAt(entity: DungeonEntity, moment: FormeAbilityMoment): AbilityFormeChange | null {
+    if (!entity.stats || entity.stats.hp <= 0) return null;
+    for (const { name, mechanic } of mechanicsOf(entity)) {
+        if (mechanic.kind !== 'formeChange') continue;
+        let alternate: boolean | null = null;
+        switch (mechanic.when) {
+            case 'hpAbove':
+                if (moment === 'turnEnd' || moment === 'floorEntry') {
+                    alternate = entity.stats.hp > entity.stats.maxHp * (mechanic.fraction ?? 0);
+                }
+                break;
+            case 'eachTurn':
+                if (moment === 'turnEnd') alternate = !inAlternateForme(entity, name);
+                break;
+            case 'floorEntry':
+            case 'leavingFloor':
+                if (moment === mechanic.when) alternate = true;
+                break;
+            default:
+                break;
+        }
+        if (alternate === null) continue;
+        const forme = abilityFormeTarget(
+            { species: entity.speciesName, formeSpecies: entity.formeSpecies },
+            name,
+            alternate,
+        );
+        if (forme !== null) return { ability: name, forme, quiet: mechanic.when === 'eachTurn' };
+    }
+    return null;
+}
+
+/**
+ * Stance Change (#6486, part 18): the forme this body takes just before a
+ * use: the base before the ability's `baseMove` (King's Shield), the other
+ * forme before a damaging move or the regular attack (`damaging`), or null
+ * when it stays as it is. `moveName` is absent for the regular attack.
+ * Reads no RNG.
+ */
+export function abilityStanceForme(
+    entity: DungeonEntity,
+    moveName: string | undefined,
+    damaging: boolean,
+): AbilityFormeChange | null {
+    if (!entity.stats || entity.stats.hp <= 0) return null;
+    const id = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    for (const { name, mechanic } of mechanicsOf(entity)) {
+        if (mechanic.kind !== 'formeChange' || mechanic.when !== 'stance') continue;
+        const toBase = moveName !== undefined && !!mechanic.baseMove && id(moveName) === id(mechanic.baseMove);
+        if (!toBase && !damaging) continue;
+        const forme = abilityFormeTarget(
+            { species: entity.speciesName, formeSpecies: entity.formeSpecies },
+            name,
+            !toBase,
+        );
+        if (forme !== null) return { ability: name, forme, quiet: false };
+    }
+    return null;
 }
