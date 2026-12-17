@@ -1,5 +1,6 @@
 import {
     clampPanelRect,
+    collapsedDragRects,
     layoutToRect,
     movedRect,
     rectToLayout,
@@ -114,6 +115,50 @@ describe('chat-panel-geometry', () => {
         it('stops at the screen edges opposite the anchor', () => {
             const grown = resizedRect(start, 5000, -5000, FRAME);
             expect(grown).toEqual({ left: 100, right: 1920, top: 0, bottom: 900 });
+        });
+    });
+
+    describe('collapsedDragRects (a folded or faded panel, #6941 bug 1)', () => {
+        // Folded to two lines: 96px drawn, 360px when expanded, its foot at 900.
+        const start = rect(100, 804, 600, 96);
+        const EXPANDED = 360;
+
+        it('moves the drawn box at its own height, with the expanded box on the same foot', () => {
+            const { drawn, expanded } = collapsedDragRects('move', start, EXPANDED, 50, -40, FRAME);
+            expect(drawn).toEqual(rect(150, 764, 600, 96));
+            expect(expanded).toEqual(rect(150, 860 - EXPANDED, 600, EXPANDED));
+        });
+
+        it('never raises the drawn box to the minimum height', () => {
+            const footer = rect(100, 860, 600, 40);
+            const { drawn } = collapsedDragRects('move', footer, EXPANDED, 0, -100, FRAME);
+            expect(drawn.bottom - drawn.top).toBe(40);
+            expect(drawn.bottom).toBe(800);
+        });
+
+        it('holds the foot where the expanded panel still fits above it, and both boxes agree', () => {
+            const { drawn, expanded } = collapsedDragRects('move', start, EXPANDED, 0, -5000, FRAME);
+            expect(expanded).toEqual(rect(100, 0, 600, EXPANDED));
+            expect(drawn.bottom).toBe(EXPANDED);
+            expect(drawn.bottom - drawn.top).toBe(96);
+            const low = collapsedDragRects('move', start, EXPANDED, 0, 5000, FRAME);
+            expect(low.drawn.bottom).toBe(1080);
+            expect(low.expanded.bottom).toBe(1080);
+        });
+
+        it('keeps the expanded box to the minimum size, grown up from the foot', () => {
+            const { expanded } = collapsedDragRects('move', start, 20, 0, 0, FRAME);
+            expect(expanded.bottom - expanded.top).toBe(162);
+            expect(expanded.bottom).toBe(900);
+        });
+
+        it('resizes the width only: the left edge, the foot and both heights stay', () => {
+            const { drawn, expanded } = collapsedDragRects('resize', start, EXPANDED, 80, -300, FRAME);
+            expect(drawn).toEqual(rect(100, 804, 680, 96));
+            expect(expanded).toEqual(rect(100, 900 - EXPANDED, 680, EXPANDED));
+            const narrow = collapsedDragRects('resize', start, EXPANDED, -5000, 5000, FRAME);
+            expect(narrow.drawn).toEqual(rect(100, 804, 432, 96));
+            expect(narrow.expanded.bottom - narrow.expanded.top).toBe(EXPANDED);
         });
     });
 
