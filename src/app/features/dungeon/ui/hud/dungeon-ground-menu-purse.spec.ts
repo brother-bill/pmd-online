@@ -114,7 +114,7 @@ describe('the ground menu\'s purse (Discord feedback, owner 2026-12-04)', () => 
         view.key('Escape');
         await view.settle();
         expect(view.spoken('carried')).not.toBeNull();
-        // Party is the third row; the menu's own Enter goes through the listbox.
+        // Team is the third row; the menu's own Enter goes through the listbox.
         const party = [...document.querySelectorAll<HTMLElement>('.lib-game-menu-item')].find(row =>
             row.textContent?.includes(enInstant('story.party.menu.title')),
         );

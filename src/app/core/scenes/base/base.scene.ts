@@ -30,6 +30,13 @@ export type SceneFrameEvent = 'preupdate' | 'update' | 'postupdate';
 /** A frame listener: Phaser passes the game time and the frame's delta, in ms. */
 export type SceneFrameListener = (time: number, delta: number) => void;
 
+/** What `applyPhysicsDebug` reads of an Arcade world (`Phaser.Physics.Arcade.World`). */
+interface PhysicsDebugWorld {
+    drawDebug: boolean;
+    debugGraphic?: { clear(): void } | null;
+    createDebugGraphic(): unknown;
+}
+
 export class BaseScene extends Scene {
     protected readonly destroy$ = new Subject<void>();
     protected readonly sceneService = inject(SceneService);
@@ -213,12 +220,18 @@ export class BaseScene extends Scene {
      * `debug: isDevMode()`), DRAWN only while Dev tools → Maps → Collider
      * markers is on (owner 2026-11-14: opening the tools turns no overlay
      * on). Read at each scene entry, like the district markers.
+     *
+     * Any other build (the e2e build, production behind `?dev` and an admin)
+     * has no graphic to draw on, and Arcade's `postUpdate` clears it every
+     * frame `drawDebug` is set: the switch threw there and stopped the game
+     * loop on the main menu. So the world makes one first; each scene entry
+     * has a new world, so this runs once per visit.
      */
     private applyPhysicsDebug(): void {
-        const world = (this as { physics?: { world?: { drawDebug: boolean; debugGraphic?: { clear(): void } } } })
-            .physics?.world;
+        const world = (this as { physics?: { world?: PhysicsDebugWorld } }).physics?.world;
         if (!world) return;
         const on = this.colliderMarkers?.() ?? false;
+        if (on && !world.debugGraphic) world.createDebugGraphic();
         world.drawDebug = on;
         if (!on) world.debugGraphic?.clear();
     }

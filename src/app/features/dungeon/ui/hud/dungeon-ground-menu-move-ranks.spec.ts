@@ -157,14 +157,14 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
     });
 });
 
-describe('Party → a partner → Moves: the partner\'s moves rank too', () => {
+describe('Team → a partner → Moves: the partner\'s moves rank too', () => {
     it('draws the chip and bar on the partner\'s rows, with the words in each row\'s name', () => {
         const view = render(LEADER, [
             { name: 'Ember', currentPp: 20, maxPp: 25, rankPoints: 50 },
             { name: 'Growl', currentPp: 40, maxPp: 40, rankPoints: 0 },
         ]);
         view.key('Escape');
-        view.click('Party');
+        view.click('Team');
         view.click('Charmander');
         view.click('Moves');
         const ember = view.row('Ember')!;

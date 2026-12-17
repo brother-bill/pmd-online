@@ -244,7 +244,8 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
             <div class="rail-actions">
                 <ng-container [ngTemplateOutlet]="statusEntry" />
                 <!-- Everyone's HP, conditions and measured ping in one place.
-                     The ground menu has the same entry for keyboard and pad. -->
+                     The ground menu's Team page ends on the same entry,
+                     Connection, for keyboard and pad. -->
                 <button type="button" libGameBtn variant="secondary" class="status-btn coop-btn" (click)="openPartyStatus()">
                     <app-hud-icon name="coop" />
                     <span>{{ t('dungeon.hud.menu.coop') }}</span>

@@ -19,7 +19,7 @@ import { enNode } from '../../../../../testing/en-pack';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
- * Party → member → Take (ticket #3111, the menu half): the held item goes
+ * Team → member → Take (ticket #3111, the menu half): the held item goes
  * back into the bag, for the leader as well as an ally.
  *
  * Over the REAL `DungeonTurnStore`, as `dungeon-ground-menu-party.spec.ts`
@@ -76,7 +76,7 @@ function render(arrange: Arrange = {}) {
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
             { provide: DungeonRunService, useValue: { isActive: () => false } },
-            // Solo: the Party page lists no online teammates.
+            // Solo: the Team page lists no online teammates.
             { provide: PARTY_ROSTER, useValue: { isActive: () => false, peers: () => [] } },
             { provide: TranslationService, useValue: translations },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
@@ -119,18 +119,18 @@ function render(arrange: Arrange = {}) {
     return { store, fixture, submitAction, key, press, row, click, info, selected, rowLabels };
 }
 
-/** The keyboard way in: Tab → Party → `member`. */
+/** The keyboard way in: Tab → Team → `member`. */
 function openMember(view: ReturnType<typeof render>, member: string) {
     view.key('Escape');
-    view.click('Party');
+    view.click('Team');
     view.click(member);
 }
 
-describe('ground menu — Party lists the leader first', () => {
+describe('ground menu — Team lists the leader first', () => {
     it('the leader is row 0, keyed "(you)", with the held item where an ally shows its order', () => {
         const view = render({ leader: { heldItem: 'power_band' } });
         view.key('Escape');
-        view.click('Party');
+        view.click('Team');
 
         expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander']);
         const leaderRow = view.row('Squirtle (you)')!;
@@ -145,7 +145,7 @@ describe('ground menu — Party lists the leader first', () => {
     it('an empty-handed leader shows a dash, and a reader hears it in words', () => {
         const view = render();
         view.key('Escape');
-        view.click('Party');
+        view.click('Team');
 
         const leaderRow = view.row('Squirtle (you)')!;
         expect(leaderRow.querySelector('.item-count')!.textContent!.trim()).toBe('—');
@@ -153,7 +153,7 @@ describe('ground menu — Party lists the leader first', () => {
     });
 });
 
-describe('ground menu — Party → member → Take', () => {
+describe('ground menu — Team → member → Take', () => {
     it('leader → Take submits takeItem for the player, and closes the menu', () => {
         const view = render({ leader: { heldItem: 'power_band' } });
         openMember(view, 'Squirtle (you)');
@@ -263,11 +263,11 @@ describe('ground menu — Party → member → Take', () => {
     it('pad confirm reaches the leader row and its Take, with no pointer at all', () => {
         const view = render({ leader: { heldItem: 'power_band' } });
         view.key('Escape');
-        // Main menu: Party is row 2 (Moves, Items, Party).
+        // Main menu: Team is row 2 (Moves, Items, Team).
         for (let i = 0; i < 2; i++) view.press('dungeonGroundMenuDown');
-        expect(view.selected()).toContain('Party');
+        expect(view.selected()).toContain('Team');
         view.press('dungeonGroundMenuConfirm');
-        // Party: the leader is row 0, under the cursor already.
+        // Team: the leader is row 0, under the cursor already.
         expect(view.selected()).toContain('Squirtle (you)');
         view.press('dungeonGroundMenuConfirm');
         // The leader's submenu: Status, then Take.
@@ -278,10 +278,10 @@ describe('ground menu — Party → member → Take', () => {
         expect(view.submitAction).toHaveBeenCalledWith({ type: 'takeItem', targetId: 'player' });
     });
 
-    it('pad back leaves the submenu for the Party list, cursor on the member', () => {
+    it('pad back leaves the submenu for the Team list, cursor on the member', () => {
         const view = render({ ally: { heldItem: 'power_band' } });
         view.key('Escape');
-        view.click('Party');
+        view.click('Team');
         // The ally is row 1 now, under the leader.
         view.press('dungeonGroundMenuDown');
         view.press('dungeonGroundMenuConfirm');
