@@ -87,6 +87,7 @@ import { DungeonLogLineComponent } from './dungeon-log-line.component';
 import { ComposerHeightSizer, type ComposerState } from './chat-composer-height';
 import {
     clampPanelRect,
+    collapsedDragRects,
     movedRect,
     rectToLayout,
     resizedRect,
@@ -127,6 +128,13 @@ interface LayoutDrag {
     readonly panel: HTMLElement;
     /** The inline styles the docked preview writes, as they were before it. */
     readonly saved: Readonly<Record<'transform' | 'width' | 'height', string>>;
+    /**
+     * Set when it began on the collapsed panel (folded, or faded): the
+     * expanded panel's height, px, which is what a drop saves. The panel is
+     * drawn at its own height meanwhile (`collapsedDragRects`, #6941 bug 1).
+     */
+    readonly expandedHeight: number | null;
+    /** What a drop saves: the expanded box, for a collapsed panel too. */
     rect: NoticeRect | null;
 }
 
@@ -134,6 +142,11 @@ interface LayoutDrag {
 interface PlacedRect {
     readonly rect: NoticeRect;
     readonly viewportHeight: number;
+}
+
+/** The floating panel's drag preview: sized, or (collapsed) as tall as its content. */
+interface LivePlacedRect extends PlacedRect {
+    readonly sized: boolean;
 }
 
 /** Quick Chat menu payload: a group drill-down or a sendable phrase. */
@@ -2590,8 +2603,9 @@ export class ChatWidgetComponent {
         if (this.chat.panelOpen() || !this.logFolded()) return;
         this.idleTimer = setTimeout(() => {
             // Focus in the panel is a player reading it: hold the fade off
-            // until focus leaves (onPanelFocusOut arms it again).
-            if (this.focusWithin) return;
+            // until focus leaves (onPanelFocusOut arms it again). A drag
+            // holds it off too: its drop arms it again.
+            if (this.focusWithin || this.drag) return;
             this.logIdle.set(true);
             // Nothing visible is holding a read position any more, so the
             // next line the player is shown is the newest one.
@@ -2970,7 +2984,7 @@ export class ChatWidgetComponent {
     /** Where the floating panel is drawn: `solveFloatingRect` over the saved layout. Never saved back. */
     private readonly placed = signal<PlacedRect | null>(null);
     /** The floating panel's preview while a handle drags it. */
-    private readonly livePlaced = signal<PlacedRect | null>(null);
+    private readonly livePlaced = signal<LivePlacedRect | null>(null);
     private drag: LayoutDrag | null = null;
     protected readonly layoutDragging = signal(false);
     private placementFrame: number | null = null;
@@ -2983,12 +2997,14 @@ export class ChatWidgetComponent {
      * The floating panel's inline box: its left edge, its foot (a 'bottom',
      * so the composer grows from it by the composer-height rule), its width
      * and, resting with the log shown (or mid-drag), its height. Folded it
-     * is the newest two lines and idle its footer, as docked; composing it
-     * starts at its resting height and grows (`ComposerHeightSizer`).
+     * is the newest two lines and idle its footer, as docked, and so is its
+     * drag preview (#6941 bug 1); composing it starts at its resting height
+     * and grows (`ComposerHeightSizer`).
      */
     protected readonly floatStyle = computed((): Record<string, string> | null => {
         if (!this.floating()) return null;
-        const at = this.livePlaced() ?? this.placed();
+        const live = this.livePlaced();
+        const at = live ?? this.placed();
         if (!at) return null;
         const { rect, viewportHeight } = at;
         const style: Record<string, string> = {
@@ -2997,8 +3013,9 @@ export class ChatWidgetComponent {
             width: `${rect.right - rect.left}px`,
         };
         const heightPx = `${rect.bottom - rect.top}px`;
-        if (this.livePlaced()) style['height'] = heightPx;
-        else if (this.chat.panelOpen()) style['min-height'] = heightPx;
+        if (live) {
+            if (live.sized) style['height'] = heightPx;
+        } else if (this.chat.panelOpen()) style['min-height'] = heightPx;
         else if (this.cornerExpanded()) style['height'] = heightPx;
         return style;
     });
@@ -3090,32 +3107,79 @@ export class ChatWidgetComponent {
         this.observedPieces = [];
     }
 
-    /** A handle began a drag: remember where the panel stands. */
+    /**
+     * A handle began a drag: remember where the panel stands. A collapsed
+     * panel (#6941 bug 1) is dragged at its own height, and what it would
+     * save is the expanded panel's: the saved layout's height when it
+     * floats, the docked panel's measured unfolded height when docked.
+     *
+     * A faded panel wakes HERE, before anything is measured: a grab by a
+     * press focuses the handle after this (`LibGameDragHandle.grab`), and
+     * that focus would wake it mid-drag and change the box under the
+     * preview. Woken, it holds still until the drop (`armIdleFade`).
+     */
     protected onLayoutDragStart(kind: LayoutDragKind): void {
         const panel = this.panelBox()?.nativeElement;
         if (!panel || this.drag) return;
+        const collapsed = !this.cornerExpanded();
+        if (collapsed) this.wakeForGrab(panel);
         const box = panel.getBoundingClientRect();
         const docked = !this.floating();
+        const frame = this.panelFrame(panel);
         this.drag = {
             kind,
             start: { left: box.left, top: box.top, right: box.right, bottom: box.bottom },
-            frame: this.panelFrame(panel),
+            frame,
             docked,
             panel,
             saved: { transform: panel.style.transform, width: panel.style.width, height: panel.style.height },
+            expandedHeight: collapsed ? this.expandedHeight(panel, frame) : null,
             rect: null,
         };
         this.layoutDragging.set(true);
+    }
+
+    /** Out of the idle fade now, the class too, so the box measured next is the one dragged. */
+    private wakeForGrab(panel: HTMLElement): void {
+        clearTimeout(this.idleTimer);
+        this.idleTimer = undefined;
+        if (!this.logIdle()) return;
+        this.logIdle.set(false);
+        panel.classList.remove('idle');
+    }
+
+    /**
+     * The collapsed panel's expanded height, px: the saved layout's when it
+     * floats; docked, the panel measured with its fold lifted for that one
+     * read (the dock's rule decides it: its content between the dock's floor
+     * and cap), never the collapsed height nor the drag's minimum.
+     */
+    private expandedHeight(panel: HTMLElement, frame: PanelFrame): number {
+        const layout = this.floatLayout();
+        if (layout) return layout.heightEm * frame.emPx;
+        const folded = panel.classList.contains('log-folded');
+        panel.classList.remove('log-folded');
+        const height = panel.getBoundingClientRect().height;
+        if (folded) panel.classList.add('log-folded');
+        return height;
     }
 
     /** Movement since the drag began: the panel follows, held to the screen and the minimum size. */
     protected onLayoutDragMove({ dx, dy }: LibGameDragDelta): void {
         const drag = this.drag;
         if (!drag) return;
-        const rect = drag.kind === 'move' ? movedRect(drag.start, dx, dy, drag.frame) : resizedRect(drag.start, dx, dy, drag.frame);
-        drag.rect = rect;
-        if (drag.docked) this.previewDocked(drag, rect);
-        else this.livePlaced.set({ rect, viewportHeight: drag.frame.viewport.height });
+        let drawn: NoticeRect;
+        if (drag.expandedHeight === null) {
+            drawn = drag.kind === 'move' ? movedRect(drag.start, dx, dy, drag.frame) : resizedRect(drag.start, dx, dy, drag.frame);
+            drag.rect = drawn;
+        } else {
+            const rects = collapsedDragRects(drag.kind, drag.start, drag.expandedHeight, dx, dy, drag.frame);
+            drawn = rects.drawn;
+            drag.rect = rects.expanded;
+        }
+        const sized = drag.expandedHeight === null;
+        if (drag.docked) this.previewDocked(drag, drawn, sized);
+        else this.livePlaced.set({ rect: drawn, viewportHeight: drag.frame.viewport.height, sized });
     }
 
     /**
@@ -3135,6 +3199,8 @@ export class ChatWidgetComponent {
         }
         this.livePlaced.set(null);
         this.layoutDragging.set(false);
+        // The fade held off for the drag; its clock starts again now.
+        this.armIdleFade();
         if (!committed || !drag.rect) {
             this.announceLayout('story.chat.layout.restored');
             return;
@@ -3156,13 +3222,15 @@ export class ChatWidgetComponent {
      * The docked panel previewed in place: its size inline, then a transform
      * that puts its box on the preview. Measured rather than derived, so it
      * holds however the dock's lane lays its item out. The panel is redrawn
-     * floating on a drop, and its styles put back on a cancel.
+     * floating on a drop, and its styles put back on a cancel. A collapsed
+     * panel (not `sized`) keeps its own height: only its width is written,
+     * and its measured foot is put on the preview's.
      */
-    private previewDocked(drag: LayoutDrag, rect: NoticeRect): void {
+    private previewDocked(drag: LayoutDrag, rect: NoticeRect, sized: boolean): void {
         const panel = drag.panel;
         panel.style.transform = '';
         panel.style.width = `${rect.right - rect.left}px`;
-        panel.style.height = `${rect.bottom - rect.top}px`;
+        if (sized) panel.style.height = `${rect.bottom - rect.top}px`;
         const at = panel.getBoundingClientRect();
         panel.style.transform = `translate(${rect.left - at.left}px, ${rect.bottom - at.bottom}px)`;
     }

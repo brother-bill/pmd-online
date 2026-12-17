@@ -19,6 +19,8 @@
  *   it return when it closes.
  * - The panel is anchored bottom-left: a resize keeps its left edge and its
  *   foot, so dragging the grip up or right grows it (`resizedRect`).
+ * - A collapsed panel is dragged at its own drawn height, and its drop saves
+ *   the expanded box on the same foot (`collapsedDragRects`, #6941).
  */
 
 import type { ChatLayout } from '../../../../core/services/ui-settings/chat-layout-prefs';
@@ -130,6 +132,43 @@ export function resizedRect(start: NoticeRect, dx: number, dy: number, frame: Pa
     const w = clampInto(width(start) + dx, min.width, bounds.right - left);
     const h = clampInto(height(start) - dy, min.height, bottom - bounds.top);
     return { left, top: bottom - h, right: left + w, bottom };
+}
+
+/** What a handle does to a collapsed panel: the box drawn now, and the box a drop saves. */
+export interface CollapsedDragRects {
+    /** The collapsed panel's own height, standing on the expanded box's foot. */
+    readonly drawn: NoticeRect;
+    /** The expanded panel at the same left edge, width and foot: what is saved. */
+    readonly expanded: NoticeRect;
+}
+
+/**
+ * A move or a resize of the COLLAPSED panel, folded to its newest lines or
+ * faded to its footer (#6941 bug 1). The saved layout is the expanded
+ * panel's, so the drag works on the expanded box that stands on the
+ * collapsed one's foot (`expandedHeight` tall), and the collapsed panel is
+ * drawn at its own height on that box's foot. Nothing is raised to the
+ * minimum height but the expanded box, so the preview has no empty space
+ * under its footer, and the foot stays where the expanded panel fits above
+ * it: expanding later grows it upward from the same foot.
+ *
+ * A resize changes the width only: the left edge and the foot stay, and the
+ * drag's vertical part is ignored, so the expanded height is kept.
+ */
+export function collapsedDragRects(
+    kind: 'move' | 'resize',
+    start: NoticeRect,
+    expandedHeight: number,
+    dx: number,
+    dy: number,
+    frame: PanelFrame,
+): CollapsedDragRects {
+    // Raised to the minimum upward from the foot, so the foot is where it stays.
+    const tall = Math.max(expandedHeight, minWithin(frame, safeViewport(frame.viewport, frame.insets)).height);
+    const expandedStart: NoticeRect = { ...start, top: start.bottom - tall };
+    const expanded = kind === 'move' ? movedRect(expandedStart, dx, dy, frame) : resizedRect(expandedStart, dx, 0, frame);
+    const drawn: NoticeRect = { ...expanded, top: expanded.bottom - height(start) };
+    return { drawn, expanded };
 }
 
 /** What `solveFloatingRect` needs besides the layout. */
