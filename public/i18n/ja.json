@@ -8294,7 +8294,8 @@
                 "craftyShield": "ほかの ポケモンの へんかわざを ふせぐ。",
                 "matBlock": "ほかの ポケモンの こうげきわざを ふせぐ。",
                 "dropeye": "へやの なかでも まわり {{tiles}}マス しか みえない（くらい フロアでは その フロアの みえる はんい）。 マップは みられる。",
-                "slip": "みずの うえを あるける。 マグマや おおあなは わたれない。"
+                "slip": "みずの うえを あるける。 マグマや おおあなは わたれない。",
+                "charged": "つぎの でんきタイプの わざの ダメージが x{{scalar}}に なる。"
             },
             "vitamin": "ドーピングで +{{amount}}",
             "iq-skills": {
@@ -19273,7 +19274,9 @@
                 "took-item": "{{name}}の {{ability}}で {{target}}の {{item}}を うばった！",
                 "held-on": "{{name}}は {{ability}}で {{item}}を はなさなかった！",
                 "honey-gather": "{{name}}の {{ability}}で {{item}}を みつけた！",
-                "ball-fetch": "{{name}}の {{ability}}で {{item}}を とってきた！"
+                "ball-fetch": "{{name}}の {{ability}}で {{item}}を とってきた！",
+                "dancer": "{{name}}の {{ability}}で いっしょに {{move}}を おどった！",
+                "commander": "{{name}}は {{source}}の {{ability}}の しれいを うけている！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",
@@ -19780,6 +19783,10 @@
                 "slip": {
                     "applied": "{{name}}は みずの うえを あるけるように なった！",
                     "expired": "{{name}}は みずの うえを あるけなくなった。"
+                },
+                "charged": {
+                    "applied": "{{name}}は でんきを ためこんだ！",
+                    "expired": "{{name}}は ためた でんきを ときはなった！"
                 }
             },
             "move": {
@@ -20450,7 +20457,8 @@
                 "craftyShield": "トリックガード",
                 "matBlock": "たたみがえし",
                 "dropeye": "かすみめ",
-                "slip": "みずわたり"
+                "slip": "みずわたり",
+                "charged": "じゅうでん"
             }
         },
         "name": {

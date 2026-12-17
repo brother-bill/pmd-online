@@ -66,6 +66,7 @@ import {
     destinyBondedTo,
     floatsOverGround,
     hasStatus,
+    isCharged,
     isEnduring,
     isHealBlocked,
     guardAgainst,
@@ -505,9 +506,13 @@ export class CombatResolver {
      */
     static *strikes(
         attacker: DungeonEntity,
-        action: EntityAction,
+        decided: EntityAction,
         context: TurnEngineContext,
     ): Generator<() => CombatResult[]> {
+        // Charged (#6486, part 21): an Electric-type move spends the charge
+        // as it is cast, and every strike of this use carries its factor.
+        const charge = this.spendCharge(attacker, decided, context);
+        const action = charge === 1 ? decided : { ...decided, damageScale: (decided.damageScale ?? 1) * charge };
         // Each use ends by recording whether it failed (`move-outcome.ts`),
         // which Stomping Tantrum reads on the user's NEXT use. It is written
         // after the strike resolves, so a single-strike move (Stomping
@@ -567,6 +572,38 @@ export class CombatResolver {
         }
         if (landed > 0) context.addMessage('dungeon.log.combat.multihit', { count: landed });
         this.applyUseSelfBoosts(attacker, action.moveName!, landed > 0, context);
+    }
+
+    /**
+     * Charged (Wind Power, Electromorphosis): when `attacker` is Charged and
+     * `action` casts a damaging move whose type this use is Electric
+     * (`strikeMoveType`), take the charge off and return the factor its
+     * damage rides (`chargedPowerScalar`, on Me First's `damageScale`);
+     * otherwise 1. A two-turn move's charging turn casts nothing yet, so it
+     * keeps the charge for its release. The regular attack is typeless. On
+     * the floor host the charge comes off a party member's mirror, and
+     * `self.cured` tells its owner. No draws.
+     */
+    private static spendCharge(attacker: DungeonEntity, action: EntityAction, context: TurnEngineContext): number {
+        const moveName = action.moveName;
+        if (!moveName || action.type !== 'attack' || !isCharged(attacker)) return 1;
+        let move: PMDMove;
+        try {
+            move = getPMDMove(moveName);
+        } catch {
+            return 1;
+        }
+        if (move.category === 'Status') return 1;
+        const chargingTurn =
+            getMoveMechanics(moveName).charge &&
+            !action.chargedRelease &&
+            !weatherSkipsCharge(moveName, context.getWeather?.()) &&
+            !iqNoCharger(attacker);
+        if (chargingTurn || strikeMoveType(attacker, move, context).effectType !== 'Electric') return 1;
+        if (!context.cureStatusOnEntity?.(attacker, 'charged')) {
+            attacker.statuses = (attacker.statuses ?? []).filter(status => status.type !== 'charged');
+        }
+        return BALANCE.abilities.chargedPowerScalar;
     }
 
     /** Resolve one strike, with normal moves retaining one result per target. */
@@ -3507,6 +3544,13 @@ export class CombatResolver {
                 // engine's door, which owns the sky and the terrain.
                 setField: (holder: DungeonEntity, field: AbilityField, ability: string) =>
                     context.setFieldByAbility?.(holder, field, ability) ?? false,
+                // Wind Power, Electromorphosis (#6486, part 21): the holder is
+                // the target, so the charge rides this result's statuses.
+                charge: (holder: DungeonEntity) => {
+                    if (!(context.applyStatusToEntity?.(holder, 'charged', holder) ?? false)) return false;
+                    if (holder === target) secondaries.statusApplied.push('charged');
+                    return true;
+                },
                 dealRecoil: (e: DungeonEntity, amount: number) => {
                     context.recordFatalDamage?.(e, { source: target.speciesName, move: DEFEAT_SOURCE.contact, damage: amount });
                     e.stats.hp = Math.max(0, e.stats.hp - amount);

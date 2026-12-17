@@ -134,13 +134,15 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  *
  * `none` means "some OTHER system owns this" and is down to Levitate alone
  * (terrain traversal). Everything this engine will not model carries
- * `kind: 'declined'` WITH a reason, which the wiki prints: eight abilities,
- * for four kinds of reason — no live per-entity typing or ability in the
+ * `kind: 'declined'` WITH a reason, which the wiki prints: nine abilities,
+ * for five kinds of reason — no live per-entity typing or ability in the
  * damage path (Color Change, Forecast, Trace), no synchronous spawn path
  * (Illuminate), the three that only reveal information in the main
  * series, which a dungeon has nothing to act on (Anticipation, Forewarn,
- * Frisk), and one Explorers of Sky never made work (Multitype). A reader can tell "not built yet" from "will not be built, here is
- * why" without leaving the table. A declined ability's description says
+ * Frisk), one Explorers of Sky never made work (Multitype), and one with
+ * no item to read (RKS System: no Memory exists here, and its retype would
+ * meet Color Change's wall besides). A reader can tell "not built yet"
+ * from "will not be built, here is why" without leaving the table. A declined ability's description says
  * first that it has no effect here, because the info boxes print the
  * description without the reason.
  *
@@ -471,6 +473,44 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * one screen would be a floor the other screens never have. Their lines
  * say so.
  *
+ * ## Charge, copying and partners
+ *
+ * Wind Power and Electromorphosis (`hitCharges`) needed the piece the
+ * status table lacked: the main series' Charge effect, which this engine
+ * had no state for (the move Charge only raises a stage here, and stays
+ * so: that is the move audit's). They lay the `charged` status on a holder
+ * that survives a hit, any damaging hit for Electromorphosis and a wind
+ * move (the dex's `wind` flag) for Wind Power, read in `reactToHit` beside
+ * the on-hit stat changes and through the hooks' `charge`, so the status
+ * rides the strike's `statusApplied` to the other copies as a move's does.
+ * A Charged body's next Electric-type move (its type as this use carries
+ * it, `strikeMoveType`) deals `BALANCE.abilities.chargedPowerScalar` times
+ * the damage, on Me First's factor (`EntityAction.damageScale`), for every
+ * target and every strike of that one use, and casting it spends the charge
+ * hit or miss (`CombatResolver.strikes`). On a party floor the floor host
+ * resolves a member's strike against its mirror, and the spent charge rides
+ * `self.cured` back to the owner. Untimed: otherwise it lasts the floor.
+ *
+ * Dancer (`copyDance`) reads the dex's `dance` flag. Once a dance another
+ * Pokémon used within `BALANCE.abilities.dancerRadius` tiles has resolved,
+ * the holder uses the same move as a called move (no PP, the move's first
+ * rank, `EntityAction.calledMove`), once a turn, and a called move is never
+ * copied, so two holders cannot dance forever (`TurnEngine.answerDance`).
+ * It skips a dance it could not choose now (a turn-taking status, a status
+ * dance under Taunt), one that costs HP (Clangorous Soul), and a move this
+ * game does not offer (`isCallableMove`). Like Opportunist it is solo
+ * floors only: a party floor's enemy turns are told to the other players
+ * as the host resolved them, with no wire for an extra one.
+ *
+ * Commander (`partnerStatRise`) reads its main-series pairing as a floor
+ * ability: a Dondozo on the holder's side within the team abilities' reach
+ * gets two stages of each of its four battle stats and a movement-speed
+ * level, through the stage path every move takes, read with the other
+ * floor-entry abilities (`TurnEngine.applyFloorEntryAbilities`), once a
+ * floor for each Dondozo. The holder does not climb inside: a body that
+ * cannot act or be hit is a state this engine does not have, and its line
+ * says it stays where it is.
+ *
  * ## Formes that change mid-floor
  *
  * Six abilities switch their holder between two formes of its species
@@ -520,9 +560,12 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * (`StatusEngine.getWeather`, #6486), Klutz made five until every passive
  * held-item read went through one gate (`held-item-gate.ts`), and Stall
  * made four until it was read as acting last (see "Priority").
- * The rest came after Explorers of Sky. `docs/audit/ability-coverage.md`
- * (`pnpm run audit:abilities`) lists every one, most common first, with the
- * species that hold it.
+ * The rest came after Explorers of Sky. #6486 built them most common first
+ * and closed with part 21, which built Wind Power, Electromorphosis, Dancer
+ * and Commander and declined RKS System; any still absent is tracked in
+ * `AUDIT_TRACKING` (`scripts/audit-ability-coverage.ts`), by its own ticket
+ * or a reason. `docs/audit/ability-coverage.md` (`pnpm run audit:abilities`)
+ * lists every one, most common first, with the species that hold it.
  */
 
 export type PMDAbilityMechanic =
@@ -1149,6 +1192,39 @@ export type PMDAbilityMechanic =
      */
     | { kind: 'strongWinds' }
     /*
+     * Charge, copying and partners (#6486, part 21): see that section of the
+     * header.
+     */
+    /**
+     * A hit of the `on` kind (any damaging hit, or a wind move: the dex's
+     * `wind` flag) that lands on the holder and leaves it standing makes it
+     * Charged, the `charged` status: its next Electric-type move deals
+     * `BALANCE.abilities.chargedPowerScalar` times the damage, and using it
+     * spends the charge (`CombatResolver.strikes`). Wind Power,
+     * Electromorphosis. Read in `reactToHit`, through the hooks' `charge`.
+     * Reads no RNG.
+     */
+    | { kind: 'hitCharges'; on: 'any' | 'wind' }
+    /**
+     * When another Pokémon within `radius` tiles uses a dance move (the dex's
+     * `dance` flag), the holder uses the same move straight after it, once a
+     * turn, as a called move: no PP, the move's first rank, and never copied
+     * again (Dancer). Solo floors only. Read by the turn engine once the
+     * dance has resolved (`TurnEngine.answerDance`, through
+     * `abilityDanceCopiers`). Reads no RNG of its own.
+     */
+    | { kind: 'copyDance'; radius: number }
+    /**
+     * A `partner` species on the holder's side within the team abilities'
+     * reach (`teammatesNear`) gets `stages` (main-series stages; `spe` is one
+     * movement-speed level for a while) as a floor begins, or as either of
+     * the two turns up partway through one, once a floor (Commander's
+     * Dondozo). Read where the floor-entry abilities are
+     * (`TurnEngine.applyFloorEntryAbilities`, through
+     * `abilityCommandedPartner`). Reads no RNG.
+     */
+    | { kind: 'partnerStatRise'; partner: string; stages: Partial<Record<HitStat, number>> }
+    /**
      * Formes that change mid-floor (#6486, part 18): see that section of
      * the header.
      */
@@ -1310,6 +1386,13 @@ export const TYPE_CONVERSION_EXEMPT_MOVES: ReadonlySet<string> = new Set([
 /** Refrigerate, Aerilate and Pixilate, one line for the three (`convertMoveType`). */
 const TYPE_CONVERSION_LINE = (to: TypeName): string =>
     `Its Normal-type moves are ${to}-type moves, with a fifth more power. Everything that reads a move's type reads ${to}: the type chart, the same-type bonus, an ability that absorbs a type, Wonder Guard, and how a Pokémon picks its moves. A move whose type comes from something else keeps it, such as Hidden Power, Weather Ball or Natural Gift. Its regular attack stays typeless.`;
+
+/**
+ * Wind Power and Electromorphosis, what being Charged does (`hitCharges`,
+ * the `charged` status). "double" is `chargedPowerScalar` in words; the
+ * descriptions spec fails when a retune leaves it behind.
+ */
+const CHARGED_LINE = `Its next Electric-type move deals ${factorText(ABILITY_TUNING.chargedPowerScalar)} the damage, to every Pokémon and in every strike of that one use, and using it spends the charge, hit or miss. Until then the charge lasts until the floor ends.`;
 
 /** Heavy Metal and Light Metal, one line for the two (`weightScalar`). */
 const WEIGHT_LINE = (scalar: number, other: string): string => {
@@ -2808,6 +2891,44 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Seed Sower',
         description: `In a solo run, when ${HIT_SURVIVED}, Grassy Terrain covers the floor for ${BALANCE.floorConditionTurns.grassyTerrain} turns, as the move Grassy Terrain would, unless it already does. ${TERRAIN_SOLO_ONLY}`,
         mechanic: { kind: 'hitSetsField', terrain: 'grassyTerrain' },
+    },
+    'Wind Power': {
+        name: 'Wind Power',
+        description: `When a wind move, such as Gust, Air Slash or Hurricane, damages it and it survives, it becomes Charged. ${CHARGED_LINE}`,
+        mechanic: { kind: 'hitCharges', on: 'wind' },
+    },
+    Electromorphosis: {
+        name: 'Electromorphosis',
+        description: `When another Pokémon's move or regular attack damages it and it survives, it becomes Charged. ${CHARGED_LINE}`,
+        mechanic: { kind: 'hitCharges', on: 'any' },
+    },
+    Dancer: {
+        name: 'Dancer',
+        description: `In a solo run, when another Pokémon within ${ABILITY_TUNING.dancerRadius} tiles of it uses a dance move, such as Swords Dance, Quiver Dance or Fiery Dance, it uses the same move straight after, once a turn, for no PP and at the move's first rank. It turns to face a foe that danced, and keeps its own facing for a teammate's dance. A dance it copied is never copied in turn. It does not copy a dance that costs HP, such as Clangorous Soul, nor one it could not use right now: while it cannot act, or a status dance under Taunt. On a party floor it does nothing.`,
+        mechanic: { kind: 'copyDance', radius: ABILITY_TUNING.dancerRadius },
+    },
+    Commander: {
+        name: 'Commander',
+        description: `When a floor begins, or when it or a Dondozo turns up partway through one, a Dondozo on its side within ${TEAM_RADIUS} tiles of it has its Attack, Defense, Special Attack and Special Defense raised by ${stagesText(ABILITY_TUNING.commanderStages * BALANCE.pmdStagesPerMainlineStage)} and moves one level faster ${FOR_A_WHILE}, once a floor. It does not climb inside the Dondozo as in the main series: it stays where it is and acts as usual.`,
+        mechanic: {
+            kind: 'partnerStatRise',
+            partner: 'Dondozo',
+            stages: {
+                atk: ABILITY_TUNING.commanderStages,
+                def: ABILITY_TUNING.commanderStages,
+                spa: ABILITY_TUNING.commanderStages,
+                spd: ABILITY_TUNING.commanderStages,
+                spe: ABILITY_TUNING.commanderStages,
+            },
+        },
+    },
+    'RKS System': {
+        name: 'RKS System',
+        description: "It has no effect in this game. In the main series it changes Silvally's type to match the Memory it holds, and no Memory exists here.",
+        mechanic: {
+            kind: 'declined',
+            reason: 'Its type comes from a held Memory, and this game has no Memory items to hold. The damage calculator also types a body from its species, so a held type could not reach a damage roll.',
+        },
     },
 };
 

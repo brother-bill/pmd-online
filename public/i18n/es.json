@@ -8294,7 +8294,8 @@
                 "craftyShield": "Rechaza los movimientos de estado de otros Pokémon.",
                 "matBlock": "Rechaza los movimientos que causan daño de otros Pokémon.",
                 "dropeye": "Ve {{tiles}} casillas a su alrededor, incluso en una sala (en un piso oscuro, la distancia de ese piso). El mapa sigue funcionando.",
-                "slip": "Camina sobre el agua. La lava y los abismos siguen cerrados."
+                "slip": "Camina sobre el agua. La lava y los abismos siguen cerrados.",
+                "charged": "Su próximo movimiento de tipo Eléctrico causa x{{scalar}} de daño."
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
@@ -19273,7 +19274,9 @@
                 "took-item": "¡{{ability}} de {{name}} le quitó {{item}} a {{target}}!",
                 "held-on": "¡{{ability}} de {{name}} no soltó {{item}}!",
                 "honey-gather": "¡{{ability}} de {{name}} encontró {{item}}!",
-                "ball-fetch": "¡{{ability}} de {{name}} trajo de vuelta {{item}}!"
+                "ball-fetch": "¡{{ability}} de {{name}} trajo de vuelta {{item}}!",
+                "dancer": "¡{{ability}} de {{name}} le hizo unirse con {{move}}!",
+                "commander": "¡{{name}} sigue las órdenes de {{ability}} de {{source}}!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",
@@ -19780,6 +19783,10 @@
                 "slip": {
                     "applied": "¡{{name}} puede caminar sobre el agua!",
                     "expired": "{{name}} ya no puede caminar sobre el agua."
+                },
+                "charged": {
+                    "applied": "¡{{name}} está cargado de energía!",
+                    "expired": "¡{{name}} libera la energía acumulada!"
                 }
             },
             "move": {
@@ -20450,7 +20457,8 @@
                 "craftyShield": "Truco Defensa",
                 "matBlock": "Escudo Tatami",
                 "dropeye": "Vista nublada",
-                "slip": "Caminaguas"
+                "slip": "Caminaguas",
+                "charged": "Cargado"
             }
         },
         "name": {

@@ -162,6 +162,8 @@ export function statsAfterRebuild(carry: PartyCarry): EntityStats {
         pinchWarped: undefined,
         // Ball Fetch's once-a-floor mark, the same.
         ballFetched: undefined,
+        // Commander's once-a-floor mark, the same.
+        commanded: undefined,
     };
 }
 
