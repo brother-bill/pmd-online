@@ -114,7 +114,7 @@ describe('the dungeon-level curve', () => {
         const deep = houses(20, 300);
         expect(deep).toBeGreaterThan(24);
         expect(deep).toBeLessThan(75);
-    });
+    }, 30_000); // builds many floors; 5 s is too tight on a loaded CI runner (bump 50098342414)
 
     it('is the same table the bare props carry (the treasure sim and the e2e seed checks read those)', () => {
         for (const dl of [1, 6, 9, 12, 15, 60]) {
