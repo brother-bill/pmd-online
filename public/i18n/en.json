@@ -7478,7 +7478,7 @@
             },
             "done": "done",
             "menu": {
-                "title": "Party",
+                "title": "Team",
                 "you": "{{name}} (you)",
                 "holds_nothing": "holding nothing",
                 "tactics": "Tactics",
@@ -20665,7 +20665,7 @@
                 "throw": "Throw",
                 "give_to": "Give to…",
                 "unstuck": "Unstuck",
-                "coop": "Co-op",
+                "coop": "Connection",
                 "hits-allies": " · hits allies",
                 "options": "Options",
                 "rest": "Rest (save & leave)",
@@ -20844,6 +20844,7 @@
             "party": {
                 "status": "Status",
                 "status_hint": "Stats, moves and conditions for this member.",
+                "connection_hint": "Your online teammates' HP, conditions and ping, plus connection diagnostics and reports.",
                 "online": "Online",
                 "open_menu": "Open {{name}}'s menu"
             },

@@ -23,7 +23,7 @@ import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
  * A partner's links, from the ground menu (owner, 2026-12-06, dec7 review:
- * "partners can hold and use links"). Party → the partner → Moves lists its
+ * "partners can hold and use links"). Team → the partner → Moves lists its
  * moves with its own chain bracket, then the same two rows the leader's
  * Moves page ends in, Link moves and Reorder moves. Both pages are the
  * leader's pages pointed at the partner: what they ask the engine carries
@@ -119,7 +119,7 @@ function render(partnerLinks: boolean[] = [false, false]) {
     const rowLabels = () => rows().map(b => (b.querySelector('.item-name') ?? b).textContent?.trim());
     const openPartnerMoves = () => {
         key('Escape');
-        click('Party');
+        click('Team');
         click('Charmander');
         click('Moves');
     };
@@ -128,7 +128,7 @@ function render(partnerLinks: boolean[] = [false, false]) {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('Party → a partner → Moves arranges the partner links', () => {
+describe('Team → a partner → Moves arranges the partner links', () => {
     it('ends the partner moves with Link moves and Reorder moves', () => {
         const view = render();
         view.openPartnerMoves();

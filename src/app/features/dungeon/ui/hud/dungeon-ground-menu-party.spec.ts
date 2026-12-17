@@ -23,8 +23,8 @@ import { AppEvents, EventBus } from '../../../../shared/events';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
- * The ground menu's Party page, as far as the order goes (doc 30 §1.5):
- * Party → member → Tactics is a real single-select listbox, and choosing a
+ * The ground menu's Team page, as far as the order goes (doc 30 §1.5):
+ * Team → member → Tactics is a real single-select listbox, and choosing a
  * row WRITES THE STORE — the store the engine hands the ally AI
  * (`ally-tactics.spec.ts` pins that read and the walk that follows).
  *
@@ -139,18 +139,18 @@ function render(
     return { store, fixture, host, key, click, listbox, option, rowLabels, dialogs };
 }
 
-describe('ground menu — Party rows after the leader joined the list (#3111)', () => {
+describe('ground menu — Team rows after the leader joined the list (#3111)', () => {
     it('lists the leader first, then the ally', () => {
         const view = render();
         view.key('Escape');
-        view.click('Party');
+        view.click('Team');
         expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander']);
     });
 
     it('an ally has Status, Tactics, Moves and Switch (then Take); the leader Status and Take', () => {
         const view = render();
         view.key('Escape');
-        view.click('Party');
+        view.click('Team');
         view.click('Charmander');
         expect(view.rowLabels()).toEqual(['Status', 'Tactics', 'Moves', 'Switch to Charmander', 'Take a held item']);
 
@@ -163,7 +163,7 @@ describe('ground menu — Party rows after the leader joined the list (#3111)', 
         const view = render();
         const emit = vi.spyOn(EventBus, 'emit');
         view.key('Escape');
-        view.click('Party');
+        view.click('Team');
         view.click('Charmander');
         view.key('ArrowDown');
         view.key('ArrowDown');
@@ -183,14 +183,14 @@ describe('ground menu — Party rows after the leader joined the list (#3111)', 
     });
 });
 
-describe('ground menu — Party → Tactics writes the order the AI reads', () => {
+describe('ground menu — Team → Tactics writes the order the AI reads', () => {
     it('"Wait there!" chosen in the listbox is the order the store now holds', async () => {
         const view = render();
         // Nothing ordered yet: the default is what the store hands the AI.
         expect(view.store.allyTacticFor(PARTNER)).toBe('together');
 
         view.key('Escape');
-        view.click('Party');
+        view.click('Team');
         view.click('Charmander');
         view.click('Tactics');
         await view.fixture.whenStable();
@@ -223,11 +223,11 @@ describe('ground menu — Party → Tactics writes the order the AI reads', () =
     });
 });
 
-describe('ground menu — Status lives in Party, for every member (owner 2026-11-03)', () => {
+describe('ground menu — Status lives in Team, for every member (owner 2026-11-03)', () => {
     it('Status on an ally opens the Status panel on THAT ally', () => {
         const view = render();
         view.key('Escape');
-        view.click('Party');
+        view.click('Team');
         view.click('Charmander');
         view.click('Status');
         expect(view.dialogs.open).toHaveBeenCalledOnce();
@@ -239,7 +239,7 @@ describe('ground menu — Status lives in Party, for every member (owner 2026-11
     it('Status on the leader opens the panel on the leader', () => {
         const view = render();
         view.key('Escape');
-        view.click('Party');
+        view.click('Team');
         view.click('Squirtle (you)');
         view.click('Status');
         const [, config] = view.dialogs.open.mock.calls[0];
@@ -249,8 +249,8 @@ describe('ground menu — Status lives in Party, for every member (owner 2026-11
     it('lists online teammates after the team; their one row is Status, the co-op screen', () => {
         const view = render({ peers: [{ peerId: 'p1', name: 'Mira', species: 'Eevee' }] });
         view.key('Escape');
-        view.click('Party');
-        expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander', 'Mira (Eevee)']);
+        view.click('Team');
+        expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander', 'Mira (Eevee)', 'Connection']);
         view.click('Mira (Eevee)');
         expect(view.rowLabels()).toEqual(['Status']);
         view.click('Status');
@@ -260,12 +260,51 @@ describe('ground menu — Status lives in Party, for every member (owner 2026-11
 });
 
 /**
- * Party → partner → Moves (owner 2026-12-03): each move the partner knows is
+ * Co-op folded into Team (owner 2026-12-17, #6942): the top page has no
+ * Co-op row, and the Team page ends on Connection, the party status screen,
+ * only while a co-op party is up. The pad and keyboard halves are in
+ * `dungeon-ground-menu-focus.spec.ts`.
+ */
+describe('ground menu — Team ends on Connection in a co-op party', () => {
+    const MIRA = { peerId: 'p1', name: 'Mira', species: 'Eevee' };
+
+    it('the top page lists no Co-op row, in a party or not', () => {
+        for (const peers of [[], [MIRA]]) {
+            const view = render({ peers });
+            view.key('Escape');
+            expect(view.rowLabels()).not.toContain('Co-op');
+            expect(view.rowLabels()).not.toContain('Connection');
+            expect(view.rowLabels()).toContain('Team');
+        }
+    });
+
+    it('solo, the Team page has no Connection row', () => {
+        const view = render();
+        view.key('Escape');
+        view.click('Team');
+        expect(view.host().querySelector('[role="listbox"]')?.getAttribute('aria-label')).toBe('Team');
+        expect(view.rowLabels()).toEqual(['Squirtle (you)', 'Charmander']);
+    });
+
+    it('a click on Connection closes the menu and opens the party status screen', () => {
+        const view = render({ peers: [MIRA] });
+        view.key('Escape');
+        view.click('Team');
+        expect(view.rowLabels().at(-1)).toBe('Connection');
+        view.click('Connection');
+        expect(view.dialogs.open).toHaveBeenCalledOnce();
+        expect(view.dialogs.open.mock.calls[0][0]).toBe(PartyStatusDialogComponent);
+        expect(view.store.groundMenuOpen()).toBe(false);
+    });
+});
+
+/**
+ * Team → partner → Moves (owner 2026-12-03): each move the partner knows is
  * a row with On / Off, and choosing one WRITES THE STORE the engine's move
  * gate reads (`ally-move-switch.spec.ts` pins the AI half). Pressed with
  * Enter, clicked, and with the pad's A through the same row action.
  */
-describe('ground menu — Party → Moves switches a partner move off and on', () => {
+describe('ground menu — Team → Moves switches a partner move off and on', () => {
     const MOVES = ['Ember', 'Scratch', 'Growl'];
     const PP: [number, number][] = [
         [22, 25],
@@ -274,7 +313,7 @@ describe('ground menu — Party → Moves switches a partner move off and on', (
     ];
     const openMoves = (view: ReturnType<typeof render>) => {
         view.key('Escape');
-        view.click('Party');
+        view.click('Team');
         view.click('Charmander');
         view.click('Moves');
     };
@@ -373,7 +412,7 @@ describe('ground menu — Party → Moves switches a partner move off and on', (
     it('an escort takes no switches: no Moves row', () => {
         const view = render({ allyMoves: MOVES, allyId: 'escort-1' });
         view.key('Escape');
-        view.click('Party');
+        view.click('Team');
         view.click('Charmander');
         expect(view.rowLabels()).not.toContain('Moves');
     });
@@ -381,8 +420,8 @@ describe('ground menu — Party → Moves switches a partner move off and on', (
 
 /**
  * A row of the party panel (owner 2026-12-06): the overlay hands its id to
- * `openMemberFromHud`, which opens THAT member's page of Party, the same
- * rows Menu → Party → member shows. Back closes to the floor, as a quick
+ * `openMemberFromHud`, which opens THAT member's page of Team, the same
+ * rows Menu → Team → member shows. Back closes to the floor, as a quick
  * slot's list does, and hands focus back to the row it came from.
  */
 describe('ground menu — a party-panel row opens its member’s page', () => {
@@ -443,7 +482,7 @@ describe('ground menu — a party-panel row opens its member’s page', () => {
     it('with the menu already open on another page, the row replaces it, and Back still closes', () => {
         const view = render();
         view.key('Escape');
-        view.click('Party');
+        view.click('Team');
         open(view, PARTNER);
         expect(view.rowLabels()).toEqual(['Status', 'Tactics', 'Moves', 'Switch to Charmander', 'Take a held item']);
         view.key('Backspace');

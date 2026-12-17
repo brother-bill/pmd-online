@@ -460,7 +460,7 @@ describe('ground menu — Right never confirms, Left never backs out', () => {
     it('Right on the main page does not open a row, and on Moves does not attack', () => {
         const view = render();
         view.key('Escape');
-        down(view, 2); // Party
+        down(view, 2); // Team
         view.key('ArrowRight');
         view.press('dungeonGroundMenuRight');
         expect(view.submitted).toEqual([]);
