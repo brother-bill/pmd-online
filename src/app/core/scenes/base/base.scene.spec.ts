@@ -21,6 +21,7 @@ import { CrashReportService } from '../../services/crash-report/crash-report.ser
 import { AppEvents, EventBus } from '../../../shared/events';
 import type { EventMap } from '../../../shared/events';
 import { CutsceneCancelledError, cutsceneRunFor } from '../../../shared/lib/cutscene-stage/cutscene-run';
+import { COLLIDER_MARKERS } from './collider-markers';
 
 class TestScene extends BaseScene {
     /** Every teardown step this scene ran, in the order it ran them. */
@@ -861,3 +862,62 @@ describe('clearStaleIncomingTransition', () => {
     });
 });
 
+
+describe('BaseScene collider markers outside a dev build', () => {
+    /** A world as Arcade builds it with the game config's `debug: false`: no graphic. */
+    function world(): { drawDebug: boolean; debugGraphic: { clear(): void } | null; createDebugGraphic(): unknown } {
+        const w = {
+            drawDebug: false,
+            debugGraphic: null as { clear(): void } | null,
+            createDebugGraphic() {
+                w.debugGraphic = { clear: vi.fn() };
+                w.drawDebug = true;
+                return w.debugGraphic;
+            },
+        };
+        return w;
+    }
+
+    function sceneWith(markers: boolean, physicsWorld: ReturnType<typeof world>): BaseScene {
+        const injector = Injector.create({
+            providers: [
+                { provide: SceneService, useValue: { setCurrentScene: () => {} } },
+                { provide: InjectableService, useValue: {} },
+                { provide: SceneCatalog, useValue: new SceneCatalog() },
+                { provide: LoggerService, useValue: { info: () => {}, warn: () => {} } },
+                { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+                { provide: COLLIDER_MARKERS, useValue: () => markers },
+            ],
+        });
+        const scene = runInInjectionContext(injector, () => new BaseScene({ key: 'markers' }));
+        Object.assign(scene as unknown as Record<string, unknown>, { physics: { world: physicsWorld } });
+        return scene;
+    }
+
+    const apply = (scene: BaseScene): void => (scene as unknown as { applyPhysicsDebug(): void }).applyPhysicsDebug();
+
+    it('makes the graphic Arcade clears every frame before it draws (the switch stopped the loop in the e2e build)', () => {
+        const w = world();
+        apply(sceneWith(true, w));
+        expect(w.debugGraphic).not.toBeNull();
+        expect(w.drawDebug).toBe(true);
+    });
+
+    it('makes nothing while the switch is off', () => {
+        const w = world();
+        apply(sceneWith(false, w));
+        expect(w.debugGraphic).toBeNull();
+        expect(w.drawDebug).toBe(false);
+    });
+
+    it('keeps a dev build\'s own graphic and clears it when the switch goes off', () => {
+        const w = world();
+        w.createDebugGraphic();
+        const graphic = w.debugGraphic!;
+        apply(sceneWith(true, w));
+        expect(w.debugGraphic).toBe(graphic);
+        apply(sceneWith(false, w));
+        expect(w.drawDebug).toBe(false);
+        expect(graphic.clear).toHaveBeenCalled();
+    });
+});

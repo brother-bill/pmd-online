@@ -27,6 +27,30 @@ lights of `square-v5-station-lights.ts` (doc 87 §3.5.5).
         whole v5 export with `pieces.json` (what was placed where, from what).
         Cut each atlas after: python3 -I scripts/square_v5_atlas.py <out>/H1
         (and H2)
+    python3 -I scripts/guild-entrance/tile_concepts.py ship <v5-export> <sources> <out>
+        H2 as an upload over the live folder (G-3, #6236), built by the same
+        `concept_hole` (its painting is `build`'s H2, pixel for pixel). <out> is
+        the whole export, plus:
+        - the painting under a name of its own bytes, `base-<fnv1a32>.png`, which
+          `layers.base` names; the old `base.png` is left as it was. So a fresh
+          contract always fetches its own painting, and a cached old contract its
+          old one: never the stairwell's walls over undrawn grass, or a drawn hole
+          with no walls;
+        - a 16x8 foot collider for the banner's post, as every lamp post on v5
+          has: its source lamp's own collider, moved with it to `BANNER_AT`;
+        - the plants under the banner's sheet taken off too (the hole's removal
+          stops at x 912; the banner reaches 935);
+        - the atlas cut (`square_v5_atlas.py`, run here);
+        - `publish.json`: the inputs' and outputs' sha256, the tools' versions,
+          the NEW keys, the REPLACED keys (which need a purge), the upload order
+          (new keys, the contract, the atlas index, then purge both replaced
+          URLs) and the plants removed.
+        It refuses an export that already carries the banner.
+        **Any later upstream v5 re-export has to go through `ship` again** before
+        it is uploaded, or the stairwell disappears from the square. The code
+        follows on its own (`v5GuildStairsDrawn` reads the banner: no banner, no
+        walls, no walk-into step, no lanterns), so nothing breaks; the art is
+        just gone until it is shipped again.
     python3 -I scripts/guild-entrance/tile_concepts.py audit <v5-export> <concept>
         The owner's four checks, as JSON: clipped sprites (a new sheet with
         art, not outline, on its top, left or right edge), stray dark seams
@@ -91,7 +115,7 @@ def compose(folder: str) -> Image.Image:
     """The square as the game sorts it: the ground, then objects and plants by footY (objects first on a tie)."""
     with open(os.path.join(folder, 'square-v5.json'), encoding='utf-8') as f:
         d = json.load(f)
-    img = load(os.path.join(folder, 'base.png'))
+    img = load(os.path.join(folder, d['layers']['base']))
     objects = [o for o in d['objects'] if o['id'] not in RETIRED]
     items = [(o['footY'], 0, i, o) for i, o in enumerate(objects)] + [(p['footY'], 1, i, p) for i, p in enumerate(d['plants'])]
     for *_, o in sorted(items, key=lambda t: t[:3]):
@@ -106,8 +130,11 @@ class Concept:
         self.out = out
         with open(os.path.join(out, 'square-v5.json'), encoding='utf-8') as f:
             self.d = json.load(f)
-        self.base = load(os.path.join(out, 'base.png'))
+        self.base_name = self.d['layers']['base']
+        self.base = load(os.path.join(out, self.base_name))
         self.pieces: list[dict] = []
+        #: The plants `finish` took off the concept's ground, by id.
+        self.removed_plants: list[str] = []
 
     def record(self, kind: str, name: str, rect, source: str, edges=()) -> None:
         """A placed piece. `edges` are rects of a dark line drawn on purpose (a drop into the hole),
@@ -127,11 +154,12 @@ class Concept:
 
     def finish(self, region) -> None:
         """Save; a plant standing on the concept's ground goes (its sheet would draw over it)."""
-        self.base.save(os.path.join(self.out, 'base.png'))
+        self.base.save(os.path.join(self.out, self.base_name))
         x0, y0, x1, y1 = region
         def on_it(p):
             w, h = load(os.path.join(self.out, p['sheet'])).size
             return p['x'] < x1 and p['x'] + w > x0 and p['y'] < y1 and p['y'] + h > y0
+        self.removed_plants = [p['id'] for p in self.d['plants'] if on_it(p)]
         self.d['plants'] = [p for p in self.d['plants'] if not on_it(p)]
         with open(os.path.join(self.out, 'square-v5.json'), 'w', encoding='utf-8') as f:
             json.dump(self.d, f, indent=1)
@@ -145,8 +173,8 @@ def banner_sheet(v5: str) -> Image.Image:
     """The Lampkeepers' banner: the square's lamp post, its lantern swapped for a pennant cut
     from Xatu's carpet (its corner and border, mirrored), the lantern as the emblem."""
     lamp = load(os.path.join(v5, LAMP_SHEET))
-    carpet = load(os.path.join(v5, 'base.png'))
-    out = Image.new('RGBA', (27, 50), (0, 0, 0, 0))
+    carpet = load(base_path(v5))
+    out = Image.new('RGBA', BANNER_SIZE, (0, 0, 0, 0))
     out.alpha_composite(lamp, (0, 0))
     a = np.array(out)
     a[16:28, 13:27] = 0                       # the lantern and its hook go; the arm stays
@@ -194,6 +222,9 @@ WORN_INSET = (2, 1, 0, 0, 0, 0, 0, 0)
 #: The square's lamp posts carry nothing here: the light is two lanterns over the opening, station-
 #: light rows hung on the banner (doc 87 §3.5.5; the owner kept them, 2026-12-15).
 BANNER_AT = (908, 400)
+BANNER_ID = 'guild-portal-banner'
+#: The banner's sheet (`banner_sheet`); it stands on its bottom row (footY 449).
+BANNER_SIZE = (27, 50)
 
 
 def strata_bands(canyon: Image.Image) -> np.ndarray:
@@ -243,7 +274,20 @@ def blades(v5base: Image.Image, box) -> Image.Image:
     return Image.fromarray(a)
 
 
-def concept_hole(v5: str, src: str, out: str, variant: str = 'H1') -> None:
+def step_rect(k: int) -> tuple[int, int, int, int]:
+    """Step k's box (x, y, w, h), the nearest (k = 0) first: 48 px wide and 6 narrower each step
+    down, 8 deep, on the steps' middle line. Step 0 is the walk-into strip `SQUARE_V5_GUILD_STEP`."""
+    w = 48 - 6 * k
+    return HOLE['cx'] - w // 2, HOLE['y1'] - 8 * (k + 1), w, 8
+
+
+def base_path(v5: str) -> str:
+    """The export's ground painting, as its contract names it (`layers.base`)."""
+    with open(os.path.join(v5, 'square-v5.json'), encoding='utf-8-sig') as f:
+        return os.path.join(v5, json.load(f)['layers']['base'])
+
+
+def concept_hole(v5: str, src: str, out: str, variant: str = 'H1') -> Concept:
     """The guild's stairwell east of Ampharos's shop, modeled on PMD's down-stairs and EoS's cave
     mouths (owner 2026-12-15): five EoS steps going down away from the player, each narrower and a
     hard band darker, between rock side walls that show more the deeper the step, into a black
@@ -251,12 +295,12 @@ def concept_hole(v5: str, src: str, out: str, variant: str = 'H1') -> None:
     the earth. Two lanterns over the opening (station lights); the banner at the north-east."""
     c = Concept(v5, out)
     canyon = load(os.path.join(src, 'CanyonCamp.png'))
-    v5base = load(os.path.join(v5, 'base.png'))
+    v5base = load(base_path(v5))
     x0, x1, y0, y1, cx, n = (HOLE[k] for k in ('x0', 'x1', 'y0', 'y1', 'cx', 'steps'))
     px = np.array(c.base)
     col = lambda h: np.array([*rgb(h), 255], np.uint8)
     steps_top = y1 - 8 * n
-    widths = [48 - 6 * k for k in range(n)]
+    widths = [step_rect(k)[2] for k in range(n)]
     faces = np.full((y1 - y0, x1 - x0), '', dtype=object)    # which wall face each pixel of the hole is
     for y in range(y0, y1):
         for x in range(x0, x1):
@@ -353,9 +397,125 @@ def concept_hole(v5: str, src: str, out: str, variant: str = 'H1') -> None:
             c.base.alpha_composite(right.crop((0, 0, 8, h)), (x1 - 5, yy))
         c.record('object', 'rim', (x0 - 3, y0 - 2, x1 + 3, y1), "v5 grass blades off Ampharos's sand pad's edges, without the sand")
     bx, by = BANNER_AT                                    # the banner carries the opening's lanterns
-    c.add_object('guild-portal-banner', banner_sheet(v5), bx, by, by + 49)
+    c.add_object(BANNER_ID, banner_sheet(v5), bx, by, by + BANNER_SIZE[1] - 1)
     c.record('object', 'banner', (bx, by, bx + 27, by + 50), 'v5 lamp post, carpet and lantern, cleaned in pixelart_workbench')
     c.finish(region=(x0 - 12, y0 - 12, x1 + 12, y1 + 12))
+    return c
+
+
+#: Where the export lives on the asset server (`docs/asset-cdn.md`).
+CDN_FOLDER = 'https://assets.tahatime.com/feature/hub-world/square-v5/'
+
+
+def sha256(path: str) -> str:
+    import hashlib
+    with open(path, 'rb') as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def tree_hashes(folder: str, skip=()) -> dict[str, str]:
+    """Every file under `folder` (POSIX paths relative to it) and its sha256, sorted."""
+    out: dict[str, str] = {}
+    for root, _, files in os.walk(folder):
+        for f in files:
+            rel = os.path.relpath(os.path.join(root, f), folder).replace(os.sep, '/')
+            if rel not in skip:
+                out[rel] = sha256(os.path.join(root, f))
+    return dict(sorted(out.items()))
+
+
+def banner_collider(contract: dict, v5: str) -> list[int]:
+    """The banner post's foot, as every lamp post on v5 has one (16x8 at its foot): the source
+    lamp's own collider (the one contract collider touching that lamp's sheet; it hangs a few px
+    below it), moved with the post to `BANNER_AT`."""
+    lamp = next(o for o in contract['objects'] if o['sheet'] == LAMP_SHEET)
+    w, h = load(os.path.join(v5, LAMP_SHEET)).size
+    own = [c for c in contract['colliders']
+           if c[0] < lamp['x'] + w and c[0] + c[2] > lamp['x'] and c[1] < lamp['y'] + h and c[1] + c[3] > lamp['y']]
+    if len(own) != 1:
+        raise ValueError(f"{lamp['id']} should carry one collider inside its sheet, found {own}")
+    cx, cy, cw, ch = own[0]
+    bx, by = BANNER_AT
+    return [bx + cx - lamp['x'], by + cy - lamp['y'], cw, ch]
+
+
+def ship(v5: str, src: str, out: str) -> dict:
+    """H2 as the upload to the live square: `concept_hole`'s H2 (pixel for pixel `build`'s), then
+    what an upload over the live folder needs. Returns, and writes as `<out>/publish.json`, the
+    upload plan. See the module docstring."""
+    import platform
+    import PIL
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    import square_v5_atlas as atlas
+
+    with open(os.path.join(v5, 'square-v5.json'), encoding='utf-8-sig') as f:
+        upstream = json.load(f)
+    if any(o['id'] == BANNER_ID for o in upstream['objects']):
+        raise ValueError(f'{v5} already carries {BANNER_ID}: ship the upstream export, not a shipped one')
+    old_base = upstream['layers']['base']
+    inputs = {f'v5/{k}': v for k, v in tree_hashes(v5, skip={'publish.json', 'pieces.json'}).items()
+              if not k.startswith('atlas/')}
+    inputs.update({f'sources/{n}': sha256(os.path.join(src, n)) for n in ('CanyonCamp.png', 'p01p03a.png')})
+
+    c = concept_hole(v5, src, out, 'H2')
+    # The banner's sheet stands east of the hole's removal (it stops at x 912): what grows
+    # under it goes too, or a tuft peeks round the post.
+    bx, by = BANNER_AT
+    bw, bh = BANNER_SIZE
+    def under_banner(p):
+        w, h = load(os.path.join(out, p['sheet'])).size
+        return p['x'] < bx + bw and p['x'] + w > bx and p['y'] < by + bh and p['y'] + h > by
+    widened = [p['id'] for p in c.d['plants'] if under_banner(p)]
+    c.d['plants'] = [p for p in c.d['plants'] if not under_banner(p)]
+
+    # (a) The painting under a name of its own bytes; the old key is left as it was.
+    with open(os.path.join(out, old_base), 'rb') as f:
+        painting = f.read()
+    base_key = f'base-{atlas.fnv1a32(painting)}.png'
+    os.replace(os.path.join(out, old_base), os.path.join(out, base_key))
+    shutil.copyfile(os.path.join(v5, old_base), os.path.join(out, old_base))
+    c.d['layers']['base'] = base_key
+    # (b) The post's foot.
+    collider = banner_collider(c.d, v5)
+    c.d['colliders'].append(collider)
+    with open(os.path.join(out, 'square-v5.json'), 'w', encoding='utf-8') as f:
+        json.dump(c.d, f, indent=1)
+        f.write('\n')
+
+    index = atlas.pack(out)
+    atlas_png = f"{atlas.ATLAS_DIR}/{index['meta']['image']}"
+    with open(os.path.join(out, 'square-v5.json'), 'rb') as f:
+        contract_fnv = atlas.contract_fingerprint(f.read())
+    if index['meta']['contract'] != contract_fnv:
+        raise AssertionError('the atlas was cut from another contract')
+    banner_key = f'objects/{BANNER_ID}.png'
+    new = [banner_key, base_key, atlas_png]
+    replaced = [atlas.CONTRACT, f'{atlas.ATLAS_DIR}/{atlas.INDEX}']
+    outputs = tree_hashes(out, skip={'publish.json'})
+    # Everything else in <out> is the live folder's own bytes, the old painting included.
+    stray = [k for k, h in outputs.items() if k not in new + replaced + ['pieces.json'] and inputs.get(f'v5/{k}') != h]
+    if stray:
+        raise AssertionError(f'changed but not in the upload: {stray}')
+    plan = {
+        'what': "doc 87 §3.5's H2 stairwell and the Lampkeepers' banner on square v5 (G-3, #6236)",
+        'folder': CDN_FOLDER,
+        'tools': {'python': platform.python_version(), 'pillow': PIL.__version__, 'numpy': np.__version__},
+        'inputs': inputs,
+        'outputs': outputs,
+        'contract_fnv': contract_fnv,
+        'new': new,
+        'replaced': replaced,
+        'upload': [*({'put': k, 'why': 'new key'} for k in new),
+                   {'put': replaced[0], 'why': 'replaces the live contract; it names the new painting'},
+                   {'put': replaced[1], 'why': 'replaces the live atlas index; it names the new atlas png'},
+                   *({'purge': CDN_FOLDER + k} for k in replaced)],
+        'collider_added': collider,
+        'removed_plants': {'hole': c.removed_plants, 'banner': widened},
+    }
+    with open(os.path.join(out, 'publish.json'), 'w', encoding='utf-8') as f:
+        json.dump(plan, f, indent=1)
+        f.write('\n')
+    return plan
 
 
 DARK = {(0x20, 0x20, 0x20), (0, 0, 0), (0x40, 0x30, 0x20), (0x48, 0x38, 0x30)}
@@ -369,10 +529,10 @@ def audit(v5: str, folder: str) -> dict:
     changed = np.abs(new - old).sum(2) > 0
     ys, xs = np.nonzero(changed)
     rep['changed_px'] = int(changed.sum())
-    palette = set()
+    palette = set(c[:3] for _, c in load(base_path(v5)).getcolors(1 << 24) if c[3])
     for root, _, files in os.walk(v5):
         for f in files:
-            if f.endswith('.png') and os.path.basename(root) in ('objects', 'windows', 'plants') or f == 'base.png':
+            if f.endswith('.png') and os.path.basename(root) in ('objects', 'windows', 'plants'):
                 palette.update(c[:3] for _, c in load(os.path.join(root, f)).getcolors(1 << 24) if c[3])
     outside: dict = {}
     for y, x in zip(ys, xs):
@@ -445,6 +605,10 @@ def main(argv: list[str]) -> int:
         for variant in ('H1', 'H2'):
             concept_hole(argv[2], argv[3], os.path.join(argv[4], variant), variant)
         print('built', os.path.join(argv[4], 'H1'), os.path.join(argv[4], 'H2'))
+        return 0
+    if len(argv) == 5 and argv[1] == 'ship':
+        plan = ship(argv[2], argv[3], argv[4])
+        print(json.dumps({k: plan[k] for k in ('new', 'replaced', 'upload', 'collider_added', 'removed_plants', 'contract_fnv')}, indent=1))
         return 0
     if len(argv) == 4 and argv[1] == 'audit':
         rep = audit(argv[2], argv[3])
