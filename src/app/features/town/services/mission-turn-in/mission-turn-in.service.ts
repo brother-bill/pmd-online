@@ -8,8 +8,9 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { boardTreasure } from '../../../../shared/lib/items/board-treasure';
 import { isBoardClaimOpen } from '../../../../shared/lib/mission-ledger/board-claim-window';
+import { compareMissionAge } from '../../../../shared/lib/mission-ledger/mission-status';
 import type { NewEgg } from '../../../../shared/lib/records/egg-records';
-import { rescueJobIdFrom } from '../../../dungeon/services/rescue.service';
+import { rescueCodeFrom, rescueJobIdFrom } from '../../../dungeon/services/rescue.service';
 import { DungeonSpawnTablesService } from '../../../dungeon/services/dungeon-spawn-tables.service';
 import { getStoryQuest } from '../../../story/config/story-quests';
 import type { StoryQuestDef } from '../../../story/config/story-quests';
@@ -70,6 +71,32 @@ export type TurnInOutcome =
     | { kind: 'already-turned-in' }
     | TurnInPaid;
 
+/**
+ * One job of an arrival's batch (`turnInAll`) and what it came to. `failed`
+ * is a turn-in that threw (reported): nothing past the point it threw was
+ * paid, and the job is still finished, for the board or the next arrival.
+ */
+export interface BatchTurnIn {
+    doc: PmdMissionDoc;
+    outcome: TurnInOutcome | { kind: 'failed' };
+}
+
+/**
+ * A finished job the square turns in on arrival (doc 82 §2): a daily board
+ * job or a story quest. Rescues, board and code alike, are
+ * `RescueTurnInService`'s, which keeps its own pass.
+ */
+export function isArrivalTurnIn(doc: Pick<PmdMissionDoc, 'id' | 'status'>): boolean {
+    return doc.status === 'completed' && rescueJobIdFrom(doc.id) === null && rescueCodeFrom(doc.id) === null;
+}
+
+/** What a turn-in learned before paying: everything `pay` needs. */
+interface Asked {
+    kind: 'asked';
+    egg: NewEgg | null;
+    vaultCredited: boolean;
+}
+
 export interface TurnInOptions {
     /** Who turned it in. Unused until the claim record (doc 82 §9). */
     via: TurnInVia;
@@ -86,8 +113,8 @@ export interface TurnInOptions {
 /**
  * The one turn-in decision for a completed mission (doc 82 §6): daily board
  * jobs, story quests, code rescues, and board rescues the caller has
- * confirmed. It opens no UI. The bulletin board, and later the square's
- * arrival step, present the outcome; neither decides or pays.
+ * confirmed. It opens no UI. The bulletin board and the square's arrival
+ * (`ArrivalTurnInService`) present the outcome; neither decides or pays.
  *
  * Board rescues are confirmed by their caller (the board's Turn in, with its
  * refusals and reclaim prompt; the square's `RescueTurnInService`), which
@@ -107,6 +134,55 @@ export class MissionTurnInService {
         if (rescueJobIdFrom(doc.id) !== null && !options.rescue) {
             throw new Error(`MissionTurnInService: board rescue ${doc.id} turned in without its confirmation`);
         }
+        const asked = await this.ask(doc, options.asking);
+        if (asked.kind !== 'asked') return asked;
+        return this.settle(doc, asked, options);
+    }
+
+    /** The finished jobs an arrival turns in (`isArrivalTurnIn`), oldest first. */
+    async finishedJobs(): Promise<PmdMissionDoc[]> {
+        return (await this.save.getMissions()).filter(isArrivalTurnIn).sort(compareMissionAge);
+    }
+
+    /**
+     * The square's arrival (doc 82 §5): every job in `docs` that is an
+     * arrival's (`isArrivalTurnIn`; a rescue among them is left alone),
+     * oldest first (`compareMissionAge`). The server words go out for all
+     * of them at once, so a slow link costs one `BOARD.completeTimeoutMs`,
+     * not one per job. The payouts then run one at a time in age order,
+     * each its own pay-once commit, so the rank tiers each crosses come out
+     * in order. Once `alive` says the visit is over, nothing more is paid:
+     * those jobs stay finished for the next arrival, and the server, asked
+     * again, replays its answer (no second vault credit).
+     */
+    async turnInAll(
+        docs: readonly PmdMissionDoc[],
+        options: { via: TurnInVia; alive: () => boolean },
+    ): Promise<BatchTurnIn[]> {
+        const ordered = docs.filter(isArrivalTurnIn).sort(compareMissionAge);
+        const asked = await Promise.all(
+            ordered.map(doc => this.ask(doc).catch((error: unknown) => this.failed(error))),
+        );
+        const results: BatchTurnIn[] = [];
+        for (const [i, doc] of ordered.entries()) {
+            const step = asked[i];
+            if (step.kind !== 'asked') {
+                results.push({ doc, outcome: step });
+                continue;
+            }
+            if (!options.alive()) break;
+            const outcome = await this.settle(doc, step, { via: options.via }).catch((error: unknown) => this.failed(error));
+            results.push({ doc, outcome });
+        }
+        return results;
+    }
+
+    /**
+     * Everything a turn-in decides before it pays: the claim window, the
+     * notice's Egg and the server's word. Writes nothing but an expired
+     * job's abandon.
+     */
+    private async ask(doc: PmdMissionDoc, asking?: () => void): Promise<Asked | { kind: 'expired' } | { kind: 'egg-unreadable' }> {
         const mission = doc.missionJson as unknown as Mission;
         // A daily board job turns in only inside api-time's window, the
         // posting's game day and the day after (`board-claim-window.ts`).
@@ -127,11 +203,21 @@ export class MissionTurnInService {
         // completion (`credited`) minted the vault's Post credit.
         let vaultCredited = false;
         if (doc.boardDate) {
-            options.asking?.();
+            asking?.();
             const completion = await this.sync.completeBoardMission(doc.boardDate, doc.id);
             if (completion.kind === 'window-closed') return this.expire(doc);
             vaultCredited = completion.kind === 'recorded' && completion.credited;
         }
+        return { kind: 'asked', egg, vaultCredited };
+    }
+
+    /** The payout, once `ask` cleared it. */
+    private async settle(
+        doc: PmdMissionDoc,
+        asked: Asked,
+        options: Pick<TurnInOptions, 'via' | 'rescue'>,
+    ): Promise<TurnInOutcome> {
+        const mission = doc.missionJson as unknown as Mission;
         const rescue = options.rescue;
         const paidMission = rescue?.mission ?? mission;
         const bonusItem = rescue ? rescue.bonusItem : (mission.reward.bonusItem ?? null);
@@ -144,7 +230,7 @@ export class MissionTurnInService {
         const payment = await this.payout.pay(doc, paidMission, {
             bonusItem,
             treasure,
-            egg,
+            egg: asked.egg,
             pointsOnly,
             flags: quest?.setsFlags,
             via: options.via,
@@ -156,7 +242,7 @@ export class MissionTurnInService {
             kind: 'paid',
             payment,
             mission: paidMission,
-            vaultCredited,
+            vaultCredited: asked.vaultCredited,
             bonusItem,
             treasure,
             quest,
@@ -165,8 +251,14 @@ export class MissionTurnInService {
         };
     }
 
+    /** A batch turn-in that threw: reported, and left for later. */
+    private failed(error: unknown): { kind: 'failed' } {
+        this.crashReports.reportRejection('hub/turn-in')(error);
+        return { kind: 'failed' };
+    }
+
     /** A turn-in after the window closed: the job goes, nothing pays. */
-    private async expire(doc: PmdMissionDoc): Promise<TurnInOutcome> {
+    private async expire(doc: PmdMissionDoc): Promise<{ kind: 'expired' }> {
         await this.save.abandonMission(doc.id);
         return { kind: 'expired' };
     }
