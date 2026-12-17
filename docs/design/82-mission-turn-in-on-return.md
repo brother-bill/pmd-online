@@ -503,7 +503,7 @@ dropped (`claimedQuestIds`).
 | 3 | `pmdMissions` v1 with the claim record (migration, fixture); the board's "Turned in" section and the daily tab's detail | pmd-online | data half #6953; board half #5360 (parent, until its child id is recorded) |
 | 4 | The arrival step in `performHubEntryFlow`, the parallel server words and notice, the quest scenes without a handout, the summary dialog, rank-ups after it; en/es/ja strings | pmd-online | #6955 |
 | 5 | Results screen wording, the dev tools' story-jump line, doc 05 §2 and §5 updated, this doc brought up to what shipped | pmd-online | wording with #6955; docs 2026-12-17 |
-| 6 | e2e: `hub.spec.ts`'s board test gains the return journey (a job completed through the test API, `reenterScene`, the summary, the board's Turned in row), not a new file | pmd-online | not yet |
+| 6 | e2e: `hub.spec.ts`'s board test gains the return journey (a job completed through the test API, `reenterScene`, the summary, the board's Turned in row), not a new file | pmd-online | 2026-12-17, all but the Turned in row, which goes in with child 3's board half |
 
 ## Open items
 
@@ -522,6 +522,12 @@ dropped (`claimedQuestIds`).
 - #5360 done: child 5's doc half, this revision and doc 05 §2 and §5
   (2026-12-17), filed under the parent here until its child ticket id is
   recorded.
-- #5360: child 6, the e2e return journey in `hub.spec.ts`, after child 3's
-  board half. Its child ticket id is to replace the parent's here when it is
-  filed or found.
+- #5360 done: child 6, the e2e return journey in `hub.spec.ts` (2026-12-17):
+  a job completed through the test API, `reenterScene`, the "Jobs turned
+  in" summary read and closed by keyboard, the doc `claimed` with an
+  `arrival` claim record, and no Claim or Abandon left for it on the
+  Accepted tab. Its child ticket id is to replace the parent's here when it
+  is filed or found.
+- #5360: the read-only "Turned in" row asserted in that same test, which
+  child 3's board half adds with the section (the test's comment marks the
+  place).
