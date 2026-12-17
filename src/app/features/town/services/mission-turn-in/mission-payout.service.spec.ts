@@ -61,7 +61,7 @@ describe('MissionPayoutService', () => {
 
     it('owes the items, pays money and RP in one commit, flips the ledger, then clears the receipt', async () => {
         const payout = setup();
-        const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: 'oran_berry', treasure: null });
+        const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: 'oran_berry', treasure: null, via: 'board' });
         expect(order).toEqual([
             `grant mission:${mission.id}:reward`,
             `grant mission:${mission.id}:bonus`,
@@ -89,7 +89,7 @@ describe('MissionPayoutService', () => {
     it('pays no money or RP for a job the ledger refused, and flips nothing', async () => {
         const payout = setup();
         claimAnswer = null;
-        expect(await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null })).toBeNull();
+        expect(await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null, via: 'board' })).toBeNull();
         expect(order).toEqual([`grant mission:${mission.id}:reward`, `pay ${mission.id} money 40 rp 30`]);
     });
 
@@ -97,21 +97,21 @@ describe('MissionPayoutService', () => {
         const payout = setup();
         claimAnswer = { claimed: false, crossed: [RANK_TIERS[1]] };
         statusTaken = false;
-        expect(await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null })).toBeNull();
+        expect(await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null, via: 'board' })).toBeNull();
         expect(order).toEqual([`grant mission:${mission.id}:reward`, `pay ${mission.id} money 40 rp 30`, 'claimed']);
     });
 
     it('a replay (receipt found, nothing added) still flips, clears and shows the tiers the first claim recorded', async () => {
         const payout = setup();
         claimAnswer = { claimed: false, crossed: [RANK_TIERS[1], RANK_TIERS[2]] };
-        const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null });
+        const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null, via: 'board' });
         expect(payment?.crossed).toEqual([RANK_TIERS[1], RANK_TIERS[2]]);
         expect(order.slice(-3)).toEqual(['claimed', `clear ${mission.id}`, 'dirty']);
     });
 
     it('pays a points-only rescue its RP alone: no reward item, offer, treasure or money', async () => {
         const payout = setup();
-        const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: 'oran_berry', treasure: 'max_elixir', pointsOnly: true });
+        const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: 'oran_berry', treasure: 'max_elixir', pointsOnly: true, via: 'board' });
         expect(order).toEqual([`pay ${mission.id} money 0 rp 30`, 'claimed', `clear ${mission.id}`, 'dirty']);
         expect(order.some(step => step.startsWith('grant'))).toBe(false);
         expect(payment).toEqual({ itemNames: [], crossed: [RANK_TIERS[1]], egg: null });
@@ -120,7 +120,7 @@ describe('MissionPayoutService', () => {
     it('pays a points-only rescue nothing at all once the ledger has it', async () => {
         const payout = setup();
         claimAnswer = null;
-        expect(await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null, pointsOnly: true })).toBeNull();
+        expect(await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null, pointsOnly: true, via: 'board' })).toBeNull();
         expect(order).toEqual([`pay ${mission.id} money 0 rp 30`]);
     });
 
@@ -130,7 +130,7 @@ describe('MissionPayoutService', () => {
 
         it('is handed over with the items, before the ledger flip, and its receipt comes back', async () => {
             const payout = setup();
-            const payment = await payout.pay({ id: daily.id }, daily, { bonusItem: null, treasure: null, egg });
+            const payment = await payout.pay({ id: daily.id }, daily, { bonusItem: null, treasure: null, egg, via: 'board' });
             expect(order).toEqual([
                 `grant mission:${daily.id}:reward`,
                 `egg mission:${daily.id}:egg`,
@@ -148,15 +148,15 @@ describe('MissionPayoutService', () => {
             for (const answer of ['storage', 'holding', 'duplicate'] as const) {
                 const payout = setup();
                 eggAnswer = answer;
-                expect((await payout.pay({ id: daily.id }, daily, { bonusItem: null, treasure: null, egg }))?.egg).toBe(answer);
+                expect((await payout.pay({ id: daily.id }, daily, { bonusItem: null, treasure: null, egg, via: 'board' }))?.egg).toBe(answer);
                 TestBed.resetTestingModule();
             }
         });
 
         it('is null on a job without one, and never asked for on a points-only rescue', async () => {
             const payout = setup();
-            expect((await payout.pay({ id: daily.id }, daily, { bonusItem: null, treasure: null }))?.egg).toBeNull();
-            const points = await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null, egg, pointsOnly: true });
+            expect((await payout.pay({ id: daily.id }, daily, { bonusItem: null, treasure: null, via: 'board' }))?.egg).toBeNull();
+            const points = await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null, egg, pointsOnly: true, via: 'board' });
             expect(points?.egg).toBeNull();
             expect(order.some(step => step.startsWith('egg'))).toBe(false);
         });
