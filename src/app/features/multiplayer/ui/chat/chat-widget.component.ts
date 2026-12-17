@@ -252,9 +252,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
  *
  * T (also Y or /) toggles between them, ENTER opens the composer where the
  * scene has not already claimed the key (`enterOpensComposer`), SENDING
- * returns to resting and hands focus back to the game, and Escape, the
- * corner arrow or a click or tap anywhere outside the panel returns to
- * resting without sending, the draft kept (owner playtest 2026-11-14). Tab
+ * keeps the composer open with focus in the field, so the next line is
+ * typed at once (owner 2026-12-17, #6941), and Escape, the corner arrow or
+ * a click or tap anywhere outside the panel returns to resting, the draft
+ * kept (owner playtest 2026-11-14). Tab
  * or Shift+Tab out of the panel is the keyboard's click outside: it rests
  * too, and focus goes on to where the key sent it (`onPanelFocusOut`).
  *
@@ -2776,30 +2777,32 @@ export class ChatWidgetComponent {
     }
 
     /**
-     * Send, then get out of the way.
+     * Send, and stay in the field for the next line.
      *
-     * Owner, 2026-09-21: "once you send the input, it should close the text
-     * input and go back to the very transparent background view." So a
-     * successful send is also the end of the composing state, and
-     * `closePanel()` is what hands focus back to the canvas — otherwise the
-     * next SPACE is typed into a field the player thinks they have left.
+     * Owner, 2026-12-17 (#6941 bug 3): after Enter sends, the next message
+     * must not need a click. So a successful send clears the draft and
+     * keeps the composer open, with focus in `.talk-input`: from Enter
+     * focus never left, and from a pointer press on Send `focusTalkInput`
+     * puts it back. This replaces the owner's 2026-09-21 rule ("once you
+     * send the input, it should close the text input"). The ways out are
+     * the composer's own and unchanged: Escape, the corner arrow, a click
+     * or tap outside, Tab or Shift+Tab out, pad B or SELECT, and T, Y or /
+     * from outside the field.
      *
-     * The on-screen keyboard is the one exception. It is a pad/touch text
-     * surface the player navigated INTO, several presses deep, and closing
-     * it out from under them after one line would make sending a second
-     * line cost the whole trip again. B (or the close button) is the way
-     * out of that one, exactly as it was.
+     * With the on-screen keyboard open nothing moves: the player is in its
+     * grid, several presses deep, and the field is read-only under it.
+     * `focusTalkInput` already leaves focus alone while the grid is up.
      *
      * A REFUSED send (throttled, filtered, empty, Team Talk off) leaves the
-     * composer open with the draft intact — closing on a message that never
-     * went anywhere is how a player loses a line without being told.
+     * composer open with the draft intact, so a player never loses a line
+     * without being told.
      */
     protected sendTeamTalk(text = this.talkInput()?.nativeElement.value ?? this.draft()): void {
         if (!this.chat.sendTeamTalk(text)) return;
         this.draft.set('');
         const input = this.talkInput()?.nativeElement;
         if (input) input.value = '';
-        if (!this.keyboardOpen()) this.closePanel();
+        this.focusTalkInput();
     }
 
     protected isMutedEntry(entry: ChatEntry): boolean {
