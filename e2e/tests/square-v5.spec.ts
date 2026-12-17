@@ -2,16 +2,31 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../helpers/fixtures';
+import { waitForPlayerControl, walkIntoExit } from '../helpers/walk';
+import {
+    GUILD_STAIRS_BEAT,
+    GUILD_STAIRS_STATION,
+    SQUARE_V5_GUILD_BANNER,
+    SQUARE_V5_GUILD_STAIRS,
+    v5GuildStairsDrawn,
+} from '@pmd-app/features/town/scenes/hub-world/square-guild-stairs';
 
 /**
  * Square v5, every player's square (owner 2026-10-23), as a player meets it.
  *
  * The first test is the default itself: a save with no flags, no `?dev` and
- * no pin stands in v5 read off the CDN (the live contract), with the ground
- * where Sudowoodo's stall stood open and offering nothing (his stall moved
- * to the player's base on 2026-11-21, `wares-shelves.spec.ts`). The
- * square-entry smoke (`plot-round-trip`) asserts the same default on the
- * deploy tier.
+ * no pin stands in v5 read off the CDN (the live contract), with no stall
+ * where Sudowoodo's stood (his stall moved to the player's base on
+ * 2026-11-21, `wares-shelves.spec.ts`): that grass is the guild's stairs now
+ * (doc 87 §3.5, G-3), so its prompt is `stairs`. Whether the live contract
+ * DRAWS the stairwell is the H2 re-export's to say (`v5GuildStairsDrawn`,
+ * its banner), and the test reads the contract it got, as the atlas check
+ * does: without the banner the station stands on the stall's old ground,
+ * placed from code; with it, the banner stands, and down the stairs from
+ * their head is the guild hall, the journey that proves the drawn stairs
+ * line up with the code's. That walk ends the test in the hall, which the
+ * next reset walks home from. The square-entry smoke (`plot-round-trip`)
+ * asserts the same default on the deploy tier.
  *
  * The second is the night and the depth, on a committed fixture
  * (`e2e/fixtures/square-v5/`, cut from the live contract: its real stations
@@ -140,7 +155,7 @@ test.describe('square v5, the default square', () => {
         await game.skipWithoutAssets(['feature/hub-world/square-v5/square-v5.json']);
         const liveBytes = await (await page.request.get(LIVE_CONTRACT)).body();
         const live = JSON.parse(liveBytes.toString('utf8').replace(/^\uFEFF/, '')) as {
-            objects: { id: string }[];
+            objects: { id: string; x: number; y: number; footY: number }[];
             stations: Record<string, { x: number; y: number; approach?: { x: number; y: number } }>;
         };
 
@@ -184,17 +199,30 @@ test.describe('square v5, the default square', () => {
         }
         for (const [key, at] of Object.entries(moved)) expect(stations.stations.find(station => station.key === key), key).toMatchObject(at);
 
-        // Where the stall stood: open grass a walker stands on, offering no
-        // walk-up (no empty stall, no dead prompt), and no station to open.
-        const where = live.stations['wareshop'];
-        if (where?.approach) {
-            await place(page, where.approach.x, where.approach.y);
+        // Where the stall stood: no stall and no station to open, and the
+        // ground the guild's stairs took (doc 87 §3.5, G-3). Undrawn, that
+        // is grass a walker stands on with the stairs' prompt, the station
+        // placed from code (`square-v5-reach.spec.ts` "where the stall
+        // stood…"). Drawn, it is the stairwell itself, walled; the banner
+        // stands where the export put it and the prompt is at the stair head.
+        const drawnStairs = v5GuildStairsDrawn(live);
+        test.info().annotations.push({ type: 'square-v5-guild-stairs', description: drawnStairs ? 'drawn' : 'not drawn' });
+        expect(stations.stations.map(station => station.key)).not.toContain('wareshop');
+        expect(stations.stations.map(station => station.key)).toContain(GUILD_STAIRS_STATION);
+        const promptReadyAt = async (x: number, y: number): Promise<void> => {
+            await place(page, x, y);
             await expect.poll(async () => {
                 const now = await hubStations(page);
                 return now?.promptReady ? now.prompt : 'not ready';
-            }).toBeNull();
+            }, `prompt at (${x},${y})`).toBe(GUILD_STAIRS_STATION);
+        };
+        if (drawnStairs) {
+            expect((await report(page))?.objects.map(object => object.id)).toContain(SQUARE_V5_GUILD_BANNER.id);
+            await promptReadyAt(SQUARE_V5_GUILD_STAIRS.x, SQUARE_V5_GUILD_STAIRS.y);
+        } else {
+            const where = live.stations['wareshop'];
+            if (where?.approach) await promptReadyAt(where.approach.x, where.approach.y);
         }
-        expect(stations.stations.map(station => station.key)).not.toContain('wareshop');
 
         // The east road (owner playtest 2026-11-22): in front of the board
         // the prompt names the board; a step short of the gate's posts it
@@ -211,6 +239,27 @@ test.describe('square v5, the default square', () => {
         await promptAt(board.x, board.y, 'board');
         await promptAt(896, board.y, null);
         await promptAt(906, board.y, 'exit:gate');
+
+        // Drawn: down the stairs, by real input. The stairs are lit once Team
+        // Alakazam's scene has opened the guild's books (doc 87 §3.3; dark,
+        // walking into them only says so), and the square reads that at
+        // entry, so the beat is arranged and the square entered again. Then
+        // up from the stair head onto the bottom step goes down to the hall
+        // (`GUILD_STAIRS_DOWN`). The page is left there for the next reset.
+        if (drawnStairs) {
+            await page.evaluate(async beat => {
+                const api = (window as any).__pmdTestApi;
+                await api.arrange(async () => {
+                    await api.markStoryBeat('act1.lugia');
+                    await api.markStoryBeat(beat);
+                });
+            }, GUILD_STAIRS_BEAT);
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.reenterScene())).toBe(true);
+            await waitForPlayerControl(page, 30_000);
+            await promptReadyAt(SQUARE_V5_GUILD_STAIRS.x, SQUARE_V5_GUILD_STAIRS.y);
+            await walkIntoExit(page, 'ArrowUp', 'GuildHallScene');
+            expect(await page.evaluate(() => (window as any).__pmdTestApi.currentScene())).toBe('GuildHallScene');
+        }
     });
 });
 
