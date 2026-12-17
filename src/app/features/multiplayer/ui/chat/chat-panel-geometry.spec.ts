@@ -152,13 +152,46 @@ describe('chat-panel-geometry', () => {
             expect(expanded.bottom).toBe(900);
         });
 
-        it('resizes the width only: the left edge, the foot and both heights stay', () => {
-            const { drawn, expanded } = collapsedDragRects('resize', start, EXPANDED, 80, -300, FRAME);
+        it('resizes sideways in width only: the left edge, the foot and both heights stay', () => {
+            const { drawn, expanded, grown } = collapsedDragRects('resize', start, EXPANDED, 80, 0, FRAME);
+            expect(grown).toBe(false);
             expect(drawn).toEqual(rect(100, 804, 680, 96));
             expect(expanded).toEqual(rect(100, 900 - EXPANDED, 680, EXPANDED));
+            // Down never pulls it shorter than its collapsed self.
             const narrow = collapsedDragRects('resize', start, EXPANDED, -5000, 5000, FRAME);
+            expect(narrow.grown).toBe(false);
             expect(narrow.drawn).toEqual(rect(100, 804, 432, 96));
             expect(narrow.expanded.bottom - narrow.expanded.top).toBe(EXPANDED);
+        });
+
+        it('grows up from the collapsed height as the grip goes up, never snapping to the expanded height (owner 2026-12-17)', () => {
+            for (const dy of [-1, -10, -40, -66, -100, -300]) {
+                const { drawn, grown } = collapsedDragRects('resize', start, EXPANDED, 80, dy, FRAME);
+                expect(grown).toBe(true);
+                expect(drawn).toEqual(rect(100, 804 + dy, 680, 96 - dy));
+            }
+        });
+
+        it('saves the grown box as the expanded one: the dragged size, on the same left edge and foot', () => {
+            const { drawn, expanded } = collapsedDragRects('resize', start, EXPANDED, 80, -300, FRAME);
+            expect(drawn).toEqual(rect(100, 504, 680, 396));
+            expect(expanded).toEqual(drawn);
+        });
+
+        it('raises a grown box let go short of the minimum to it, upward from the foot', () => {
+            const { drawn, expanded } = collapsedDragRects('resize', start, EXPANDED, 0, -30, FRAME);
+            expect(drawn).toEqual(rect(100, 774, 600, 126));
+            expect(expanded).toEqual(rect(100, 900 - 162, 600, 162));
+        });
+
+        it('grows no further than the top of the safe viewport', () => {
+            const { drawn, expanded } = collapsedDragRects('resize', start, EXPANDED, 0, -5000, FRAME);
+            expect(drawn).toEqual(rect(100, 0, 600, 900));
+            expect(expanded).toEqual(drawn);
+        });
+
+        it('says a move never grows it', () => {
+            expect(collapsedDragRects('move', start, EXPANDED, 0, -300, FRAME).grown).toBe(false);
         });
     });
 

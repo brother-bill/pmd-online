@@ -319,6 +319,18 @@ hidden entry point costs. The fade uses `visibility`, not `aria-hidden`: the
 log is a focusable `role="log"` region, so `aria-hidden` on it would be a
 4.1.2 violation and a tab stop into nothing.
 
+**A collapsed panel grows from where it is.** On a desktop the panel has
+Move and Resize grips (#6128). A folded or faded panel is moved at its own
+height, its foot anchored, and what is saved is the expanded panel standing
+on that foot (#6941). Resize grows the collapsed panel in width AND height:
+owner, 2026-12-17: it grows from the collapsed height as the grip goes up,
+by pointer, arrow key or d-pad, with no snap to the saved expanded size,
+and the drop ends it expanded at the size it was let go at (raised upward
+from its foot to `BALANCE.chatFloat`'s minimum height if it is let go short
+of that). A sideways resize that never makes it taller changes the width
+only and leaves it collapsed. The geometry is `collapsedDragRects`
+(`chat-panel-geometry.ts`).
+
 **And it is not there during a dungeon cutscene.** A boss intro or outro is a
 composed shot; a combat log floating over it is a blemish on it. The hub and
 the districts deliberately keep chat up through *their* cutscenes — there the

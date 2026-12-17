@@ -596,6 +596,11 @@ describe('ChatWidgetComponent — moved and resized while collapsed (#6941 bug 1
         return input === 'keyboard' ? () => handle.click() : () => ui.pad.press(LibGamepadButton.A);
     }
 
+    /** Each side within a 20th of a px: a saved layout's fractions are rounded. */
+    function expectBox(actual: NoticeRect, expected: NoticeRect) {
+        for (const side of ['left', 'top', 'right', 'bottom'] as const) expect(actual[side]).toBeCloseTo(expected[side], 1);
+    }
+
     /** As tall as its content, the footer at its foot: no height written that could leave space under it. */
     function expectContentSized(ui: Ui, height: number) {
         const panel = ui.panel()!;
@@ -651,12 +656,14 @@ describe('ChatWidgetComponent — moved and resized while collapsed (#6941 bug 1
         expect(ui.drawn().bottom - ui.drawn().top).toBeCloseTo(expandedHeight, 1);
     });
 
-    it.each(CASES)('resizes the $rest $place panel by $input in width only: left edge, foot and both heights stay', async ({ place, rest, input }) => {
+    it.each(CASES)('resizes the $rest $place panel by $input sideways in width only: left edge, foot and both heights stay', async ({ place, rest, input }) => {
         const { ui, tick, emPx, expandedHeight } = await collapsed(place, rest);
         const start = ui.drawn();
         const dx = 6 * STEP;
-        const drop = grabAndDrag(ui, tick, ui.resize()!, input, dx, -3 * STEP);
+        // Down as well: the grip never pulls it shorter than its collapsed self.
+        const drop = grabAndDrag(ui, tick, ui.resize()!, input, dx, 2 * STEP);
         tick();
+        expect(ui.panel()!.classList).toContain('log-folded');
         expect(ui.drawn().left).toBeCloseTo(start.left, 1);
         expect(ui.drawn().right).toBeCloseTo(start.right + dx, 1);
         expect(ui.drawn().bottom).toBeCloseTo(start.bottom, 1);
@@ -677,6 +684,134 @@ describe('ChatWidgetComponent — moved and resized while collapsed (#6941 bug 1
         tick();
         expect(ui.drawn().bottom).toBeCloseTo(start.bottom, 1);
         expect(ui.drawn().bottom - ui.drawn().top).toBeCloseTo(expandedHeight, 1);
+    });
+
+    it.each(CASES)('grows the $rest $place panel by $input from its collapsed height, in width and height, and ends expanded at the dragged size (owner 2026-12-17)', async ({ place, rest, input }) => {
+        const { ui, tick, emPx } = await collapsed(place, rest);
+        const start = ui.drawn();
+        // Woken at the grab: the folded panel's two lines are where it grows from.
+        const from = CONTENT_HEIGHT.folded;
+        const handle = ui.resize()!;
+        const dx = 2 * STEP;
+        const steps = 4;
+        const heights: number[] = [];
+        let drop: () => void;
+        if (input === 'pointer') {
+            handle.dispatchEvent(pointer('pointerdown', 500, 500));
+            for (let i = 1; i <= steps; i++) {
+                handle.dispatchEvent(pointer('pointermove', 500 + dx, 500 - i * STEP));
+                tick();
+                heights.push(ui.drawn().bottom - ui.drawn().top);
+            }
+            drop = () => handle.dispatchEvent(pointer('pointerup', 500 + dx, 500 - steps * STEP));
+        } else {
+            drop = grabAndDrag(ui, tick, handle, input, dx, 0);
+            for (let i = 1; i <= steps; i++) {
+                if (input === 'keyboard') ui.key(handle, 'ArrowUp');
+                else expect(ui.pad.press(LibGamepadButton.DPAD_UP)).toBe(true);
+                tick();
+                heights.push(ui.drawn().bottom - ui.drawn().top);
+            }
+        }
+
+        // Every frame of the drag: one step taller than the last, from the
+        // collapsed height, never the saved expanded height.
+        heights.forEach((height, i) => expect(height).toBeCloseTo(from + (i + 1) * STEP, 1));
+        const grown = from + steps * STEP;
+        const panel = ui.panel()!;
+        expect(panel.classList).toContain('layout-dragging');
+        // Unfolded for the preview: the whole log in the box it is dragged to.
+        expect(panel.classList).not.toContain('log-folded');
+        expect(panel.classList).not.toContain('idle');
+        expect(ui.drawn().left).toBeCloseTo(start.left, 1);
+        expect(ui.drawn().right).toBeCloseTo(start.right + dx, 1);
+        expect(ui.drawn().bottom).toBeCloseTo(start.bottom, 1);
+        // The fade holds off however long the drag takes.
+        vi.advanceTimersByTime(BALANCE.chatIdleFadeMs * 3);
+        tick();
+        expect(ui.panel()!.classList).not.toContain('log-folded');
+        expect(ui.drawn().bottom - ui.drawn().top).toBeCloseTo(grown, 1);
+
+        drop();
+        tick();
+        // Expanded, at the size it was let go at, on the same left edge and foot: nothing jumps.
+        const after = ui.panel()!;
+        expect(after.classList).toContain('floating');
+        expect(after.classList).not.toContain('layout-dragging');
+        expect(after.classList).not.toContain('log-folded');
+        expect(ui.root.querySelector('.chat-panel .log-fold')!.getAttribute('aria-expanded')).toBe('true');
+        expectBox(ui.drawn(), { left: start.left, top: start.bottom - grown, right: start.right + dx, bottom: start.bottom });
+        const saved = ui.settings.chatLayout()!;
+        expect(saved.widthEm).toBeCloseTo((start.right - start.left + dx) / emPx, 3);
+        expect(saved.heightEm).toBeCloseTo(grown / emPx, 3);
+        expect(ui.announced()).toBe('story.chat.layout.resized');
+
+        // Expanded by the player's own drag, it stays expanded however long it is quiet.
+        vi.advanceTimersByTime(BALANCE.chatIdleFadeMs * 3);
+        tick();
+        expect(ui.panel()!.classList).not.toContain('log-folded');
+        expect(ui.panel()!.classList).not.toContain('idle');
+        expect(ui.drawn().bottom - ui.drawn().top).toBeCloseTo(grown, 1);
+
+        // Folded again, it collapses onto the same foot.
+        ui.root.querySelector<HTMLButtonElement>('.chat-panel .log-fold')!.click();
+        tick();
+        expect(ui.drawn().bottom).toBeCloseTo(start.bottom, 1);
+        expectContentSized(ui, CONTENT_HEIGHT.folded);
+    });
+
+    it('grows a folded docked panel by an arrow without a grab: one step taller, expanded', async () => {
+        const { ui, tick, emPx } = await collapsed('docked', 'folded');
+        ui.resize()!.focus();
+        ui.key(ui.resize()!, 'ArrowUp');
+        tick();
+        const grown = CONTENT_HEIGHT.folded + STEP;
+        expect(ui.panel()!.classList).not.toContain('log-folded');
+        expectBox(ui.drawn(), { ...DOCKED, top: DOCKED.bottom - grown });
+        expect(ui.settings.chatLayout()!.heightEm).toBeCloseTo(grown / emPx, 3);
+    });
+
+    it('puts a growing folded panel back on Escape: folded, nothing saved, nothing left written', async () => {
+        const { ui, tick } = await collapsed('docked', 'folded');
+        const handle = ui.resize()!;
+        handle.focus();
+        handle.click();
+        ui.key(handle, 'ArrowUp');
+        ui.key(handle, 'ArrowUp');
+        // Unfolded with its height, before any render: the docked preview is written at once.
+        expect(ui.panel()!.classList).not.toContain('log-folded');
+        expect(ui.drawn()).toEqual({ ...DOCKED, top: DOCKED.bottom - CONTENT_HEIGHT.folded - 2 * STEP });
+        // Put back before any render either: the fold comes back all the same.
+        ui.key(handle, 'Escape');
+        expect(ui.panel()!.classList).toContain('log-folded');
+        tick();
+        expect(ui.settings.chatLayout()).toBeUndefined();
+        const panel = ui.docked()!;
+        expect(panel.classList).toContain('log-folded');
+        expect(panel.style.transform).toBe('');
+        expect(panel.style.width).toBe('');
+        expect(panel.style.height).toBe('');
+        expect(ui.drawn()).toEqual({ ...DOCKED, top: DOCKED.bottom - CONTENT_HEIGHT.folded });
+        expect(ui.announced()).toBe('story.chat.layout.restored');
+    });
+
+    it('folds the preview again when the grip comes back down to the collapsed height', async () => {
+        const { ui, tick, expandedHeight, emPx } = await collapsed('floating', 'folded');
+        const start = ui.drawn();
+        const handle = ui.resize()!;
+        handle.dispatchEvent(pointer('pointerdown', 500, 500));
+        handle.dispatchEvent(pointer('pointermove', 500, 500 - 2 * STEP));
+        tick();
+        expect(ui.panel()!.classList).not.toContain('log-folded');
+        handle.dispatchEvent(pointer('pointermove', 500, 500 + STEP));
+        tick();
+        expect(ui.panel()!.classList).toContain('log-folded');
+        expectContentSized(ui, CONTENT_HEIGHT.folded);
+        handle.dispatchEvent(pointer('pointerup', 500, 500 + STEP));
+        tick();
+        expect(ui.panel()!.classList).toContain('log-folded');
+        expect(ui.drawn().bottom).toBeCloseTo(start.bottom, 1);
+        expect(ui.settings.chatLayout()!.heightEm).toBeCloseTo(expandedHeight / emPx, 3);
     });
 
     it('steps a folded docked panel by an arrow without a grab, at its own height', async () => {

@@ -19,8 +19,10 @@
  *   it return when it closes.
  * - The panel is anchored bottom-left: a resize keeps its left edge and its
  *   foot, so dragging the grip up or right grows it (`resizedRect`).
- * - A collapsed panel is dragged at its own drawn height, and its drop saves
- *   the expanded box on the same foot (`collapsedDragRects`, #6941).
+ * - A collapsed panel is moved at its own drawn height, and its drop saves
+ *   the expanded box on the same foot; a resize grows it from that height,
+ *   and a drop that grew it ends expanded at the dragged size
+ *   (`collapsedDragRects`, #6941).
  */
 
 import type { ChatLayout } from '../../../../core/services/ui-settings/chat-layout-prefs';
@@ -136,24 +138,44 @@ export function resizedRect(start: NoticeRect, dx: number, dy: number, frame: Pa
 
 /** What a handle does to a collapsed panel: the box drawn now, and the box a drop saves. */
 export interface CollapsedDragRects {
-    /** The collapsed panel's own height, standing on the expanded box's foot. */
+    /**
+     * The box drawn now. Moved, or resized sideways only, it is the
+     * collapsed panel's own height standing on the expanded box's foot;
+     * grown (`grown`), it is the dragged box itself.
+     */
     readonly drawn: NoticeRect;
-    /** The expanded panel at the same left edge, width and foot: what is saved. */
+    /**
+     * What a drop saves as the expanded panel: on the same left edge and
+     * foot as `drawn`, at the minimum size or more.
+     */
     readonly expanded: NoticeRect;
+    /**
+     * A resize that has made the panel taller than its collapsed self
+     * (#6941, owner 2026-12-17). It is drawn unfolded at the dragged
+     * height, and a drop ends it expanded there.
+     */
+    readonly grown: boolean;
 }
 
 /**
  * A move or a resize of the COLLAPSED panel, folded to its newest lines or
  * faded to its footer (#6941 bug 1). The saved layout is the expanded
- * panel's, so the drag works on the expanded box that stands on the
- * collapsed one's foot (`expandedHeight` tall), and the collapsed panel is
- * drawn at its own height on that box's foot. Nothing is raised to the
- * minimum height but the expanded box, so the preview has no empty space
- * under its footer, and the foot stays where the expanded panel fits above
- * it: expanding later grows it upward from the same foot.
+ * panel's, and the collapsed panel's foot is the expanded one's: expanding
+ * grows it upward from where it stands.
  *
- * A resize changes the width only: the left edge and the foot stay, and the
- * drag's vertical part is ignored, so the expanded height is kept.
+ * - A move drags the expanded box that stands on the collapsed one's foot
+ *   (`expandedHeight` tall), and draws the collapsed panel at its own height
+ *   on that box's foot. Nothing is raised to the minimum height but the
+ *   expanded box, so the preview has no empty space under its footer, and
+ *   the foot stays where the expanded panel fits above it.
+ * - A resize keeps the left edge and the foot, and its height grows
+ *   continuously FROM THE COLLAPSED HEIGHT as the grip goes up (owner
+ *   2026-12-17: no snap to the saved expanded size). The collapsed height
+ *   is its floor while it drags, so the grip never pulls it shorter than it
+ *   was. Grown, what a drop saves is the dragged box, raised upward from
+ *   its foot to the minimum height when it is let go short of that. Not
+ *   grown (a sideways drag), it is the width only, and the expanded height
+ *   is kept, as for a move.
  */
 export function collapsedDragRects(
     kind: 'move' | 'resize',
@@ -163,12 +185,29 @@ export function collapsedDragRects(
     dy: number,
     frame: PanelFrame,
 ): CollapsedDragRects {
+    const bounds = safeViewport(frame.viewport, frame.insets);
+    const min = minWithin(frame, bounds);
+    if (kind === 'resize') {
+        // Anchored as resizedRect anchors an expanded panel.
+        const left = clampInto(start.left, bounds.left, bounds.right - min.width);
+        const bottom = clampInto(start.bottom, bounds.top + min.height, bounds.bottom);
+        const w = clampInto(width(start) + dx, min.width, bounds.right - left);
+        const h = clampInto(height(start) - dy, height(start), bottom - bounds.top);
+        if (h > height(start)) {
+            const tall = clampInto(h, min.height, bottom - bounds.top);
+            return {
+                drawn: { left, top: bottom - h, right: left + w, bottom },
+                expanded: { left, top: bottom - tall, right: left + w, bottom },
+                grown: true,
+            };
+        }
+    }
     // Raised to the minimum upward from the foot, so the foot is where it stays.
-    const tall = Math.max(expandedHeight, minWithin(frame, safeViewport(frame.viewport, frame.insets)).height);
+    const tall = Math.max(expandedHeight, min.height);
     const expandedStart: NoticeRect = { ...start, top: start.bottom - tall };
     const expanded = kind === 'move' ? movedRect(expandedStart, dx, dy, frame) : resizedRect(expandedStart, dx, 0, frame);
     const drawn: NoticeRect = { ...expanded, top: expanded.bottom - height(start) };
-    return { drawn, expanded };
+    return { drawn, expanded, grown: false };
 }
 
 /** What `solveFloatingRect` needs besides the layout. */
