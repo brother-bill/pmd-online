@@ -30,6 +30,7 @@ import {
     unfinishedSends,
     withEntry,
     withoutSend,
+    withoutSettled,
 } from '../lib/rescue-thanks/rescue-thanks-journal';
 import type { ReceiveEntry, SendEntry } from '../lib/rescue-thanks/rescue-thanks-journal';
 import {
@@ -415,7 +416,20 @@ export class RescueThanksService {
             const done = await this.collect(entry, active);
             if (done) collected.push(done);
         }
+        await this.pruneSettled(active);
         return collected;
+    }
+
+    /**
+     * Drop settled receipts past the contract's keep window, so the journal
+     * stays bounded. Written only when something goes; no goods move, so
+     * the next push carries it (no `markDirty`).
+     */
+    private pruneSettled(active: () => boolean): Promise<void> {
+        return this.writeJournal(active, journal => {
+            const kept = withoutSettled(journal, Date.now());
+            return kept === journal ? { result: undefined } : { journal: kept, result: undefined };
+        }, undefined);
     }
 
     /** "<fromName> of <teamName> sent you <gift> as thanks", one scene each. */

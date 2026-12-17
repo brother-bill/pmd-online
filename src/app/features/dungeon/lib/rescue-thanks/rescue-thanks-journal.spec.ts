@@ -1,4 +1,5 @@
-import { RescueThanksJournalSchema } from '@singularity/pmd-contracts';
+import { RESCUE_THANKS_KEEP_DAYS, RescueThanksJournalSchema } from '@singularity/pmd-contracts';
+import type { RescueThanksJournal } from '@singularity/pmd-contracts';
 import {
     checkedEntry,
     queuedReceipt,
@@ -12,7 +13,9 @@ import {
     unfinishedSends,
     withEntry,
     withoutSend,
+    withoutSettled,
 } from './rescue-thanks-journal';
+import type { ReceiveEntry, SendEntry } from './rescue-thanks-journal';
 
 const NOW = '2026-10-16T12:00:00.000Z';
 const REQUEST = '6cc67019-fc4d-4e88-a080-1fc395a1a1f1';
@@ -62,5 +65,70 @@ describe('rescue thank-you journal', () => {
         const collected = { ...base, thanksId: 5, phase: 'collected' as const };
         const journal = withEntry(withEntry(withEntry({}, { ...base, thanksId: 6 }), applied), collected);
         expect(uncollectedReceipts(journal)).toEqual([applied]);
+    });
+
+    describe('withoutSettled', () => {
+        const DAY_MS = 24 * 60 * 60 * 1000;
+        const NOW_MS = Date.parse(NOW);
+        /** An ISO stamp `days` before NOW. */
+        const ago = (days: number) => new Date(NOW_MS - days * DAY_MS).toISOString();
+        const PAST = ago(RESCUE_THANKS_KEEP_DAYS + 1);
+        const INSIDE = ago(RESCUE_THANKS_KEEP_DAYS - 1);
+        const ANCIENT = ago(365);
+
+        const send = (jobId: number, requestId: string, phase: SendEntry['phase'], updatedAt: string): SendEntry => ({
+            ...sendIntent(jobId, requestId, { kind: 'poke', amount: 5 }, ANCIENT),
+            phase,
+            thanksId: phase === 'intent' ? null : 100 + jobId,
+            updatedAt,
+        });
+        const receive = (thanksId: number, phase: ReceiveEntry['phase'], updatedAt: string): ReceiveEntry => ({
+            ...queuedReceipt(
+                { id: thanksId, jobId: 1, fromName: 'A', teamName: 'T', gift: { kind: 'poke', amount: 5 }, createdAt: ANCIENT },
+                ANCIENT,
+            ),
+            phase,
+            updatedAt,
+        });
+        const journalOf = (...entries: (SendEntry | ReceiveEntry)[]): RescueThanksJournal =>
+            entries.reduce<RescueThanksJournal>((journal, entry) => withEntry(journal, checkedEntry(entry)), {});
+
+        it('drops each settled phase once past the keep window, and keeps it inside', () => {
+            const oldDebited = send(1, REQUEST, 'debited', PAST);
+            const freshDebited = send(2, OTHER_REQUEST, 'debited', INSIDE);
+            const oldCollected = receive(3, 'collected', PAST);
+            const freshCollected = receive(4, 'collected', INSIDE);
+            const journal = journalOf(oldDebited, freshDebited, oldCollected, freshCollected);
+
+            const kept = withoutSettled(journal, NOW_MS);
+
+            expect(kept).toEqual(journalOf(freshDebited, freshCollected));
+            expect(RescueThanksJournalSchema.safeParse(kept).success).toBe(true);
+            // The input is not touched
+            expect(Object.keys(journal)).toHaveLength(4);
+        });
+
+        it('keeps every unfinished phase however old', () => {
+            const journal = journalOf(
+                send(1, REQUEST, 'intent', ANCIENT),
+                send(2, REQUEST, 'accepted', ANCIENT),
+                send(3, REQUEST, 'debiting', ANCIENT),
+                receive(4, 'queued', ANCIENT),
+                receive(5, 'delivering', ANCIENT),
+                receive(6, 'applied', ANCIENT),
+            );
+
+            expect(withoutSettled(journal, NOW_MS)).toBe(journal);
+        });
+
+        it('gives back the same object when nothing is dropped', () => {
+            const journal = journalOf(send(1, REQUEST, 'debited', INSIDE), receive(2, 'collected', INSIDE));
+            expect(withoutSettled(journal, NOW_MS)).toBe(journal);
+            const empty: RescueThanksJournal = {};
+            expect(withoutSettled(empty, NOW_MS)).toBe(empty);
+            // A clock that cannot be read drops nothing
+            const stale = journalOf(receive(3, 'collected', PAST));
+            expect(withoutSettled(stale, Number.NaN)).toBe(stale);
+        });
     });
 });

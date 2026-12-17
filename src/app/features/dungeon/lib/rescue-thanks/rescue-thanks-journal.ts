@@ -1,4 +1,4 @@
-import { RescueThanksJournalSchema } from '@singularity/pmd-contracts';
+import { RescueThanksJournalSchema, settledThanksPastKeep } from '@singularity/pmd-contracts';
 import type {
     RescueThanks,
     RescueThanksGift,
@@ -24,9 +24,12 @@ import type {
  *   credit, and after the item grant's own once-bound for an item, so a
  *   retried collect finds `applied` and adds nothing.
  *
- * Entries are never pruned once complete (the contract's rule), and a
- * journal that does not parse — a newer build's phase, a hand-edited save —
- * is refused whole: nothing is sent, credited or overwritten on top of it.
+ * A settled entry (a send at `debited`, a receive at `collected`) is pruned
+ * once the contract's keep window (`RESCUE_THANKS_KEEP_DAYS`) has passed
+ * since its last update (`withoutSettled`, on each hub visit); an unfinished
+ * one is kept however old. A journal that does not parse — a newer build's
+ * phase, a hand-edited save — is refused whole: nothing is sent, credited,
+ * pruned or overwritten on top of it.
  */
 
 export type SendEntry = Extract<RescueThanksJournalEntry, { direction: 'send' }>;
@@ -88,6 +91,18 @@ export function withEntry(
 export function withoutSend(journal: RescueThanksJournal, entry: SendEntry): RescueThanksJournal {
     const { [sendKey(entry.jobId, entry.requestId)]: _dropped, ...rest } = journal;
     return rest;
+}
+
+/**
+ * The journal without its settled receipts past the keep window
+ * (`settledThanksPastKeep`): the same object when there are none, so a
+ * caller can tell a pass that dropped nothing and skip the write.
+ */
+export function withoutSettled(journal: RescueThanksJournal, nowMs: number): RescueThanksJournal {
+    const stale = settledThanksPastKeep(journal, nowMs);
+    if (stale.length === 0) return journal;
+    const dropped = new Set(stale);
+    return Object.fromEntries(Object.entries(journal).filter(([key]) => !dropped.has(key)));
 }
 
 export function sendIntent(

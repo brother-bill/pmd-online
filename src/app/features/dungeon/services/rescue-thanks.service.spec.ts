@@ -3,6 +3,7 @@ import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { TranslationService } from '@singularity/ngx-utils';
+import { RESCUE_THANKS_KEEP_DAYS } from '@singularity/pmd-contracts';
 import type { RescueThanks, RescueThanksGift } from '@singularity/pmd-contracts';
 import { enInstant } from '../../../../testing/en-pack';
 import { servePmdApi, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
@@ -462,6 +463,55 @@ describe('RescueThanksService', () => {
             server.pending = [thanks(4, { kind: 'poke', amount: 10 })];
             expect(await served(service.receivePending())).toEqual([]);
             expect(save.profile.money).toBe(510);
+        });
+
+        it('prunes settled receipts past the keep window on a pass, and keeps the rest', async () => {
+            const DAY_MS = 24 * 60 * 60 * 1000;
+            const ago = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString();
+            const past = ago(RESCUE_THANKS_KEEP_DAYS + 1);
+            const fresh = ago(1);
+            const sendId = '6cc67019-fc4d-4e88-a080-1fc395a1a1f1';
+            const intentId = '2f1d9a4e-8c3b-4d7a-9e6f-5a0b1c2d3e4f';
+            const receipt = (id: number, updatedAt: string) => ({
+                direction: 'receive', jobId: 7, thanksId: id, fromName: 'A', teamName: 'T',
+                gift: { kind: 'poke', amount: 5 }, phase: 'collected', createdAt: past, updatedAt,
+            });
+            save.profile.rescueThanksJournal = {
+                'receive:1': receipt(1, past),
+                'receive:2': receipt(2, fresh),
+                [`send:8:${sendId}`]: {
+                    direction: 'send', jobId: 8, requestId: sendId, gift: { kind: 'poke', amount: 5 },
+                    thanksId: 30, phase: 'debited', createdAt: past, updatedAt: past,
+                },
+                // Unfinished: kept however old
+                [`send:9:${intentId}`]: {
+                    direction: 'send', jobId: 9, requestId: intentId, gift: { kind: 'poke', amount: 5 },
+                    thanksId: null, phase: 'intent', createdAt: past, updatedAt: past,
+                },
+            } as never;
+
+            expect(await served(service.receivePending())).toEqual([]);
+
+            expect(Object.keys(save.journal())).toEqual(['receive:2', `send:9:${intentId}`]);
+            // No goods moved: the next push carries it
+            expect(markDirty).not.toHaveBeenCalled();
+        });
+
+        it('writes nothing when no receipt is past the window, and leaves an unreadable journal alone', async () => {
+            const journal = {
+                'receive:1': {
+                    direction: 'receive', jobId: 7, thanksId: 1, fromName: 'A', teamName: 'T',
+                    gift: { kind: 'poke', amount: 5 }, phase: 'collected', createdAt: NOW, updatedAt: new Date().toISOString(),
+                },
+            };
+            save.profile.rescueThanksJournal = journal as never;
+            await served(service.receivePending());
+            expect(save.profile.rescueThanksJournal).toBe(journal);
+
+            const garbage = { 'receive:1': { direction: 'sideways', phase: 'collected', updatedAt: '2000-01-01T00:00:00.000Z' } };
+            save.profile.rescueThanksJournal = garbage as never;
+            await served(service.receivePending());
+            expect(save.profile.rescueThanksJournal).toBe(garbage);
         });
     });
 });
