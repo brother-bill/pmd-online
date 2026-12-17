@@ -1,9 +1,11 @@
 import { test, expect } from '../helpers/fixtures';
 import type { Page } from '@playwright/test';
-import { DUNGEON_ASSETS, enterDungeon } from '../helpers/boot';
+import { DUNGEON_ASSETS, enterDungeon, waitForHub } from '../helpers/boot';
 import { takeTurn, waitForPointerReady } from '../helpers/dungeon-turn';
 import { nextFrame } from '../helpers/walk';
 import { openHubMenu } from '../helpers/hub-menu';
+import { installVirtualPad, pressPadButton, restoreVirtualPad } from '../helpers/kitchen-input';
+import { BALANCE } from '../../src/app/shared/config/balance.config';
 import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
 
 /**
@@ -21,6 +23,16 @@ import { TURN_PACING_RUN_SEED } from '../../src/testing/e2e-floor-seeds';
  * walker's. What each piece does with a key is unit-tested beside it
  * (`chat-widget.component.spec.ts`, "the HUD tab order";
  * `dungeon-hud-overlay.component.spec.ts`, HUD focus mode).
+ *
+ * The chat panel's own keys have a test of their own (#6941, the owner's
+ * "keyboard and controller walk, not screenshots"): a send keeps focus in
+ * the field, and the collapsed panel's Move and Resize grips grab, step and
+ * drop by the keyboard in the square and by a pad on a floor. The pad half
+ * is on a floor because that is where a pad reaches the HUD at all: HUD
+ * focus mode (R3, the d-pad, A) is the floor's (`dungeon-hud-overlay`), and
+ * in the square a pad's A is the walker's. The geometry of every state is
+ * unit-tested (`chat-widget-layout.spec.ts`), and the idle fade only with
+ * fake timers: a browser test cannot wait out `chatIdleFadeMs`.
  *
  * The square's Friends button is not walked here: it is drawn only for a
  * signed-in player with requests waiting, which is a cold boot with an
@@ -132,6 +144,70 @@ function count(stops: readonly Stop[], name: string): number {
     return stops.filter(stop => stop.name === name).length;
 }
 
+/** Press `key` until focus is on `name`, and return every stop on the way. */
+async function tabTo(page: Page, name: string, key: 'Tab' | 'Shift+Tab', limit = 40): Promise<Stop[]> {
+    const stops: Stop[] = [];
+    for (let i = 0; i < limit; i++) {
+        await page.keyboard.press(key);
+        const stop = await focused(page);
+        stops.push(stop);
+        if (stop.name === name) return stops;
+    }
+    throw new Error(`${key} never reached ${name}: ${stops.map(stop => stop.name).join(' > ')}`);
+}
+
+/** The pad's standard mapping (`LibGamepadButton`). */
+const PAD = { A: 0, B: 1, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 } as const;
+
+/**
+ * One d-pad press on the virtual pad, held two frames: long enough for the
+ * UI's poller to see it, and short of the handle's 250ms repeat delay
+ * (`LIB_GAMEPAD_CONFIG`), so each press is exactly one step.
+ */
+function tapPad(page: Page, button: number): Promise<void> {
+    return pressPadButton(page, button, 2);
+}
+
+/** The chat panel as drawn, and the space under its footer beyond its own padding. */
+interface PanelBox {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    width: number;
+    height: number;
+    floating: boolean;
+    folded: boolean;
+    /** Panel foot minus footer foot, less the panel's bottom padding and border: 0 when the footer sits on the foot. */
+    gapUnderFooter: number;
+}
+
+function panelBox(page: Page): Promise<PanelBox> {
+    return page.evaluate(() => {
+        const panel = document.querySelector<HTMLElement>('section.chat-panel')!;
+        const row = panel.querySelector<HTMLElement>('.input-row')!;
+        const box = panel.getBoundingClientRect();
+        const style = getComputedStyle(panel);
+        const gap = box.bottom - row.getBoundingClientRect().bottom;
+        return {
+            left: box.left,
+            top: box.top,
+            right: box.right,
+            bottom: box.bottom,
+            width: box.width,
+            height: box.height,
+            floating: panel.classList.contains('floating'),
+            folded: panel.classList.contains('log-folded'),
+            gapUnderFooter: gap - parseFloat(style.paddingBottom) - parseFloat(style.borderBottomWidth),
+        };
+    });
+}
+
+/** Whether a drag handle is grabbed (`aria-pressed`). */
+function grabbed(page: Page, selector: string): Promise<string | null> {
+    return page.locator(`.chat-panel ${selector}`).getAttribute('aria-pressed');
+}
+
 test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
     test.beforeEach(async ({ game }) => {
         await game.skipWithoutAssets();
@@ -210,4 +286,177 @@ test.describe('the HUD by keyboard (owner 2026-12-09)', () => {
         await expect(page.locator('app-dungeon-ground-menu .ground-menu')).toHaveCount(0);
         expect(await takeTurn(page, () => page.keyboard.press('ArrowLeft')), 'the walker answers the arrows again').toBe(true);
     });
+
+    test('the chat by keyboard and pad: a send keeps the field, the collapsed panel moves and resizes at its own height (#6941)', async ({ game }) => {
+        await game.skipWithoutAssets(DUNGEON_ASSETS);
+        const page = game.page;
+        const step = BALANCE.chatFloat.stepPx;
+        const panel = page.locator('section.chat-panel');
+        const log = page.locator('.chat-panel [role="log"]');
+        // localStorage is outside the save, and the reset never clears it:
+        // what this test stores (the layout, the fold) is put back after.
+        const storedSettings = await page.evaluate(() => localStorage.getItem('pmd:ui-settings'));
+        try {
+            // 1. Enter opens the composer; Enter sends and focus stays in
+            //    the field, so the next line needs no click.
+            await page.keyboard.press('Enter');
+            await expect(panel).not.toHaveClass(/resting/);
+            const opened = await focused(page);
+            expect(opened.name, 'Enter put focus in the field').toBe('chat.field');
+            for (const line of ['first line from the keyboard', 'second line, no click']) {
+                // The send throttle (`BALANCE.chatRateLimitMs`) is waited on, never slept out.
+                await page.waitForFunction(() => (window as any).__pmdTestApi.chatReady());
+                await page.keyboard.type(line);
+                await page.keyboard.press('Enter');
+                await expect(log).toContainText(line);
+                await expect(page.locator('.chat-panel .talk-input')).toHaveValue('');
+                const after = await focused(page);
+                expect(after.name, `after sending "${line}" focus is still in the field`).toBe('chat.field');
+                expectSeen([after]);
+                await expect(panel).not.toHaveClass(/resting/);
+            }
+            // Escape rests it and hands the game its keys: its own Escape opens the menu.
+            await page.keyboard.press('Escape');
+            await expect(panel).toHaveClass(/resting/);
+            await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.chat-panel'))).toBe(false);
+            await expect(await openHubMenu(page)).toBeVisible();
+            await page.keyboard.press('Escape');
+            await expect(page.locator('app-hub-menu .ground-menu')).toHaveCount(0);
+
+            // 2. Fold the log with the corner arrow, by Enter.
+            const stops = await tabTo(page, 'chat.fold', 'Tab');
+            const docked = await panelBox(page);
+            expect(docked.floating, 'the chat starts in the dock').toBe(false);
+            expect(docked.folded, 'the chat starts unfolded').toBe(false);
+            await page.keyboard.press('Enter');
+            await expect(panel).toHaveClass(/log-folded/);
+            const folded = await panelBox(page);
+            expect(folded.height, 'folding shortened the panel').toBeLessThan(docked.height);
+
+            // Move: Enter grabs, the arrows step, Enter drops. The collapsed
+            // panel moves at its own height, its footer on its foot.
+            const ups = 3;
+            stops.push(...(await tabTo(page, 'chat.move', 'Shift+Tab')));
+            await page.keyboard.press('Enter');
+            expect(await grabbed(page, '.chat-move'), 'Enter grabbed Move').toBe('true');
+            for (let i = 0; i < ups; i++) await page.keyboard.press('ArrowUp');
+            const preview = await panelBox(page);
+            expect(preview.bottom, 'the preview moved with the arrows').toBeCloseTo(folded.bottom - ups * step, 0);
+            expect(preview.height, 'the preview is the collapsed panel\'s height').toBeCloseTo(folded.height, 0);
+            expect(preview.gapUnderFooter, 'no space under the preview\'s footer').toBeLessThanOrEqual(1);
+            await page.keyboard.press('Enter');
+            await expect(panel).toHaveClass(/floating/);
+            await expect.poll(() => grabbed(page, '.chat-move'), { message: 'Enter dropped Move' }).toBe('false');
+            await expect.poll(async () => (await focused(page)).name, { message: 'focus followed Move onto the floating panel' }).toBe('chat.move');
+            const moved = await panelBox(page);
+            expect(moved.folded, 'still folded after the move').toBe(true);
+            expect(moved.bottom, `the foot moved up ${ups} steps`).toBeCloseTo(folded.bottom - ups * step, 0);
+            expect(moved.left, 'and nowhere sideways').toBeCloseTo(folded.left, 0);
+            expect(moved.height, 'at the collapsed height').toBeCloseTo(folded.height, 0);
+            expect(moved.gapUnderFooter, 'no space under the footer').toBeLessThanOrEqual(1);
+
+            // Resize: wider by one step, the height and the foot kept.
+            stops.push(...(await tabTo(page, 'chat.resize', 'Tab')));
+            await page.keyboard.press('Enter');
+            expect(await grabbed(page, '.chat-resize'), 'Enter grabbed Resize').toBe('true');
+            await page.keyboard.press('ArrowRight');
+            await page.keyboard.press('Enter');
+            await expect.poll(() => grabbed(page, '.chat-resize'), { message: 'Enter dropped Resize' }).toBe('false');
+            await expect.poll(async () => (await panelBox(page)).width, { message: 'Resize widened the panel' }).toBeCloseTo(moved.width + step, 0);
+            const resized = await panelBox(page);
+            expect(resized.height, 'the height is unchanged').toBeCloseTo(moved.height, 0);
+            expect(resized.bottom, 'on the same foot').toBeCloseTo(moved.bottom, 0);
+            expect(resized.left, 'from the same left edge').toBeCloseTo(moved.left, 0);
+            expect(resized.gapUnderFooter, 'no space under the footer').toBeLessThanOrEqual(1);
+
+            // Unfold: the panel grows upward from the same foot.
+            stops.push(...(await tabTo(page, 'chat.fold', 'Shift+Tab')));
+            await page.keyboard.press('Enter');
+            await expect(panel).not.toHaveClass(/log-folded/);
+            const unfolded = await panelBox(page);
+            expect(unfolded.bottom, 'unfolded on the same foot').toBeCloseTo(resized.bottom, 0);
+            expect(unfolded.top, 'it grew upward').toBeLessThan(resized.top);
+            expect(unfolded.width, 'at the width it was given').toBeCloseTo(resized.width, 0);
+            expectSeen(stops);
+            await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+            // 3. The same grab and drop on a pad, where a pad reaches the
+            //    HUD: a floor's HUD focus mode. R3 steps it group by group
+            //    to the log, the d-pad walks on to Move, A grabs, the d-pad
+            //    steps the panel and A drops it.
+            await enterDungeon(page, 'tiny-woods', { seed: TURN_PACING_RUN_SEED });
+            await page.evaluate(() => (window as any).__pmdTestApi.clearEnemies());
+            await waitForPointerReady(page);
+            await installVirtualPad(page);
+            const padStops: Stop[] = [];
+            for (let i = 0; i < 12 && (await focused(page)).name !== 'chat.log'; i++) {
+                await tapPad(page, PAD.R3);
+                padStops.push(await focused(page));
+            }
+            expect(padStops.map(stop => stop.name), 'R3 reached the log').toContain('chat.log');
+            for (let i = 0; i < 6 && (await focused(page)).name !== 'chat.move'; i++) {
+                await tapPad(page, PAD.LEFT);
+                padStops.push(await focused(page));
+            }
+            expect((await focused(page)).name, 'the d-pad walked on to Move').toBe('chat.move');
+            expectSeen(padStops);
+            const before = await panelBox(page);
+            await tapPad(page, PAD.A);
+            await expect.poll(() => grabbed(page, '.chat-move'), { message: 'A grabbed Move' }).toBe('true');
+            await tapPad(page, PAD.UP);
+            await tapPad(page, PAD.RIGHT);
+            await expect.poll(async () => (await panelBox(page)).left, { message: 'the d-pad stepped the panel' }).toBeCloseTo(before.left + step, 0);
+            await tapPad(page, PAD.A);
+            await expect.poll(() => grabbed(page, '.chat-move'), { message: 'A dropped Move' }).toBe('false');
+            const padMoved = await panelBox(page);
+            expect(padMoved.bottom, 'up one step').toBeCloseTo(before.bottom - step, 0);
+            expect(padMoved.left, 'right one step').toBeCloseTo(before.left + step, 0);
+            expect(padMoved.height, 'at the same height').toBeCloseTo(before.height, 0);
+            expect((await focused(page)).name, 'focus stayed on Move').toBe('chat.move');
+            expect(
+                await page.evaluate(() => JSON.parse(localStorage.getItem('pmd:ui-settings') ?? '{}').chatLayout ?? null),
+                'the drop was saved',
+            ).not.toBeNull();
+            await tapPad(page, PAD.B);
+        } finally {
+            await restoreVirtualPad(page).catch(() => undefined);
+            // The help's "Reset position and size" puts the panel back in
+            // the dock, and the arrow unfolds a folded log; then the stored
+            // settings go back exactly as they were.
+            const restored = await putChatBack(page).then(() => true, () => false);
+            await page.evaluate(raw => {
+                if (raw === null) localStorage.removeItem('pmd:ui-settings');
+                else localStorage.setItem('pmd:ui-settings', raw);
+            }, storedSettings);
+            expect(restored, 'the chat\'s layout and fold were put back').toBe(true);
+        }
+    });
 });
+
+/**
+ * The chat docked and unfolded again, by its own controls: the help's reset,
+ * then the arrow. From the square: a floor left in HUD focus mode (a test
+ * that failed halfway) keeps the composer shut, so the floor is left first,
+ * which the next test's reset would have done anyway. Every wait is bounded,
+ * so a cleanup that cannot finish fails in seconds, not at the test's 90s.
+ */
+async function putChatBack(page: Page): Promise<void> {
+    const bounded = { timeout: 10_000 };
+    if (await page.evaluate(() => (window as any).__pmdTestApi.leaveDungeon())) {
+        await waitForHub(page);
+        await page.evaluate(() => (window as any).__pmdTestApi.clearRunState());
+    }
+    const panel = page.locator('section.chat-panel');
+    if (await panel.evaluate(el => el.classList.contains('floating'), undefined, bounded)) {
+        await page.locator('.chat-panel .talk-input').click(bounded);
+        await page.locator('.chat-panel .help-btn').click(bounded);
+        await page.getByRole('button', { name: 'Reset position and size' }).click(bounded);
+        await expect(panel).not.toHaveClass(/floating/, bounded);
+        await page.keyboard.press('Escape');
+        await expect(panel).toHaveClass(/resting/, bounded);
+    }
+    if (await panel.evaluate(el => el.classList.contains('log-folded'), undefined, bounded)) {
+        await page.locator('.chat-panel .log-fold').click(bounded);
+        await expect(panel).not.toHaveClass(/log-folded/, bounded);
+    }
+}
