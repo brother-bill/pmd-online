@@ -189,7 +189,7 @@ most two steps from the main page:
   Report a bug, the one beside the degraded-link hint (the hint line stays),
   Copy connection report and the diagnostics view's Copy diagnostics are
   gone. It keeps the members, the hint, and the diagnostics view with
-  Refresh. So the screen is renamed **Connection** (es "Conexión", ja
+  Refresh (the view went too, under #6979 below). So the screen is renamed **Connection** (es "Conexión", ja
   "つうしん"): its title, its accessible name, the Online page's first row
   and Play Together's button, all through `story.party.status.title`,
   `.aria` and `.open`. The town menu's main row stays **Reports &
@@ -216,6 +216,15 @@ most two steps from the main page:
   measured ping, the weak-link hint): the dungeon ground menu's Team →
   Connection row, the party rail's Connection button and Play Together's
   Connection button.
+
+  The screen keeps no diagnostics view either (same ticket): the view was a
+  read-only history of join attempts once it lost its Copy, and Report a
+  bug attaches the same attempts (doc 51 §6). It is the members, the
+  weak-link hint, the mesh gaps and the notes, or the solo notice out of a
+  party, with no footer: Escape, the pad's B and the frame's X close it.
+  Play Together's Connection diagnostics button, which opened the screen
+  onto that view after a join that failed or ended, is gone with it; its
+  in-party Connection button stays.
 - *Wiki* is the Journal row renamed, label and dialog title alike (the
   tutorial tip and its "Read the Wiki" reply too). `JournalService`, the
   dialog component and the `story.journal.*` keys keep their internal

@@ -1,9 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { signal } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { DialogRef } from '@angular/cdk/dialog';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import {
     PartySessionService,
     type PeerPresence,
@@ -11,19 +13,14 @@ import {
 import { FloorSyncService } from '../../../services/floor-sync.service';
 import { MpEventLogService, type PartyLinkHint } from '../../../services/mp-event-log.service';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
-import {
-    UNKNOWN_LINK,
-    type JoinAttemptDiagnostics,
-    type ObservedConnectionDiagnostics,
-    type PartyConnectionDiagnostics,
-} from '../../../lib/connection-diagnostics';
+import type { PartyConnectionDiagnostics } from '../../../lib/connection-diagnostics';
 import type { DepartedPeer, PeerConnectionView } from '../../../lib/party-status';
 import type { MeshGap } from '../../../lib/party-mesh';
 import {
     CONNECTION_CHIP_KEY,
     CONNECTION_TEXT,
     PartyStatusDialogComponent,
-    type PartyStatusData,
+    openPartyStatus,
 } from './party-status-dialog.component';
 
 /**
@@ -90,6 +87,7 @@ class FakeSession {
         peer('me', { name: 'Team Me', species: 'Pikachu', location: 'hub', hp: 35, maxHp: 35 }),
     );
     readonly links = new Map<string, PeerConnectionView>();
+    /** The session still collects these for Report a bug; this screen never asks. */
     readonly connectionDiagnostics = vi.fn(async (): Promise<PartyConnectionDiagnostics> => ({
         measuredAt: '2026-09-25T12:34:56.000Z',
         joinedBy: 'join',
@@ -136,14 +134,12 @@ function fakePortraits(missing: readonly string[] = []) {
 function render(
     session: FakeSession,
     floorSync = new FakeFloorSync(),
-    data?: PartyStatusData,
     portraits = fakePortraits(),
     eventLog = new FakeEventLog(),
 ) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
-            ...(data ? [{ provide: DIALOG_DATA, useValue: data }] : []),
             { provide: PartySessionService, useValue: session },
             { provide: FloorSyncService, useValue: floorSync },
             { provide: MpEventLogService, useValue: eventLog },
@@ -249,7 +245,7 @@ describe('party status dialog', () => {
         // Pikachu (us) has art; Eevee's manifest is missing.
         session.peers.set([peer('Ash'), peer('Bea')]);
         const portraits = fakePortraits(['0133']);
-        const { fixture, card } = render(session, new FakeFloorSync(), undefined, portraits);
+        const { fixture, card } = render(session, new FakeFloorSync(), portraits);
         await flushTasks();
         fixture.detectChanges();
 
@@ -376,19 +372,19 @@ describe('party status dialog', () => {
         expect(card('Old')!.querySelector('.hp-bar')).toBeNull();
     });
 
-    it('reports nothing and copies nothing: Report a bug carries the diagnostics now (#6942)', () => {
+    it('has no diagnostics control in a party or out of one: Report a bug carries the attempts (#6979)', () => {
         for (const active of [true, false]) {
             const session = new FakeSession();
             session.isActive.set(active);
             const eventLog = new FakeEventLog();
             eventLog.hint = { kinds: ['ping'], relayedOverTcp: false };
-            const { root } = render(session, undefined, undefined, undefined, eventLog);
-            // The frame's own close button aside, the footer's toggle is all there is.
-            const labels = [...root.querySelectorAll('.content button, .actions button')].map(button =>
-                button.textContent?.trim(),
-            );
-            expect(labels).toEqual(['Connection diagnostics']);
-            expect(root.textContent).not.toMatch(/Report a bug|Copy|connection report/i);
+            const { root } = render(session, undefined, undefined, eventLog);
+            // The frame's own close (the X) is the only button: the screen
+            // adds none, and has no footer.
+            expect(root.querySelectorAll('button:not([data-pmd-frame-close])')).toHaveLength(0);
+            expect(root.querySelector('[pmdDialogFooter]')).toBeNull();
+            expect(root.querySelector('app-party-diagnostics-panel')).toBeNull();
+            expect(root.textContent).not.toMatch(/diagnostics|Report a bug|Copy|connection report/i);
             expect(root.querySelector('textarea')).toBeNull();
             expect(session.connectionDiagnostics).not.toHaveBeenCalled();
         }
@@ -403,7 +399,7 @@ describe('party status dialog', () => {
         it('names a firewall or VPN for a link relayed over TCP, in one line with no button (#6942)', () => {
             const eventLog = new FakeEventLog();
             eventLog.hint = { kinds: ['ping'], relayedOverTcp: true };
-            const { root } = render(new FakeSession(), undefined, undefined, undefined, eventLog);
+            const { root } = render(new FakeSession(), undefined, undefined, eventLog);
             const hint = root.querySelector<HTMLElement>('.link-hint')!;
             expect(hint.getAttribute('role')).toBe('status');
             expect(hint.textContent).toContain('Relayed over TCP: a firewall or VPN is slowing this connection.');
@@ -420,7 +416,7 @@ describe('party status dialog', () => {
             for (const [kind, text] of words) {
                 const eventLog = new FakeEventLog();
                 eventLog.hint = { kinds: [kind], relayedOverTcp: false };
-                const { root } = render(new FakeSession(), undefined, undefined, undefined, eventLog);
+                const { root } = render(new FakeSession(), undefined, undefined, eventLog);
                 expect(root.querySelector('.link-hint')?.textContent).toContain(text);
             }
         });
@@ -430,7 +426,7 @@ describe('party status dialog', () => {
             session.isActive.set(false);
             const eventLog = new FakeEventLog();
             eventLog.hint = { kinds: ['rejoins'], relayedOverTcp: false };
-            const { root } = render(session, undefined, undefined, undefined, eventLog);
+            const { root } = render(session, undefined, undefined, eventLog);
             expect(root.querySelector('.link-hint')).toBeNull();
         });
     });
@@ -438,8 +434,6 @@ describe('party status dialog', () => {
     it('has every key it (and the HUD chip) uses in en, es and ja', () => {
         const sourcePaths = [
             '../../src/app/features/multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component.ts',
-            '../../src/app/features/multiplayer/ui/dialog/party-status-dialog/party-diagnostics-view.ts',
-            '../../src/app/features/multiplayer/ui/dialog/party-status-dialog/party-diagnostics-panel.component.ts',
             '../../src/app/features/multiplayer/ui/dialog/party-dialog/party-dialog.component.ts',
         ];
         const sources = sourcePaths.map(path => readFileSync(join(PACK_DIR, path), 'utf-8'));
@@ -459,141 +453,8 @@ describe('party status dialog', () => {
             }
         }
     });
-});
 
-const ROOM_ID = 'party-QK7PW3';
-const T0 = Date.parse('2026-10-04T12:00:00.000Z');
-
-function observed(patch: Partial<ObservedConnectionDiagnostics> = {}): ObservedConnectionDiagnostics {
-    return {
-        pc: 'pc1',
-        pairing: false,
-        measuredAt: T0 + 500,
-        signalling: 'have-local-offer',
-        gathering: 'complete',
-        ice: 'new',
-        connection: 'new',
-        transitions: [],
-        local: { host: 2, srflx: 1, prflx: 0, relay: 0 },
-        remote: { host: 0, srflx: 0, prflx: 0, relay: 0 },
-        remoteApplied: { host: 0, mdns: 0, srflx: 0, prflx: 0, relay: 0 },
-        stats: 'not-requested',
-        link: { ...UNKNOWN_LINK },
-        ...patch,
-    };
-}
-
-/** A join that failed to pair: one pooled offer, one attempt that never found its peer. */
-function failedAttempt(): JoinAttemptDiagnostics {
-    return {
-        ordinal: 1,
-        intent: 'join',
-        startedAt: T0,
-        endedAt: T0 + 30_000,
-        measuredAt: T0 + 30_000,
-        sockets: ['open', 'closed'],
-        turn: 'timeout',
-        connectedPeers: 0,
-        failure: 'pairing',
-        observerAvailable: true,
-        connections: [
-            observed({ pc: 'pc1' }),
-            observed({ pc: 'pc2', pairing: true, ice: 'failed', connection: 'failed', stats: 'unavailable' }),
-        ],
-    };
-}
-
-function currentAttempt(): JoinAttemptDiagnostics {
-    return {
-        ordinal: 2,
-        intent: 'create',
-        startedAt: T0 + 60_000,
-        endedAt: null,
-        measuredAt: T0 + 61_000,
-        sockets: null,
-        turn: null,
-        connectedPeers: 1,
-        failure: null,
-        observerAvailable: true,
-        connections: [
-            observed({
-                pc: 'pc3',
-                peer: 'P1',
-                pairing: true,
-                signalling: 'stable',
-                ice: 'connected',
-                connection: 'connected',
-                stats: 'available',
-                remote: { host: 1, srflx: 0, prflx: 0, relay: 0 },
-                link: { ...UNKNOWN_LINK, route: 'direct-lan', localCandidate: 'host', remoteCandidate: 'host' },
-            }),
-        ],
-    };
-}
-
-function snapshot(attempts: JoinAttemptDiagnostics[], patch: Partial<PartyConnectionDiagnostics> = {}): PartyConnectionDiagnostics {
-    return {
-        roomId: ROOM_ID,
-        attempts,
-        measuredAt: new Date(T0 + 62_000).toISOString(),
-        joinedBy: null,
-        firstPeerAfterJoinMs: null,
-        relays: [{ url: 'wss://relay.example.test/?token=SECRET', state: 'open' }],
-        peers: [],
-        ...patch,
-    };
-}
-
-describe('party status dialog — connection diagnostics', () => {
-    beforeEach(() => {
-        vi.useFakeTimers({ now: T0 + 62_000 });
-    });
-    afterEach(() => vi.useRealTimers());
-
-    async function openDiagnostics(session: FakeSession, data?: PartyStatusData) {
-        const ui = render(session, new FakeFloorSync(), data);
-        if (!data) ui.root.querySelector<HTMLButtonElement>('.actions .diagnostics-toggle')!.click();
-        ui.fixture.detectChanges();
-        await flushTasks();
-        ui.fixture.detectChanges();
-        return ui;
-    }
-
-    it('is offered outside a party, after a failed join, and reads only when the player opens it', async () => {
-        const session = new FakeSession();
-        session.isActive.set(false);
-        session.shareCode.set(null);
-        session.connectionDiagnostics.mockResolvedValue(snapshot([failedAttempt()]));
-        const ui = render(session);
-        const toggle = ui.root.querySelector<HTMLButtonElement>('.actions .diagnostics-toggle')!;
-        expect(toggle.textContent).toContain('Connection diagnostics');
-        expect(session.connectionDiagnostics).not.toHaveBeenCalled();
-
-        toggle.click();
-        ui.fixture.detectChanges();
-        await flushTasks();
-        ui.fixture.detectChanges();
-
-        expect(session.connectionDiagnostics).toHaveBeenCalledTimes(1);
-        // The same button, so focus stays on it: now it goes back.
-        expect(toggle.textContent).toContain('Back to party');
-        const text = ui.root.textContent ?? '';
-        expect(text).toContain('Historical snapshot');
-        expect(text).toContain('No party member is connected right now.');
-        expect(text).toContain('Attempt 1 · joined with a code · ended');
-        expect(text).toContain('Started: 2026-10-04T12:00:00.000Z');
-        expect(text).toContain('Ended: 2026-10-04T12:00:30.000Z');
-        expect(text).toContain('Signaling sockets: open, closed');
-        expect(text).toContain('TURN credentials: timed out');
-        expect(text).toContain('Failure reported: a peer connection failed to pair');
-        expect(text).toContain('Peer connections observed: 2');
-
-        toggle.click();
-        ui.fixture.detectChanges();
-        expect(ui.root.textContent).toContain('You are not in a co-op party');
-    });
-
-    it('is called Connection in en, es and ja, and every control stays in the tab order (owner 2026-12-17, #6942)', async () => {
+    it('is called Connection in en, es and ja, and every control stays in the tab order (owner 2026-12-17, #6942)', () => {
         // The row that opens the screen, its title and its accessible name:
         // one name. The town menu has no Connection row since 2026-12-17
         // (#6979); its main row is "Zosma & Reports", after what it holds.
@@ -614,189 +475,17 @@ describe('party status dialog — connection diagnostics', () => {
                     control.tabIndex < 0 ||
                     control.closest('[inert], [hidden], [aria-hidden="true"]') !== null,
             );
-        const footer = (root: HTMLElement) =>
-            [...root.querySelectorAll<HTMLButtonElement>('.actions button')].map(button => button.className);
 
         for (const active of [true, false]) {
             const session = new FakeSession();
             session.isActive.set(active);
-            session.connectionDiagnostics.mockResolvedValue(snapshot([failedAttempt()]));
             const ui = render(session);
             expect(ui.root.querySelector('.frame-title')?.textContent?.trim()).toBe('Connection');
             expect(ui.root.textContent).not.toMatch(/Co-op Party|Co-op Status|Multiplayer|Reports/);
-            expect(footer(ui.root)).toEqual([expect.stringContaining('diagnostics-toggle')]);
-            expect(unreachable(ui.root)).toEqual([]);
-
-            // The diagnostics view: its own controls, and the way back.
-            ui.root.querySelector<HTMLButtonElement>('.actions .diagnostics-toggle')!.click();
-            ui.fixture.detectChanges();
-            await flushTasks();
-            ui.fixture.detectChanges();
-            expect(ui.root.querySelector('.frame-title')?.textContent?.trim()).toBe('Connection');
-            expect(ui.root.querySelectorAll('app-party-diagnostics-panel button').length).toBeGreaterThan(0);
-            expect(footer(ui.root)).toEqual([expect.stringContaining('diagnostics-toggle')]);
             expect(unreachable(ui.root)).toEqual([]);
         }
     });
 
-    it('shows the exact room identifier locally, in a labelled read-only field', async () => {
-        const session = new FakeSession();
-        session.connectionDiagnostics.mockResolvedValue(snapshot([failedAttempt()]));
-        const { root } = await openDiagnostics(session);
-        const field = root.querySelector<HTMLInputElement>('#party-diagnostics-room')!;
-        expect(field.readOnly).toBe(true);
-        expect(field.value).toBe(ROOM_ID);
-        expect(root.querySelector('label[for="party-diagnostics-room"]')?.textContent).toContain(
-            'contains your private party code',
-        );
-        expect(field.getAttribute('aria-describedby')).toBe('party-diagnostics-room-note');
-        expect(root.querySelector('#party-diagnostics-room-note')?.textContent).toContain('left out of sent reports');
-    });
-
-    it('says when no room has been opened and no attempt recorded', async () => {
-        const session = new FakeSession();
-        session.isActive.set(false);
-        session.connectionDiagnostics.mockResolvedValue(snapshot([], { roomId: null }));
-        const { root } = await openDiagnostics(session);
-        expect(root.querySelector('#party-diagnostics-room')).toBeNull();
-        expect(root.textContent).toContain('No party room has been opened since the game started.');
-        expect(root.textContent).toContain('No party connection attempt has been recorded');
-    });
-
-    it('keeps member connections, anonymous attempts and pooled offers apart, newest attempt first', async () => {
-        const session = new FakeSession();
-        session.peers.set([peer('live-peer', { name: 'Ash', species: 'Eevee' })]);
-        session.connectionDiagnostics.mockResolvedValue(
-            snapshot([failedAttempt(), currentAttempt()], {
-                peers: [
-                    {
-                        peerId: 'live-peer',
-                        ...UNKNOWN_LINK,
-                        route: 'direct-lan',
-                        localCandidate: 'host',
-                        remoteCandidate: 'host',
-                        pingRttMs: 30,
-                        pingSpread: { samples: 0, medianMs: null, jitterMs: null },
-                        connectedAfterJoinMs: 300,
-                    },
-                ],
-            }),
-        );
-        const { root } = await openDiagnostics(session);
-        expect(root.querySelector('.snapshot')?.getAttribute('data-snapshot')).toBe('current');
-        expect(root.querySelector('.members-now')?.textContent).toContain('Ash (Eevee)');
-
-        const sections = [...root.querySelectorAll<HTMLElement>('.attempt')];
-        expect(sections.map(section => section.dataset['state'])).toEqual(['current', 'ended']);
-        const [current, ended] = sections;
-        expect(current.querySelector('[data-role="member"]')?.textContent).toContain('Connection pc3 · teammate P1');
-        expect(current.querySelector('[data-role="member"]')?.textContent).toContain(
-            'Selected pair: host → host (direct LAN)',
-        );
-        expect(current.textContent).toContain('Ended: not yet');
-        expect(current.textContent).toContain('Signaling sockets: unknown');
-        expect(current.textContent).toContain('TURN credentials: unknown');
-        expect(ended.querySelector('ul[data-role="attempt"]')?.textContent).toContain('Connection pc2');
-        expect(ended.querySelector('ul[data-role="pooled"]')?.textContent).toContain('Connection pc1');
-        expect(ended.querySelector('p[data-role="member"]')?.textContent).toContain('None observed.');
-    });
-
-    it('never reads unknown statistics as zero or as a success', async () => {
-        const session = new FakeSession();
-        session.connectionDiagnostics.mockResolvedValue(snapshot([failedAttempt()]));
-        const { root } = await openDiagnostics(session);
-        const attempt = root.querySelector<HTMLElement>('ul[data-role="attempt"]')!.textContent ?? '';
-        expect(attempt).toContain('Remote candidates: unknown (statistics unavailable)');
-        expect(attempt).toContain('Selected pair: unknown (statistics unavailable)');
-        expect(attempt).not.toMatch(/Remote candidates: (none|host 0)/);
-        const pooled = root.querySelector<HTMLElement>('ul[data-role="pooled"]')!.textContent ?? '';
-        expect(pooled).toContain('Selected pair: unknown (statistics not requested)');
-        expect(pooled).toContain('Local candidates gathered: host 2, server-reflexive 1');
-    });
-
-    it('shows the remote candidates a peer sent and we applied, mDNS hosts apart, even when the statistics saw none', async () => {
-        const session = new FakeSession();
-        const attempt = failedAttempt();
-        attempt.connections[1] = {
-            ...attempt.connections[1],
-            stats: 'available',
-            remoteApplied: { host: 0, mdns: 2, srflx: 4, prflx: 0, relay: 0 },
-        };
-        session.connectionDiagnostics.mockResolvedValue(snapshot([attempt]));
-        const { root } = await openDiagnostics(session);
-        const text = root.querySelector<HTMLElement>('ul[data-role="attempt"]')!.textContent ?? '';
-        expect(text).toContain('Remote candidates: none yet');
-        expect(text).toContain('Remote candidates applied: mDNS host 2, server-reflexive 4');
-        const pooled = root.querySelector<HTMLElement>('ul[data-role="pooled"]')!.textContent ?? '';
-        expect(pooled).toContain('Remote candidates applied: none yet');
-    });
-
-    it('opens straight onto the diagnostics when asked to', async () => {
-        const session = new FakeSession();
-        session.isActive.set(false);
-        session.connectionDiagnostics.mockResolvedValue(snapshot([failedAttempt()]));
-        const { root } = await openDiagnostics(session, { view: 'diagnostics' });
-        expect(session.connectionDiagnostics).toHaveBeenCalledTimes(1);
-        expect(root.querySelector('.diag-heading')?.textContent).toContain('Connection diagnostics');
-    });
-
-    it('refreshes only on request, and a failed refresh keeps the last snapshot and says so', async () => {
-        const session = new FakeSession();
-        session.connectionDiagnostics.mockResolvedValue(snapshot([failedAttempt()]));
-        const { fixture, root } = await openDiagnostics(session);
-        expect(root.querySelector('.diag-status')).toBeNull();
-
-        session.connectionDiagnostics.mockRejectedValueOnce(new Error('relay map unreadable'));
-        root.querySelector<HTMLButtonElement>('.refresh-diagnostics')!.click();
-        fixture.detectChanges();
-        expect(root.querySelector<HTMLButtonElement>('.refresh-diagnostics')!.disabled).toBe(true);
-        await flushTasks();
-        fixture.detectChanges();
-
-        expect(session.connectionDiagnostics).toHaveBeenCalledTimes(2);
-        const alert = root.querySelector('[role="alert"].diag-status');
-        expect(alert?.textContent).toContain('Could not refresh the diagnostics');
-        expect(alert?.textContent).toContain('2026-10-04T12:01:02.000Z');
-        expect(root.textContent).toContain('Attempt 1 · joined with a code · ended');
-
-        session.connectionDiagnostics.mockResolvedValueOnce(snapshot([failedAttempt(), currentAttempt()]));
-        root.querySelector<HTMLButtonElement>('.refresh-diagnostics')!.click();
-        fixture.detectChanges();
-        await flushTasks();
-        fixture.detectChanges();
-        expect(root.querySelector('[role="status"].diag-status')?.textContent).toContain('Diagnostics refreshed.');
-        expect(root.textContent).toContain('Current snapshot');
-    });
-
-    it('a first read that fails says so, with nothing stale to show', async () => {
-        const session = new FakeSession();
-        session.connectionDiagnostics.mockRejectedValue(new Error('nope'));
-        const { root } = await openDiagnostics(session);
-        expect(root.querySelector('[role="alert"].diag-status')?.textContent).toContain(
-            'Could not collect the connection diagnostics',
-        );
-    });
-
-    it('keeps the view and Refresh, and copies nothing (#6942)', async () => {
-        const session = new FakeSession();
-        session.connectionDiagnostics.mockResolvedValue(snapshot([failedAttempt()]));
-        const { root } = await openDiagnostics(session);
-        const panel = root.querySelector('app-party-diagnostics-panel')!;
-        expect([...panel.querySelectorAll('button')].map(button => button.textContent?.trim())).toEqual([
-            'Refresh diagnostics',
-        ]);
-        expect(panel.querySelector('textarea')).toBeNull();
-        expect(panel.textContent).not.toMatch(/Copy/);
-    });
-
-    it('has no live region on the snapshot itself, so a transport change never speaks', async () => {
-        const session = new FakeSession();
-        session.connectionDiagnostics.mockResolvedValue(snapshot([failedAttempt(), currentAttempt()]));
-        const { root } = await openDiagnostics(session);
-        const panel = root.querySelector('app-party-diagnostics-panel')!;
-        const live = [...panel.querySelectorAll('[role="status"], [role="alert"], [aria-live]')];
-        expect(live).toEqual([]);
-    });
     it('names the dungeon or place a member is in, through locationLabelFor (doc 69 §8.1)', () => {
         const session = new FakeSession();
         session.peers.set([
@@ -813,5 +502,77 @@ describe('party status dialog — connection diagnostics', () => {
         expect(card('Dot')!.textContent).toContain('Eevee · Lv 9 · B2F');
         // The words are in the heading's group, so a screen reader reads them with the name.
         expect(card('Ash')!.getAttribute('aria-labelledby')).toBeTruthy();
+    });
+});
+
+/**
+ * With the diagnostics toggle gone the screen has no footer, so its ways out
+ * are the frame's and `DialogService`'s: Escape, the pad's B and the X. Opened
+ * the way every caller opens it, through the real dialog service.
+ */
+describe('party status dialog — closing with no footer (#6979)', () => {
+    const pane = () => document.querySelector<HTMLElement>('cdk-dialog-container');
+
+    async function settle(): Promise<void> {
+        for (let i = 0; i < 8; i++) await Promise.resolve();
+        TestBed.inject(ApplicationRef).tick();
+    }
+
+    async function open(): Promise<{ closed: ReturnType<typeof vi.fn> }> {
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: PartySessionService, useValue: new FakeSession() },
+                { provide: FloorSyncService, useValue: new FakeFloorSync() },
+                { provide: MpEventLogService, useValue: new FakeEventLog() },
+                { provide: TranslationService, useValue: transStub },
+                { provide: PortraitLoaderService, useValue: fakePortraits() },
+            ],
+        });
+        const dialogs = TestBed.inject(DialogService);
+        const closed = vi.fn();
+        const opened = vi.spyOn(dialogs, 'open');
+        openPartyStatus(dialogs);
+        expect(opened).toHaveBeenCalledWith(PartyStatusDialogComponent);
+        const ref = opened.mock.results[0].value as DialogRef<unknown>;
+        ref.closed.subscribe(closed);
+        await settle();
+        expect(pane()?.querySelector('app-party-status-dialog')).not.toBeNull();
+        expect(pane()!.querySelector('[pmdDialogFooter]')).toBeNull();
+        return { closed };
+    }
+
+    afterEach(() => {
+        TestBed.inject(DialogService).closeAll();
+        document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+        TestBed.resetTestingModule();
+    });
+
+    it('closes on Escape', async () => {
+        const { closed } = await open();
+        // The CDK reads keyCode, so the event carries both.
+        (document.activeElement ?? document.body).dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }),
+        );
+        await settle();
+        expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes on the pad's B", async () => {
+        const { closed } = await open();
+        const pad = TestBed.inject(LibGamepadService);
+        pad.setVirtualButton(LibGamepadButton.B, true);
+        pad.setVirtualButton(LibGamepadButton.B, false);
+        await settle();
+        expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes from the frame's own X, the one button left on the screen", async () => {
+        const { closed } = await open();
+        const buttons = [...pane()!.querySelectorAll<HTMLButtonElement>('button')];
+        expect(buttons.map(button => button.hasAttribute('data-pmd-frame-close'))).toEqual([true]);
+        buttons[0].click();
+        await settle();
+        expect(closed).toHaveBeenCalledTimes(1);
     });
 });

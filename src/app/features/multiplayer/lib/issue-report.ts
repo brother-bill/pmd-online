@@ -236,7 +236,7 @@ export interface IssueReportSummary {
     turnClock: IssueReportTurnClock | null;
     health: IssueReportHealth;
     world: IssueReportWorld;
-    /** `exportJoinAttempts`: the same snapshot Party Status copies, minus anything identifying. */
+    /** `exportJoinAttempts`: the session's join attempts, minus anything identifying. */
     attempts: IssueReportAttempt[];
     log: {
         entries: number;
@@ -484,8 +484,8 @@ function exportConnection(
 
 /**
  * The attempt snapshot, copied field by field out of an allow-list. This is
- * what the issue report carries and Party Status's diagnostics view shows,
- * so the two can never disagree; the room identifier is never an input.
+ * what the issue report carries (Party Status's diagnostics view showed it
+ * too, until #6979); the room identifier is never an input.
  */
 export function exportJoinAttempts(attempts: readonly JoinAttemptDiagnostics[] | null | undefined): IssueReportAttempt[] {
     return (Array.isArray(attempts) ? attempts : [])

@@ -175,12 +175,16 @@ that none of them come out.
 **Wired to three surfaces** (doc 52 §4 and its ticket 9, and #1406's
 ticket 1):
 
-- **Party Status** (the Connection screen). The connection diagnostics
-  view (`party-diagnostics-panel.component.ts`) shows the snapshot, with
-  Refresh. It copies nothing since 2026-12-17 (#6942): Copy diagnostics and
-  **Copy connection report** (which had added the round's game state and
-  the latest event-log entries) were removed once the bug report below
-  carried all of it, and the screen was renamed Connection (doc 59 §3.2).
+- **Party Status** (the Connection screen), no longer. Its connection
+  diagnostics view showed the snapshot, with Refresh. It stopped copying
+  on 2026-12-17 (#6942): Copy diagnostics and **Copy connection report**
+  (which had added the round's game state and the latest event-log
+  entries) were removed once the bug report below carried all of it, and
+  the screen was renamed Connection (doc 59 §3.2). The view itself went
+  the same day (#6979), with Play Together's Connection diagnostics button
+  that opened it: a read-only history of join attempts that the bug report
+  already attaches. The screen keeps the live party (members, ping, the
+  weak-link hint), and Report a bug is where the attempts go.
 - **The bug report.** `IssueSummaryService.bugReportConnection` reads it
   into the report's connection section (`attempts`, at most four), and the
   Sentry fallback attaches `mp-event-log.json` beside the report (doc 51 §6,
@@ -266,9 +270,10 @@ Each item is marked with what became of it by 2026-10-06.
    diagnostics model and method (§3).
 2. _**Decided and built, but the measurement was not run.** The hook
    lives in both candidate places. `__pmdTestApi.partyConnectivity()` sits
-   behind the debug-hooks gate (#1406), and Party Status has its diagnostics
-   view (§3; its Copy connection report was removed on 2026-12-17, #6942,
-   when Report a bug took it over). The owner bought TURN on
+   behind the debug-hooks gate (#1406), and Report a bug attaches the join
+   attempts (§3). Party Status had a diagnostics view; its Copy connection
+   report went on 2026-12-17 (#6942) when Report a bug took it over, and
+   the view itself followed the same day (#6979). The owner bought TURN on
    2026-09-30 without waiting for the matrix, and doc 10's matrix has still
    not been run (§7.2, item 1)._
    **Measure before buying TURN.** Wire `connectionDiagnostics()` to
@@ -295,8 +300,8 @@ Each item is marked with what became of it by 2026-10-06.
    ephemeral-only write policy, placed behind the tunnel on the cluster
    rather than on the API server. Add it to `PARTY_SIGNALING_RELAYS`
    alongside the public ones, never instead of them.
-5. _**Half done.** The diagnostics view and the bug report's connection
-   section name the route (direct LAN, direct through NAT, relayed). `unavailable` is still
+5. _**Half done.** The bug report's connection section names the route
+   (the Connection screen's diagnostics view did too, until #6979) (direct LAN, direct through NAT, relayed). `unavailable` is still
    set only when `joinRoom` throws (`party-session.service.ts:1047-1052`).
    A join that never pairs raises no callback at all, and only the probe's
    per-side diagnosis tells `no-pairing` from `no-signalling`

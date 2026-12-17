@@ -432,9 +432,8 @@ describe('PartyDialogComponent — joining', () => {
         expect(ui.root.querySelector('.notice')?.textContent).toContain('Left the party.');
     });
 
-    it('after a failed join, offers the diagnostics of that attempt', async () => {
+    it('after a failed join, offers no diagnostics: Report a bug carries the attempts (#6979)', async () => {
         const ui = await setup();
-        expect(ui.root.querySelector('.diagnostics')).toBeNull();
         ui.session.joinResult = false;
         ui.fixture.componentInstance['joinCode'].set('QK7PW3');
         ui.button('Join')!.click();
@@ -443,11 +442,22 @@ describe('PartyDialogComponent — joining', () => {
 
         expect(ui.root.querySelector('.join-notice')).toBeNull();
         expect(ui.root.querySelector('.notice')?.textContent).toContain('Could not reach the signaling network.');
-        const diagnostics = ui.root.querySelector<HTMLButtonElement>('button.diagnostics')!;
-        expect(diagnostics.textContent).toContain('story.party.status.diag.open');
-        diagnostics.click();
+        expect(ui.root.querySelector('button.diagnostics')).toBeNull();
+        expect(ui.root.textContent).not.toMatch(/diag/i);
+        // Out of a party nothing here opens the Connection screen at all.
+        expect(ui.button('story.party.status.open')).toBeUndefined();
         const open = (TestBed.inject(DialogService) as unknown as { open: ReturnType<typeof vi.fn> }).open;
-        expect(open).toHaveBeenCalledWith(PartyStatusDialogComponent, { data: { view: 'diagnostics' } });
+        expect(open).not.toHaveBeenCalled();
+    });
+
+    it("keeps the in-party Connection button, the town's live view of teammates' ping (#6979)", async () => {
+        const ui = await joined();
+        const connection = ui.button('story.party.status.open')!;
+        expect(connection).toBeTruthy();
+        connection.click();
+        const open = (TestBed.inject(DialogService) as unknown as { open: ReturnType<typeof vi.fn> }).open;
+        expect(open).toHaveBeenCalledTimes(1);
+        expect(open).toHaveBeenCalledWith(PartyStatusDialogComponent);
     });
 });
 

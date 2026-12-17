@@ -676,8 +676,14 @@ stopped being a way to report. Its footer's Report a bug, the Report a bug
 beside its degraded-link hint (the hint line stays), its Copy connection
 report (`party-connection-report.ts`, gone with its spec) and its
 diagnostics view's Copy diagnostics (`formatAttemptExport`, gone) were
-removed, and the screen is called Connection (doc 59 §3.2). A report is
-opened from:
+removed, and the screen is called Connection (doc 59 §3.2). The
+diagnostics view went too, not just its Copy button (2026-12-17, #6979):
+without Copy it was a read-only history of join attempts with a Refresh
+button, and this report attaches the same attempts
+(`IssueSummaryService.bugReportConnection`). Play Together's Connection
+diagnostics button, which opened the screen onto that view, went with it.
+The screen keeps the live party: members, ping, the weak-link hint. A
+report is opened from:
 - the town menu's Zosma & Reports page, whose rows are Zosma and Report a
   bug (`hub-menu.component.ts`; the Connection row went on 2026-12-17,
   #6979, and in a build with no world the main row is Report a bug
