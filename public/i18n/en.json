@@ -12295,7 +12295,7 @@
             "stolen-docked": "🦎 Walked out with {{amount}} Poké of Kecleon's wares, and the guild docked {{rp}} Rescue Points",
             "brought-home": "🎒 Brought home:",
             "sos-waiting": "🆘 Your team awaits rescue. Items stay with them until then.",
-            "mission-done": "📜 {{mission}}: reward waiting at the bulletin board",
+            "mission-done": "📜 {{mission}}: reward handed over in town",
             "rescues": "💖 Rescued {{count}} fallen team(s)!",
             "team": "The team",
             "stat": {
@@ -17983,6 +17983,23 @@
                 "received-storage": "You received an Egg! Your bag is full, so it is waiting in the Eggs tab of Kangaskhan Storage. Carry it through a dungeon to help it hatch.",
                 "not-received": "You can carry only one Egg, so this job paid no Egg.",
                 "unreadable": "The Egg on this job couldn't be looked at just now. Check your connection, then turn the job in again."
+            }
+        },
+        "turn-in-summary": {
+            "title": "Jobs turned in",
+            "paid": "{{money}} Poké and {{rp}} rank points",
+            "paid-money": "{{money}} Poké",
+            "paid-rp": "{{rp}} rank points",
+            "items": "🎁 {{items}}",
+            "expired": "Expired: a job turns in on the day it was posted or the day after. It came off your list and paid nothing.",
+            "egg-unreadable": "Not turned in yet: this job's Egg couldn't be looked at just now. Turn it in at the bulletin board.",
+            "failed": "Not turned in yet: something went wrong. Turn it in at the bulletin board.",
+            "total": "Total: {{money}} Poké and {{rp}} rank points",
+            "continue": "Continue",
+            "notice": {
+                "one": "Turning in 1 job…",
+                "many": "Turning in {{count}} jobs…",
+                "dismiss": "OK"
             }
         },
         "player-card": {

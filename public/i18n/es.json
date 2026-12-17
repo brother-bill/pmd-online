@@ -10466,7 +10466,7 @@
             "stolen-docked": "🦎 Te fuiste con {{amount}} Poké en mercancía de Kecleon: el gremio te quitó {{rp}} puntos de rescate",
             "brought-home": "🎒 Traído a casa:",
             "sos-waiting": "🆘 Tu equipo espera el rescate; los objetos se quedan con él hasta entonces.",
-            "mission-done": "📜 {{mission}}: la recompensa te espera en el tablón",
+            "mission-done": "📜 {{mission}}: la recompensa se entrega en el pueblo",
             "rescues": "💖 ¡Rescataste a {{count}} equipo(s) caído(s)!",
             "team": "El equipo",
             "stat": {
@@ -11672,6 +11672,23 @@
                 "received-storage": "¡Has recibido un Huevo! Tu bolsa está llena, así que te espera en la pestaña Huevos del almacén de Kangaskhan. Llévalo por una mazmorra para ayudarlo a eclosionar.",
                 "not-received": "Solo puedes llevar un Huevo, así que este trabajo no te ha dado ninguno.",
                 "unreadable": "Ahora mismo no se ha podido revisar el Huevo de este trabajo. Comprueba tu conexión y vuelve a entregarlo."
+            }
+        },
+        "turn-in-summary": {
+            "title": "Trabajos entregados",
+            "paid": "{{money}} Poké y {{rp}} puntos de rango",
+            "paid-money": "{{money}} Poké",
+            "paid-rp": "{{rp}} puntos de rango",
+            "items": "🎁 {{items}}",
+            "expired": "Caducado: un trabajo se entrega el día en que se publicó o el día siguiente. Salió de tu lista y no pagó nada.",
+            "egg-unreadable": "Aún sin entregar: no se pudo ver el Huevo de este trabajo. Entrégalo en el tablón de anuncios.",
+            "failed": "Aún sin entregar: algo salió mal. Entrégalo en el tablón de anuncios.",
+            "total": "Total: {{money}} Poké y {{rp}} puntos de rango",
+            "continue": "Continuar",
+            "notice": {
+                "one": "Entregando 1 trabajo…",
+                "many": "Entregando {{count}} trabajos…",
+                "dismiss": "Vale"
             }
         },
         "ledger": {
