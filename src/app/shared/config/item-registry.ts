@@ -481,10 +481,12 @@ export interface ItemDef {
     /**
      * A lookalike item (doc 06 §3.12, #6643): which real item it imitates,
      * and what it really does. Every lookalike carries `shopWeight: 0` and
-     * `stallWeight: 0` and never `floorLoot`, and is left out of the market
-     * table (`generate-market-items.ts`), the wiki's category tables and
-     * every other source until a block of #6643 gives it one
-     * (`features/wiki/lookalike-sources.spec.ts`).
+     * never `floorLoot`, and is left out of the market table
+     * (`generate-market-items.ts`) and the wiki's category tables. It lies
+     * on its EoS dungeons' floors (`LOOKALIKE_LOOT`, drawn in a step of its
+     * own), and the Y-Ray Specs alone are a deep stall's ware (`stallWeight`
+     * from `BALANCE.stallMinDungeonLevel`); every other source keeps them
+     * out (`features/wiki/lookalike-sources.spec.ts`).
      */
     lookalike?: LookalikeDef;
 }
@@ -1799,12 +1801,17 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // Explorers of Sky's puns on real items. Each wears its counterpart's
         // icon (the `texture` below is the counterpart's own) and shows its
         // counterpart's Info text followed by "...?" (`describeItem`); what it
-        // really does is the wiki's alone (`lookalike.truth`). None is sold,
-        // stalled or found yet: `shopWeight: 0`, `stallWeight: 0`, no
-        // `floorLoot` (`features/wiki/lookalike-sources.spec.ts`). Sell prices
-        // are Explorers of Sky's; a buy price is Sky's where it sells the
-        // item (Oren Berry, Gravelyrock, Mix Elixir) and 0 where it never
-        // does, which `item-registry.spec.ts` exempts from buy > sell.
+        // really does is the wiki's alone (`lookalike.truth`). None is sold
+        // at a counter (`shopWeight: 0`) or is `floorLoot`: they lie on
+        // their Explorers of Sky dungeons' floors (`LOOKALIKE_LOOT`, at
+        // `BALANCE.floorLoot.lookalikes`), and the Y-Ray Specs, which Sky
+        // sells only at Zero Isle South's Kecleon shop, are on dungeon
+        // stalls from `BALANCE.stallMinDungeonLevel` instead
+        // (`features/wiki/lookalike-sources.spec.ts`). Sell prices are
+        // Explorers of Sky's; a buy price is Sky's where it sells the item
+        // (Oren Berry, Gravelyrock, Mix Elixir, the Y-Ray Specs' 9,000 on the
+        // Mystery Dungeon Wiki) and 0 where it never does, which
+        // `item-registry.spec.ts` exempts from buy > sell.
         // Categories are Sky's too: the Gravelyrock is food there, and the
         // Gone Pebble ammunition that can also be used from the bag
         // (`isThrowOnlyItem`).
@@ -1828,7 +1835,10 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'slip_seed', name: 'Slip Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 0, sellPrice: 35, effect: { kind: 'apply-status', status: 'slip' }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'sleep_seed', truth: 'Eating it gives the eater Slip: it can walk on water until the floor ends. Lava and chasms stay closed. Thrown, it gives Slip to whoever it hits, foe or not.' } }),
         def({ id: 'via_seed', name: 'Via Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 0, sellPrice: 50, effect: { kind: 'lookalike', variant: 'see-ya-warp' }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'vile_seed', truth: 'The eater says "See-ya!" and warps to another spot on the floor.' } }),
         def({ id: 'wander_gummi', name: 'Wander Gummi', category: 'food', texture: 'Gummi_Gold_2.None', buyPrice: 0, sellPrice: 60, effect: { kind: 'apply-status', status: 'blinker' }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'wonder_gummi', truth: 'Eating it blinds the eater (Blinker). It raises no IQ.' } }),
-        def({ id: 'yray_specs', name: 'Y-Ray Specs', article: 'some', category: 'held', texture: 'Specs_Red.None', buyPrice: 0, sellPrice: 900, effect: { kind: 'held' }, held: { hidesOnMap: ['items', 'foes'], blindsNonLeader: true }, shopWeight: 0, stallWeight: 0, maxPerStock: 1, lookalike: { of: 'xray_specs', truth: 'Held by the leader, it hides items and Pokémon on the minimap. Any other Pokémon holding it is blinded (Blinker).' } }),
+        // The Y-Ray Specs are on dungeon stalls from DL 70
+        // (`BALANCE.stallMinDungeonLevel`) at a quarter of the X-Ray Specs'
+        // stall weight: Sky sells them in one deep shop, and nowhere else.
+        def({ id: 'yray_specs', name: 'Y-Ray Specs', article: 'some', category: 'held', texture: 'Specs_Red.None', buyPrice: 9000, sellPrice: 900, effect: { kind: 'held' }, held: { hidesOnMap: ['items', 'foes'], blindsNonLeader: true }, shopWeight: 0, stallWeight: 0.25, maxPerStock: 1, lookalike: { of: 'xray_specs', truth: 'Held by the leader, it hides items and Pokémon on the minimap. Any other Pokémon holding it is blinded (Blinker).' } }),
         // The Plain Seed: a real Explorers of Sky seed with no special
         // effect, which fills the Belly a little when eaten (its sell price
         // and its 6 Poké are Sky's). Never sold, stalled or found: only the

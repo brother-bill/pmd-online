@@ -33,6 +33,7 @@ import type { DepositBoxTier } from '../../config/deposit-box.config';
 import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID } from '../../config/item-registry';
 import { RANK_TIERS } from '../../config/rank.config';
 import { EVOLUTION_STALL_DUNGEONS } from '../../config/shops/evolution-stall.config';
+import { dungeonStallCandidates } from '../../config/shops/kecleon-shop.config';
 import type { StallBand } from '../../config/shops/evolution-stall.config';
 import {
     dailyShopCandidates,
@@ -42,7 +43,9 @@ import {
 } from '../../config/shops/shop.config';
 import { CHAMBER_TIER_WEIGHTS, depositBoxPrizesFor, tier2BoxWeightsAt } from './deposit-box';
 import { evolutionItemsInBand } from './evolution-bands';
-import { TREASURE_SUBPOOL, floorLootPool, isFloorTreasure } from './floor-loot-pool';
+import { DUNGEON_REGISTRY } from '../../config/dungeon-registry';
+import { LOOKALIKE_LOOT } from '../../config/lookalike-loot';
+import { TREASURE_SUBPOOL, floorLootPool, isFloorTreasure, lookalikeShare, lookalikesFor } from './floor-loot-pool';
 import type { FloorLootKey, LootBand, LootTheme } from './floor-loot-pool';
 
 // ─── floor loot ───
@@ -71,21 +74,38 @@ export function floorTreasureTileOdds(itemId: string): number {
 
 /**
  * The share of the item tiles of a floor keyed `key` that hold `itemId`,
- * following `DungeonStateManager.rollFloorItem`'s three steps. A treasure
- * row is `floorTreasureTileOdds`, whatever the key. Any other row is the
- * tiles that are neither a pile nor a treasure draw, times its share of
- * `floorLootPool(key)`. Zero for anything that is not floor loot. Shop wares
- * are not item tiles (Kecleon's stall clears the carpet before it lays them).
+ * following `DungeonStateManager.rollFloorItem`'s steps. A treasure row is
+ * `floorTreasureTileOdds`, whatever the key. A lookalike is its EoS figure
+ * on a floor `LOOKALIKE_LOOT` covers (`lookalikesFor`) and zero elsewhere.
+ * Any other row is the tiles that are neither a pile, a treasure draw nor a
+ * lookalike, times its share of `floorLootPool(key)`. Zero for anything that
+ * is not floor loot. Shop wares are not item tiles (Kecleon's stall clears
+ * the carpet before it lays them).
  */
 export function floorItemTileOdds(itemId: string, key: FloorLootKey): number {
     if (isFloorTreasure(itemId)) return floorTreasureTileOdds(itemId);
+    const lookalike = lookalikesFor(key).find(row => row.itemId === itemId);
+    if (lookalike) return lookalike.tileOdds;
     if (!ITEM_REGISTRY[itemId]?.floorLoot) return 0;
     const pool = floorLootPool(key);
     if (pool.length === 0) return 0;
     return (
-        ((1 - BALANCE.moneyPileChance) * (1 - BALANCE.floorLoot.treasureShare) * entriesIn(pool, itemId)) /
+        ((1 - BALANCE.moneyPileChance) *
+            (1 - BALANCE.floorLoot.treasureShare) *
+            (1 - lookalikeShare(key)) *
+            entriesIn(pool, itemId)) /
         pool.length
     );
+}
+
+/**
+ * The dungeons whose floors can hold `itemId` when no theme × band pool
+ * does: a lookalike's (`LOOKALIKE_LOOT`), in registry order. Empty for
+ * everything else.
+ */
+export function lookalikeDungeons(itemId: string): readonly string[] {
+    const ids = new Set(LOOKALIKE_LOOT.filter(row => row.itemId === itemId).map(row => row.dungeonId));
+    return DUNGEON_REGISTRY.filter(dungeon => ids.has(dungeon.id)).map(dungeon => dungeon.id);
 }
 
 /** Every theme a floor can have, the untagged `neutral` included. */
@@ -98,13 +118,15 @@ const LOOT_THEMES: readonly LootTheme[] = [
 const LOOT_BANDS: readonly LootBand[] = BALANCE.floorLoot.bands.map(entry => entry.band);
 
 /**
- * Whether `itemId` can lie loose on some floor: a treasure row, or a row in
- * at least one theme × band pool. A signature range only multiplies a row a
- * pool already holds (a 0, a gated seed, stays 0), so the theme × band pools
- * are every pool there is, as far as membership goes.
+ * Whether `itemId` can lie loose on some floor: a treasure row, a row in at
+ * least one theme × band pool, or a lookalike on its own dungeons' floors
+ * (the one kind of floor item that is dungeon-only). A signature range only
+ * multiplies a row a pool already holds (a 0, a gated seed, stays 0), so the
+ * theme × band pools are every pool there is, as far as membership goes.
  */
 function inAnyFloorPool(itemId: string): boolean {
     if (isFloorTreasure(itemId)) return floorTreasureTileOdds(itemId) > 0;
+    if (lookalikeDungeons(itemId).length > 0) return true;
     if (!ITEM_REGISTRY[itemId]?.floorLoot) return false;
     return LOOT_THEMES.some(theme =>
         LOOT_BANDS.some(band => floorLootPool({ theme, band, dungeonId: null, floor: 1 }).includes(itemId)),
@@ -358,8 +380,16 @@ export interface ItemSourceBox {
  * 2026-12-04) and the published odds cannot disagree after a retune.
  */
 export interface ItemSources {
-    /** Loose on a dungeon floor: in at least one floor's pool (some theme, some band), or a treasure row. */
+    /** Loose on a dungeon floor: in at least one floor's pool (some theme, some band), a treasure row, or a lookalike. */
     floor: boolean;
+    /** The only dungeons whose floors hold it, for a lookalike (`lookalikeDungeons`); empty when `floor` means any. */
+    floorDungeons: readonly string[];
+    /**
+     * The shallowest dungeon level whose Kecleon stalls can stock it, for a
+     * row a stall carries only from some depth (`BALANCE.stallMinDungeonLevel`:
+     * the Y-Ray Specs); null for every other row.
+     */
+    stallFromLevel: number | null;
     /** The dungeons whose evolution stalls can stock it, in table order. */
     stallDungeons: readonly string[];
     /** The boxes that can hold it once Xatu opens them, in `DEPOSIT_BOXES` order. */
@@ -377,8 +407,14 @@ export function itemSources(itemId: string): ItemSources {
     if (cached) return cached;
     const { shallowLevel, deepLevel } = BALANCE.evolutionItems.tier2BoxByDepth;
     const band = stallBandOf(itemId);
+    const stallMinLevel = BALANCE.stallMinDungeonLevel[itemId];
     const sources: ItemSources = {
         floor: inAnyFloorPool(itemId),
+        floorDungeons: lookalikeDungeons(itemId),
+        stallFromLevel:
+            stallMinLevel !== undefined && dungeonStallCandidates(stallMinLevel).some(row => row.key === itemId)
+                ? stallMinLevel
+                : null,
         stallDungeons: band && evolutionStallOdds(itemId, band) > 0 ? evolutionStallDungeons(band) : [],
         boxes: DEPOSIT_BOXES.filter(box => boxPrizeOdds(box.id, itemId) > 0).map(box => ({
             boxId: box.id,

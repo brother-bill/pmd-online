@@ -56,7 +56,7 @@ describe('item registry (doc 06)', () => {
             // 0`, `lookalike-sources.spec.ts`), so the counter cannot print
             // money with it: it buys the item back at `sellPrice` and never
             // sells it at all. Any lookalike Sky does sell (Oren Berry,
-            // Gravelyrock, Mix Elixir) keeps the rule.
+            // Gravelyrock, Mix Elixir, the Y-Ray Specs) keeps the rule.
             if (item.lookalike && item.buyPrice === 0) {
                 expect(item.sellPrice, key).toBeGreaterThan(0);
                 expect(item.shopWeight, key).toBe(0);
@@ -535,7 +535,7 @@ describe('the lookalikes (doc 06 §3.12, #6643)', () => {
         expect(prices).toEqual({
             dough_seed: [0, 20], dropeye_seed: [0, 6], gaggle_specs: [0, 350], gone_pebble: [0, 2], gravelyrock: [50, 5],
             mix_elixir: [250, 25], no_slip_cap: [0, 550], oren_berry: [50, 5], reviser_seed: [0, 80],
-            slip_seed: [0, 35], via_seed: [0, 50], wander_gummi: [0, 60], yray_specs: [0, 900],
+            slip_seed: [0, 35], via_seed: [0, 50], wander_gummi: [0, 60], yray_specs: [9000, 900],
         });
         expect([byId(PLAIN_SEED_ITEM_ID).buyPrice, byId(PLAIN_SEED_ITEM_ID).sellPrice]).toEqual([6, 1]);
     });

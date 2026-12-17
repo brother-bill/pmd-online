@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 18;
+const PINNED_GENERATOR_VERSION = 19;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -109,6 +109,8 @@ const PINNED: Record<string, number> = {
     // seed becomes a layout seed on the server), so no floor built from a
     // layout seed moved and no hash below did. The version moved alone, for
     // what a public seed names: generator-version.layout-salt.spec.ts.
+    // v18 (never shipped: owner 2026-12-17, it went out inside v19). Its
+    // notes stand as measured when it was the newest version.
     // v18 (Discord 2026-12-11): the profile's `fixed_room_id` went 1 → 0, so
     // the generator counts its floors as normal ones. Monster Houses build
     // at last, and its own stairs check runs before it gives a floor back.
@@ -119,8 +121,15 @@ const PINNED: Record<string, number> = {
     // v18 also carries #6785 (wild movesets roll over each species' modern
     // level-up list instead of the Explorers table). The fingerprint's probe
     // moveset is a fixed list, so that half moved no hash below.
+    // v19 (#6643): a floor a LOOKALIKE_LOOT row covers takes a lookalike
+    // step after the treasure draw, one more gameplay draw an item tile.
+    // Surrounded Sea B1F has ten lookalikes on its rows and moved, in
+    // `items` and the gameplay `stream` only (no lookalike landed on it:
+    // the later draws shifted). Tiny Woods and Sky Tower have no rows, and
+    // neither hash moved. The Y-Ray Specs' deep stall is no part of the
+    // fingerprint.
     'tiny-woods@3#123456789': 1312936078,
-    'surrounded-sea@1#-42': 592182592,
+    'surrounded-sea@1#-42': 4194648783,
     'sky-tower@5#1592594996': 4229074423,
 };
 

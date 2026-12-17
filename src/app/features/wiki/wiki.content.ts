@@ -54,6 +54,7 @@ import { OFFERED_KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
 import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../colosseum/lib/colosseum-opponents';
 import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../colosseum/lib/colosseum-types';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
+import { itemSources } from '../../shared/lib/items/treasure-rates';
 import { lostLimit } from '../restaurant/lib/kitchen/kitchen-run';
 import { dishStations, dishVessels } from '../restaurant/lib/kitchen/kitchen-recipes';
 import {
@@ -1008,19 +1009,47 @@ export const KEY_BOX_TABLE = itemTable('Keys, deposit boxes and the Link Box', i
 export const MATERIAL_TABLE = itemTable('Crafting materials', i => i.category === 'material');
 export const TOOL_TABLE = itemTable('Tools', i => i.category === 'tool');
 
+/** Every lookalike tile odd a floor can have, in percent: the measured figures and the assumed one. */
+const LOOKALIKE_PERCENTS: readonly number[] = [
+    BALANCE.floorLoot.lookalikes.assumedTileOdds,
+    ...Object.values(BALANCE.floorLoot.lookalikes.measuredTileOdds).flatMap(odds => Object.values(odds)),
+];
+
 /**
- * The lookalikes (doc 06 §3.12, #6643), each with the item it looks like and
- * what it really does. This table is the only place the truth is told: in
- * the game a lookalike shows its counterpart's Info text with "...?" after
- * it, as in Explorers of Sky, which has no way to identify one.
+ * Where one lookalike is found, in words, read off `itemSources`: the
+ * floors of its Explorers of Sky dungeons' namesakes (`LOOKALIKE_LOOT`), or
+ * for the Y-Ray Specs the dungeon stalls from their level.
+ */
+export function lookalikeWhereFound(itemId: string): string {
+    const sources = itemSources(itemId);
+    const places: string[] = [];
+    if (sources.floorDungeons.length > 0) places.push(`On the floors of ${listAnd(sources.floorDungeons.map(dungeonName))}`);
+    if (sources.stallFromLevel !== null) {
+        places.push(`Sold at Kecleon’s dungeon stalls from dungeon level ${sources.stallFromLevel}, never in town`);
+    }
+    return places.length > 0 ? `${places.join('. ')}.` : 'Nowhere yet.';
+}
+
+/**
+ * The lookalikes (doc 06 §3.12, #6643), each with the item it looks like,
+ * what it really does and where it is found. This table is the only place
+ * the truth is told: in the game a lookalike shows its counterpart's Info
+ * text with "...?" after it, as in Explorers of Sky, which has no way to
+ * identify one.
  */
 export const LOOKALIKE_TABLE: WikiTable = {
     caption: 'Lookalike items',
-    headings: ['Item', 'Looks like', 'What it really does', 'Sells for'],
+    headings: ['Item', 'Looks like', 'What it really does', 'Where found', 'Sells for'],
     rows: Object.values(ITEM_REGISTRY)
         .filter(item => isLookalike(item) && !item.retired)
         .sort((a, b) => a.name.localeCompare(b.name))
-        .map(item => [item.name, lookalikeLooksLike(item) ?? '', item.lookalike!.truth, `${commas(item.sellPrice)} Poké`]),
+        .map(item => [
+            item.name,
+            lookalikeLooksLike(item) ?? '',
+            item.lookalike!.truth,
+            lookalikeWhereFound(item.id),
+            `${commas(item.sellPrice)} Poké`,
+        ]),
 };
 
 /** The Specs, found by the flags the engine reads, never by id. */
@@ -2733,7 +2762,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
             { title: 'Lookalike items', paragraphs: [
                 'A lookalike wears the icon of a real item and has a name one letter or so away from it: an Oren Berry beside an Oran Berry. Its Info text is the real item’s, with “...?” after it, and nothing in the game says what it really does. This table does.',
-                'No lookalike can be found or bought yet.',
+                `A lookalike lies among the other items on the floors of the dungeons named after the Explorers of Sky dungeons that hold it. On those floors each one is about one floor item in ${Math.round(100 / Math.max(...LOOKALIKE_PERCENTS))} to one in ${Math.round(100 / Math.min(...LOOKALIKE_PERCENTS))}: Explorers of Sky’s own odds where they are known, and a guess under its rarest where they are not.`,
+                `The Y-Ray Specs lie on no floor. Kecleon sells them at his dungeon stalls from dungeon level ${BALANCE.stallMinDungeonLevel['yray_specs']}, and never in town.`,
             ], table: LOOKALIKE_TABLE,
             links: [{ label: 'Lookalike items in Explorers of Sky (Bulbapedia)', href: 'https://bulbapedia.bulbagarden.net/wiki/Lookalike_item' }] },
             { title: 'Keys, deposit boxes and the Link Box', paragraphs: [

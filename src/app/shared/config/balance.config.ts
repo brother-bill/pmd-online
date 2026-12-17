@@ -4508,6 +4508,63 @@ export const BALANCE = {
          * now: the pool it was counted from is gone.
          */
         treasureShare: 10 / 491,
+        /**
+         * The lookalikes' floor odds (doc 06 §3.12, #6643), each a PERCENT of
+         * a floor's item tiles, as Explorers of Sky's lists give them (Poké
+         * piles counted as tiles). Where a lookalike lies is
+         * `LOOKALIKE_LOOT` (`shared/config/lookalike-loot.ts`); on a floor
+         * one of its rows covers, `rollFloorItem` takes a lookalike step
+         * after the treasure step, at the share that makes each item's tile
+         * odds these numbers (`lookalikesOnFloor`, generator v19). They are
+         * never `floorLoot` rows, so no theme or band pool, food top-up or
+         * `TREASURE_SUBPOOL` moves, and Swalot never brings one back up.
+         */
+        lookalikes: {
+            /**
+             * ASSUMED, not measured: the odds of every row `measuredTileOdds`
+             * does not name. #6021's full lists drop anything under 0.3%, so
+             * a lookalike missing from the list of a place its wiki list
+             * names is somewhere under 0.3%; half of that is the guess.
+             * Every Gaggle Specs, No-Slip Cap and Gravelyrock row reads it.
+             */
+            assumedTileOdds: 0.15,
+            /**
+             * MEASURED, from the owner's ROM (#6021,
+             * scripts/data/eos-floor-item-odds-ticket-6021.txt, the line
+             * beside each). Keyed by dungeon id, or by `id@from-to` for one
+             * of its `LOOKALIKE_LOOT` ranges: Concealed Ruins' EoS B28-29F
+             * (our 21-22F) is measured apart from its B1-27F.
+             */
+            measuredTileOdds: {
+                // line 473
+                'mystifying-forest': { gone_pebble: 0.43, wander_gummi: 0.43 },
+                // line 478
+                'surrounded-sea': { gone_pebble: 0.39, wander_gummi: 0.39 },
+                // line 483
+                'miracle-sea': { gone_pebble: 0.37, wander_gummi: 0.37 },
+                // line 488
+                'mt-travail': {
+                    dropeye_seed: 0.31, reviser_seed: 0.31, slip_seed: 0.31, via_seed: 0.31,
+                    mix_elixir: 0.31, oren_berry: 0.31, dough_seed: 0.31,
+                },
+                // line 493
+                'the-nightmare': { gone_pebble: 0.49, wander_gummi: 0.49 },
+                // line 503
+                'dark-crater': { gone_pebble: 0.35, wander_gummi: 0.35 },
+                // line 508 (EoS B1-27F)
+                'concealed-ruins': { gone_pebble: 0.37, wander_gummi: 0.37 },
+                // line 509 (EoS B28-29F, where nothing else but Poké lies)
+                'concealed-ruins@21-22': { gone_pebble: 1.22, wander_gummi: 1.22 },
+                // line 514
+                'world-abyss': {
+                    gone_pebble: 0.45, wander_gummi: 0.45,
+                    dropeye_seed: 0.37, reviser_seed: 0.37, slip_seed: 0.37, via_seed: 0.37,
+                    mix_elixir: 0.37, oren_berry: 0.37, dough_seed: 0.37,
+                },
+                // line 519
+                'mystery-jungle': { gone_pebble: 0.36, wander_gummi: 0.36 },
+            } as Readonly<Record<string, Readonly<Record<string, number>>>>,
+        },
     },
     /**
      * One Poké pile = moneyPilePerDL · DL · (1 + moneyPileDepthBonus · (floor − 1)),
@@ -4854,6 +4911,16 @@ export const BALANCE = {
      * ~2.8×, which is the depth being sold — somebody carried it down there.
      */
     dungeonShopDepthMarkup: 0.03,
+    /**
+     * The shallowest dungeon level whose Kecleon stalls may stock a row, for
+     * the rows that have one (`dungeonStallCandidates`). The Y-Ray Specs
+     * (#6643): Explorers of Sky sells them only at Zero Isle South's Kecleon
+     * shop, a place this game does not have, so they are a deep stall's ware
+     * instead, and never the town counter's (`shopWeight: 0`). Ursaring's
+     * shelf is the stall's own stock function, so it follows. Stall wares
+     * are part of a seeded floor: a change here bumps `GENERATOR_VERSION`.
+     */
+    stallMinDungeonLevel: { yray_specs: 70 } as Readonly<Record<string, number>>,
     /**
      * How long a Kecleon pay-up sheet or a bazaar stall waits for the wallet
      * to be read again before it opens on the figure it already had
@@ -9888,7 +9955,7 @@ export const BOARD = {
  * call, the session renewal and its one retry included (`pmdCall`).
  *
  * They are generous on purpose. A save body runs up to
- * `SAVE_LIMITS.maxBodyBytes` (3 MiB) both ways, and the cost of a bound
+ * `SAVE_LIMITS.maxBodyBytes` (4 MiB) both ways, and the cost of a bound
  * that is too short is a save that never syncs on a slow link, while the
  * cost of one that is too long is only a checkpoint that waits. A pull that
  * runs out pushes nothing, the same as any other pull with no answer.

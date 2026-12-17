@@ -1002,7 +1002,7 @@ language packs for lookalike text:
   `itemRevivesTeammate`, `isSupportiveEffect`, `hostResolvesItem`). The
   Wander Gummi keeps `apply-status: blinker`, which already does what it
   does. `executeEffect`'s `lookalike` case runs `lookalike-effects.ts`
-  (below); the Dough Seed is still refused there until its block lands.
+  (below), the Dough Seed's included.
   `townUseKind` gives the kind no use in town.
 - `HeldBonuses`: `foesTargetFirst` (Gaggle), `bagTurnsSticky` (No-Slip),
   `hidesOnMap` and `blindsNonLeader` (Y-Ray), with `minimapHidesFor()`
@@ -1094,17 +1094,36 @@ for what the seeds do, and pmdsky-debug's symbol notes for how
   lasts the floor. It is `beneficial`: a Wonder Tile, the team cures and
   the AI's "already statused" read all leave it.
 
-### Where they come from: nowhere yet
+### Where they come from (2026-12-16)
 
-Every lookalike and the Plain Seed carries `shopWeight: 0` and
-`stallWeight: 0` and no `floorLoot`. `generate-market-items.ts` omits them
-from the market table (and `isVaultEligible` refuses them), so `TRADE_RULES`
-and `BOARD_REWARD_POOLS` are byte-identical. `features/wiki/lookalike-sources.spec.ts`
-reads every source the game draws an item from: both Kecleon counters'
-daily rolls, the dungeon stall and TM stall, Ursaring's shelf, Swalot's
-returns, the Wares, the juice bar, the café's dishes and meals, the craft
-outputs, the buried loot table, the deposit boxes, the market and board
-tables, and every floor pool and the treasure sub-pool.
+The last block (generator v19; docs/audit/loot-pool-sources.md §9 has
+the mapping and every number):
+
+- **Floors.** Each lookalike lies on the floors of its Explorers of Sky
+  dungeons' namesakes (`shared/config/lookalike-loot.ts`, from Bulbapedia's
+  location lists and #6021's ROM lists), at Sky's own share of a floor's
+  item tiles where #6021 measured it and an assumed 0.15% elsewhere
+  (`BALANCE.floorLoot.lookalikes`). `rollFloorItem` draws them in a step of
+  their own after the treasure step, only on a floor a row covers, so no
+  pool changed and no lookalike is `floorLoot`. Monster Houses follow the
+  floor draw.
+- **The Y-Ray Specs** lie on no floor: Sky sells them only at Zero Isle
+  South's Kecleon shop. They are on dungeon Kecleon stalls from DL 70
+  (`BALANCE.stallMinDungeonLevel`, `stallWeight` 0.25, one at a time) at
+  Sky's 9,000 with the depth markup, and so on Ursaring's shelf, which is
+  the stall's roll. Never at the town counter.
+- **Nowhere else.** Every lookalike and the Plain Seed still carries
+  `shopWeight: 0` and no `floorLoot`. `generate-market-items.ts` omits them
+  from the market table (and `isVaultEligible` refuses them), so
+  `TRADE_RULES` and `BOARD_REWARD_POOLS` are byte-identical.
+  `features/wiki/lookalike-sources.spec.ts` reads every source the game
+  draws an item from: both Kecleon counters' daily rolls, the dungeon stall
+  and TM stall, Ursaring's shelf, Swalot's returns, the Wares, the juice
+  bar, the café's dishes and meals, the craft outputs, the buried loot
+  table, the deposit boxes, the market and board tables, every floor pool,
+  the treasure sub-pool and the lookalike rows.
+- The wiki's "Lookalike items" table has a "Where found" column, read off
+  `itemSources` (`floorDungeons`, `stallFromLevel`).
 
 ### The bag-use effects (2026-12-15)
 
@@ -1146,7 +1165,7 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
 
 - #6643 done: the bag-use effects (the Oren Berry, Via Seed, Mix Elixir,
   Gravelyrock, Gone Pebble and Reviser Seed eaten from the bag), below.
-- #6643 The Dough Seed's effect.
+- #6643 done: the Dough Seed's effect (`layDoughSeedPiles`).
 - #6643 The Gravelyrock's `truth` and registry row say 10 belly, and
   "nothing" for any other eater; the game fills 11 for anyone
   (`GRAVELYROCK_BELLY`). The lookalike-data block owns the row's words.
@@ -1169,8 +1188,8 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
   asks and the Wander Gummi does not.
 - #6643 Sky's one-slot rules are not modeled: a Blinker and a Dropeye can
   stand together (Blinker's box wins), and so can Slip and Invisible.
-- #6643 Where the lookalikes are found (floor pools, stalls), which moves
-  `lookalike-sources.spec.ts` and every floor seed's loot.
+- #6643 done: where the lookalikes are found (their EoS dungeons' floors,
+  the Y-Ray Specs on deep stalls), generator v19, above.
 - #6643 The Plain Seed's own icon, art order row 16.
 
 ## §4 Effect execution
