@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **189** abilities, held by 1171 bodies (1026 in game).
+- Works: **198** abilities, held by 1181 bodies (1029 in game).
 - Works (damage roll): **47** abilities, held by 349 bodies (327 in game).
-- Damage half only, undocumented: **2** abilities, held by 2 bodies (1 in game).
-- Does nothing: **15** abilities, held by 18 bodies (12 in game).
+- Damage half only, undocumented: **0** abilities, held by 0 bodies (0 in game).
+- Does nothing: **8** abilities, held by 10 bodies (10 in game).
 - Declined, with a reason: **9** abilities, held by 52 bodies (48 in game).
-- **22** species and formes (14 in game) have no ability that does anything.
+- **16** species and formes (14 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -42,19 +42,12 @@ Most common first (species met in game, then the whole dex). The implementation 
 |---|---|---|---|---|---|---|
 | Illusion | 5 | 2 | 2 | 2 | **Zorua**, **Zoroark** | This Pokemon appears as the last Pokemon in the party until it takes direct damage. |
 | Mummy | 5 | 2 | 2 | 2 | **Yamask**, **Cofagrigus** | Pokemon making contact with this Pokemon have their Ability changed to Mummy. |
-| Sand Spit | 8 | 2 | 2 | 0 | **Silicobra**, **Sandaconda** | When this Pokemon is hit by an attack, the effect of Sandstorm begins. |
 | Disguise | 7 | 1 | 1 | 1 | **Mimikyu** | (Mimikyu only) The first hit it takes is blocked, and it takes 1/8 HP damage instead. |
 | Gulp Missile | 8 | 1 | 1 | 1 | **Cramorant** | When hit after Surf/Dive, attacker takes 1/4 max HP and -1 Defense or paralysis. |
 | Ice Face | 8 | 1 | 1 | 1 | **Eiscue** | If Eiscue, the first physical hit it takes deals 0 damage. Effect is restored in Snow. |
 | Lingering Aroma | 9 | 1 | 1 | 0 | **Oinkologne** | Making contact with this Pokemon has the attacker's Ability become Lingering Aroma. |
 | Receiver | 7 | 1 | 1 | 1 | **Passimian** | This Pokemon copies the Ability of an ally that faints. |
 | Wandering Spirit | 8 | 1 | 1 | 1 | **Runerigus** | Pokemon making contact with this Pokemon have their Ability swapped with this one. |
-| Delta Stream | 6 | 0 | 1 | 1 | Rayquaza-Mega | On switch-in, strong winds begin until this Ability is not active in battle. |
-| Electric Surge | 7 | 0 | 1 | 1 | Tapu Koko | On switch-in, this Pokemon summons Electric Terrain. |
-| Grassy Surge | 7 | 0 | 1 | 1 | Tapu Bulu | On switch-in, this Pokemon summons Grassy Terrain. |
-| Hadron Engine | 9 | 0 | 1 | 1 | Miraidon | On switch-in, summons Electric Terrain. During Electric Terrain, Sp. Atk is 1.3333x. |
-| Misty Surge | 7 | 0 | 1 | 1 | Tapu Fini | On switch-in, this Pokemon summons Misty Terrain. |
-| Psychic Surge | 7 | 0 | 1 | 1 | Tapu Lele | On switch-in, this Pokemon summons Psychic Terrain. |
 
 ## Abilities with only their damage half
 
@@ -62,8 +55,6 @@ The probe column is the first grid point that moved: "its Crunch ×1.50" is the 
 
 | Ability | Gen | In game | Dex | Probe | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
-| Seed Sower | 9 | 1 | 1 | into it: Bullet Seed ×1.14 | **Arboliva** | When this Pokemon is hit by an attack, the effect of Grassy Terrain begins. |
-| Orichalcum Pulse | 9 | 0 | 1 | its Tackle in sunny ×1.32 | Koraidon | On switch-in, summons Sunny Day. During Sunny Day, Attack is 1.3333x. |
 
 ## Declined
 
@@ -91,26 +82,16 @@ The candidates this audit finds: each ability that does nothing, each with only 
 
 - **Illusion**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon appears as the last Pokemon in the party until it takes direct damage."
 - **Mummy**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability changed to Mummy."
-- **Sand Spit**: does nothing; held by 2 species met in game (2 in the dex). Main series: "When this Pokemon is hit by an attack, the effect of Sandstorm begins."
 - **Disguise**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "(Mimikyu only) The first hit it takes is blocked, and it takes 1/8 HP damage instead."
 - **Gulp Missile**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "When hit after Surf/Dive, attacker takes 1/4 max HP and -1 Defense or paralysis."
 - **Ice Face**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Eiscue, the first physical hit it takes deals 0 damage. Effect is restored in Snow."
 - **Lingering Aroma**: does nothing; held by 1 species met in game (1 in the dex). Main series: "Making contact with this Pokemon has the attacker's Ability become Lingering Aroma."
 - **Receiver**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon copies the Ability of an ally that faints."
 - **Wandering Spirit**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability swapped with this one."
-- **Delta Stream**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, strong winds begin until this Ability is not active in battle."
-- **Electric Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Electric Terrain."
-- **Grassy Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Grassy Terrain."
-- **Hadron Engine**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, summons Electric Terrain. During Electric Terrain, Sp. Atk is 1.3333x."
-- **Misty Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Misty Terrain."
-- **Psychic Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Psychic Terrain."
-- **Seed Sower**: only its damage half works (into it: Bullet Seed ×1.14), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 1 species met in game (1 in the dex). Main series: "When this Pokemon is hit by an attack, the effect of Grassy Terrain begins."
-- **Orichalcum Pulse**: only its damage half works (its Tackle in sunny ×1.32), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "On switch-in, summons Sunny Day. During Sunny Day, Attack is 1.3333x."
 
 ## Open items
 
-- #6486 Build the 15 abilities that do nothing, most common first: Illusion, Mummy, Sand Spit, Disguise, Gulp Missile, Ice Face, Lingering Aroma, Receiver, Wandering Spirit, Delta Stream, Electric Surge, Grassy Surge, Hadron Engine, Misty Surge, Psychic Surge.
-- #6486 Give the 2 abilities with only their damage half a row of their own, and build the rest of each: Seed Sower, Orichalcum Pulse.
+- #6486 Build the 8 abilities that do nothing, most common first: Illusion, Mummy, Disguise, Gulp Missile, Ice Face, Lingering Aroma, Receiver, Wandering Spirit.
 
 ## Species with no working ability
 
@@ -121,7 +102,6 @@ Every ability they hold does nothing or is declined.
 | **Alakazam-Mega** | Trace |
 | **Castform** | Forecast |
 | **Kecleon** | Color Change |
-| Rayquaza-Mega | Delta Stream |
 | **Wormadam** | Anticipation |
 | Arceus | Multitype |
 | **Yamask** | Mummy |
@@ -131,15 +111,10 @@ Every ability they hold does nothing or is declined.
 | **Passimian** | Receiver |
 | Silvally | RKS System |
 | **Mimikyu** | Disguise |
-| Tapu Koko | Electric Surge |
-| Tapu Lele | Psychic Surge |
-| Tapu Bulu | Grassy Surge |
-| Tapu Fini | Misty Surge |
 | **Cramorant** | Gulp Missile |
 | **Runerigus** | Wandering Spirit |
 | **Eiscue** | Ice Face |
 | **Flittle** | Anticipation, Frisk |
-| Miraidon | Hadron Engine |
 
 ## Every ability that works
 
@@ -294,6 +269,7 @@ Every ability they hold does nothing or is declined.
 | Normalize | Works | 2 | 2 |
 | Pixilate | Works (damage roll) | 2 | 2 |
 | Poison Heal | Works | 2 | 2 |
+| Sand Spit | Works | 2 | 2 |
 | Supersweet Syrup | Works | 2 | 2 |
 | Toxic Debris | Works | 2 | 2 |
 | Truant | Works | 2 | 2 |
@@ -331,6 +307,7 @@ Every ability they hold does nothing or is declined.
 | Punk Rock | Works (damage roll) | 1 | 1 |
 | Queenly Majesty | Works | 1 | 1 |
 | Schooling | Works | 1 | 1 |
+| Seed Sower | Works | 1 | 1 |
 | Shields Down | Works | 1 | 1 |
 | Stall | Works | 1 | 1 |
 | Stance Change | Works | 1 | 1 |
@@ -356,18 +333,25 @@ Every ability they hold does nothing or is declined.
 | Chilling Neigh | Works | 0 | 1 |
 | Dark Aura | Works | 0 | 1 |
 | Dauntless Shield | Works | 0 | 1 |
+| Delta Stream | Works | 0 | 1 |
 | Dragon's Maw | Works (damage roll) | 0 | 1 |
 | Drizzle | Works | 0 | 1 |
+| Electric Surge | Works | 0 | 1 |
 | Fairy Aura | Works | 0 | 1 |
 | Full Metal Body | Works | 0 | 1 |
+| Grassy Surge | Works | 0 | 1 |
 | Grim Neigh | Works | 0 | 1 |
 | Guard Dog | Works | 0 | 1 |
+| Hadron Engine | Works | 0 | 1 |
 | Intrepid Sword | Works | 0 | 1 |
 | Magician | Works | 0 | 1 |
+| Misty Surge | Works | 0 | 1 |
 | Opportunist | Works | 0 | 1 |
+| Orichalcum Pulse | Works | 0 | 1 |
 | Pickpocket | Works | 0 | 1 |
 | Poison Puppeteer | Works | 0 | 1 |
 | Prism Armor | Works (damage roll) | 0 | 1 |
+| Psychic Surge | Works | 0 | 1 |
 | Screen Cleaner | Works | 0 | 1 |
 | Shadow Shield | Works (damage roll) | 0 | 1 |
 | Slow Start | Works | 0 | 1 |

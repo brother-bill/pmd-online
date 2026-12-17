@@ -59,6 +59,7 @@ const MODIFIER_KEYS: Readonly<Record<PMDDamageModifierId, string>> = {
     heatproof: 'story.wiki.calculator.step.mod.heatproof',
     download: 'story.wiki.calculator.step.mod.download',
     'highest-stat': 'story.wiki.calculator.step.mod.highest-stat',
+    'field-stat': 'story.wiki.calculator.step.mod.field-stat',
     weather: 'story.wiki.calculator.step.mod.weather',
     intimidate: 'story.wiki.calculator.step.mod.intimidate',
     'plus-minus': 'story.wiki.calculator.step.mod.plus-minus',
@@ -157,10 +158,10 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
             middle: trace.middle ?? 0, after: trace.afterType ?? 0,
         });
         for (const modifier of trace.modifiers) {
-            // Protosynthesis, Quark Drive: whose ability, which stat, and the
-            // sky or terrain that switched it on. The damage auras (#6486,
-            // part 20): the ability, whose side it helped or whose stat a
-            // Ruin lowered.
+            // Protosynthesis, Quark Drive, Orichalcum Pulse, Hadron Engine:
+            // whose ability, which stat, and the sky or terrain that switched
+            // it on. The damage auras (#6486, part 20): the ability, whose
+            // side it helped or whose stat a Ruin lowered.
             const about = modifier.about;
             steps.push({
                 key: MODIFIER_KEYS[modifier.id],

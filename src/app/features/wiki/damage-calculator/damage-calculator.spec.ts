@@ -263,6 +263,28 @@ describe('the explanation', () => {
         expect(ruin?.params['factor']).toBeCloseTo(1 / BALANCE.abilities.ruinStatScalar, 12);
     });
 
+    it('shows Orichalcum Pulse raising Attack in sun, and Delta Stream sheltering a Flying type (#6486, part 16)', () => {
+        const koraidon = (weather: CalcInputs['weather']) => calculateMatchup(variant(c => {
+            c.attacker = { species: 'Koraidon', level: 30, ability: 'Orichalcum Pulse', item: '', stage: 0 };
+            c.move = 'Tackle';
+            c.weather = weather;
+        }));
+        const sunny = koraidon('sunny');
+        const step = damageSteps(sunny).find(line => line.key === 'story.wiki.calculator.step.mod.field-stat');
+        expect(step?.params).toMatchObject({
+            ability: 'Orichalcum Pulse', pokemon: 'Koraidon', factor: BALANCE.abilities.fieldStatScalar,
+            stat: { term: STAT_KEYS.atk }, condition: { term: WEATHER_KEYS.sunny },
+        });
+        expect(damageSteps(koraidon('')).some(line => line.key === 'story.wiki.calculator.step.mod.field-stat')).toBe(false);
+
+        const thunderbolt = (ability: string) => calculateMatchup(variant(c => {
+            c.attacker = { species: 'Rayquaza-Mega', level: 30, ability, item: '', stage: 0 };
+            c.defender = { species: 'Pidgeot', level: 30, ability: 'Keen Eye', item: '', stage: 0 };
+            c.move = 'Thunderbolt';
+        }));
+        expect(thunderbolt('Delta Stream').range[1]).toBeLessThan(thunderbolt('Air Lock').range[1]);
+    });
+
     it('says why a hit does nothing', () => {
         const result = calculateMatchup(variant(c => {
             c.defender = { species: 'Lanturn', level: 5, ability: 'Volt Absorb', item: '', stage: 0 };
@@ -296,6 +318,7 @@ describe('its words', () => {
             c.defender = { species: 'Zygarde', level: 30, ability: 'Aura Break', item: '', stage: 0 };
         }),
         variant(c => { c.attacker = { species: 'Chien-Pao', level: 30, ability: 'Sword of Ruin', item: '', stage: 0 }; c.move = 'Tackle'; }),
+        variant(c => { c.attacker = { species: 'Koraidon', level: 30, ability: 'Orichalcum Pulse', item: '', stage: 0 }; c.move = 'Tackle'; c.weather = 'sunny'; }),
     ].flatMap(inputs => damageSteps(calculateMatchup(inputs)));
 
     it('reach every kind of line, and every line has a row in en, es and ja', () => {

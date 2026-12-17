@@ -1,4 +1,4 @@
-import type { DungeonEntity } from './entity-types';
+import type { AbilityField, DungeonEntity } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
@@ -10,6 +10,7 @@ import {
     highestStatBoost,
     highestStatOf,
 } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
+import type { PMDTerrain } from '../../../../shared/lib/pokemon-data/pmd-types';
 import {
     abilityFormePair,
     abilityFormeTarget,
@@ -1273,6 +1274,51 @@ export function resolveFloorWeatherSetter(
 }
 
 /*
+ * Terrain and weather setters (#6486, part 16): the four Surges, Hadron
+ * Engine, Delta Stream's winds, and Sand Spit and Seed Sower's on-hit field
+ * (pmd-ability-effects.ts, "Terrain and weather setters"). Orichalcum
+ * Pulse's sun and Delta Stream's clear sky are weather verdicts above.
+ */
+
+/**
+ * The order two terrain abilities on one floor are settled in: the first
+ * present wins. The floor conditions' own order (`TERRAINS`), so the answer
+ * is a function of the set of terrains, whoever lists them.
+ */
+const TERRAIN_SETTER_ORDER: readonly PMDTerrain[] = ['electricTerrain', 'grassyTerrain', 'mistyTerrain', 'psychicTerrain'];
+
+/**
+ * The terrain the terrain setters among `entities` lay as a floor begins
+ * (`terrainSetter`), with the body and ability that lay it, or undefined
+ * when none does. Fainted bodies and suppressed abilities lay nothing.
+ * Reads no RNG.
+ */
+export function floorEntryTerrain(
+    entities: readonly (DungeonEntity | undefined)[],
+): { terrain: PMDTerrain; holder: DungeonEntity; ability: string } | undefined {
+    const laid = new Map<PMDTerrain, { holder: DungeonEntity; ability: string }>();
+    for (const entity of entities) {
+        if (!entity || (entity.stats?.hp ?? 1) <= 0) continue;
+        for (const { name, mechanic } of mechanicsOf(entity)) {
+            if (mechanic.kind === 'terrainSetter' && !laid.has(mechanic.terrain)) {
+                laid.set(mechanic.terrain, { holder: entity, ability: name });
+            }
+        }
+    }
+    const terrain = TERRAIN_SETTER_ORDER.find(t => laid.has(t));
+    return terrain ? { terrain, ...laid.get(terrain)! } : undefined;
+}
+
+/**
+ * Delta Stream: is a living body with working strong winds (`strongWinds`)
+ * among `bodies`, the floor's? The strike context's `strongWinds` reads
+ * this. Reads no RNG.
+ */
+export function abilityStrongWindsOnFloor(bodies: readonly (DungeonEntity | undefined)[]): boolean {
+    return bodies.some(body => !!body && (body.stats?.hp ?? 1) > 0 && !!held(body, 'strongWinds'));
+}
+
+/*
  * Stat changes when hit (#6486, part 8): Weak Armor, Stamina, Wind Rider,
  * Rattled, Thermal Exchange, Water Compaction, Cotton Down, Gooey,
  * Justified, Steam Engine, Anger Shell and Berserk, one `hitStatChange`
@@ -1429,6 +1475,13 @@ export interface AbilityHitHooks {
      */
     takeItem?(taker: DungeonEntity, from: DungeonEntity, ability: string): boolean;
     /**
+     * Start `field`'s sky or lay its terrain by `holder`'s `ability` (Sand
+     * Spit, Seed Sower: `hitSetsField`), through the turn engine's one door
+     * (`TurnEngine.setFieldByAbility`), which prints the lines. True when the
+     * floor changed. Absent in a harness that never reads those rows.
+     */
+    setField?(holder: DungeonEntity, field: AbilityField, ability: string): boolean;
+    /**
      * Make `holder` Charged (Wind Power, Electromorphosis: `hitCharges`)
      * through the status engine, so the status rides the strike's
      * `statusApplied` to the other copies. True when it landed. Absent in a
@@ -1436,6 +1489,7 @@ export interface AbilityHitHooks {
      */
     charge?(holder: DungeonEntity): boolean;
 }
+
 
 /**
  * Resolve the DEFENDER's on-being-hit ability reactions after a damaging hit
@@ -1464,8 +1518,12 @@ export function resolveDefenderOnHit(
     // waits for a living attacker that did not slip away; a stat change on
     // the holder or around it does not.
     for (const { name, mechanic } of mechanicsOf(defender)) {
+        // A change to the holder, around it or to the floor is no answer to
+        // the attacker: it happens whoever struck and however they left.
         const answers =
-            !(mechanic.kind === 'hitStatChange' && mechanic.target !== 'attacker') && mechanic.kind !== 'hitCharges';
+            !(mechanic.kind === 'hitStatChange' && mechanic.target !== 'attacker') &&
+            mechanic.kind !== 'hitSetsField' &&
+            mechanic.kind !== 'hitCharges';
         if (answers && (!counters || attacker.stats.hp <= 0)) continue;
         reactToHit(attacker, defender, move, damageDealt, hooks, name, mechanic, facts);
     }
@@ -1612,6 +1670,15 @@ function reactToHit(
             }
             break;
         }
+        case 'hitSetsField':
+            // Sand Spit, Seed Sower (#6486, part 16): any damaging hit by
+            // another Pokémon the holder survives. The turn engine's door
+            // refuses a floor that already has it, a sky this game does not
+            // own and a terrain on a party floor. No draw.
+            if (!hooks.setField) break;
+            if (mechanic.weather) hooks.setField(defender, { weather: mechanic.weather }, ability);
+            else if (mechanic.terrain) hooks.setField(defender, { terrain: mechanic.terrain }, ability);
+            break;
         case 'hitCharges':
             // Wind Power, Electromorphosis (#6486, part 21): the holder's
             // own state, so it waits on no living attacker. No draw.

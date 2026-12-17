@@ -373,6 +373,12 @@ const DAMAGE_AURA_ABILITIES = [
     'Tablets of Ruin', 'Vessel of Ruin', 'Prism Armor', 'Shadow Shield', 'Teravolt', 'Turboblaze',
 ];
 
+/** Terrain and weather setters (#6486, part 16). */
+const FIELD_SETTER_ABILITIES = [
+    'Sand Spit', 'Seed Sower', 'Electric Surge', 'Grassy Surge', 'Misty Surge', 'Psychic Surge',
+    'Hadron Engine', 'Orichalcum Pulse', 'Delta Stream',
+];
+
 /** Charge, copying and partners (#6486, part 21); RKS System is a declined row. */
 const CHARGE_DANCE_ABILITIES = ['Wind Power', 'Electromorphosis', 'Dancer', 'Commander', 'RKS System'];
 
@@ -474,9 +480,11 @@ describe('player wiki derived tables', () => {
             expect(effect.length, name).toBeGreaterThan(10);
         }
         const row = (name: string) => ABILITY_UNBUILT.rows.find(r => r[0] === name)!;
-        // Holders in dex order; a Mega by the name the game gives it.
+        // Holders in dex order. (A Mega went by the name the game gives it,
+        // Mega Rayquaza, until Delta Stream was built; no Mega's ability is
+        // left on the list.)
         expect(row('Mummy')[1].split(', ')).toEqual(['Yamask', 'Cofagrigus']);
-        expect(row('Delta Stream')[1]).toBe('Mega Rayquaza');
+        expect(row('Disguise')[1]).toBe('Mimikyu');
         // Missing from the page before: a player meets these in dungeons.
         for (const name of ['Illusion', 'Mummy']) expect(row(name), name).toBeDefined();
         // Built since (#6486), so off the list: each was the most common in its turn.
@@ -529,6 +537,11 @@ describe('player wiki derived tables', () => {
         // nothing else; the auras, the Ruins, Prism Armor and Shadow Shield
         // had only their damage half, the legendaries' one ability each.
         for (const name of DAMAGE_AURA_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the terrain and weather setters (#6486, part 16): Sand Spit,
+        // the most common ability left that did nothing, the four Surges,
+        // Hadron Engine and Delta Stream (Mega Rayquaza's row was here), and
+        // Seed Sower and Orichalcum Pulse, whose damage half alone worked.
+        for (const name of FIELD_SETTER_ABILITIES) expect(row(name), name).toBeUndefined();
         // And the formes that change mid-floor (#6486, part 18): Wishiwashi,
         // Minior, Morpeko, Palafin, Aegislash and Terapagos had nothing else.
         for (const name of FORME_ABILITIES) expect(row(name), name).toBeUndefined();
@@ -581,7 +594,10 @@ describe('player wiki derived tables', () => {
         // Off the unbuilt list, and no longer named as one of them.
         expect(ABILITY_UNBUILT.rows.find(row => row[0] === 'Shadow Shield')).toBeUndefined();
         expect(prose('abilities')).not.toContain('Shadow Shield');
-        expect(prose('abilities')).toContain('A few of them may still change how hard a hit lands');
+        // Since #6486 part 16 built Seed Sower and Orichalcum Pulse, no
+        // unbuilt ability has a damage half left (the audit's "Damage half
+        // only" count is 0, `scripts/audit-ability-coverage.spec.ts`).
+        expect(prose('abilities')).toContain('None of them changes how hard a hit lands either');
     });
 
     it('prints a reason for every ability that does nothing on purpose', () => {
