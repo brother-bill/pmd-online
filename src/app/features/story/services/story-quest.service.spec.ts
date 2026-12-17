@@ -180,26 +180,23 @@ describe('StoryQuestService', () => {
     });
 
     describe('recordClaim', () => {
-        it('writes the quest\'s flags over the profile read inside the lock', async () => {
+        it('writes no flags: they go in the payout\'s commit (doc 82 §6)', async () => {
             await TestBed.inject(StoryQuestService).recordClaim(quest);
 
-            expect(mutateProfile).toHaveBeenCalledOnce();
-            expect(storyFlags).toEqual({
-                already_set: true,
-                ...Object.fromEntries(quest.setsFlags.map(flag => [flag, true])),
-            });
+            expect(mutateProfile).not.toHaveBeenCalled();
+            expect(storyFlags).toEqual({ already_set: true });
             // A quest that records no beat touches no beat.
             expect(markBeat).not.toHaveBeenCalled();
         });
 
-        it('records setsBeat through the story state, after the flags', async () => {
+        it('records setsBeat through the story state, and nothing else', async () => {
             const beatQuest = { ...quest, setsFlags: ['fixture_claimed'], setsBeat: 'quest.fixture-claimed' };
 
             await TestBed.inject(StoryQuestService).recordClaim(beatQuest);
 
-            expect(storyFlags['fixture_claimed']).toBe(true);
             expect(markBeat).toHaveBeenCalledExactlyOnceWith('quest.fixture-claimed');
-            expect(mutateProfile.mock.invocationCallOrder[0]!).toBeLessThan(markBeat.mock.invocationCallOrder[0]!);
+            expect(mutateProfile).not.toHaveBeenCalled();
+            expect(storyFlags['fixture_claimed']).toBeUndefined();
         });
 
         it('records the beat in the save, where it opens a quest that requires it', async () => {
@@ -249,7 +246,7 @@ describe('StoryQuestService', () => {
             await TestBed.inject(StoryQuestService).recordClaim(claimed);
 
             expect(profile.story?.beats?.['spine.quest.fixture-claimed']).toBe(true);
-            expect(profile.storyFlags).toMatchObject({ fixture_claimed: true, 'quest-fixture-claimed': true });
+            expect(profile.storyFlags).toMatchObject({ 'quest-fixture-claimed': true });
             expect(offered()).toEqual(['fixture-sequel']);
         });
     });

@@ -110,7 +110,7 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
                 },
                 {
                     provide: SyncService,
-                    useValue: { markDirty: vi.fn(), completeBoardMission: vi.fn() },
+                    useValue: { markDirty: vi.fn(), completeBoardMission: vi.fn(async () => ({ kind: 'unsent' })) },
                 },
                 { provide: DialogService, useValue: { open: vi.fn() } },
                 { provide: ItemGrantService, useValue: { grant, drain: vi.fn(async () => undefined) } },

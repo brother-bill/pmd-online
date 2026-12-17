@@ -15,6 +15,13 @@ import type { RankTier } from '../../../../shared/config/rank.config';
 import { StoryTextDialogComponent } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
+/**
+ * Who turned a job in: the bulletin board's Turn in, or the square on the
+ * team's return (doc 82). Carried to the claim record (doc 82 §9); nothing
+ * reads it yet.
+ */
+export type TurnInVia = 'board' | 'arrival';
+
 /** What a turn-in paid, once the ledger took it. */
 export interface MissionPayment {
     /** Item names, in the order paid: the job's own, the SOS offer, a treasure. */
@@ -64,14 +71,26 @@ export class MissionPayoutService {
      * reward items: before the status flip, keyed by its grant id
      * (`mission:<id>:egg`), so a reload in between keeps it and a second
      * press cannot pay twice. A player who already holds an Egg gets none.
+     *
+     * `flags` are a story quest's `setsFlags`, written in the same commit as
+     * the money and rank points (doc 82 §6). `via` is who turned it in, for
+     * the claim record; unused until then.
      */
     async pay(
         doc: Pick<PmdMissionDoc, 'id'>,
         mission: Mission,
-        extras: { bonusItem: string | null; treasure: string | null; egg?: NewEgg | null; pointsOnly?: boolean },
+        extras: {
+            bonusItem: string | null;
+            treasure: string | null;
+            egg?: NewEgg | null;
+            pointsOnly?: boolean;
+            flags?: readonly string[];
+            via?: TurnInVia;
+        },
     ): Promise<MissionPayment | null> {
+        const flags = extras.flags ?? [];
         if (extras.pointsOnly) {
-            const crossed = await this.claim(doc.id, { money: 0, rp: mission.reward.rp });
+            const crossed = await this.claim(doc.id, { money: 0, rp: mission.reward.rp, flags });
             if (!crossed) return null;
             this.sync.markDirty();
             return { itemNames: [], crossed, egg: null };
@@ -113,7 +132,7 @@ export class MissionPayoutService {
         // A daily notice's Egg (doc 91 §3.4): the egg service refuses a
         // second one, and an id it has received before.
         const egg = extras.egg ? await this.eggs.receive(extras.egg) : null;
-        const crossed = await this.claim(doc.id, { money: mission.reward.money, rp: mission.reward.rp });
+        const crossed = await this.claim(doc.id, { money: mission.reward.money, rp: mission.reward.rp, flags });
         if (!crossed) return null;
         // A hub checkpoint for the save snapshot
         this.sync.markDirty();
@@ -127,7 +146,8 @@ export class MissionPayoutService {
      * The money and rank points, then the status flip, then the receipt's
      * clear (doc 82 §6), each a step a reload can land between:
      *
-     * - The money, the rank points, the tiers' money and the receipt are ONE
+     * - The money, the rank points, the tiers' money, a story quest's flags
+     *   and the receipt are ONE
      *   profile commit (`claimMissionReward`), refused (null) unless the doc
      *   is still `completed`. A tab that dies after it and before the flip
      *   finds the receipt on the next turn-in: nothing is added, and the
@@ -137,11 +157,11 @@ export class MissionPayoutService {
      *   first) pays this caller nothing more and returns null.
      * - A receipt left by a tab that died after the flip is swept at load
      *   (`SaveService.normaliseMissions`).
-     *
-     * The quest's flags are not passed yet: the board still writes them
-     * after the claim (doc 82 §6, the turn-in service ticket).
      */
-    private async claim(missionId: string, reward: { money: number; rp: number }): Promise<RankTier[] | null> {
+    private async claim(
+        missionId: string,
+        reward: { money: number; rp: number; flags: readonly string[] },
+    ): Promise<RankTier[] | null> {
         const claim = await this.save.claimMissionReward(missionId, reward);
         if (!claim) return null;
         if (!(await this.save.setMissionStatus(missionId, 'claimed'))) return null;

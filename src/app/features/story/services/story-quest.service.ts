@@ -71,19 +71,14 @@ export class StoryQuestService {
     }
 
     /**
-     * What a claimed story quest leaves in the save (doc 05 §3): its
-     * `setsFlags`, and its `setsBeat` when it has one. The caller has paid
-     * the reward already; this writes nothing else.
+     * What a claimed story quest leaves in the save past its payout (doc 05
+     * §3): its `setsBeat`, when it has one. Its `setsFlags` are written in
+     * the payout's own commit with the money (`MissionTurnInService`,
+     * doc 82 §6); this runs after that commit, and writes nothing else.
+     * `markBeat` is idempotent, so a turn-in a reload replays records the
+     * beat once.
      */
     async recordClaim(quest: StoryQuestDef): Promise<void> {
-        // Read inside the lock: the RP award and the notice flags the board
-        // writes on open are profile writes too, and a spread of a stale flag
-        // map would undo them.
-        await this.save.mutateProfile(current => {
-            const storyFlags = { ...current.storyFlags };
-            for (const flag of quest.setsFlags) storyFlags[flag] = true;
-            return { patch: { storyFlags }, result: null };
-        });
         // A beat no campaign owns, recorded the way `square.post-intro` is:
         // through `markBeat`, so its flat mirror flag and its unlock-ledger
         // row come with it, and a gate's beat kind can wait on the claim.

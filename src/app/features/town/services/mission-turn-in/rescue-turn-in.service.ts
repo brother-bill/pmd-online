@@ -100,7 +100,7 @@ export class RescueTurnInService {
                 rpWithheld = rescuePointsWithheld(result.job);
                 mission = rescueMissionAsPaid(mission, rpWithheld);
             }
-            const payment = await this.payout.pay(doc, mission, { bonusItem, treasure: null, pointsOnly });
+            const payment = await this.payout.pay(doc, mission, { bonusItem, treasure: null, pointsOnly, via: 'arrival' });
             if (payment) paid.push({ doc, mission, bonusItem, pointsOnly, rpWithheld, crossed: payment.crossed });
         }
         if (paid.length === 0) return [];
