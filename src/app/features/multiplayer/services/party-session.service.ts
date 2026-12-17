@@ -473,6 +473,15 @@ export interface PeerPresence {
      */
     fm?: string;
     /**
+     * The one ability an ability swap left the leader holding for the rest
+     * of this floor (#6486, part 17: Mummy, Trace and the rest;
+     * `EntityStats.abilityOverride`; '' / absent = its own). Dungeon only:
+     * the host's mirror holds it (`applyPeerPresenceToMirror`), so an enemy
+     * hit on the leader meets the ability it really holds. Party-only,
+     * never a world key.
+     */
+    ab?: string;
+    /**
      * Town mega: the forme suffix the leader's held stone shows in town
      * ('Mega', 'Mega-X', 'Mega-Y'; '' / absent = base forme). Purely visual
      * (owner, 2026-12-04). IDENTITY, like `shiny`: read off the roster by
@@ -661,6 +670,8 @@ interface PresencePayload {
     mega: string;
     /** A move's forme species in a dungeon ('' = base) — see PeerPresence.fm. */
     fm: string;
+    /** An ability swap's ability on this floor ('' = its own) — see PeerPresence.ab. */
+    ab: string;
     /** 1 = the leader is shiny (identity — see PeerPresence.shiny). */
     shiny: number;
     /** The leader's held-stone forme in town ('' = base; see PeerPresence.tm). */
@@ -1057,6 +1068,7 @@ export class PartySessionService {
         spd: 0,
         mega: '',
         fm: '',
+        ab: '',
         shiny: 0,
         tm: '',
         mvs: '',
@@ -3348,6 +3360,7 @@ export class PartySessionService {
                 | 'spd'
                 | 'mega'
                 | 'fm'
+                | 'ab'
                 | 'mvs'
                 | 'wab'
                 | 'atStairs'
