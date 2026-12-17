@@ -804,7 +804,8 @@ describe('BulletinBoardDialogComponent', () => {
         h.complete.mockResolvedValue({ kind: 'success', job: rescueJob({ status: 'rescued', rewardItemId: atCompletion }), reward: 'full' });
         const setMissionStatus = vi.fn().mockResolvedValue(true);
         TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
-            expireBoardMissions: async () => [], setMissionStatus, earnMoney: vi.fn(), awardRp: vi.fn().mockResolvedValue({ crossed: [] }), mutateProfile: vi.fn() } });
+            expireBoardMissions: async () => [], setMissionStatus, claimMissionReward: vi.fn().mockResolvedValue({ claimed: true, crossed: [] }),
+            clearMissionClaimReceipts: vi.fn(), mutateProfile: vi.fn() } });
         missionDocs = [{ id: 'player-rescue-42', status: 'completed', missionJson: rescueJobToMission(rescueJob({ rewardItemId: atClaim })), progress: {} }];
         const el = await render();
         clickTab(el, 'Accepted');
@@ -1314,10 +1315,9 @@ describe('BulletinBoardDialogComponent', () => {
         const h = rescueProviders([]);
         h.complete.mockResolvedValue({ kind: 'success', job, reward });
         const setMissionStatus = vi.fn().mockResolvedValue(true);
-        const earnMoney = vi.fn();
-        const awardRp = vi.fn().mockResolvedValue({ crossed: [] });
+        const claimMissionReward = vi.fn().mockResolvedValue({ claimed: true, crossed: [] });
         TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
-            expireBoardMissions: async () => [], setMissionStatus, earnMoney, awardRp, mutateProfile: vi.fn() } });
+            expireBoardMissions: async () => [], setMissionStatus, claimMissionReward, clearMissionClaimReceipts: vi.fn(), mutateProfile: vi.fn() } });
         const mission = rescueJobToMission(rescueJob({ rewardItemId: 'joy_seed' }));
         missionDocs = [{ id: 'player-rescue-42', status: 'completed', missionJson: mission, progress: {} }];
         const el = await render();
@@ -1326,15 +1326,14 @@ describe('BulletinBoardDialogComponent', () => {
         await settle();
         const grant = TestBed.inject(ItemGrantService).grant as ReturnType<typeof vi.fn>;
         const grants = grant.mock.calls.map(([request]) => (request as { id: string }).id);
-        return { mission, grants, awardRp, earnMoney, setMissionStatus, notice: noticeOf() };
+        return { mission, grants, claimMissionReward, setMissionStatus, notice: noticeOf() };
     }
 
     it('pays a points-only rescue its RP alone and says the reward went to the rescuer who reached the team first', async () => {
         const lost = rescueJob({ status: 'rescued', rewardWon: false, rewardClaimed: true, rewardItemId: null });
         const r = await turnInConfirmed(lost, 'points-only');
         expect(r.grants).toEqual([]);
-        expect(r.earnMoney).not.toHaveBeenCalled();
-        expect(r.awardRp).toHaveBeenCalledExactlyOnceWith(r.mission.reward.rp);
+        expect(r.claimMissionReward).toHaveBeenCalledExactlyOnceWith('player-rescue-42', { money: 0, rp: r.mission.reward.rp });
         expect(r.setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed');
         expect(r.notice).toBe(enInstant('story.board.notice.claimed-points-only', { rp: r.mission.reward.rp }));
     });
@@ -1343,7 +1342,7 @@ describe('BulletinBoardDialogComponent', () => {
         const capped = rescueJob({ status: 'rescued', rewardWon: true, rpWon: false, rewardItemId: 'joy_seed' });
         const r = await turnInConfirmed(capped, 'full');
         expect(r.grants).toEqual(['mission:player-rescue-42:reward', 'mission:player-rescue-42:bonus']);
-        expect(r.awardRp).toHaveBeenCalledExactlyOnceWith(0);
+        expect(r.claimMissionReward).toHaveBeenCalledExactlyOnceWith('player-rescue-42', expect.objectContaining({ rp: 0 }));
         expect(r.notice).toContain(enInstant('story.board.notice.rp-withheld'));
         expect(r.notice).toContain(getItemDef('joy_seed')!.name);
     });
@@ -1352,7 +1351,7 @@ describe('BulletinBoardDialogComponent', () => {
         const capped = rescueJob({ status: 'rescued', rewardWon: false, rpWon: false, rewardClaimed: true, rewardItemId: null });
         const r = await turnInConfirmed(capped, 'points-only');
         expect(r.grants).toEqual([]);
-        expect(r.awardRp).toHaveBeenCalledExactlyOnceWith(0);
+        expect(r.claimMissionReward).toHaveBeenCalledExactlyOnceWith('player-rescue-42', { money: 0, rp: 0 });
         expect(r.setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed');
         expect(r.notice).toBe(
             `${enInstant('story.board.notice.rescue-confirmed')} ${enInstant('story.board.notice.rp-withheld')}`,
@@ -1363,15 +1362,16 @@ describe('BulletinBoardDialogComponent', () => {
         const old = rescueJob({ status: 'rescued', rewardItemId: 'joy_seed' });
         const r = await turnInConfirmed(old, 'full');
         expect(r.grants).toEqual(['mission:player-rescue-42:reward', 'mission:player-rescue-42:bonus']);
-        expect(r.awardRp).toHaveBeenCalledOnce();
+        expect(r.claimMissionReward).toHaveBeenCalledOnce();
         expect(r.notice).toContain(getItemDef('joy_seed')!.name);
         expect(r.notice).not.toBe(enInstant('story.board.notice.claimed-points-only', { rp: r.mission.reward.rp }));
     });
 
     // The board's Turn in and the square's automatic turn-in
-    // (`RescueTurnInService`) racing over one completed rescue: the ledger's
-    // one `completed → claimed` flip pays the RP once, and the grant ids,
-    // keyed by the mission id (so by the SOS id), owe each item once.
+    // (`RescueTurnInService`) racing over one completed rescue: the turn-in
+    // receipt and the ledger's one `completed → claimed` flip pay the RP
+    // once, and the grant ids, keyed by the mission id (so by the SOS id),
+    // owe each item once.
     it.each([
         ['full', 2],
         ['points-only', 0],
@@ -1384,11 +1384,23 @@ describe('BulletinBoardDialogComponent', () => {
         const mission = rescueJobToMission(rescueJob({ rewardItemId: 'joy_seed' }));
         let status = 'completed';
         const docs = () => [{ id: mission.id, status, missionJson: mission, progress: {} }];
-        const awardRp = vi.fn().mockResolvedValue({ crossed: [] });
+        // `claimMissionReward` as the save holds it: only a completed doc
+        // pays, and its receipt pays it once.
+        const awardRp = vi.fn();
+        const receipts = new Set<string>();
         const flips: boolean[] = [];
         TestBed.overrideProvider(SaveService, { useValue: {
             getProfile: async () => PROFILE, profileChanges: () => NEVER, expireBoardMissions: async () => [], mutateProfile: vi.fn(),
-            getMissions: async () => docs(), earnMoney: vi.fn(), awardRp,
+            getMissions: async () => docs(),
+            claimMissionReward: async (id: string, paid: { rp: number }) => {
+                await Promise.resolve();
+                if (status !== 'completed') return null;
+                if (receipts.has(id)) return { claimed: false, crossed: [] };
+                receipts.add(id);
+                awardRp(paid.rp);
+                return { claimed: true, crossed: [] };
+            },
+            clearMissionClaimReceipts: async (id: string) => void receipts.delete(id),
             setMissionStatus: async (_id: string, next: string) => {
                 await Promise.resolve();
                 const took = status === 'completed';

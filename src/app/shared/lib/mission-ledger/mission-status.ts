@@ -169,3 +169,45 @@ export function unfinishableEscortJobs<D extends MissionDocLike & { missionJson:
         );
     });
 }
+
+/**
+ * The turn-in's pay-once receipt (doc 82 §6): a profile flag written in the
+ * same commit as a mission's money and rank points
+ * (`SaveService.claimMissionReward`), so a turn-in that dies before the
+ * status flip pays nothing the second time. Cleared once the doc is
+ * `claimed`, and swept at load (`staleMissionClaimReceipts`) when a tab died
+ * between the flip and that clear.
+ */
+export const MISSION_CLAIM_RECEIPT_PREFIX = 'claim:';
+
+export function missionClaimReceipt(missionId: string): string {
+    return `${MISSION_CLAIM_RECEIPT_PREFIX}${missionId}`;
+}
+
+/** One per rank tier the claim crossed, so a replay shows the ceremony it owes. */
+export function missionClaimRankReceipt(missionId: string, tier: number): string {
+    return `${missionClaimReceipt(missionId)}:rank:${tier}`;
+}
+
+/** Is `flag` the receipt of `missionId`, or one of its rank receipts? */
+export function isMissionClaimReceiptOf(flag: string, missionId: string): boolean {
+    const receipt = missionClaimReceipt(missionId);
+    return flag === receipt || flag.startsWith(`${receipt}:rank:`);
+}
+
+/**
+ * The receipts the load-time sweep clears: every `claim:` flag that no
+ * unclaimed mission doc owns, so its job is claimed (the tab died between
+ * the flip and the clear) or gone. A receipt of a `completed` (or
+ * `accepted`) doc stays: it is the record that the doc's money was paid,
+ * and the next turn-in reads it.
+ */
+export function staleMissionClaimReceipts(
+    flags: Readonly<Record<string, boolean>>,
+    docs: readonly Pick<MissionDocLike, 'id' | 'status'>[],
+): string[] {
+    const live = docs.filter(doc => doc.status !== 'claimed');
+    return Object.keys(flags).filter(
+        flag => flag.startsWith(MISSION_CLAIM_RECEIPT_PREFIX) && !live.some(doc => isMissionClaimReceiptOf(flag, doc.id)),
+    );
+}

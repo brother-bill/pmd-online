@@ -51,7 +51,8 @@ export class MissionPayoutService {
      * Pay a completed mission, or null when the ledger refused it (already
      * turned in from another board, or never completed): then nothing past
      * the reward items is paid, and those are keyed by their grant ids, so
-     * a genuine turn-in later cannot double them.
+     * a genuine turn-in later cannot double them. A turn-in a reload cut
+     * short pays nothing twice when it runs again (`claim`, doc 82 §6).
      *
      * `pointsOnly` is a shared SOS another rescuer reached first (the
      * completion's `rewardWon: false`): the reward went to them, so this
@@ -70,8 +71,8 @@ export class MissionPayoutService {
         extras: { bonusItem: string | null; treasure: string | null; egg?: NewEgg | null; pointsOnly?: boolean },
     ): Promise<MissionPayment | null> {
         if (extras.pointsOnly) {
-            if (!(await this.save.setMissionStatus(doc.id, 'claimed'))) return null;
-            const { crossed } = await this.save.awardRp(mission.reward.rp);
+            const crossed = await this.claim(doc.id, { money: 0, rp: mission.reward.rp });
+            if (!crossed) return null;
             this.sync.markDirty();
             return { itemNames: [], crossed, egg: null };
         }
@@ -80,7 +81,9 @@ export class MissionPayoutService {
         // between it and the credit used to lose the reward outright with
         // the ledger insisting it had been paid; a queued grant survives
         // that reload, and the deterministic id makes a second press a
-        // no-op rather than a second prize.
+        // no-op rather than a second prize. The money and rank points have
+        // their own pay-once receipt, written with them before the flip
+        // (`claim`, doc 82 §6).
         if (mission.reward.item) {
             await this.grants.grant({
                 id: `mission:${doc.id}:reward`,
@@ -110,17 +113,40 @@ export class MissionPayoutService {
         // A daily notice's Egg (doc 91 §3.4): the egg service refuses a
         // second one, and an id it has received before.
         const egg = extras.egg ? await this.eggs.receive(extras.egg) : null;
-        // The state machine's word is final: only a `completed` doc becomes
-        // `claimed`, once.
-        if (!(await this.save.setMissionStatus(doc.id, 'claimed'))) return null;
-        await this.save.earnMoney(mission.reward.money);
-        const { crossed } = await this.save.awardRp(mission.reward.rp);
+        const crossed = await this.claim(doc.id, { money: mission.reward.money, rp: mission.reward.rp });
+        if (!crossed) return null;
         // A hub checkpoint for the save snapshot
         this.sync.markDirty();
         const itemNames = [mission.reward.item, extras.bonusItem, extras.treasure]
             .filter((id): id is string => !!id)
             .map(id => getItemDef(id)?.name ?? id);
         return { itemNames, crossed, egg };
+    }
+
+    /**
+     * The money and rank points, then the status flip, then the receipt's
+     * clear (doc 82 §6), each a step a reload can land between:
+     *
+     * - The money, the rank points, the tiers' money and the receipt are ONE
+     *   profile commit (`claimMissionReward`), refused (null) unless the doc
+     *   is still `completed`. A tab that dies after it and before the flip
+     *   finds the receipt on the next turn-in: nothing is added, and the
+     *   tiers it recorded come back for the ceremony.
+     * - The state machine's word is final: only a `completed` doc becomes
+     *   `claimed`, once, and a flip that loses (another turn-in got there
+     *   first) pays this caller nothing more and returns null.
+     * - A receipt left by a tab that died after the flip is swept at load
+     *   (`SaveService.normaliseMissions`).
+     *
+     * The quest's flags are not passed yet: the board still writes them
+     * after the claim (doc 82 §6, the turn-in service ticket).
+     */
+    private async claim(missionId: string, reward: { money: number; rp: number }): Promise<RankTier[] | null> {
+        const claim = await this.save.claimMissionReward(missionId, reward);
+        if (!claim) return null;
+        if (!(await this.save.setMissionStatus(missionId, 'claimed'))) return null;
+        await this.save.clearMissionClaimReceipts(missionId);
+        return claim.crossed;
     }
 
     /**
