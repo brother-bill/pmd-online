@@ -989,10 +989,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                     camera => outdoorFitZoom(descriptor, camera, map, renderScaleOf(game)));
             }
             if (this.letterboxesSmallMap()) {
-                const backdrop = mountLetterboxBackdrop(this, mounted.art.below, fullMap, view);
+                const backdrop = mountLetterboxBackdrop(this, mounted.art.below, fullMap, view,
+                    this.descriptor.letterboxMargin);
                 // The margin is the painting continued, so it takes the
                 // painting's night (operator 2026-11-22: an unlit mirror read
                 // as a lighter or darker strip with a seam at the map's edge).
+                // A 'black' margin (an interior, #6940) has no mirrors.
                 for (const mirror of backdrop.mirrors) lighting?.register({ sprite: mirror, kind: 'surface' });
             }
             lighting?.mount(mounted.art);

@@ -12,7 +12,7 @@ import { readDistrictMap } from './district-map';
 import { buildColliders } from './district-plumbing';
 import { DISTRICT_DEPTHS } from './district-plumbing';
 import { BASE_FRAME } from './district-painting-frame';
-import type { PaintingInset } from './district-letterbox';
+import type { LetterboxMargin, PaintingInset } from './district-letterbox';
 
 /**
  * What an outdoor map IS, as data (doc 32 §6, H1).
@@ -88,6 +88,17 @@ export interface DistrictDescriptor {
      * edges. The map's grid, colliders and exits are unchanged.
      */
     paintingInset?: PaintingInset;
+    /**
+     * What fills the margin when the map is smaller than the view
+     * (`mountLetterboxBackdrop`, district-letterbox.ts). `'mirror'`, the
+     * default and every outdoor map's, continues the painting's own edges
+     * into the dark, which reads as the place going on. An interior asks for
+     * `'black'`: its walls and corners mirrored into all four margins read
+     * as the room repeating like a texture (owner 2026-12-17, #6940, the
+     * Pelipper Post). Either way the room keeps its fit zoom and stays
+     * centered, drawn once.
+     */
+    letterboxMargin?: LetterboxMargin;
     /**
      * Tile-layer maps name their tileset instead of an image. No outdoor map
      * ships one today (the square became a painting on 2026-10-12, #1887);
