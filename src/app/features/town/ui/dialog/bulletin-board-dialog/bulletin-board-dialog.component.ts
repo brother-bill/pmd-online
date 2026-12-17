@@ -63,7 +63,7 @@ import { rescueRewardClaimed, rescuersOnTheWay, rescueSosTimeLeft, sortRescueJob
 import { offerRescueReclaim } from '../../../../dungeon/services/rescue-reclaim';
 import { RescueConfirmService } from '../../../../dungeon/services/rescue-confirm.service';
 import { MissionPayoutService } from '../../../services/mission-turn-in/mission-payout.service';
-import { MissionTurnInService } from '../../../services/mission-turn-in/mission-turn-in.service';
+import { MissionTurnInService, postCreditPoke } from '../../../services/mission-turn-in/mission-turn-in.service';
 import type { ConfirmedRescue, TurnInPaid } from '../../../services/mission-turn-in/mission-turn-in.service';
 import { rescueShortTime, hasLiveRescueDeadline } from '../../../../dungeon/services/rescue-claim-time';
 import { posterClaimText, rescuerClaimText } from '../../../../dungeon/services/rescue-claim-text';
@@ -2218,12 +2218,11 @@ export class BulletinBoardDialogComponent {
 
     /**
      * The vault half of a first completion, as api-time mints it
-     * (`PostCreditService.creditBoardMission`): the reward's money times
-     * `postCreditRate`, plus one item rolled server-side at a high enough
-     * difficulty. Shown only when the server said it minted one.
+     * (`PostCreditService.creditBoardMission`): `postCreditPoke`, plus one
+     * item rolled server-side at a high enough difficulty. Shown only when the server said it minted one.
      */
     private vaultCreditLine(mission: Mission): string {
-        const poke = Math.floor(mission.reward.money * MARKET_CONFIG.postCreditRate);
+        const poke = postCreditPoke(mission);
         return this.t(
             mission.difficulty >= MARKET_CONFIG.postCreditItemDifficulty
                 ? 'story.board.vault-credit-item'

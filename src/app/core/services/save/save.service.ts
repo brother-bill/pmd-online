@@ -2,7 +2,7 @@ import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
 import { Injectable, inject, isDevMode } from '@angular/core';
-import type { ArrivedAs, Mission, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
+import type { ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import { gameDayKey, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
 import type { MangoQuerySelector, MangoQuerySortPart } from 'rxdb';
 import { filter, from, map, switchMap, type Observable } from 'rxjs';
@@ -3405,13 +3405,18 @@ export class SaveService {
      * Resolves true when the doc now holds `status` because of THIS call;
      * false for a refusal, a missing doc, or a doc already there — so a claim
      * that gets false must not pay.
+     *
+     * `claim` is what the turn-in paid (doc 82 §9), written in the SAME
+     * patch as the flip to `claimed`, so a doc never reads claimed with a
+     * record from another turn-in or a record without the flip. A refused
+     * flip writes none. It is ignored for any other status.
      */
-    setMissionStatus(id: string, status: PmdMissionStatus): Promise<boolean> {
+    setMissionStatus(id: string, status: PmdMissionStatus, claim?: PmdMissionClaim): Promise<boolean> {
         return this.queueMissionWrite(async () => {
             const collections = await this.db.collections();
             const doc = await collections.pmdMissions.findOne(id).exec();
             if (!doc || !this.mayMoveMission(id, doc.status, status)) return false;
-            await doc.incrementalPatch({ status });
+            await doc.incrementalPatch(status === 'claimed' && claim ? { status, claim } : { status });
             return true;
         });
     }

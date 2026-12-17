@@ -118,7 +118,7 @@ function session(rows: Rows) {
 }
 
 const FRESH: Rows = { profile: [PROFILE], missions: [completedDoc()], pendingGrants: [], unlockLedger: [] };
-const turnIn = (payout: MissionPayoutService) => payout.pay({ id: MISSION.id }, MISSION, { bonusItem: null, treasure: null });
+const turnIn = (payout: MissionPayoutService) => payout.pay({ id: MISSION.id }, MISSION, { bonusItem: null, treasure: null, via: 'board' });
 
 /** The step a turn-in dies in front of: that call throws, as a closed tab stops it. */
 type Kill = 'claimMissionReward' | 'setMissionStatus' | 'clearMissionClaimReceipts';
@@ -220,7 +220,7 @@ describe('a mission turn-in across a reload (doc 82 §6)', () => {
         const first = session(rows);
         vi.spyOn(first.save, 'setMissionStatus').mockRejectedValueOnce(new Error('tab closed'));
         const pay = (payout: MissionPayoutService) =>
-            payout.pay({ id: rescue.id }, rescue, { bonusItem: 'oran_berry', treasure: null, pointsOnly: true });
+            payout.pay({ id: rescue.id }, rescue, { bonusItem: 'oran_berry', treasure: null, pointsOnly: true, via: 'board' });
         await expect(pay(first.payout)).rejects.toThrow('tab closed');
 
         const second = session(structuredClone(first.rows()));

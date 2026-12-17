@@ -36,7 +36,7 @@ import { clearVerifiedBase } from '../sync/verified-base';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import type { PmdPickupsRecord } from '../../../shared/types/records/pickups';
-import type { ArrivedAs, PmdSaveBlob, PmdStoryRecord, RescueThanksJournal } from '@singularity/pmd-contracts';
+import type { ArrivedAs, PmdMissionClaim, PmdSaveBlob, PmdStoryRecord, RescueThanksJournal } from '@singularity/pmd-contracts';
 import type { PmdDailyRecord } from '../../../shared/lib/records/daily-records';
 import type { PmdDojoRecord } from '../../../shared/lib/records/dojo-tickets';
 import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
@@ -500,6 +500,13 @@ export interface PmdMissionDoc {
     status: PmdMissionStatus;
     progress: Record<string, boolean>;
     acceptedAt: string;
+    /**
+     * What the turn-in paid (doc 82 §9, schema v1), written in the same patch
+     * as the flip to `claimed`. Absent on a doc claimed before v1, or restored
+     * from a blob a server on the old contract stripped: that reads as plain
+     * "Claimed".
+     */
+    claim?: PmdMissionClaim;
 }
 
 export interface PmdProgress {
@@ -990,6 +997,9 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
         },
         pmdMissions: {
             schema: pmdMissionSchema,
+            // v1 added the optional `claim` record (doc 82 §9). Absent = a
+            // doc claimed before it, or never claimed — identity.
+            migrationStrategies: { 1: (d: unknown) => d },
         },
         // New collection, version 0 — nothing to migrate. A save
         // that predates it simply arrives with no owed grants,
