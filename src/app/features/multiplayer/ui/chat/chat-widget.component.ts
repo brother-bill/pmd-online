@@ -219,14 +219,16 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
  *   stop (owner 2026-12-09: "I can't tab through the HUD UI"): the head's
  *   controls, the log (a scrollable `role=log`, one stop), Quick Chat, the
  *   field and its buttons. A click, tap or focus on the footer opens the
- *   composer where it stands. Off a floor, quiet for
- *   `BALANCE.chatIdleFadeMs`, the transcript fades and the panel shrinks to
- *   its footer (owner 2026-09-20: "It should fade away if there was no new
- *   output in the last 5 seconds"); any new line brings it back, and so
- *   does focus coming into the panel, which holds the fade off while it
- *   stays (`focusWithin`), so a Tab from the head lands on a log it can
- *   see. A floor's
- *   log never fades (owner 2026-11-03).
+ *   composer where it stands. Folded (`logFolded`) and off a floor, quiet
+ *   for `BALANCE.chatIdleFadeMs`, the transcript fades and the panel
+ *   shrinks to its footer (owner 2026-09-20: "It should fade away if there
+ *   was no new output in the last 5 seconds"); any new line brings it back,
+ *   and so does focus coming into the panel, which holds the fade off while
+ *   it stays (`focusWithin`), so a Tab from the head lands on a log it can
+ *   see. Unfolded it never fades or collapses, however long it is quiet
+ *   (owner 2026-12-17, #6941: "While expanded it must not collapse after
+ *   inactivity"): an expand the player asked for stays. A floor's log
+ *   never fades (owner 2026-11-03).
  * - **composing** (`chat.panelOpen()`) — input focused, another player's
  *   row opens that line's actions menu, Quick Chat and the on-screen
  *   keyboard one press away, and an info button that opens the chat's help (the key hints, the session notice,
@@ -245,7 +247,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
  *
  * The corner arrow is in both states, always (`cornerExpanded`): composing
  * it collapses the composer, and resting it folds and unfolds the log, the
- * faded log included.
+ * faded log included (unfolded, it stays unfolded).
  *
  * Only peer chat gets a polite live announcement; the combat log stays
  * quiet.
@@ -341,7 +343,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.side-panel]="sidePanel() && !inDock"
             [class.dock-start]="inDock && logPlacement() === 'corner'"
             [class.dock-left]="inDock && logPlacement() === 'left'"
-            [class.idle]="logIdle() && !store.dungeonActive()"
+            [class.idle]="logIdle() && logFolded() && !store.dungeonActive()"
             [class.log-only]="logOnly()"
             [class.floating]="!inDock && floating()"
             [class.tabbed]="inDock ? logPlacement() === 'corner' : floating()"
@@ -828,10 +830,12 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
 
             /*
-             * ── Idle, off a floor (BALANCE.chatIdleFadeMs) ──────────────
+             * ── Idle, folded, off a floor (BALANCE.chatIdleFadeMs) ──────
              *
              * Owner, 2026-09-20: "the chat when closed … should fade away if
-             * there was no new output in the last 5 seconds". Off a floor the
+             * there was no new output in the last 5 seconds", and 2026-12-17
+             * (#6941): "While expanded it must not collapse after
+             * inactivity". So only a FOLDED log fades: off a floor the
              * resting transcript and the log's name fade, and the panel
              * shrinks to its footer, the chat input: the way in never
              * disappears, which is the whole lesson of the 2026-09-12 "no
@@ -1554,7 +1558,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
              * a gold tab and the fold arrow sits in the corner, so neither
              * costs a row. Composing may grow it (Quick Chat, the on-screen
              * keyboard, the town's help); folded it is the newest two lines,
-             * and idle off a floor it is the footer only.
+             * and folded and idle off a floor it is the footer only.
              *
              * Font: the transcript and the input row draw at 0.72em of the
              * widget's one magnified size (never under 12px), the HUD panels'
@@ -2157,9 +2161,11 @@ export class ChatWidgetComponent {
     private logFoldShown = false;
 
     /**
-     * True when the panel is shut and nothing new has arrived for
-     * `BALANCE.chatIdleFadeMs`. Drives the CSS fade only — the compact Chat
-     * button stays, so nothing becomes unreachable.
+     * True when the panel is shut, the log is folded, and nothing new has
+     * arrived for `BALANCE.chatIdleFadeMs`. An unfolded log never goes idle
+     * (owner 2026-12-17, #6941): unfolding clears this. Drives the CSS fade
+     * only — the footer and the corner arrow stay, so nothing becomes
+     * unreachable.
      *
      * A signal plus one timer rather than a clock read: this has to flip on
      * its own with no further input, and a computed over `Date.now()` would
@@ -2372,13 +2378,17 @@ export class ChatWidgetComponent {
         effect(() => this.chat.wheelOpen.set(this.quickOpen()));
 
         // One place owns the fade clock, so the pad toggle, the pointer, the
-        // keyboard and the scene-handoff force-close cannot each forget it.
-        // It also runs once on construction, which is what makes an untouched
+        // keyboard, the scene-handoff force-close and every way of folding
+        // (the arrow, the floor's L key, a setting) cannot each forget it.
+        // Opening or unfolding wakes the log and stops the clock; closing
+        // onto a folded log, or folding it, starts the clock. It also runs
+        // once on construction, which is what makes an untouched folded
         // chat fade instead of sitting there forever.
         effect(() => {
             const open = this.chat.panelOpen();
+            const folded = this.logFolded();
             untracked(() => {
-                if (open) this.logIdle.set(false);
+                if (open || !folded) this.logIdle.set(false);
                 this.armIdleFade();
             });
         });
@@ -2570,12 +2580,14 @@ export class ChatWidgetComponent {
 
     /**
      * Restart the idle fade. Open = suspended (the player is reading it);
-     * closed = it fades again `chatIdleFadeMs` after the newest line.
+     * resting and unfolded = no clock at all (it stays expanded, owner
+     * 2026-12-17, #6941); resting and folded = it fades again
+     * `chatIdleFadeMs` after the newest line.
      */
     private armIdleFade(): void {
         clearTimeout(this.idleTimer);
         this.idleTimer = undefined;
-        if (this.chat.panelOpen()) return;
+        if (this.chat.panelOpen() || !this.logFolded()) return;
         this.idleTimer = setTimeout(() => {
             // Focus in the panel is a player reading it: hold the fade off
             // until focus leaves (onPanelFocusOut arms it again).
@@ -3186,24 +3198,22 @@ export class ChatWidgetComponent {
      * Whether the log is showing in full right now, which is what the corner
      * arrow's `aria-expanded` and its chevron say. Composing it always is
      * (the composer never folds), and resting it is unless it is folded to
-     * its newest two lines or, off a floor, faded to its footer.
+     * its newest two lines (and, off a floor, perhaps faded to its footer:
+     * only a folded log fades, so the fold alone decides this).
      *
      * The arrow used to exist only at rest, and the idle fade took it with
      * the log, so after closing the composer the owner watched it appear and
      * vanish and was left with T or the field as the only way back in. It
      * now renders in both states and the fade leaves it standing.
      */
-    protected readonly cornerExpanded = computed(
-        () =>
-            this.chat.panelOpen() ||
-            (!this.logFolded() && !(this.logIdle() && !this.store.dungeonActive())),
-    );
+    protected readonly cornerExpanded = computed(() => this.chat.panelOpen() || !this.logFolded());
 
     /**
      * What a press on it does. Expanded it collapses: the composer goes back
      * to the resting log (the same as Escape or a click away, the draft
      * kept), and the resting log folds to its newest two lines. Collapsed it
-     * expands to the whole log, the faded one brought back.
+     * unfolds to the whole log, the faded one brought back, and it stays
+     * that way however long it is quiet (owner 2026-12-17, #6941).
      *
      * At rest it never opens the composer (owner 2026-11-14, asked between
      * that and this): T, Enter or the field do that, and the arrow keeps the
@@ -3214,13 +3224,10 @@ export class ChatWidgetComponent {
             this.closePanel();
             return;
         }
-        if (this.cornerExpanded()) {
-            this.toggleLogFold();
-            return;
-        }
-        if (this.logFolded()) this.toggleLogFold();
-        this.logIdle.set(false);
-        this.armIdleFade();
+        // Resting, the arrow is the fold: collapsed means folded (faded or
+        // not), and unfolding clears the fade and stops its clock (the fade
+        // effect in the constructor).
+        this.toggleLogFold();
     }
 
     protected cornerLabel(): string {
