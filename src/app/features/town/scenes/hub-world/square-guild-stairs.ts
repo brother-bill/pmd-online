@@ -19,11 +19,12 @@ import { Scenes } from '../../../../shared/enums/scenes';
  *
  * - **v5** draws the stairwell (the hole x 836 to 900, y 440 to 504, five
  *   steps falling away north into a black arch) and the Lampkeepers' banner
- *   (`guild-portal-banner`), once the re-export that carries them is live.
- *   The station stands at the stair head on the hole's south rim. While the
- *   contract does not carry the banner, the square has no stairs drawn:
- *   the station and its prompt are there, and pressing it goes down, as on
- *   the fallback.
+ *   (`guild-portal-banner`). The live contract draws both: the H2 re-export
+ *   is live (re-copied into `square-v5.json`'s fixture on 2026-12-18). The
+ *   station stands at the stair head on the hole's south rim. A contract
+ *   that does not carry the banner (an older export, a local folder) gets
+ *   no stairs drawn: the station and its prompt are there, and pressing it
+ *   goes down, as on the fallback.
  * - **5327** (the fallback) gets the station and its prompt, and no new
  *   art; pressing it goes down. Its painting has forest east of the shop,
  *   and the doc's "about (850, 440)" is inside it (the nearest the walker can

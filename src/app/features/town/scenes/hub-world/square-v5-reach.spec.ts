@@ -10,7 +10,10 @@ import { v4TiledMap } from './square-v4-layout';
 import { parseSquareV5Contract } from './square-v5-contract';
 import { oldWellFootprint, OLD_WELL_POINT } from './square-old-well';
 import { LANTERN_WALL_ART, LANTERN_WALL_KEY, LANTERN_WALL_POINT, lanternWallFootprint, lanternWallPromptPoint } from './square-lantern-wall';
-import { SQUARE_V5_GUILD_STAIRS } from './square-guild-stairs';
+import {
+    GUILD_STAIRS_DOWN, GUILD_STAIRS_EXIT, SQUARE_V5_GUILD_BANNER, SQUARE_V5_GUILD_HOLE, SQUARE_V5_GUILD_STAIRS, SQUARE_V5_GUILD_STEP,
+    v5GuildStairsColliders, v5GuildStairsDrawn,
+} from './square-guild-stairs';
 import { Scenes } from '../../../../shared/enums/scenes';
 
 /**
@@ -29,8 +32,13 @@ import { Scenes } from '../../../../shared/enums/scenes';
  * drops all four as it reads them, `SQUARE_V5_RETIRED`), and
  * re-exported 2026-10-24 with the west bridge's deck open plank for plank
  * (the river's collider row under it was [120,328,56,8], a wall across the
- * deck's bottom three rows; it is now [120,331,56,5]). A new export is a
- * re-copy of that file, and this spec says whether it still walks.
+ * deck's bottom three rows; it is now [120,331,56,5]). Re-copied on
+ * 2026-12-18 after the H2 re-export (doc 87 §3.5, G-3 #6236): the guild's
+ * stairwell dug where the stall stood, the Lampkeepers' banner at (908,400),
+ * footY 449, with its post's foot collider [908,445,16,8], `layers.base`
+ * named for its hash (`base-242b7070.png`), and the plants on the hole's
+ * ground gone. A new export is a re-copy of that file, and this spec says
+ * whether it still walks.
  */
 
 const { contract, problems } = parseSquareV5Contract(LIVE);
@@ -150,13 +158,30 @@ describe('square v5 (the live contract) walks', () => {
         }
     });
 
-    it("where the stall stood is open ground with no dead prompt: the guild's stairs now (doc 87 §3.5.1)", () => {
+    it("where the stall stood is the guild's stairwell: the stair head stands and prompts the stairs, the hole does not (doc 87 §3.5.1)", () => {
         const { x, y, approach } = LIVE.stations.wareshop;
-        expect(REACH.standable({ x, y })).toBe(true);
-        expect(REACH.standable(approach)).toBe(true);
-        // The stairwell went onto that grass; no empty stall answers there.
-        expect(REACH.promptAt({ x, y }, ALL_STATIONS)).toBe('stairs');
-        expect(REACH.promptAt(approach, ALL_STATIONS)).toBe('stairs');
+        // The H2 export dug the hole on the stall's grass: its point and the ground in front of it are inside.
+        const hole = SQUARE_V5_GUILD_HOLE;
+        for (const point of [{ x, y }, approach]) {
+            expect(point.x).toBeGreaterThan(hole.x);
+            expect(point.x).toBeLessThan(hole.x + hole.w);
+            expect(point.y).toBeGreaterThan(hole.y);
+            expect(point.y).toBeLessThan(hole.y + hole.h);
+            expect(REACH.standable(point), `(${point.x},${point.y})`).toBe(false);
+        }
+        // The stair head, a step south of the rim, is where a player stands, and the stairs answer there.
+        expect(REACH.standable(SQUARE_V5_GUILD_STAIRS)).toBe(true);
+        expect(REACH.promptAt(SQUARE_V5_GUILD_STAIRS, ALL_STATIONS)).toBe('stairs');
+        // No body stands anywhere in the hole above the bottom step: every sprite position whose body
+        // center is inside the walls is unreachable from the spawn.
+        for (const wall of v5GuildStairsColliders()) {
+            for (let cx = wall.x; cx < wall.x + wall.w; cx += 2) {
+                for (let cy = wall.y; cy < wall.y + wall.h; cy += 2) {
+                    const at = { x: cx - DEFAULT_BODY.dx, y: cy - DEFAULT_BODY.dy };
+                    expect(REACH.standable(at), `a body centered at (${cx},${cy}) stands in the hole`).toBe(false);
+                }
+            }
+        }
     });
 
     it("stands the guild's stairs at their stair head, 64px or more from the desk, and lands coming up them there (doc 87 §3.2)", () => {
@@ -210,13 +235,63 @@ describe('square v5 (the live contract): a walker stops at a counter, not in it'
     });
 
     it("v5's counter fronts are what moves the storage and dome counters' stops", () => {
+        // After the contract's own: the two counter fronts, then the guild stairwell's walls (below).
         expect(GROUND.colliders.slice(CONTRACT.colliders.length)).toEqual([
             { x: 292, y: 496, w: 72, h: 13 },
             { x: 623, y: 520, w: 52, h: 4 },
+            ...v5GuildStairsColliders(),
         ]);
         const raw = reachGrid({ ...FIXTURE, colliders: CONTRACT.colliders.map(rect => ({ kind: 'rect' as const, ...rect })) }, LAYOUT.descriptor.spawnDefault);
         expect(raw.blocked(328 + DEFAULT_BODY.dx, 500 + DEFAULT_BODY.dy), 'the contract alone lets a body into the storage counter').toBe(false);
         expect(raw.blocked(648 + DEFAULT_BODY.dx, 521 + DEFAULT_BODY.dy), 'the contract alone lets a body into the dome counter').toBe(false);
+    });
+});
+
+/**
+ * The guild's stairs on the live contract (doc 87 §3.2, G-3 #6236): the H2
+ * re-export draws the stairwell and stands the Lampkeepers' banner at its
+ * north-east corner, on a post whose foot is a contract collider. The banner
+ * is how the square knows the hole is drawn (`v5GuildStairsDrawn`), so the
+ * scene walls the hole in (`v5GuildStairsColliders`) and opens the walk-into
+ * exit on the bottom step (`GUILD_STAIRS_DOWN`). Every station's reach above
+ * is already walked with the post and the walls in.
+ */
+describe("square v5 (the live contract): the guild's stairs walk", () => {
+    const hole = SQUARE_V5_GUILD_HOLE;
+    /** Is the body at this sprite position in the hole above the bottom step (the walls' inside)? */
+    const inWalls = (at: { x: number; y: number }) => {
+        const cx = at.x + DEFAULT_BODY.dx;
+        const cy = at.y + DEFAULT_BODY.dy;
+        return v5GuildStairsColliders().some(wall =>
+            cx + DEFAULT_BODY.halfWidth > wall.x && cx - DEFAULT_BODY.halfWidth < wall.x + wall.w &&
+            cy + DEFAULT_BODY.halfHeight > wall.y && cy - DEFAULT_BODY.halfHeight < wall.y + wall.h);
+    };
+
+    it('draws the stairwell: the banner where the export put it, its post a collider, the walls and the exit down', () => {
+        expect(CONTRACT.objects).toContainEqual(expect.objectContaining({ ...SQUARE_V5_GUILD_BANNER, sheet: 'objects/guild-portal-banner.png' }));
+        expect(v5GuildStairsDrawn(CONTRACT)).toBe(true);
+        expect(CONTRACT.colliders).toContainEqual({ x: 908, y: 445, w: 16, h: 8 });
+        expect(GROUND.colliders).toEqual(expect.arrayContaining(v5GuildStairsColliders()));
+        expect(LAYOUT.descriptor.exits[GUILD_STAIRS_EXIT]).toEqual(GUILD_STAIRS_DOWN);
+    });
+
+    it('from the stair head, holding up alone walks into the bottom step, which is the exit down', () => {
+        const down = REACH.walkInto(SQUARE_V5_GUILD_STAIRS, LAYOUT.descriptor.exits[GUILD_STAIRS_EXIT].rect!, 'N');
+        expect(down.arrived, `stopped at (${down.end.x},${down.end.y})`).toBe(true);
+        expect(LAYOUT.descriptor.exits[GUILD_STAIRS_EXIT].rect).toEqual(SQUARE_V5_GUILD_STEP);
+    });
+
+    it.each([
+        ['west', { x: hole.x - 16, y: hole.y + 24 }],
+        ['north', { x: hole.x + hole.w / 2, y: hole.y - 24 }],
+        ['east', { x: hole.x + hole.w + 8, y: hole.y + 40 }],
+    ] as const)('from the grass %s of the hole, no walk reaches the inside of its walls', (side, from) => {
+        expect(REACH.standable(from), `(${from.x},${from.y}) is not open grass`).toBe(true);
+        for (const to of [{ x: hole.x + hole.w / 2, y: hole.y + hole.h / 2 }, { x: hole.x + 12, y: hole.y + 12 }, { x: hole.x + hole.w - 12, y: hole.y + 12 }]) {
+            const walk = REACH.walk(from, to);
+            expect(walk.arrived, `${side} → (${to.x},${to.y})`).toBe(false);
+            expect(inWalls(walk.end), `${side} → (${to.x},${to.y}) stopped in the hole at (${walk.end.x},${walk.end.y})`).toBe(false);
+        }
     });
 });
 
