@@ -1,5 +1,5 @@
 import type { ElementRef } from '@angular/core';
-import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, PendingTasks, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -186,6 +186,8 @@ export class StoryImportDialogComponent {
     private readonly ref = inject<DialogRef<StoryImportResult>>(DialogRef, { optional: true });
     private readonly crashReports = inject(CrashReportService);
     private readonly injector = inject(Injector);
+    /** A read or a keep in flight holds the app unstable, so `whenStable()` waits for its outcome to render. */
+    private readonly pendingTasks = inject(PendingTasks);
     private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
     private readonly pickButton = viewChild.required<ElementRef<HTMLButtonElement>>('pick');
     private readonly keepBothButton = viewChild<ElementRef<HTMLButtonElement>>('keepBoth');
@@ -225,9 +227,13 @@ export class StoryImportDialogComponent {
         const asked = this.pending();
         if (!asked || this.busy()) return;
         this.busy.set(true);
+        const done = this.pendingTasks.add();
         void this.keepPack(asked.pack, how)
             .catch(this.crashReports.reportRejection('player-stories/import-keep'))
-            .finally(() => this.busy.set(false));
+            .finally(() => {
+                this.busy.set(false);
+                done();
+            });
     }
 
     private run(read: () => Promise<StoryImportRead>, where: string): void {
@@ -236,10 +242,14 @@ export class StoryImportDialogComponent {
         this.refusal.set(null);
         this.pending.set(null);
         this.status.set(this.t(`${I}.reading`));
+        const done = this.pendingTasks.add();
         void read()
             .then(result => this.settle(result))
             .catch(this.crashReports.reportRejection(where))
-            .finally(() => this.busy.set(false));
+            .finally(() => {
+                this.busy.set(false);
+                done();
+            });
     }
 
     private async settle(read: StoryImportRead): Promise<void> {
