@@ -104,14 +104,14 @@ function fakeAnchor(scene: Phaser.Scene) {
 
 describe('placeholderNameOf', () => {
     it('names a species with no sprite, by the name the combat log uses', () => {
-        for (const species of ['Okidogi', 'Glastrier', 'Zarude', 'Wo-Chien', 'Chien-Pao']) {
+        for (const species of ['Okidogi', 'Zarude', 'Wo-Chien', 'Chien-Pao']) {
             expect(getPMDSpriteInfo(species).hasSprite, species).toBe(false);
             expect(placeholderNameOf(species)).toBe(species);
         }
     });
 
     it('names nothing that has its own sprite', () => {
-        for (const species of ['Ho-Oh', 'Pecharunt', 'Munkidori', 'Fezandipiti', 'Pikachu']) {
+        for (const species of ['Ho-Oh', 'Pecharunt', 'Munkidori', 'Fezandipiti', 'Pikachu', 'Glastrier']) {
             expect(getPMDSpriteInfo(species).hasSprite, species).toBe(true);
             expect(placeholderNameOf(species)).toBeNull();
         }
@@ -187,7 +187,7 @@ describe('SpeciesNameplate', () => {
     it('goes with its body: the label is destroyed and the frame listener removed', () => {
         const { scene, listening, labels } = fakeScene();
         const anchor = fakeAnchor(scene);
-        const plate = nameplateIfPlaceholder(scene, anchor as unknown as NameplateAnchor, 'Glastrier')!;
+        const plate = nameplateIfPlaceholder(scene, anchor as unknown as NameplateAnchor, 'Zarude')!;
         expect(listening()).toBe(1);
         anchor.destroy();
         expect(plate.isDestroyed).toBe(true);

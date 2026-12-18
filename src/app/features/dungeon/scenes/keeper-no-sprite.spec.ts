@@ -15,8 +15,8 @@ import { playKeeperIntro, type KeeperSceneSpec } from './keeper-scene';
 import { OKIDOGI_FIRST, OKIDOGI_REVISIT } from './keeper-scenes.act4';
 
 /**
- * A boss with no sprite anywhere on the CDN (Okidogi, 1014; Glastrier, 896;
- * Zarude, Wo-Chien, Chien-Pao) still STANDS, as the placeholder, with its
+ * A boss with no sprite anywhere on the CDN (Okidogi, 1014; Zarude, 893;
+ * Wo-Chien, Chien-Pao) still STANDS, as the placeholder, with its
  * name over it (owner R7, 2026-11-28, point 167: "it would be nice to at
  * least have the name of the pokemon above the missing sprite so we can at
  * least know who we are up against. In cutscenes, missing pokemon sprites
@@ -63,11 +63,11 @@ describe("BossFloor's lone boss for a Keeper with no sprite", () => {
         expect(spawnCutsceneActor.mock.calls[0]?.slice(0, 2)).toEqual(['Okidogi', ctx.bossTile]);
     });
 
-    it('stages a sprite-less member of the cast too (Glastrier), rather than leaving it invisible', async () => {
-        expect(getPMDSpriteInfo('Glastrier').hasSprite).toBe(false);
+    it('stages a sprite-less member of the cast too (Zarude), rather than leaving it invisible', async () => {
+        expect(getPMDSpriteInfo('Zarude').hasSprite).toBe(false);
         const { ctx, spawnCutsceneActor } = await bossCtx(ROCK_PATH!);
-        await expect(ctx.spawn('Glastrier', { x: 4, y: 3 })).resolves.not.toBeNull();
-        expect(spawnCutsceneActor.mock.calls[0]?.[0]).toBe('Glastrier');
+        await expect(ctx.spawn('Zarude', { x: 4, y: 3 })).resolves.not.toBeNull();
+        expect(spawnCutsceneActor.mock.calls[0]?.[0]).toBe('Zarude');
     });
 
     it('still spawns a Keeper that has a sprite', async () => {
