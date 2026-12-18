@@ -265,7 +265,8 @@ export function variantTraits(variant: Pick<PokemonVariant, 'name'>): SpriteVari
  * the CDN has no Mega Y art (Discord pass dec7; owner 2026-12-06,
  * "Charizardite Y draws Mega Y"). SpriteCollab has no Mega Charizard Y or
  * Mega Mewtwo X sprite yet, so those two draw the base forme until it does,
- * as every Mega without art does (Mega Gyarados, Mega Blastoise). Gendered
+ * as every Mega without art does (Mega Gyarados, Mega Blastoise, Mega Scizor
+ * #6994; `mega-sprite-sets.spec.ts` lists them all). Gendered
  * and other-form variants are never picked: a coat is not a form change.
  *
  * The one form that is picked is the one it ARRIVED as (`want.form`), by
@@ -316,12 +317,12 @@ export function manifestVariants(manifest: SpriteVariantManifest): PokemonVarian
  * The variant a manifest draws when no coat or form is asked for: its
  * `default_variant`, or its FIRST variant when the default has no art.
  *
- * Five CDN manifests name a default they do not carry (2026-12-05, `pnpm
- * run emit:sprite-sets`): Pyroar 0668 (female art only), Oricorio 0741
- * (Pom-Pom only: SpriteCollab added Pa'u, Baile and Sensu in Aug-Oct 2026,
- * after the CDN's 2026-07-16 pin, so every style walks as Pom-Pom until a
- * re-ingest; player report 2026-12-08), Falinks 0870, Gimmighoul 0999 (Roaming only: SpriteCollab
- * has no Chest Form sprite) and Miraidon 1008. Drawing the missing id was a
+ * Four CDN manifests name a default they do not carry (2026-12-18, `pnpm
+ * run emit:sprite-sets`): Pyroar 0668 (female art only), Falinks 0870,
+ * Gimmighoul 0999 (Roaming only: SpriteCollab has no Chest Form sprite) and
+ * Miraidon 1008. Oricorio 0741 was a fifth (Pom-Pom only, player report
+ * 2026-12-08) until the 2026-12-09 re-ingest brought Baile, Pa'u and Sensu
+ * (#6011). Drawing the missing id was a
  * `missing-variant` fallback to the Substitute doll for a species whose
  * other form was right there (player report 2026-12-03, Gimmighoul).
  * Undefined only for a manifest with no variants at all.
