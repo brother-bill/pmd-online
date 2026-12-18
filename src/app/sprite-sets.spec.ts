@@ -50,7 +50,7 @@ const sets = SETS as SpriteSets;
 
 /**
  * The gaps on the CDN as of 2026-12-18 (`emit:sprite-sets`), by species:
- * 63 of the 1,178 checked, 24 of them met in the wild. Grouped by what is
+ * 67 of the 1,188 checked, 24 of them met in the wild. Grouped by what is
  * missing. `stand-in A for B` is manifest keys: drawn A, its own form B.
  * Oricorio's three styles left on 2026-12-18: the 2026-12-09 re-ingest
  * (#6011) brought Baile, Pa'u and Sensu.
@@ -58,14 +58,22 @@ const sets = SETS as SpriteSets;
 const KNOWN: Readonly<Record<string, readonly string[]>> = {
     // ── No sprite at all: it draws the Substitute (0000). Each is only ever
     // owned by evolving a species that has one (#5083), never met in the
-    // wild. Checked 2026-12-18: the CDN has no manifest for any of them
+    // wild. Brambleghast, Carkol, Coalossal and Gumshoos joined on
+    // 2026-12-18, when the coverage refresh put Bramblin, Rolycoly and
+    // Yungoos in the gift catalog. Carkol 0838 has a plain sprite (no shiny)
+    // on SpriteCollab since 2026-12-15, after the CDN's 2026-12-09
+    // re-ingest, so the CDN lacks it. Checked 2026-12-18: the CDN has no manifest for any of them
     // (cache bypassed), and SpriteCollab's HEAD (f37ef016) has a portrait and
     // no sprite, plain or shiny, for each, so there is nothing to re-ingest
     // yet. Trumbeak 0732: portrait and shiny portrait only. Barraskewda 0847
     // left on 2026-12-18 with the coverage refresh: its art was on the CDN.
     Amoonguss: ['substitute'],
+    Brambleghast: ['substitute'],
+    Carkol: ['substitute'],
+    Coalossal: ['substitute'],
     Crustle: ['substitute'],
     Espathra: ['substitute'],
+    Gumshoos: ['substitute'],
     'Mr. Rime': ['substitute'],
     Rabsca: ['substitute'],
     Shiinotic: ['substitute'],
@@ -144,14 +152,11 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
  * stage (the gift catalog and the spawn tables leave it out). Each one
  * enters the roster, and so `KNOWN`, the day its first stage does.
  * SpriteCollab HEAD (f37ef016, 2026-12-18) has a portrait and no sprite for
- * each, except Carkol 0838: a plain sprite (no shiny) landed there on
- * 2026-12-15, after the CDN's 2026-12-09 re-ingest, so the CDN lacks it.
- * Rolycoly 0837, Yungoos 0734 and Bramblin 0946 are on the CDN, and left
- * `MISSING_SPRITE_DEX_NOS` with the 2026-12-18 coverage refresh, but the gift
- * catalog (`@singularity/pmd-contracts`) was generated from the older list
- * and still leaves them out until it is regenerated.
+ * each. Brambleghast, Carkol, Coalossal and Gumshoos left this list on 2026-12-18:
+ * the coverage refresh put Bramblin, Rolycoly and Yungoos in the gift
+ * catalog, so they are owned by evolving now (`KNOWN`).
  */
-const OUT_OF_REACH = ['Brambleghast', 'Carkol', 'Carracosta', 'Coalossal', 'Gumshoos', 'Mabosstiff', 'Zebstrika'];
+const OUT_OF_REACH = ['Carracosta', 'Mabosstiff', 'Zebstrika'];
 
 /**
  * Dex numbers `MISSING_SPRITE_DEX_NOS` lists that the CDN has a manifest
