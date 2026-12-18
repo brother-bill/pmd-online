@@ -1146,6 +1146,16 @@ cdk-dialog-container {
 
 html,
 body {
+    // The page is dark, and tells the browser so (#7000, player 716 on Opera
+    // 141: Arceus's portrait inverted, the gold Enter button darkened).
+    // Chromium's auto dark mode (Opera's "Force dark pages") recolors a page
+    // whose root declares no scheme: light backgrounds darkened, images it
+    // judges light inverted. A dark root opts the page out wherever the
+    // browser reports a dark preference (measured in Chromium 148; under a
+    // light one nothing opts out, `only light` included). index.html's
+    // color-scheme meta says the same before this sheet loads. It also draws
+    // native scrollbars and unstyled form controls dark.
+    color-scheme: dark;
     height: 100%;
     // The app is a fixed-viewport game — never a scrolling document. Kills
     // rubber-band scroll AND Chrome's pull-to-refresh (which was reloading

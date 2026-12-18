@@ -482,6 +482,13 @@ describe('native select popups', () => {
         return body!;
     }
 
+    it('declares the whole page dark on its root', () => {
+        expect(
+            ruleBody('html,\nbody'),
+            '#7000: styles.scss declares color-scheme: dark on the root, or Chromium/Opera force dark recolors the page',
+        ).toMatch(/color-scheme:\s*dark;/);
+    });
+
     it('tells the browser every select is a dark control', () => {
         expect(ruleBody('select')).toMatch(/color-scheme:\s*dark;/);
     });
