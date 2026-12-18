@@ -7,9 +7,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
 import { AssetService } from '../../services/asset.service';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
+import type { FakeSprite } from '../../../../testing/phaser-scene.fake';
 import { PokemonSpriteManager } from '../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
 import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import { SUBSTITUTE_SPRITE_ID, provideSpriteFallback } from '../../../shared/lib/pokemon-sprite/sprite-fallback';
+import type { SpriteFault } from '../../../shared/lib/pokemon-sprite/sprite-fallback';
 import { InputBindingsService } from '../../services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -73,12 +76,21 @@ function loaderBarrier(fake: ReturnType<typeof fakePhaserScene>, events: EventEm
 }
 
 
-function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?: 'intended-only', barrier = false, world?: object) {
+interface MountOptions {
+    /** The walker's species (default Pikachu, `0025`). */
+    id?: string;
+    /** The fake manifest's variants (default the base coat and its shiny). */
+    variants?: readonly string[];
+    /** Runs on the fake before the walker starts loading (`failLoads`, `seedJson`). */
+    prepare?: (fake: ReturnType<typeof fakePhaserScene>) => void;
+}
+
+function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?: 'intended-only', barrier = false, world?: object, opts: MountOptions = {}) {
     TestBed.configureTestingModule({ providers: [
         { provide: AssetService, useValue: { getAssetUrl: (url: string) => url } },
     ] });
     const fake = fakePhaserScene(
-        makeSpriteManifest(['Idle', 'Walk', 'Attack'], { variants: ['0000', '0000/0001'] }),
+        makeSpriteManifest(['Idle', 'Walk', 'Attack'], { variants: opts.variants ?? ['0000', '0000/0001'] }),
     );
     const events = new EventEmitter().setMaxListeners(0);
     const key = Object.assign(new EventEmitter(), { isDown: false });
@@ -110,8 +122,9 @@ function mount(deferManifest = false, variant?: SpriteVariant, readinessPolicy?:
     fake.coldManifest();
     fake.deferLoads(deferManifest);
     const loader = barrier ? loaderBarrier(fake, events) : undefined;
+    opts.prepare?.(fake);
     const init = vi.spyOn(PokemonSpriteManager.prototype, 'initialize');
-    const player = TestBed.runInInjectionContext(() => new HubWorldPlayer(fake.scene as Scene, 0, 0, '0025', ['Idle', 'Walk', 'Attack'], variant, readinessPolicy));
+    const player = TestBed.runInInjectionContext(() => new HubWorldPlayer(fake.scene as Scene, 0, 0, opts.id ?? '0025', ['Idle', 'Walk', 'Attack'], variant, readinessPolicy));
     return { fake, events, key, player, init, loader };
 }
 
@@ -174,16 +187,69 @@ describe('HubWorldPlayer.ready', () => {
         expect(f.player.isReady()).toBe(false);
     });
 
-    it('rejects with the load\'s own error when the manifest never arrives', async () => {
+    it('resolves with a body when the manifest 404s, and the body falls back to the Substitute doll (#5083)', async () => {
+        // A shiny Trumbeak leader: sprite 0732 has no manifest on the CDN
+        // (`src/testing/fixtures/sprite-sets.json`, `missing`). The square
+        // stayed black because this promise rejected.
         const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        const f = mount(true);
+        const f = mount(true, { shiny: true }, undefined, false, undefined, {
+            id: '0732',
+            prepare: fake => {
+                fake.failLoads('pokemon_0732_manifest');
+                fake.seedJson(`pokemon_${SUBSTITUTE_SPRITE_ID}_manifest`,
+                    makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Substitute' }));
+            },
+        });
+        const faults = reportedFaults(f.fake);
+        f.fake.flush();
+        f.fake.deferLoads(false);
+
+        await f.player.ready;
+        expect(f.player.isReady()).toBe(true);
+        expect(f.player.currentPokemonId).toBe('0732');
+        const body = f.player.sprite as unknown as FakeSprite;
+        expect(body.scene).toBe(f.fake.scene);
+
+        // The first idle finds the fault and loads the doll behind it.
+        f.events.emit('update', 0, 16);
+        await vi.waitFor(() => expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0000_Idle_down`));
+        expect(faults).toEqual([{ species: '0732', variant: '0000', reason: 'manifest-missing' }]);
+        expect(logged).not.toHaveBeenCalled();
+        f.player.destroy();
+    });
+
+    it('walks the base coat when the shiny it was asked for is not on the CDN', async () => {
+        const f = mount(false, { shiny: true }, undefined, false, undefined, { variants: ['0000'] });
+        const faults = reportedFaults(f.fake);
+        await initialized(f);
+        f.events.emit('update', 0, 16);
+        const body = f.player.sprite as unknown as FakeSprite;
+        expect(body.played).toContain('0025_0000_Idle_down');
+        expect(f.fake.loads.filter(load => load.kind === 'atlas').every(load => load.urls[0].includes('/0000/'))).toBe(true);
+        expect(faults).toEqual([]);
+        f.player.destroy();
+    });
+
+    it('still rejects for the intended-only policy, whose room goes without an avatar', async () => {
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const f = mount(true, undefined, 'intended-only');
         f.fake.seedJson('pokemon_0025_manifest', null);
         f.fake.flush();
         await expect(f.player.ready).rejects.toThrow('Sprite resource failed json:pokemon_0025_manifest');
         expect(f.player.isReady()).toBe(false);
+        expect(f.fake.sprites).toHaveLength(0);
         expect(logged).toHaveBeenCalledWith('Failed to initialize HubWorldPlayer:', expect.any(Error));
     });
 });
+
+/** Give the fake a game, so the walker's fallback breadcrumbs can be read. */
+function reportedFaults(fake: ReturnType<typeof fakePhaserScene>): SpriteFault[] {
+    const faults: SpriteFault[] = [];
+    const game = {};
+    Object.assign(fake.scene, { game });
+    provideSpriteFallback(game, { resolveUrl: rel => rel, report: fault => void faults.push(fault) });
+    return faults;
+}
 
 describe('HubWorldPlayer teardown', () => {
     it('cannot initialize or reattach when a manifest completes after shutdown', async () => {
@@ -796,6 +862,30 @@ describe('owned player resource failures', () => {
         await expect(f.player.ready).rejects.toThrow('image:Idle_Anim_0025_0000');
         expect(f.player.isReady()).toBe(false);
         expect(f.fake.sprites).toHaveLength(0);
+        f.player.destroy();
+    });
+
+    it('swaps onto a species with no manifest, and the new body falls back (Pikipek into Trumbeak, #5083)', async () => {
+        const f = mount();
+        await initialized(f);
+        const faults = reportedFaults(f.fake);
+        const old = f.player.sprite;
+        f.fake.coldManifest();
+        f.fake.failLoads('pokemon_0732_manifest');
+        f.fake.seedJson(`pokemon_${SUBSTITUTE_SPRITE_ID}_manifest`,
+            makeSpriteManifest(['Idle', 'Walk'], { id: SUBSTITUTE_SPRITE_ID, name: 'Substitute' }));
+
+        await f.player.switchPokemon('0732', undefined, { shiny: true });
+
+        expect(f.player.isReady()).toBe(true);
+        expect(f.player.currentPokemonId).toBe('0732');
+        expect(old.scene).toBeUndefined();
+        const body = f.player.sprite as unknown as FakeSprite;
+        expect(body.scene).toBe(f.fake.scene);
+        expect(f.events.listenerCount('update')).toBe(1);
+        f.events.emit('update', 0, 16);
+        await vi.waitFor(() => expect(body.played).toContain(`${SUBSTITUTE_SPRITE_ID}_0000_Idle_down`));
+        expect(faults).toEqual([{ species: '0732', variant: '0000', reason: 'manifest-missing' }]);
         f.player.destroy();
     });
 

@@ -61,10 +61,13 @@ export class HubWorldPlayer {
      * Settles when this walker's own load is over, however long the CDN took.
      *
      * Resolves once the sprites exist (`isReady()`), and also when the scene
-     * shut down first and the walker retired without building any. Rejects
-     * with the load's own error (a missing manifest, say). A scene awaits
-     * this instead of polling `sprite` against a wall-clock bound: the load
-     * has a per-resource transport budget; queueing and decoding remain separate.
+     * shut down first and the walker retired without building any. Missing
+     * art is neither: a manifest that 404'd or timed out, or a coat the CDN
+     * lacks, still builds a body, which falls back (`loadArt`, #5083). Only
+     * the intended-only policy rejects, with the load's own error. A scene
+     * awaits this instead of polling `sprite` against a wall-clock bound: the
+     * load has a per-resource transport budget; queueing and decoding remain
+     * separate.
      */
     public readonly ready: Promise<void>;
     private unbindSprite?: () => void;
@@ -130,22 +133,9 @@ export class HubWorldPlayer {
             animations: this.animations,
         });
 
-        try {
-            await this.pokemonManager.loadManifest();
-        } catch (error) {
-            if (this.lifetime.active) throw error;
-        }
-
-        if (!this.lifetime.active) return;
-        this.diagnosticPhase = 'variant wait';
         const manager = this.pokemonManager;
-        try {
-            await manager.initialize(this.variant);
-        } catch (error) {
-            // A load the shutdown interrupted is a retirement, not a failure.
-            if (this.lifetime.active) throw error;
-        }
-        if (!this.lifetime.active) {
+        // A load the shutdown interrupted is a retirement, not a failure.
+        if (!await this.loadArt(manager, this.variant, () => this.lifetime.active)) {
             // A completion callback may have acquired keys after shutdown.
             manager.destroy();
             return;
@@ -201,6 +191,59 @@ export class HubWorldPlayer {
         this.isInitialized = true;
         this.diagnosticPhase = 'ready';
         this.scene.events?.emit?.('debug-sprite-ownership');
+    }
+
+    /**
+     * Load a manager's manifest and first coat for the body this walker is
+     * about to build on it. True: build the body. False: `current()` went
+     * false meanwhile (a shutdown, a newer swap), and nothing is built.
+     *
+     * Missing art is never a reason to build nothing (#5083: a leader whose
+     * sprite has no manifest on the CDN, Trumbeak's 0732, left the square
+     * black with its music playing). A manifest that 404'd or timed out
+     * still goes through `initialize()`, which finds none in the cache and
+     * records it as `fault() === 'manifest-missing'`; a coat the manifest
+     * lacks already loads the base coat (`drawnVariantId`). The body is
+     * built either way, and `PMDAnimationDriver`'s chain draws what it can
+     * (sprite-fallback.ts: the base coat, then the Substitute doll, then the
+     * placeholder), with one `sprite-fallback` breadcrumb.
+     *
+     * It rejects, with the load's own error, in two cases. The intended-only
+     * policy (the Stadium) shows only the body it asked for, so a failed load
+     * there leaves the room without an avatar, as it always has. And a swap
+     * (`replacing`) whose species HAS a manifest but whose atlases failed
+     * keeps the body it already has, for the next refresh to retry; a
+     * manifest the CDN does not have will not come on a retry, so that swap
+     * goes ahead and the new body falls back.
+     */
+    private async loadArt(
+        manager: PokemonSpriteManager,
+        variant: SpriteVariant | undefined,
+        current: () => boolean,
+        replacing = false,
+    ): Promise<boolean> {
+        let manifestFailed = false;
+        try {
+            await manager.loadManifest();
+        } catch (error) {
+            if (current() && this.readinessPolicy) throw error;
+            manifestFailed = true;
+        }
+        if (!current()) return false;
+        // The walker's own load; a swap's replacement keeps the phase `ready`.
+        if (manager === this.pokemonManager) this.diagnosticPhase = 'variant wait';
+        try {
+            await manager.initialize(variant);
+        } catch (error) {
+            if (!current()) return false;
+            if (this.readinessPolicy || (replacing && manager.fault() !== 'manifest-missing')) throw error;
+            // The driver's breadcrumb names a missing manifest; anything else
+            // (an atlas that never came) is said here.
+            if (!manifestFailed) {
+                console.warn(`[HubWorldPlayer] ${manager.getPokemonId()}: sprite load failed, drawing what arrived`, error);
+            }
+        }
+        return current();
     }
 
     public isReady(): boolean {
@@ -707,15 +750,11 @@ export class HubWorldPlayer {
             // Keep the current body live while the replacement is fetched.
             // Apart from avoiding a blank walker, this gives a newer
             // evolution request a stable position to inherit while an older
-            // atlas is still in flight.
-            await nextManager.loadManifest();
-
-            if (!this.lifetime.active || version !== this.replacementVersion) {
-                nextManager.destroy();
-                return;
-            }
-            await nextManager.initialize(variant);
-            if (!this.lifetime.active || version !== this.replacementVersion) {
+            // atlas is still in flight. A species the CDN has no art for (a
+            // Pikipek evolving into Trumbeak, #5083) still swaps: the new
+            // body falls back, as a walker built on it at boot does (`loadArt`).
+            const current = () => this.lifetime.active && version === this.replacementVersion;
+            if (!await this.loadArt(nextManager, variant, current, true)) {
                 // The superseded manager may have acquired its atlases after
                 // the newer request began. It owns no sprite, so release now.
                 nextManager.destroy();
