@@ -1,4 +1,4 @@
-import { ACQUISITION_CATALOG, GIFT_CATALOG } from '@singularity/pmd-contracts';
+import { ACQUISITION_CATALOG, EVOLUTION_EDGES, GIFT_CATALOG } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 
 import SETS from '../testing/fixtures/sprite-sets.json';
@@ -7,6 +7,7 @@ import type { SpriteSetEntry, SpriteSets } from '../testing/sprite-sets';
 import { DUNGEON_SPAWN_TABLES } from './features/dungeon/config/dungeon-spawn-tables.generated';
 import { PARTNER_CANDIDATES } from './features/story/config/partner-registry';
 import { QUIZ_CONFIG } from './features/story/scenes/personality-quiz/game-config';
+import { MISSING_SPRITE_DEX_NOS } from './shared/config/sprite-coverage';
 import { getPMDSpriteInfo } from './shared/lib/pokemon-data';
 import { drawnVariantId, speciesFormVariant } from './shared/lib/sprites/sprite-variant';
 import type { SpriteVariant, SpriteVariantManifest } from './shared/lib/sprites/sprite-variant';
@@ -19,9 +20,13 @@ import type { SpriteVariant, SpriteVariantManifest } from './shared/lib/sprites/
  * (`src/testing/fixtures/sprite-sets.json`). The species are every one the
  * game can put in front of a player or into a roster: the gift catalog
  * (every species the client renders with its own sprite, so every one an
- * admin gift, an evolution or a Minecraft arrival can hand over), the wild
- * spawn tables, the wild-recruit pools, the quiz starters and the partner
- * candidates. Each goes through the SAME rules the game draws with:
+ * admin gift or a Minecraft arrival can hand over), the wild spawn tables,
+ * the wild-recruit pools, the quiz starters, the partner candidates, and
+ * everything those evolve into (`EVOLUTION_EDGES`, transitively). The gift
+ * catalog and the spawn tables leave a sprite-less species out, so an
+ * evolution is the one way a player comes to own one (#5083: Trumbeak, from
+ * the wild Pikipek, never failed here before). Each goes through the SAME
+ * rules the game draws with:
  * `getPMDSpriteInfo` for its sprite directory, `speciesFormVariant` for the
  * form it asks for, and `drawnVariantId` for the variant it gets.
  *
@@ -45,12 +50,33 @@ const sets = SETS as SpriteSets;
 
 /**
  * The gaps on the CDN as of 2026-12-18 (`emit:sprite-sets`), by species:
- * 52 of the ~1,170 checked, 24 of them met in the wild. Grouped by what is
+ * 64 of the 1,178 checked, 24 of them met in the wild. Grouped by what is
  * missing. `stand-in A for B` is manifest keys: drawn A, its own form B.
  * Oricorio's three styles left on 2026-12-18: the 2026-12-09 re-ingest
  * (#6011) brought Baile, Pa'u and Sensu.
  */
 const KNOWN: Readonly<Record<string, readonly string[]>> = {
+    // ── No sprite at all: it draws the Substitute (0000). Each is only ever
+    // owned by evolving a species that has one (#5083), never met in the
+    // wild. Checked 2026-12-18: the CDN has no manifest for any of them
+    // (cache bypassed), and SpriteCollab's HEAD (f37ef016) has a portrait and
+    // no sprite, plain or shiny, for all but Barraskewda, so there is nothing
+    // to re-ingest yet. Trumbeak 0732: portrait and shiny portrait only.
+    // Barraskewda 0847 is the exception: the CDN HAS its art (plain and
+    // shiny), but `MISSING_SPRITE_DEX_NOS` still lists it, so the game never
+    // asks. It drops out with the coverage refresh (`STALE_COVERAGE` below).
+    Amoonguss: ['substitute'],
+    Barraskewda: ['substitute'],
+    Crustle: ['substitute'],
+    Espathra: ['substitute'],
+    'Mr. Rime': ['substitute'],
+    Rabsca: ['substitute'],
+    Shiinotic: ['substitute'],
+    Simipour: ['substitute'],
+    Simisear: ['substitute'],
+    Toedscruel: ['substitute'],
+    Tranquill: ['substitute'],
+    Trumbeak: ['substitute'],
     // ── A form with no sprite: another form of the species stands in. The
     // manifest names a default it does not carry (`baseVariantId`), or the
     // forme's SpriteCollab form (`speciesFormVariant`) has a portrait and no
@@ -115,6 +141,30 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     Toedscool: ['lacks Attack', 'lacks Hurt'],
 };
 
+/**
+ * Sprite-less species that evolve from another species, which no player can
+ * own today: the whole line is sprite-less, so nothing hands over the first
+ * stage (the gift catalog and the spawn tables leave it out). Each one
+ * enters the roster, and so `KNOWN`, the day its first stage does.
+ * SpriteCollab HEAD (f37ef016, 2026-12-18) has a portrait and no sprite for
+ * each, except Carkol 0838: a plain sprite (no shiny) landed there on
+ * 2026-12-15, after the CDN's 2026-12-09 re-ingest, so the CDN lacks it.
+ * Rolycoly 0837, Yungoos 0734 and Bramblin 0946 are on the CDN, but stale
+ * in `MISSING_SPRITE_DEX_NOS` (`STALE_COVERAGE`), which is what keeps them
+ * out of the gift catalog today.
+ */
+const OUT_OF_REACH = ['Brambleghast', 'Carkol', 'Carracosta', 'Coalossal', 'Gumshoos', 'Mabosstiff', 'Zebstrika'];
+
+/**
+ * Dex numbers `MISSING_SPRITE_DEX_NOS` lists (its 2026-07-17 audit) that the
+ * CDN has a manifest for as of 2026-12-18: Yungoos, Rolycoly, Barraskewda,
+ * Cufant, Glastrier, Bramblin and Bombirdier. The game draws each as the
+ * Substitute although its art is there. `pnpm sync:sprite-coverage` (then
+ * `pnpm generate:spawn-tables`) is the fix, the coverage refresh
+ * (docs/asset-pipeline.md); this list empties with it.
+ */
+const STALE_COVERAGE = ['0734', '0837', '0847', '0878', '0896', '0946', '0962'];
+
 /** The species to check, each with where it comes from (for the failure message). */
 function roster(): Map<string, Set<string>> {
     const species = new Map<string, Set<string>>();
@@ -134,6 +184,16 @@ function roster(): Map<string, Set<string>> {
         for (const name of pair) add(name, 'quiz starter');
     }
     for (const name of PARTNER_CANDIDATES) add(name, 'partner candidate');
+    // What an evolution hands over, transitively: Pikipek is wild, so its
+    // Trumbeak and Toucannon are rostered too.
+    const queue = [...species.keys()];
+    for (let from = queue.shift(); from !== undefined; from = queue.shift()) {
+        for (const [into, edge] of Object.entries(EVOLUTION_EDGES)) {
+            if (!edge.from.includes(from)) continue;
+            if (!species.has(into)) queue.push(into);
+            add(into, `evolves from ${from}`);
+        }
+    }
     return species;
 }
 
@@ -200,6 +260,40 @@ describe('every species a player can meet or own draws a complete sprite', () =>
 
     it('never lists a species the roster does not have', () => {
         expect(Object.keys(KNOWN).filter(name => !species.has(name))).toEqual([]);
+    });
+});
+
+describe('a sprite-less species a player can own (#5083)', () => {
+    const species = roster();
+
+    it('includes what an evolution hands over, with where it evolves from', () => {
+        expect([...species.get('Trumbeak')!]).toEqual(['evolves from Pikipek']);
+        expect(species.get('Toucannon')).toContain('evolves from Trumbeak');
+        expect(audit('Trumbeak')).toEqual({ spriteId: '0000', faults: ['substitute'] });
+    });
+
+    it('leaves out only the evolutions whose whole line is sprite-less', () => {
+        const unreached = Object.keys(EVOLUTION_EDGES)
+            .filter(name => !species.has(name) && getPMDSpriteInfo(name).isSubstitute)
+            .sort();
+        expect(unreached).toEqual(OUT_OF_REACH);
+        for (const name of unreached) {
+            expect(EVOLUTION_EDGES[name].from.filter(from => species.has(from)), name).toEqual([]);
+        }
+    });
+});
+
+describe('the sprite-coverage list and the CDN agree', () => {
+    const listed = [...MISSING_SPRITE_DEX_NOS].map(dexNo => String(dexNo).padStart(4, '0'));
+
+    it('lists every dex the CDN has no manifest for, so the game never asks for a 404', () => {
+        expect(sets.missing.filter(id => !listed.includes(id))).toEqual([]);
+    });
+
+    it('names each listed dex the CDN now has art for as stale, until the coverage refresh', () => {
+        const stale = listed.filter(id => !sets.missing.includes(id)).sort();
+        expect(stale).toEqual(STALE_COVERAGE);
+        for (const id of stale) expect(sets.sprites[id], id).toBeDefined();
     });
 });
 
