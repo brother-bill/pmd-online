@@ -49,6 +49,20 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.required).not.toContain('storyDescentBeat');
     });
 
+    it('records the story guest standing at the park at v19, null for none, without requiring it (bug #7010)', () => {
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(19);
+        const guest = pmdRunStateSchema.properties.storyGuest;
+        expect(guest.type).toEqual(['object', 'null']);
+        expect(guest.additionalProperties).toBe(false);
+        expect(guest.required).toEqual(['id', 'level', 'hp', 'maxHp', 'moves', 'pp']);
+        expect(guest.properties.level).toEqual({ type: 'integer', minimum: 1, maximum: 100 });
+        expect(guest.properties.moves.maxItems).toBe(4);
+        expect(guest.properties.pp.maxItems).toBe(4);
+        expect(guest.properties.moveLinks.maxItems).toBe(3);
+        expect(guest.properties.id.maxLength).toBe(64);
+        expect(pmdRunStateSchema.required).not.toContain('storyGuest');
+    });
+
     it('records a parked run’s café meal at v14 without requiring it on legacy runs (doc 75 §4.3)', () => {
         expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(14);
         expect(pmdRunStateSchema.properties.cafeMeal.required).toEqual(['dish', 'floorsLeft']);
@@ -89,7 +103,7 @@ describe('pmdRunStateSchema', () => {
     });
 
     it('carries the public seed and its source at v18 (doc 87 §9.2.3), required of no row', () => {
-        expect(pmdRunStateSchema.version).toBe(18);
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(18);
         expect(pmdRunStateSchema.properties.publicSeed).toEqual({ type: 'integer', minimum: -2147483648, maximum: 2147483647 });
         expect(pmdRunStateSchema.properties.layoutSource).toEqual({ type: 'string', enum: ['salted', 'offline'] });
         expect(pmdRunStateSchema.required).not.toContain('publicSeed');

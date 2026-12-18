@@ -200,4 +200,30 @@ describe('run-state quicksave (doc 05 §4)', () => {
         expect(faraway.status).toBe('awaiting-rescue');
         expect((await db.getRunState('the-pit'))?.floorNumber).toBe(140);
     });
+
+    it('a story guest standing at the park survives a reload, and so does null for none (v19, bug #7010)', async () => {
+        const h = harness();
+        let db = await h.boot();
+        const storyGuest = {
+            id: 'story-guest-tyranitar',
+            level: 34,
+            hp: 71,
+            maxHp: 112,
+            moves: ['crunch', 'rock-slide'],
+            pp: [12, 8],
+            moveLinks: [false],
+        };
+        const park = { runSeed: 3, floorNumber: 4, belly: 60, inventory: [], status: 'active' as const, rescueJobId: null };
+        await db.saveRunState({ ...park, dungeonId: 'silent-chasm', storyGuest });
+        await db.saveRunState({ ...park, dungeonId: 'tiny-woods', storyGuest: null });
+
+        db = await h.reload();
+        expect((await db.getRunState('silent-chasm'))?.storyGuest).toEqual(storyGuest);
+        expect((await db.getRunState('tiny-woods'))?.storyGuest).toBeNull();
+
+        // The schema bounds it: a fifth move is refused, not stored.
+        await expect(
+            db.saveRunState({ ...park, dungeonId: 'mt-steel', storyGuest: { ...storyGuest, moves: ['a', 'b', 'c', 'd', 'e'] } }),
+        ).rejects.toThrow();
+    });
 });

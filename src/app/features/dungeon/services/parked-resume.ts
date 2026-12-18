@@ -1,5 +1,5 @@
 import type { CafeMealRun } from '../../../shared/lib/cafe-meal/cafe-meal';
-import type { PmdPitPartyMember, PmdRunState } from '../../../core/services/database/database.service';
+import type { PmdPitPartyMember, PmdRunState, PmdRunStoryGuest } from '../../../core/services/database/database.service';
 
 /** Quicksave payload handed to the scene on a resumed run (doc 05 §4). */
 export interface RunResume {
@@ -36,6 +36,12 @@ export interface RunResume {
     /** The Zosma café meal the run took (doc 75 §4.3), with its buff's floors left on the saved floor; absent = none. */
     cafeMeal?: CafeMealRun;
     /**
+     * The story guest standing with the team at the park (bug #7010), as the
+     * row holds it: absent = a row parked before the field (the scene infers
+     * the guest), `null` = none was standing, a record = the guest.
+     */
+    storyGuest?: PmdRunStoryGuest | null;
+    /**
      * Another team rescued this run (an answered SOS or a code rescue): it
      * resumes with the whole team at full HP, PP and belly rather than as
      * the collapse snapshot left it (`applyResumedVitals`). Absent = a plain
@@ -71,5 +77,7 @@ export function parkedRunResume(state: PmdRunState, floor: number): RunResume {
         maxBellyRaise: state.maxBellyRaise,
         moveRankPoints: state.moveRankPoints,
         money: state.money,
+        // Absent stays absent and `null` stays `null`: they mean different things.
+        ...(state.storyGuest !== undefined ? { storyGuest: state.storyGuest } : {}),
     };
 }

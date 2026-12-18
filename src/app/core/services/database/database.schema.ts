@@ -970,7 +970,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 18,
+    version: 19,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1143,6 +1143,22 @@ export const pmdRunStateSchema = {
          *  beat, or null for full depth. Absent = parked before it. */
         storyDescentBeat: {
             type: ['string', 'null'],
+        },
+        /** The story guest standing with the team at the park (v19, bug
+         *  #7010), or null for none. Absent = parked before it. */
+        storyGuest: {
+            type: ['object', 'null'],
+            additionalProperties: false,
+            properties: {
+                id: { type: 'string', minLength: 1, maxLength: 64 },
+                level: { type: 'integer', minimum: 1, maximum: 100 },
+                hp: { type: 'number', minimum: 0 },
+                maxHp: { type: 'number', minimum: 1 },
+                moves: { type: 'array', maxItems: 4, items: { type: 'string', minLength: 1, maxLength: 64 } },
+                pp: { type: 'array', maxItems: 4, items: { type: 'integer', minimum: 0 } },
+                moveLinks: { type: 'array', maxItems: 3, items: { type: 'boolean' } },
+            },
+            required: ['id', 'level', 'hp', 'maxHp', 'moves', 'pp'],
         },
         updatedAt: {
             type: 'string',

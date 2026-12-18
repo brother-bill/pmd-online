@@ -225,6 +225,15 @@ const SAMPLES: Record<string, Doc> = {
         raidWeekKey: '2026-W01',
         publicSeed: 12345,
         layoutSource: 'offline',
+        storyGuest: {
+            id: 'story-guest-tyranitar',
+            level: 30,
+            hp: 88,
+            maxHp: 104,
+            moves: ['crunch', 'rock-slide'],
+            pp: [15, 10],
+            moveLinks: [false],
+        },
         updatedAt: '2026-01-05T06:00:00.000Z',
     },
 };
@@ -234,8 +243,6 @@ const SAMPLES: Record<string, Doc> = {
  * collections whose newest strategy is not the identity.
  */
 const MIGRATED: Record<string, (doc: Doc) => Doc> = {
-    // v18 (doc 87 §9.2.3): every older run played its seed unsalted.
-    pmdRunState: doc => ({ ...doc, publicSeed: doc['runSeed'], layoutSource: 'offline' }),
     // v2: the claim record's `items` is `rewardItemIds`, same ids.
     pmdMissions: doc => {
         const { claim, ...rest } = doc;
@@ -340,7 +347,12 @@ describe("save migrations: the previous version of every save opens with today's
             expect(await current.migrationNeeded()).toBe(false);
             const found = await current.findOne(String(doc[previous.primaryKey])).exec();
             expect(found, 'the document survived the migration').not.toBeNull();
-            expect(found!.toJSON()).toEqual(MIGRATED[collection]?.(doc) ?? doc);
+            const expected = MIGRATED[collection]?.(doc) ?? doc;
+            expect(found!.toJSON()).toEqual(expected);
+            // ...and invents no field the previous build did not write: a
+            // v18 run row comes back with no `storyGuest`, which is what
+            // tells the scene the row was parked before v19 (bug #7010).
+            expect(Object.keys(found!.toJSON()).sort()).toEqual(Object.keys(expected).sort());
             expect(reset).toEqual([]);
         } finally {
             await database.close();

@@ -56,6 +56,22 @@ describe('parkedRunResume', () => {
         });
     });
 
+    it('carries the story guest standing at the park, keeping absent and null apart (bug #7010)', () => {
+        const guest = {
+            id: 'story-guest-tyranitar',
+            level: 34,
+            hp: 71,
+            maxHp: 112,
+            moves: ['crunch', 'rock-slide'],
+            pp: [12, 8],
+            moveLinks: [false],
+        };
+        expect(parkedRunResume(parked({ storyGuest: guest }), 4).storyGuest).toEqual(guest);
+        expect(parkedRunResume(parked({ storyGuest: null }), 4)).toHaveProperty('storyGuest', null);
+        // A row parked before v19: the scene infers the guest, so no field at all.
+        expect(parkedRunResume(parked(), 4)).not.toHaveProperty('storyGuest');
+    });
+
     it('a resumed raid arms the run money too', async () => {
         TestBed.configureTestingModule({});
         const run = TestBed.inject(DungeonRunService);
