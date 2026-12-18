@@ -16,9 +16,16 @@ import { openApp } from '../helpers/boot';
  *
  * Every API answer is a local `page.route` stub, as `cloud-save-paused` has
  * them: the last-known-user hint and `current-user` make the player signed
- * in, the cloud has no save yet, and every other `/api` answers 503, which
- * api-time would not have recorded (so a `/pmd` request it answers carries
- * the report on to the next one).
+ * in, the cloud has no save yet, the player's own card is a plain one, and
+ * every other `/api` answers 503, which api-time would not have recorded (so
+ * a `/pmd` request it answers carries the report on to the next one).
+ *
+ * Both reads the boot sends at session start answer as api-time would. Only
+ * one request carries the report at a time (`DeviceReportService.claim`), so
+ * the other leaves bare. When the card read was answered 503, it took the
+ * report, and the save read had already gone without it: nothing later in
+ * the boot asked `/pmd`, and the wait ran out its 90 s (nightly 2026-12-17,
+ * on a throttled runner, where the card read went first).
  *
  * COLD BOOT: an account session is read when the app boots (the last-user
  * hint, and `current-user` answered by the stub), and the shared `{ game }`
@@ -28,6 +35,8 @@ import { openApp } from '../helpers/boot';
 /** A returning player's last-known-user hint: an id, never a credential. */
 const LAST_USER_HINT_KEY = 'pmd-auth-last-user';
 const ME = { id: 41, email: 'me@example.test', name: '', created_at: '2026-01-01T00:00:00Z' };
+/** The same account's own card (`GET /pmd/players/me`, `MyPlayerCardSchema`): no Helper badge. */
+const MY_CARD = { userId: ME.id, teamName: 'Team Me', alias: 'Calm Eevee #0041', aliasAvatar: 'Eevee', leaderSpecies: null, rankTier: 1, helper: false };
 
 /** api-time's own patterns for each key (`pmd/devices/device-report.ts`). */
 const SERVER: Record<string, RegExp> = {
@@ -70,6 +79,7 @@ test('a signed-in boot reports its device on /pmd until api-time records it, and
     const calls: ApiCall[] = [];
     await page.route('**/api/**', route => answer(calls, route, 503, {}));
     await page.route('**/api/auth/current-user', route => answer(calls, route, 200, ME));
+    await page.route('**/api/pmd/players/me', route => answer(calls, route, 200, MY_CARD));
     await page.route('**/api/pmd/save**', route => {
         const request = route.request();
         if (request.method() === 'GET') return answer(calls, route, 200, { blob: null, revision: 0 });
@@ -77,7 +87,7 @@ test('a signed-in boot reports its device on /pmd until api-time records it, and
         return answer(calls, route, 200, { savedAt: sent.savedAt });
     });
 
-    // The request whose answer recorded the report: the reconcile's GET at the latest.
+    // The request whose answer recorded the report: the first of the two session-start reads.
     const landed = page.waitForResponse(async res => recorded(res.status())
         && new URL(res.url()).pathname.startsWith('/api/pmd/')
         && (await res.request().headerValue('x-pmd-device')) !== null);

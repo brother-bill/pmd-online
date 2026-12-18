@@ -69,10 +69,11 @@ export const HUD_DOCK_INLINE_SIZE_VAR = '--hud-dock-inline-size';
 
 /**
  * The same reach for the START (bottom-left) corner's items, and how far
- * they reach in from the left edge (doc 69 §3 [F]: the dungeon log). Screen
- * px like the end corner's; `0px` with nothing docked there. The dungeon
- * HUD keeps its bottom bar right of the second and its team column above
- * the first.
+ * they reach in from the left edge (doc 69 §3 [F]: the dungeon log): the
+ * lane's measure, or an item's `min-width` floor where that is wider
+ * (`hudDockFloorReach`). Screen px like the end corner's; `0px` with nothing
+ * docked there. The dungeon HUD keeps its bottom bar right of the second and
+ * its team column above the first.
  */
 export const HUD_DOCK_START_BLOCK_SIZE_VAR = '--hud-dock-start-block-size';
 export const HUD_DOCK_START_INLINE_SIZE_VAR = '--hud-dock-start-inline-size';

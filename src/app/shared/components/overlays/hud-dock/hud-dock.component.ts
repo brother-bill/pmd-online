@@ -36,6 +36,30 @@ export function hudDockInlineReach(lane: Pick<DOMRectReadOnly, 'left' | 'right'>
 }
 
 /**
+ * How far a start-lane item reaches in from the canvas box's left edge at its
+ * FLOOR: its own left edge plus its `min-width`, in CSS px; 0 for an item
+ * with no floor, or one outside the box.
+ *
+ * The lane keeps a reading measure of its own (13em), and the dungeon's bar
+ * keeps clear of the reach published for it. An item may outgrow the lane
+ * up to the bar (the docked log does), which costs nothing, but it cannot
+ * shrink under its floor. The docked chat's floor (`.chat-panel`'s, a whole
+ * footer with a 120px field) is wider than 13em below a magnification of
+ * about 3.9, every 16:9 window up to 1440p: 380 against 312 CSS px at
+ * 1280x720. A bar holding only the lane clear then came in under the log,
+ * since the log could not give back what it lacked (nightly 2026-12-16, once
+ * a level-5 starter knew three moves and the bar grew a card).
+ */
+export function hudDockFloorReach(
+    item: Pick<DOMRectReadOnly, 'left'>,
+    minWidthPx: number,
+    box: Pick<DOMRectReadOnly, 'left' | 'right'>,
+): number {
+    if (!(minWidthPx > 0)) return 0;
+    return hudDockInlineReach({ left: item.left, right: item.left + minWidthPx }, box);
+}
+
+/**
  * How far the end corner's row reaches in from the canvas box's RIGHT edge,
  * in CSS px (the box's right edge's distance from the row's leftmost item);
  * 0 when the row sits outside the box.
@@ -432,7 +456,8 @@ export class HudDockComponent {
             this.dock.startBounds.set(startBounds);
         }
         const startBlock = laneRect ? hudDockReach(laneRect, boxRect) : 0;
-        const startInline = laneRect ? hudDockInlineReach(laneRect, boxRect) : 0;
+        // The lane, or an item's floor past it: the room the bar may never take.
+        const startInline = lane && laneRect ? Math.max(hudDockInlineReach(laneRect, boxRect), this.startFloorReach(lane, boxRect)) : 0;
         box.style.setProperty(HUD_DOCK_START_BLOCK_SIZE_VAR, `${startBlock}px`);
         box.style.setProperty(HUD_DOCK_START_INLINE_SIZE_VAR, `${startInline}px`);
         // The end row is the host's own box (in the touch layouts the start
@@ -444,6 +469,20 @@ export class HudDockComponent {
         const clearance = hudDockClearance(parts, boxRect);
         const had = this.dock.clearance();
         if (had.bottom !== clearance.bottom || had.top !== clearance.top) this.dock.clearance.set(clearance);
+    }
+
+    /**
+     * The start lane's items at their floors (`hudDockFloorReach`): its
+     * wrappers are `display: contents`, so the items are their children.
+     */
+    private startFloorReach(lane: HTMLElement, boxRect: DOMRect): number {
+        let reach = 0;
+        for (const item of lane.querySelectorAll<HTMLElement>(':scope > .hud-dock-item > *')) {
+            const rect = item.getBoundingClientRect();
+            if (rect.width === 0 && rect.height === 0) continue;
+            reach = Math.max(reach, hudDockFloorReach(rect, parseFloat(getComputedStyle(item).minWidth), boxRect));
+        }
+        return reach;
     }
 
     /** The end row's inline reach: its items are `display: contents`, so it is their children's boxes. */
