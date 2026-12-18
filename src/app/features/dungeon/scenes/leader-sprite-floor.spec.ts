@@ -393,3 +393,116 @@ describe('a leader whose sprite fails to load still plays', () => {
         expect(stepRight(h)).toHaveLength(1);
     });
 });
+
+/**
+ * Sentry PMD-ONLINE-BJ (2026-12-18): a floor advance freed the leader's
+ * sprite sheets while its shadow still drew them. The stack ran
+ * `advanceFloor` → `DungeonPlayer.destroy` → the body's `destroy` event →
+ * `PMDAnimationDriver.releaseOwnedManagers` → `TextureManager.remove`, and
+ * the live object was a Sprite on `Walk_Shadow_0253_0000`.
+ *
+ * A leader drawing on a fallback (its cached manager evicted, so the driver
+ * loaded the base coat itself) holds its sheets in a manager the driver
+ * owns, the last holder of them. `DungeonPlayer.destroy` destroys the body
+ * first and the shadow after, and Phaser emits a sprite's `destroy` before
+ * the sprite is gone. Freed on the body's event, the sheets went one line
+ * before the shadow did.
+ *
+ * The orphan test here is the orphaned-frame guard's own condition, read on
+ * the double: at the moment a texture is removed, a sprite that is not
+ * destroyed or being destroyed still plays an animation built on it.
+ */
+describe('a floor advance frees no sheet a live sprite still draws (PMD-ONLINE-BJ)', () => {
+    beforeEach(() => {
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    interface Orphan {
+        texture: string;
+        sprite: FakeSprite;
+    }
+
+    /**
+     * Sprites that destroy the way Phaser's do (`GameObject.destroy`:
+     * `isDestroyed`, then the `destroy` event, then off its scene), and a
+     * watch on every texture removal for a live sprite drawing it.
+     */
+    function watchOrphans(h: Harness) {
+        const add = h.priv['add'] as { sprite: Call };
+        const make = add.sprite;
+        add.sprite = (...args: unknown[]) => {
+            const sprite = make(...args) as FakeSprite & { isDestroyed?: boolean };
+            const bare = sprite.destroy.bind(sprite);
+            sprite.destroy = () => {
+                if (!sprite.scene) return;
+                sprite.isDestroyed = true;
+                sprite.emit('destroy');
+                bare();
+            };
+            return sprite;
+        };
+        // Which atlas each animation's frames come from.
+        const atlasOf = new Map<string, string>();
+        const anims = h.fake.scene.anims as unknown as {
+            create: (config: { key: string; frames: { key: string }[] }) => unknown;
+        };
+        const create = anims.create;
+        anims.create = config => {
+            const atlas = config.frames[0]?.key;
+            if (atlas) atlasOf.set(config.key, atlas);
+            return create(config);
+        };
+        const removed: string[] = [];
+        const orphans: Orphan[] = [];
+        let watching = false;
+        (h.fake.scene.textures as unknown as { on(event: string, fn: (key: string) => void): void }).on(
+            'removetexture',
+            texture => {
+                if (!watching) return;
+                removed.push(texture);
+                for (const sprite of h.fake.sprites as (FakeSprite & { isDestroyed?: boolean })[]) {
+                    if (!sprite.scene || sprite.isDestroyed) continue;
+                    const anim = sprite.anims.currentAnim?.key;
+                    if (anim && atlasOf.get(anim) === texture) orphans.push({ texture, sprite });
+                }
+            },
+        );
+        return {
+            removed,
+            orphans,
+            start: () => void (watching = true),
+        };
+    }
+
+    it('a leader on a fallback: its sheets go with its shadow, never before it', async () => {
+        const h = harness(groudon());
+        const watch = watchOrphans(h);
+
+        // Floor 1 → 2 with the leader's cached manager evicted: floor 2's
+        // leader finds it destroyed and loads the base coat itself.
+        await descend(h, () => {
+            (h.priv['leaderManager'] as PokemonSpriteManager).destroy();
+        });
+        h.tick();
+        await vi.waitFor(() =>
+            expect(h.body().played).toContain(`${GROUDON}_0000_Idle_down`),
+        );
+        const floorTwo = h.player();
+        const shadow = floorTwo.shadow as unknown as FakeSprite;
+        expect(shadow.anims.currentAnim?.key).toBe(`${GROUDON}_0000_Idle_shadow_down`);
+
+        // Floor 2 → 3: the stairs tear that leader down.
+        watch.start();
+        await method('advanceFloor').call(h.scene);
+
+        expect(h.player()).not.toBe(floorTwo);
+        expect(
+            watch.orphans.map(({ texture, sprite }) => `${texture} under ${sprite === shadow ? 'the shadow' : 'a sprite'}`),
+        ).toEqual([]);
+        // …and the fallback's sheets were freed, not kept: the release ran.
+        expect(watch.removed).toEqual(
+            expect.arrayContaining([`Idle_Anim_${GROUDON}_0000`, `Idle_Shadow_${GROUDON}_0000`]),
+        );
+    });
+});
