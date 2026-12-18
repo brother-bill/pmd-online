@@ -36,7 +36,7 @@ import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
 import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
 import { doughSeedWorksIn } from '../lib/floor-dressing';
-import { SEEDED_REFUSAL_KEYS, SEEDED_RUN_ID, seededKit, seededRunRefusal, seededSegmentDef } from '../lib/seeded-run';
+import { SEEDED_REFUSAL_KEYS, SEEDED_RUN_ID, seededKit, seededRampFloor, seededRunRefusal, seededSegmentDef } from '../lib/seeded-run';
 import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
@@ -803,8 +803,8 @@ export class DungeonRunService implements RunInPlay {
 
     /**
      * Enter a seeded run (doc 87 §4.1 and §4.3, SR-2): the Daily Descent
-     * (`seededRunFor`) or the Weekly Trial (`seededWeekFor`), 99 floors in
-     * the Pit's shape, each 5-floor segment wearing the registry dungeon the
+     * (`seededRunFor`, 50 floors) or the Weekly Trial (`seededWeekFor`, 99
+     * floors; `run.floors` either way) in the Pit's shape, each 5-floor segment wearing the registry dungeon the
      * day drew for it (`seededSegmentDef`).
      *
      * Returns why this build refuses the run (`seededRunRefusal`: another
@@ -909,9 +909,11 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
-     * Do this floor's stairs END a seeded run (doc 87 §4.1: reaching the
-     * 99th floor ends it)? The last floor has no boss arena and no floor
-     * below: its stairs are the run's clear.
+     * Do this floor's stairs END a seeded run (doc 87 §4.1: reaching its
+     * last floor, `run.floors`, ends it: the daily's 50th, the weekly's
+     * 99th)? The last floor has no boss arena and no floor below: its stairs
+     * are the run's clear. The Pit's boss rule (`PIT_BOSS_INTERVAL`) is not
+     * read here, so the daily's floor 50 is a plain floor too, not a trial.
      */
     endsSeededRun(currentFloor: number): boolean {
         const run = this._seeded();
@@ -1461,8 +1463,11 @@ export class DungeonRunService implements RunInPlay {
     /** Dungeon level (DL) for the active run; the pit's scales with depth. */
     dl(): number {
         if (this.isPit()) return pitDungeonLevel(this._pitFloor());
-        // A seeded run is the Pit's shape (doc 87 §4.1): its depth ramp too.
-        if (this.isSeeded()) return pitDungeonLevel(this._seededFloor());
+        // A seeded run is the Pit's shape (doc 87 §4.1): its depth ramp too,
+        // stretched over the run's own length (`seededRampFloor`), so a
+        // daily's last floor is as deep as a weekly's.
+        const seeded = this._seeded();
+        if (seeded) return pitDungeonLevel(seededRampFloor(seeded, this._seededFloor()));
         // The dojo's "depth" is its ruleset level cap: it drives the AI's
         // base-power cap and nothing else, because a bout has no floors to
         // scale, no loot to weight and no penalty to compute. The open mat
@@ -1481,7 +1486,9 @@ export class DungeonRunService implements RunInPlay {
     }
 
     enemyLevelFor(floorNumber: number): number {
-        if (this.isPit() || this.isSeeded()) return pitEnemyLevel(floorNumber);
+        if (this.isPit()) return pitEnemyLevel(floorNumber);
+        const seeded = this._seeded();
+        if (seeded) return pitEnemyLevel(seededRampFloor(seeded, floorNumber));
         if (this.isRaid()) return raidEnemyLevel(floorNumber);
         const ramp = enemyLevelForFloor(this.dl(), floorNumber, this.totalFloors());
         // The opening ease (`dungeonEnemyLevel`) belongs to the dungeon it
@@ -1516,7 +1523,8 @@ export class DungeonRunService implements RunInPlay {
 
     bossLevel(): number {
         if (this.isPit()) return pitEnemyLevel(this._pitFloor()) + 5;
-        if (this.isSeeded()) return pitEnemyLevel(this._seededFloor()) + 5;
+        const seeded = this._seeded();
+        if (seeded) return pitEnemyLevel(seededRampFloor(seeded, this._seededFloor())) + 5;
         if (this.isRaid()) return raidBossLevel();
         // The boss's opening ease (`dungeonBossLevel`) belongs to its
         // dungeon, as the floors' does; a story descent keeps the plain level.

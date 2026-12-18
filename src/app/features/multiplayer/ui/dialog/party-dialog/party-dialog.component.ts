@@ -179,20 +179,16 @@ export function joinNoticeKey(linked: boolean, unanswered: JoinUnanswered | null
             }
             <p class="trade-note" role="status">{{ tradeNotice() }}</p>
             }
-            <!-- HP, conditions and measured ping for everyone listed above -->
+            <!-- HP, conditions and measured ping for everyone listed above:
+                 the town's one live view of them since the town menu's
+                 Connection row went (#6979). A join's attempts are Report a
+                 bug's to carry, so nothing here opens them. -->
             <button type="button" libGameBtn variant="secondary" (click)="openStatus()">
                 {{ trans.instant('story.party.status.open') }}
             </button>
             <button type="button" libGameBtn variant="secondary" (click)="leave()">{{ t('story.party.dialog.leave') }}</button>
             } @else {
             <button type="button" libGameBtn variant="secondary" (click)="create()">{{ t('story.party.dialog.create') }}</button>
-            @if (session.connectionAttemptsRecorded() > 0) {
-            <!-- After a join that failed or ended, the attempt is still on
-                 record; Party Status opens straight onto it. -->
-            <button type="button" libGameBtn variant="secondary" class="diagnostics" (click)="openDiagnostics()">
-                {{ trans.instant('story.party.status.diag.open') }}
-            </button>
-            }
             <!-- Its own group, a step below Create: the label is the field's
                  visible name (and its accessible one, through for/id), at the
                  body's size rather than a caption under the button above. -->
@@ -589,10 +585,6 @@ export class PartyDialogComponent {
 
     protected openStatus(): void {
         openPartyStatus(this.dialogService);
-    }
-
-    protected openDiagnostics(): void {
-        openPartyStatus(this.dialogService, { view: 'diagnostics' });
     }
 
     protected openRoster(): void {

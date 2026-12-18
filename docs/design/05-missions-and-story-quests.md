@@ -2,8 +2,10 @@
 
 _Provenance: **written by the owner** (2026-07-05, `ade57a0`). Automated jobs have since edited it in place as each part shipped._
 
-**Status (2026-11-03): current.** The board, the quest runtime and rescue jobs
-match the code; `story-quests.ts` holds 26 quests. Two notes from doc 61:
+**Status (2026-12-17): current.** The board, the quest runtime, rescue jobs
+and the turn-in on return (§2) match the code; `story-quests.ts` holds 32
+quests, two of which record a story beat when claimed (`setsBeat`, doc 82
+§3). Two notes from doc 61:
 the quest flags are read only as the next quest's prerequisite in their own
 chain, and the lake-trio quests already give Uxie, Mesprit and Azelf a voice
 at rank 1, which an Act 2 written to [doc 68](68-four-act-spine.md) (four-act
@@ -77,6 +79,29 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
   paying. A 400 expires the job and pays nothing; a first completion shows the
   vault Post credit it minted; a replay, another refusal, or no answer
   (offline) pays the local reward only, as before.
+- **Turned in on return** (doc 82, 2026-12-17, #6955). Nobody has to walk
+  back to the board to claim a finished job. On every quiet entry to the
+  square, after the gift arrivals and before the owed-item drain and the
+  story beat (`performHubEntryFlow`), finished daily jobs and story quests
+  are turned in by themselves (`ArrivalTurnInService`): their server words
+  go out at once while the walker is held under a "Turning in N jobs…"
+  notice, each story quest plays its reward scene with its outro (no
+  handout), and ONE "Jobs turned in" summary lists what each job paid, what
+  expired and what was left unpaid, with a total; the rank-ups follow it.
+  Finished **rescues** have turned in by themselves since 2026-12-06
+  (owner, #5785), earlier in the same entry, with their reward scenes back
+  to back and no summary row (§4). The window, the Egg and the server's
+  word above apply unchanged; the decision is `MissionTurnInService`, which
+  the board's Turn in calls too, and the payout `MissionPayoutService.pay`,
+  which pays once across a reload (doc 82 §6).
+- **The board afterwards** keeps Claim for whatever the arrival leaves: an
+  Egg whose spawn table could not be read, a turn-in that failed, a rescue
+  the guild has not confirmed or refused, and a lapsed rescue claim with its
+  reclaim prompt. Each claimed doc carries a claim record of what it paid
+  (`PmdMissionDoc.claim`, doc 82 §9). The Accepted tab's "Turned in"
+  section, listing today's and yesterday's turned-in jobs with what each
+  paid, is doc 82 child 3's board half, not on `main` yet (#5360, doc 82
+  Open items).
 
 ## §3 Story questlines
 
@@ -223,8 +248,10 @@ different times) — exactly the split chosen in the persistence decision.
   credits — outcome, money/RP, first-clear item, loot banked/lost, mission
   + rescue completions — shown in the DUNGEON scene before the hub
   transition so it never races the hub-entry dialog queue. Pure recap;
-  every reward it lists was already granted (board rewards still claim at
-  the board).
+  every reward it lists was already granted, except finished board jobs and
+  story quests, which it lists as "reward handed over in town": they are
+  turned in on the next quiet entry to the square (§2, doc 82), as finished
+  rescues are (§4). The board's Claim stays for what that turn-in leaves.
 - api-time endpoints: doc 09 §4.
 
 ## Definition of done (M6 + M8 slice)

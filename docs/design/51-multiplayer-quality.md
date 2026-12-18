@@ -561,7 +561,8 @@ release.
     The Options dialog is reachable from the town menu, the dungeon ground
     menu and the title, so every scene has the entry.
   - The same button beside "Copy connection report" in the Party Status
-    dialog.
+    dialog. _Removed on 2026-12-17 (#6942), with the copy itself: see the
+    entry points as of that day at the end of this section._
 - **Contents:** one dialog (`PmdDialogFrameComponent`) with:
   - a labeled textarea (≤ 1000 characters) and a line saying what is sent;
   - the latest log (ticket 8) as a JSON attachment;
@@ -627,6 +628,71 @@ Loader Script came from js.sentry-cdn.com and uploaded to
   status, so `sent` is still a 2xx from Sentry. A chunk that cannot be
   fetched, a refused upload (413, 429, 5xx) or a timeout reads `blocked`.
   No DSN reads `unavailable`. The copy fallback is untouched.
+
+*Changed (2026-12-17, #6942): what a report carries now.* Since #6342 the
+one report dialog ("Report a bug", `IssueReportDialogComponent`) files with
+api-time (`POST /pmd/reports/bug`, `BugReportService`), and Sentry's
+feedback inbox is only its fallback. That rework sent no connection data,
+and `IssueReportService` (which attached `issue-summary.json` and
+`mp-event-log.json` to the Sentry send) was left unused; it is deleted, and
+its no-message placeholder `ISSUE_REPORT_NO_MESSAGE` lives in
+`bug-report.service.ts`. A report now carries:
+- **`diagnostics.connection`**, pmd-contracts' `BugReportConnectionSchema`
+  (pmd-shared #97). `IssueSummaryService.bugReportConnection` builds it:
+  the anonymized summary above (`IssueSummaryService.summary()`, minus its
+  build, which the report has), the floor's round state with every peer id
+  swapped for its event-log alias (`aliasedRoundDiagnostics`, moved there
+  from the Party Status dialog, whose copy went with its Copy connection
+  report), and the newest 30 event-log entries, each `detail`
+  scrubbed. `buildBugReportConnection` (`issue-report.ts`) is the mapper: it
+  cuts every list to the contract's cap, checks every word against the
+  contract's list and every alias against `BUG_REPORT_PEER_ALIAS`, and holds
+  every number and time to the contract's range.
+  `bug-report-connection.spec.ts` pins pmd-online's unions (`IceRoute`,
+  `CandidateType`, `RelaySocketState`, the world states and reasons, and the
+  rest) equal to the contract's word lists, and the `BALANCE` caps equal to
+  its limits.
+- **Null** for a session with no party (none now, no report tag held, no
+  party traffic), no Zosma (not in it, no state change, no world traffic)
+  and no recorded join attempt (`hadOnlineSession`).
+- **Checked before it leaves.** `BugReportService` parses the section with
+  the contract's schema. A section api-time would refuse is dropped and
+  reported (`bug-report-connection`) rather than costing the whole report a
+  400.
+- **The preview says it.** `prepare` awaits the section (the party's links
+  are read for their ICE routes), so it is async, and the dialog shows its
+  rows once it answers. "What gets sent" gains a Connection row: party size,
+  the worst route and the join attempts recorded, or "No online connection
+  this session". The rows are built from the request itself, and Send
+  prepares again and shows that report before filing it, so the preview
+  never says less than what is sent. The privacy line names the connection
+  and says other players appear only as P1, P2 and so on.
+- **The Sentry fallback** attaches `bug-report.json` and, as the old service
+  did, `mp-event-log.json`.
+
+*Changed (2026-12-17, #6942, owner-approved layout): the entry points.*
+With the connection diagnostics in every report, the party status screen
+stopped being a way to report. Its footer's Report a bug, the Report a bug
+beside its degraded-link hint (the hint line stays), its Copy connection
+report (`party-connection-report.ts`, gone with its spec) and its
+diagnostics view's Copy diagnostics (`formatAttemptExport`, gone) were
+removed, and the screen is called Connection (doc 59 §3.2). The
+diagnostics view went too, not just its Copy button (2026-12-17, #6979):
+without Copy it was a read-only history of join attempts with a Refresh
+button, and this report attaches the same attempts
+(`IssueSummaryService.bugReportConnection`). Play Together's Connection
+diagnostics button, which opened the screen onto that view, went with it.
+The screen keeps the live party: members, ping, the weak-link hint. A
+report is opened from:
+- the town menu's Zosma & Reports page, whose rows are Zosma and Report a
+  bug (`hub-menu.component.ts`; the Connection row went on 2026-12-17,
+  #6979, and in a build with no world the main row is Report a bug
+  itself, doc 59 §3.2);
+- the dungeon ground menu's Report a bug row;
+- the Options dialog (Settings → Help), from the town, a floor or the title;
+- the main menu;
+- the report shortcut anywhere (F8 or the pad's SELECT by default,
+  `issue-report-input.service.ts`).
 
 ## §7 Zosma shares the layer
 

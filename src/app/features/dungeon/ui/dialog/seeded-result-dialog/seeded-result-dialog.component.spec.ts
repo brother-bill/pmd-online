@@ -61,6 +61,16 @@ describe('SeededResultDialogComponent', () => {
         expect(byId('seeded-result-note').textContent!.trim()).toBe(enText('dungeon.seeded.result.note_daily'));
     });
 
+    it('says a daily cleared on its 50th floor, the run\'s last (#6962)', () => {
+        const cleared: SeededResult = { ...RESULT, floor: 50, end: 'cleared' };
+        const { fact, byId } = render({ mode: 'daily', result: cleared, best: null, presetId: null });
+        expect(byId('seeded-result-heading').textContent!.trim()).toBe(enText('dungeon.seeded.end.cleared_heading'));
+        expect(fact('floor').querySelector('dt')!.textContent).toBe(enText('dungeon.seeded.result.label.floor'));
+        expect(fact('floor').querySelector('dd')!.textContent).toBe('B50F');
+        expect(fact('end').querySelector('dd')!.textContent).toBe(enText('dungeon.seeded.end.cleared'));
+        expect(byId<HTMLTextAreaElement>('seeded-result-line').value).toBe('Daily Descent 2026-12-11 · B50F · 38:12 · Pikachu, Togepi, Mudkip');
+    });
+
     it('shows the line to share in a labeled read-only box, and copies it', async () => {
         const writeText = vi.fn(() => Promise.resolve());
         vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });

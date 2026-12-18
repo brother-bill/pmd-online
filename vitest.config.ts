@@ -148,6 +148,11 @@ export default defineConfig({
             createInner: (options: PoolOptions) => new ForksPoolWorker(options),
         }),
         reporters: ['default', new UnitProfileReporter({ file: profile })],
+        // 20 s, not vitest's 5 s: on a loaded CI runner (the bump gate shares
+        // it with other jobs) tests that drive real RxDB or Angular dialogs
+        // timed out at random in the 12-18 deploy (build-sites runs
+        // 50201270791 and 50204424557), each passing locally in under a second.
+        testTimeout: 20_000,
         ...(profile ? { logHeapUsage: true } : {}),
     },
 });

@@ -9,7 +9,6 @@ import { MESSAGE_KINDS, type LinkHealthFacts } from './link-health';
 import {
     buildIssueReportSummary,
     exportJoinAttempts,
-    formatAttemptExport,
     formatIssueReportText,
     issueReportAttachments,
     issueReportTags,
@@ -497,13 +496,15 @@ describe('issue report', () => {
         });
     });
 
-    it('the attachment, the copy fallback and Party Status\'s copy carry the same attempts — and no room id', () => {
+    it('the attachment, the copy fallback and the export read the same attempts — and no room id', () => {
         const { input, log } = scene();
         const summary = buildIssueReportSummary({ ...input, attempts: attempts() });
         const [file] = issueReportAttachments(summary, log);
         const fromFile = JSON.parse(file.data).attempts;
         const fromText = JSON.parse(formatIssueReportText('', summary, log)).summary.attempts;
-        const fromDiagnostics = JSON.parse(formatAttemptExport(exportJoinAttempts(attempts()))).attempts;
+        // The export on its own, as Report a bug takes it (`bugReportConnection`):
+        // the Connection screen's diagnostics view, its other reader, went in #6979.
+        const fromDiagnostics = exportJoinAttempts(attempts());
         expect(fromFile).toEqual(summary.attempts);
         expect(fromText).toEqual(fromFile);
         expect(fromDiagnostics).toEqual(fromFile);

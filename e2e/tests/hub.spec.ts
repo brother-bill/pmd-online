@@ -308,7 +308,7 @@ test.describe('hub stations (doc 08)', () => {
         );
     });
 
-    test('bulletin board: accepting a daily mission persists it, and claiming one of two Mt. Thunder jobs leaves the other accepted', async ({ game }) => {
+    test('bulletin board: accepting a daily mission persists it, a finished job turns in on return to the square, and claiming one of two Mt. Thunder jobs leaves the other accepted', async ({ game }) => {
         const { page } = game;
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('board'));
@@ -330,6 +330,68 @@ test.describe('hub stations (doc 08)', () => {
         expect(missions).toHaveLength(1);
         expect(missions[0].status).toBe('accepted');
         expect(daily.map((m: { id: string }) => m.id)).toContain(missions[0].id);
+        await page.keyboard.press('Escape');
+        await expect(board).toHaveCount(0);
+
+        // ── the return journey: a finished job turns in on arrival (doc 82) ──
+        // Owner deploy scope #6955: a finished daily job is turned in by the
+        // square on its next quiet entry, with ONE "Jobs turned in" summary,
+        // not by a Claim on the board. The batch, its outcomes and the
+        // summary's rows are unit-pinned (`hub-mission-turn-in.spec.ts`,
+        // `turn-in-summary-dialog.component.spec.ts`); the seam here is a
+        // real re-entry of the square over real RxDB, and the dialog a player
+        // reads. The daily job accepted above is unfinished, so it is not
+        // turned in and stays on the Accepted tab.
+        await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            const job = {
+                // Not a `daily-<date>-` id: no board day, so no server word
+                // (a guest sends none anyway) and no claim window to cross
+                // midnight. The id draws no Egg (`boardEgg`) and two stars
+                // draw no treasure, so the job pays its reward and nothing else.
+                id: 'e2e-return-1',
+                kind: 'daily',
+                type: 'find-item',
+                dungeonId: 'tiny-woods',
+                targetFloor: 2,
+                target: 'oran_berry',
+                client: 'Azurill',
+                difficulty: 2,
+                // 1 RP: no rank-up ceremony after the summary
+                reward: { money: 100, rp: 1 },
+            };
+            await api.acceptMission(job);
+            await api.completeMission(job.id);
+        });
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.reenterScene())).toBe(true);
+
+        const summary = page.getByRole('dialog', { name: 'Jobs turned in' });
+        await expect(summary).toBeVisible();
+        const rows = summary.getByRole('listitem');
+        await expect(rows).toHaveCount(1);
+        await expect(rows.first()).toContainText('Azurill: "Find my Oran Berry!"');
+        await expect(rows.first()).toContainText('100 Poké and 1 rank points');
+        await expect(summary.getByText('Total: 100 Poké and 1 rank points', { exact: true })).toBeVisible();
+        // It asks nothing, so the keyboard's Escape closes it.
+        await page.keyboard.press('Escape');
+        await expect(summary).toHaveCount(0);
+
+        // Turned in by the arrival, not the board: the claim record says so.
+        const afterArrival = await page.evaluate(() => (window as any).__pmdTestApi.getMissions());
+        const returned = afterArrival.find((m: { id: string }) => m.id === 'e2e-return-1');
+        expect(returned?.status).toBe('claimed');
+        expect(returned?.claim).toMatchObject({ via: 'arrival', money: 100, rp: 1 });
+        expect(afterArrival.find((m: { id: string }) => m.id === missions[0].id)?.status).toBe('accepted');
+
+        // The board's Accepted tab offers it no Claim and no Abandon any
+        // more; the unfinished daily job is still there to abandon. The
+        // read-only "Turned in" row under them is doc 82 child 3's board
+        // half (#5360, not on main yet), and its assertion goes here with it.
+        await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('board'));
+        await expect(board).toBeVisible();
+        await board.getByRole('tab', { name: 'Accepted' }).click();
+        await expect(board.getByRole('button', { name: /^abandon /i })).toHaveCount(1);
+        await expect(board.getByRole('button', { name: /azurill/i })).toHaveCount(0);
         await page.keyboard.press('Escape');
         await expect(board).toHaveCount(0);
 

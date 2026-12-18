@@ -40,7 +40,7 @@ import { isRecord } from '../util/is-record';
 
 export type SeededMode = 'daily' | 'weekly';
 
-/** How an attempt ended: the 99th floor's stairs, a collapse, or given up (Rest, an Escape Orb). */
+/** How an attempt ended: the run's last floor's stairs (a daily's 50th, a weekly's 99th), a collapse, or given up (Rest, an Escape Orb). */
 export type SeededEnd = 'cleared' | 'fainted' | 'gave-up';
 
 /** One of the run's team as it stood at a checkpoint: a copy's whole in-run identity. */
@@ -130,7 +130,7 @@ export interface SeededAttempt {
 /** A finished attempt, as the result screen shows it and the share line says it. */
 export interface SeededResult {
     key: string;
-    /** The deepest floor reached (the 99th for a clear). */
+    /** The deepest floor reached (the run's last, `run.floors`, for a clear: 50 for a daily, 99 for a weekly). */
     floor: number;
     turns: number;
     elapsedMs: number;

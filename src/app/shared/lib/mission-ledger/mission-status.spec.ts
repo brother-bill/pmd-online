@@ -7,6 +7,7 @@ import {
     missionClaimReceipt,
     missionForPickup,
     normaliseMissionDocs,
+    turnedInDay,
     staleMissionClaimReceipts,
     unfinishableEscortJobs,
 } from './mission-status';
@@ -115,6 +116,56 @@ describe('missionBoardView — the board reads status and nothing else', () => {
         expect(view.active.map(d => d.id)).toEqual(['daily-2026-09-23-5', 'daily-2026-09-23-6']);
         expect([...view.taken]).toEqual(['daily-2026-09-23-5', 'daily-2026-09-23-6']);
         expect([...view.claimed]).toEqual(['daily-2026-09-23-1', 'daily-2026-09-23-2']);
+    });
+});
+
+describe('missionBoardView — the Accepted tab\'s "Turned in" section (doc 82 §9)', () => {
+    type Claimed = Doc & { boardDate?: string; claim?: { at: string } };
+    const claimed = (id: string, over: Partial<Claimed> = {}): Claimed => ({ ...doc(id, { status: 'claimed' }), ...over });
+
+    it("lists the jobs turned in on today's and yesterday's game days, newest first", () => {
+        const docs: Claimed[] = [
+            claimed('daily-2026-12-16-1', { boardDate: '2026-12-16', claim: { at: '2026-12-16T15:00:00.000Z' } }),
+            claimed('daily-2026-12-17-2', { boardDate: '2026-12-17', claim: { at: '2026-12-17T15:00:00.000Z' } }),
+            claimed('daily-2026-12-15-3', { boardDate: '2026-12-15', claim: { at: '2026-12-15T15:00:00.000Z' } }),
+            // A rescue has no board day: its record says when.
+            claimed('player-rescue-7', { boardDate: '', claim: { at: '2026-12-17T13:00:00.000Z' } }),
+            doc('daily-2026-12-17-4', { status: 'completed' }),
+        ];
+
+        const view = missionBoardView(docs, '2026-12-17');
+
+        expect(view.turnedIn.map(d => d.id)).toEqual(['daily-2026-12-17-2', 'player-rescue-7', 'daily-2026-12-16-1']);
+        expect(view.active.map(d => d.id)).toEqual(['daily-2026-12-17-4']);
+    });
+
+    it('reads the claim on the game day, which turns at 02:00 in New York, not at UTC midnight', () => {
+        // 01:00 in New York on the 16th's civil night is still game day the 15th.
+        expect(turnedInDay({ claim: { at: '2026-12-16T06:00:00.000Z' } })).toBe('2026-12-15');
+        expect(turnedInDay({ claim: { at: '2026-12-16T12:00:00.000Z' } })).toBe('2026-12-16');
+    });
+
+    it("falls back to the board's day for a doc claimed with no record, and leaves out one with neither", () => {
+        const docs: Claimed[] = [
+            claimed('daily-2026-12-16-1', { boardDate: '2026-12-16' }),
+            claimed('daily-2026-12-14-2', { boardDate: '2026-12-14' }),
+            claimed('story-rumor', { boardDate: '' }),
+            claimed('player-rescue-code-ABC', { boardDate: '', claim: { at: 'not a time' } }),
+        ];
+
+        expect(missionBoardView(docs, '2026-12-17').turnedIn.map(d => d.id)).toEqual(['daily-2026-12-16-1']);
+        expect(turnedInDay({ boardDate: '', claim: { at: 'not a time' } })).toBeNull();
+    });
+
+    it("keeps a claim dated after today: an unsynced clock a day behind reads today's claim as tomorrow's", () => {
+        const docs = [claimed('daily-2026-12-18-1', { boardDate: '2026-12-18', claim: { at: '2026-12-18T15:00:00.000Z' } })];
+        expect(missionBoardView(docs, '2026-12-17').turnedIn).toHaveLength(1);
+    });
+
+    it('is empty without a day to measure from', () => {
+        const docs = [claimed('daily-2026-12-17-1', { boardDate: '2026-12-17' })];
+        expect(missionBoardView(docs).turnedIn).toEqual([]);
+        expect(missionBoardView(docs, 'not-a-day').turnedIn).toEqual([]);
     });
 });
 

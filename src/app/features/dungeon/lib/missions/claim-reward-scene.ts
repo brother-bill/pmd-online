@@ -26,12 +26,16 @@ import type {
  * Rewards are offered money, then items (the job's own, then a rescue's
  * attached thank-you), then rank points: the order the claim paid them in,
  * with the rank — whose ceremony follows the scene — last.
+ *
+ * `handout: false` leaves the rewards out (zero rewards is a thank-you with
+ * no handout): the square's arrival (doc 82 §3) plays a quest's outro and
+ * thanks this way, because its summary panel lists every reward once.
  */
 export function claimRewardScene(
     mission: Mission,
     outro?: readonly string[],
     itemName?: (itemId: string) => string,
-    options: { pointsOnly?: boolean; rpWithheld?: boolean } = {},
+    options: { pointsOnly?: boolean; rpWithheld?: boolean; handout?: boolean } = {},
 ): RewardSceneSpec | null {
     if (mission.kind === 'daily') return null;
     // A shared SOS another rescuer reached first (`pointsOnly`, a player
@@ -39,12 +43,14 @@ export function claimRewardScene(
     // rank points alone, as the turn-in paid them.
     const pointsOnly = options.pointsOnly === true && mission.kind === 'player-rescue';
     const rewards: RewardSceneReward[] = [];
-    if (!pointsOnly) {
+    // No handout: the thank-you and the outro alone.
+    const handout = options.handout !== false;
+    if (handout && !pointsOnly) {
         if (mission.reward.money > 0) rewards.push({ kind: 'money', amount: mission.reward.money });
         if (mission.reward.item) rewards.push({ kind: 'item', itemId: mission.reward.item });
         if (mission.reward.bonusItem) rewards.push({ kind: 'item', itemId: mission.reward.bonusItem });
     }
-    if (mission.reward.rp > 0) rewards.push({ kind: 'rp', amount: mission.reward.rp });
+    if (handout && mission.reward.rp > 0) rewards.push({ kind: 'rp', amount: mission.reward.rp });
 
     if (mission.kind === 'player-rescue') {
         // `target` is the fallen leader's species (rescueJobToMission). A
