@@ -4749,6 +4749,11 @@ export class TurnEngine implements TurnEngineContext {
         await this.playCombatStrikes(entity, action, animDone, results => {
             this.reportPeerFriendlyFire(entity, results, action.moveName);
         });
+        // A partner's weather and floor-condition moves flip the floor as
+        // everyone else's do (#6988: a partner's Hail only spent PP). The
+        // action as paid: a move that ran dry is the regular attack now
+        // and flips nothing; each link of a chain comes through here once.
+        if (action.moveName !== undefined) this.checkWeatherMove(action.moveName);
         this.noteQuickMove(entity, action.moveName);
     }
 
