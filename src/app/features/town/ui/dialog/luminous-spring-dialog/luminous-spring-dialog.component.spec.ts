@@ -350,16 +350,33 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
             );
         });
 
-        // The Guild Register's table (pmd-contracts' EVOLUTION_EDGES) carries
-        // no regional edge yet, and a save naming a species it refuses is
-        // refused whole. When a pmd-shared change adds them, this flips.
-        it('holds a regional form back from a registered Pokémon, and says why', async () => {
+        // #6996: the Guild Register's table (pmd-contracts' EVOLUTION_EDGES)
+        // carries each usual → regional pair without its region, so a
+        // registered Pokémon is offered its region's form like any other.
+        it('offers a registered Pokémon its regional form too, with no need line', async () => {
             const el = await open([{ ...pikachu(), registered: true }], stone, [], { regionId: 'the-sealed-coast' });
             expect(el.querySelector('button[aria-label="Evolve Pikachu into Raichu"]')).not.toBeNull();
-            expect(el.querySelector('button[aria-label="Evolve Pikachu into Raichu-Alola"]')).toBeNull();
-            expect(text(el.querySelector('.need-line'))).toBe(
-                '→ Raichu-Alola: the Guild Register cannot record this evolution for a registered Pokémon yet.',
-            );
+            expect(el.querySelector('button[aria-label="Evolve Pikachu into Raichu-Alola"]')).not.toBeNull();
+            expect(el.querySelector('.need-line')).toBeNull();
+        });
+
+        // The reported case (#6996): a registered quiz-starter Cubone at Saltlight.
+        it('offers a registered level-28 Cubone Marowak and Alolan Marowak at Saltlight', async () => {
+            const cubone = member('cubone', 'Cubone', 104, { level: 28, registered: true });
+            const el = await open([cubone], [], [], { regionId: 'the-sealed-coast' });
+            expect(el.querySelector('button[aria-label="Evolve Cubone into Marowak"]')).not.toBeNull();
+            expect(el.querySelector('button[aria-label="Evolve Cubone into Marowak-Alola"]')).not.toBeNull();
+            expect(el.querySelector('.need-line')).toBeNull();
+        });
+
+        it('in town, offers a registered level-28 Cubone Marowak only and names the Sealed Coast', async () => {
+            const cubone = member('cubone', 'Cubone', 104, { level: 28, registered: true });
+            const el = await open([cubone]);
+            expect(el.querySelector('button[aria-label="Evolve Cubone into Marowak"]')).not.toBeNull();
+            expect(el.querySelector('button[aria-label="Evolve Cubone into Marowak-Alola"]')).toBeNull();
+            expect([...el.querySelectorAll('.need-line')].map(text)).toEqual([
+                '→ Marowak-Alola evolves only at the Luminous Spring in The Sealed Coast.',
+            ]);
         });
     });
     /**

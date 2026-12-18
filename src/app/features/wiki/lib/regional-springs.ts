@@ -62,9 +62,10 @@ export function regionalSpringRows(): RegionalSpringRow[] {
 }
 
 /**
- * Does the Guild Register accept every regional evolution yet? Until its
- * table (`EVOLUTION_EDGES`, pmd-contracts) carries them, the Spring holds a
- * regional form back from a registered Pokémon, and the wiki says so.
+ * Does the Guild Register accept every regional evolution? Its table
+ * (`EVOLUTION_EDGES`, pmd-contracts) carries them since #6996. Kept as a
+ * guard: should a new regional edge reach the Spring before the table, the
+ * Spring holds that form back from a registered Pokémon, and the wiki says so.
  */
 export function registerTakesRegionalForms(): boolean {
     return regionalEvolutions().every(

@@ -148,8 +148,11 @@ interface EvolutionRow {
  * that region's regional forms beside the usual ones, so a Pikachu with a
  * Thunder Stone there chooses between Raichu and Alolan Raichu. Anywhere
  * else a regional form a member is ready for is a line naming the region
- * whose Spring offers it. A registered Pokémon is never offered a form the
- * Guild Register would refuse (`registerEvolution`), and is told so.
+ * whose Spring offers it. That holds for a registered Pokémon too: the
+ * Guild Register accepts each usual → regional pair (#6996: a registered
+ * Cubone takes Alolan Marowak at Saltlight). A registered Pokémon is still
+ * never offered a form the register would refuse (`registerEvolution`), and
+ * is told so: a guard for an edge the register has not learned yet.
  *
  * A member whose evolution needs more than a level is listed even before it
  * can evolve, with what it needs (player reports 2026-12-04: Skitty, Gligar
