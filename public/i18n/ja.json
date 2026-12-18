@@ -5760,9 +5760,9 @@
                 "where": "ちか{{floor}}かい ({{x}},{{y}}) · {{tiles}}マス"
             },
             "status": {
-                "open": "ほうこくと つうしん",
-                "aria": "ほうこくと つうしん",
-                "title": "ほうこくと つうしん",
+                "open": "つうしん",
+                "aria": "つうしん",
+                "title": "つうしん",
                 "code": "パーティコード {{code}}",
                 "solo": "いまは きょうりょくパーティに はいっていません。「いっしょに あそぶ」で つくるか さんかすると、ここに なかまが ひょうじされます。",
                 "count": "せつぞくちゅう：{{count}}にん",
@@ -5783,105 +5783,23 @@
                     "someone": "なかま"
                 },
                 "report": {
-                    "copy": "せつぞくレポートをコピー",
-                    "preparing": "レポートを じゅんびちゅう…",
-                    "select": "レポートのテキストを せんたく",
-                    "status-preparing": "せつぞくレポートを じゅんびしています…",
-                    "status-copied": "せつぞくレポートをコピーしました。",
-                    "status-fallback": "クリップボードを つかえません。したのレポートを せんたくしてコピーしてください。",
-                    "status-unavailable": "せつぞくレポートを つくれませんでした。もういちど ためしてください。",
-                    "fallback-label": "せつぞくレポートのテキスト",
-                    "title": "きょうりょくプレイの せつぞくレポート",
-                    "measured-at": "そくていじこく：{{value}}",
-                    "join-created": "この たんまつで パーティを つくりました。",
-                    "joined": "ある パーティに さんかしました。",
-                    "join-method-unavailable": "パーティへの さんかほうほうは わかりません。",
-                    "first-peer": "さいしょの なかまが せつぞくするまで：{{ms}} ms（つなぎはじめてから）",
-                    "first-peer-unavailable": "さいしょの なかままでの じかんは はかれません（まだ だれも せつぞくしていないか、じかんを きろくできませんでした）。",
-                    "relays-heading": "シグナリング リレー",
-                    "relays-unavailable": "シグナリング リレーの じょうたいはありません。",
-                    "relay": "シグナリング リレー {{index}}：{{state}}",
                     "relay-state": {
                         "connecting": "せつぞくちゅう",
                         "open": "ひらいています",
                         "closing": "とじています",
                         "closed": "とじています"
                     },
-                    "peers-heading": "いまの なかま",
-                    "peers-unavailable": "いまの なかまの せつぞくデータはありません。",
-                    "peer": "いまの なかま：{{name}}（{{species}}）",
-                    "member-unknown": "なまえのない なかま",
-                    "species-unknown": "しゅるいは わかりません",
-                    "peer-join": "せつぞくするまで：{{ms}} ms（つなぎはじめてから）",
-                    "peer-join-unavailable": "この なかまの せつぞくじかんは はかれません。",
-                    "route-line": "ICE ルート：{{route}}（{{local}} → {{remote}}）",
-                    "route-unavailable": "ICE ルートは わかりません（ブラウザーから えらばれた候補ペアの じょうほうがありません）。",
                     "route": {
                         "direct-lan": "LANで ちょくせつ",
                         "direct-nat": "NATごしに ちょくせつ",
-                        "relayed": "リレーけいゆ",
-                        "unknown": "ふめい"
+                        "relayed": "リレーけいゆ"
                     },
                     "candidate": {
                         "host": "ホスト",
                         "srflx": "サーバーで はんしゃ",
                         "prflx": "あいてで はんしゃ",
                         "relay": "リレー"
-                    },
-                    "ice-rtt": "ICEのおうふくじかん：{{ms}} ms",
-                    "ice-rtt-unavailable": "ICE RTTは はかれません（えらばれたペアの おうふくじかんを ブラウザーから しゅとくできません）。",
-                    "game-ping": "ゲームPingのおうふくじかん：{{ms}} ms",
-                    "game-ping-unavailable": "ゲームPing RTTは はかれません（さいきんの おうとうを そくていできませんでした）。",
-                    "queued-ping": "ゲームのつうしんの うしろに ならんだ ゲームPing：{{ms}} ms",
-                    "jitter": "ゆらぎのプロキシ（ゲームPingのへんか）：{{samples}}かいの そくていで {{ms}} ms",
-                    "jitter-unavailable": "ゆらぎのプロキシは ありません（ゲームPingを 2かい いじょう はかるひつようがあります）。",
-                    "loss": "ロスのプロキシ（ICEの せつぞくかくにん）：{{sent}}かいのうち {{answered}}かい おうとうあり。パケットロスではありません。",
-                    "loss-unavailable": "ロスのプロキシは ありません（ブラウザーから ICEの せつぞくかくにんを しゅとくできません）。",
-                    "peer-transport": "なかまとの つうしん：{{protocol}}",
-                    "peer-transport-unavailable": "なかまとの つうしんプロトコルは わかりません（えらばれた候補のデータにありません）。",
-                    "protocol": {
-                        "udp": "UDP",
-                        "tcp": "TCP"
-                    },
-                    "turn-transport": "TURNの つうしん：{{protocol}}",
-                    "turn-transport-unavailable": "TURNの つうしんプロトコルは わかりません（えらばれた候補のデータにありません）。",
-                    "relay-protocol": {
-                        "udp": "UDP",
-                        "tcp": "TCP",
-                        "tls": "TLS"
-                    },
-                    "unavailable": "そくていできません",
-                    "proxy-note": "ゆらぎは ゲームPingのおうふくじかんの へんかです。ロスのプロキシは ICEの せつぞくかくにんの おくったかいすうと おうとうかいすうを くらべます。データチャンネルから ゆらぎや パケットロスを ちょくせつ しらべることはできません。",
-                    "game": {
-                        "heading": "フロアの ゲームじょうたい",
-                        "none": "きょうりょくプレイの フロアに いません。",
-                        "floor": "フロア {{floor}}・ラウンド {{round}}・イベントばんごう {{seq}}",
-                        "host": "フロアの ホスト：{{host}}",
-                        "host-none": "フロアの ホスト：まだ きまっていない",
-                        "desync": "どうきの ずれ：{{reason}}",
-                        "desync-none": "どうきの ずれ：なし",
-                        "last-desync": "この フロアで さいごの ずれ（どうきしなおしずみ）：{{reason}}",
-                        "catching-up": "どうきしなおし中：{{resync}}・りれきの ふくげん：{{recovery}}・ホストの ひきつぎ：{{handover}}",
-                        "engine": "ターンエンジン：{{state}}・さいごに すすめた ラウンド {{last}}・すすめている ラウンド {{active}}・まっている ラウンド {{queued}}",
-                        "engine-none": "ターンエンジン：この フロアに つながっていない",
-                        "engine-state": {
-                            "idle": "まだ はじまっていない",
-                            "running": "うごいている",
-                            "halted": "とまっている"
-                        },
-                        "engine-gap": "ターンエンジンの ラウンドが ずれた：{{reason}}",
-                        "turn": "わたしの ばん：{{gate}}・せんとう中：{{engaged}}・こうどう {{spent}}／{{allowance}}・とどいていない こうどう {{pending}}・まっている えんしゅつ {{effects}}・まっている イベント {{work}}・まっている あいて {{waiting}}",
-                        "gate-open": "あいている",
-                        "gate-closed": "しまっている",
-                        "yes": "はい",
-                        "no": "いいえ",
-                        "nobody": "だれも いない",
-                        "none-value": "なし",
-                        "events-heading": "さいきんの マルチプレイ イベント（さいご {{count}}けん）",
-                        "events-none": "マルチプレイの イベントは きろくされていません。",
-                        "last-unstuck": "この フロアで さいごに つかった「うごけない」：{{detail}}"
-                    },
-                    "health-heading": "リンクの ようす（かいはつしゃむけの すうち）"
+                    }
                 },
                 "conn": {
                     "self": "この たんまつ",
@@ -5899,95 +5817,6 @@
                     "unavailable": "Pingなし",
                     "stale": "{{ms}} ms?",
                     "disconnected": "せつだん"
-                },
-                "diag": {
-                    "open": "せつぞくの しんだん",
-                    "back": "パーティに もどる",
-                    "heading": "せつぞくの しんだん",
-                    "intro": "パーティの せつぞくを ひらいたときに この たんまつが みたことです。ブラウザーが おしえなかった あたいは「ふめい」と ひょうじし、0や せいこうとしては ひょうじしません。",
-                    "refresh": "しんだんを こうしん",
-                    "refreshing": "こうしんちゅう…",
-                    "status-refreshing": "せつぞくの しんだんを あつめています…",
-                    "status-refreshed": "しんだんを こうしんしました。",
-                    "status-failed": "しんだんを こうしんできませんでした。{{value}} の スナップショットを ひょうじしたままです。",
-                    "status-failed-empty": "せつぞくの しんだんを あつめられませんでした。もういちど ためしてください。",
-                    "copy": "しんだんを コピー",
-                    "copied": "しんだんを コピーしました（ルームIDは ふくみません）。",
-                    "copy-fallback": "クリップボードを つかえません。したの しんだんテキストを せんたくして コピーしてください。",
-                    "copy-label": "しんだんテキスト（ルームIDなし）",
-                    "select": "しんだんテキストを せんたく",
-                    "empty": "ゲームを はじめてから パーティの せつぞくは まだ ためされていません。",
-                    "snapshot-current": "いまの スナップショット：せつぞくを ためしている さいちゅうです。",
-                    "snapshot-historical": "かこの スナップショット：いまは なにも ためしていません。さいごに きろくした せつぞくです。",
-                    "measured-at": "スナップショットの じこく：{{value}}",
-                    "room-label": "ルームID（パーティの ひみつの コードを ふくみます）",
-                    "room-note": "この たんまつにだけ ひょうじします。コピーした しんだんや おくった レポートには ふくまれません。",
-                    "room-none": "ゲームを はじめてから パーティの ルームは ひらかれていません。",
-                    "members-heading": "せつぞくちゅうの パーティメンバー",
-                    "members-none": "いまは せつぞくしている メンバーは いません。",
-                    "member-name": "{{name}}（{{species}}）",
-                    "member-unnamed": "なかま（まだ じょうほうが とどいていません）",
-                    "member-selected-unknown": "えらばれた ペア：ふめい（ブラウザーから じょうほうが ありません）",
-                    "attempt-heading": "せつぞく {{ordinal}} · {{intent}} · {{state}}",
-                    "intent": {
-                        "create": "パーティを つくった",
-                        "join": "コードで さんかした",
-                        "unknown": "はじまりかたは ふめい"
-                    },
-                    "state": {
-                        "current": "ためしているところ",
-                        "ended": "おわった"
-                    },
-                    "started-at": "はじまり：{{value}}",
-                    "ended-at": "おわり：{{value}}",
-                    "ended-pending": "おわり：まだ",
-                    "updated-at": "さいごの こうしん：{{value}}",
-                    "sockets": "シグナリング ソケット：{{list}}",
-                    "sockets-none": "シグナリング ソケット：なし",
-                    "sockets-unknown": "シグナリング ソケット：ふめい（この せつぞくの あいだに よめませんでした）",
-                    "turn": "TURN の しかくじょうほう：{{value}}",
-                    "turn-value": {
-                        "ok": "うけとりました",
-                        "unconfigured": "この バージョンでは せっていされていません",
-                        "signed-out": "たのんでいません（サインアウトちゅう）",
-                        "timeout": "じかんぎれ",
-                        "error": "たのむのに しっぱい",
-                        "unknown": "ふめい（おわった リクエストが ありません）"
-                    },
-                    "connected-peers": "この せつぞくで つながった プレイヤー：{{count}}",
-                    "failure": "しっぱいの ほうこく：{{value}}",
-                    "failure-none": "しっぱいの ほうこくは ありません",
-                    "failure-value": {
-                        "password": "ルームの パスワードが ことわられました",
-                        "pairing": "あいてとの せつぞくが ペアに なれませんでした",
-                        "join-error": "ルームが さんかの エラーを ほうこくしました",
-                        "unavailable": "シグナリング ネットワークに つながりませんでした"
-                    },
-                    "observed": "かんさつした せつぞく：{{count}}",
-                    "observer-unavailable": "この ブラウザーでは せつぞくを かんさつできないため、ひとつも ひょうじしません。",
-                    "member-connections-heading": "メンバーとの せつぞく",
-                    "attempts-heading": "せつぞくの こころみ（まだ メンバーなし）",
-                    "pooled-heading": "よびの オファー（じゅんびだけで ペアに なっていない）",
-                    "none": "みつかりませんでした。",
-                    "conn-label": "せつぞく {{label}}",
-                    "conn-label-peer": "せつぞく {{label}} · なかま {{peer}}",
-                    "conn-states": "シグナリング {{signalling}} · あつめ {{gathering}} · ICE {{ice}} · せつぞく {{connection}}",
-                    "conn-local": "あつめた こちらの候補：{{list}}",
-                    "conn-remote": "あいての候補：{{list}}",
-                    "conn-remote-unknown": "あいての候補：ふめい（とうけい {{stats}}）",
-                    "conn-remote-applied": "うけとった あいての候補：{{list}}",
-                    "conn-selected": "えらばれた ペア：{{local}} → {{remote}}（{{route}}）",
-                    "conn-selected-unknown": "えらばれた ペア：ふめい（とうけい {{stats}}）",
-                    "conn-updated": "さいごの へんか：{{value}}",
-                    "candidates-none": "まだ なし",
-                    "candidate-mdns": "mDNSホスト",
-                    "stats": {
-                        "not-requested": "たのんでいない",
-                        "pending": "まだ まっている",
-                        "available": "よみとりずみ",
-                        "unavailable": "よめない"
-                    },
-                    "unknown": "ふめい"
                 },
                 "health": {
                     "tcp": "TCPで ちゅうけい中：ファイアウォールか VPNが この せつぞくを おそくしています。",
@@ -6424,14 +6253,24 @@
                 "yes": "あり",
                 "no": "なし",
                 "noErrors": "なし",
-                "deviceValue": "{{browser}}（{{os}}）、{{form}}、{{w}}×{{h}}、{{dpr}}倍、タッチ：{{touch}}、言語：{{language}}"
+                "deviceValue": "{{browser}}（{{os}}）、{{form}}、{{w}}×{{h}}、{{dpr}}倍、タッチ：{{touch}}、言語：{{language}}",
+                "connection": "接続",
+                "noConnection": "このセッションではオンライン接続なし",
+                "connectionValue": "パーティ{{size}}人、最悪の経路：{{route}}、記録された参加の試み：{{attempts}}回"
             },
             "formFactor": {
                 "desktop": "パソコン",
                 "phone": "スマートフォン",
                 "tablet": "タブレット"
             },
-            "privacy": "報告と一緒に送られるもの：アカウント番号（ゲストの場合は「ゲスト」）、ゲームのバージョン、ゲーム内の現在地、端末とブラウザ、最近のエラーメッセージ。ほかのプレイヤーの情報は送られません。"
+            "privacy": "報告と一緒に送られるもの：アカウント番号（ゲストの場合は「ゲスト」）、ゲームのバージョン、ゲーム内の現在地、端末とブラウザ、最近のエラーメッセージ、オンライン接続の状態。ほかのプレイヤーはP1、P2のように表され、名前やアドレスは送られません。",
+            "route": {
+                "direct-lan": "LANで ちょくせつ",
+                "direct-nat": "NATごしに ちょくせつ",
+                "relayed": "リレーけいゆ",
+                "unknown": "ふめい",
+                "none": "まだ接続なし"
+            }
         },
         "cast": {
             "shop": {
@@ -9989,7 +9828,7 @@
             "rename": "チームの なまえを かえる",
             "level": "Lv.{{level}}",
             "team_hint": "なかまを えらぶと ステータスが みられます。パーティの いれかえは ラッキーの ところで。",
-            "online": "ほうこくと つうしん",
+            "online": "Zosmaと ほうこく",
             "wiki": "ウィキ",
             "back": "もどる",
             "close": "とじる",
@@ -10456,7 +10295,7 @@
             "stolen-docked": "🦎 カクレオンの商品{{amount}}ポケ分を持ち出した。ギルドが救助ポイントを{{rp}}差し引いた",
             "brought-home": "🎒 持ち帰ったもの:",
             "sos-waiting": "🆘 チームは救助を待っています。それまで道具はチームが持ったままです。",
-            "mission-done": "📜 {{mission}}:ごほうびが掲示板で待っています",
+            "mission-done": "📜 {{mission}}:ごほうびは町でわたされます",
             "rescues": "💖 たおれたチームを{{count}}組救助した!",
             "team": "チーム",
             "stat": {
@@ -11522,6 +11361,17 @@
                 "pending-action": "報告中…",
                 "pending-aria": "{{title}}を報告しています。少しお待ちください"
             },
+            "turned-in": {
+                "heading": "報告済み",
+                "arrival": "帰ってきて報告：{{paid}}",
+                "board": "掲示板で受け取り：{{paid}}",
+                "plain": "受け取り済み",
+                "money": "{{money}}ポケ",
+                "rp": "{{rp}} RP",
+                "egg": "タマゴ",
+                "vault": "金庫のおサイフに{{poke}}ポケ",
+                "nothing": "報酬なし"
+            },
             "vault-credit": "こうかんポストの金庫のおサイフにも{{poke}}ポケが届きました。",
             "vault-credit-item": "こうかんポストの金庫にも{{poke}}ポケとどうぐが届きました。",
             "action": {
@@ -11638,7 +11488,7 @@
             "tabs-label": "けいじばんの項目",
             "title": "けいじばん",
             "seeded": {
-                "notice": "デイリー ダンジョン：今日のシードが出ました。99フロア、全員同じ、挑戦は1回。{{status}}。",
+                "notice": "デイリー ダンジョン：今日のシードが出ました。50フロア、全員同じ、挑戦は1回。{{status}}。",
                 "open": "デイリー ダンジョンを開く"
             },
             "notice-action": {
@@ -11662,6 +11512,23 @@
                 "received-storage": "タマゴを もらった！ バッグが いっぱいなので ガルーラの そうこの 「タマゴ」タブで まっている。 ダンジョンを いっしょに あるけば かえるのを てつだえる。",
                 "not-received": "タマゴは ひとつしか もてないので この いらいの タマゴは もらえなかった。",
                 "unreadable": "いま この いらいの タマゴを しらべられなかった。 つうしんを たしかめてから もういちど ほうこくしてね。"
+            }
+        },
+        "turn-in-summary": {
+            "title": "しごとの報告",
+            "paid": "{{money}}ポケと ランクポイント{{rp}}",
+            "paid-money": "{{money}}ポケ",
+            "paid-rp": "ランクポイント{{rp}}",
+            "items": "🎁 {{items}}",
+            "expired": "期限切れ:しごとは掲示された日か次の日に報告します。リストから外れ、ごほうびはありません。",
+            "egg-unreadable": "まだ報告していません:このしごとのタマゴを今は確認できませんでした。掲示板で報告してください。",
+            "failed": "まだ報告していません:問題が起きました。掲示板で報告してください。",
+            "total": "合計:{{money}}ポケと ランクポイント{{rp}}",
+            "continue": "つづける",
+            "notice": {
+                "one": "しごとを1件報告しています…",
+                "many": "しごとを{{count}}件報告しています…",
+                "dismiss": "OK"
             }
         },
         "ledger": {
@@ -21434,8 +21301,8 @@
                 "preset": "今週のチーム：{{preset}}（{{team}}）。",
                 "seed_daily": "今日のシード：{{key}}、番号{{seed}}。全員が同じフロアを進み、同じポケモンに出会います。",
                 "seed_weekly": "今週のシード：{{key}}、番号{{seed}}。全員が同じフロアを進み、同じポケモンと道具に出会います。",
-                "what_daily": "試練の穴と同じ形の99フロア。5階ごとに別のダンジョンの姿になります。好きなチームで挑めますが、全員同じレベル、同じ持ち物で入り、道具と色違いのポケモンは挑戦ごとに変わります。挑戦は1日1回。",
-                "what_weekly": "試練の穴と同じ形の99フロアを、今週決められたチームとバッグで挑みます。何度でも挑戦でき、ベスト記録が残ります。",
+                "what_daily": "試練の穴と同じ形の{{floors}}フロア。5階ごとに別のダンジョンの姿になります。好きなチームで挑めますが、全員同じレベル、同じ持ち物で入り、道具と色違いのポケモンは挑戦ごとに変わります。挑戦は1日1回。",
+                "what_weekly": "試練の穴と同じ形の{{floors}}フロアを、今週決められたチームとバッグで挑みます。何度でも挑戦でき、ベスト記録が残ります。",
                 "share": "最後に「結果をコピー」で共有用の1行が手に入ります。",
                 "recorded": "サインインしてオンラインなら、サーバーが挑戦を記録し、フレンドランキングに載せます。到達階の深い順、同じならサーバーが測ったタイム順です。オフラインで始めた挑戦は記録されません。"
             }

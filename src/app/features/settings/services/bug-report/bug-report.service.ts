@@ -1,7 +1,15 @@
 import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { BUG_REPORT_ERROR_CODES, BugReportResponseSchema, pmdReports, type BugReportKind, type BugReportRequest } from '@singularity/pmd-contracts';
+import {
+    BUG_REPORT_ERROR_CODES,
+    BugReportConnectionSchema,
+    BugReportResponseSchema,
+    pmdReports,
+    type BugReportConnection,
+    type BugReportKind,
+    type BugReportRequest,
+} from '@singularity/pmd-contracts';
 import { TranslationService } from '@singularity/ngx-utils';
 import { merge } from 'rxjs';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
@@ -17,8 +25,9 @@ import type { PmdRequestRefused } from '../../../../shared/lib/http/pmd-request'
 import { pmdRoute } from '../../../../shared/lib/http/pmd-route';
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
+import { IssueSummaryService } from '../../../multiplayer/services/issue-summary.service';
+import { MpEventLogService } from '../../../multiplayer/services/mp-event-log.service';
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
-import { ISSUE_REPORT_NO_MESSAGE } from '../issue-report/issue-report.service';
 import {
     buildBugReportDiagnostics,
     buildBugReportRequest,
@@ -37,9 +46,27 @@ import {
  *   api-time takes it from the session, and this row is how the player
  *   learns the report is filed under it.
  * - `kind`, `text`: what the player chose and wrote (`text` scrubbed).
- * - the rest: each `BugReportDiagnostics` section.
+ * - the rest: each `BugReportDiagnostics` section, `connection` (#6942)
+ *   included: `null` when this session had nothing online.
  */
-export type BugReportPreviewField = 'account' | 'kind' | 'text' | 'build' | 'screen' | 'run' | 'sync' | 'errors' | 'device';
+export type BugReportPreviewField =
+    | 'account'
+    | 'kind'
+    | 'text'
+    | 'build'
+    | 'screen'
+    | 'run'
+    | 'sync'
+    | 'errors'
+    | 'device'
+    | 'connection';
+
+/**
+ * What Sentry's feedback inbox shows for a report sent with no words: the
+ * diagnostics are still worth having, and a pad player cannot type. For the
+ * developer reading it, so not translated.
+ */
+export const ISSUE_REPORT_NO_MESSAGE = '(no message: sent with the log only)';
 
 /** What the account row reads for a guest. The dialog translates it. */
 export const BUG_REPORT_GUEST = 'guest';
@@ -97,9 +124,14 @@ export type BugReportFallbackReason = 'no-route' | 'reports-closed' | 'server-er
  * "Report a bug" (#6342): builds the report (`bug-report-payload.ts`) from
  * the game's state and files it with api-time (`POST /pmd/reports/bug`), on
  * the session when signed in and as a guest otherwise. Where api-time
- * cannot take it, it goes to the crash tracker's feedback inbox as the
- * issue report does (`CrashReportService.captureFeedback`), and failing
- * that the player gets the text to copy.
+ * cannot take it, it goes to the crash tracker's feedback inbox
+ * (`CrashReportService.captureFeedback`) with the multiplayer event log
+ * beside it, and failing that the player gets the text to copy.
+ *
+ * The connection section (#6942) is `IssueSummaryService.bugReportConnection`,
+ * which reads the party's links (ICE stats), so `prepare` awaits: the rows
+ * the dialog shows are built from the request itself, and never say less
+ * than what is sent.
  */
 @Injectable({ providedIn: 'root' })
 export class BugReportService {
@@ -112,6 +144,8 @@ export class BugReportService {
     private readonly party = inject(PartySessionService);
     private readonly run = inject(DungeonRunService);
     private readonly turns = inject(DungeonTurnStore);
+    private readonly summaries = inject(IssueSummaryService);
+    private readonly eventLog = inject(MpEventLogService);
     private readonly translation = inject(TranslationService);
     private readonly online = inject(ONLINE_FEATURES);
     private readonly window = inject(DOCUMENT).defaultView;
@@ -119,10 +153,15 @@ export class BugReportService {
     /** A report already on its way answers a second Send with the same promise. */
     private readonly sends = new WeakMap<PreparedBugReport, Promise<BugReportOutcome>>();
 
-    /** The report as the game stands now, and the rows the dialog shows for it. */
-    prepare(kind: BugReportKind, text: string): PreparedBugReport {
+    /**
+     * The report as the game stands now, and the rows the dialog shows for
+     * it. Awaits the connection section (the party's links are read for
+     * their ICE routes); everything else is read after it, at one moment.
+     */
+    async prepare(kind: BugReportKind, text: string): Promise<PreparedBugReport> {
+        const connection = await this.readConnection();
         const owner = this.readOwner();
-        const request = buildBugReportRequest(kind, text, buildBugReportDiagnostics(this.readInput(owner)));
+        const request = buildBugReportRequest(kind, text, buildBugReportDiagnostics(this.readInput(owner, connection)));
         return { request, preview: previewRows(request, owner), owner };
     }
 
@@ -166,8 +205,10 @@ export class BugReportService {
     }
 
     /**
-     * The same text and diagnostics to Sentry's feedback inbox, as the issue
-     * report sends them; the copy text when that is blocked or missing.
+     * The same text and diagnostics to Sentry's feedback inbox, with the
+     * multiplayer event log beside them (`mp-event-log.json`, aliases and no
+     * payloads, as the issue report before #6342 attached it); the copy text
+     * when that is blocked or missing.
      */
     private async fallBack(request: BugReportRequest, reason: BugReportFallbackReason): Promise<BugReportOutcome> {
         let sent = false;
@@ -175,7 +216,10 @@ export class BugReportService {
             sent = (await this.crashReports.captureFeedback({
                 message: request.text ?? ISSUE_REPORT_NO_MESSAGE,
                 tags: { report: 'bug-report', kind: request.kind, fallback: reason, build: request.diagnostics.build.version },
-                attachments: [{ filename: 'bug-report.json', data: JSON.stringify(request), contentType: 'application/json' }],
+                attachments: [
+                    { filename: 'bug-report.json', data: JSON.stringify(request), contentType: 'application/json' },
+                    { filename: 'mp-event-log.json', data: JSON.stringify(this.eventLog.snapshot()), contentType: 'application/json' },
+                ],
             })) === 'sent';
         } catch {
             /* a tracker that throws took nothing: the copy fallback below */
@@ -183,7 +227,28 @@ export class BugReportService {
         return sent ? { outcome: 'fallback-sent' } : { outcome: 'fallback-copy', text: formatBugReportText(request) };
     }
 
-    private readInput(owner: ReportOwner): BugReportInput {
+    /**
+     * The connection section, checked against the contract before it goes
+     * into a request: a section api-time would refuse (a 400 for the whole
+     * report) is left out and reported, never sent. Null when the read fails.
+     */
+    private async readConnection(): Promise<BugReportConnection | null> {
+        let connection: BugReportConnection | null;
+        try {
+            connection = await this.summaries.bugReportConnection();
+        } catch (error) {
+            this.crashReports.reportRejection('bug-report-connection')(error);
+            return null;
+        }
+        if (connection === null) return null;
+        const checked = BugReportConnectionSchema.safeParse(connection);
+        if (checked.success) return checked.data;
+        const paths = checked.error.issues.slice(0, 5).map(issue => issue.path.join('.')).join(', ');
+        this.crashReports.reportRejection('bug-report-connection')(new Error(`connection section refused at ${paths}`));
+        return null;
+    }
+
+    private readInput(owner: ReportOwner, connection: BugReportConnection | null): BugReportInput {
         const revision = this.build.revision();
         const runActive = this.run.isActive();
         const whereabouts = this.party.localWhereabouts();
@@ -206,6 +271,7 @@ export class BugReportService {
             pendingLocalChanges: this.sync.pendingLocalChanges(),
             errors: this.crashReports.recentErrors(),
             device: this.readDevice(),
+            connection,
         };
     }
 
@@ -251,6 +317,7 @@ function previewRows(request: BugReportRequest, owner: ReportOwner): BugReportPr
         { field: 'sync', value: JSON.stringify(diagnostics.sync) },
         { field: 'errors', value: JSON.stringify(diagnostics.errors) },
         { field: 'device', value: JSON.stringify(diagnostics.device) },
+        { field: 'connection', value: JSON.stringify(diagnostics.connection ?? null) },
     ];
 }
 

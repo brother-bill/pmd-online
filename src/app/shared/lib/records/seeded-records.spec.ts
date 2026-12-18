@@ -127,6 +127,15 @@ describe('seeded-records (doc 87 §4.4, SR-3)', () => {
         expect(betterSeededResult(result(DAY), null)).toBe(true);
     });
 
+    it('keeps a daily cleared on its 50th floor, and a weekly cleared on its 99th, through the save (#6962)', () => {
+        const daily = finishSeededAttempt(beginSeededAttempt({}, 'daily', attempt()).record, 'daily', result(DAY, { floor: 50, end: 'cleared' }));
+        expect(daily.recorded).toBe(true);
+        expect(seededStatus(daily.record, 'daily', DAY)).toEqual({ kind: 'done', result: result(DAY, { floor: 50, end: 'cleared' }) });
+        const both = finishSeededAttempt(daily.record, 'weekly', result(WEEK, { floor: 99, end: 'cleared' })).record;
+        expect(seededWeeklyBest(both, WEEK)?.floor).toBe(99);
+        expect(seededRecordOf(JSON.parse(JSON.stringify(both)))).toEqual(both);
+    });
+
     it('reads what a save holds tolerantly: a field it cannot read is dropped, never thrown on', () => {
         expect(seededRecordOf(undefined)).toEqual({});
         expect(seededRecordOf('junk')).toEqual({});

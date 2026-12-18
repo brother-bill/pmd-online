@@ -39,6 +39,7 @@ function input(overrides: Partial<BugReportInput> = {}): BugReportInput {
             coarse: false,
             language: 'en',
         },
+        connection: null,
         ...overrides,
     };
 }

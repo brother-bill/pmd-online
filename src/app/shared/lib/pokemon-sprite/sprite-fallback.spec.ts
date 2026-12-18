@@ -260,20 +260,63 @@ describe('the fallback chain', () => {
         expect(faults).toEqual([]);
     });
 
-    it('the managers a fallback built are freed with the sprite', async () => {
+    const substituteHeld = (fake: FakePhaserScene) =>
+        fake.liveTextureKeys().some(key => key.includes(`_${SUBSTITUTE_SPRITE_ID}_`));
+
+    it('the managers a fallback built are freed with the sprites', async () => {
         const { fake } = sceneWith();
         fake.seedJson('pokemon_0025_manifest', undefined);
-        const { body } = drive(fake, undefined, '0025');
+        const { body, shadow } = drive(fake, undefined, '0025');
         await settle();
-        expect(fake.liveTextureKeys().some(key => key.includes(`_${SUBSTITUTE_SPRITE_ID}_`))).toBe(
-            true,
-        );
+        expect(substituteHeld(fake)).toBe(true);
 
         body.emit('destroy');
+        shadow.emit('destroy');
 
-        expect(fake.liveTextureKeys().some(key => key.includes(`_${SUBSTITUTE_SPRITE_ID}_`))).toBe(
-            false,
-        );
+        expect(substituteHeld(fake)).toBe(false);
+    });
+
+    it('…the body AND its shadow: the body going first frees nothing the shadow still draws (PMD-ONLINE-BJ)', async () => {
+        const { fake } = sceneWith();
+        fake.seedJson('pokemon_0025_manifest', undefined);
+        const { body, shadow } = drive(fake, undefined, '0025');
+        await settle();
+
+        // `DungeonPlayer.destroy`'s order: body, then shadow.
+        body.emit('destroy');
+        expect(substituteHeld(fake)).toBe(true);
+
+        shadow.emit('destroy');
+        expect(substituteHeld(fake)).toBe(false);
+    });
+
+    it('…in either order', async () => {
+        const { fake } = sceneWith();
+        fake.seedJson('pokemon_0025_manifest', undefined);
+        const { body, shadow } = drive(fake, undefined, '0025');
+        await settle();
+
+        shadow.emit('destroy');
+        expect(substituteHeld(fake)).toBe(true);
+
+        body.emit('destroy');
+        expect(substituteHeld(fake)).toBe(false);
+    });
+
+    it('a pair a later initSprites replaced frees nothing; the new pair does', async () => {
+        const { fake } = sceneWith();
+        fake.seedJson('pokemon_0025_manifest', undefined);
+        const { driver, body, shadow } = drive(fake, undefined, '0025');
+        await settle();
+        const next = driver.initSprites(0, 0);
+
+        body.emit('destroy');
+        shadow.emit('destroy');
+        expect(substituteHeld(fake)).toBe(true);
+
+        (next.sprite as unknown as FakeSprite).emit('destroy');
+        (next.shadow as unknown as FakeSprite).emit('destroy');
+        expect(substituteHeld(fake)).toBe(false);
     });
 });
 

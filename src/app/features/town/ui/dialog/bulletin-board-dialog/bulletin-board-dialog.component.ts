@@ -1,9 +1,12 @@
 import { localizeMissionClient } from '../../../../dungeon/lib/rescue-code/rescue-code-client';
+import { missionTitle } from '../../../lib/missions/mission-title';
+import { eggReceiptLine, vaultCreditLine } from '../../../lib/missions/turn-in-lines';
 import {
     afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    DOCUMENT,
     EnvironmentInjector,
     effect,
     computed,
@@ -16,10 +19,11 @@ import { firstValueFrom } from 'rxjs';
 import type { Subscription } from 'rxjs';
 import type { EffectRef } from '@angular/core';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
-import { MARKET_CONFIG, boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
-import type { Mission } from '@singularity/pmd-contracts';
+import { boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
+import type { Mission, PmdMissionClaim } from '@singularity/pmd-contracts';
 import { dungeonNameById, getDungeonById, missionFloorFor } from '../../../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../../../shared/config/item-registry';
+import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import type { NewEgg } from '../../../../../shared/lib/records/egg-records';
 import { noticeEgg } from '../../../lib/eggs/board-egg';
@@ -335,10 +339,10 @@ interface BoardRow {
                     <span class="pin" aria-hidden="true">📌</span>
                     {{ t('story.board.notices', { count: noticeCount() }) }}
                 </summary>
-                <ng-container [ngTemplateOutlet]="notes" />
+                <ng-container [ngTemplateOutlet]="prose" [ngTemplateOutletContext]="{ $implicit: 'notes' }" />
             </details>
             } @else {
-            <ng-container [ngTemplateOutlet]="notes" />
+            <ng-container [ngTemplateOutlet]="prose" [ngTemplateOutletContext]="{ $implicit: 'notes' }" />
             }
             }
             <!-- ONE list for all five tabs. A posting is two stated lines and
@@ -405,6 +409,15 @@ interface BoardRow {
                 </div>
                 <app-pmd-cursor-rail [list]="list" />
             </div>
+            <!-- What was turned in today and yesterday (doc 82 §9), below
+                 the jobs still to finish: read, never chosen, so it is
+                 prose beside the list and not rows of it. It is the same
+                 yielding section the daily tab's notes are, through the
+                 same template, since a windowed dialog keeps ONE prose
+                 region. -->
+            @if (tab() === 'accepted' && turnedInRows().length > 0) {
+            <ng-container [ngTemplateOutlet]="prose" [ngTemplateOutletContext]="{ $implicit: 'turned-in' }" />
+            }
             </div>
             <!-- Mounted for the whole visit and only emptied, never
                  inserted with its text already in it: a status region a
@@ -413,23 +426,38 @@ interface BoardRow {
                  visit's first notice. -->
             <p class="notice" role="status" [class.idle]="!notice()">{{ notice() }}</p>
         </app-pmd-dialog-frame>
-        <!-- The notes, in the panel or inside the short screen's
-             disclosure: one copy of the markup either way. -->
+        <!-- The tab's prose: the daily tab's notes, in the panel or inside
+             the short screen's disclosure, or the Accepted tab's "Turned
+             in". One copy of the region either way. -->
         <!-- The region's name by aria-labelledby, not a bound aria-label:
              appPmdDialogScroll keeps a region's OWN name only as the static
              attribute it reads at construction, and host-binds aria-label
              over a bound one. A hidden element still names by reference,
              and the scrollbar reads the same name. The label sits inside
              the region, so the panel keeps its two sections. -->
-        <ng-template #notes>
+        <ng-template #prose let-kind>
             <app-pmd-scroll-shell class="stacked-section">
             <div
-                class="notes"
+                [class.notes]="kind !== 'turned-in'"
+                [class.turned-in]="kind === 'turned-in'"
                 role="region"
-                [attr.aria-labelledby]="notesLabelId"
+                [attr.aria-labelledby]="kind === 'turned-in' ? turnedInLabelId : notesLabelId"
                 appAutoScrollOverflow
                 autoScrollAxis="y"
                 appPmdDialogScroll>
+                @if (kind === 'turned-in') {
+                <!-- Each row is a title and what the job paid, as text:
+                     no control, no cursor and no focus stop. -->
+                <h3 class="turned-in-heading" [id]="turnedInLabelId">{{ t('story.board.turned-in.heading') }}</h3>
+                <ul class="turned-in-list">
+                    @for (row of turnedInRows(); track row.id) {
+                    <li class="turned-in-row">
+                        <span class="turned-in-title">{{ row.title }}</span>
+                        <span class="turned-in-paid">{{ row.paid }}</span>
+                    </li>
+                    }
+                </ul>
+                } @else {
                 <span hidden [id]="notesLabelId">{{ t('story.board.announcements') }}</span>
                 <!-- Trade Post opening notice (doc 24 §5): the town learns about
                      the counter from the board, and regulation 7-C is stated where
@@ -487,6 +515,7 @@ interface BoardRow {
                     <span class="note-body">{{ note.text }}</span>
                     }
                 </div>
+                }
                 }
             </div>
             </app-pmd-scroll-shell>
@@ -628,6 +657,39 @@ interface BoardRow {
                between the notes and the list. */
             .notes > :last-child {
                 margin-bottom: 0;
+            }
+
+            /* The Accepted tab's "Turned in" (doc 82 §9): a heading and
+               plain lines in the notes' type, wrapping rather than panning,
+               since nothing here is windowed. Read-only, so no cursor or
+               focus look: the one stop is the region's scroll bar, and only
+               while it overflows. */
+            .turned-in {
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.45;
+            }
+
+            .turned-in-heading {
+                margin: 0 0 var(--ui-space-3, 6px);
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+            }
+
+            .turned-in-list {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+
+            .turned-in-row {
+                display: flex;
+                flex-direction: column;
+                padding: var(--ui-space-2, 4px) 0;
+                border-top: 1px solid rgba(255, 255, 255, 0.12);
+            }
+
+            .turned-in-paid {
+                color: var(--pmd-info);
             }
 
             /* Trade Post notice: a pinned card on the shared notice surface
@@ -859,6 +921,7 @@ export class BulletinBoardDialogComponent {
     private readonly dialogService = inject(DialogService);
     private readonly grants = inject(ItemGrantService);
     private readonly serverClock = inject(ServerClock);
+    private readonly document = inject(DOCUMENT);
     /**
      * Mission ids being turned in right now: the double-press guard, and what
      * paints a row's pending state while its turn-in waits on the network
@@ -914,6 +977,10 @@ export class BulletinBoardDialogComponent {
     protected readonly acceptedIds = signal<ReadonlySet<string>>(new Set());
     /** …and the ones already turned in, which say so rather than "Accepted". */
     protected readonly claimedIds = signal<ReadonlySet<string>>(new Set());
+    /** What each claimed job paid, by id, where its doc carries the record (doc 82 §9). */
+    private readonly claimRecords = signal<ReadonlyMap<string, PmdMissionClaim>>(new Map());
+    /** The jobs turned in today and yesterday, newest first: the Accepted tab's "Turned in" (doc 82 §9). */
+    protected readonly turnedIn = signal<PmdMissionDoc[]>([]);
     protected readonly notice = signal('');
 
     protected readonly storyQuests = signal<StoryQuestDef[]>([]);
@@ -1196,6 +1263,53 @@ export class BulletinBoardDialogComponent {
     }
 
     /**
+     * The Accepted tab's "Turned in" section (doc 82 §9): the jobs claimed on
+     * today's and yesterday's game days (`missionBoardView`'s `turnedIn`),
+     * each with what it paid. Scoped like the tab's own rows: a region board
+     * by the job's dungeon, a place's own board to its own quests. These
+     * rows are read, not chosen, so they are prose beside the list and not
+     * rows of it: no control, no cursor, no focus stop.
+     */
+    protected readonly turnedInRows = computed<readonly { id: string; title: string; paid: string }[]>(() =>
+        scopeToRegion(this.turnedIn(), this.regionId, doc => this.asMission(doc).dungeonId)
+            .filter(doc => this.home === 'square' || this.boardOf(doc) === this.home)
+            .map(doc => ({
+                id: doc.id,
+                title: this.missionTitle(this.asMission(doc)),
+                paid: doc.claim ? this.claimLine(doc.claim) : this.t('story.board.turned-in.plain'),
+            })),
+    );
+
+    /**
+     * "Turned in on return: 300 Poké, 20 RP, Oran Berry" (doc 82 §9): who
+     * turned the job in, then what its claim record says it paid, listed the
+     * way the active pack's language lists things. An Egg is named when one
+     * reached the bag or Storage (`holding` is the job that paid none,
+     * because one was already carried), and Poké minted into the Post Vault
+     * after the wallet's.
+     */
+    private claimLine(claim: PmdMissionClaim): string {
+        const parts = [
+            ...(claim.money > 0 ? [this.t('story.board.turned-in.money', { money: claim.money })] : []),
+            ...(claim.rp > 0 ? [this.t('story.board.turned-in.rp', { rp: claim.rp })] : []),
+            ...claim.rewardItemIds.map(id => this.itemLabel(id)),
+            ...(claim.egg === 'bag' || claim.egg === 'storage' ? [this.t('story.board.turned-in.egg')] : []),
+            ...(claim.vaultPoke ? [this.t('story.board.turned-in.vault', { poke: claim.vaultPoke })] : []),
+        ];
+        const paid = parts.length === 0 ? this.t('story.board.turned-in.nothing') : this.listText(parts);
+        return this.t(claim.via === 'arrival' ? 'story.board.turned-in.arrival' : 'story.board.turned-in.board', { paid });
+    }
+
+    /** `parts` as a short list in the active pack's language ("a, b, c"). */
+    private listText(parts: readonly string[]): string {
+        try {
+            return new Intl.ListFormat(documentLocale(this.document), { type: 'unit', style: 'short' }).format(parts);
+        } catch {
+            return parts.join(', ');
+        }
+    }
+
+    /**
      * Every tab, in the one shape the cursor list renders. Rows always carry
      * a control — an already-accepted posting gets an `aria-disabled` button
      * saying "Accepted" rather than an inert `<span>`, because a row that
@@ -1212,6 +1326,10 @@ export class BulletinBoardDialogComponent {
                     // reading "Accepted" was the owner's 2026-09-23 report.
                     const claimed = this.claimedIds().has(mission.id);
                     const taken = claimed || this.acceptedIds().has(mission.id);
+                    // What it paid, after the posting's own offer (doc 82
+                    // §9). A claim with no record adds nothing: the button
+                    // already says "Claimed".
+                    const record = claimed ? this.claimRecords().get(mission.id) : undefined;
                     return {
                         id: mission.id,
                         title,
@@ -1224,6 +1342,7 @@ export class BulletinBoardDialogComponent {
                         }),
                         bonus: this.bonusLabel(mission.reward.item, boardTreasure(mission)),
                         ...this.eggLabel(mission, !claimed),
+                        ...(record ? { rewardNote: this.claimLine(record) } : {}),
                         action: this.t(claimed
                             ? 'story.board.action.claimed'
                             : taken ? 'story.board.action.accepted' : 'story.board.action.accept'),
@@ -1526,6 +1645,7 @@ export class BulletinBoardDialogComponent {
     /** Generic board notices this visit (board-notices.ts), resolved. */
     /** Names the notes region (see the template's note on aria-labelledby). */
     protected readonly notesLabelId = `board-notes-label-${++notesLabelSeq}`;
+    protected readonly turnedInLabelId = `${this.notesLabelId}-turned-in`;
     protected readonly boardNotices = signal<BoardNoticeView[]>([]);
     /** A notice's button was pressed this visit: one handoff per board, as the wrongness note's. */
     protected readonly noticeActionRequested = signal(false);
@@ -2216,38 +2336,15 @@ export class BulletinBoardDialogComponent {
         void this.payout.showRankUps(crossed).catch(this.crashReports.reportRejection('board/rank-up'));
     }
 
-    /**
-     * The vault half of a first completion, as api-time mints it
-     * (`PostCreditService.creditBoardMission`): the reward's money times
-     * `postCreditRate`, plus one item rolled server-side at a high enough
-     * difficulty. Shown only when the server said it minted one.
-     */
+    /** The vault half of a first completion (`turn-in-lines.ts`). */
     private vaultCreditLine(mission: Mission): string {
-        const poke = Math.floor(mission.reward.money * MARKET_CONFIG.postCreditRate);
-        return this.t(
-            mission.difficulty >= MARKET_CONFIG.postCreditItemDifficulty
-                ? 'story.board.vault-credit-item'
-                : 'story.board.vault-credit',
-            { poke },
-        );
+        return vaultCreditLine(mission, (key, params) => this.t(key, params));
     }
 
-    /**
-     * The turn-in receipt's Egg sentence (doc 91 §3.1, §3.4), led by a
-     * space: in the bag, in the Eggs tab because the bag was full, or none
-     * because one is already held. An Egg received before says nothing.
-     */
+    /** The turn-in receipt's Egg sentence, led by a space, or '' (`turn-in-lines.ts`). */
     private eggReceiptLine(receipt: EggReceipt | null): string {
-        switch (receipt) {
-            case 'bag':
-                return ` ${this.t('story.board.egg.received')}`;
-            case 'storage':
-                return ` ${this.t('story.board.egg.received-storage')}`;
-            case 'holding':
-                return ` ${this.t('story.board.egg.not-received')}`;
-            default:
-                return '';
-        }
+        const line = eggReceiptLine(receipt, (key, params) => this.t(key, params));
+        return line ? ` ${line}` : '';
     }
 
     /**
@@ -2279,10 +2376,14 @@ export class BulletinBoardDialogComponent {
             this.notice.update(current => (current ? `${current} ${line}` : line));
         }
         const missions = await this.save.getMissions();
-        const view = missionBoardView(missions);
+        const view = missionBoardView(missions, this.serverClock.gameDay());
         this.accepted.set(view.active);
         this.acceptedIds.set(view.taken);
         this.claimedIds.set(view.claimed);
+        this.turnedIn.set(view.turnedIn);
+        this.claimRecords.set(new Map(
+            missions.flatMap(doc => (doc.status === 'claimed' && doc.claim ? [[doc.id, doc.claim] as const] : [])),
+        ));
         // Not awaited: the tables are a lazy chunk, and the rest of the board
         // need not wait for it. The rows pick the "???" up when it lands.
         void this.readEggs();
@@ -2332,29 +2433,14 @@ export class BulletinBoardDialogComponent {
         });
     }
 
-    /** The item's registry name — a notice that says "heal_seed" names nothing you own. */
-    private itemName(itemId?: string): string {
-        return (itemId && getItemDef(itemId)?.name) || itemId || '';
-    }
-
     /** A mission's client as the player reads it (rescue codes store English). */
     private clientName(mission: Mission): string {
         return localizeMissionClient(mission.client, (key, params) => this.t(key, params));
     }
 
+    /** The job's title (`mission-title.ts`, shared with the square's turn-in summary). */
     protected missionTitle(mission: Mission): string {
-        switch (mission.type) {
-            case 'rescue':
-                return this.t('story.board.mission-title.rescue', { client: this.clientName(mission), target: mission.target ?? '' });
-            case 'defeat-outlaw':
-                return this.t('story.board.mission-title.defeat-outlaw', { target: mission.target ?? '' });
-            case 'find-item':
-                return this.t('story.board.mission-title.find-item', { client: this.clientName(mission), item: this.itemName(mission.target) });
-            case 'deliver-item':
-                return this.t('story.board.mission-title.deliver-item', { client: this.clientName(mission), item: this.itemName(mission.target) });
-            case 'escort':
-                return this.t('story.board.mission-title.escort', { client: this.clientName(mission) });
-        }
+        return missionTitle(mission, (key, params) => this.t(key, params));
     }
 }
 

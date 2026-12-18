@@ -5368,7 +5368,8 @@ export class DungeonScene extends BaseScene {
         void this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
         // Regenerator: the team leaving by the stairs (or a pitfall) heals
         // before its carry is captured, so the HP goes down with it. The
-        // 99th floor of a seeded run leaves for nowhere: the run ends there.
+        // last floor of a seeded run (`run.floors`: the daily's 50th, the
+        // weekly's 99th) leaves for nowhere: the run ends there.
         const endsRun = this.run.isActive() && this.run.endsSeededRun?.(this.dungeonTurnStore.floorNumber()) === true;
         if (!endsRun) this.turnEngine?.regenerateOnLeaving('team');
         if (this.run.isTutorial?.()) {
@@ -5384,7 +5385,7 @@ export class DungeonScene extends BaseScene {
             await this.advanceFloor();
             return;
         }
-        // The 99th floor's stairs end a seeded run (doc 87 §4.1): no arena,
+        // The last floor's stairs end a seeded run (doc 87 §4.1): no arena,
         // no floor below, the run cleared.
         if (endsRun) {
             this.dungeonTurnStore.addMessage('dungeon.log.seeded.reached-end');
@@ -15531,7 +15532,7 @@ export class DungeonScene extends BaseScene {
     private async finishSeededRun(): Promise<void> {
         const run = this.run.seededRun();
         // Everything read before the run ends: its end, the deepest floor
-        // (the last one's, the 99th on a clear), the turns, the time and
+        // (the last one's, `run.floors`, on a clear), the turns, the time and
         // the team, leader first.
         const attemptKey = this.run.seededAttemptKey?.() ?? null;
         let result: SeededResult = {

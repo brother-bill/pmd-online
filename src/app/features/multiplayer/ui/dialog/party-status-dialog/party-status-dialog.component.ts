@@ -1,15 +1,11 @@
 import { statusNameKey } from '../../../../../shared/lib/status/status-name-key';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { DIALOG_DATA } from '@angular/cdk/dialog';
-import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../services/party-session.service';
 import { FloorSyncService } from '../../../services/floor-sync.service';
 import { MpEventLogService } from '../../../services/mp-event-log.service';
-import { IssueSummaryService } from '../../../services/issue-summary.service';
 import type { LinkDegradedKind } from '../../../lib/link-health';
-import type { FloorRoundDiagnostics } from '../../../lib/connection-diagnostics';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
 import { RegisteredSealComponent } from '../../../../../shared/components/registered-seal/registered-seal.component';
@@ -25,10 +21,6 @@ import {
     type PartyStatusRow,
     type PeerConnectionView,
 } from '../../../lib/party-status';
-import { REPORT_RECENT_EVENTS, formatConnectionReport } from './party-connection-report';
-import { PartyDiagnosticsPanelComponent } from './party-diagnostics-panel.component';
-import { openIssueReport } from '../../../../../core/dialogs/issue-report.dialog';
-import { LibGameButtonDirective, copyText } from '@singularity/ngx-ui';
 
 /**
  * Each connection state's full sentence and its glyph. Static keys so
@@ -59,7 +51,9 @@ export const CONNECTION_CHIP_KEY: Record<PeerConnectionView['state'], string> = 
  * The Co-op panel's one-line hint while a link is degraded (owner
  * 2026-12-02), by cause. A link relayed to its TURN server over TCP or TLS
  * names the likely culprit before any other cause, since that is what the
- * player can change. Static keys so `validate:story-keys` can see them.
+ * player can change. The line stands alone (#6942): the report is Report a
+ * bug's, which carries the connection diagnostics itself. Static keys so
+ * `validate:story-keys` can see them.
  */
 export const LINK_HINT_KEY: Record<LinkDegradedKind | 'tcp', string> = {
     tcp: 'story.party.status.health.tcp',
@@ -79,14 +73,18 @@ let nextDialogId = 0;
  * wire (presence has no field for it), so the screen does not pretend to
  * know one; adding it is a protocol change.
  *
- * Players see it as **Reports & Connection** (owner 2026-12-02; "Co-op
- * Party" before): its title, its accessible name and the town menu's row
- * and the Play Together button that open it, because outside a party it is
- * the Connection diagnostics and Send a report.
+ * Players see it as **Connection** (owner 2026-12-17, #6942; "Reports &
+ * Connection" from 2026-12-02, "Co-op Party" before): its title, its
+ * accessible name and the rows and buttons that open it. The report left
+ * it once Report a bug carried the connection diagnostics itself, so the
+ * screen reports nothing and copies nothing. For the same reason the town
+ * menu has no Connection row since 2026-12-17 (owner, #6979): its main row
+ * is now Zosma & Reports, holding Zosma and Report a bug.
  *
- * Reachable from the town Tab menu, the dungeon ground menu, the dungeon
- * party rail and the Play Together dialog — one opener (`openPartyStatus`)
- * for all four, like the Status panel's.
+ * Reachable from the dungeon ground menu's Team page, the dungeon party
+ * rail and the Play Together dialog, the live in-play views (teammates'
+ * HP, ping, the weak-link hint) — one opener (`openPartyStatus`) for all
+ * three, like the Status panel's.
  *
  * Every number is labelled for what it is. A ping is a round trip this
  * device timed (`rttProbe` → `rttReply`), never a guessed one-way latency;
@@ -100,26 +98,23 @@ let nextDialogId = 0;
  * the word "Host" (doc 51 §5), read from `FloorSyncService.hostId`. In town
  * nobody does: the town is a full mesh, and crowning whoever created the
  * party would teach a host that does not exist there.
- * Behind the members list sits the connection diagnostics view
- * (`PartyDiagnosticsPanelComponent`), reachable from the footer in or out of
- * a party, because a join that failed or ended is when it is wanted. The
- * Copy connection report beside it is the teammate-facing one and names the
- * team; the diagnostics copy and Send a report carry neither names nor the
- * room identifier.
- * The frame supplies the dialog role, focus trap and scroll owner;
- * `DialogService` supplies the gamepad, so keyboard, pad and touch all reach
- * the footer controls.
+ * There is no diagnostics view behind the members list any more (#6979):
+ * it was a read-only history of join attempts, and Report a bug attaches the
+ * same attempts (`IssueSummaryService.bugReportConnection`, doc 51 §6), so
+ * the screen shows the live party and nothing else. Out of a party it says
+ * so in one line.
+ * The frame supplies the dialog role, focus trap, scroll owner and its own
+ * close (the X); `DialogService` supplies the gamepad. With no footer, the
+ * screen closes by Escape, the pad's B or the X.
  */
 @Component({
     selector: 'app-party-status-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        LibGameButtonDirective,
         PmdDialogFrameComponent,
         RankBadgeComponent,
         RegisteredSealComponent,
-        PartyDiagnosticsPanelComponent,
         RegionIconComponent,
     ],
     template: `
@@ -128,23 +123,15 @@ let nextDialogId = 0;
             [title]="t('story.party.status.title')"
             [subtitle]="subtitle()">
             <div class="content">
-                @if (view() === 'diagnostics') {
-                <app-party-diagnostics-panel />
-                } @else if (!session.isActive()) {
+                @if (!session.isActive()) {
                 <p class="notice">{{ t('story.party.status.solo') }}</p>
                 } @else {
                 <p class="count" role="status">
                     {{ t('story.party.status.count', { count: presentCount() }) }}
                 </p>
                 @if (linkHintKey(); as hintKey) {
-                <!-- A degraded link says so in one plain line, with the
-                     report beside it (owner 2026-12-02). -->
-                <div class="link-hint">
-                    <p class="hint-text" role="status">{{ t(hintKey) }}</p>
-                    <button type="button" libGameBtn variant="secondary" class="hint-report" (click)="openIssueReport()">
-                        {{ t('story.issueReport.open') }}
-                    </button>
-                </div>
+                <!-- A degraded link says so in one plain line (owner 2026-12-02). -->
+                <p class="link-hint" role="status">{{ t(hintKey) }}</p>
                 }
                 <ul class="members" [attr.aria-label]="t('story.party.status.list')">
                     @for (row of rows(); track row.peerId) {
@@ -241,52 +228,7 @@ let nextDialogId = 0;
                 @if (floorSync.hostId()) {
                 <p class="note host-note">{{ t('story.party.status.host-note') }}</p>
                 }
-                @if (reportStatusKey(); as statusKey) {
-                <p
-                    class="report-status"
-                    [attr.role]="reportStatus() === 'fallback' || reportStatus() === 'unavailable' ? 'alert' : 'status'">
-                    {{ t(statusKey) }}
-                </p>
                 }
-                @if (reportStatus() === 'fallback' && reportText()) {
-                <div class="report-fallback">
-                    <label for="party-connection-report">{{ t('story.party.status.report.fallback-label') }}</label>
-                    <textarea
-                        #reportField
-                        id="party-connection-report"
-                        rows="8"
-                        readonly
-                        spellcheck="false"
-                        [value]="reportText()"></textarea>
-                    <button type="button" libGameBtn variant="secondary" class="select-report" (click)="reportField.select()">
-                        {{ t('story.party.status.report.select') }}
-                    </button>
-                </div>
-                }
-                }
-            </div>
-
-            <div class="actions" pmdDialogFooter>
-                <!-- Offered in or out of a party: a join that failed or
-                     ended is exactly when the diagnostics are wanted. The
-                     button stays put while its words change, so focus does. -->
-                <button type="button" libGameBtn variant="secondary" class="diagnostics-toggle" (click)="toggleView()">
-                    {{ t(view() === 'diagnostics' ? 'story.party.status.diag.back' : 'story.party.status.diag.open') }}
-                </button>
-                @if (session.isActive() && view() === 'members') {
-                <button
-                    type="button"
-                    libGameBtn variant="secondary" class="copy-report"
-                    [disabled]="reportStatus() === 'preparing'"
-                    (click)="copyConnectionReport()">
-                    {{ t(reportStatus() === 'preparing' ? 'story.party.status.report.preparing' : 'story.party.status.report.copy') }}
-                </button>
-                }
-                <!-- The anonymised report that goes to us (doc 51 §6); the
-                     copy beside it names the team, for the player's own use. -->
-                <button type="button" libGameBtn variant="secondary" class="issue-report" (click)="openIssueReport()">
-                    {{ t('story.issueReport.open') }}
-                </button>
             </div>
         </app-pmd-dialog-frame>
     `,
@@ -310,7 +252,7 @@ let nextDialogId = 0;
             .count,
             .gaps-heading,
             .note,
-            .hint-text {
+            .link-hint {
                 margin: 0;
                 font-size: 12px;
             }
@@ -320,50 +262,8 @@ let nextDialogId = 0;
                 opacity: 0.75;
             }
 
-            .report-status {
-                margin: 0;
-                font-size: 12px;
-            }
-
             .link-hint {
-                display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                justify-content: space-between;
-                gap: 8px;
-            }
-
-            .hint-text {
-                flex: 1 1 200px;
                 color: var(--pmd-warn);
-            }
-
-            .report-fallback {
-                display: flex;
-                flex-direction: column;
-                gap: 6px;
-                font-size: 12px;
-            }
-
-            .report-fallback textarea {
-                box-sizing: border-box;
-                width: 100%;
-                max-height: calc(26vh * var(--ui-dialog-zoom-inv));
-                min-height: 120px;
-                resize: vertical;
-                color: inherit;
-                background: rgba(0, 0, 0, 0.45);
-                border: 1px solid rgba(255, 255, 255, 0.5);
-                font: inherit;
-                line-height: 1.35;
-            }
-
-            .actions {
-                display: flex;
-                flex-wrap: wrap;
-                justify-content: flex-end;
-                gap: 8px;
-                margin-top: 8px;
             }
 
             .members {
@@ -535,11 +435,7 @@ export class PartyStatusDialogComponent {
     private readonly trans = inject(TranslationService);
     protected readonly session = inject(PartySessionService);
     protected readonly floorSync = inject(FloorSyncService);
-    private readonly dialogs = inject(DialogService);
-    private readonly data = inject<PartyStatusData | null>(DIALOG_DATA, { optional: true });
     private readonly eventLog = inject(MpEventLogService);
-    private readonly summaries = inject(IssueSummaryService);
-    private readonly document = inject(DOCUMENT);
     /** Prefix for the row heading ids each `<li>` is labelled by. */
     protected readonly idBase = `party-status-${nextDialogId++}`;
     /**
@@ -548,25 +444,6 @@ export class PartyStatusDialogComponent {
      * each subject once, so the ping tick does not re-ask.
      */
     protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
-    /** The members list, or the connection diagnostics behind it. */
-    protected readonly view = signal<PartyStatusView>(this.data?.view ?? 'members');
-    protected readonly reportText = signal('');
-    protected readonly reportStatus = signal<'idle' | 'preparing' | 'copied' | 'fallback' | 'unavailable'>('idle');
-    protected readonly reportStatusKey = computed(() => {
-        switch (this.reportStatus()) {
-            case 'preparing':
-                return 'story.party.status.report.status-preparing';
-            case 'copied':
-                return 'story.party.status.report.status-copied';
-            case 'fallback':
-                return 'story.party.status.report.status-fallback';
-            case 'unavailable':
-                return 'story.party.status.report.status-unavailable';
-            default:
-                return null;
-        }
-    });
-
     /**
      * Rebuilt on any presence, membership or link change, and on the
      * session's ping tick — which is what moves a row to "stale" when
@@ -686,75 +563,13 @@ export class PartyStatusDialogComponent {
         if (!row.connection) return this.t('story.party.status.conn.self');
         return this.t(CONNECTION_TEXT[row.connection.state].key, { ms: row.connection.rttMs ?? 0 });
     }
-
-    /** Collect and copy diagnostics only after the player activates this control. */
-    protected async copyConnectionReport(): Promise<void> {
-        if (!this.session.isActive() || this.reportStatus() === 'preparing') return;
-        this.reportText.set('');
-        this.reportStatus.set('preparing');
-        try {
-            const links = await this.session.connectionDiagnostics();
-            // The link health numbers and the party's report tag, from the
-            // same anonymised summary Send a report carries.
-            const health = await this.summaries.summary(links).catch(() => undefined);
-            const diagnostics = {
-                ...links,
-                // The game half (owner playtest 2026-10-06): the report used
-                // to carry transport facts only, and the fault was game state.
-                game: this.aliasedRoundDiagnostics(),
-                recentEvents: this.eventLog.snapshot().slice(-REPORT_RECENT_EVENTS),
-            };
-            const members = this.session.peers().map(({ peerId, name, species }) => ({ peerId, name, species }));
-            const report = formatConnectionReport(diagnostics, members, (key, params) => this.t(key, params), health);
-            this.reportText.set(report);
-
-            // copyText, not libCopy: the text exists only once the press has
-            // collected it, and the directive copies what it holds AT the press.
-            if (await copyText(report, this.document)) {
-                this.reportText.set('');
-                this.reportStatus.set('copied');
-            } else {
-                this.reportStatus.set('fallback');
-            }
-        } catch {
-            this.reportStatus.set('unavailable');
-        }
-    }
-
-    /** The floor's round state with every peer id swapped for its event-log alias. */
-    private aliasedRoundDiagnostics(): FloorRoundDiagnostics | null {
-        const game = this.floorSync.roundDiagnostics();
-        if (!game) return null;
-        const alias = (peerId: string) => this.eventLog.alias(peerId);
-        return {
-            ...game,
-            hostId: game.hostId === null ? null : alias(game.hostId),
-            turn: { ...game.turn, waitingOn: game.turn.waitingOn.map(alias) },
-        };
-    }
-
-    protected toggleView(): void {
-        this.view.update(view => (view === 'diagnostics' ? 'members' : 'diagnostics'));
-    }
-
-    protected openIssueReport(): void {
-        openIssueReport(this.dialogs);
-    }
-}
-
-export type PartyStatusView = 'members' | 'diagnostics';
-
-export interface PartyStatusData {
-    /** Which view opens first; the members list unless asked otherwise. */
-    view?: PartyStatusView;
 }
 
 /**
- * The one way in. Four entry points open this screen — the town Tab menu,
- * the dungeon ground menu, the dungeon party rail and Play Together (which
- * opens it on the diagnostics after a join that failed or ended).
+ * The one way in. Three entry points open this screen: the dungeon ground
+ * menu, the dungeon party rail and Play Together's in-party Connection
+ * button.
  */
-export function openPartyStatus(dialogService: DialogService, data?: PartyStatusData): void {
-    if (data) dialogService.open<PartyStatusDialogComponent, PartyStatusData>(PartyStatusDialogComponent, { data });
-    else dialogService.open(PartyStatusDialogComponent);
+export function openPartyStatus(dialogService: DialogService): void {
+    dialogService.open(PartyStatusDialogComponent);
 }

@@ -695,8 +695,8 @@
                 "preset": "This week's team: {{preset}} ({{team}}).",
                 "seed_daily": "Today's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon.",
                 "seed_weekly": "This week's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon and items.",
-                "what_daily": "99 floors in the Pit's shape, each stretch of five wearing another dungeon. Bring any team: everyone enters at the same level with the same kit, and the items and shiny Pokémon are rolled again for each attempt. One attempt a day.",
-                "what_weekly": "99 floors in the Pit's shape, played with the week's preset team and bag. Try as often as you like: your best run counts.",
+                "what_daily": "{{floors}} floors in the Pit's shape, each stretch of five wearing another dungeon. Bring any team: everyone enters at the same level with the same kit, and the items and shiny Pokémon are rolled again for each attempt. One attempt a day.",
+                "what_weekly": "{{floors}} floors in the Pit's shape, played with the week's preset team and bag. Try as often as you like: your best run counts.",
                 "share": "At the end, Copy result gives you a line to share.",
                 "recorded": "Signed in and online, the server records your attempt and ranks it on your friends board: deepest floor first, then the time the server measured. An attempt started offline is never recorded."
             }
@@ -7553,9 +7553,9 @@
                 "where": "B{{floor}}F ({{x}},{{y}}) · {{tiles}} tiles"
             },
             "status": {
-                "open": "Reports & Connection",
-                "aria": "Reports and connection",
-                "title": "Reports & Connection",
+                "open": "Connection",
+                "aria": "Connection",
+                "title": "Connection",
                 "code": "Party code {{code}}",
                 "solo": "You are not in a co-op party. Create or join one from Play Together to see your teammates here.",
                 "count": "Players connected: {{count}}",
@@ -7576,105 +7576,23 @@
                     "someone": "a teammate"
                 },
                 "report": {
-                    "copy": "Copy connection report",
-                    "preparing": "Preparing report…",
-                    "select": "Select report text",
-                    "status-preparing": "Preparing the connection report…",
-                    "status-copied": "Connection report copied.",
-                    "status-fallback": "Clipboard access failed. Select the report text below and copy it manually.",
-                    "status-unavailable": "Could not collect the connection report. Try again.",
-                    "fallback-label": "Connection report text",
-                    "title": "Co-op connection report",
-                    "measured-at": "Measured at: {{value}}",
-                    "join-created": "Party created on this device.",
-                    "joined": "Joined an existing party.",
-                    "join-method-unavailable": "How this party was joined is unavailable.",
-                    "first-peer": "First peer connected {{ms}} ms after pairing began",
-                    "first-peer-unavailable": "First-peer timing unavailable (no peer has connected yet, or timing was not recorded).",
-                    "relays-heading": "Signaling relays",
-                    "relays-unavailable": "No signaling relay state is available.",
-                    "relay": "Signaling relay {{index}}: {{state}}",
                     "relay-state": {
                         "connecting": "connecting",
                         "open": "open",
                         "closing": "closing",
                         "closed": "closed"
                     },
-                    "peers-heading": "Current teammates",
-                    "peers-unavailable": "No current teammate connection diagnostics are available.",
-                    "peer": "Current teammate: {{name}} ({{species}})",
-                    "member-unknown": "Unnamed teammate",
-                    "species-unknown": "species unavailable",
-                    "peer-join": "Connected {{ms}} ms after pairing began",
-                    "peer-join-unavailable": "Connection time is unavailable for this teammate.",
-                    "route-line": "ICE route: {{route}} ({{local}} → {{remote}})",
-                    "route-unavailable": "ICE route unavailable (the browser did not report a selected candidate pair).",
                     "route": {
                         "direct-lan": "direct LAN",
                         "direct-nat": "direct through NAT",
-                        "relayed": "relayed",
-                        "unknown": "unknown"
+                        "relayed": "relayed"
                     },
                     "candidate": {
                         "host": "host",
                         "srflx": "server-reflexive",
                         "prflx": "peer-reflexive",
                         "relay": "relay"
-                    },
-                    "ice-rtt": "ICE round trip: {{ms}} ms",
-                    "ice-rtt-unavailable": "ICE RTT unavailable (the browser did not report the selected-pair round trip).",
-                    "game-ping": "Game ping round trip: {{ms}} ms",
-                    "game-ping-unavailable": "Game ping RTT unavailable (no recent game-ping response was measured).",
-                    "queued-ping": "Game ping behind queued game traffic: {{ms}} ms",
-                    "jitter": "Jitter proxy (game-ping variation): {{ms}} ms across {{samples}} samples",
-                    "jitter-unavailable": "Jitter proxy unavailable (at least two game-ping samples are needed).",
-                    "loss": "Loss proxy (ICE consent checks): {{answered}} of {{sent}} replies received; this is not packet loss.",
-                    "loss-unavailable": "Loss proxy unavailable (the browser did not report ICE consent-check counts).",
-                    "peer-transport": "Peer transport: {{protocol}}",
-                    "peer-transport-unavailable": "Peer transport protocol unavailable (the selected candidate stats omitted it).",
-                    "protocol": {
-                        "udp": "UDP",
-                        "tcp": "TCP"
-                    },
-                    "turn-transport": "TURN transport: {{protocol}}",
-                    "turn-transport-unavailable": "TURN transport protocol unavailable (the selected candidate stats omitted it).",
-                    "relay-protocol": {
-                        "udp": "UDP",
-                        "tcp": "TCP",
-                        "tls": "TLS"
-                    },
-                    "unavailable": "unavailable",
-                    "proxy-note": "Jitter is the variation in measured game-ping round trips; the loss proxy compares ICE consent checks sent and answered. Data-channel stats do not expose direct jitter or packet loss.",
-                    "game": {
-                        "heading": "Floor game state",
-                        "none": "Not on a co-op floor.",
-                        "floor": "Floor {{floor}}, round {{round}}, event seq {{seq}}",
-                        "host": "Floor host: {{host}}",
-                        "host-none": "Floor host: none elected",
-                        "desync": "Desync: {{reason}}",
-                        "desync-none": "Desync: none",
-                        "last-desync": "Last desync on this floor (resynced since): {{reason}}",
-                        "catching-up": "Resync in progress: {{resync}}; history recovery: {{recovery}}; host handover: {{handover}}",
-                        "engine": "Turn engine: {{state}}; last processed round {{last}}; playing round {{active}}; queued rounds {{queued}}",
-                        "engine-none": "Turn engine: not wired to this floor",
-                        "engine-state": {
-                            "idle": "not started",
-                            "running": "running",
-                            "halted": "halted"
-                        },
-                        "engine-gap": "Turn engine out of round step: {{reason}}",
-                        "turn": "My turn gate: {{gate}}; engaged: {{engaged}}; actions {{spent}} of {{allowance}}; unacknowledged actions {{pending}}; scene effects pending {{effects}}; queued events {{work}}; waiting on {{waiting}}",
-                        "gate-open": "open",
-                        "gate-closed": "closed",
-                        "yes": "yes",
-                        "no": "no",
-                        "nobody": "nobody",
-                        "none-value": "none",
-                        "events-heading": "Recent multiplayer events (last {{count}})",
-                        "events-none": "No multiplayer events recorded.",
-                        "last-unstuck": "Last Unstuck on this floor: {{detail}}"
-                    },
-                    "health-heading": "Link health (numbers for the developers)"
+                    }
                 },
                 "conn": {
                     "self": "This device",
@@ -7692,95 +7610,6 @@
                     "unavailable": "no ping",
                     "stale": "{{ms}}ms?",
                     "disconnected": "offline"
-                },
-                "diag": {
-                    "open": "Connection diagnostics",
-                    "back": "Back to party",
-                    "heading": "Connection diagnostics",
-                    "intro": "What this device saw while opening the party connection. A value the browser did not report says unknown; it is never shown as zero or as a success.",
-                    "refresh": "Refresh diagnostics",
-                    "refreshing": "Refreshing…",
-                    "status-refreshing": "Collecting connection diagnostics…",
-                    "status-refreshed": "Diagnostics refreshed.",
-                    "status-failed": "Could not refresh the diagnostics. The snapshot taken at {{value}} is still shown.",
-                    "status-failed-empty": "Could not collect the connection diagnostics. Try again.",
-                    "copy": "Copy diagnostics",
-                    "copied": "Diagnostics copied, without the room identifier.",
-                    "copy-fallback": "Clipboard access failed. Select the diagnostics text below and copy it manually.",
-                    "copy-label": "Diagnostics text (no room identifier)",
-                    "select": "Select diagnostics text",
-                    "empty": "No party connection attempt has been recorded since the game started.",
-                    "snapshot-current": "Current snapshot: a connection attempt is in progress.",
-                    "snapshot-historical": "Historical snapshot: no attempt is in progress. These are the last recorded attempts.",
-                    "measured-at": "Snapshot taken: {{value}}",
-                    "room-label": "Room identifier (contains your private party code)",
-                    "room-note": "Shown on this device only. It is left out of copied diagnostics and sent reports.",
-                    "room-none": "No party room has been opened since the game started.",
-                    "members-heading": "Connected party members",
-                    "members-none": "No party member is connected right now.",
-                    "member-name": "{{name}} ({{species}})",
-                    "member-unnamed": "Teammate (no presence received yet)",
-                    "member-selected-unknown": "Selected pair: unknown (the browser did not report one)",
-                    "attempt-heading": "Attempt {{ordinal}} · {{intent}} · {{state}}",
-                    "intent": {
-                        "create": "created a party",
-                        "join": "joined with a code",
-                        "unknown": "how it started is unknown"
-                    },
-                    "state": {
-                        "current": "in progress",
-                        "ended": "ended"
-                    },
-                    "started-at": "Started: {{value}}",
-                    "ended-at": "Ended: {{value}}",
-                    "ended-pending": "Ended: not yet",
-                    "updated-at": "Last updated: {{value}}",
-                    "sockets": "Signaling sockets: {{list}}",
-                    "sockets-none": "Signaling sockets: none",
-                    "sockets-unknown": "Signaling sockets: unknown (not read during this attempt)",
-                    "turn": "TURN credentials: {{value}}",
-                    "turn-value": {
-                        "ok": "received",
-                        "unconfigured": "not configured in this build",
-                        "signed-out": "not requested (signed out)",
-                        "timeout": "timed out",
-                        "error": "request failed",
-                        "unknown": "unknown (no request had finished)"
-                    },
-                    "connected-peers": "Players connected during this attempt: {{count}}",
-                    "failure": "Failure reported: {{value}}",
-                    "failure-none": "No failure reported",
-                    "failure-value": {
-                        "password": "the room password was rejected",
-                        "pairing": "a peer connection failed to pair",
-                        "join-error": "the room reported a join error",
-                        "unavailable": "the signaling network was unavailable"
-                    },
-                    "observed": "Peer connections observed: {{count}}",
-                    "observer-unavailable": "Peer connections could not be observed in this browser, so none are listed.",
-                    "member-connections-heading": "Member connections",
-                    "attempts-heading": "Connection attempts (no member yet)",
-                    "pooled-heading": "Pooled offers (prepared, never paired)",
-                    "none": "None observed.",
-                    "conn-label": "Connection {{label}}",
-                    "conn-label-peer": "Connection {{label}} · teammate {{peer}}",
-                    "conn-states": "Signaling {{signalling}} · gathering {{gathering}} · ICE {{ice}} · connection {{connection}}",
-                    "conn-local": "Local candidates gathered: {{list}}",
-                    "conn-remote": "Remote candidates: {{list}}",
-                    "conn-remote-unknown": "Remote candidates: unknown (statistics {{stats}})",
-                    "conn-remote-applied": "Remote candidates applied: {{list}}",
-                    "conn-selected": "Selected pair: {{local}} → {{remote}} ({{route}})",
-                    "conn-selected-unknown": "Selected pair: unknown (statistics {{stats}})",
-                    "conn-updated": "Last change: {{value}}",
-                    "candidates-none": "none yet",
-                    "candidate-mdns": "mDNS host",
-                    "stats": {
-                        "not-requested": "not requested",
-                        "pending": "still pending",
-                        "available": "read",
-                        "unavailable": "unavailable"
-                    },
-                    "unknown": "unknown"
                 },
                 "health": {
                     "tcp": "Relayed over TCP: a firewall or VPN is slowing this connection.",
@@ -8217,14 +8046,24 @@
                 "yes": "yes",
                 "no": "no",
                 "noErrors": "None",
-                "deviceValue": "{{browser}} on {{os}}, {{form}}, {{w}}×{{h}} at {{dpr}}×, touch: {{touch}}, language: {{language}}"
+                "deviceValue": "{{browser}} on {{os}}, {{form}}, {{w}}×{{h}} at {{dpr}}×, touch: {{touch}}, language: {{language}}",
+                "connection": "Connection",
+                "noConnection": "No online connection this session",
+                "connectionValue": "Party size {{size}}, worst route: {{route}}, join attempts recorded: {{attempts}}"
             },
             "formFactor": {
                 "desktop": "desktop",
                 "phone": "phone",
                 "tablet": "tablet"
             },
-            "privacy": "Sent with your report: your account number (or 'guest'), the game version, where you are in the game, your device and browser, and recent error messages. Nothing about other players."
+            "privacy": "Sent with your report: your account number (or 'guest'), the game version, where you are in the game, your device and browser, recent error messages, and how your online connection is doing. Other players appear only as P1, P2 and so on, never by name or address.",
+            "route": {
+                "direct-lan": "direct LAN",
+                "direct-nat": "direct through NAT",
+                "relayed": "relayed",
+                "unknown": "unknown",
+                "none": "no link yet"
+            }
         },
         "cast": {
             "shop": {
@@ -11800,7 +11639,7 @@
             "rename": "Rename team",
             "level": "Lv {{level}}",
             "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's.",
-            "online": "Reports & Connection",
+            "online": "Zosma & Reports",
             "wiki": "Wiki",
             "back": "Back",
             "close": "Close",
@@ -12285,7 +12124,7 @@
             "stolen-docked": "🦎 Walked out with {{amount}} Poké of Kecleon's wares, and the guild docked {{rp}} Rescue Points",
             "brought-home": "🎒 Brought home:",
             "sos-waiting": "🆘 Your team awaits rescue. Items stay with them until then.",
-            "mission-done": "📜 {{mission}}: reward waiting at the bulletin board",
+            "mission-done": "📜 {{mission}}: reward handed over in town",
             "rescues": "💖 Rescued {{count}} fallen team(s)!",
             "team": "The team",
             "stat": {
@@ -17833,6 +17672,17 @@
                 "pending-action": "Turning in…",
                 "pending-aria": "Turning in {{title}}, please wait"
             },
+            "turned-in": {
+                "heading": "Turned in",
+                "arrival": "Turned in on return: {{paid}}",
+                "board": "Claimed at the board: {{paid}}",
+                "plain": "Claimed",
+                "money": "{{money}} Poké",
+                "rp": "{{rp}} RP",
+                "egg": "an Egg",
+                "vault": "{{poke}} Poké to your vault wallet",
+                "nothing": "nothing paid"
+            },
             "vault-credit": "{{poke}} Poké also went to your vault wallet at the Trade Post.",
             "vault-credit-item": "{{poke}} Poké and an item also went to your vault at the Trade Post.",
             "label": "Bulletin board",
@@ -17949,7 +17799,7 @@
                 "escort": "{{client}}: \"Escort me, please!\""
             },
             "seeded": {
-                "notice": "Daily Descent: today's seed is posted. 99 floors, the same for everyone, one attempt. {{status}}.",
+                "notice": "Daily Descent: today's seed is posted. 50 floors, the same for everyone, one attempt. {{status}}.",
                 "open": "Open the Daily Descent"
             },
             "notice-action": {
@@ -17973,6 +17823,23 @@
                 "received-storage": "You received an Egg! Your bag is full, so it is waiting in the Eggs tab of Kangaskhan Storage. Carry it through a dungeon to help it hatch.",
                 "not-received": "You can carry only one Egg, so this job paid no Egg.",
                 "unreadable": "The Egg on this job couldn't be looked at just now. Check your connection, then turn the job in again."
+            }
+        },
+        "turn-in-summary": {
+            "title": "Jobs turned in",
+            "paid": "{{money}} Poké and {{rp}} rank points",
+            "paid-money": "{{money}} Poké",
+            "paid-rp": "{{rp}} rank points",
+            "items": "🎁 {{items}}",
+            "expired": "Expired: a job turns in on the day it was posted or the day after. It came off your list and paid nothing.",
+            "egg-unreadable": "Not turned in yet: this job's Egg couldn't be looked at just now. Turn it in at the bulletin board.",
+            "failed": "Not turned in yet: something went wrong. Turn it in at the bulletin board.",
+            "total": "Total: {{money}} Poké and {{rp}} rank points",
+            "continue": "Continue",
+            "notice": {
+                "one": "Turning in 1 job…",
+                "many": "Turning in {{count}} jobs…",
+                "dismiss": "OK"
             }
         },
         "player-card": {

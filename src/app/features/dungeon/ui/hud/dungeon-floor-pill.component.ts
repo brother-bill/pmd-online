@@ -43,7 +43,8 @@ export function floorPillMeal(run: FloorPillRun, floor: number): { key: string; 
  */
 export function floorPillTotal(run: FloorPillRun): number | null {
     // A seeded run's depth is fixed and public, with no boss floor after it
-    // (doc 87 §4.1): its 99 floors, whatever skin the floor wears.
+    // (doc 87 §4.1): `run.floors` (50 for the daily, 99 for the weekly),
+    // whatever skin the floor wears.
     if (run.isActive() && run.isSeeded?.()) return run.totalFloors();
     if (!run.isActive() || run.isPit() || run.isRaid() || run.isDojo()) return null;
     if (run.isTutorial()) return run.totalFloors();

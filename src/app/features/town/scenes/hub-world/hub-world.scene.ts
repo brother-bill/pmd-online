@@ -366,6 +366,7 @@ import { RescueConfirmService } from '../../../dungeon/services/rescue-confirm.s
 import { RescueCodeDialogComponent } from '../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import type { RescueCodeDialogData } from '../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
 import { RescueTurnInService } from '../../services/mission-turn-in/rescue-turn-in.service';
+import { ArrivalTurnInService } from '../../services/mission-turn-in/arrival-turn-in.service';
 import type { Subscription } from 'rxjs';
 import { RescueOfferEscrowService } from '../../../../core/services/save/rescue-offer-escrow.service';
 import { getItemDef } from '../../../../shared/config/item-registry';
@@ -527,6 +528,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly rescueThanks = inject(RescueThanksService);
     private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly rescueTurnIn = inject(RescueTurnInService);
+    private readonly arrivalTurnIn = inject(ArrivalTurnInService);
     /** A background rescue confirmation landed: turn it in at the next quiet frame. */
     private rescueTurnInDue = false;
     private rescueConfirmed?: Subscription;
@@ -3433,6 +3435,25 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
     }
 
+    /**
+     * Turn in every finished daily job and story quest (doc 82 §2–§8):
+     * paid while the walker is held, the quests' scenes, ONE summary and the
+     * rank-ups (`ArrivalTurnInService`). The items are owed, for the drain
+     * that follows to place.
+     */
+    private async turnInFinishedJobs(alive: () => boolean): Promise<void> {
+        try {
+            await this.arrivalTurnIn.turnInFinished({
+                alive,
+                holdWalker: held => {
+                    if (this.player) this.player.inputLocked = held;
+                },
+            });
+        } catch (error) {
+            this.crashReports.reportRejection('hub/turn-in')(error);
+        }
+    }
+
     private async performHubEntryFlow(): Promise<void> {
         // A developer map preview (Dev tools → Maps → Map browser) shows
         // the square as a place: no follow, no repairs, no gifts, no grants,
@@ -3554,6 +3575,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         } catch (error) {
             this.crashReports.reportRejection('hub/gift-arrivals')(error);
         }
+        if (!alive()) return;
+        // Finished daily jobs and story quests are turned in by themselves
+        // too (doc 82 §2): on every quiet entry that gets this far, whatever
+        // the square was entered from. After the thank-yous and gifts, which
+        // are about someone else; before the drain, which places the jobs'
+        // items with everything else owed; before the story beat, so a
+        // quest's outro plays first and a beat a quest records (`setsBeat`)
+        // may play in this same visit.
+        await this.turnInFinishedJobs(alive);
         if (!alive()) return;
         // Owed grants land HERE (2026-09-12). Everything a run-end teardown,
         // a rank-up or an interrupted reload left in `pmdPendingGrants` is

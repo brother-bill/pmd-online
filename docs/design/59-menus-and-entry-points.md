@@ -59,8 +59,8 @@ Walk up, press E. Each map's `openStation` is the one switch.
 |---|---|
 | **Register** (`team-management-dialog`) | Chansey `hub-world.scene.ts:642`; Tab → Team `hub-menu.component.ts:727` |
 | **Team Log** | Tab; guild door `guild-grounds.scene.ts:524`; bookshelf `plot.scene.ts:2059`; once after the charter beat `hub-world.scene.ts:1964` |
-| **Party status** | Tab → Co-op; Play Together's button `party-dialog.component.ts:482`; dungeon menu → Team → Connection; party sidebar's Connection button (`party-sidebar.component.ts`) |
-| **World roster** | Tab → Zosma; Play Together's button `party-dialog.component.ts:490` |
+| **Party status** (Connection since 2026-12-17) | Dungeon menu → Team → Connection; party sidebar's Connection button (`party-sidebar.component.ts`); Play Together's button `party-dialog.component.ts:482` |
+| **World roster** | Tab → Zosma & Reports → Zosma (Tab → Zosma in a build with no server); Play Together's button `party-dialog.component.ts:490` |
 | **Play Together** (party dialog) | Chimecho; chat's invite `chat-widget.component.ts:1692` |
 | **Settings** (`audio-settings-dialog`) | Tab; square Esc; title; dungeon menu; restaurant title card `restaurant.scene.ts:980` and pause `:1688` |
 | **World map** | gate (step onto it, or its `[E]` prompt); Enter in the square until 2026-11-01, when the owner gave Enter back to chat |
@@ -183,6 +183,48 @@ most two steps from the main page:
   es "Equipo" / "Conexión", ja "チーム" / "つうしん", after the town menu's
   Team row and the screen's "Informes y conexión" / "ほうこくと つうしん". The
   keys keep their names (`story.party.menu.title`, `dungeon.hud.menu.coop`).
+- *The screen is Connection* (owner-approved layout, 2026-12-17, #6942).
+  Once Report a bug attaches the connection diagnostics itself (doc 51 §6),
+  the party status screen reports nothing and copies nothing: its footer's
+  Report a bug, the one beside the degraded-link hint (the hint line stays),
+  Copy connection report and the diagnostics view's Copy diagnostics are
+  gone. It keeps the members, the hint, and the diagnostics view with
+  Refresh (the view went too, under #6979 below). So the screen is renamed **Connection** (es "Conexión", ja
+  "つうしん"): its title, its accessible name, the Online page's first row
+  and Play Together's button, all through `story.party.status.title`,
+  `.aria` and `.open`. The town menu's main row stays **Reports &
+  Connection**, and its page stays Connection, Zosma, Report a bug: the
+  page still holds the report, so the row's name is still true.
+- *Zosma & Reports* (owner, 2026-12-17, #6979, local test: "What is the
+  point of the Connection menu option if it just copies your connection to
+  clipboard? Report a bug already includes the connection info"). The town
+  menu's Connection row goes: Report a bug carries the diagnostics, and
+  out of a dungeon the screen had little else to show. The page is Zosma
+  (while the world is shown) and Report a bug (in a build with a server),
+  and the main row is named after what it holds:
+  - both rows: **Zosma & Reports** (es "Zosma e informes", ja "Zosmaと
+    ほうこく"), the new value of `story.hub_menu.online`, which opens the
+    page and is its title;
+  - only Report a bug (the dev and e2e builds, which have no world): the
+    row reads Report a bug (`bugReport.menu.label`) and opens the report;
+  - only Zosma (a world and no server): it reads Zosma
+    (`story.zosma.menu`) and opens the world roster;
+  - neither: the row is not listed, and the main page has five rows.
+
+  Back from the page still lands on the main row. The live in-play views
+  of the screen stay, because there it is the party's view (teammates' HP,
+  measured ping, the weak-link hint): the dungeon ground menu's Team →
+  Connection row, the party rail's Connection button and Play Together's
+  Connection button.
+
+  The screen keeps no diagnostics view either (same ticket): the view was a
+  read-only history of join attempts once it lost its Copy, and Report a
+  bug attaches the same attempts (doc 51 §6). It is the members, the
+  weak-link hint, the mesh gaps and the notes, or the solo notice out of a
+  party, with no footer: Escape, the pad's B and the frame's X close it.
+  Play Together's Connection diagnostics button, which opened the screen
+  onto that view after a join that failed or ended, is gone with it; its
+  in-party Connection button stays.
 - *Wiki* is the Journal row renamed, label and dialog title alike (the
   tutorial tip and its "Read the Wiki" reply too). `JournalService`, the
   dialog component and the `story.journal.*` keys keep their internal

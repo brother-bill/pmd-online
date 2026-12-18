@@ -501,9 +501,82 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdMissions": {
-        "version": 0,
-        "fingerprint": "39ead3ae",
-        "previous": null
+        "version": 2,
+        "fingerprint": "085d51fd",
+        "previous": {
+            "version": 1,
+            "commit": "8c2a5927",
+            "schema": {
+                "version": 1,
+                "primaryKey": "id",
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "maxLength": 64
+                    },
+                    "boardDate": {
+                        "type": "string"
+                    },
+                    "missionJson": {
+                        "type": "object"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "progress": {
+                        "type": "object"
+                    },
+                    "acceptedAt": {
+                        "type": "string"
+                    },
+                    "claim": {
+                        "type": "object",
+                        "properties": {
+                            "at": {
+                                "type": "string"
+                            },
+                            "via": {
+                                "type": "string"
+                            },
+                            "money": {
+                                "type": "number"
+                            },
+                            "rp": {
+                                "type": "number"
+                            },
+                            "items": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                }
+                            },
+                            "egg": {
+                                "type": "string"
+                            },
+                            "vaultPoke": {
+                                "type": "number"
+                            }
+                        },
+                        "required": [
+                            "at",
+                            "via",
+                            "money",
+                            "rp",
+                            "items"
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "boardDate",
+                    "missionJson",
+                    "status",
+                    "progress",
+                    "acceptedAt"
+                ]
+            }
+        }
     },
     "pmdPendingGrants": {
         "version": 0,

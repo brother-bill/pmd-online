@@ -5760,9 +5760,9 @@
                 "where": "B{{floor}} ({{x}},{{y}}) · {{tiles}} casillas"
             },
             "status": {
-                "open": "Informes y conexión",
-                "aria": "Informes y conexión",
-                "title": "Informes y conexión",
+                "open": "Conexión",
+                "aria": "Conexión",
+                "title": "Conexión",
                 "code": "Código de equipo {{code}}",
                 "solo": "No estás en un equipo cooperativo. Crea uno o únete desde Jugar juntos para ver aquí a tus compañeros.",
                 "count": "Jugadores conectados: {{count}}",
@@ -5783,105 +5783,23 @@
                     "someone": "un compañero"
                 },
                 "report": {
-                    "copy": "Copiar informe de conexión",
-                    "preparing": "Preparando informe…",
-                    "select": "Seleccionar el texto del informe",
-                    "status-preparing": "Preparando el informe de conexión…",
-                    "status-copied": "Informe de conexión copiado.",
-                    "status-fallback": "No se pudo acceder al portapapeles. Selecciona el texto del informe de abajo y cópialo manualmente.",
-                    "status-unavailable": "No se pudo recopilar el informe de conexión. Inténtalo de nuevo.",
-                    "fallback-label": "Texto del informe de conexión",
-                    "title": "Informe de conexión cooperativa",
-                    "measured-at": "Medido a las: {{value}}",
-                    "join-created": "Equipo creado en este dispositivo.",
-                    "joined": "Se unió a un equipo existente.",
-                    "join-method-unavailable": "No se sabe cómo se unió a este equipo.",
-                    "first-peer": "Primer compañero conectado {{ms}} ms después de empezar el emparejamiento",
-                    "first-peer-unavailable": "Tiempo hasta el primer compañero no disponible (todavía no se ha conectado nadie o no se registró el tiempo).",
-                    "relays-heading": "Relés de señalización",
-                    "relays-unavailable": "No hay estados de relés de señalización disponibles.",
-                    "relay": "Relé de señalización {{index}}: {{state}}",
                     "relay-state": {
                         "connecting": "conectando",
                         "open": "abierto",
                         "closing": "cerrándose",
                         "closed": "cerrado"
                     },
-                    "peers-heading": "Compañeros actuales",
-                    "peers-unavailable": "No hay diagnósticos de conexión de compañeros actuales.",
-                    "peer": "Compañero actual: {{name}} ({{species}})",
-                    "member-unknown": "Compañero sin nombre",
-                    "species-unknown": "especie no disponible",
-                    "peer-join": "Conectado {{ms}} ms después de empezar el emparejamiento",
-                    "peer-join-unavailable": "El tiempo de conexión no está disponible para este compañero.",
-                    "route-line": "Ruta ICE: {{route}} ({{local}} → {{remote}})",
-                    "route-unavailable": "Ruta ICE no disponible (el navegador no informó de un par de candidatos seleccionado).",
                     "route": {
                         "direct-lan": "directa en red local",
                         "direct-nat": "directa a través de NAT",
-                        "relayed": "retransmitida",
-                        "unknown": "desconocida"
+                        "relayed": "retransmitida"
                     },
                     "candidate": {
                         "host": "host",
                         "srflx": "reflexivo del servidor",
                         "prflx": "reflexivo del par",
                         "relay": "relé"
-                    },
-                    "ice-rtt": "Ida y vuelta de ICE: {{ms}} ms",
-                    "ice-rtt-unavailable": "RTT de ICE no disponible (el navegador no informó de la ida y vuelta del par seleccionado).",
-                    "game-ping": "Ida y vuelta del ping del juego: {{ms}} ms",
-                    "game-ping-unavailable": "RTT del ping del juego no disponible (no se midió una respuesta reciente).",
-                    "queued-ping": "Ping del juego detrás del tráfico del juego en cola: {{ms}} ms",
-                    "jitter": "Proxy de fluctuación (variación del ping del juego): {{ms}} ms en {{samples}} muestras",
-                    "jitter-unavailable": "Proxy de fluctuación no disponible (se necesitan al menos dos muestras de ping del juego).",
-                    "loss": "Proxy de pérdida (comprobaciones de consentimiento ICE): {{answered}} de {{sent}} respuestas recibidas; esto no es pérdida de paquetes.",
-                    "loss-unavailable": "Proxy de pérdida no disponible (el navegador no informó del recuento de comprobaciones de consentimiento ICE).",
-                    "peer-transport": "Transporte entre pares: {{protocol}}",
-                    "peer-transport-unavailable": "Protocolo de transporte entre pares no disponible (las estadísticas del candidato seleccionado no lo incluyen).",
-                    "protocol": {
-                        "udp": "UDP",
-                        "tcp": "TCP"
-                    },
-                    "turn-transport": "Transporte TURN: {{protocol}}",
-                    "turn-transport-unavailable": "Protocolo de transporte TURN no disponible (las estadísticas del candidato seleccionado no lo incluyen).",
-                    "relay-protocol": {
-                        "udp": "UDP",
-                        "tcp": "TCP",
-                        "tls": "TLS"
-                    },
-                    "unavailable": "no disponible",
-                    "proxy-note": "La fluctuación es la variación de las idas y vueltas medidas del ping del juego; el proxy de pérdida compara las comprobaciones de consentimiento ICE enviadas y respondidas. Las estadísticas del canal de datos no exponen la fluctuación ni la pérdida de paquetes directamente.",
-                    "game": {
-                        "heading": "Estado de juego del piso",
-                        "none": "No estás en un piso cooperativo.",
-                        "floor": "Piso {{floor}}, ronda {{round}}, secuencia de eventos {{seq}}",
-                        "host": "Anfitrión del piso: {{host}}",
-                        "host-none": "Anfitrión del piso: ninguno elegido",
-                        "desync": "Desincronización: {{reason}}",
-                        "desync-none": "Desincronización: ninguna",
-                        "last-desync": "Última desincronización en este piso (ya resincronizada): {{reason}}",
-                        "catching-up": "Resincronización en curso: {{resync}}; recuperación de historial: {{recovery}}; traspaso de anfitrión: {{handover}}",
-                        "engine": "Motor de turnos: {{state}}; última ronda procesada {{last}}; ronda en curso {{active}}; rondas en cola {{queued}}",
-                        "engine-none": "Motor de turnos: no conectado a este piso",
-                        "engine-state": {
-                            "idle": "sin iniciar",
-                            "running": "en marcha",
-                            "halted": "detenido"
-                        },
-                        "engine-gap": "Motor de turnos fuera de ronda: {{reason}}",
-                        "turn": "Mi turno: {{gate}}; en combate: {{engaged}}; acciones {{spent}} de {{allowance}}; acciones sin confirmar {{pending}}; efectos de escena pendientes {{effects}}; eventos en cola {{work}}; esperando a {{waiting}}",
-                        "gate-open": "abierto",
-                        "gate-closed": "cerrado",
-                        "yes": "sí",
-                        "no": "no",
-                        "nobody": "nadie",
-                        "none-value": "ninguna",
-                        "events-heading": "Eventos multijugador recientes (últimos {{count}})",
-                        "events-none": "No hay eventos multijugador registrados.",
-                        "last-unstuck": "Último uso de Desatascar en este piso: {{detail}}"
-                    },
-                    "health-heading": "Estado del enlace (datos para los desarrolladores)"
+                    }
                 },
                 "conn": {
                     "self": "Este dispositivo",
@@ -5899,95 +5817,6 @@
                     "unavailable": "sin ping",
                     "stale": "{{ms}} ms?",
                     "disconnected": "fuera"
-                },
-                "diag": {
-                    "open": "Diagnóstico de conexión",
-                    "back": "Volver al equipo",
-                    "heading": "Diagnóstico de conexión",
-                    "intro": "Lo que este dispositivo vio al abrir la conexión del equipo. Un valor que el navegador no informó aparece como desconocido; nunca se muestra como cero ni como un éxito.",
-                    "refresh": "Actualizar diagnóstico",
-                    "refreshing": "Actualizando…",
-                    "status-refreshing": "Recopilando el diagnóstico de conexión…",
-                    "status-refreshed": "Diagnóstico actualizado.",
-                    "status-failed": "No se pudo actualizar el diagnóstico. Se sigue mostrando la instantánea tomada a las {{value}}.",
-                    "status-failed-empty": "No se pudo recopilar el diagnóstico de conexión. Inténtalo de nuevo.",
-                    "copy": "Copiar diagnóstico",
-                    "copied": "Diagnóstico copiado, sin el identificador de la sala.",
-                    "copy-fallback": "No se pudo acceder al portapapeles. Selecciona el texto del diagnóstico de abajo y cópialo manualmente.",
-                    "copy-label": "Texto del diagnóstico (sin identificador de sala)",
-                    "select": "Seleccionar el texto del diagnóstico",
-                    "empty": "No se ha registrado ningún intento de conexión de equipo desde que empezó el juego.",
-                    "snapshot-current": "Instantánea actual: hay un intento de conexión en curso.",
-                    "snapshot-historical": "Instantánea histórica: no hay ningún intento en curso. Estos son los últimos intentos registrados.",
-                    "measured-at": "Instantánea tomada: {{value}}",
-                    "room-label": "Identificador de la sala (contiene el código privado de tu equipo)",
-                    "room-note": "Solo se muestra en este dispositivo. Queda fuera del diagnóstico copiado y de los informes enviados.",
-                    "room-none": "No se ha abierto ninguna sala de equipo desde que empezó el juego.",
-                    "members-heading": "Miembros del equipo conectados",
-                    "members-none": "Ahora mismo no hay ningún miembro del equipo conectado.",
-                    "member-name": "{{name}} ({{species}})",
-                    "member-unnamed": "Compañero (aún no se ha recibido su presencia)",
-                    "member-selected-unknown": "Par seleccionado: desconocido (el navegador no informó de ninguno)",
-                    "attempt-heading": "Intento {{ordinal}} · {{intent}} · {{state}}",
-                    "intent": {
-                        "create": "creaste un equipo",
-                        "join": "te uniste con un código",
-                        "unknown": "se desconoce cómo empezó"
-                    },
-                    "state": {
-                        "current": "en curso",
-                        "ended": "terminado"
-                    },
-                    "started-at": "Inicio: {{value}}",
-                    "ended-at": "Fin: {{value}}",
-                    "ended-pending": "Fin: todavía no",
-                    "updated-at": "Última actualización: {{value}}",
-                    "sockets": "Sockets de señalización: {{list}}",
-                    "sockets-none": "Sockets de señalización: ninguno",
-                    "sockets-unknown": "Sockets de señalización: desconocido (no se leyeron durante este intento)",
-                    "turn": "Credenciales TURN: {{value}}",
-                    "turn-value": {
-                        "ok": "recibidas",
-                        "unconfigured": "no configuradas en esta versión",
-                        "signed-out": "no solicitadas (sesión no iniciada)",
-                        "timeout": "se agotó el tiempo",
-                        "error": "la solicitud falló",
-                        "unknown": "desconocido (ninguna solicitud había terminado)"
-                    },
-                    "connected-peers": "Jugadores conectados durante este intento: {{count}}",
-                    "failure": "Fallo informado: {{value}}",
-                    "failure-none": "No se informó de ningún fallo",
-                    "failure-value": {
-                        "password": "se rechazó la contraseña de la sala",
-                        "pairing": "una conexión con un par no se pudo emparejar",
-                        "join-error": "la sala informó de un error al unirse",
-                        "unavailable": "la red de señalización no estaba disponible"
-                    },
-                    "observed": "Conexiones con pares observadas: {{count}}",
-                    "observer-unavailable": "En este navegador no se pudieron observar las conexiones con pares, así que no aparece ninguna.",
-                    "member-connections-heading": "Conexiones de miembros",
-                    "attempts-heading": "Intentos de conexión (aún sin miembro)",
-                    "pooled-heading": "Ofertas en reserva (preparadas, nunca emparejadas)",
-                    "none": "No se observó ninguna.",
-                    "conn-label": "Conexión {{label}}",
-                    "conn-label-peer": "Conexión {{label}} · compañero {{peer}}",
-                    "conn-states": "Señalización {{signalling}} · recopilación {{gathering}} · ICE {{ice}} · conexión {{connection}}",
-                    "conn-local": "Candidatos locales recopilados: {{list}}",
-                    "conn-remote": "Candidatos remotos: {{list}}",
-                    "conn-remote-unknown": "Candidatos remotos: desconocido (estadísticas {{stats}})",
-                    "conn-remote-applied": "Candidatos remotos aplicados: {{list}}",
-                    "conn-selected": "Par seleccionado: {{local}} → {{remote}} ({{route}})",
-                    "conn-selected-unknown": "Par seleccionado: desconocido (estadísticas {{stats}})",
-                    "conn-updated": "Último cambio: {{value}}",
-                    "candidates-none": "ninguno todavía",
-                    "candidate-mdns": "host mDNS",
-                    "stats": {
-                        "not-requested": "no solicitadas",
-                        "pending": "aún pendientes",
-                        "available": "leídas",
-                        "unavailable": "no disponibles"
-                    },
-                    "unknown": "desconocido"
                 },
                 "health": {
                     "tcp": "Retransmitida por TCP: un cortafuegos o una VPN está ralentizando esta conexión.",
@@ -6424,14 +6253,24 @@
                 "yes": "sí",
                 "no": "no",
                 "noErrors": "Ninguno",
-                "deviceValue": "{{browser}} en {{os}}, {{form}}, {{w}}×{{h}} a {{dpr}}×, táctil: {{touch}}, idioma: {{language}}"
+                "deviceValue": "{{browser}} en {{os}}, {{form}}, {{w}}×{{h}} a {{dpr}}×, táctil: {{touch}}, idioma: {{language}}",
+                "connection": "Conexión",
+                "noConnection": "Sin conexión en línea en esta sesión",
+                "connectionValue": "Tamaño del equipo: {{size}}, peor ruta: {{route}}, intentos de unirse registrados: {{attempts}}"
             },
             "formFactor": {
                 "desktop": "ordenador",
                 "phone": "teléfono",
                 "tablet": "tableta"
             },
-            "privacy": "Se envía con tu informe: tu número de cuenta (o «invitado»), la versión del juego, dónde estás en el juego, tu dispositivo y navegador, y los mensajes de error recientes. Nada sobre otros jugadores."
+            "privacy": "Se envía con tu informe: tu número de cuenta (o «invitado»), la versión del juego, dónde estás en el juego, tu dispositivo y navegador, los mensajes de error recientes y el estado de tu conexión en línea. Los demás jugadores solo aparecen como P1, P2, etc., nunca con su nombre ni su dirección.",
+            "route": {
+                "direct-lan": "directa en red local",
+                "direct-nat": "directa a través de NAT",
+                "relayed": "retransmitida",
+                "unknown": "desconocida",
+                "none": "sin enlace aún"
+            }
         },
         "cast": {
             "shop": {
@@ -9989,7 +9828,7 @@
             "rename": "Cambiar el nombre del equipo",
             "level": "Nv. {{level}}",
             "team_hint": "Elige a un miembro del equipo para ver su estado. Cambia quién va en tu grupo con Chansey.",
-            "online": "Informes y conexión",
+            "online": "Zosma e informes",
             "wiki": "Wiki",
             "back": "Atrás",
             "close": "Cerrar",
@@ -10456,7 +10295,7 @@
             "stolen-docked": "🦎 Te fuiste con {{amount}} Poké en mercancía de Kecleon: el gremio te quitó {{rp}} puntos de rescate",
             "brought-home": "🎒 Traído a casa:",
             "sos-waiting": "🆘 Tu equipo espera el rescate; los objetos se quedan con él hasta entonces.",
-            "mission-done": "📜 {{mission}}: la recompensa te espera en el tablón",
+            "mission-done": "📜 {{mission}}: la recompensa se entrega en el pueblo",
             "rescues": "💖 ¡Rescataste a {{count}} equipo(s) caído(s)!",
             "team": "El equipo",
             "stat": {
@@ -11522,6 +11361,17 @@
                 "pending-action": "Entregando…",
                 "pending-aria": "Entregando {{title}}, espera un momento"
             },
+            "turned-in": {
+                "heading": "Entregados",
+                "arrival": "Entregado al volver: {{paid}}",
+                "board": "Reclamado en el tablón: {{paid}}",
+                "plain": "Reclamado",
+                "money": "{{money}} Pokés",
+                "rp": "{{rp}} RP",
+                "egg": "un Huevo",
+                "vault": "{{poke}} Pokés al monedero de tu cámara",
+                "nothing": "sin recompensa"
+            },
             "vault-credit": "Además, {{poke}} Pokés fueron al monedero de tu cámara en la Oficina de trueque.",
             "vault-credit-item": "Además, {{poke}} Pokés y un objeto fueron a tu cámara en la Oficina de trueque.",
             "action": {
@@ -11638,7 +11488,7 @@
             "tabs-label": "Secciones del tablón de anuncios",
             "title": "Tablón de anuncios",
             "seeded": {
-                "notice": "Descenso diario: ya está la semilla de hoy. 99 pisos, los mismos para todos, un intento. {{status}}.",
+                "notice": "Descenso diario: ya está la semilla de hoy. 50 pisos, los mismos para todos, un intento. {{status}}.",
                 "open": "Abrir el Descenso diario"
             },
             "notice-action": {
@@ -11662,6 +11512,23 @@
                 "received-storage": "¡Has recibido un Huevo! Tu bolsa está llena, así que te espera en la pestaña Huevos del almacén de Kangaskhan. Llévalo por una mazmorra para ayudarlo a eclosionar.",
                 "not-received": "Solo puedes llevar un Huevo, así que este trabajo no te ha dado ninguno.",
                 "unreadable": "Ahora mismo no se ha podido revisar el Huevo de este trabajo. Comprueba tu conexión y vuelve a entregarlo."
+            }
+        },
+        "turn-in-summary": {
+            "title": "Trabajos entregados",
+            "paid": "{{money}} Poké y {{rp}} puntos de rango",
+            "paid-money": "{{money}} Poké",
+            "paid-rp": "{{rp}} puntos de rango",
+            "items": "🎁 {{items}}",
+            "expired": "Caducado: un trabajo se entrega el día en que se publicó o el día siguiente. Salió de tu lista y no pagó nada.",
+            "egg-unreadable": "Aún sin entregar: no se pudo ver el Huevo de este trabajo. Entrégalo en el tablón de anuncios.",
+            "failed": "Aún sin entregar: algo salió mal. Entrégalo en el tablón de anuncios.",
+            "total": "Total: {{money}} Poké y {{rp}} puntos de rango",
+            "continue": "Continuar",
+            "notice": {
+                "one": "Entregando 1 trabajo…",
+                "many": "Entregando {{count}} trabajos…",
+                "dismiss": "Vale"
             }
         },
         "ledger": {
@@ -21434,8 +21301,8 @@
                 "preset": "El equipo de esta semana: {{preset}} ({{team}}).",
                 "seed_daily": "Semilla de hoy: {{key}}, número {{seed}}. Todos recorren los mismos pisos y encuentran los mismos Pokémon.",
                 "seed_weekly": "Semilla de esta semana: {{key}}, número {{seed}}. Todos recorren los mismos pisos y encuentran los mismos Pokémon y objetos.",
-                "what_daily": "99 pisos con la forma del Pozo, y cada tramo de cinco luce otra mazmorra. Lleva el equipo que quieras: todos entran al mismo nivel con el mismo equipo inicial, y los objetos y los Pokémon variocolor se sortean de nuevo en cada intento. Un intento al día.",
-                "what_weekly": "99 pisos con la forma del Pozo, con el equipo y la bolsa fijados para la semana. Inténtalo cuantas veces quieras: cuenta tu mejor intento.",
+                "what_daily": "{{floors}} pisos con la forma del Pozo, y cada tramo de cinco luce otra mazmorra. Lleva el equipo que quieras: todos entran al mismo nivel con el mismo equipo inicial, y los objetos y los Pokémon variocolor se sortean de nuevo en cada intento. Un intento al día.",
+                "what_weekly": "{{floors}} pisos con la forma del Pozo, con el equipo y la bolsa fijados para la semana. Inténtalo cuantas veces quieras: cuenta tu mejor intento.",
                 "share": "Al final, Copiar resultado te da una línea para compartir.",
                 "recorded": "Con sesión iniciada y en línea, el servidor registra tu intento y lo clasifica en la tabla de amigos: primero el piso más hondo, luego el tiempo que midió el servidor. Un intento empezado sin conexión nunca se registra."
             }

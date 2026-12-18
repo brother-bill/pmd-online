@@ -46,6 +46,7 @@ function makeStore(linkBoxes = 0, off: Record<string, string[]> = {}) {
         }),
         isAllyMoveOff: (id: string, move: string) => off[id]?.includes(move) === true,
         addMessage: vi.fn(),
+        setWeather: vi.fn(),
         syncEntities: vi.fn(),
         setEndReason: vi.fn(),
         endDungeon: vi.fn(),
@@ -249,6 +250,23 @@ describe('a partner fires its linked chain as one action', () => {
         h.engine.setMoveLinks(h.partner.id, [true, true]);
         await h.attack({ type: 'attack', moveName: 'Vine Whip' });
         expect(h.partner.cast).toEqual(['Vine Whip', 'Growl']);
+    });
+
+    it('a Hail in the chain sets the weather once, when it is cast (#6988)', async () => {
+        const h = harness({ partner: ['Tackle', 'Hail', 'Growl'] });
+        h.engine.setMoveLinks(h.partner.id, [true, true]);
+        const weatherAt: number[] = [];
+        h.store.setWeather.mockImplementation(() => weatherAt.push(h.partner.cast.length));
+        const spy = vi.spyOn(CombatResolver, 'strikes').mockImplementation(function* () {
+            yield () => [];
+        });
+        await h.attack({ type: 'attack', moveName: 'Tackle' });
+        spy.mockRestore();
+
+        expect(h.partner.cast).toEqual(['Tackle', 'Hail', 'Growl']);
+        expect(h.store.setWeather).toHaveBeenCalledExactlyOnceWith('hail', 10);
+        // After the Hail link's swing, before Growl's.
+        expect(weatherAt).toEqual([2]);
     });
 
     it('stops when the partner goes down mid-chain', async () => {

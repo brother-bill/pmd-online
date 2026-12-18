@@ -36,6 +36,7 @@ import type { RosterOrigin } from './core/services/database/database.service';
 import type { LastRunOutcome } from './features/dungeon/services/dungeon-run.service';
 import type { ExitDirection } from './core/scenes/district-kit/district-exit-signs';
 import type { MapCursorThing } from './features/dungeon/ui/hud/minimap-cursor';
+import type { IceRoute } from './features/multiplayer/lib/connection-diagnostics';
 import type { FriendsOutcomeCode } from './features/multiplayer/services/friends.service';
 import type { FriendPlotsOutcomeCode } from './features/home/services/friend-plots.service';
 import type { DeedRefusal } from './features/home/services/home-deeds.service';
@@ -95,7 +96,6 @@ import { PERSONA_LINE_SUFFIXES, YARD_PERSONAS } from './shared/config/yard-perso
 import { ALLY_TACTICS } from './features/dungeon/lib/turn-system/ally-tactics';
 import type { StatusType } from './shared/types/status';
 import type { LeaderSwitchRefusal } from './features/dungeon/lib/turn-system/leader-switch';
-import type { EngineRoundDiagnostics } from './shared/types/engine-round-diagnostics';
 import { HOME_VISIBILITIES } from './shared/lib/home-snapshot/home-snapshot';
 import { EXTERIOR_ID, type PlacementReason } from './shared/lib/home-layout/placement';
 import type { StationKind } from './features/restaurant/lib/kitchen/kitchen-grid';
@@ -374,9 +374,11 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     // the device row's form factor.
     'story.issueReport.kind.*': one(BUG_REPORT_KINDS),
     'story.issueReport.preview.*': one(members<Exclude<BugReportPreviewField, 'kind' | 'text'>>()([
-        'account', 'build', 'screen', 'run', 'sync', 'errors', 'device',
+        'account', 'build', 'screen', 'run', 'sync', 'errors', 'device', 'connection',
     ])),
     'story.issueReport.formFactor.*': one(members<BugReportDiagnostics['device']['formFactor']>()(['desktop', 'phone', 'tablet'])),
+    // The Connection row's worst route (`worstRoute`, multiplayer/lib/issue-report.ts).
+    'story.issueReport.route.*': one(members<IceRoute | 'none'>()(['direct-lan', 'direct-nat', 'relayed', 'unknown', 'none'])),
     'story.status.state.*': one(STATUS_TYPES),
     // status-name.ts's statusNameKey: the HUD chip's name.
     'dungeon.status.name.*': one(STATUS_TYPES),
@@ -518,16 +520,6 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.register.sort.*': one(ROSTER_SORTS),
     // Only the two anchors reach the notice (the `find` above the template).
     'story.register.free.refused_*': one(['hero', 'partner', 'leader']),
-
-    // ── party connection report (party-connection-report.ts's own unions) ──
-    'story.party.status.report.candidate.*': one(['host', 'srflx', 'prflx', 'relay']),
-    'story.party.status.report.protocol.*': one(['udp', 'tcp']),
-    'story.party.status.report.relay-protocol.*': one(['udp', 'tcp', 'tls']),
-    'story.party.status.report.relay-state.*': one(['connecting', 'open', 'closing', 'closed']),
-    'story.party.status.report.route.*': one(['direct-lan', 'direct-nat', 'relayed']),
-    'story.party.status.report.game.engine-state.*': one(
-        members<EngineRoundDiagnostics['state']>()(['idle', 'running', 'halted']),
-    ),
 
     // ── crafting ──
     'story.crafting.station.*': one(CRAFT_STATIONS),

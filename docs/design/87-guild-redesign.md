@@ -750,7 +750,38 @@ onto itself on screen, so the open stairs go down toward the viewer.
 
 ### 3.6 As built (G-3, #6236, fleet job 10163, 2026-12-16)
 
-The code is in; the art goes live with the operator's v5 re-export.
+The code is in, and **the art is live since 2026-12-18** (#6944): the
+operator uploaded the v5 export carrying the H2 stairwell and the banner
+(`tile_concepts.py ship`, records `review/guild-entrance-h2-ship/`) after the
+pmd-online deploy carrying G-3, in `publish.json`'s order, and purged the two
+replaced URLs. All five keys under `feature/hub-world/square-v5/` answered
+200 on 2026-12-18 with the sha256 `publish.json` lists (the banner
+`objects/guild-portal-banner.png`, the painting `base-242b7070.png`, the
+atlas `atlas/square-v5-atlas-2fc2b226.png`, `square-v5.json` and
+`atlas/square-v5-atlas.json`); the live index's `meta.contract` is
+`7671520a`, the FNV of the live contract, which names the banner, so
+`v5GuildStairsDrawn` is true and the stairwell, its walls, its walk-into
+step and its lanterns are on with no code change. `pnpm run
+audit:asset-refs` passed the same day. Where what shipped differs from the
+approved concept (§3.5):
+
+- **The painting is under its own hashed key**, `base-242b7070.png`, named
+  in the contract's `layers.base`. The live `base.png` was left untouched,
+  so a player whose cached contract still names it sees the old square, not
+  a half-drawn one.
+- **The banner post has a foot collider**, `[908, 445, 16, 8]`, the source
+  lamp post's own (`lamp-w-hedge-s-208-393`, `[200, 384, 16, 8]` at (200,
+  339)) moved with the post. The concept had none.
+- **Two more plants are off the grass**, `tuft-195` and `tuft-206`, under
+  the banner's sheet. That is the only pixel difference from the approved
+  stills (34 px of `tuft-206` showed past the pennant).
+- **A later upstream v5 re-export must go through `tile_concepts.py ship`
+  again** (`scripts/guild-entrance/tile_concepts.py ship <live> <sources>
+  <out>`, the art order's "Wiring" and the records README's commands). An
+  export uploaded as it comes from upstream has no banner, so the stairwell
+  disappears from the square, and the code then switches the walls, the
+  step's exit and the lanterns off by itself (`v5GuildStairsDrawn`), leaving
+  the station and its prompt, as on 5327.
 
 - **The station** `stairs` ("The Lampkeepers' Guild", the district kit's
   readable walk-up prompt) is placed from code on both squares
@@ -763,9 +794,9 @@ The code is in; the art goes live with the operator's v5 re-export.
   the walk-into exit `guild-stairs`, intent up, from that step) and **its two
   lanterns and their spill** (§3.5.5) switch on only when the contract
   carries the H2 export's banner `guild-portal-banner` at (908, 400), foot
-  449 (`v5GuildStairsDrawn`). The live contract does not yet, so today the
-  v5 square has the station and its prompt and no drawn stairs, exactly as
-  5327 does. The stairs are a station, not a road: no road sign, chevron or
+  449 (`v5GuildStairsDrawn`). The live contract has carried it since
+  2026-12-18 (above); without it the v5 square has the station and its
+  prompt and no drawn stairs, exactly as 5327 does. The stairs are a station, not a road: no road sign, chevron or
   second prompt is drawn on the steps (`DistrictScene.exitSignShown`).
 - **Dark before A1-3 (§3.3).** Until `act1.alakazam-sighting` is recorded,
   pressing the prompt or walking into the steps says
@@ -998,15 +1029,12 @@ before G-3 the hall would have no way in.
 
 - #6763 done: the entrance's design, approved 2026-12-15 (H2, natural
   earth, §3.5).
-- #6236 G-3: the code is built (§3.6). Left: the upload of the v5 export
-  carrying the H2 pieces, built by `scripts/guild-entrance/tile_concepts.py
-  ship` over the live export (its `publish.json` lists the keys and their
-  order; `audit:asset-refs` after the upload). It is uploaded right after
-  the pmd-online deploy that carries G-3, never before (owner 2026-12-17:
-  an older build would draw the hole with no station, walls or exit). That
-  upload turns the drawn
-  stairwell, its walk-into step and its lanterns on with no code change; and
+- #6236 G-3: the code is built and the square's art is live (§3.6). Left:
   the hall's foot (§3.5.4), an overlay drawn from the H2 stair that needs its
   own upload.
+- #6944 done: the v5 export carrying the H2 stairwell and the banner, built
+  by `scripts/guild-entrance/tile_concepts.py ship` over the live export,
+  uploaded after the pmd-online deploy carrying G-3 and live since
+  2026-12-18 (§3.6).
 - none (wiring the Sentry Duty footprint cards is filed once G-7's art is
   uploaded; the art order says the wiring ticket's shape) §5.3.

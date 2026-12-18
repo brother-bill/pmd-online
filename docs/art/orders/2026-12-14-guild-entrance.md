@@ -64,6 +64,15 @@ with walls and a tunnel mouth, drawn in G-3 for the picked variant (doc 87
 
 ## Wiring, once the art is published
 
+**Done: the art is live since 2026-12-18** (#6944, doc 87 §3.6). The
+upload was built by `python3 -I scripts/guild-entrance/tile_concepts.py ship
+<live v5 export> <sources> <out>` (the run, its inputs, `publish.json` and
+the commands are in the records README
+`review/guild-entrance-h2-ship/README.md`), uploaded after the pmd-online
+deploy carrying G-3 and purged; all five keys answered with `publish.json`'s
+sha256 on 2026-12-18, and `pnpm run audit:asset-refs` passed. The steps,
+as they ran:
+
 1. Build the upload with `tile_concepts.py ship <live v5 export> <sources>
    <out>`: the H2 pieces over the live export, the painting under its own
    hashed key (`base-<fnv1a32>.png`, never over `base.png`), the banner
@@ -73,16 +82,20 @@ with walls and a tunnel mouth, drawn in G-3 for the picked variant (doc 87
 2. After the pmd-online deploy that carries G-3, never before (owner
    2026-12-17: the replaced contract would otherwise draw the hole for a
    build with no station, walls or exit), upload in `publish.json`'s order
-   and purge the two replaced URLs, then
-   `pnpm run audit:asset-refs -- --write`, so `scripts/assets/cdn-keys.json`
-   holds the new keys.
+   and purge the two replaced URLs, then `pnpm run audit:asset-refs`
+   (`-- --write` refreshes `scripts/assets/cdn-keys.json`, which lists the
+   keys the client's code names; these five are named by the contract, not
+   the code, so they are not on it).
 3. The code switches the stairwell on by itself when the contract carries
    the banner (`v5GuildStairsDrawn`); the opening's lanterns and spill are
    rows in `square-v5-station-lights.ts` (doc 87 §3.5.5). A later upstream
    v5 re-export goes through `ship` again, or the stairwell is gone from the
-   square (the code then switches it off again).
+   square (the code then switches it off again). That still holds after
+   this upload: `ship` is the command for every later one.
 4. The 5327 fallback takes none of it (doc 87 §3.5.6).
 
-Credit, in `docs/asset-attribution.md` when it lands: PMDO's CanyonCamp
-(PMDCollab/RawAsset) and Explorers of Sky's earth stairs (`p01p03a`), beside
-the square's own records.
+Credit: recorded in `docs/asset-attribution.md` ("The guild stairwell on
+square v5"): PMDO's CanyonCamp (PMDCollab/RawAsset), Explorers of Sky's
+earth stairs (`p01p03a`) and the banner cut from the square's own lamp post
+and Xatu's carpet. Square v5 itself has no record there to sit beside, and
+that section says so.
