@@ -125,6 +125,13 @@ describe('index.html pre-boot splash', () => {
     const rule = (selector: string) =>
         new RegExp(`${selector.replace(/[.#]/g, m => `\\${m}`)}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
 
+    it('declares the dark color scheme, so a forced-dark browser leaves the page alone', () => {
+        expect(
+            html,
+            '#7000: index.html declares <meta name="color-scheme" content="dark">, or Chromium/Opera force dark inverts portraits',
+        ).toMatch(/<meta name="color-scheme" content="dark" \/>/);
+    });
+
     it('sits beside app-root, not in it, so bootstrap does not wipe it', () => {
         // The static text for crawlers (#pmd-about) sits before app-root for
         // the same reason (scripts/seo-head.mjs); the splash comes after it.

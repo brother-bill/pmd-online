@@ -42,6 +42,21 @@
         -->
         <meta name="google" content="notranslate" />
         <meta name="theme-color" content="#212121" />
+        <!--
+            The page is dark, and says so (#7000, player 716 on Opera 141:
+            Arceus's portrait inverted, the gold Enter button darkened).
+            Chromium's auto dark mode, which Opera ships as "Force dark
+            pages", recolors any page that declares no color scheme: it
+            darkens light backgrounds and inverts images it judges light, and
+            a near-white portrait is one. A page whose root declares dark is
+            left alone wherever the browser reports a dark preference
+            (measured in Chromium 148). Under a light preference no
+            declaration opts out, `only light` included, so dark is the one
+            that also matches the page. The meta covers the splash and the
+            boot notice before styles.scss loads; styles.scss says it again
+            on the root.
+        -->
+        <meta name="color-scheme" content="dark" />
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="PMD Online" />
         <meta property="og:title" content="PMD Online: a free multiplayer Pokémon Mystery Dungeon fan game" />
