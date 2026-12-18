@@ -557,6 +557,25 @@ export interface PmdPitPartyMember {
 }
 
 /**
+ * A story guest standing with the team at the park (v19, bug #7010): the
+ * Silent Chasm's Tyranitar, the Paths' Chime, Jirachi and Tyranitar. The
+ * guest walks later floors only in the scene's memory (`allyCarry`), so
+ * without this a resumed run lost it.
+ */
+export interface PmdRunStoryGuest {
+    /** The guest's `StoryGuestDef.id`, e.g. `story-guest-tyranitar`. */
+    id: string;
+    level: number;
+    hp: number;
+    maxHp: number;
+    moves: string[];
+    /** Remaining PP parallel to `moves`. */
+    pp: number[];
+    /** The guest's own move links (doc 30 §1.6), one per gap in `moves`. */
+    moveLinks?: boolean[];
+}
+
+/**
  * A parked run as it reads against TODAY's dungeon lengths (2026-10-26
  * floor rebalance). Floor counts are authored now and most got shorter, so a
  * run parked deeper than its dungeon's boss floor has walked every floor the
@@ -681,6 +700,12 @@ export interface PmdRunState {
      * (`parkedDescentBeat`). Absent on older rows, which infer it.
      */
     storyDescentBeat?: string | null;
+    /**
+     * The story guest standing with the team at the park (v19, bug #7010).
+     * Absent = a row parked before v19, which the scene infers; `null` = no
+     * guest was standing; a record = the guest, as it stood.
+     */
+    storyGuest?: PmdRunStoryGuest | null;
     updatedAt: string;
 }
 
@@ -1075,6 +1100,9 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // v18 added optional publicSeed + layoutSource (the layout salt,
             // doc 87 §9.2.3 — every older row played its runSeed unsalted,
             // so it gets publicSeed = runSeed and 'offline', which it was)
+            // v19 added optional storyGuest (the story guest standing at the
+            // park, bug #7010 — absent means parked before it, which the
+            // scene infers)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1094,6 +1122,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 16: (d: unknown) => d,
                 17: (d: unknown) => d,
                 18: pmdRunStateSeedsMigration,
+                19: (d: unknown) => d,
             },
         },
     };

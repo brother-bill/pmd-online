@@ -17,6 +17,7 @@ import {
     type PmdPitPartyMember,
     type PmdRunPartyMember,
     type PmdRunState,
+    type PmdRunStoryGuest,
 } from '../database/database.service';
 
 /**
@@ -293,6 +294,7 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         ...optional('moveRankPoints', moveRankPointsOf(value['moveRankPoints'])),
         ...optional('cafeMeal', cafeMealOf(value['cafeMeal'])),
         ...optional('storyDescentBeat', storyDescentBeatOf(value['storyDescentBeat'])),
+        ...optional('storyGuest', storyGuestOf(value['storyGuest'])),
         updatedAt,
     };
 }
@@ -387,9 +389,11 @@ function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
         maxBellyRaise: row.maxBellyRaise,
         cafeMeal: row.cafeMeal,
         storyDescentBeat: row.storyDescentBeat,
+        storyGuest: row.storyGuest,
     };
     const { lootedTiles: _tiles, trapUses: _traps, ...floorless } = whole;
-    const { pitParty: _copies, party: _vitals, ...bare } = floorless;
+    // The story guest is floor vitals too, so it goes with the party's.
+    const { pitParty: _copies, party: _vitals, storyGuest: _guest, ...bare } = floorless;
     // JSON's own view of each: an `undefined` field is no field.
     return [whole, floorless, bare].map(detail => JSON.parse(JSON.stringify(detail)) as ParkedRunDetail);
 }
@@ -416,6 +420,7 @@ type ParkedRunDetail = Partial<
         | 'maxBellyRaise'
         | 'cafeMeal'
         | 'storyDescentBeat'
+        | 'storyGuest'
     >
 >;
 
@@ -466,6 +471,7 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         ...optional('maxBellyRaise', wholeIn(detail['maxBellyRaise'], 0, 1000)),
         ...optional('cafeMeal', cafeMealOf(detail['cafeMeal'])),
         ...optional('storyDescentBeat', storyDescentBeatOf(detail['storyDescentBeat'])),
+        ...optional('storyGuest', storyGuestOf(detail['storyGuest'])),
     };
 }
 
@@ -558,4 +564,32 @@ function modeOf(value: unknown): PmdRunState['mode'] {
 
 function storyDescentBeatOf(value: unknown): string | null | undefined {
     return typeof value === 'string' || value === null ? value : undefined;
+}
+
+/**
+ * The story guest standing at the park (bug #7010), read the way
+ * `pmdRunStateSchema` bounds it: `null` (no guest) stays `null`, and a record
+ * that does not read whole is undefined, so the row reads as parked before
+ * the field and the scene infers the guest.
+ */
+function storyGuestOf(value: unknown): PmdRunStoryGuest | null | undefined {
+    if (value === null) return null;
+    if (!isRecord(value)) return undefined;
+    const id = value['id'];
+    if (typeof id !== 'string' || id.length === 0 || id.length > 64) return undefined;
+    const level = wholeIn(value['level'], 1, 100);
+    const hp = finite(value['hp']);
+    const maxHp = finite(value['maxHp']);
+    if (level === undefined || hp === undefined || hp < 0 || maxHp === undefined || maxHp < 1) return undefined;
+    const moves = stringsOf(value['moves']);
+    if (!moves || moves.length > 4 || moves.some(move => move.length === 0 || move.length > 64)) return undefined;
+    const pp = value['pp'];
+    if (!Array.isArray(pp) || pp.length > 4 || !pp.every(left => wholeIn(left, 0, Number.MAX_SAFE_INTEGER) !== undefined)) return undefined;
+    const links = value['moveLinks'];
+    let moveLinks: boolean[] | undefined;
+    if (links !== undefined) {
+        if (!Array.isArray(links) || links.length > 3 || !links.every(link => typeof link === 'boolean')) return undefined;
+        moveLinks = links as boolean[];
+    }
+    return { id, level, hp, maxHp, moves, pp: pp as number[], ...(moveLinks ? { moveLinks } : {}) };
 }

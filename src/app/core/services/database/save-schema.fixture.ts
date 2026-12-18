@@ -653,13 +653,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRunState": {
-        "version": 18,
-        "fingerprint": "fd6d2ea6",
+        "version": 19,
+        "fingerprint": "c17e0d46",
         "previous": {
-            "version": 17,
-            "commit": "3f61ef68",
+            "version": 18,
+            "commit": "d5c484f8",
             "schema": {
-                "version": 17,
+                "version": 18,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -672,6 +672,18 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                     },
                     "runSeed": {
                         "type": "number"
+                    },
+                    "publicSeed": {
+                        "type": "integer",
+                        "minimum": -2147483648,
+                        "maximum": 2147483647
+                    },
+                    "layoutSource": {
+                        "type": "string",
+                        "enum": [
+                            "salted",
+                            "offline"
+                        ]
                     },
                     "floorNumber": {
                         "type": "number"

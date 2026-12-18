@@ -184,6 +184,65 @@ describe('a suspended run on the wire', () => {
         expect(parkedRunOf({ ...base, dungeonId: 'x'.repeat(33) })).toBeNull();
         expect(parkedRunOf({ ...base, dungeonId: TUTORIAL_SKIP_ACTIVITY })).toBeNull();
     });
+
+    describe('the story guest standing at the park (bug #7010)', () => {
+        const guest = {
+            id: 'story-guest-tyranitar',
+            level: 34,
+            hp: 71,
+            maxHp: 112,
+            moves: ['crunch', 'rock-slide', 'earthquake'],
+            pp: [12, 8, 5],
+            moveLinks: [true, false],
+        };
+        const record = (row: PmdRunState): SuspendedRunRecord => ({ ...suspendedRunState(row)!, slot: 1, storedAt: '2026-12-09T13:40:01.000Z' });
+
+        it('a guest rides the server copy and comes back whole', () => {
+            const { id: _id, updatedAt: _at, ...expected } = { ...SKY_TOWER, storyGuest: guest };
+            expect(parkedRunOf(record({ ...SKY_TOWER, storyGuest: guest }))).toEqual(expected);
+        });
+
+        it('null (no guest) stays null, and absent (parked before v19) stays absent', () => {
+            expect(parkedRunOf(record({ ...SKY_TOWER, storyGuest: null }))!.storyGuest).toBeNull();
+            expect(parkedRunOf(record(SKY_TOWER))).not.toHaveProperty('storyGuest');
+        });
+
+        it('a guest record that does not read is dropped, the rest of the run kept', () => {
+            const base = {
+                dungeonId: 'sky-tower', floor: 3, belly: 80, loot: [], bag: [], slot: 1 as const,
+                suspendedAt: '2026-12-09T13:40:00.000Z', storedAt: '2026-12-09T13:40:01.000Z',
+            };
+            for (const bad of [
+                'tyranitar',
+                { ...guest, id: '' },
+                { ...guest, level: 0 },
+                { ...guest, hp: 'full' },
+                { ...guest, moves: ['a', 'b', 'c', 'd', 'e'] },
+                { ...guest, pp: [1.5] },
+                { ...guest, moveLinks: [true, true, true, true] },
+                { level: 34, hp: 1, maxHp: 1, moves: [], pp: [] },
+            ]) {
+                const row = parkedRunOf({ ...base, detail: { runSeed: 5, turnCount: 9, storyGuest: bad } })!;
+                expect(row, JSON.stringify(bad)).not.toHaveProperty('storyGuest');
+                expect(row.turnCount).toBe(9);
+            }
+        });
+
+        it('a detail over the bound leaves the guest out with the party, and keeps the seed', () => {
+            const state = suspendedRunState({
+                ...SKY_TOWER,
+                storyGuest: guest,
+                pitParty: Array.from({ length: 200 }, (_, i) => ({
+                    rosterId: `copy-${i}`, species: 'x'.repeat(40), dexNo: 1, level: 5, xp: 0, moves: ['tackle'],
+                })),
+            })!;
+            const detail = state.detail as Record<string, unknown>;
+            expect(detail['pitParty']).toBeUndefined();
+            expect(detail['party']).toBeUndefined();
+            expect(detail['storyGuest']).toBeUndefined();
+            expect(detail['runSeed']).toBe(4242);
+        });
+    });
 });
 
 /**
@@ -275,6 +334,19 @@ describe('suspended runs in the save blob', () => {
                 ],
             });
             expect(rows).toEqual([magma({ inventory: [{ itemKey: 'oran-berry', count: 2 }] })]);
+        });
+
+        it('carries the story guest standing at the park, null kept as null, a malformed one dropped (bug #7010)', () => {
+            const guest = { id: 'story-guest-chime', level: 22, hp: 40, maxHp: 58, moves: ['confusion'], pp: [18] };
+            const withGuest = run({ storyGuest: guest });
+            const without = magma({ storyGuest: null });
+            const wire = JSON.parse(JSON.stringify({ suspendedRuns: suspendedRunsForBlob([withGuest, without]) })) as { suspendedRuns: unknown };
+            expect(blobSuspendedRuns(wire)).toEqual([withGuest, without]);
+            expect(carriedRunOf({ ...without, storyGuest: null })!.storyGuest).toBeNull();
+            const malformed = carriedRunOf({ ...run(), storyGuest: { ...guest, level: 101 } });
+            expect(malformed).not.toBeNull();
+            expect(malformed).not.toHaveProperty('storyGuest');
+            expect(carriedRunOf(run())).not.toHaveProperty('storyGuest');
         });
 
         it('two rows of one activity: the newer', () => {
