@@ -89,7 +89,8 @@ export const BOOT_JS_BUDGET = {
         // camp, the quiz and the beach) moved into a chunk of their own,
         // `shell/world-scenes.ts`. The cap was 11 MiB for the 2026-12-18
         // release (7c060c89a, 10,718 KB in build-sites run 50199967840), one
-        // release over the 10 MiB it is back at.
+        // release over the 10 MiB it is back at. Measured on 5d747c512 with
+        // that move (a local production build, 2026-12-18).
         date: '2026-12-18',
         commit: '5d747c512',
         bytes: 9_810_482,
