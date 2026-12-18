@@ -52,6 +52,8 @@ import { addFrontDoorPrompt, frontDoorPromptText, gateLayout, pulseFrontDoorProm
 import { capQueuedFileTimeouts, isMissingFile, retryBootFiles } from '../../../core/boot/boot-file-retry';
 import type { BootFileLoader } from '../../../core/boot/boot-file-retry';
 import { warmPmdDex } from '../../../shared/lib/pokemon-data/pmd-generations';
+import { SceneCatalog } from '../../../core/scenes/scene-catalog';
+import { warmWorldScenes } from '../../game-scenes';
 
 /**
  * Design-space layout — the game renders 1920×1080 and FITs it to the page.
@@ -123,6 +125,7 @@ export class PreloaderScene extends Scene {
     private readonly inputDevice = inject(InputDeviceService);
     private readonly bootWatch = inject(BootWatchService);
     private readonly connectionHealth = inject(ConnectionHealthService);
+    private readonly sceneCatalog = inject(SceneCatalog);
 
     private bar?: Phaser.GameObjects.Rectangle;
     private barLight?: Phaser.GameObjects.Rectangle;
@@ -506,6 +509,9 @@ export class PreloaderScene extends Scene {
         // fetched from here, while the title is up, and awaited by the main
         // menu before anything it opens can read it.
         warmPmdDex();
+        // The same for the scenes Play leads to (the square, the camp, the
+        // quiz, the beach): one chunk, off the boot path (`world-scenes.ts`).
+        warmWorldScenes(this.sceneCatalog);
         if (!this.showTitle) {
             this.scene.start(Scenes.MainMenu);
             return;

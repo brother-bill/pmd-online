@@ -278,19 +278,28 @@ export class MainMenuScene extends BaseScene {
             if (!owned()) return;
             const atHome = !owesIntro && quizDone ? await this.homeArrival.coldStartAtHome() : false;
             if (!owned()) return;
+            // Every scene Play leads to is in the world chunk, which the
+            // preloader started fetching while the title was up
+            // (`warmWorldScenes`): normally in by now. A failed fetch is
+            // reported like the dex's, and the next press fetches again.
             let nextSceneKey: string;
-            if (!quizDone) {
-                nextSceneKey = await this.ensureScene(Scenes.PersonalityQuiz);
-            } else if (owesIntro) {
-                // Quiz done, the beach not: a first run that closed the tab on
-                // the beach (the cold open or the plea), or a save from the old
-                // order that met the plea in the square, goes back to the beach,
-                // not past it.
-                nextSceneKey = await this.ensureScene(Scenes.BeachIntro);
-            } else if (atHome) {
-                nextSceneKey = await this.ensureCampScene();
-            } else {
-                nextSceneKey = await this.ensureScene(Scenes.HubWorld);
+            try {
+                if (!quizDone) {
+                    nextSceneKey = await this.ensureScene(Scenes.PersonalityQuiz);
+                } else if (owesIntro) {
+                    // Quiz done, the beach not: a first run that closed the tab on
+                    // the beach (the cold open or the plea), or a save from the old
+                    // order that met the plea in the square, goes back to the beach,
+                    // not past it.
+                    nextSceneKey = await this.ensureScene(Scenes.BeachIntro);
+                } else if (atHome) {
+                    nextSceneKey = await this.ensureCampScene();
+                } else {
+                    nextSceneKey = await this.ensureScene(Scenes.HubWorld);
+                }
+            } catch (error) {
+                this.crashReports.reportRejection('main-menu/play-scene')(error);
+                return;
             }
 
             if (!owned()) return;

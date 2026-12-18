@@ -1,14 +1,9 @@
 import { Scenes } from '../shared/enums/scenes';
 import type { Provider } from '@angular/core';
 import { SCENE_SOURCES } from '../core/scenes/scene-catalog';
-import type { SceneSources } from '../core/scenes/scene-catalog';
-import { PlotScene } from '../features/home/scenes/plot.scene';
-import { BeachIntroScene } from '../features/story/scenes/beach-intro/beach-intro.scene';
-import { PersonalityQuizScene } from '../features/story/scenes/personality-quiz/personality-quiz.scene';
-import { GuildGroundsScene } from '../features/town/scenes/district/guild-grounds.scene';
-import { LandingScene } from '../features/town/scenes/district/landing.scene';
-import { HubWorldScene } from '../features/town/scenes/hub-world/hub-world.scene';
-
+import type { SceneCatalog, SceneSources } from '../core/scenes/scene-catalog';
+/** The scenes Play leads to: one chunk, warmed by the preloader (`world-scenes.ts`). */
+const world = () => import('./world-scenes');
 const region = () => import('../features/town/scenes/region/region.scene');
 
 /**
@@ -19,21 +14,27 @@ const region = () => import('../features/town/scenes/region/region.scene');
  * A scene asks for another by key (`BaseScene.transitionTo`); it never
  * imports it.
  *
- * `scene`: in the game chunk, there from the first frame of play.
- * `load`: a chunk of its own, fetched behind the loading curtain the first
- * time the door is used (`BaseScene.transitionToLazy`).
+ * `scene`: in the game chunk, there from the first frame of play. No scene
+ * is, today: every one is off the boot path (`scripts/boot-js.mjs`).
+ * `load`: a chunk of its own, fetched the first time the door is used
+ * (behind the loading curtain for a `BaseScene.transitionToLazy`).
  *
  * Boot, Preloader, Intro, Title and MainMenu are not here: the game host
  * constructs those itself (`PhaserGameComponent.ngOnInit`), before any
  * handoff happens.
  */
 export const GAME_SCENES: SceneSources = {
-    [Scenes.HubWorld]: { scene: HubWorldScene },
-    [Scenes.DistrictNorth]: { scene: GuildGroundsScene },
-    [Scenes.DistrictSouth]: { scene: LandingScene },
-    [Scenes.Plot]: { scene: PlotScene },
-    [Scenes.PersonalityQuiz]: { scene: PersonalityQuizScene },
-    [Scenes.BeachIntro]: { scene: BeachIntroScene },
+    // The world (2026-12-18, the boot closure over its cap again): the
+    // scenes Play leads to share one chunk, which the preloader warms once
+    // loading is done (`warmWorldScenes`), so the main menu's Play finds it
+    // in. A door between two of them fetches nothing: the chunk came with
+    // the first.
+    [Scenes.HubWorld]: { load: () => world().then(m => m.HubWorldScene) },
+    [Scenes.DistrictNorth]: { load: () => world().then(m => m.GuildGroundsScene) },
+    [Scenes.DistrictSouth]: { load: () => world().then(m => m.LandingScene) },
+    [Scenes.Plot]: { load: () => world().then(m => m.PlotScene) },
+    [Scenes.PersonalityQuiz]: { load: () => world().then(m => m.PersonalityQuizScene) },
+    [Scenes.BeachIntro]: { load: () => world().then(m => m.BeachIntroScene) },
 
     // The dungeon is its own chunk (#4924: the boot closure was over its
     // cap): the scene, its TurnEngine, the floor and arena builders and the
@@ -63,6 +64,16 @@ export const GAME_SCENES: SceneSources = {
     [Scenes.SetTemporalSummit]: { load: () => region().then(m => m.TemporalSummitScene) },
     [Scenes.RegionEvensong]: { load: () => region().then(m => m.EvensongScene) },
 };
+
+/**
+ * Fetch the world scenes' chunk ahead of Play. The preloader calls it once
+ * loading is done, beside `warmPmdDex`, so the download runs while the title
+ * is up and never competes with the boot's own. Never rejects: a failed
+ * fetch is dropped (`SceneCatalog.prefetch`), and Play fetches again.
+ */
+export function warmWorldScenes(catalog: Pick<SceneCatalog, 'prefetch'>): void {
+    void catalog.prefetch(Scenes.HubWorld);
+}
 
 /** The game's scenes, for the catalog (`app.config.ts`). */
 export function provideGameScenes(): Provider {
