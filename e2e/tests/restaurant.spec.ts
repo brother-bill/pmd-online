@@ -4,6 +4,7 @@ import { test, expect } from '../helpers/fixtures';
 import type { Locator, Page } from '@playwright/test';
 import { BALANCE } from '@pmd-app/shared/config/balance.config';
 import { enterNorth } from '../helpers/boot';
+import { foldChatLog, unfoldChatLog } from '../helpers/chat-log-fold';
 import {
   playerPos,
   requirePlayerPos,
@@ -452,10 +453,12 @@ async function lobbyStationPoint(
   // The camera may still be settling on the room when this is asked (seen
   // once locally, 2026-12-01: off the canvas, then in plain view a frame
   // later), so wait for the station to be on it rather than read it once.
+  // A station under the chat log waits out the folded log's fade too
+  // (`foldChatLog`, `BALANCE.chatIdleFadeMs` of real time).
   await expect
     .poll(async () => (await read())?.onCanvas, {
       message: `the ${key} is on the canvas`,
-      timeout: 10_000,
+      timeout: 15_000,
     })
     .toBe(true);
   const point = (await read())!;
@@ -763,6 +766,8 @@ async function click(button: Locator): Promise<void> {
 
 test.describe.configure({ mode: 'serial' });
 test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
+  test.afterEach(({ game }, testInfo) => unfoldChatLog(game.page, testInfo));
+
   test('walk in, work the shift with a real E at a crate, then Solo, the pause, and Leave onto the grounds', async ({
     game,
   }) => {
@@ -841,7 +846,11 @@ test.describe("Spinda's Café, door to door (doc 45 §8.4)", () => {
       )
     ).toBe(true);
     // A real click on the chef's table: the walker walks up to it, and it
-    // does what [E] does there (Spinda asks for a hand).
+    // does what [E] does there (Spinda asks for a hand). The table is in
+    // the bottom-left, under the docked chat log, which stays expanded at
+    // rest since #6941: folded, it fades to its footer and leaves the table
+    // clear, as a player folds it to click there (unfolded in afterEach).
+    await foldChatLog(page);
     await page.mouse.click(...(await lobbyStationPoint(page, 'chef-table')));
     await readStory(page);
     await click(page.getByRole('button', { name: "Let's cook" }));
