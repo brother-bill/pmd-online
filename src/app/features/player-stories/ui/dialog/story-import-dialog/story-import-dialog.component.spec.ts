@@ -66,6 +66,11 @@ async function render(backend: PlayerStoriesRowBackend | null = new MemoryRowBac
     return { fixture, el, close, backend };
 }
 
+/**
+ * Render until stable. The dialog holds a read or a keep as an Angular
+ * pending task, so `whenStable()` waits for its outcome however long the
+ * hashing and the store take; the rounds only cover renders it starts.
+ */
 async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
     for (let i = 0; i < 4; i++) {
         fixture.detectChanges();
@@ -172,6 +177,22 @@ describe('StoryImportDialogComponent', () => {
         const listed = (await TestBed.inject(PlayerStoryStore).list()).packs;
         expect(listed.map(stored => (stored.pack.acts[0]!.scenes[0]!.blocks[0] as { say: { text: string } }).say.text).sort()).toEqual(['From the file.', 'Mine, edited since.']);
         expect(listed.find(stored => stored.pack.id === PACK_ID_A)?.pack).toEqual(story('Mine, edited since.'));
+    });
+
+    it('waits for a slow read before the prompt is looked for, not for a number of ticks', async () => {
+        const backend = new MemoryRowBackend();
+        backend.rows.set(PACK_ID_A, await packRowOf(story('Mine, edited since.')));
+        const { fixture, el } = await render(backend);
+        // A loaded box: the store answers after several macrotasks, more than settle()'s rounds.
+        const imports = TestBed.inject(StoryImportService);
+        const plan = imports.plan.bind(imports);
+        vi.spyOn(imports, 'plan').mockImplementation(async (pack, hash) => {
+            await new Promise(resolve => setTimeout(resolve, 50));
+            return plan(pack, hash);
+        });
+        await paste(fixture, el, await fileText(story('From the file.')));
+        expect(el.querySelector('[data-testid="story-import-differs"]')).not.toBeNull();
+        expect(document.activeElement).toBe(el.querySelector('[data-testid="story-import-copy"]'));
     });
 
     it('replaces the story of the same id when asked to', async () => {
