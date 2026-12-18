@@ -94,21 +94,25 @@ describe('square v5 station lights: the art they are cut from and hung on', () =
         }
     });
 
-    it('cuts from a sheet the live contract ships, and hangs every lantern on it but the guild stairs\' (their banner comes with the H2 re-export)', () => {
+    it('cuts from a sheet the live contract ships, and hangs every lantern on it, the guild stairs\' too (the H2 re-export carries their banner)', () => {
         expect(CONTRACT.objects.some(object => object.sheet === SQUARE_V5_LANTERN_SHEET)).toBe(true);
+        expect(CONTRACT.objects).toContainEqual(expect.objectContaining(SQUARE_V5_GUILD_BANNER));
+        expect(v5Lanterns(CONTRACT).map(lantern => lantern.id)).toEqual(SQUARE_V5_LANTERNS.map(lantern => lantern.id));
+        expect(v5Spills(CONTRACT, v5Lanterns(CONTRACT)).map(spill => spill.id)).toEqual(SQUARE_V5_SPILLS.map(spill => spill.id));
+        // A contract without the banner draws no stairwell, and hangs no lantern over it.
         const stairs = (row: { station: string }) => row.station === GUILD_STAIRS_STATION;
-        expect(v5Lanterns(CONTRACT).map(lantern => lantern.id)).toEqual(SQUARE_V5_LANTERNS.filter(row => !stairs(row)).map(lantern => lantern.id));
-        expect(v5Spills(CONTRACT, v5Lanterns(CONTRACT)).map(spill => spill.id)).toEqual(SQUARE_V5_SPILLS.filter(row => !stairs(row)).map(spill => spill.id));
+        const noBanner: NightContract = { ...CONTRACT, objects: CONTRACT.objects.filter(object => object.id !== SQUARE_V5_GUILD_BANNER.id) };
+        expect(v5Lanterns(noBanner).map(lantern => lantern.id)).toEqual(SQUARE_V5_LANTERNS.filter(row => !stairs(row)).map(lantern => lantern.id));
+        expect(v5Spills(noBanner, v5Lanterns(noBanner)).map(spill => spill.id)).toEqual(SQUARE_V5_SPILLS.filter(row => !stairs(row)).map(spill => spill.id));
     });
 
-    it('hangs the guild stairs\' two lanterns over the opening and their spill down the steps, once the contract carries the banner (doc 87 §3.5.5)', () => {
-        const withBanner: NightContract = { ...CONTRACT, objects: [...CONTRACT.objects, { ...SQUARE_V5_GUILD_BANNER, sheet: 'objects/guild-portal-banner.png' }] };
-        const lanterns = v5Lanterns(withBanner).filter(lantern => lantern.station === GUILD_STAIRS_STATION);
+    it('hangs the guild stairs\' two lanterns over the opening and their spill down the steps, on the banner the live contract carries (doc 87 §3.5.5)', () => {
+        const lanterns = v5Lanterns(CONTRACT).filter(lantern => lantern.station === GUILD_STAIRS_STATION);
         expect(lanterns.map(lantern => [lantern.id, lantern.cut, lantern.flip, lantern.x, lantern.y, lantern.radius])).toEqual([
             ['portal-w', 'sconce', false, 850, 440, 44],
             ['portal-e', 'sconce', true, 878, 440, 44],
         ]);
-        expect(v5Spills(withBanner, lanterns).filter(spill => spill.station === GUILD_STAIRS_STATION).map(spill => [spill.id, spill.x, spill.y])).toEqual([
+        expect(v5Spills(CONTRACT, lanterns).filter(spill => spill.station === GUILD_STAIRS_STATION).map(spill => [spill.id, spill.x, spill.y])).toEqual([
             ['portal-steps', 868, 472],
         ]);
         // Over the opening: both flames inside the hole's top edge band, either side of the steps' middle.

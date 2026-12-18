@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
-import { HudDockComponent, hudDockClearance, hudDockEndInlineReach, hudDockReach } from './hud-dock.component';
+import { HudDockComponent, hudDockClearance, hudDockEndInlineReach, hudDockFloorReach, hudDockReach } from './hud-dock.component';
 import { HudDockItemDirective } from './hud-dock-item.directive';
 import {
     HUD_DOCK_BLOCK_SIZE_VAR,
@@ -186,6 +186,27 @@ describe('the start lane\'s reach — the docked chat, and the chat floating (#6
         expect(box.style.getPropertyValue(HUD_DOCK_START_INLINE_SIZE_VAR)).toBe('468px');
         expect(ui.service.startBounds()).not.toBeNull();
 
+        // A docked item narrower than the lane at its floor leaves the lane's reach.
+        const chat = lane.querySelector<HTMLElement>('.chat')!;
+        chat.getBoundingClientRect = () =>
+            ({ left: 10, top: 828, right: 478, bottom: 1068, width: 468, height: 240 }) as DOMRect;
+        chat.style.minWidth = '300px';
+        window.dispatchEvent(new Event('resize'));
+        expect(box.style.getPropertyValue(HUD_DOCK_START_INLINE_SIZE_VAR)).toBe('468px');
+
+        // Its floor past the lane is the reach (nightly 2026-12-16: the chat's
+        // 140px + 10em floor is 380 CSS px at 1280x720, the lane's 13em 312, and
+        // the bar came in under a log that could shrink no further).
+        lane.getBoundingClientRect = () =>
+            ({ left: 12, top: 549, right: 324, bottom: 708, width: 312, height: 159 }) as DOMRect;
+        chat.getBoundingClientRect = () =>
+            ({ left: 11, top: 549, right: 391, bottom: 709, width: 380, height: 160 }) as DOMRect;
+        chat.style.minWidth = '380px';
+        window.dispatchEvent(new Event('resize'));
+        expect(box.style.getPropertyValue(HUD_DOCK_START_INLINE_SIZE_VAR)).toBe('391px');
+        // The block reach and the lane's own bounds stay the lane's.
+        expect(ui.service.startBounds()).toEqual({ left: 12, top: 549, right: 324, bottom: 708 });
+
         // Moved or resized, the chat floats in screen space and registers no
         // dock item: the lane goes, and its reach with it.
         ui.host.chat.set(false);
@@ -195,6 +216,24 @@ describe('the start lane\'s reach — the docked chat, and the chat floating (#6
         expect(box.style.getPropertyValue(HUD_DOCK_START_BLOCK_SIZE_VAR)).toBe('0px');
         expect(box.style.getPropertyValue(HUD_DOCK_START_INLINE_SIZE_VAR)).toBe('0px');
         expect(ui.service.startBounds()).toBeNull();
+    });
+});
+
+describe('hudDockFloorReach — a start item at its floor, which the dungeon bar keeps clear of', () => {
+    const box = { left: 0, right: 1280 };
+
+    it('is the item left edge plus its min-width, from the box left edge, rounded up', () => {
+        expect(hudDockFloorReach({ left: 11 }, 380, box)).toBe(391);
+        expect(hudDockFloorReach({ left: 10.5 }, 300.2, { left: 0.5, right: 1280 })).toBe(311);
+    });
+
+    it('is nothing for an item with no floor', () => {
+        expect(hudDockFloorReach({ left: 11 }, 0, box)).toBe(0);
+        expect(hudDockFloorReach({ left: 11 }, Number.NaN, box)).toBe(0);
+    });
+
+    it('is nothing for an item outside the box', () => {
+        expect(hudDockFloorReach({ left: 1300 }, 380, box)).toBe(0);
     });
 });
 

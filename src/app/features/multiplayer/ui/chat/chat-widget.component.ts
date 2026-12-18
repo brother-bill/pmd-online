@@ -1606,8 +1606,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 margin: 0 0 calc(#{design-em(16px)} - 12px) calc(#{design-em(16px)} - 12px);
                 /* As wide as the bar leaves (owner 2026-11-04: "take up
                    more available width"). The lane stays at its floor
-                   measure (hud-dock's 13em / 34%, which the bar keeps clear
-                   of); the panel grows past it up to where the bar starts,
+                   measure (hud-dock's 13em / 34%), and the bar keeps clear
+                   of it, or of this panel's own min-width where that is
+                   wider (hudDockFloorReach: 380 CSS px against the lane's
+                   312 at 1280x720); the panel grows past it up to where the bar starts,
                    less the HUD's 16 design px gutter, which the dungeon HUD
                    publishes in screen px from the canvas box's left edge
                    (HUD_BAR_INLINE_START_VAR). The panel's own left edge is

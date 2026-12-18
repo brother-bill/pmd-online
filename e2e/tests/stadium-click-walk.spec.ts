@@ -2,6 +2,7 @@ import { test, expect } from '../helpers/fixtures';
 import type { CDPSession, Page } from '@playwright/test';
 import { enterNorth } from '../helpers/boot';
 import { nextFrame, requirePlayerPos, waitForPlayerControl } from '../helpers/walk';
+import { foldChatLog, unfoldChatLog } from '../helpers/chat-log-fold';
 
 /**
  * Movement parity, the Stadium's half (owner 2026-11-26: "it would be nice
@@ -218,6 +219,8 @@ async function intoClub(page: Page): Promise<void> {
 }
 
 test.describe('the Stadium moves like the square (owner 2026-11-26)', () => {
+    test.afterEach(({ game }, testInfo) => unfoldChatLog(game.page, testInfo));
+
     test('sprints at the square\'s pace, and walks to a mouse click and a tap, up to the bar and out of the door', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/district/north.png']);
@@ -275,6 +278,17 @@ test.describe('the Stadium moves like the square (owner 2026-11-26)', () => {
         // Across the whole room from the bar, so the walk and the handoff are
         // two waits on two events: the walk followed while it makes progress,
         // then the room's handoff, which reaching the doorway starts at once.
+        // The doorway is in the bottom-left corner, under the docked chat
+        // log, which stays expanded at rest since #6941: folded, it fades to
+        // its footer and leaves the doorway's top step clear, as a player
+        // folds it to click there (unfolded again in afterEach).
+        await foldChatLog(page);
+        await expect
+            .poll(() => clientPointOnCanvas(page, DOORWAY, 'the doorway').then(() => true, () => false), {
+                message: 'the doorway never came out from under the folded chat log',
+                timeout: 15_000,
+            })
+            .toBe(true);
         await page.mouse.click(...xy(await clientPointOnCanvas(page, DOORWAY, 'the doorway')));
         const out = await followClickWalk(page, 'click on the doorway');
         if (out.end === 'stopped') {

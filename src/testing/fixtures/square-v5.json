@@ -4,7 +4,7 @@
   704
  ],
  "layers": {
-  "base": "base.png"
+  "base": "base-242b7070.png"
  },
  "lamps": [
   {
@@ -902,6 +902,12 @@
    696,
    384,
    8
+  ],
+  [
+   908,
+   445,
+   16,
+   8
   ]
  ],
  "stations": {
@@ -1522,6 +1528,14 @@
    "x": -1,
    "y": 655,
    "footY": 704
+  },
+  {
+   "id": "guild-portal-banner",
+   "kind": "building",
+   "sheet": "objects/guild-portal-banner.png",
+   "x": 908,
+   "y": 400,
+   "footY": 449
   }
  ],
  "windows": [
@@ -3299,19 +3313,6 @@
    "footY": 426
   },
   {
-   "id": "tuft-195",
-   "kind": "tuft",
-   "sheet": "plants/tuft-195.png",
-   "x": 919,
-   "y": 423,
-   "pivot": [
-    3.0,
-    5
-   ],
-   "seed": 130184864,
-   "footY": 428
-  },
-  {
    "id": "bloom-yellow-584-432-0",
    "kind": "flower",
    "sheet": "plants/bloom-yellow-584-432-0.png",
@@ -3375,32 +3376,6 @@
    ],
    "seed": 1954117311,
    "footY": 432
-  },
-  {
-   "id": "tuft-204",
-   "kind": "tuft",
-   "sheet": "plants/tuft-204.png",
-   "x": 824,
-   "y": 437,
-   "pivot": [
-    3.0,
-    5
-   ],
-   "seed": 1222004893,
-   "footY": 442
-  },
-  {
-   "id": "tuft-206",
-   "kind": "tuft",
-   "sheet": "plants/tuft-206.png",
-   "x": 933,
-   "y": 436,
-   "pivot": [
-    4.5,
-    8
-   ],
-   "seed": 1118620051,
-   "footY": 444
   },
   {
    "id": "tuft-213",
@@ -3520,19 +3495,6 @@
    "footY": 486
   },
   {
-   "id": "tuft-228",
-   "kind": "tuft",
-   "sheet": "plants/tuft-228.png",
-   "x": 911,
-   "y": 482,
-   "pivot": [
-    3.5,
-    8
-   ],
-   "seed": 1849515116,
-   "footY": 490
-  },
-  {
    "id": "tuft-226",
    "kind": "tuft",
    "sheet": "plants/tuft-226.png",
@@ -3557,19 +3519,6 @@
    ],
    "seed": 589483151,
    "footY": 496
-  },
-  {
-   "id": "tuft-238",
-   "kind": "tuft",
-   "sheet": "plants/tuft-238.png",
-   "x": 839,
-   "y": 495,
-   "pivot": [
-    3.5,
-    8
-   ],
-   "seed": 702516813,
-   "footY": 503
   },
   {
    "id": "tuft-236",
@@ -3817,71 +3766,6 @@
    ],
    "seed": 55391241,
    "footY": 520
-  },
-  {
-   "id": "bloom-red-888-528-0",
-   "kind": "flower",
-   "sheet": "plants/bloom-red-888-528-0.png",
-   "x": 882,
-   "y": 507,
-   "pivot": [
-    5.0,
-    8
-   ],
-   "seed": 967769653,
-   "footY": 515
-  },
-  {
-   "id": "bloom-red-888-528-1",
-   "kind": "flower",
-   "sheet": "plants/bloom-red-888-528-1.png",
-   "x": 894,
-   "y": 507,
-   "pivot": [
-    8.0,
-    14
-   ],
-   "seed": 1242469783,
-   "footY": 521
-  },
-  {
-   "id": "bloom-red-888-528-2",
-   "kind": "flower",
-   "sheet": "plants/bloom-red-888-528-2.png",
-   "x": 873,
-   "y": 512,
-   "pivot": [
-    6.8,
-    13
-   ],
-   "seed": 1187188962,
-   "footY": 525
-  },
-  {
-   "id": "bloom-red-888-528-3",
-   "kind": "flower",
-   "sheet": "plants/bloom-red-888-528-3.png",
-   "x": 890,
-   "y": 512,
-   "pivot": [
-    3.2,
-    15
-   ],
-   "seed": 1692021767,
-   "footY": 527
-  },
-  {
-   "id": "bloom-red-888-528-4",
-   "kind": "flower",
-   "sheet": "plants/bloom-red-888-528-4.png",
-   "x": 881,
-   "y": 514,
-   "pivot": [
-    6.7,
-    14
-   ],
-   "seed": 1728240100,
-   "footY": 528
   },
   {
    "id": "bush-536-528",

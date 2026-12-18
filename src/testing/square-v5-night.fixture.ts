@@ -3,9 +3,11 @@ import type { MapPoint } from '../app/core/scenes/district-kit/district-map';
 
 /**
  * The live square-v5 contract's night, as parsed (`assets.tahatime.com/
- * feature/hub-world/square-v5/square-v5.json`, read 2026-11-22): every lamp,
- * every lit window, every station point, and the objects the station lights
- * hang on (`square-v5-station-lights.ts`). The audit in
+ * feature/hub-world/square-v5/square-v5.json`, read 2026-11-22, and again on
+ * 2026-12-18 after the H2 re-export, which moved no lamp, window or station
+ * and added the guild stairs' banner): every lamp, every lit window, every
+ * station point, and the objects the station lights hang on
+ * (`square-v5-station-lights.ts`). The audit in
  * `square-v5-station-lights.spec.ts` lights the square from it. A re-export
  * that moves a lamp or a window leaves this snapshot behind: re-read the
  * contract and update it when one lands.
@@ -75,4 +77,5 @@ export const SQUARE_V5_NIGHT_OBJECTS: readonly SquareV5Object[] = [
     { id: 'dome-counter', sheet: 'objects/dome-counter.png', x: 604, y: 471, footY: 524 },
     { id: 'stall-back', sheet: 'objects/stall-back.png', x: 829, y: 422, footY: 449 },
     { id: 'stall-counter', sheet: 'objects/stall-counter.png', x: 831, y: 448, footY: 472 },
+    { id: 'guild-portal-banner', sheet: 'objects/guild-portal-banner.png', x: 908, y: 400, footY: 449 },
 ];
