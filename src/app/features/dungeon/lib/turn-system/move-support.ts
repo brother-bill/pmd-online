@@ -5,7 +5,8 @@ import type { StatusType } from '../../../../shared/types/status';
 
 /**
  * The weather-setting moves the engine actually flips floor weather for
- * (turn-engine `checkWeatherMove`, every execution path incl. MP mirrors).
+ * (turn-engine `checkWeatherMove`, every execution path: the leader, the
+ * partners (#6988), the foes, MP mirrors and puppets).
  * The single source of truth: `isMoveImplemented` whitelists exactly these,
  * so a dex move with a `weather` field the engine doesn't map (e.g. Chilly
  * Reception) stays blocked.

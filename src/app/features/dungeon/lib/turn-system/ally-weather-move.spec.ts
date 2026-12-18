@@ -13,7 +13,8 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { PPTracker } from './pp-tracker';
 import type { DungeonEntity, EntityAction } from './entity-types';
-import type { FloorConditionType, WeatherType } from './dungeon-turn.store';
+import type { WeatherType } from './dungeon-turn.store';
+import type { FloorConditionType } from './move-support';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 
 /**
@@ -122,7 +123,7 @@ function harness(partnerMoves = ['Hail', 'Aurora Veil', 'Gravity', 'Tackle']) {
         return internal.processEntity(partner);
     };
     const logged = () => store.addMessage.mock.calls.map(([key]) => key as string);
-    const hasState = (entity: DungeonEntity, type: string) => entity.statuses.some(s => s.type === type);
+    const hasState = (entity: DungeonEntity, type: string) => (entity.statuses ?? []).some(s => s.type === type);
     return { engine, internal, store, leader, partner, enemy, pp, turn, logged, hasState };
 }
 
