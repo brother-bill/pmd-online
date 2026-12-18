@@ -261,7 +261,11 @@ export default defineConfig({
         tsconfigRaw: { compilerOptions: { experimentalDecorators: true, useDefineForClassFields: false } },
     },
     resolve: {
-        alias: tsconfigSourceAliases(),
+        // A bare `phaser` is the shared test double even where no `vi.mock`
+        // is registered: the gap at a spec file's start, before its setup
+        // files have run, where a previous file's leftover `import()` loaded
+        // real Phaser and its canvas probe threw (`src/testing/phaser.stand-in.ts`).
+        alias: [{ find: /^phaser$/, replacement: resolve(appRoot, 'src/testing/phaser.stand-in.ts') }, ...tsconfigSourceAliases()],
         mainFields: ['es2020', 'module', 'main'],
         conditions: ['es2015', 'es2020', 'module'],
     },
