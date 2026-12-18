@@ -22,14 +22,22 @@
 // path then: the dungeon HUD (`@defer` in base-ui-overlay, prefetched on
 // idle), Set Out Exploring (`WorldMapService`'s lazy loader, prefetched when
 // the square loads) and the Dev tools hub (`@defer` behind its gate), which
-// brought it to 10,023 KB.
+// brought it to 10,023 KB. By the 2026-12-18 release it was 10,718 KB, and
+// the cap went up to 11 MiB for that release only. Then the six scenes the
+// game chunk still bundled (the square, the Guild Grounds, the Landing, the
+// camp, the quiz and the beach) moved into one chunk of their own
+// (`shell/world-scenes.ts`), which the preloader warms while the title is up.
+// That took ~1.1 MB off: 9,581 KB, and the cap came back to 10 MiB.
 //
 // What is left of the large inputs, for the next cut: Phaser (1.4 MB, the
 // title screen IS Phaser), the pmd-contracts catalogs (0.9 MB, held by the
 // library itself: `http/pmd.ts` walks `import * as pmd from '../core'`, so
-// any import of the package root keeps every export of core), the zone
-// registry (224 KB, read by the loading titles and the home grounds) and
-// the EoS learnsets (111 KB).
+// any import of the package root keeps every export of core), zod's locales
+// (~250 KB: the `z` namespace is materialized, so `z.locales` keeps every
+// language), the zone registry (224 KB, read by the loading titles and the
+// home grounds), the EoS exclusive items (181 KB, through the storage
+// dialog's egg hatch) and the dialogs `app.config.ts` registers by key, each
+// of which imports its component.
 //
 // This script runs after the production `ng build` (package.json's `build`,
 // which the deploy runs; angular.json's production configuration writes
@@ -75,18 +83,18 @@ const MIB = 1024 * 1024;
  * be on the title screen); lower it whenever the build gets smaller.
  */
 export const BOOT_JS_BUDGET = {
-    maxBytes: 11 * MIB,
+    maxBytes: 10 * MIB,
     measured: {
-        // 2026-12-18 release (36a05dccb..7c060c89a: chat resize, Report a bug,
-        // auto turn-in, seeded runs, the Abilities pass): 10,718 KB in
-        // build-sites run 50199967840, 478 KB over the 10 MiB cap. Raised to
-        // 11 MiB to ship the release on time; bringing it back under 10 MiB
-        // is the follow-up ticket filed with this change.
+        // The world scenes (the square, the Guild Grounds, the Landing, the
+        // camp, the quiz and the beach) moved into a chunk of their own,
+        // `shell/world-scenes.ts`. The cap was 11 MiB for the 2026-12-18
+        // release (7c060c89a, 10,718 KB in build-sites run 50199967840), one
+        // release over the 10 MiB it is back at.
         date: '2026-12-18',
-        commit: '7c060c89a',
-        bytes: 10_975_232,
-        files: 418,
-        allJsBytes: 21_537_792,
+        commit: '5d747c512',
+        bytes: 9_810_482,
+        files: 385,
+        allJsBytes: 21_545_309,
     },
 };
 
