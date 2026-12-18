@@ -274,8 +274,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         this.shadowHidden = true;
         this.sprite = this.scene.add.sprite(x, y, '').setDepth(10);
         if (this.readinessPolicy) this.installReadinessGate(this.sprite, this.shadow);
-        // Fallback managers live exactly as long as the sprite they draw.
-        this.sprite.once?.('destroy', () => this.releaseOwnedManagers());
+        // Fallback managers live exactly as long as the sprites they draw.
+        this.releaseOwnedWith(this.sprite, this.shadow);
         // Registration only: existing shadow masks, visibility and animation
         // remain the driver's. Dungeon scenes have no outdoor controller.
         const body = this.sprite;
@@ -1278,6 +1278,38 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         this.sprite.anims.stop();
         if (key) this.sprite.setTexture(key);
         this.hideShadow();
+    }
+
+    /**
+     * Free the managers the fallback chain built once the LAST sprite drawn
+     * with them is gone: the body AND its shadow, never the body alone.
+     *
+     * Every walker destroys its body first and its shadow after
+     * (`DungeonPlayer.destroy`, `swapVisual`), and Phaser emits a sprite's
+     * `destroy` before it is off the display list. Freed on the body's
+     * event, a fallback manager that was the last holder of its sheets
+     * removed the shadow's atlas under the live shadow, one line before the
+     * shadow went: every floor advance of a leader drawing on a fallback
+     * (its cached manager evicted) reported a `Walk_Shadow_*` /
+     * `Idle_Shadow_*` orphan (Sentry PMD-ONLINE-BJ, `advanceFloor` →
+     * `DungeonPlayer.destroy`). A shadow left standing waits for its
+     * scene's shutdown, which destroys it and frees them then.
+     *
+     * A pair a later `initSprites` replaced frees nothing: the managers
+     * draw the new pair now, and that pair's end frees them.
+     */
+    private releaseOwnedWith(
+        body: Phaser.GameObjects.Sprite,
+        shadow: Phaser.GameObjects.Sprite,
+    ): void {
+        let standing = 2;
+        const gone = () => {
+            standing--;
+            if (standing > 0 || this.sprite !== body) return;
+            this.releaseOwnedManagers();
+        };
+        body.once?.('destroy', gone);
+        shadow.once?.('destroy', gone);
     }
 
     private releaseOwnedManagers(): void {
