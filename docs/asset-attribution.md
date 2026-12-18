@@ -194,6 +194,34 @@ Their release treatment remains the owner's recorded decision under ticket
 How the files were normalized (letterbox trims, palette expansion, nothing else) is in
 [`reference/zone-paintings/README.md`](reference/zone-paintings/README.md).
 
+### The guild stairwell on square v5 (`feature/hub-world/square-v5/`)
+
+The Lampkeepers' Guild's stairwell, east of Ampharos's shop, and its banner
+went live on 2026-12-18 (doc 87 §3.6, #6944, the art order
+[`art/orders/2026-12-14-guild-entrance.md`](art/orders/2026-12-14-guild-entrance.md)).
+Nothing in it was drawn new: `scripts/guild-entrance/tile_concepts.py ship`
+cut it at 1:1 from the sources below, held it to square v5's palette, and wrote
+it into the hashed painting `base-242b7070.png` and the sheet
+`objects/guild-portal-banner.png`. The sha256 of every input and output is
+in the run's `publish.json` (records `review/guild-entrance-h2-ship/`).
+
+| Piece | Source | Evidence |
+|---|---|---|
+| The rock walls | PMDO's CanyonCamp tiles, PMDCollab/RawAsset `Tile/8x8/CanyonCamp.png`, the cliff strata (0,96)-(128,160) | The copy used, `https://raw.githubusercontent.com/PMDCollab/RawAsset/master/Tile/8x8/CanyonCamp.png`, sha256 `d5a8c24055bca3870e85aca8b651e487a451fb29f9915e1926c61fcb181d795b` (2026-12-17). PMDO-original map graphics, under the clarification above; the tile's own artist is not recorded |
+| The five steps | Explorers of Sky's earth stairs, `feature/zone/eos/p01p03a-png-878/frame0.png`, the treads at x 192 to 240 from y 304 | Its `manual.json` row: same sha256 (`12faa34b…`), Project Pokémon as source host, artist, editor and ripper unknown. An original-game render; no reuse license is established for it |
+| The banner | Square v5's own lamp post (`objects/lamp-w-hedge-s-208-393.png`) with a pennant cut from Xatu's carpet in the square v5 painting, the square's lantern on the cloth | Square v5's own art, recut; its corners and outline are hand edits made in PixelLab's pixelart_workbench, which the script replays (`BANNER_CORNERS`). Credited as square v5 is (below) |
+| The grass lip | The grass blades off Ampharos's sand pad in the square v5 painting | Square v5's own art, recut. Credited as square v5 is (below) |
+
+**Square v5 itself has no row in this inventory today.** It has been every
+player's square since 2026-10-23 (doc 42 §13), and neither `manual.json` nor
+this document records who made its export, its painting or its sheets, or
+from what. This section does not invent that record: the banner, and the
+painting the stairwell is drawn into, carry square v5's provenance,
+whatever it turns out to be. `manual.json` gains no row for the stairwell
+for the same reason. The two keys are square v5 export files named by its
+contract, not paths a loader names, and the one outside source with a
+runtime path (`p01p03a`) already has its row.
+
 ## Generated art
 
 `THIRD_PARTY_NOTICES.md` § Generated art is the credit players see (and the
