@@ -50,7 +50,7 @@ const sets = SETS as SpriteSets;
 
 /**
  * The gaps on the CDN as of 2026-12-18 (`emit:sprite-sets`), by species:
- * 64 of the 1,178 checked, 24 of them met in the wild. Grouped by what is
+ * 63 of the 1,178 checked, 24 of them met in the wild. Grouped by what is
  * missing. `stand-in A for B` is manifest keys: drawn A, its own form B.
  * Oricorio's three styles left on 2026-12-18: the 2026-12-09 re-ingest
  * (#6011) brought Baile, Pa'u and Sensu.
@@ -60,13 +60,10 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     // owned by evolving a species that has one (#5083), never met in the
     // wild. Checked 2026-12-18: the CDN has no manifest for any of them
     // (cache bypassed), and SpriteCollab's HEAD (f37ef016) has a portrait and
-    // no sprite, plain or shiny, for all but Barraskewda, so there is nothing
-    // to re-ingest yet. Trumbeak 0732: portrait and shiny portrait only.
-    // Barraskewda 0847 is the exception: the CDN HAS its art (plain and
-    // shiny), but `MISSING_SPRITE_DEX_NOS` still lists it, so the game never
-    // asks. It drops out with the coverage refresh (`STALE_COVERAGE` below).
+    // no sprite, plain or shiny, for each, so there is nothing to re-ingest
+    // yet. Trumbeak 0732: portrait and shiny portrait only. Barraskewda 0847
+    // left on 2026-12-18 with the coverage refresh: its art was on the CDN.
     Amoonguss: ['substitute'],
-    Barraskewda: ['substitute'],
     Crustle: ['substitute'],
     Espathra: ['substitute'],
     'Mr. Rime': ['substitute'],
@@ -149,21 +146,22 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
  * SpriteCollab HEAD (f37ef016, 2026-12-18) has a portrait and no sprite for
  * each, except Carkol 0838: a plain sprite (no shiny) landed there on
  * 2026-12-15, after the CDN's 2026-12-09 re-ingest, so the CDN lacks it.
- * Rolycoly 0837, Yungoos 0734 and Bramblin 0946 are on the CDN, but stale
- * in `MISSING_SPRITE_DEX_NOS` (`STALE_COVERAGE`), which is what keeps them
- * out of the gift catalog today.
+ * Rolycoly 0837, Yungoos 0734 and Bramblin 0946 are on the CDN, and left
+ * `MISSING_SPRITE_DEX_NOS` with the 2026-12-18 coverage refresh, but the gift
+ * catalog (`@singularity/pmd-contracts`) was generated from the older list
+ * and still leaves them out until it is regenerated.
  */
 const OUT_OF_REACH = ['Brambleghast', 'Carkol', 'Carracosta', 'Coalossal', 'Gumshoos', 'Mabosstiff', 'Zebstrika'];
 
 /**
- * Dex numbers `MISSING_SPRITE_DEX_NOS` lists (its 2026-07-17 audit) that the
- * CDN has a manifest for as of 2026-12-18: Yungoos, Rolycoly, Barraskewda,
- * Cufant, Glastrier, Bramblin and Bombirdier. The game draws each as the
- * Substitute although its art is there. `pnpm sync:sprite-coverage` (then
- * `pnpm generate:spawn-tables`) is the fix, the coverage refresh
- * (docs/asset-pipeline.md); this list empties with it.
+ * Dex numbers `MISSING_SPRITE_DEX_NOS` lists that the CDN has a manifest
+ * for: the game would draw each as the Substitute although its art is there.
+ * Empty since the 2026-12-18 coverage refresh, which took out Yungoos,
+ * Rolycoly, Barraskewda, Cufant, Glastrier, Bramblin and Bombirdier. Art
+ * that lands later shows up here until `pnpm sync:sprite-coverage` (then
+ * `pnpm generate:spawn-tables`) runs again (docs/asset-pipeline.md).
  */
-const STALE_COVERAGE = ['0734', '0837', '0847', '0878', '0896', '0946', '0962'];
+const STALE_COVERAGE: readonly string[] = [];
 
 /** The species to check, each with where it comes from (for the failure message). */
 function roster(): Map<string, Set<string>> {

@@ -11,7 +11,7 @@ import { overheadStackFor } from '../../../multiplayer/lib/chat/overhead-stack';
  * can at least know who we are up against."
  *
  * A species with no sprite on the CDN (`MISSING_SPRITE_DEX_NOS`: Okidogi,
- * Glastrier, Zarude …) is drawn as the Substitute doll, sprite `0000`
+ * Zarude, Wo-Chien …) is drawn as the Substitute doll, sprite `0000`
  * (`getPMDSpriteInfo`). Its name is the only thing on screen that says who
  * it is, so the dungeon writes it over the doll: on a boss's fight body
  * (`EnemyEntity.showNameplate`) and on every display actor a dungeon scene

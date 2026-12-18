@@ -2319,7 +2319,7 @@ export class BossFloor {
             },
             spawn: async (species, pos) => {
                 if (!isActive()) return null;
-                // A species with no sprite anywhere (Glastrier, 896) stands
+                // A species with no sprite anywhere (Zarude, 893) stands
                 // as the placeholder with its name over it (owner R7: "missing
                 // pokemon sprites should still appear instead of being
                 // invisible"); `spawnCutsceneActor` writes the name.
