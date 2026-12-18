@@ -495,6 +495,36 @@ describe('the swing gate, and a strike this screen resolves (doc 55 §4.6, doc 2
         expect(spar.floorSync.submitStrike).not.toHaveBeenCalled();
     });
 
+    // The floor host's own strike goes out as its `strikeResolved`. A
+    // Struggle carries the regular attack's name, so no screen sets the
+    // weather of the move it picked (a refused Hail), and is still a move for
+    // EXP (owner 2026-12-07), as a guest's `strike.struggle` is.
+    for (const [name, strike, regular] of [
+        ['our Struggle: the regular attack\'s name, not regular', { struggle: true }, false],
+        ['the regular attack: regular (the control)', {}, true],
+    ] as const) {
+        it(`as the floor host, ${name}`, () => {
+            const s = screen({ strikesViaHost: false });
+            const submitHostStrike = vi.fn();
+            Object.assign(s.floorSync, { hostResolvesCombat: () => true, submitHostStrike });
+            Object.assign(s.playerAdapter, { position: { x: 1, y: 1 } });
+            call(s.scene, 'mirrorStrikeToParty', {
+                action: { type: 'attack', direction: 'down' },
+                vfx: VFX,
+                sfx: { outcome: 'hit' },
+                hitDelayMs: HIT_MS,
+                animMs: ANIM_MS,
+                followUp: false,
+                hits: [],
+                log: [],
+                ...strike,
+            });
+            expect(submitHostStrike).toHaveBeenCalledWith(
+                expect.objectContaining({ moveName: 'Tackle', regular }),
+            );
+        });
+    }
+
     it('on a host-combat floor the gate defers a confused swing, and refuses one while catching up', () => {
         expect(call(screen({ confused: true }).scene, 'swingGate')).toBe('defer');
         expect(call(screen({ catchingUp: true }).scene, 'swingGate')).toBe('refuse');
