@@ -2296,9 +2296,10 @@ export class DungeonScene extends BaseScene {
         }
         this.floorSync.submitHostStrike({
             moveName: strike.action.moveName ?? 'Tackle',
-            // Our own Struggle mirrors as the move we tried (`mirror.action`),
-            // so a strike with no move name is the regular attack.
-            regular: strike.action.moveName === undefined,
+            // Our own Struggle goes out as the regular attack, as a guest's
+            // does (`strike.struggle`), so no screen sets the weather of the
+            // move it picked; for EXP it is still a move (owner 2026-12-07).
+            regular: strike.action.moveName === undefined && strike.struggle !== true,
             direction: strike.action.direction ?? adapter.direction,
             at: { ...adapter.position },
             spd,

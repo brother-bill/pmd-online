@@ -310,7 +310,11 @@ const ANIMATION_BOUND_MS = 2000;
 
 /** One of the local player's strikes at its hit frame (`onPlayerStrikeHit`). */
 export interface PlayerStrike {
-    /** The turn's action for the first strike; that strike's own after it. */
+    /**
+     * The turn's action for the first strike; that strike's own after it, and
+     * for the first too when the turn's cast was turned away (a seal, a lock,
+     * Struggle, no PP: `refuseMirroredCast`).
+     */
     action: EntityAction;
     /** The geometry this strike just resolved, for the observers' particles. */
     vfx: MoveVfxHit[];
@@ -338,6 +342,12 @@ export interface PlayerStrike {
      * strike (`FloorHost.resolvedStrike`).
      */
     swapWith?: string;
+    /**
+     * The leader is out of PP and Struggles. `action` is then the regular
+     * attack, so no screen sets the weather of the move it picked; this keeps
+     * it a move for EXP (owner 2026-12-07), as `HostStrikeRequest.struggle`.
+     */
+    struggle?: boolean;
 }
 
 /**
@@ -988,8 +998,14 @@ export class TurnEngine implements TurnEngineContext {
      * action its first resolved strike carries onto the wire, and whether
      * one has (`resolveMirrored`). Null outside an attack turn, so no other
      * strike of the player's is ever mirrored as one.
+     *
+     * `refused`: the turn's cast was turned away (a seal, a lock, Struggle,
+     * no PP) before anything went out (`refuseMirroredCast`). The turn's
+     * action is then not what happened: the first strike that does go out
+     * carries its own action, and a turn with none mirrors as the regular
+     * attack, so no other screen sets a weather this one did not.
      */
-    private attackMirror: { action: EntityAction; sent: boolean } | null = null;
+    private attackMirror: { action: EntityAction; sent: boolean; refused?: boolean } | null = null;
     /** Lines `addMessage` printed while one mirrored strike resolved (`resolveMirrored`). */
     private strikeLog: LogLine[] | null = null;
     /** The teammate player one mirrored strike traded tiles with (`swapTeammates`), for its `swapWith`. */
@@ -1873,6 +1889,12 @@ export class TurnEngine implements TurnEngineContext {
 
             /** A host-combat strike went out at decision time (`executeHostStrike`). */
             let strikeOnWire = false;
+            /**
+             * A host-combat cast was turned away before it went out (a seal, a
+             * lock, no PP): the turn mirrors as the regular attack, so no other
+             * screen sets the move's weather either.
+             */
+            let hostCastRefused = false;
             this.itemOnWire = false;
 
             // Handle useItem action
@@ -2052,6 +2074,7 @@ export class TurnEngine implements TurnEngineContext {
                 // The floor host resolves it; nothing about it is rolled here.
                 playerAction = this.applyEncore(this.playerAdapter, playerAction);
                 strikeOnWire = await this.tracked('player-host-strike', this.executeHostStrike(playerAction, this.onHostStrike));
+                hostCastRefused = !strikeOnWire;
             } else if (playerAction.type === 'attack') {
                 // === Attack branch ===
                 // Encore rewrites the swing before it is spent — the leader
@@ -2074,10 +2097,15 @@ export class TurnEngine implements TurnEngineContext {
             this.store.syncEntities(this.snapshotEntities());
             // An attack whose strike resolved is already on the wire (sent at
             // its hit frame); one refused before it could (a seal, no PP)
-            // still spends the turn, so it mirrors here like any action.
+            // still spends the turn, so it mirrors here like any action: as
+            // the regular attack, because the move never went off (a refused
+            // Hail sets no weather on any screen).
             const mirroredAtHit = this.itemOnWire || strikeOnWire || this.attackMirror?.sent === true;
+            const castRefused = hostCastRefused || this.attackMirror?.refused === true;
             this.attackMirror = null;
-            if (!playerAction.synthetic && !mirroredAtHit) this.onPlayerActionCommitted?.(playerAction);
+            if (!playerAction.synthetic && !mirroredAtHit) {
+                this.onPlayerActionCommitted?.(castRefused ? { ...playerAction, moveName: undefined } : playerAction);
+            }
 
             if (!this.running) break;
 
@@ -4243,9 +4271,10 @@ export class TurnEngine implements TurnEngineContext {
         }
         const landed = await ticket.settled;
         await this.awaitAnimation(animDone, 'player-attack');
-        if (landed && moveName) {
+        if (landed && moveName && !struggle) {
             // Owner-local, as in the local branch: the floor's weather flips
-            // on every screen from its own copy of the event.
+            // on every screen from its own copy of the event. A Struggle cast
+            // nothing: the move picked never went off.
             this.checkWeatherMove(moveName);
         }
         this.store.syncEntities(this.snapshotEntities());
@@ -4333,18 +4362,28 @@ export class TurnEngine implements TurnEngineContext {
             // menus already gray those slots and say why.
             const lockRefusal = this.lockRefusalKey(this.playerAdapter, moveName);
             if (this.isMoveSealed(this.playerAdapter.id, moveName)) {
+                this.refuseMirroredCast();
                 this.addMessage('dungeon.log.move.sealed', { move: moveName });
             } else if (lockRefusal) {
+                this.refuseMirroredCast();
                 this.addMessage(lockRefusal, {
                     name: who(this.playerAdapter),
                     move: moveName,
                 });
             } else if (!repeat && this.mustStruggle(this.playerAdapter, playerAction)) {
+                this.refuseMirroredCast();
                 this.addMessage('dungeon.log.move.struggle', {
                     name: who(this.playerAdapter),
                 });
-                const struggleResults = this.resolveMirrored(this.playerAdapter, playerAction, () =>
-                    this.applyStruggleDamage(this.playerAdapter, playerAction),
+                // Struggle goes out as the regular attack, as it goes to the
+                // floor host (`executeHostStrike`): the move picked never
+                // went off, so no screen sets its weather. `struggle` keeps it
+                // a move for EXP (owner 2026-12-07).
+                const struggleResults = this.resolveMirrored(
+                    this.playerAdapter,
+                    { ...playerAction, moveName: undefined },
+                    () => this.applyStruggleDamage(this.playerAdapter, playerAction),
+                    true,
                 );
                 // Struggle is a move for EXP (owner 2026-12-07): what it hurt
                 // pays in full.
@@ -4355,6 +4394,7 @@ export class TurnEngine implements TurnEngineContext {
                 !playerAction.chargedRelease &&
                 !this.ppTracker.canUseMove(this.playerAdapter.id, moveName)
             ) {
+                this.refuseMirroredCast();
                 this.addMessage('dungeon.log.move.no-pp', { move: moveName });
             } else {
                 // PP Saver IQ skill: a chance the move costs no PP. RNG only
@@ -4374,9 +4414,12 @@ export class TurnEngine implements TurnEngineContext {
                 animationHandled = true;
                 cast = true;
                 if (deductPp && !repeat) this.noteQuickMove(this.playerAdapter, moveName);
+                // Only a cast that went off sets the floor's weather or
+                // condition: a seal, a lock, Struggle or empty PP turns the
+                // move away, and the sky stays as it was. A weather
+                // ability's repeat is the same use, and sets it again.
+                this.checkWeatherMove(moveName);
             }
-
-            this.checkWeatherMove(moveName);
         }
 
         // Wait for attack animation to finish if it hasn't already
@@ -5022,6 +5065,16 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The leader's cast was turned away (a seal, a lock, Struggle, no PP).
+     * When nothing of the turn is on the wire yet, the turn's action is not
+     * what happened (`attackMirror.refused`).
+     */
+    private refuseMirroredCast(): void {
+        const mirror = this.attackMirror;
+        if (mirror && !mirror.sent) mirror.refused = true;
+    }
+
+    /**
      * Resolve one strike at its hit frame and, when it is the local player's
      * in a mirrored attack turn, put it on the wire right behind itself
      * (doc 51 §1). The bracket is synchronous — `resolve` never awaits — so
@@ -5035,6 +5088,7 @@ export class TurnEngine implements TurnEngineContext {
         attacker: DungeonEntity,
         action: EntityAction,
         resolve: () => CombatResult[],
+        struggle = false,
     ): CombatResult[] {
         const mirror = attacker === this.playerAdapter ? this.attackMirror : null;
         if (!mirror || !this.onPlayerStrikeHit) return resolve();
@@ -5056,7 +5110,10 @@ export class TurnEngine implements TurnEngineContext {
             const followUp = mirror.sent;
             mirror.sent = true;
             this.onPlayerStrikeHit({
-                action: followUp ? action : mirror.action,
+                // A refused turn action never went off: the strike that does
+                // go out first is what happened, and carries its own.
+                action: followUp || mirror.refused ? action : mirror.action,
+                ...(struggle ? { struggle } : {}),
                 vfx: vfxHitsFromResults(results),
                 sfx: strikeSfxFromResults(results),
                 hitDelayMs: Math.round(attacker.getAttackHitDelayMs?.() ?? 0),
