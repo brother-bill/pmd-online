@@ -298,13 +298,20 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
     `WORLD_CAPACITY_MAX` seats (`startWorldRelay({ capacity })`), boots one
     guest into the Square through `useWorldRelay`, and fills the `hub` room
     with the relay's own harness (`load-sweep.mjs --url`, through
-    `startRelayBots`, which hands it the relay's ticket secret). For N = 0,
-    30, 50, 100 and 200 it prints frame time p50/p95/p99 from an in-page rAF
-    sampler, `frameStats()`, the ghosts drawn, the JS heap, long tasks and
-    the renderer string. It asserts no time: a fleet box and a CI runner
-    render with software GL, so a row means something only against the
-    N = 0 row of the same run. It fails only when the relay, the bots or the
-    client cannot connect. About four minutes; no workflow runs it.
+    `startRelayBots`, which hands it the relay's ticket secret), a crowd
+    of 150 species with 5% shiny (`--species`, `--shiny`). For N = 0, 30,
+    50, 100 and 200 it prints frame time p50/p95/p99 from an in-page rAF
+    sampler, `frameStats()`, the ghosts held and the ghosts drawn (those
+    `worldGhosts()` marks `inView`, which the Square's cull keeps), the JS
+    heap, long tasks and the renderer string, then the harness's own table;
+    a `[zosma-crowd +Ns]` line per step says how far a stopped run got. It
+    asserts no time: a fleet box and a CI runner render with software GL,
+    so a row means something only against the N = 0 row of the same run.
+    It fails only when the relay, the bots or the client cannot connect.
+    About three minutes; no workflow runs it. A before/after against an
+    older build serves that build's `dist/` here and runs this probe
+    unchanged, except for a menu label the old build names otherwise
+    (doc 50 §5.3, 2026-12-18).
   - **The suite reads the asset CDN through a disk mirror** (2026-10-29,
     after a Cloudflare wobble failed 47 and 65 specs at boot in build-sites
     runs 40656350368 and 40667441749). `e2e/helpers/asset-mirror-core.ts`:

@@ -160,6 +160,15 @@ export interface RelayBotsOptions {
     seconds: number;
     /** `--rooms`; the harness's default is everyone in `hub`, the Square. */
     rooms?: string;
+    /**
+     * `--species`: the walkers wear the first n species in dex order, walker
+     * i species i mod n. Left out, the harness's own 7 (the crowd its
+     * committed relay table was measured with). A real client pays a sprite
+     * sheet per species, so this is what makes a crowd look like a town.
+     */
+    species?: number;
+    /** `--shiny`: the share of walkers, 0 to 1, spread evenly by index, that send `shiny: 1`. Left out, none. */
+    shiny?: number;
 }
 
 /** A `load-sweep.mjs` run against a relay started here. */
@@ -195,6 +204,8 @@ export function startRelayBots(relay: WorldRelay, options: RelayBotsOptions): Re
         '--seconds',
         String(options.seconds),
         ...(options.rooms === undefined ? [] : ['--rooms', options.rooms]),
+        ...(options.species === undefined ? [] : ['--species', String(options.species)]),
+        ...(options.shiny === undefined ? [] : ['--shiny', String(options.shiny)]),
     ];
     const child = spawn(process.execPath, args, { cwd: WORLD_DIR, stdio: ['ignore', 'pipe', 'pipe'] });
     const done: number[] = [];
