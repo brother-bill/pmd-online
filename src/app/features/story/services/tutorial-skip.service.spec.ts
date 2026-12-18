@@ -63,7 +63,8 @@ async function harness() {
 }
 afterEach(async () => { if (opened && !opened.closed) await opened.remove(); opened = undefined; });
 
-describe('local tutorial skip recovery, actual RxDB and owned save queues', () => {
+// Real RxDB and save queues: 5 s is too tight on a loaded CI runner (bump in build-sites run 50201270791).
+describe('local tutorial skip recovery, actual RxDB and owned save queues', { timeout: 30_000 }, () => {
     it('preserves earned progress and owned goods, all story maps and purchased home without quest rewards', async () => {
         const h = await harness();
         await h.save.updateHome({ tier: 4, terrain: 'safari' });
@@ -492,7 +493,7 @@ describe('local tutorial skip recovery, actual RxDB and owned save queues', () =
  * back is a new document over the same IndexedDB: `reload()` here. Play is
  * `recoverPending()` (MainMenuScene.changeScene), pressed after that reload.
  */
-describe('Play after a skip and a wiki round trip always gets into the game', () => {
+describe('Play after a skip and a wiki round trip always gets into the game', { timeout: 30_000 }, () => {
     const play = (core: TutorialSkipService) => core.recoverPending();
 
     it('a step that fails on every attempt: the first Play says so, the retry finishes with what was credited', async () => {
@@ -590,7 +591,7 @@ describe('Play after a skip and a wiki round trip always gets into the game', ()
  * materials are the tutorial's to pay, and so are the floor items the skip
  * did not pick up. The confirmation says so (`story.tutorial.skip.warning`).
  */
-describe('tutorial skip pays no completion reward, actual RxDB', () => {
+describe('tutorial skip pays no completion reward, actual RxDB', { timeout: 30_000 }, () => {
     const count = (bag: readonly { itemId: string; qty: number }[], itemId: string) => bag.find(row => row.itemId === itemId)?.qty ?? 0;
 
     it('a skip credits only what it carried out, and a later Play adds nothing', async () => {
