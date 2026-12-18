@@ -133,6 +133,7 @@ import {
 // Directly, not through the barrel: see the note there (#4924).
 import { TurnEngine, type LeaveAnswer } from '../lib/turn-system/turn-engine';
 import { applyResumedVitals, entrySaveVitals, resumedFloorClock } from '../lib/run-resume/resumed-vitals';
+import { parkedStoryGuest, resumedStoryGuestCarry, resumedStoryGuestRecord } from '../lib/run-resume/parked-story-guest';
 import type {
     EntityStats,
     GridPosition,
@@ -261,7 +262,7 @@ import {
     unfinishedFloorObjectives,
 } from '../../../shared/lib/mission-ledger/run-missions';
 import { missionForPickup } from '../../../shared/lib/mission-ledger/mission-status';
-import type { PmdMissionDoc, PmdRunPartyMember } from '../../../core/services/database/database.service';
+import type { PmdMissionDoc, PmdRunPartyMember, PmdRunStoryGuest } from '../../../core/services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { darknessForFloor, dungeonName, getDungeonById, missionFloorFor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
 import { descentFloorNote } from '../../story/config/story-descents.config';
@@ -1042,8 +1043,14 @@ export class DungeonScene extends BaseScene {
     /**
      * Quicksaved party vitals to re-apply after spawn (doc 09 §1 resume);
      * `rescued` when another team rescued the run (`RunResume.rescued`).
+     * `storyGuest` is the guest the resume stands with (bug #7010), for the
+     * entry save, which runs before the guest has spawned.
      */
-    private pendingVitalsRestore: { party: PmdRunPartyMember[]; rescued: boolean } | null = null;
+    private pendingVitalsRestore: {
+        party: PmdRunPartyMember[];
+        rescued: boolean;
+        storyGuest?: PmdRunStoryGuest | null;
+    } | null = null;
     /**
      * Active wait-for-party stair vote (doc 10 §3), null outside a window.
      * `endsAt` is when OUR copy of its timer fires (`Date.now()` clock), for
@@ -3651,7 +3658,16 @@ export class DungeonScene extends BaseScene {
                 // first turn back (`resumedFloorClock`).
                 const rescued = resume.rescued === true;
                 this.turnsOnFloorCarry = resumedFloorClock(resume.turnsOnFloor, rescued);
-                this.pendingVitalsRestore = resume.party ? { party: resume.party, rescued } : null;
+                // The story guest standing at the park (bug #7010) is put in
+                // the ally carry, so this floor's `spawnStoryGuest` finds it
+                // carried, under every rule it has (solo, its beat, the
+                // Keeper's room).
+                const storyGuest = await this.resumedStoryGuest(resume);
+                const guestCarry = resumedStoryGuestCarry(storyGuest, { rescued });
+                if (storyGuest && guestCarry) this.allyCarry.set(storyGuest.id, guestCarry);
+                this.pendingVitalsRestore = resume.party || storyGuest
+                    ? { party: resume.party ?? [], rescued, storyGuest }
+                    : null;
                 this.fillRescuedBelly = rescued;
                 // The rebuilt floor rolled its items from the seed again —
                 // re-mark what this run already looted so nothing respawns
@@ -5249,6 +5265,39 @@ export class DungeonScene extends BaseScene {
             });
         }
         return party;
+    }
+
+    /**
+     * The story guest standing with the team, for a park (bug #7010): the
+     * guest of `dungeonId` on its feet, or null (`parkedStoryGuest`). Static,
+     * as `teamItemHolders` is, so the scene doubles the save specs drive the
+     * park writers with need none of it.
+     */
+    private static storyGuestAtPark(scene: DungeonScene, dungeonId: string): PmdRunStoryGuest | null {
+        return parkedStoryGuest(
+            dungeonId,
+            scene.entityGrid?.getAllAllies() ?? [],
+            id => scene.turnEngine?.getPpSnapshot(id),
+            id => scene.turnEngine?.getMoveLinks(id),
+        );
+    }
+
+    /**
+     * The story guest a resumed run stands with (bug #7010): the row's record,
+     * or for a row parked before it, the guest its flag and beat say came
+     * along (`resumedStoryGuestRecord`). Only where a guest can walk at all:
+     * no story run, bout, Pit, raid or seeded run fields one.
+     */
+    private async resumedStoryGuest(resume: RunResume): Promise<PmdRunStoryGuest | null> {
+        if (this.run.isStoryRun?.() || this.run.isDojo() || this.run.isPit() || this.run.isRaid() || this.run.isSeeded?.()) {
+            return null;
+        }
+        return resumedStoryGuestRecord(resume, this.run.dungeon()?.id, {
+            flagSet: flag => this.saveService.getStoryFlag(flag),
+            beatDue: async beat => (await this.storyDirector.dueBeat(beat)) !== null,
+            joinLevel: (guest, floor) => Math.max(1, this.run.enemyLevelFor(floor) - guest.levelsUnder),
+            movesAt: (species, level) => getDefaultMoveset(species, level),
+        });
     }
 
     /**
@@ -12331,7 +12380,11 @@ export class DungeonScene extends BaseScene {
      * `launchStoryRun`. Nothing else attaches to it: a story run carries no
      * mission, posts no SOS (`endRun`'s defeat) and records no clear.
      */
-    private async quicksaveRun(entry?: { party: PmdRunPartyMember[]; turnsOnFloor: number }): Promise<boolean> {
+    private async quicksaveRun(entry?: {
+        party: PmdRunPartyMember[];
+        turnsOnFloor: number;
+        storyGuest: PmdRunStoryGuest | null;
+    }): Promise<boolean> {
         // A seeded run parks nothing (doc 87 §4.1): its def is a borrowed
         // segment skin, so a row saved under it would sit on that dungeon's
         // own parked run.
@@ -12373,6 +12426,9 @@ export class DungeonScene extends BaseScene {
             // The descent this run is (doc 68 §3.9), so a resume replays it
             // rather than asking the director again (`parkedDescentBeat`).
             storyDescentBeat: this.run.descent?.()?.beat ?? null,
+            // The story guest standing with the team (bug #7010): a resume
+            // spawns it again from this. The entry save's is the resume's.
+            storyGuest: entry ? entry.storyGuest : DungeonScene.storyGuestAtPark(this, def.id),
             // Rank points earned since the last bank (doc 87 §5), so a reload
             // loses none. An SOS freeze carries none: the run's end banked them.
             ...parkedMoveRankPoints(DungeonScene.moveRankLedger(this)),
@@ -12602,6 +12658,8 @@ export class DungeonScene extends BaseScene {
             // The descent this run is (doc 68 §3.9), so a resume replays it
             // rather than asking the director again (`parkedDescentBeat`).
             storyDescentBeat: this.run.descent?.()?.beat ?? null,
+            // …and the story guest standing with the team (bug #7010)
+            storyGuest: DungeonScene.storyGuestAtPark(this, def.id),
             status: 'awaiting-rescue',
             rescueJobId: job.id,
             rescueRewardItem: fromBag && offer ? offer.itemId : null,
@@ -12711,6 +12769,8 @@ export class DungeonScene extends BaseScene {
             // The descent this run is (doc 68 §3.9), so a resume replays it
             // rather than asking the director again (`parkedDescentBeat`).
             storyDescentBeat: this.run.descent?.()?.beat ?? null,
+            // …and the story guest standing with the team (bug #7010)
+            storyGuest: DungeonScene.storyGuestAtPark(this, def.id),
             status: 'awaiting-rescue',
             rescueJobId: null,
             rescueRewardItem: null,
@@ -13927,6 +13987,8 @@ export class DungeonScene extends BaseScene {
         entity.isAlly = true;
         if (carry?.board) this.restoreBoardState(entity, carry.board);
         this.entityGrid.add(entity);
+        // Its own move links (doc 30 §1.6), across the stairs or a park.
+        if (carry?.moveLinks) this.turnEngine?.setMoveLinks(entity.id, normalizeMoveLinks(moves, carry.moveLinks));
         // Its heal is a floor's, and a switch is no new floor: it healed the
         // whole party again on every one.
         if (opts.sameFloor) return;

@@ -261,6 +261,15 @@ export const STORY_GUESTS: readonly StoryGuestDef[] = [
     TYRANITAR_CHASM_GUEST,
 ];
 
+/**
+ * The guest that walks this dungeon, or null: one guest a dungeon (Chime's
+ * two runs share an id, never a dungeon).
+ */
+export function storyGuestOfDungeon(dungeonId: string | null | undefined): StoryGuestDef | null {
+    if (!dungeonId) return null;
+    return STORY_GUESTS.find(candidate => candidate.dungeonId === dungeonId) ?? null;
+}
+
 /** Is this entity id a story guest's (never the Partner a scene names, even when it is the first ally left)? */
 export function isStoryGuestId(entityId: string): boolean {
     return STORY_GUESTS.some(guest => guest.id === entityId);
@@ -304,7 +313,7 @@ export function storyGuestFor(input: {
     carried: (guestId: string) => boolean;
 }): { guest: StoryGuestDef; mode: 'join' | 'carry' } | null {
     if (!input.solo || !input.dungeonId) return null;
-    const guest = STORY_GUESTS.find(candidate => candidate.dungeonId === input.dungeonId);
+    const guest = storyGuestOfDungeon(input.dungeonId);
     if (!guest || !input.beatDue(guest.beat)) return null;
     if (input.bossFloor && guest.keeperRoom !== 'walks-in') return null;
     if (input.carried(guest.id)) return { guest, mode: 'carry' };
