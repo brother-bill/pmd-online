@@ -26,7 +26,11 @@ import type { RelayBots, WorldRelay } from '../helpers/world-relay';
  * The crowd is the relay's own harness, `load-sweep.mjs` in `--url` mode
  * (`startRelayBots`): walkers at the client's walk speed between random
  * points of the Square with 1-8 s pauses, presence paced as the client
- * paces it, now and then a Quick Chat line. One run sweeps every N; per N it
+ * paces it, now and then a Quick Chat line. It looks like a town rather than
+ * a test: `CROWD_SPECIES` species and `CROWD_SHINY` of them shiny
+ * (`--species`, `--shiny`), because the client loads a sprite sheet per
+ * species and per shiny coat, and seven species in plain coats hid that cost
+ * (doc 50 §5.3). One run sweeps every N; per N it
  * dials them, gives them 10 s, measures `HARNESS_SECONDS`, sends them home
  * and waits out its 15 s empty-relay ceiling (our client never leaves).
  *
@@ -63,6 +67,13 @@ const VIEWPORT = { width: 1280, height: 720 } as const;
 const CROWDS = [30, 50, 100, 200] as const;
 /** The harness's own measured window per N (`--seconds`), after its 10 s warm-up. */
 const HARNESS_SECONDS = 12;
+/**
+ * The species the crowd wears (`--species`): the first 150 in dex order,
+ * so at N = 200 every one of them is on someone and 50 are on two.
+ */
+const CROWD_SPECIES = 150;
+/** The share of the crowd in a shiny coat (`--shiny`): one walker in 20. */
+const CROWD_SHINY = 0.05;
 /** The client's window per row. */
 const WINDOW_MS = 8_000;
 /** After the crowd is drawn, for its sprites to load before the window opens. */
@@ -191,6 +202,15 @@ async function crowdDrawn(page: Page, want: number, until: number): Promise<void
     }
 }
 
+/**
+ * One line on the runner's stdout per step, stamped from the test's start, so
+ * a run stopped by its timeout still says how far it got and how long each
+ * step took.
+ */
+function progress(started: number, step: string): void {
+    console.log(`[zosma-crowd +${((Date.now() - started) / 1000).toFixed(0)}s] ${step}`);
+}
+
 function report(rows: readonly Row[], renderer: string, harness: string): string {
     const empty = rows[0];
     const ms = (x: number) => (Number.isFinite(x) ? x.toFixed(1) : '—');
@@ -200,7 +220,8 @@ function report(rows: readonly Row[], renderer: string, harness: string): string
         '',
         `Renderer: ${renderer}. Box: ${availableParallelism()} cores visible (${cpu}), ` +
             `${(totalmem() / 2 ** 30).toFixed(1)} GiB. Viewport ${VIEWPORT.width}×${VIEWPORT.height}. ` +
-            `Bots: \`load-sweep.mjs --url\`, all in \`hub\`. Software GL makes these relative to the N = 0 row, not absolute.`,
+            `Bots: \`load-sweep.mjs --url --species ${CROWD_SPECIES} --shiny ${CROWD_SHINY}\`, all in \`hub\`. ` +
+            `Ghosts drawn are those in the camera's view (\`inView\`); a build from before the Square's cull draws every ghost it holds. Software GL makes these relative to the N = 0 row, not absolute.`,
         '',
         '| N bots | ghosts held | ghosts drawn | frame p50 ms | p95 ms | p99 ms | p99 ÷ empty | frames | Phaser fps | sim s/s | JS heap MiB | long tasks |',
         '|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
@@ -218,6 +239,7 @@ function report(rows: readonly Row[], renderer: string, harness: string): string
 }
 
 test('Zosma crowd: the client frame time in the Square with 0, 30, 50, 100 and 200 walkers', async ({ browser }, testInfo) => {
+    const t0 = Date.now();
     const started = await startWorldRelay({ capacity: WORLD_CAPACITY_MAX });
     test.skip('unavailable' in started, `no local Zosma relay: ${'unavailable' in started ? started.unavailable : ''}`);
     const relay: WorldRelay = (started as { relay: WorldRelay }).relay;
@@ -229,10 +251,12 @@ test('Zosma crowd: the client frame time in the Square with 0, 30, 50, 100 and 2
         await routeTickets(context, relay, PLAYER);
         const page = await context.newPage();
         await openApp(page);
+        progress(t0, 'app open');
         test.skip(!(await assetsReachable(page)), 'game asset CDN unreachable here (the square)');
         await page.evaluate((url: string) => (window as any).__pmdTestApi.useWorldRelay(url), relay.url);
         await playFromMenu(page, { starter: PLAYER.starter });
         await joinWorld(page);
+        progress(t0, 'in the world');
 
         const cdp = await context.newCDPSession(page);
         const heap = async () => ((await cdp.send('Runtime.getHeapUsage')) as { usedSize: number }).usedSize;
@@ -245,16 +269,25 @@ test('Zosma crowd: the client frame time in the Square with 0, 30, 50, 100 and 2
         await installSampler(page);
 
         const rows: Row[] = [await measure(page, heap, 0)];
+        progress(t0, `N = 0 measured (p99 ${rows[0].p99.toFixed(1)} ms)`);
 
-        bots = startRelayBots(relay, { walkers: CROWDS, seconds: HARNESS_SECONDS });
+        bots = startRelayBots(relay, {
+            walkers: CROWDS,
+            seconds: HARNESS_SECONDS,
+            species: CROWD_SPECIES,
+            shiny: CROWD_SHINY,
+        });
         let dialling = Date.now();
         for (const n of CROWDS) {
             await crowdDrawn(page, Math.min(n, WORLD_CAPACITY_MAX - 1), dialling + GHOST_WAIT_MS);
             await page.evaluate((ms: number) => new Promise(resolve => setTimeout(resolve, ms)), SETTLE_MS);
-            rows.push(await measure(page, heap, n));
+            const row = await measure(page, heap, n);
+            rows.push(row);
+            progress(t0, `N = ${n} measured (${row.held} held, ${row.drawn} drawn, p99 ${row.p99.toFixed(1)} ms)`);
             // Rejects with the harness's log when it exits first: a bot that
             // could not get in is the one way this probe fails.
             await bots.whenDone(n);
+            progress(t0, `N = ${n} done by the harness`);
             dialling = Date.now();
         }
         const { code, stdout, stderr } = await bots.exited;

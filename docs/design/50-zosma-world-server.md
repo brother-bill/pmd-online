@@ -183,8 +183,8 @@ Dockerfile, and JSON logs.
   `world.pmd-online.com` → Service `pmd-world:8080`. Cloudflare closes a
   WebSocket that is idle for 100 s, so the server pings every 30 s.
 - **Cost: no new server.** Measured egress with every player walking in
-  one room is about 190 KB/s at 50 players and 2.9 MB/s at 200 (§5.3). The
-  200 figure held all month would be about 7.5 TB, which is the number to
+  one room is about 190 KB/s at 50 players and 3.0 MB/s at 200 (§5.3,
+  2026-12-18). The 200 figure held all month would be about 7.8 TB, which is the number to
   read against the EU node's included traffic; a real town is spread over
   rooms and mostly standing still.
 
@@ -321,7 +321,7 @@ sees whole records and does not change. The "everyone re-broadcasts on
 `onPeerJoin`" behavior costs nothing either, because the server coalesces
 it.
 
-### §5.3 The numbers after the tick (measured 2026-12-08)
+### §5.3 The numbers after the tick (measured 2026-12-08, re-measured 2026-12-18)
 
 _Rewritten 2026-12-08 for #5460 step 1 (measure first). The estimates this
 section held (49 × 10 Hz × ~40 B ≈ 20 KB/s per client down, ≈ 1 MB/s out of
@@ -329,13 +329,26 @@ the relay, with 50 players walking non-stop) are replaced by two measured
 tables: the relay's, from its own harness, and one client's, from the crowd
 probe. Both are one run on one box; re-run them rather than trust a row._
 
+_Re-measured 2026-12-18 for #5460's "before/after numbers" on step 2's
+client half, the Square's cull (#2922: a ghost out of the camera's view,
+plus `BALANCE.townGhostCullMarginPx`, is held and moved but neither drawn
+nor animated). The client's crowd now wears 150 species, 5 % of them shiny,
+and the client table puts the build from before the cull beside `main`, run
+back to back on one box. The relay was re-run too, because it had changed
+since 2026-12-08 (the Helper badge stamped on every `state` frame, a room's
+chat replayed on entry, region rooms)._
+
 **The crowd.** `apps/pmd-world/scripts/load-sweep.mjs` (#1901): N walkers,
 all in `hub` (the worst case), each walking at the client's 160 px/s between
 random points of the Square with 1–8 s pauses, sending presence as the
 client's pacer does (changed keys at most every 200 ms, a full record every
 3 s, quarter-pixel `x`/`y` and whole-degree `hd`), and a Quick Chat line
 every 15–45 s. A town spread over five rooms and mostly standing still
-costs less than this.
+costs less than this. What the walkers wear matters to a client, which loads
+a sprite sheet per species and per shiny coat: the relay table keeps the
+harness's default 7 species in plain coats, comparable with 2026-12-08, and
+the client table takes `--species 150 --shiny 0.05` (Bulbasaur to Mewtwo,
+one walker in 20 shiny), which looks like a town.
 
 **The bars** (#5460's plan): at N = 200 in `hub`, relay tick p99 ≤ 20 ms,
 CPU ≤ 1 core, RSS < 150 MB, no `slowDropped` and ≤ 25 KB/s per client
@@ -347,65 +360,106 @@ empty Square's.
 `node apps/pmd-world/scripts/load-sweep.mjs --walkers 30,50,100,200`, the
 relay started by the harness with stats every second, 20 s measured per N
 after a 10 s warm-up. Fleet box: 4 cores visible, cgroup CPU quota 4,
-8.0 GiB (cgroup limit), Node 22.
+8.0 GiB (cgroup limit), Node 22. Run 2026-12-18:
 
 | N | relay CPU % | RSS MB | bytes out/s | tick p50 ms | tick p99 ms | event-loop p99 ms | slowDropped | per client KB/s p50 / p99 | disconnects |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 30 | 3.2 | 113.7 | 69.4 KB | 0.36 | 0.93 | 1.01 | 0 | 2.3 / 2.3 | 0 |
-| 50 | 3.6 | 116.5 | 185.5 KB | 0.49 | 1.04 | 1.07 | 0 | 3.8 / 3.8 | 0 |
-| 100 | 6.5 | 122.1 | 780.8 KB | 0.86 | 2.14 | 1.90 | 0 | 7.8 / 7.8 | 0 |
-| 200 | 9.3 | 134.3 | 2933.7 KB | 1.50 | 3.13 | 2.46 | 0 | 14.5 / 14.6 | 0 |
+| 30 | 2.4 | 120.9 | 72.7 KB | 0.26 | 1.27 | 0.90 | 0 | 2.4 / 2.4 | 0 |
+| 50 | 2.8 | 121.9 | 189.0 KB | 0.39 | 2.04 | 1.38 | 0 | 3.8 / 3.8 | 0 |
+| 100 | 3.3 | 129.4 | 750.6 KB | 0.53 | 1.89 | 1.01 | 0 | 7.5 / 7.5 | 0 |
+| 200 | 7.2 | 140.0 | 3015.6 KB | 1.24 | 4.76 | 3.02 | 0 | 15.1 / 15.1 | 0 |
 
-Every relay bar passes at N = 200, most by a wide margin: tick p99 3.1 ms
-against 20, a tenth of a core against one, 14.6 KB/s per client against 25.
-RSS (134 MB against 150) is the closest. Egress grows with N² as the tick
-fans every mover out to everyone in the room, about 2.9 MB/s at 200.
+Every relay bar still passes at N = 200, most by a wide margin: tick p99
+4.8 ms against 20, a fourteenth of a core against one, 15.1 KB/s per client
+against 25. RSS (140 MB against 150) is the closest, and the one that moved:
+134.3 MB on 2026-12-08, when tick p99 was 3.1 ms and per-client bytes
+14.6 KB/s. Egress grows with N² as the tick fans every mover out to
+everyone in the room, about 3.0 MB/s at 200.
 
 #### One client
 
 `cd e2e && npx playwright test --config=perf.config.ts
 perf/zosma-crowd.spec.ts` (pmd-online, `e2e/perf/`): one guest in the
 Square of the e2e build, joined to a local relay with 200 seats, while the
-same harness fills `hub` in `--url` mode. Each row is an 8 s window, opened
-2 s after the client draws the crowd: frame time from an in-page
-`requestAnimationFrame` sampler, Phaser's fps and `simSecondsPerSecond` from
-`frameStats()`, the ghosts drawn (`worldGhosts()`), the JS heap in use and
-the long tasks (50 ms and over) in the window. N = 200 draws 199: the world's
-200 seats are the client's and 199 walkers', and the 200th opens the next
-world. Renderer: SwiftShader (ANGLE on Vulkan, software), 1280×720, same box.
+same harness fills `hub` in `--url` mode with the town crowd above. Each row
+is an 8 s window, opened 2 s after the client holds the crowd (or 10 s
+after the harness began dialing, whichever is first): frame time from an
+in-page `requestAnimationFrame` sampler, Phaser's fps and
+`simSecondsPerSecond` from `frameStats()`, the ghosts held
+(`worldGhosts()`) and drawn (those of them `inView`), the JS heap in use and
+the long tasks (50 ms and over) in the window. N = 200 holds 199 at most:
+the world's 200 seats are the client's and 199 walkers', and the 200th
+opens the next world. Renderer: SwiftShader (ANGLE on Vulkan, software),
+1280×720, a fleet box (4 cores, i9-12900K, 8 GiB cgroup limit), 2026-12-18.
 
-| N walkers | ghosts drawn | frame p50 ms | p95 ms | p99 ms | p99 ÷ empty | Phaser fps | sim s/s | JS heap MiB | long tasks |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 0 | 0 | 66.7 | 83.4 | 100.0 | 1.00× | 19 | 1 | 61.3 | 80 |
-| 30 | 30 | 83.3 | 83.4 | 83.4 | 0.83× | 17 | 1.01 | 77.8 | 81 |
-| 50 | 50 | 83.3 | 100.0 | 100.0 | 1.00× | 15 | 0.93 | 73.7 | 81 |
-| 100 | 100 | 83.3 | 100.0 | 100.1 | 1.00× | 14 | 1.07 | 65.0 | 81 |
-| 200 | 199 | 100.0 | 100.1 | 183.3 | 1.83× | 12 | 1.16 | 90.1 | 76 |
+**Before** is pmd-online `b9c19731a`, the commit before the cull, built
+from its own worktree with the libraries it pinned; **after** is `main`
+(`a7bf6d94e`). Both ran the same probe, three minutes each, one straight
+after the other. The before run had the town menu's row named as that build
+names it ("Reports & Connection", "Zosma & Reports" since #6979), the one
+line that differs. A build without the cull reports no `inView`, so there
+drawn = held.
+
+| N walkers | build | ghosts held | ghosts drawn | frame p50 ms | p95 ms | p99 ms | p99 ÷ empty | Phaser fps | sim s/s | JS heap MiB | long tasks |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | before | 0 | 0 | 66.7 | 100.1 | 166.7 | 1.00× | 19 | 0.79 | 76.4 | 77 |
+| 0 | after | 0 | 0 | 33.3 | 83.4 | 83.4 | 1.00× | 24 | 1.34 | 74.3 | 80 |
+| 30 | before | 30 | 30 | 83.3 | 100.0 | 166.7 | 1.00× | 17 | 1.37 | 106.9 | 79 |
+| 30 | after | 30 | 24 | 66.6 | 83.4 | 83.4 | 1.00× | 19 | 1 | 107.9 | 81 |
+| 50 | before | 50 | 50 | 83.3 | 166.6 | 183.4 | 1.10× | 14 | 1 | 95.7 | 73 |
+| 50 | after | 50 | 35 | 66.7 | 83.4 | 83.4 | 1.00× | 19 | 0.96 | 121.5 | 81 |
+| 100 | before | 96 | 96 | 83.4 | 100.1 | 166.8 | 1.00× | 13 | 1.03 | 134.5 | 79 |
+| 100 | after | 100 | 81 | 83.3 | 100.0 | 100.1 | 1.20× | 16 | 0.94 | 167.5 | 78 |
+| 200 | before | 173 | 173 | 100.0 | 183.3 | 283.4 | 1.70× | 11 | 1.03 | 167.5 | 73 |
+| 200 | after | 188 | 149 | 100.0 | 116.7 | 150.1 | 1.80× | 11 | 0.92 | 177.2 | 78 |
 
 How to read it:
 
-- **Software GL sets the floor, so only the ratios mean anything.** The
-  empty Square already runs at 19 fps here, and nearly every frame is a long
-  task. A player's GPU starts far lower, and a row is never an absolute
-  number for a phone.
-- **On this box the client bar holds:** frame p99 at 100 ghosts is 1.00×
-  the empty Square's. The bar is coarse at this floor, though. Frame times
-  land on whole vsync steps of 16.7 ms, and an 8 s window of ~100–140
-  frames makes p99 nearly its worst frame. The steadier columns still move:
-  Phaser's fps falls 19 → 14 by 100 ghosts and p50 rises one step
-  (66.7 → 83.3 ms, 1.25×).
-- **Past 100 the client is what gives first.** At 199 ghosts p99 is 1.83×
-  the empty Square and fps 12, while the relay at 200 is nowhere near a bar.
-  The heap stays under 100 MiB throughout.
+- **Software GL sets the floor, so only the ratios mean anything, and two
+  runs differ.** The empty Square ran at 19 fps in one run and 24 in the
+  other, with nothing to draw and nothing in the cull's path, so the box
+  moved that much between two three-minute runs. The before run's empty
+  p99 (166.7 ms) is one slow frame in ~130. Read a column down one run,
+  and across runs only where the gap is larger than the empty rows' gap.
+- **At 1280×720 the cull skips a fifth to a third of the crowd, not most
+  of it.** The camera there sees most of the Square, and the cull's 80 px
+  margin widens that: 24 of 30 ghosts drawn, 35 of 50, 81 of 100, 149 of
+  188. A phone held upright sees far less of the Square and skips more; a
+  big, zoomed-out window skips less.
+- **The client bar holds after the cull, narrowly:** frame p99 with 81
+  ghosts drawn is 1.20× the empty Square's (bar 1.25×). Before it, 96 drawn
+  read 1.00×, but against the noisy empty p99 above; its fps fell 19 → 13
+  where the after run's fell 24 → 16, about the same share.
+- **Past 100 the client is still what gives first.** At N = 200 both
+  builds run at 11 fps, and p99 is 1.7–1.8× the empty Square in both, with
+  149 or 173 ghosts drawn. Culling a fifth of the crowd does not buy back a
+  crowd of 200 on this viewport; the frame is still drawing about 150.
+- **150 species cost memory; the frames stay where 7 species had them.**
+  The JS heap goes
+  from ~75 MiB empty to ~170–180 MiB at 200, against 61 → 90 MiB with 7
+  species on 2026-12-08 (the sheets' GPU textures are not in that figure).
+  Frame times at 200 are in the same place as that run's (p99 183 ms,
+  fps 12). The cull does not lower the heap: an off-screen ghost keeps its
+  sprite.
+- **The crowd was not all held when two windows opened.** The before run
+  held 96 of 100 and 173 of 199, the after run 100 and 188: with 150
+  species a ghost takes longer to appear than the 10 s the probe waits.
+  The rows are read as held, not as N.
 - `simSecondsPerSecond` holds near 1 in every row, so the game clock keeps
   real time under the crowd: a frame is slower, a walk is not.
 
-What the numbers call for: the relay needs neither a shared tick nor the
-view contract to carry 200 in one room; per-client bytes are inside the bar
-at 200. The cost that grows is the client's drawing of ghosts, so the next
-measurement worth having is this probe on a real GPU (a phone among them)
-before deciding whether a client-side draw cap or the view contract comes
-first.
+What the numbers call for: the relay half of step 2 (the view contract, and
+slower updates for distant players) is **not** called for. Every relay bar
+passes at 200 in one room, per-client bytes with 40 % to spare, and the
+cost that grows is the client's drawing. A view contract thins the updates
+a client receives, not the ghosts it draws, and at a desktop viewport the
+camera already sees four fifths of the Square, so it would thin few
+updates there either. The Open items bullet for #5460 gives the condition
+that would call for it. On the client, the cull is in and is cheap, but at
+1280×720 it is a fifth of the draws. The next client measurement worth
+having is this probe on a real GPU, a phone held upright among them (where
+the cull should skip most of the crowd), before deciding whether a draw cap
+on the nearest ghosts is needed for a full Square on a desktop.
 
 ## §6 Authority: a relay, with an allow-list per phase
 
@@ -1543,6 +1597,15 @@ Checked against the code on 2026-12-15, after Zosma's launch (#557). Phase 1,
   Move or Stay (both "Shipped (#6464)" notes in §7a.2).
 - none (an owner call that has not been made, §15 phase 4) Table games
   visible in the world: spectating a Play Yard table from the room.
+- #5460: the relay half of step 2, the view contract and slower updates
+  for distant players, is not built: the 2026-12-18 run (§5.3) does not
+  call for it. It is called for when a §5.3 relay run at N = 200 in `hub`
+  fails a relay bar (RSS reaching 150 MB is the nearest, at 140; per-client
+  p99 over 25 KB/s; tick p99 over 20 ms; any `slowDropped`), or when a
+  client profile on a real GPU shows receiving and moving the off-screen
+  ghosts' presence, rather than drawing the ghosts in view, as the cost of a
+  full Square. Then it is built relay first, under the `world.ts` two-step
+  version rules, and shipped as one batched image.
 - none (not needed while one pod holds every world, §3.4) Scaling the relay
   past one pod, with a StatefulSet over disjoint slices of `WORLD_NAMES`
   and a directory that aggregates across pods.
