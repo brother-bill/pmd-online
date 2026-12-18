@@ -10,8 +10,10 @@
  *
  * api-time holds no dex, and should not: `@pkmn/data` is client-side weight.
  * What it needs is exactly the edges the Spring can walk, so this writes them
- * into `@singularity/pmd-contracts` from the same `evolutionTargets` the
- * Spring's options come from. `evolution.spec.ts` compares the two in both
+ * into `@singularity/pmd-contracts` from the same `evolutionTargets` and
+ * `regionalEvolutionTargets` the Spring's options come from. A regional
+ * edge (Cubone → Marowak-Alola) is written without its region: the register
+ * accepts the pair, and the Spring alone decides where it is offered. `evolution.spec.ts` compares the two in both
  * directions, so a dex bump that adds or drops an edge fails the unit suite
  * until this is re-run.
  *
@@ -30,7 +32,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pmdGenerations } from '../src/app/shared/lib/pokemon-data/pmd-generations.ts';
-import { evolutionTargets } from '../src/app/features/dungeon/lib/progression/evolution.ts';
+import { evolutionTargets, regionalEvolutionTargets } from '../src/app/features/dungeon/lib/progression/evolution.ts';
 import { packageDir } from './package-dir.ts';
 
 const TARGET = join(
@@ -47,7 +49,12 @@ const MIN_EDGES = 400;
 
 const edges = new Map<string, { dexNo: number; from: Set<string> }>();
 for (const species of pmdGenerations.get(9).species) {
-    for (const { toSpecies, toDexNo } of evolutionTargets(species.name)) {
+    // A regional edge (Cubone → Marowak-Alola) goes in without its region:
+    // which region's form a Pokémon may take is the Spring's to enforce.
+    for (const { toSpecies, toDexNo } of [
+        ...evolutionTargets(species.name),
+        ...regionalEvolutionTargets(species.name),
+    ]) {
         const edge = edges.get(toSpecies) ?? { dexNo: toDexNo, from: new Set<string>() };
         if (edge.dexNo !== toDexNo) {
             console.error(`✖ ${toSpecies} resolves to two dex numbers (${edge.dexNo}, ${toDexNo})`);
@@ -76,10 +83,13 @@ const body = [...edges.entries()]
 
 const content = `// GENERATED FILE — DO NOT EDIT BY HAND.
 //
-// Source: apps/pmd-online \`evolutionTargets\`
-// (shared/lib/dungeon/progression/evolution.ts), the edges the Luminous Spring
-// walks. Regenerate with \`pnpm run generate:evolution-edges\` in apps/pmd-online;
-// \`evolution.spec.ts\` there fails when this table and the Spring disagree.
+// Source: apps/pmd-online \`evolutionTargets\` and \`regionalEvolutionTargets\`
+// (features/dungeon/lib/progression/evolution.ts), the edges the Luminous
+// Spring walks. A regional edge (Cubone → Marowak-Alola) is here without its
+// region: the Spring alone enforces which region's form it offers, as
+// \`REGISTER_FORM_SWAPS\` leaves the hour to it. Regenerate with
+// \`pnpm run generate:evolution-edges\` in apps/pmd-online; \`evolution.spec.ts\`
+// there fails when this table and the Spring disagree.
 //
 // Why this file exists: the Guild Register (doc 28) owns a registered
 // Pokémon's species, and evolution (doc 12) is the one legitimate way it

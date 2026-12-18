@@ -1,11 +1,10 @@
-import { registerEvolution } from '@singularity/pmd-contracts';
+import { EVOLUTION_EDGES, registerEvolution } from '@singularity/pmd-contracts';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { REGIONS } from '../../../../shared/config/regions/regions.config';
 import {
     evolutionFitFor,
     evolutionNeedsFor,
     evolutionOptionsFor,
-    evolutionTargets,
     regionalEvolutionTargets,
 } from './evolution';
 import { REGIONAL_SPRINGS, formRegionOf, regionalSpringAt, regionalSpringFor } from './regional-evolution';
@@ -79,18 +78,21 @@ describe('regional Springs (REGIONAL_SPRINGS)', () => {
         }
     });
 
-    it('keeps base-to-regional edges out of the list the Guild Register is generated from', () => {
-        // Owner, 2026-12-10 (#6340): a regional form enters the register's list
-        // only from a regional form of the same region (Vulpix-Alola → Ninetales-Alola).
+    it('puts every regional edge, from a usual form, in the table the Guild Register accepts', () => {
+        // #6996: the register takes the pair without its region (a registered
+        // Cubone evolved into Marowak-Alola at Saltlight); the Spring alone
+        // decides where it is offered.
+        const missing: string[] = [];
         for (const species of dex().species) {
-            for (const target of evolutionTargets(species.name)) {
-                const into = formRegionOf(dex().species.get(target.toSpecies)!);
-                if (into) expect(formRegionOf(species), `${species.name} → ${target.toSpecies}`).toBe(into);
-            }
-            for (const target of regionalEvolutionTargets(species.name)) {
-                expect(formRegionOf(species), `${species.name} → ${target.toSpecies}`).toBeNull();
+            for (const { toSpecies, toDexNo } of regionalEvolutionTargets(species.name)) {
+                expect(formRegionOf(species), `${species.name} → ${toSpecies}`).toBeNull();
+                const edge = EVOLUTION_EDGES[toSpecies];
+                if (edge?.dexNo !== toDexNo || !edge.from.includes(species.name)) {
+                    missing.push(`${species.name} → ${toSpecies} #${toDexNo}`);
+                }
             }
         }
+        expect(missing).toEqual([]);
     });
 });
 

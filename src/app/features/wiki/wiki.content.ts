@@ -859,7 +859,7 @@ export const REGIONAL_STUCK = REGIONAL_FORMS.filter(row => row.evolution.some(li
 export const REGIONAL_SPRING_LINES = regionalSpringRows().map(row =>
     `${row.adjective} forms evolve at the Luminous Spring at ${row.place}, in ${row.region}: ${listAnd(row.evolutions)}.`);
 
-/** The Guild Register does not record regional evolutions yet, so a registered Pokémon cannot take one. */
+/** The Guild Register does not record every regional evolution, so a registered Pokémon cannot take one (false since #6996; a guard). */
 export const REGIONAL_REGISTER_PENDING = !registerTakesRegionalForms();
 
 

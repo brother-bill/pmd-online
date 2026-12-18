@@ -18,7 +18,7 @@ import {
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
-    REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
+    REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_REGISTER_PENDING, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
     REGIONAL_WILD_COUNT, REGISTER_SECTION_ID, SEAL_TABLE,
     FIRST_CLEAR_RP, RP_SOURCE_TABLE, SIDE_QUEST_RP, boardRpRange,
     COLLAPSE_COST_TEXT, REGISTER_STEPS, RESCUE_CODE_STEPS, RESCUE_ITEM_TEXT, RESCUE_SIDES_TABLE, SOS_HOURS, SOS_STEPS,
@@ -1511,6 +1511,13 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
             expect(text).toContain(`${REGIONAL_EVOLVING.length} regional forms evolve further at the Luminous Spring`);
             expect(text.includes('into its regional evolution yet')).toBe(REGIONAL_STUCK.length > 0);
         });
+    });
+
+    it('drops the registered-Pokémon note once the Guild Register takes regional forms (#6996)', () => {
+        expect(REGIONAL_REGISTER_PENDING).toBe(false);
+        const topic = section('where-pokemon-live').topics.find(t => t.title === 'Regional forms');
+        expect(topic?.note).toBeUndefined();
+        expect(allProse()).not.toContain('cannot evolve from a usual form into a regional one');
     });
 
     it('gives the Guild Register its own section, linked from the contents', () => {

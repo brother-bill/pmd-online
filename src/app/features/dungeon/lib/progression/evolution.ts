@@ -20,11 +20,13 @@ import { evolutionHourAt, type EvolutionHour } from './evolution-hours';
  * Ribbon). Those edges are usual edges, so the Guild Register carries them.
  *
  * A usual form evolving into a regional one (Pikachu into Raichu-Alola,
- * Cubone into Marowak-Alola) stays closed at the town's Spring and in the
- * register: it happens only at the Spring in that form's region
- * (`regional-evolution.ts`), on the same requirement as its usual form where
- * Explorers of Sky has one (Pikachu's Thunder Stone, Cubone's level 28), and
- * otherwise on the fallback above, read off the form itself.
+ * Cubone into Marowak-Alola) stays closed at the town's Spring: it happens
+ * only at the Spring in that form's region (`regional-evolution.ts`), on the
+ * same requirement as its usual form where Explorers of Sky has one
+ * (Pikachu's Thunder Stone, Cubone's level 28), and otherwise on the
+ * fallback above, read off the form itself. The Guild Register carries
+ * those edges without their region (#6996), so a registered Pokémon takes
+ * them too; which region is the Spring's to enforce.
  *
  * A few evolutions depend on the game clock's hour (`HOUR_EVOLUTIONS`,
  * owner 2026-12-14): a Rockruff becomes Lycanroc (Midday Form) by day,
@@ -474,15 +476,16 @@ export function evolutionNeedsFor(
 }
 
 /**
- * Every species `species` can ever become at the Luminous Spring, whatever
- * its level, bag or IQ — the edges `evolutionOptionsFor` filters.
+ * Every species `species` can ever become at the town's Luminous Spring,
+ * whatever its level, bag or IQ — the edges `evolutionOptionsFor` filters
+ * (a regional Spring adds `regionalEvolutionTargets`).
  *
- * This is what the Guild Register learns evolutions from. A registered
- * Pokémon's species is the server's, and evolving it is the one legitimate
- * way that species changes, so api-time accepts a save naming an evolved
- * form only along these edges — shipped to it as `EVOLUTION_EDGES` in
- * `@singularity/pmd-contracts`, generated from here by
- * `scripts/generate-evolution-edges.ts`.
+ * This is what the Guild Register learns evolutions from, with
+ * `regionalEvolutionTargets`. A registered Pokémon's species is the
+ * server's, and evolving it is the one legitimate way that species changes,
+ * so api-time accepts a save naming an evolved form only along these edges
+ * — shipped to it as `EVOLUTION_EDGES` in `@singularity/pmd-contracts`,
+ * generated from here by `scripts/generate-evolution-edges.ts`.
  */
 export function evolutionTargets(species: string): { toSpecies: string; toDexNo: number }[] {
     return evolutionEdges(species).map(({ evolved }) => ({
@@ -497,11 +500,13 @@ export function evolutionTargets(species: string): { toSpecies: string; toDexNo:
  * line (Vulpix-Alola → Ninetales-Alola) is not here: it is a usual edge, in
  * `evolutionTargets`.
  *
- * Kept apart from `evolutionTargets` because the Guild Register does not
- * carry these edges: base-to-regional stays closed there (owner,
- * 2026-12-10), and `EVOLUTION_EDGES` is generated from `evolutionTargets`
- * alone. So the Spring offers one to an unregistered Pokémon only, and a
- * registered one is told why (`EvolutionSite.accepts`, the `register` need).
+ * Kept apart from `evolutionTargets` because these carry a region: the
+ * town's Spring never offers one (owner, 2026-12-10). The Guild Register
+ * accepts them all the same (#6996): `EVOLUTION_EDGES` is generated from
+ * both lists, a regional edge without its region, so a registered Cubone
+ * takes Marowak-Alola at the Sealed Coast as an unregistered one does. The
+ * `register` need (`EvolutionSite.accepts`) stays as a guard for an edge the
+ * register a client talks to has not learned yet.
  */
 export function regionalEvolutionTargets(species: string): { toSpecies: string; toDexNo: number; regionId: string }[] {
     return regionalEdges(species).flatMap(({ evolved, regionId }) =>

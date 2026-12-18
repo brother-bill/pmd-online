@@ -14,6 +14,7 @@ import {
     evolutionTargets,
     hourFormGroups,
     hourFormSwapFor,
+    regionalEvolutionTargets,
     spendableHeldItem,
 } from './evolution';
 
@@ -175,9 +176,13 @@ describe('same-region regional evolutions', () => {
         ]);
     });
 
-    it('keeps base-to-regional closed: a Cubone becomes Marowak only', () => {
+    it('keeps base-to-regional out of the town Spring\'s list, and the register accepts each pair', () => {
+        // #6996: the town's Spring still turns a Cubone into Marowak only; the
+        // regional form is its region's Spring's (`regionalEvolutionTargets`).
+        // The register takes the pair without its region, so a registered
+        // Cubone evolved at Saltlight is not refused.
         expect(targets('Cubone')).toEqual(['Marowak']);
-        const closed: [string, string][] = [
+        const regional: [string, string][] = [
             ['Pikachu', 'Raichu-Alola'],
             ['Cubone', 'Marowak-Alola'],
             ['Exeggcute', 'Exeggutor-Alola'],
@@ -188,13 +193,20 @@ describe('same-region regional evolutions', () => {
             ['Dartrix', 'Decidueye-Hisui'],
             ['Petilil', 'Lilligant-Hisui'],
             ['Rufflet', 'Braviary-Hisui'],
-            ['Sliggoo', 'Goodra-Hisui'],
+            ['Goomy', 'Sliggoo-Hisui'],
             ['Bergmite', 'Avalugg-Hisui'],
         ];
-        for (const [from, to] of closed) {
+        for (const [from, to] of regional) {
             expect(targets(from), from).not.toContain(to);
-            expect(EVOLUTION_EDGES[to]?.from ?? [], to).not.toContain(from);
+            expect(regionalEvolutionTargets(from).map(t => t.toSpecies), from).toContain(to);
+            expect(registerEvolution(from, to), `${from} → ${to}`).toEqual({
+                species: to,
+                dexNo: pmdGenerations.get(9).species.get(to)!.num,
+            });
         }
+        // Goodra-Hisui comes from Sliggoo-Hisui alone, and no regional form of another line opens.
+        expect(registerEvolution('Sliggoo', 'Goodra-Hisui')).toBeNull();
+        expect(registerEvolution('Pikachu', 'Weezing-Galar')).toBeNull();
     });
 
     it('never crosses regions or leaves a regional line for another form of it', () => {
@@ -213,18 +225,21 @@ describe('same-region regional evolutions', () => {
 
 /**
  * The Guild Register accepts a registered Pokémon's evolution only along
- * `EVOLUTION_EDGES`, a table generated from `evolutionTargets`. If the two
+ * `EVOLUTION_EDGES`, a table generated from `evolutionTargets` and
+ * `regionalEvolutionTargets` (a regional edge without its region). If they
  * drift, an evolution the Spring offers becomes a save the server refuses
  * whole — the prod 400 of 2026-09-28 — or the server accepts one the game
  * cannot make. Regenerate with `pnpm run generate:evolution-edges`.
  */
 describe('evolution edges shared with the Guild Register', () => {
     const allSpecies = [...pmdGenerations.get(9).species].map(species => species.name);
+    /** Every species `from` can become at some Spring: the town's edges and the regional ones. */
+    const springTargets = (from: string) => [...evolutionTargets(from), ...regionalEvolutionTargets(from)];
 
     it('every evolution the Spring can make is one the register accepts, with the same dex number', () => {
         const missing: string[] = [];
         for (const from of allSpecies) {
-            for (const { toSpecies, toDexNo } of evolutionTargets(from)) {
+            for (const { toSpecies, toDexNo } of springTargets(from)) {
                 const edge = EVOLUTION_EDGES[toSpecies];
                 if (edge?.dexNo !== toDexNo || !edge.from.includes(from)) {
                     missing.push(`${from} → ${toSpecies} #${toDexNo}`);
@@ -238,7 +253,7 @@ describe('evolution edges shared with the Guild Register', () => {
         const extra: string[] = [];
         for (const [to, { dexNo, from }] of Object.entries(EVOLUTION_EDGES)) {
             for (const source of from) {
-                const real = evolutionTargets(source).some(
+                const real = springTargets(source).some(
                     target => target.toSpecies === to && target.toDexNo === dexNo,
                 );
                 if (!real) extra.push(`${source} → ${to} #${dexNo}`);
@@ -264,14 +279,14 @@ describe('evolution edges shared with the Guild Register', () => {
         // A registered starter or partner, evolved once or twice — possibly
         // twice between two syncs — is compared against what it was minted as.
         for (const minted of Object.keys(REGISTER_SPECIES_DEX)) {
-            const queue = evolutionTargets(minted);
+            const queue = springTargets(minted);
             while (queue.length > 0) {
                 const { toSpecies, toDexNo } = queue.shift()!;
                 expect(registerEvolution(minted, toSpecies), `${minted} → ${toSpecies}`).toEqual({
                     species: toSpecies,
                     dexNo: toDexNo,
                 });
-                queue.push(...evolutionTargets(toSpecies));
+                queue.push(...springTargets(toSpecies));
             }
         }
     });
