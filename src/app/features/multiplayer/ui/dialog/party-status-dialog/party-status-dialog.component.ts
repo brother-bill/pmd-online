@@ -1,6 +1,5 @@
 import { statusNameKey } from '../../../../../shared/lib/status/status-name-key';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { DIALOG_DATA } from '@angular/cdk/dialog';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../../services/party-session.service';
@@ -22,8 +21,6 @@ import {
     type PartyStatusRow,
     type PeerConnectionView,
 } from '../../../lib/party-status';
-import { PartyDiagnosticsPanelComponent } from './party-diagnostics-panel.component';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * Each connection state's full sentence and its glyph. Static keys so
@@ -101,23 +98,23 @@ let nextDialogId = 0;
  * the word "Host" (doc 51 §5), read from `FloorSyncService.hostId`. In town
  * nobody does: the town is a full mesh, and crowning whoever created the
  * party would teach a host that does not exist there.
- * Behind the members list sits the connection diagnostics view
- * (`PartyDiagnosticsPanelComponent`), reachable from the footer in or out of
- * a party, because a join that failed or ended is when it is wanted.
- * The frame supplies the dialog role, focus trap and scroll owner;
- * `DialogService` supplies the gamepad, so keyboard, pad and touch all reach
- * the footer controls.
+ * There is no diagnostics view behind the members list any more (#6979):
+ * it was a read-only history of join attempts, and Report a bug attaches the
+ * same attempts (`IssueSummaryService.bugReportConnection`, doc 51 §6), so
+ * the screen shows the live party and nothing else. Out of a party it says
+ * so in one line.
+ * The frame supplies the dialog role, focus trap, scroll owner and its own
+ * close (the X); `DialogService` supplies the gamepad. With no footer, the
+ * screen closes by Escape, the pad's B or the X.
  */
 @Component({
     selector: 'app-party-status-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        LibGameButtonDirective,
         PmdDialogFrameComponent,
         RankBadgeComponent,
         RegisteredSealComponent,
-        PartyDiagnosticsPanelComponent,
         RegionIconComponent,
     ],
     template: `
@@ -126,9 +123,7 @@ let nextDialogId = 0;
             [title]="t('story.party.status.title')"
             [subtitle]="subtitle()">
             <div class="content">
-                @if (view() === 'diagnostics') {
-                <app-party-diagnostics-panel />
-                } @else if (!session.isActive()) {
+                @if (!session.isActive()) {
                 <p class="notice">{{ t('story.party.status.solo') }}</p>
                 } @else {
                 <p class="count" role="status">
@@ -235,15 +230,6 @@ let nextDialogId = 0;
                 }
                 }
             </div>
-
-            <div class="actions" pmdDialogFooter>
-                <!-- Offered in or out of a party: a join that failed or
-                     ended is exactly when the diagnostics are wanted. The
-                     button stays put while its words change, so focus does. -->
-                <button type="button" libGameBtn variant="secondary" class="diagnostics-toggle" (click)="toggleView()">
-                    {{ t(view() === 'diagnostics' ? 'story.party.status.diag.back' : 'story.party.status.diag.open') }}
-                </button>
-            </div>
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -278,14 +264,6 @@ let nextDialogId = 0;
 
             .link-hint {
                 color: var(--pmd-warn);
-            }
-
-            .actions {
-                display: flex;
-                flex-wrap: wrap;
-                justify-content: flex-end;
-                gap: 8px;
-                margin-top: 8px;
             }
 
             .members {
@@ -457,7 +435,6 @@ export class PartyStatusDialogComponent {
     private readonly trans = inject(TranslationService);
     protected readonly session = inject(PartySessionService);
     protected readonly floorSync = inject(FloorSyncService);
-    private readonly data = inject<PartyStatusData | null>(DIALOG_DATA, { optional: true });
     private readonly eventLog = inject(MpEventLogService);
     /** Prefix for the row heading ids each `<li>` is labelled by. */
     protected readonly idBase = `party-status-${nextDialogId++}`;
@@ -467,9 +444,6 @@ export class PartyStatusDialogComponent {
      * each subject once, so the ping tick does not re-ask.
      */
     protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
-    /** The members list, or the connection diagnostics behind it. */
-    protected readonly view = signal<PartyStatusView>(this.data?.view ?? 'members');
-
     /**
      * Rebuilt on any presence, membership or link change, and on the
      * session's ping tick — which is what moves a row to "stale" when
@@ -589,25 +563,13 @@ export class PartyStatusDialogComponent {
         if (!row.connection) return this.t('story.party.status.conn.self');
         return this.t(CONNECTION_TEXT[row.connection.state].key, { ms: row.connection.rttMs ?? 0 });
     }
-
-    protected toggleView(): void {
-        this.view.update(view => (view === 'diagnostics' ? 'members' : 'diagnostics'));
-    }
-}
-
-export type PartyStatusView = 'members' | 'diagnostics';
-
-export interface PartyStatusData {
-    /** Which view opens first; the members list unless asked otherwise. */
-    view?: PartyStatusView;
 }
 
 /**
- * The one way in. Four entry points open this screen — the town Tab menu,
- * the dungeon ground menu, the dungeon party rail and Play Together (which
- * opens it on the diagnostics after a join that failed or ended).
+ * The one way in. Three entry points open this screen: the dungeon ground
+ * menu, the dungeon party rail and Play Together's in-party Connection
+ * button.
  */
-export function openPartyStatus(dialogService: DialogService, data?: PartyStatusData): void {
-    if (data) dialogService.open<PartyStatusDialogComponent, PartyStatusData>(PartyStatusDialogComponent, { data });
-    else dialogService.open(PartyStatusDialogComponent);
+export function openPartyStatus(dialogService: DialogService): void {
+    dialogService.open(PartyStatusDialogComponent);
 }
