@@ -54,6 +54,13 @@ export function resumedFloorClock(turnsOnFloor: number | undefined, rescued: boo
     return rescued ? undefined : turnsOnFloor;
 }
 
+/** A saved member's vitals: a party member's, or the story guest's. */
+interface SavedVitals {
+    hp: number;
+    maxHp: number;
+    pp: number[];
+}
+
 /**
  * The team's vitals and floor clock for a run's ENTRY save (#6007), the save
  * written the moment the home bag is in the run and before the floor's
@@ -65,13 +72,18 @@ export function resumedFloorClock(turnsOnFloor: number | undefined, rescued: boo
  * run is saved as the rescue left it, everyone at full HP and PP with the
  * clock started again, because the saved row no longer says it was rescued.
  * A fresh run has no vitals to keep: every member spawns full.
+ *
+ * The story guest the resume stands with (bug #7010) is saved the same way:
+ * the floor's guest has not spawned yet, so a live read would park a run
+ * that came back with its guest as one without. A fresh run has none yet
+ * (its guest joins on floor 1, after this save).
  */
-export function entrySaveVitals<M extends { hp: number; maxHp: number; pp: number[] }>(
-    resumed: { party: readonly M[]; rescued: boolean } | null,
+export function entrySaveVitals<M extends SavedVitals, G extends SavedVitals = SavedVitals>(
+    resumed: { party: readonly M[]; rescued: boolean; storyGuest?: G | null } | null,
     turnsOnFloor: number | undefined,
-): { party: M[]; turnsOnFloor: number } {
-    const party = (resumed?.party ?? []).map(member =>
-        resumed?.rescued ? { ...member, hp: member.maxHp, pp: [] } : { ...member },
-    );
-    return { party, turnsOnFloor: turnsOnFloor ?? 0 };
+): { party: M[]; turnsOnFloor: number; storyGuest: G | null } {
+    const rested = <T extends SavedVitals>(member: T): T => (resumed?.rescued ? { ...member, hp: member.maxHp, pp: [] } : { ...member });
+    const party = (resumed?.party ?? []).map(rested);
+    const guest = resumed?.storyGuest;
+    return { party, turnsOnFloor: turnsOnFloor ?? 0, storyGuest: guest ? rested(guest) : null };
 }
