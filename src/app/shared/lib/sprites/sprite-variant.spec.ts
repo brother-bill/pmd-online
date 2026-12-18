@@ -55,7 +55,7 @@ const LUCARIO = [
     v('0003', 'Alternate'),
 ];
 
-/** Gyarados (0130) as the live CDN serves it (2026-12-07): no Mega art (SpriteCollab has none). */
+/** Gyarados (0130) as the live CDN serves it (2026-12-07, unchanged 2026-12-18): no Mega art (SpriteCollab has none). */
 const GYARADOS = [
     v('0000', '0000'),
     v('0000/0000/0002', 'Female', { is_female: true }),
@@ -406,7 +406,11 @@ describe('the variant a manifest draws (player report 2026-12-03: Gimmighoul)', 
 
 describe('Oricorio draws each style as its own form (player report 2026-12-08: Baile drew Pom-Pom)', () => {
     const coat = (id: string, name: string) => ({ animations: {}, metadata: { id, name, path: id.replace(/\//g, '_') } });
-    /** 0741 as SpriteCollab lays it out: Baile at the root, the other styles as forms 0001-0003. */
+    /**
+     * 0741 as SpriteCollab lays it out, and as the CDN serves it since the
+     * 2026-12-09 re-ingest (#6011): Baile at the root, the other styles as
+     * forms 0001-0003.
+     */
     const UPSTREAM = {
         default_variant: '0000',
         variants: {
@@ -420,8 +424,8 @@ describe('Oricorio draws each style as its own form (player report 2026-12-08: B
             '0003/0001': coat('0003/0001', 'Sensu_Shiny'),
         },
     };
-    /** 0741 on the live CDN (2026-12-08): ingested from a SpriteCollab pin older than three of the styles. */
-    const CDN_TODAY = {
+    /** 0741 on the CDN until 2026-12-09: ingested from a SpriteCollab pin older than three of the styles. */
+    const POM_POM_ONLY = {
         default_variant: '0000',
         variants: { '0001': coat('0001', 'Pom_Pom'), '0001/0001': coat('0001/0001', 'Pom_Pom_Shiny') },
     };
@@ -442,9 +446,9 @@ describe('Oricorio draws each style as its own form (player report 2026-12-08: B
         expect(drawnVariantId(UPSTREAM, spriteVariantFor({ species, shiny: true }))).toBe(`${drawn}/0001`);
     });
 
-    it('with only Pom-Pom on the CDN every style stands in as Pom-Pom (the art gap, not the mapping)', () => {
+    it('with only Pom-Pom in the manifest every style stands in as Pom-Pom (the art gap, not the mapping)', () => {
         for (const [species] of STYLES) {
-            expect(drawnVariantId(CDN_TODAY, spriteVariantFor({ species }))).toBe('0001');
+            expect(drawnVariantId(POM_POM_ONLY, spriteVariantFor({ species }))).toBe('0001');
         }
     });
 });

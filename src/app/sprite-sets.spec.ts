@@ -44,9 +44,11 @@ import type { SpriteVariant, SpriteVariantManifest } from './shared/lib/sprites/
 const sets = SETS as SpriteSets;
 
 /**
- * The gaps on the CDN as of 2026-12-05 (`emit:sprite-sets`), by species:
- * 55 of the ~1,170 checked, 25 of them met in the wild. Grouped by what is
+ * The gaps on the CDN as of 2026-12-18 (`emit:sprite-sets`), by species:
+ * 52 of the ~1,170 checked, 24 of them met in the wild. Grouped by what is
  * missing. `stand-in A for B` is manifest keys: drawn A, its own form B.
+ * Oricorio's three styles left on 2026-12-18: the 2026-12-09 re-ingest
+ * (#6011) brought Baile, Pa'u and Sensu.
  */
 const KNOWN: Readonly<Record<string, readonly string[]>> = {
     // ── A form with no sprite: another form of the species stands in. The
@@ -65,12 +67,6 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     Miraidon: ['stand-in 0001 for 0000'],
     'Necrozma-Dawn-Wings': ['stand-in 0000 for 0002'],
     'Necrozma-Dusk-Mane': ['stand-in 0000 for 0001'],
-    // Upstream has every style since 2026-10-11 (Baile 09-14, Pa'u 08-15,
-    // Sensu 10-11); the CDN's SpriteCollab pin is 2026-07-16, so all three
-    // walk as Pom-Pom until the sprites are re-ingested (report 2026-12-08).
-    Oricorio: ['stand-in 0001 for 0000'],
-    'Oricorio-Pa\'u': ['stand-in 0001 for 0002'],
-    'Oricorio-Sensu': ['stand-in 0001 for 0003'],
     'Pikachu-Alola': ['stand-in 0000 for 0013'],
     'Pikachu-Belle': ['stand-in 0000 for 0003'],
     'Pikachu-Hoenn': ['stand-in 0000 for 0009'],
