@@ -68,7 +68,8 @@ const EXCLUSIVE_SHAPE_TEXTURE: Readonly<Record<string, string>> = {
     Veil: 'Silk_Silver.None',
     Hat: 'Crown_Yellow.None',
     Crown: 'Crown_Yellow.None',
-    Helmet: 'Crown_Gray.None',
+    // Not Crown_Gray: the No-Slip Cap wears that icon alone (doc 06 §3.12).
+    Helmet: 'Crown_Yellow.None',
     Mask: 'Mask_Gold.None',
     Rock: 'Rock_Gray.None',
     Pebble: 'Rock_Brown.None',
@@ -95,15 +96,27 @@ const EXCLUSIVE_SHAPE_TEXTURE: Readonly<Record<string, string>> = {
     Seed: 'Seed_Green.None',
     Glasses: 'Specs_DarkBlue.None',
     Sunglasses: 'Specs_DarkBlue.None',
+    Goggles: 'Specs_DarkBlue.None',
+    Specs: 'Specs_DarkBlue.None',
     /** Any shape not named above. */
     '': 'Tag_White.None',
 };
 
+/** An item's shape: the last word of its name. */
+function shapeOf(name: string): string {
+    return name.split(/[\s-]+/).pop() ?? '';
+}
+
 /** The bag icon of the item named `name`, by its shape. */
 export function exclusiveItemTexture(name: string): string {
-    const shape = name.split(/[\s-]+/).pop() ?? '';
-    return EXCLUSIVE_SHAPE_TEXTURE[shape] ?? EXCLUSIVE_SHAPE_TEXTURE[''];
+    return EXCLUSIVE_SHAPE_TEXTURE[shapeOf(name)] ?? EXCLUSIVE_SHAPE_TEXTURE[''];
 }
+
+/**
+ * Shapes named in the plural, which the log calls "some" ("some
+ * Sunglasses"): the spelling alone reads as "a" (`indefinite-item.spec.ts`).
+ */
+const PLURAL_SHAPES: ReadonlySet<string> = new Set(['Glasses', 'Sunglasses', 'Goggles', 'Specs']);
 
 /**
  * The registry row of one source item (doc 88 §3, §6): category and effect
@@ -117,6 +130,7 @@ export function exclusiveItemDef(row: EosExclusiveItem): ItemDef {
     return {
         id: exclusiveItemId(row.name),
         name: row.name,
+        ...(PLURAL_SHAPES.has(shapeOf(row.name)) ? { article: 'some' as const } : {}),
         category: 'exclusive',
         texture: exclusiveItemTexture(row.name),
         buyPrice: 0,
