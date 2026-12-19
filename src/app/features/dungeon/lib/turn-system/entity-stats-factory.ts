@@ -13,6 +13,7 @@ import {
 } from '../../../../shared/lib/pokemon-data';
 import { KECLEON_SPECIES } from '../../../../shared/config/shops/kecleon-shop.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 import { traversalFor } from './terrain-traversal';
 import { isMoveImplemented } from './move-support';
 import type { EntityStats } from './entity-types';
@@ -220,6 +221,16 @@ export function setIqSkillsOff(stats: EntityStats, raw: unknown): void {
     const off = normalizeIqSkillsOff(raw);
     if (off.length > 0) stats.iqSkillsOff = off;
     else delete stats.iqSkillsOff;
+}
+
+/**
+ * A mission outlaw's level (doc 05 §1): `BALANCE.outlawLevelBonus` over the
+ * floor's enemies (`DungeonRunService.enemyLevelFor`), never past
+ * `MAX_LEVEL`. A KO'd outlaw can be recruited like any wild, so its level is
+ * the level that joins (a level-101 Pawniard, Discord 2026-12-12).
+ */
+export function outlawLevel(floorLevel: number): number {
+    return Math.min(MAX_LEVEL, floorLevel + BALANCE.outlawLevelBonus);
 }
 
 /**

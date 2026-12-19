@@ -12,6 +12,7 @@ import type { HttpRequest } from '@angular/common/http';
 import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-api-testing';
 import { RegistryService, REGISTRY_ATTESTATION_PUBLIC_KEY, type AcquisitionAnswer } from './registry.service';
 import { SaveService } from '../save/save.service';
+import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { ServerClock } from '../clock/server-clock.service';
@@ -486,6 +487,17 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
             await registry.acceptGrant(grant, { level: 4 });
 
             expect((await entry(grant.acquisitionKey))?.gender).toBeUndefined();
+        });
+
+        it('writes a recruit over the level cap at MAX_LEVEL, and still seals it (Discord 2026-12-12)', async () => {
+            fakeServer();
+            const { registry, entry } = setup();
+            const grant = await grantedSlot(registry);
+
+            const accepted = await registry.acceptGrant(grant, { level: 105 });
+
+            expect(accepted.seal).toBe('sealed');
+            expect((await entry(grant.acquisitionKey))?.level).toBe(MAX_LEVEL);
         });
 
         it('accepting the same grant twice writes and queues it once', async () => {

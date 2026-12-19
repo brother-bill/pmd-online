@@ -42,6 +42,7 @@ import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.confi
 import {
     isPitBossFloor,
     pitDungeonLevel,
+    pitBossLevel,
     pitEnemyLevel,
     pitFloorInBand,
     pitSegmentDef,
@@ -1522,9 +1523,9 @@ export class DungeonRunService implements RunInPlay {
     }
 
     bossLevel(): number {
-        if (this.isPit()) return pitEnemyLevel(this._pitFloor()) + 5;
+        if (this.isPit()) return pitBossLevel(this._pitFloor());
         const seeded = this._seeded();
-        if (seeded) return pitEnemyLevel(seededRampFloor(seeded, this._seededFloor())) + 5;
+        if (seeded) return pitBossLevel(seededRampFloor(seeded, this._seededFloor()));
         if (this.isRaid()) return raidBossLevel();
         // The boss's opening ease (`dungeonBossLevel`) belongs to its
         // dungeon, as the floors' does; a story descent keeps the plain level.
