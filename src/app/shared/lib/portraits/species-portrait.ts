@@ -1,4 +1,4 @@
-import { arrivedFormVariant, getPMDSpriteInfo, portraitVariantsFor } from '../pokemon-data';
+import { arrivedFormVariant, getPMDSpriteInfo, lookForm, portraitVariantsFor } from '../pokemon-data';
 import type { ArrivedFormName } from '../pokemon-data';
 import { loadPmdDex } from '../pokemon-data/pmd-generations';
 import type { PortraitLoaderService } from './portrait-loader.service';
@@ -41,6 +41,8 @@ export interface PortraitSubject {
     readonly species: string;
     readonly shiny: boolean;
     readonly arrivedAs: ArrivedFormName | null;
+    /** The altcolor form its look draws (`lookForm`), null for its usual colors. */
+    readonly look: string | null;
     readonly [PORTRAIT_SUBJECT]: true;
 }
 
@@ -52,14 +54,20 @@ export interface PortraitPokemon {
     readonly species: string;
     readonly shiny?: boolean | number | null;
     readonly arrivedAs?: ArrivedFormName | null;
+    /** The look a roster entry keeps (`PmdRosterEntry.look`, altcolor-look.ts). */
+    readonly look?: number | null;
+    /** The look a peer's presence carries (`PeerPresence.lk`, 0 = usual). */
+    readonly lk?: number | null;
 }
 
-/** A Pokémon's own portrait: its species, its coat and the form it arrived as. */
+/** A Pokémon's own portrait: its species, its coat, the form it arrived as and its look. */
 export function portraitOf(pokemon: PortraitPokemon): PortraitSubject {
+    const shiny = pokemon.shiny === true || pokemon.shiny === 1;
     return {
         species: pokemon.species,
-        shiny: pokemon.shiny === true || pokemon.shiny === 1,
+        shiny,
         arrivedAs: pokemon.arrivedAs ?? null,
+        look: lookForm({ species: pokemon.species, shiny, look: pokemon.look ?? pokemon.lk }),
     } as PortraitSubject;
 }
 
@@ -70,13 +78,14 @@ export function portraitOf(pokemon: PortraitPokemon): PortraitSubject {
  * `portraitOf`, or its coat is lost.
  */
 export function speciesPortrait(species: string): PortraitSubject {
-    return { species, shiny: false, arrivedAs: null } as PortraitSubject;
+    return { species, shiny: false, arrivedAs: null, look: null } as PortraitSubject;
 }
 
-/** A stable key for a subject: species, coat and the form it is drawn in. */
+/** A stable key for a subject: species, coat, the form it is drawn in and its look. */
 export function portraitSubjectKey(subject: PortraitSubject): string {
     const form = arrivedFormVariant(subject.species, subject.arrivedAs);
-    return `${subject.species}${subject.shiny ? ':shiny' : ''}${form ? `:form:${form}` : ''}`;
+    const look = !form && subject.look ? `:look:${subject.look}` : '';
+    return `${subject.species}${subject.shiny ? ':shiny' : ''}${form ? `:form:${form}` : ''}${look}`;
 }
 
 /**
@@ -160,7 +169,11 @@ export async function loadSpeciesArt(
 }
 
 async function portraitUrl(portraits: SpeciesPortraitSource, subject: PortraitSubject): Promise<string | null> {
-    const wanted = portraitVariantsFor(subject.species, { shiny: subject.shiny, arrivedAs: subject.arrivedAs });
+    const wanted = portraitVariantsFor(subject.species, {
+        shiny: subject.shiny,
+        arrivedAs: subject.arrivedAs,
+        look: subject.look,
+    });
     if (!wanted) return null;
     try {
         const manifest = await portraits.getManifest(wanted.dexId);
