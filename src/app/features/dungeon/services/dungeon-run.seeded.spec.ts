@@ -17,8 +17,8 @@ import { isPitBossFloor, pitDungeonLevel, pitEnemyLevel } from '../../../shared/
  * that is too: a week is played on its Monday's generator, so the week of
  * generator 17's first day (2026-W51, from Monday 2026-12-14) is still 16's.
  */
-// Generator 20 plays from 2026-12-23 (pmd-shared #106), a Wednesday, so its
-// first whole week starts Monday 2026-12-28 (2026 has an ISO week 53).
+// Generator 21 plays from 2026-12-24 (20 from 2026-12-23), a Thursday, so
+// its first whole week starts Monday 2026-12-28 (2026 has an ISO week 53).
 const DAY = '2026-12-28';
 /** A day pinned to the generator before this build's. */
 const OLD_DAY = '2026-12-12';

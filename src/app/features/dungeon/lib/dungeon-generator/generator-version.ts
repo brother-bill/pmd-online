@@ -368,5 +368,32 @@
  *     20%, the Monster House half). Tiny Woods did not move. A v19 code's
  *     floor may promise a buried item or a Monster House a v20 floor does
  *     not have, so it is refused by name.
+ * 21 — fewer traps in a Monster House, and one trap a floor on DL 9-11
+ *     (the seeded runs play 21 from 2026-12-24, the day after 20's first,
+ *     pmd-contracts' `SEEDED_GENERATOR_PINS`). 20 shipped on 2026-12-19,
+ *     so these take a version of their own.
+ *     A Monster House lays at most `BALANCE.floorHazardsByDL`'s
+ *     `houseTrapMax` traps (player report 2026-12-19: six traps in one small
+ *     room on floor 8 of an 18-floor dungeon). The house picks 6-7 of its
+ *     tiles (at least 6, so a small room gets as many as a big one) and
+ *     makes each a trap on a coin flip, Explorers of Sky's rule, which laid
+ *     about 3.5 traps a house on top of the floor's own. Now 2 from DL 15,
+ *     1 at DL 12-14 and none below (`monster_house_trap_max` in the floor
+ *     profile). Every pick still spends its coin flip, so the generator's
+ *     stream stays aligned, and a trap pick past the cap lays nothing (no
+ *     item either: the house's loot is what it was). A floor whose house
+ *     flipped more traps than its cap lost the extra traps, and the
+ *     player's start, which avoids trap tiles, may stand elsewhere.
+ *     DL 9-11's trap density went 1 → 2 (owner on #5508, 2026-12-06,
+ *     written for 20 as #3108 and folded in here once 20 had shipped).
+ *     `RandRange(0, 1)` laid no trap; `RandRange(1, 2)` lays one, which
+ *     spends the trap step's shuffle and draws, so every DL 9-11 floor
+ *     (Lightning Field to Northwind Field) moves from that step on.
+ *     None of the three pinned floors moved (Tiny Woods lays no traps,
+ *     Surrounded Sea B1F and Sky Tower B5F build no house), so
+ *     `floor-purity.spec.ts` gained two that do: Sky Tower B3F seed 26 (its
+ *     house laid four traps and lays two) and Lightning Field B2F (no trap,
+ *     now one). A v20 code's floor may hold traps a v21 floor lacks, so it
+ *     is refused by name.
  */
-export const GENERATOR_VERSION = 20;
+export const GENERATOR_VERSION = 21;

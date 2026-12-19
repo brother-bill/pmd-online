@@ -5351,14 +5351,27 @@ export const BALANCE = {
      * more in its first eight floors. They are 5/8/10/12 now. Every dungeon of a band
      * gets the same chance: no registry row or override moves it, and
      * `floor-generation-profile.spec.ts` measures each band's rate on real
-     * floors. A house also lays traps among its items where the floor lays
-     * traps (about 3.5 a house), on top of the counts below.
+     * floors.
      *
      * What a density lays is dungeon-mystery's draw, not the number itself:
      * `RandRange(floor(d / 2), d)` is `floor(d / 2)` up to `d - 1` traps, so
-     * 1 lays none, 3 lays 1-2 and 5 lays 2-4 (Wonder Tiles are drawn from
-     * the same tiles, `trapIdentityAt`). The wiki's floor-generation page
-     * states those counts from this table.
+     * 1 lays none, 2 lays exactly 1, 3 lays 1-2 and 5 lays 2-4 (Wonder Tiles
+     * are drawn from the same tiles, `trapIdentityAt`). The wiki's
+     * floor-generation page states those counts from this table.
+     *
+     * DL 9-11 was density 1 from 2026-12-04 to generator 21, so it laid
+     * none, against the owner's intent of one a floor (answered on #5508,
+     * 2026-12-06). It is 2 now: one trap a floor.
+     *
+     * `houseTrapMax` is how many traps a Monster House lays among its items
+     * (`monster_house_trap_max`, generator 21; player report 2026-12-19: six
+     * traps in one small room on a DL 15+ floor). The house picks 6-7 of its
+     * tiles and makes each a trap on a coin flip, Explorers of Sky's rule, so
+     * a house laid about 3.5 traps (up to 7) on top of the floor's own. Now a
+     * pick past the cap lays nothing: neither a trap nor an item, so the
+     * house's loot does not grow. The cap is half the floor's own density,
+     * rounded down (2 at DL 15+, 1 at DL 12-14), and 0 below DL 12, where a
+     * floor's own one trap is the band's whole share.
      *
      * Read through `getFloorTrapDensity` / `getMonsterHouseChance`, which
      * `floorGenerationProps` lays into every floor at a dungeon level: an
@@ -5368,11 +5381,11 @@ export const BALANCE = {
      * stays flat (4) on purpose.
      */
     floorHazardsByDL: [
-        { maxDL: 5, trapDensity: 0, monsterHouseChance: 0 },
-        { maxDL: 8, trapDensity: 0, monsterHouseChance: 5 },
-        { maxDL: 11, trapDensity: 1, monsterHouseChance: 8 },
-        { maxDL: 14, trapDensity: 3, monsterHouseChance: 10 },
-        { maxDL: 100, trapDensity: 5, monsterHouseChance: 12 },
+        { maxDL: 5, trapDensity: 0, monsterHouseChance: 0, houseTrapMax: 0 },
+        { maxDL: 8, trapDensity: 0, monsterHouseChance: 5, houseTrapMax: 0 },
+        { maxDL: 11, trapDensity: 2, monsterHouseChance: 8, houseTrapMax: 0 },
+        { maxDL: 14, trapDensity: 3, monsterHouseChance: 10, houseTrapMax: 1 },
+        { maxDL: 100, trapDensity: 5, monsterHouseChance: 12, houseTrapMax: 2 },
     ],
     /**
      * Per-dungeon (or per-mode) floor settings laid OVER the dungeon-level
@@ -5546,8 +5559,9 @@ export const BALANCE = {
      * Nothing in EoS guarantees one, and a floor with trap density 0 lays
      * none. Ours does the same through `trapIdentityAt` (weight 4 in
      * every band of `trap-table.ts`), so before this knob a floor at DL 1-11
-     * never had one (`floorHazardsByDL` lays no traps there) and a floor
-     * from DL 15 had about 8-9%.
+     * never had one (`floorHazardsByDL` laid no traps there) and a floor
+     * from DL 15 had about 8-9%. Since generator 21 a DL 9-11 floor lays one
+     * trap, which may be a Wonder Tile; DL 1-8 still lays none.
      *
      * This roll is the step past EoS: a seeded per-floor chance, independent
      * of trap density, of one more Wonder Tile on a plain room tile
@@ -10283,6 +10297,11 @@ export function getFloorTrapDensity(dungeonLevel: number): number {
 /** Generator monster_house_chance (percent) for a dungeon level (see floorHazardsByDL). */
 export function getMonsterHouseChance(dungeonLevel: number): number {
     return floorHazardsFor(dungeonLevel).monsterHouseChance;
+}
+
+/** Generator monster_house_trap_max: the traps a Monster House may lay at a dungeon level (see floorHazardsByDL). */
+export function getMonsterHouseTrapMax(dungeonLevel: number): number {
+    return floorHazardsFor(dungeonLevel).houseTrapMax;
 }
 
 /** Generator secondary_terrain_density for a DL (see secondaryTerrainDensityByDL). */
