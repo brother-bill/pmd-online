@@ -1,4 +1,4 @@
-import { SEEDED_GENERATOR_PINS } from '@singularity/pmd-contracts';
+import { SEEDED_GENERATOR_PINS, seededGeneratorVersionFor } from '@singularity/pmd-contracts';
 import { GENERATOR_VERSION } from './generator-version';
 
 /**
@@ -31,5 +31,15 @@ describe('the seeded-run generator pin', () => {
             expect(SEEDED_GENERATOR_PINS[i].version).toBeGreaterThan(SEEDED_GENERATOR_PINS[i - 1].version);
             expect(SEEDED_GENERATOR_PINS[i].fromDay > SEEDED_GENERATOR_PINS[i - 1].fromDay).toBe(true);
         }
+    });
+
+    it('plays generator 20 from 2026-12-23, after a deploy carrying it is live (owner 2026-12-19)', () => {
+        // Generator 20 keeps buried items out of rock nothing can open. Every
+        // seeded run of a day is played on one generator, and the deploy that
+        // carries 20 had no date when it was pinned, so its row was moved from
+        // 2026-12-21 to 2026-12-23: a day before it still plays 19.
+        expect(SEEDED_GENERATOR_PINS.find(pin => pin.version === 20)).toEqual({ fromDay: '2026-12-23', version: 20 });
+        expect(seededGeneratorVersionFor('2026-12-22')).toBe(19);
+        expect(seededGeneratorVersionFor('2026-12-23')).toBe(20);
     });
 });

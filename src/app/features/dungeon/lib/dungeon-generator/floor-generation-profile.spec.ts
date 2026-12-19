@@ -14,13 +14,17 @@ import { MAX_LEVEL } from '../../../../shared/types/pokemon';
  * per-dungeon override layer laid over them.
  */
 
-/** The owner's table, by dungeon level, written out rather than read back from BALANCE. */
+/**
+ * The owner's table, by dungeon level, written out rather than read back from
+ * BALANCE. The Monster House column was 0/5/10/15/20 until generator 20
+ * (owner, Discord 2026-12-19: "swung a little too far on the later dungeons").
+ */
 const OWNER_CURVE = [
     { minDl: 1, maxDl: 5, trap: 0, house: 0 },
     { minDl: 6, maxDl: 8, trap: 0, house: 5 },
-    { minDl: 9, maxDl: 11, trap: 1, house: 10 },
-    { minDl: 12, maxDl: 14, trap: 3, house: 15 },
-    { minDl: 15, maxDl: MAX_LEVEL, trap: 5, house: 20 },
+    { minDl: 9, maxDl: 11, trap: 1, house: 8 },
+    { minDl: 12, maxDl: 14, trap: 3, house: 10 },
+    { minDl: 15, maxDl: MAX_LEVEL, trap: 5, house: 12 },
 ] as const;
 
 /** The owner named each band by its first and last dungeon. */
@@ -78,9 +82,10 @@ describe('the dungeon-level curve', () => {
         });
     });
 
-    it('leaves enemy density flat, and the deep floors at the old values', () => {
+    it('leaves enemy density flat, the deep floors at the old trap density, and free roam at the pre-curve figures', () => {
         for (let dl = 1; dl <= MAX_LEVEL; dl++) expect(floorGenerationProfile(dl).floor.enemy_density).toBe(4);
-        // Free roam (no DL) keeps the pre-curve figures too.
+        // Free roam (no DL: the dev generator, an unseeded floor) keeps the
+        // pre-curve figures, the Monster House's 20% included.
         expect(floorGenerationProfile().floor.trap_density).toBe(5);
         expect(floorGenerationProfile().floor.monster_house_chance).toBe(20);
     });
@@ -91,30 +96,64 @@ describe('the dungeon-level curve', () => {
         expect(seeds.some(seed => trapTiles({ seed, dungeonLevel: 20 }) > 0)).toBe(true);
     });
 
-    it('is what the generator builds: no Monster House below DL 6, about one floor in six from DL 15 (Discord 2026-12-11)', () => {
-        // Every profile is an ordinary floor. The generator's GetFloorType
-        // reads a fixed_room_id of 1 to 0x6E as a fixed floor and builds no
-        // Monster House on one, which is how a 1 here hid them all until
-        // generator 18, while the curve above read as if they existed.
+    it('builds ordinary floors: a fixed_room_id of 1 built no Monster House anywhere until generator 18 (Discord 2026-12-11)', () => {
+        // The generator's GetFloorType reads a fixed_room_id of 1 to 0x6E as
+        // a fixed floor and builds no Monster House on one, which is how a 1
+        // here hid them all while the curve above read as if they existed.
         for (let dl = 1; dl <= MAX_LEVEL; dl++) expect(floorGenerationProfile(dl).floor.fixed_room_id, `DL ${dl}`).toBe(0);
         for (const id of [PIT_ID, RAID_ID]) expect(floorGenerationProfile(40, id).floor.fixed_room_id, id).toBe(0);
         expect(floorGenerationProfile().floor.fixed_room_id).toBe(0);
+    });
 
-        const houses = (dl: number, floors: number): number => {
-            let count = 0;
-            for (let i = 0; i < floors; i++) {
-                const steps = DungeonGenerator.generateDungeonSync({ storeAllSteps: false, seed: 5000 + i * 7919, dungeonLevel: dl }).generationSteps;
-                if (steps[steps.length - 1].floor_generation_status.has_monster_house) count++;
-            }
-            return count;
-        };
-        expect(houses(3, 100)).toBe(0);
-        // The setting is rolled only on a floor without a Kecleon Shop, so
-        // the share is about 20% x (1 - 20%) = 16%: 48 of 300, give or take.
-        const deep = houses(20, 300);
-        expect(deep).toBeGreaterThan(24);
-        expect(deep).toBeLessThan(75);
-    }, 30_000); // builds many floors; 5 s is too tight on a loaded CI runner (bump 50098342414)
+    /**
+     * The rate a player meets, on real floors (Discord 2026-12-19: "4 monster
+     * houses ... in one dungeon and its only floor 8/15"). Each band's chance
+     * is a ceiling: a floor with a Kecleon Shop never takes a house, so the
+     * share comes out a little under the setting (about 0.9 of it). Bounds
+     * are the setting give or take 2.5 standard deviations of HOUSE_FLOORS
+     * draws, the low one scaled by the shop-free share. The seeds are fixed,
+     * so the count moves only when the generator or the table does.
+     */
+    const HOUSE_FLOORS = 200;
+    const housesAt = (dl: number, floors: number): number => {
+        let count = 0;
+        for (let i = 0; i < floors; i++) {
+            const seed = 5000 + i * 7919;
+            const steps = DungeonGenerator.generateReachableFloor({ storeAllSteps: false, seed, dungeonLevel: dl }).result.generationSteps;
+            if (steps[steps.length - 1].floor_generation_status.has_monster_house) count++;
+        }
+        return count;
+    };
+
+    it.each(OWNER_CURVE.map(band => [band.minDl, band.maxDl, band.house] as const))('DL %i-%i builds a Monster House on at most %i percent of floors, measured', (minDl, _maxDl, house) => {
+        // The deepest band is measured at Sky Tower's level, the rest at their first.
+        const dl = minDl === 15 ? 21 : minDl;
+        const houses = housesAt(dl, HOUSE_FLOORS);
+        if (house === 0) {
+            expect(houses, `DL ${dl}`).toBe(0);
+            return;
+        }
+        const p = house / 100;
+        const sd = Math.sqrt(HOUSE_FLOORS * p * (1 - p));
+        expect(houses, `DL ${dl}: ${houses} of ${HOUSE_FLOORS}`).toBeGreaterThan(Math.max(0, HOUSE_FLOORS * p * 0.75 - 2.5 * sd));
+        expect(houses, `DL ${dl}: ${houses} of ${HOUSE_FLOORS}`).toBeLessThan(HOUSE_FLOORS * p + 2.5 * sd);
+    }, 60_000); // 200 floors a band; 5 s is too tight on a loaded CI runner (bump 50098342414)
+
+    it("hands every registry dungeon its band's numbers: no dungeon gets more houses or traps than its band (Discord 2026-12-19)", () => {
+        // The generator's only per-dungeon inputs are the dungeon level, the
+        // override row (`floorProfileId`) and the buried-item density, so a
+        // dungeon whose profile equals its level's, buried items aside, gets
+        // exactly the band's measured rate above. A dungeon that "has a lot
+        // more Monster Houses" can only be one whose floor profile says so.
+        for (const def of DUNGEON_REGISTRY) {
+            const dl = dungeonLevel(def.index);
+            const band = OWNER_CURVE.find(b => dl >= b.minDl && dl <= b.maxDl)!;
+            const { floor } = floorGenerationProfile(dl, def.id, def);
+            expect(floor.monster_house_chance, def.id).toBe(band.house);
+            expect(floor.trap_density, def.id).toBe(band.trap);
+            expect({ ...floor, buried_item_density: 0 }, def.id).toEqual({ ...floorGenerationProfile(dl).floor, buried_item_density: 0 });
+        }
+    });
 
     it('is the same table the bare props carry (the treasure sim and the e2e seed checks read those)', () => {
         for (const dl of [1, 6, 9, 12, 15, 60]) {
