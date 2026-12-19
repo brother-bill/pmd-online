@@ -1594,6 +1594,16 @@ export class DungeonScene extends BaseScene {
         // A visit restarted while this preload waited (Try again on a hung
         // build) is no longer this one: nothing below writes over the new one.
         const visit = this.sceneVisit;
+        // This visit's floor items get this visit's manager, made before the
+        // first await. `onCreate` starts at that await and builds floor 1;
+        // when the manager was made after the leader read below, a repeat
+        // visit (the tileset already cached) drew floor 1's items with the
+        // LAST visit's manager, which was then replaced. Every sprite and
+        // stack count it drew had no owner: a pickup took the new manager's
+        // copy and left that one, and no floor change ever cleared it
+        // (Discord "Phantom Items" 2026-12-12, "funny lil tile bug"
+        // 2026-12-13).
+        this.beginItemManagerVisit();
 
         // Read before the build consumes the resume. Try again keeps the
         // kind the run's first visit had: a fresh entry rebuilt on its saved
@@ -1666,8 +1676,8 @@ export class DungeonScene extends BaseScene {
             /* fresh install without a roster — keep the debug default */
         }
 
-        // 1) queue items/objects first
-        this.itemManager = this.injectableService.createInjectableClass(DungeonItemManager, [this]);
+        // 1) queue items/objects first (the manager itself is made above,
+        // before the first await: `beginItemManagerVisit`)
         this.itemManager.preloadItemTextures();
         this.particleLoader.preloadManifest(this);
         // icon/objects/bg/beam registries (doc 30 §3) — the seam every other
@@ -1720,6 +1730,18 @@ export class DungeonScene extends BaseScene {
 
         // 3) finally queue + START tileset load (this starts the single loader pass)
         await this.loadVisitTilesets();
+    }
+
+    /**
+     * A fresh item manager for this visit, the last visit's retired first.
+     * Called at the head of `onPreload`, before anything awaits, so that no
+     * floor build of this visit can draw with another visit's manager. The
+     * old manager's sprites went with the scene's display list at shutdown;
+     * destroying it only drops its hold on them.
+     */
+    private beginItemManagerVisit(): void {
+        this.itemManager?.destroy();
+        this.itemManager = this.injectableService.createInjectableClass(DungeonItemManager, [this]);
     }
 
     /**

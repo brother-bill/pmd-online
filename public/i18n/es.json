@@ -3203,6 +3203,11 @@
                 "forme": "Cambiar a {{forme}}",
                 "forme_hint": "Entra en las mazmorras con esa forma. {{move}} la sigue cambiando en combate",
                 "forme_refused": "Primero aprende {{move}}",
+                "colors_alt": "Colores alternativos",
+                "colors_alt_n": "Colores alternativos {{n}}",
+                "colors_alt_hint": "Muéstralo con sus colores alternativos en las mazmorras, en el pueblo y en su retrato. Solo cambia el aspecto",
+                "colors_usual": "Colores habituales",
+                "colors_usual_hint": "Vuelve a mostrarlo con sus colores habituales",
                 "iq": "Habilidades de CI",
                 "iq_hint": "Activa o desactiva sus habilidades de CI"
             },
@@ -3363,6 +3368,8 @@
                 "town_look_on": "En el pueblo ahora luces como {{name}}. Solo cambia el aspecto: tu líder sigue entrando en las mazmorras.",
                 "town_look_off": "En el pueblo vuelves a lucir como tu líder.",
                 "forme": "{{name}} está ahora en {{forme}} y así entra en las mazmorras.",
+                "colors_alt": "{{name}} luce ahora sus colores alternativos. Solo cambia el aspecto.",
+                "colors_usual": "{{name}} vuelve a lucir sus colores habituales.",
                 "iq_on": "{{skill}} de {{name}} vuelve a estar activada.",
                 "iq_off": "{{skill}} de {{name}} está desactivada. No hace nada en las mazmorras hasta que la vuelvas a activar."
             },
@@ -19388,6 +19395,7 @@
                 "gave-held": "Le diste {{item}} a {{name}}.",
                 "took-held": "Recuperaste {{item}} de {{name}}.",
                 "take-bag-full": "La bolsa está llena ({{used}}/{{max}}), así que {{item}} se queda con {{name}}. Dale a {{name}} un objeto de la bolsa para intercambiarlo.",
+                "give-bag-full": "La bolsa está llena ({{used}}/{{max}}), así que {{name}} no puede cambiar {{held}} por {{item}}. Haz sitio en la bolsa primero.",
                 "take-nothing": "{{name}} no lleva ningún objeto.",
                 "revived": "¡{{item}} se activó! ¡{{name}} se reanimó!",
                 "target-gone": "¡Ese Pokémon ya no está aquí para usarlo!",

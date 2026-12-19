@@ -1356,6 +1356,15 @@ describe('parse gate — presence', () => {
         expect(parsePresence(town)).toEqual(town);
     });
 
+    it('carries the look lk (alt n of the alternate colors), absent from an older peer', () => {
+        expect(parsePresence({ ...minimal, lk: 1 })?.lk).toBe(1);
+        expect(parsePresence({ ...minimal, lk: 0 })?.lk).toBe(0);
+        expect(parsePresence({ ...minimal, lk: 9 })?.lk).toBe(9);
+        expect(parsePresence(minimal)).not.toHaveProperty('lk');
+        // Out of range or not a whole number is a malformed heartbeat, as any field's.
+        for (const lk of [-1, 10, 1.5, '1', null]) expect(parsePresence({ ...minimal, lk }), String(lk)).toBeNull();
+    });
+
     it('reads the heading hd and the elevation z, and leaves both out for an older peer (doc 73)', () => {
         const pose = { ...minimal, x: 412.25, y: 96.75, z: 12.5, hd: 225, dir: 'up-right' };
         expect(parsePresence(pose)).toEqual(pose);

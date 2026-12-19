@@ -66,6 +66,17 @@ export class PokemonSpriteManager {
     /** In-flight upgrades keyed `<variantId>:<animName>` (see loadAnimations). */
     private readonly pendingAnimations = new Map<string, Promise<void>>();
     /**
+     * Borrowed animations: variant id → the variant whose sheets draw the
+     * animations it has none of. Set for a LOOK (an altcolor, `SpriteVariant.look`):
+     * SpriteCollab draws many alts with only some of the base's animations
+     * (owner 2026-12-19: "expect partial animation sets"), so each one the
+     * alt lacks is drawn from the coat it would wear without the look, per
+     * animation, instead of falling back to another animation. The borrowed
+     * sheet keeps its source's texture keys, so a base-coat manager and this
+     * one share one download and one hold count.
+     */
+    private readonly borrowFrom = new Map<string, string>();
+    /**
      * Phaser resources this manager put into the game-wide caches, as
      * `<kind>:<key>` (see `hold`/`destroy`). Tracked because Phaser's
      * texture, JSON, XML and animation managers belong to the GAME, not to
@@ -235,21 +246,50 @@ export class PokemonSpriteManager {
      * drawn inside this cell, centred on the sprite.
      */
     getFrameSize(animName: string, variantId?: string): [number, number] | null {
-        const anim = this.manifest?.variants[variantId ?? this.currentVariant]?.animations[animName];
+        const anim = this.animEntry(variantId ?? this.currentVariant, animName);
         return anim?.frame_width && anim.frame_height ? [anim.frame_width, anim.frame_height] : null;
     }
 
     /** True when the variant's manifest lists the animation at all. */
     hasAnimationInManifest(animName: string, variantId?: string): boolean {
-        const v = variantId ?? this.currentVariant;
-        return !!this.manifest?.variants[v]?.animations[animName];
+        return !!this.animEntry(variantId ?? this.currentVariant, animName);
     }
 
     /** Queuing is not success: failed or evicted atlases must be loadable again. */
     hasAnimationLoaded(animName: string, variantId = this.currentVariant): boolean {
-        const files = this.manifest?.variants[variantId]?.animations[animName]?.files;
-        return !!files?.Anim && this.scene.textures.exists(this.getAnimKey(animName, variantId)) &&
-            (!files.Shadow || this.scene.textures.exists(this.getShadowKey(animName, variantId)));
+        const source = this.animSource(variantId, animName);
+        const files = this.animEntry(variantId, animName)?.files;
+        return !!files?.Anim && this.scene.textures.exists(this.getAnimKey(animName, source)) &&
+            (!files.Shadow || this.scene.textures.exists(this.getShadowKey(animName, source)));
+    }
+
+    /**
+     * The variant whose sheet draws `animName` for `variantId`: its own when
+     * it has one, else the variant it borrows from (`borrowFrom`) when THAT
+     * has one, else itself (nothing to draw, as before).
+     */
+    private animSource(variantId: string, animName: string): string {
+        if (this.manifest?.variants[variantId]?.animations[animName]) return variantId;
+        const from = this.borrowFrom.get(variantId);
+        return from && this.manifest?.variants[from]?.animations[animName] ? from : variantId;
+    }
+
+    /** `animName`'s manifest entry for `variantId`, its own or borrowed (`animSource`). */
+    private animEntry(variantId: string, animName: string): AnimationMetadata | undefined {
+        return this.manifest?.variants[this.animSource(variantId, animName)]?.animations[animName];
+    }
+
+    /** Every animation `variantId` can draw: its own in manifest order, then the borrowed. */
+    private animNames(variantId: string): string[] {
+        const own = Object.keys(this.manifest?.variants[variantId]?.animations ?? {});
+        const from = this.borrowFrom.get(variantId);
+        const borrowed = from ? Object.keys(this.manifest?.variants[from]?.animations ?? {}) : [];
+        return [...own, ...borrowed.filter(name => !own.includes(name))];
+    }
+
+    /** The animations `variantId` draws from another variant's sheets (`borrowFrom`), for diagnostics. */
+    getBorrowedAnimationNames(variantId = this.currentVariant): string[] {
+        return this.animNames(variantId).filter(name => this.animSource(variantId, name) !== variantId);
     }
 
     preloadManifest(): void {
@@ -335,8 +375,7 @@ export class PokemonSpriteManager {
 
     getAnimationNames(variantId?: string): string[] {
         const v = variantId ?? this.currentVariant;
-        const names = Object.keys(this.manifest?.variants[v]?.animations ?? {});
-        return names.filter(n => this.scene.textures.exists(this.getAnimKey(n, v)));
+        return this.animNames(v).filter(n => this.scene.textures.exists(this.getAnimKey(n, this.animSource(v, n))));
     }
 
     /**
@@ -344,14 +383,14 @@ export class PokemonSpriteManager {
      */
     getAvailableDirections(animName: string, variantId?: string): string[] {
         const v = variantId ?? this.currentVariant;
-        const animData = this.manifest?.variants[v]?.animations[animName];
+        const animData = this.animEntry(v, animName);
 
         if (animData?.available_directions) {
             return animData.available_directions;
         }
 
         // Fallback: detect from loaded textures
-        const atlas = this.getAnimKey(animName, v);
+        const atlas = this.getAnimKey(animName, this.animSource(v, animName));
         if (!atlas || !this.scene.textures.exists(atlas)) return [];
 
         const available: string[] = [];
@@ -383,8 +422,21 @@ export class PokemonSpriteManager {
         }
 
         const initialVariant = drawnVariantId(this.manifest, variant) ?? this.manifest.default_variant;
+        this.noteBorrowing(initialVariant, variant);
         if (this.loadedVariants.size === 0) this.currentVariant = initialVariant;
         await this.loadVariant(initialVariant);
+    }
+
+    /**
+     * When `variantId` is the look `want` asked for (an altcolor), borrow the
+     * animations it lacks from the variant the same coat draws without the
+     * look (`borrowFrom`): a shiny alt from the shiny, a plain one from the
+     * base.
+     */
+    private noteBorrowing(variantId: string, want: SpriteVariant | undefined): void {
+        if (!this.manifest || !want?.look || variantId.split('/')[0] !== want.look) return;
+        const usual = drawnVariantId(this.manifest, { ...want, look: undefined });
+        if (usual && usual !== variantId && this.manifest.variants[usual]) this.borrowFrom.set(variantId, usual);
     }
 
     /**
@@ -417,12 +469,10 @@ export class PokemonSpriteManager {
             return;
         }
 
-        // AnimData.xml
-        const animDataKey = this.getAnimDataKey(variantId);
-        this.hold('xml', animDataKey);
-        this.queueResource('xml', animDataKey, () => {
-            this.scene.load.xml(animDataKey, this.url(`${this.variantRel(variantId)}AnimData.xml`));
-        });
+        // AnimData.xml, and the one a borrowed animation's timing is in.
+        this.queueAnimData(variantId);
+        const from = this.borrowFrom.get(variantId);
+        if (from) this.queueAnimData(from);
 
         const animationSet =
             opts?.animations ??
@@ -463,7 +513,7 @@ export class PokemonSpriteManager {
         const waits: Promise<void>[] = [];
         const missing: string[] = [];
         for (const animName of new Set(animNames)) {
-            if (!variant.animations[animName]) continue; // species has no such animation
+            if (!this.animEntry(variantId, animName)) continue; // species has no such animation
             const pending = this.pendingAnimations.get(`${variantId}:${animName}`);
             if (pending) {
                 waits.push(pending);
@@ -567,21 +617,29 @@ export class PokemonSpriteManager {
     ): string[] {
         const variant = this.manifest?.variants[variantId];
         if (!variant) return [];
-        const all = Object.keys(variant.animations);
+        const all = this.animNames(variantId);
         if (!animationSet) return all;
 
+        const has = (animName: string) => !!this.animEntry(variantId, animName);
         const wanted = new Set<string>();
         for (const animName of animationSet) {
-            if (variant.animations[animName]) {
+            if (has(animName)) {
                 wanted.add(animName);
                 continue;
             }
-            const substitute = (ANIMATION_FALLBACKS[animName] ?? []).find(
-                alt => !!variant.animations[alt],
-            );
+            const substitute = (ANIMATION_FALLBACKS[animName] ?? []).find(has);
             if (substitute) wanted.add(substitute);
         }
         return all.filter(animName => wanted.has(animName));
+    }
+
+    /** Queue a variant's AnimData.xml (frame timings) under its own key. */
+    private queueAnimData(variantId: string): void {
+        const animDataKey = this.getAnimDataKey(variantId);
+        this.hold('xml', animDataKey);
+        this.queueResource('xml', animDataKey, () => {
+            this.scene.load.xml(animDataKey, this.url(`${this.variantRel(variantId)}AnimData.xml`));
+        });
     }
 
     /** Asset root for a variant (`sprites/<id>/<variant path>/`). */
@@ -598,32 +656,34 @@ export class PokemonSpriteManager {
     private queueAnimationFiles(variantId: string, animNames: readonly string[]): void {
         const variant = this.manifest?.variants[variantId];
         if (!variant) return;
-        const rel = this.variantRel(variantId);
         const loaded = this.queuedAnimations.get(variantId) ?? new Set<string>();
 
         for (const animName of animNames) {
-            const animData: AnimationMetadata | undefined = variant.animations[animName];
+            const animData: AnimationMetadata | undefined = this.animEntry(variantId, animName);
             if (!animData) continue;
             loaded.add(animName);
+            // A borrowed animation loads from, and is keyed by, its source variant.
+            const source = this.animSource(variantId, animName);
+            const rel = this.variantRel(source);
 
             const anim = animData.files.Anim;
             const shadow = animData.files.Shadow;
             if (anim) {
-                const key = this.getAnimKey(animName, variantId);
+                const key = this.getAnimKey(animName, source);
                 this.hold('tex', key);
                 if (!this.scene.textures.exists(key)) this.queueResource('atlas', key, () => {
                     this.scene.load.atlas(key, this.url(`${rel}${anim.image}`), this.url(`${rel}${anim.json}`));
                 });
             }
             if (shadow) {
-                const key = this.getShadowKey(animName, variantId);
+                const key = this.getShadowKey(animName, source);
                 this.hold('tex', key);
                 if (!this.scene.textures.exists(key)) this.queueResource('atlas', key, () => {
                     this.scene.load.atlas(key, this.url(`${rel}${shadow.image}`), this.url(`${rel}${shadow.json}`));
                 });
             }
             if (animData.files.offset_data) {
-                const key = this.getOffsetKey(animName, variantId);
+                const key = this.getOffsetKey(animName, source);
                 this.hold('json', key);
                 this.queueResource('json', key, () => {
                     this.scene.load.json(key, this.url(`${rel}${animData.files.offset_data}`));
@@ -635,12 +695,25 @@ export class PokemonSpriteManager {
     }
 
     private parseAnimationData(variantId: string): void {
+        const own = this.readAnimData(variantId);
+        if (!own) return;
+        // A borrowed animation's timing is its source's (`borrowFrom`).
+        const from = this.borrowFrom.get(variantId);
+        const borrowed = from ? this.readAnimData(from) : undefined;
+        for (const [name, data] of Object.entries(borrowed ?? {})) {
+            if (!(name in own) && this.animSource(variantId, name) === from) own[name] = data;
+        }
+        this.animationData[variantId] = own;
+    }
+
+    /** One variant's AnimData.xml, parsed and with its `CopyOf` entries resolved. */
+    private readAnimData(variantId: string): Record<string, any> | undefined {
         const animDataKey = this.getAnimDataKey(variantId);
         const xmlData = this.scene.cache.xml.get(animDataKey);
-        if (!xmlData) return;
+        if (!xmlData) return undefined;
 
         const variant = this.manifest?.variants[variantId];
-        if (!variant) return;
+        if (!variant) return undefined;
 
         const animData: Record<string, any> = {};
         const anims = xmlData.querySelectorAll('Anim');
@@ -683,7 +756,7 @@ export class PokemonSpriteManager {
             }
         });
 
-        this.animationData[variantId] = animData;
+        return animData;
     }
 
     /** `only` restricts creation to freshly loaded names (on-demand upgrade). */
@@ -702,7 +775,8 @@ export class PokemonSpriteManager {
 
             // Use available_directions from manifest if present
             const availableDirections =
-                variant.animations[animName]?.available_directions || PMD_DIRECTIONS;
+                this.animEntry(variantId, animName)?.available_directions || PMD_DIRECTIONS;
+            const source = this.animSource(variantId, animName);
             const directionIndices = availableDirections
                 .map(pmdDirIndex)
                 .filter(idx => idx >= 0);
@@ -710,7 +784,7 @@ export class PokemonSpriteManager {
             directionIndices.forEach(dirIndex => {
                 const direction = PMD_DIRECTIONS[dirIndex];
                 const animKey = this.getAnimationKey(animName, direction, variantId);
-                const atlasKey = this.getAnimKey(animName, variantId);
+                const atlasKey = this.getAnimKey(animName, source);
 
                 if (this.scene.textures.exists(atlasKey)) {
                     this.hold('anim', animKey);
@@ -740,7 +814,7 @@ export class PokemonSpriteManager {
 
                 // Create shadow animation
                 const shadowKey = this.getShadowAnimationKey(animName, direction, variantId);
-                const shadowAtlasKey = this.getShadowKey(animName, variantId);
+                const shadowAtlasKey = this.getShadowKey(animName, source);
 
                 if (this.scene.textures.exists(shadowAtlasKey)) {
                     this.hold('anim', shadowKey);
@@ -814,11 +888,12 @@ export class PokemonSpriteManager {
 
     /** The texture key of `animName`'s loaded sheet (one untrimmed grid of frames). */
     getAnimTextureKey(animName: string, variantId?: string): string {
-        return this.getAnimKey(animName, variantId || this.currentVariant);
+        const v = variantId || this.currentVariant;
+        return this.getAnimKey(animName, this.animSource(v, animName));
     }
 
     getOffsetData(animName: string): any {
-        const offsetKey = this.getOffsetKey(animName, this.currentVariant);
+        const offsetKey = this.getOffsetKey(animName, this.animSource(this.currentVariant, animName));
         return this.scene.cache.json.get(offsetKey);
     }
 
@@ -850,7 +925,7 @@ export class PokemonSpriteManager {
     }
 
     _getAnimAtlasKey(animName: string): string {
-        return this.getAnimKey(animName, this.currentVariant);
+        return this.getAnimKey(animName, this.animSource(this.currentVariant, animName));
     }
 
     _getAnimMetadata(animName: string): any {

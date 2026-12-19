@@ -3203,6 +3203,11 @@
                 "forme": "{{forme}}に かえる",
                 "forme_hint": "ダンジョンには この フォルムで 行く。たたかいでは {{move}}で かわる",
                 "forme_refused": "さきに {{move}}を おぼえる",
+                "colors_alt": "べつの いろ",
+                "colors_alt_n": "べつの いろ {{n}}",
+                "colors_alt_hint": "ダンジョンでも 町でも かおでも べつの いろで 見せる。かわるのは 見た目だけ",
+                "colors_usual": "いつもの いろ",
+                "colors_usual_hint": "また いつもの いろで 見せる",
                 "iq": "IQスキル",
                 "iq_hint": "IQスキルを オン・オフする"
             },
@@ -3363,6 +3368,8 @@
                 "town_look_on": "町では {{name}}の すがたに なった。かわるのは 見た目だけ。ダンジョンには リーダーが 行く。",
                 "town_look_off": "町で また リーダーの すがたに なった。",
                 "forme": "{{name}}は {{forme}}に なった。ダンジョンにも この すがたで 行く。",
+                "colors_alt": "{{name}}は べつの いろに なった。かわるのは 見た目だけ。",
+                "colors_usual": "{{name}}は いつもの いろに もどった。",
                 "iq_on": "{{name}}の {{skill}}を オンに もどした。",
                 "iq_off": "{{name}}の {{skill}}を オフにした。オンに もどすまで ダンジョンで はたらきません。"
             },
@@ -19388,6 +19395,7 @@
                 "gave-held": "{{name}}に {{item}}を もたせた。",
                 "took-held": "{{name}}から {{item}}を かえしてもらった。",
                 "take-bag-full": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}は {{name}}が もったままだ。 バッグの どうぐを {{name}}に わたせば いれかえられる。",
+                "give-bag-full": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{name}}の {{held}}を {{item}}と もちかえられない。 さきに バッグを あけよう。",
                 "take-nothing": "{{name}}は なにも もっていない。",
                 "revived": "{{item}}が はつどうした！ {{name}}は ふっかつした！",
                 "target-gone": "その ポケモンは ここに いない！",

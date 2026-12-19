@@ -225,6 +225,24 @@ export function isRouteRequired(act: CampaignRouteAct, dungeonId: string): boole
     return act.requiredGroups.some(group => group.includes(dungeonId));
 }
 
+/**
+ * Is this dungeon still something its act needs, given what is cleared? A
+ * sole requirement always is. One side of an either/or group (Act 3's
+ * Wyvern Hill or Far Amp Plains, where the first dragon door taken is the
+ * story's) stops being one once ANOTHER side of that group is cleared: the
+ * act can then finish without it, and the gate calls it a side trip
+ * (player report 2026-12-19). Both sides cleared: neither is needed alone.
+ */
+export function isRouteStillRequired(
+    act: CampaignRouteAct,
+    dungeonId: string,
+    isCleared: (id: string) => boolean,
+): boolean {
+    return act.requiredGroups.some(
+        group => group.includes(dungeonId) && !group.some(other => other !== dungeonId && isCleared(other)),
+    );
+}
+
 /** How many of the act's requirements are met: each group counts once. */
 export function requiredMet(act: CampaignRouteAct, isCleared: (id: string) => boolean): number {
     return act.requiredGroups.filter(group => group.some(isCleared)).length;

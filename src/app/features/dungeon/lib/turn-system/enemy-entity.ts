@@ -73,6 +73,7 @@ export class EnemyEntity implements DungeonEntity {
 
     private sprite!: Phaser.GameObjects.Sprite;
     private shadow!: Phaser.GameObjects.Sprite;
+    /** Takes back a settle `returnToIdle` left waiting on the walk cycle. */
     private pendingIdleListener?: () => void;
     /** Status badges, stat arrows and aggro markers (doc 30 §3.1, A2). */
     private badges?: StatusBadgeRig;
@@ -147,6 +148,9 @@ export class EnemyEntity implements DungeonEntity {
         // coast drew the sprite (`coastBehindLeader`). A walk the coast
         // foresaw re-enters at the same point through its head start.
         this.endCoast(true);
+        // This turn's own animation decides the pose now, not a settle left
+        // over from the last round (`returnToIdle`).
+        this.clearPendingIdle();
         switch (action.type) {
             case 'move':
                 await this.executeMove(action, engine);
@@ -513,6 +517,7 @@ export class EnemyEntity implements DungeonEntity {
         if (dx !== 0 || dy !== 0) {
             this.direction = deltaToDir(dx, dy);
         }
+        this.clearPendingIdle();
         this.animationDriver.playWalk(this.direction);
         const dist = Math.hypot(worldX - this.sprite.x, worldY - this.sprite.y);
         await new Promise<void>(resolve => {
@@ -582,31 +587,79 @@ export class EnemyEntity implements DungeonEntity {
         return this.animationDriver.preloadAnimations?.(names) ?? Promise.resolve();
     }
 
-    returnToIdle(): void {
+    /**
+     * Settle into the idle pose at the end of a round (foes and partners
+     * alike, `TurnEngine.settleIdle`).
+     *
+     * A body still walking finishes its walk cycle first, so it never snaps
+     * mid-stride. The walk loops (`repeat: -1`), so the cycle's end is its
+     * `animationrepeat`: Phaser never sends `animationcomplete` for a loop,
+     * and waiting on that one left every body that had walked in its walk
+     * until it next acted (Discord report 2026-12-19: a partner that took
+     * one step kept walking on the spot until the player acted again).
+     *
+     * At each cycle's end it idles only when nothing is moving any more:
+     * not while its own slide is in flight, and not while `holdWhile` says
+     * the party walks on (the leader in a step). A held direction keeps the
+     * cycle going, and the next round's `executeAction` takes the pending
+     * idle away, so a partner trailing the leader never flickers to idle
+     * between tiles.
+     */
+    returnToIdle(holdWhile?: () => boolean): void {
         // The entity can be destroyed mid-phase (faint cascade rebuild) —
         // a destroyed sprite has no anims component
         if (!this.sprite?.anims) return;
-        // If a walk animation is playing, wait for it to finish its cycle
-        // before transitioning to idle — prevents mid-frame snapping.
-        if (this.sprite.anims.isPlaying && this.sprite.anims.currentAnim?.key.includes('_Walk_')) {
-            this.clearPendingIdle();
-            const handler = () => {
-                this.pendingIdleListener = undefined;
-                this.sprite.off('animationcomplete', handler);
-                this.animationDriver.setIdle(this.direction);
-            };
-            this.pendingIdleListener = handler;
-            this.sprite.on('animationcomplete', handler);
-        } else {
+        this.clearPendingIdle();
+        if (!this.isWalking()) {
             this.animationDriver.setIdle(this.direction);
+            return;
         }
+        const sprite = this.sprite;
+        const settle = () => {
+            // Something else took over the sprite (a hurt flash, a swing):
+            // whoever started it settles it.
+            if (!this.isWalking()) return this.clearPendingIdle();
+            if (this.cancelWalk || holdWhile?.()) return;
+            this.clearPendingIdle();
+            this.animationDriver.setIdle(this.direction);
+        };
+        // The cycle wraps in the sprite's own update, before the scene's,
+        // where the leader starts the step that follows his landing. So the
+        // question is asked at `postupdate` of the frame it wrapped in, when
+        // that frame's steps have all begun.
+        const events = this.scene.events;
+        if (!events?.on) {
+            sprite.on('animationrepeat', settle);
+            this.pendingIdleListener = () => sprite.off('animationrepeat', settle);
+            return;
+        }
+        let wrapped = false;
+        const onRepeat = () => {
+            wrapped = true;
+        };
+        const onPostUpdate = () => {
+            if (!wrapped) return;
+            wrapped = false;
+            settle();
+        };
+        sprite.on('animationrepeat', onRepeat);
+        events.on('postupdate', onPostUpdate);
+        this.pendingIdleListener = () => {
+            sprite.off('animationrepeat', onRepeat);
+            events.off?.('postupdate', onPostUpdate);
+        };
+    }
+
+    /** The walk loop is what the sprite is playing. */
+    private isWalking(): boolean {
+        const anims = this.sprite?.anims;
+        return !!anims?.isPlaying && !!anims.currentAnim?.key.includes('_Walk_');
     }
 
     private clearPendingIdle(): void {
-        if (this.pendingIdleListener) {
-            this.sprite.off('animationcomplete', this.pendingIdleListener);
-            this.pendingIdleListener = undefined;
-        }
+        const stop = this.pendingIdleListener;
+        this.pendingIdleListener = undefined;
+        stop?.();
     }
 
     async playDamageFlash(): Promise<void> {

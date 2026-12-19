@@ -16,6 +16,10 @@
  * The ids are every dex sprite directory, 0001..1025, not a roster: the
  * spec decides who has to be complete. A 404 is recorded as `missing`.
  *
+ * It also re-writes the game's altcolor table from the new fixture
+ * (`altcolor-looks.generated.ts`, `scripts/lib/altcolor-looks.ts`), so the
+ * looks offered at Chansey follow the same sync.
+ *
  * Run:
  *   pnpm run emit:sprite-sets
  *   ASSET_BASE_URL=... pnpm run emit:sprite-sets
@@ -26,6 +30,7 @@ import { join } from 'node:path';
 import { CORE_SPRITE_ANIMATIONS, coreDirectionGaps, coreGaps } from '../src/testing/sprite-sets.ts';
 import type { SpriteSetEntry, SpriteSets } from '../src/testing/sprite-sets.ts';
 import { assetBase } from './assets/asset-base.ts';
+import { writeAltcolorLooks } from './lib/altcolor-looks.ts';
 
 const ASSET_BASE = assetBase();
 const MAX_SPRITE_ID = 1025;
@@ -118,3 +123,6 @@ console.info(
         `${gapped} with a variant short of a core animation, ` +
         `${turned} with a core sheet short of a direction → ${out}`,
 );
+
+const looks = writeAltcolorLooks(fixture);
+console.info(`altcolor-looks.generated.ts: ${looks.forms} altcolor forms over ${looks.species} species`);

@@ -658,8 +658,12 @@ export interface DungeonEntity {
     getAttackHitDelayMs?(): number;
     /** Length in ms of the attack animation now playing, start to end. */
     getAttackAnimMs?(): number;
-    /** Return the entity to its idle animation (e.g. after movement/attack phase ends). */
-    returnToIdle?(): void;
+    /**
+     * Return the entity to its idle animation (e.g. after movement/attack
+     * phase ends). A walking body finishes its walk cycle first, and while
+     * `holdWhile` answers true (the party walks on) it keeps walking.
+     */
+    returnToIdle?(holdWhile?: () => boolean): void;
     /** Refresh the row of status badges shown above the sprite. */
     updateStatusIndicator?(statuses: EntityStatus[]): void;
     /**
