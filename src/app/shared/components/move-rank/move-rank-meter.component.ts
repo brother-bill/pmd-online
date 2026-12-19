@@ -114,7 +114,9 @@ import { MOVE_RANK_MAX, MOVE_RANK_POINTS_CAP, moveRankAria, type MoveRankProgres
                 position: relative;
                 display: inline-block;
                 box-sizing: border-box;
-                width: 3.2em;
+                /* A host short of room (app-move-row, whose three columns
+                   share the row) may shorten the bar; it stays a bar. */
+                width: var(--move-rank-track-width, 3.2em);
                 height: max(3px, 0.45em);
                 border: max(1px, 0.08em) solid var(--pmd-info);
                 border-radius: 0.25em;

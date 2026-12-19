@@ -5742,7 +5742,6 @@
                 "aria": "{{name}}の つかう わざ",
                 "on": "オン",
                 "off": "オフ",
-                "row_aria": "{{move}}、{{state}}",
                 "hint": "オフにした わざを {{name}}は つかいません。すべて オフなら ふつうの こうげきを します。",
                 "set_off": "{{name}}は {{move}}を つかわなくなった。",
                 "set_on": "{{name}}は また {{move}}を つかう。"
@@ -20076,7 +20075,6 @@
                 "place": "おく",
                 "give_to": "渡す相手…",
                 "unstuck": "うごけない",
-                "hits-allies": " ・ 味方にも当たる",
                 "coop": "つうしん",
                 "options": "オプション",
                 "rest": "やすむ（セーブして でる）",
@@ -20231,7 +20229,12 @@
                     "room": "へや",
                     "self": "じぶん"
                 },
-                "sealed": "ふういん"
+                "sealed": "ふういん",
+                "row": {
+                    "power_aria": "威力{{power}}",
+                    "linked_next": "つぎの わざと れんけつ",
+                    "linked_previous": "まえの わざと れんけつ"
+                }
             },
             "party": {
                 "online": "オンライン",

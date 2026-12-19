@@ -134,7 +134,7 @@ function render(
         );
     const rowLabels = () =>
         [...host().querySelectorAll<HTMLElement>('.menu-item, .lib-game-menu-item')].map(b =>
-            (b.querySelector('.item-name') ?? b).textContent?.trim(),
+            (b.querySelector('app-move-row .name') ?? b.querySelector('.item-name') ?? b).textContent?.trim(),
         );
     return { store, fixture, host, key, click, listbox, option, rowLabels, dialogs };
 }
@@ -329,7 +329,7 @@ describe('ground menu — Team → Moves switches a partner move off and on', ()
         // The Link / Reorder rows under them are dungeon-ground-menu-partner-links.spec's.
         expect(view.rowLabels().slice(0, MOVES.length)).toEqual(MOVES);
         // The state is in WORDS, in the row's accessible name too.
-        expect(view.option(/Ember/)!.getAttribute('aria-label')).toBe('Ember, On, 22 of 25 PP');
+        expect(view.option(/Ember/)!.getAttribute('aria-label')).toBe('Ember, Fire, Special, power 40, 22 of 25 PP, On');
         expect(view.host().querySelector('.menu-info')!.textContent).toContain(
             'Charmander never uses a move you switch off',
         );
@@ -343,8 +343,9 @@ describe('ground menu — Team → Moves switches a partner move off and on', ()
         view.key('Enter');
         expect(view.store.isAllyMoveOff(PARTNER, 'Ember')).toBe(true);
         expect(view.store.allyMovesOffFor(PARTNER)).toEqual(['Ember']);
-        expect(view.option(/Ember/)!.getAttribute('aria-label')).toBe('Ember, Off, 22 of 25 PP');
-        expect(view.option(/Ember/)!.querySelector('.move-pp.empty')!.textContent!.trim()).toBe('22/25 Off');
+        expect(view.option(/Ember/)!.getAttribute('aria-label')).toBe('Ember, Fire, Special, power 40, 22 of 25 PP, Off');
+        // Off in words, in the alert color as the second signal.
+        expect(view.option(/Ember/)!.querySelector('.move-row .state.alert')!.textContent!.trim()).toBe('Off');
         expect(view.store.messages().at(-1)?.key).toBe('story.party.moves.set_off');
 
         // The page stays open, so several can be switched in one visit.
@@ -371,10 +372,13 @@ describe('ground menu — Team → Moves switches a partner move off and on', ()
         openMoves(view);
         await view.fixture.whenStable();
 
-        const facts = MOVES.map(m => view.option(new RegExp(m))!.querySelector('.move-pp')!.textContent!.trim());
-        expect(facts).toEqual(['22/25 On', '35/35 On', '40/40 On']);
-        expect(view.option(/Scratch/)!.getAttribute('aria-label')).toBe('Scratch, On, 35 of 35 PP');
-        expect(view.option(/Ember/)!.querySelector('.move-pp.empty')).toBeNull();
+        const pp = MOVES.map(m => view.option(new RegExp(m))!.querySelector('.move-row .pp')!.textContent!.trim());
+        expect(pp).toEqual(['22/25', '35/35', '40/40']);
+        const states = MOVES.map(m => view.option(new RegExp(m))!.querySelector('.move-row .state')!.textContent!.trim());
+        expect(states).toEqual(['On', 'On', 'On']);
+        expect(view.option(/Scratch/)!.getAttribute('aria-label')).toBe('Scratch, Normal, Physical, power 40, 35 of 35 PP, On');
+        expect(view.option(/Ember/)!.querySelector('.move-row .pp.empty')).toBeNull();
+        expect(view.option(/Ember/)!.querySelector('.move-row .state.alert')).toBeNull();
     });
 
     it('marks a dry move empty while it is still On, and still lets it be switched', async () => {
@@ -390,14 +394,16 @@ describe('ground menu — Team → Moves switches a partner move off and on', ()
         await view.fixture.whenStable();
 
         const ember = view.option(/Ember/)!;
-        expect(ember.querySelector('.move-pp.empty')!.textContent!.trim()).toBe('0/25 On');
-        expect(ember.getAttribute('aria-label')).toBe('Ember, On, 0 of 25 PP');
-        expect(view.option(/Scratch/)!.querySelector('.move-pp.empty')).toBeNull();
+        expect(ember.querySelector('.move-row .pp.empty')!.textContent!.trim()).toBe('0/25');
+        expect(ember.querySelector('.move-row .state')!.textContent!.trim()).toBe('On');
+        expect(ember.getAttribute('aria-label')).toBe('Ember, Fire, Special, power 40, 0 of 25 PP, On');
+        expect(view.option(/Scratch/)!.querySelector('.move-row .pp.empty')).toBeNull();
 
         // Never refused: Enter switches the dry move Off.
         view.key('Enter');
         expect(view.store.isAllyMoveOff(PARTNER, 'Ember')).toBe(true);
-        expect(view.option(/Ember/)!.querySelector('.move-pp.empty')!.textContent!.trim()).toBe('0/25 Off');
+        expect(view.option(/Ember/)!.querySelector('.move-row .pp.empty')!.textContent!.trim()).toBe('0/25');
+        expect(view.option(/Ember/)!.querySelector('.move-row .state.alert')!.textContent!.trim()).toBe('Off');
     });
 
     it('shows the word alone when the partner sends no PP for its moves', async () => {
@@ -405,8 +411,9 @@ describe('ground menu — Team → Moves switches a partner move off and on', ()
         openMoves(view);
         await view.fixture.whenStable();
 
-        expect(view.option(/Ember/)!.querySelector('.move-pp')!.textContent!.trim()).toBe('On');
-        expect(view.option(/Ember/)!.getAttribute('aria-label')).toBe('Ember, On');
+        expect(view.option(/Ember/)!.querySelector('.move-row .pp')!.textContent!.trim()).toBe('');
+        expect(view.option(/Ember/)!.querySelector('.move-row .state')!.textContent!.trim()).toBe('On');
+        expect(view.option(/Ember/)!.getAttribute('aria-label')).toBe('Ember, Fire, Special, power 40, On');
     });
 
     it('an escort takes no switches: no Moves row', () => {
