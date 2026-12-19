@@ -190,6 +190,12 @@ export interface MoveMechanicFields {
     readonly accuracy: number;
     /** `multi-hit.ts`. `null` for a single strike. */
     readonly hits: MoveHitCount | null;
+    /**
+     * `multi-hit.ts`: once the use is over, the user is confused, when one
+     * of its strikes landed damage (Outrage, Thrash, Petal Dance in EoS;
+     * Raging Fury by the same rule). Once per use, never per strike.
+     */
+    readonly confusesUser: boolean;
     /** One per dex secondary, each with its chance from `flinch.ts`, `trapping.ts`, `status-chance.ts` or `stat-stages.ts`. */
     readonly effects: readonly MoveEffect[];
     /** `stat-stages.ts`: a status move's stages on its target, in steps. */

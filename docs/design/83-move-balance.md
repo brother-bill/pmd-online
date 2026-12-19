@@ -231,14 +231,16 @@ The audit's unchecked count is 0.
   Moon and Gigaton Hammer (usable every turn), Core Enforcer (no Gastro Acid),
   Double Shock (keeps its Electric type), Expanding Force (no spread on
   Psychic Terrain), Glaive Rush (no Wide Open state), Psychic Fangs (does not
-  break screens), Raging Fury (one strike, no confusion), Shell Trap (no trap)
-  and Spectral Thief (steals no stages).
+  break screens), Shell Trap (no trap) and Spectral Thief (steals no stages).
+  Raging Fury was one too (one strike, no confusion) until it took Outrage's
+  rampage (§3.1, #7114).
 
 The check also found two EoS moves that play plain damage against their
 Explorers rows, which the audit cannot flag because their names appear in
 the range table: Brick Break shatters the target's Reflect and Light Screen
 in EoS, and Outrage, Thrash and Petal Dance strike 2 to 5 times and then
-confuse their user. Open items tracks both.
+confuse their user. Open items tracks both; the rampage is built (§3.1,
+#7114).
 
 ## 3. The categories
 
@@ -316,6 +318,39 @@ kicks are the only EoS change. None of those pages gives a split for "2 to
 5", so `BALANCE.multihitDistribution` stays. The non-EoS rows go through
 `cappedHitCount` (§4.4). `multi-hit-moves.spec.ts` drives both through the
 real `CombatResolver` on a pinned stream.
+
+**As built (the rampages, #7114, 2026-12-19).** Outrage, Thrash and Petal
+Dance are three more `EOS_HITS` rows at 2 to 5, on
+`BALANCE.multihitDistribution`, and Raging Fury, which no Mystery Dungeon
+game has, takes the same count as a rule row (`RAMPAGE_NON_EOS`). The dex
+gives each one strike and a 2 or 3 turn `lockedmove`. A profile field,
+`confusesUser` (EoS for the three, the rule for Raging Fury, an override can
+take it away), says the user is confused once the use is over:
+`CombatResolver.strikes` applies it once, after the strike loop and beside
+`applyUseSelfBoosts`, through `applyStatusToEntity`. A party member's own
+confusion rides back to its owner as any self status does. The ally scorer
+subtracts `BALANCE.allySelfConfusionCost` (half a foe) times the best odds a
+strike lands, for a partner that can be confused and is not yet.
+Thrash's description no longer promises three strikes in random directions,
+and Raging Fury's line is its override's `pmdDescription`. The fights this
+reaches: the dojo's `marowak-last` (Thrash) and the Enamorus and Eternatus
+boss kits (Outrage).
+
+Behavior (decided):
+
+- **Only when a strike landed damage**, a knockout included, the rule
+  `applyUseSelfBoosts` already holds Close Combat's price to. A use whose
+  every strike missed or did nothing (Wonder Guard), or that found nobody to
+  strike, confuses nobody. A user knocked out mid-use (Rough Skin, Rocky
+  Helmet) is spared.
+- **Own Tempo blocks it**, as it does in the main series: the confusion goes
+  through the status engine's refusal like any other, so the log says the
+  user is unaffected. A user already confused keeps the count it has, with
+  no second line.
+- **Confusion's own length**, Explorers' 7 to 12 turns from the status table
+  (one draw, after the last strike), halved for a boss. No length of its own.
+- **No multi-turn lock.** EoS has none: the next turn is the user's to
+  choose, confused.
 
 ### 3.2 Fixed and level damage (path)
 
@@ -1318,9 +1353,10 @@ check found.
 - #5461 **Brick Break's screen break** (§3.14). EoS's Explorers row: it
   shatters the target's Reflect or Light Screen. Here it is plain damage, and
   Psychic Fangs (doc 83a) takes the same rule once it lands.
-- #5461 **Outrage, Thrash and Petal Dance** (§3.1). EoS's rows: 2 to 5
-  strikes in one use, then the user is confused. Here each is one plain
-  strike, and Raging Fury (doc 83a) takes the same rule once it lands.
+- #7114 done **Outrage, Thrash and Petal Dance** (§3.1). EoS's rows: 2 to 5
+  strikes in one use, then the user is confused. Each now plays that way
+  (`EOS_HITS`, `confusesUser`), and Raging Fury (doc 83a) takes the same
+  rule.
 
 - #6484 done **Recoil on the user's max HP** (§3.7, §4.8). The recoil
   block in `combat-resolver.ts` and the ally scorer's estimate in
