@@ -37,7 +37,7 @@ import { hash32 } from '../../../shared/lib/util/rng';
  * service is a row here plus a branch in `secret-bazaar.ts`.
  */
 export type BazaarServiceKind =
-    /** Kirlia: the whole team back to full HP. */
+    /** Kirlia: the whole team back to full HP and every move to full PP. */
     | 'heal'
     /** Mime Jr.: the leader's Belly back to full. */
     | 'belly'

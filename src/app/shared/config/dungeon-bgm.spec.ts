@@ -1,5 +1,5 @@
 import { DOJO_ID } from './dojo/dojo.config';
-import { DUNGEON_REGISTRY } from './dungeon-registry';
+import { DUNGEON_REGISTRY, getDungeonById, tilesetForFloor } from './dungeon-registry';
 import { catalogTrack } from './music-catalog';
 import {
     AMBIENCE_BGM,
@@ -7,6 +7,7 @@ import {
     CAVESTOP_BGM,
     CLIFF_BGM,
     DUNGEON_BGM,
+    DUNGEON_SECTION_BGM,
     FIELD_BGM,
     FOREST_BGM,
     GARDEN_BGM,
@@ -18,6 +19,7 @@ import {
     SPRING_BGM,
     THEME_BGM,
     bgmForDungeon,
+    bgmForFloor,
 } from './music-registry';
 
 /**
@@ -111,5 +113,50 @@ describe('dungeon regular-floor tracks (DUNGEON_BGM)', () => {
 
     it('the theme-tag fallback is still a catalog track for every tag', () => {
         for (const [tag, track] of Object.entries(THEME_BGM)) expect(catalogTrack(track), tag).toBeDefined();
+    });
+});
+
+describe("deeper sections' own tracks (DUNGEON_SECTION_BGM, #7034)", () => {
+    const sectionOwners = new Map(
+        DUNGEON_REGISTRY.flatMap(def => (def.tilesetSections ?? []).map(section => [section.tileset, def] as const)),
+    );
+
+    it("every row is a section some registry dungeon wears, and says why in words", () => {
+        for (const [tileset, row] of Object.entries(DUNGEON_SECTION_BGM)) {
+            expect(sectionOwners.has(tileset), tileset).toBe(true);
+            expect(row.why.trim().length, tileset).toBeGreaterThan(15);
+        }
+    });
+
+    it("every row is an explore track of the catalog, never retired, never a place's bed, never its dungeon's own track", () => {
+        for (const [tileset, { track }] of Object.entries(DUNGEON_SECTION_BGM)) {
+            const row = catalogTrack(track);
+            expect(row, `${tileset}: ${track}`).toBeDefined();
+            expect(row?.retired, `${tileset}: ${track}`).toBe(false);
+            expect(row?.uses, `${tileset}: ${track} is not an explore track`).toContain('explore');
+            expect(PLACE_BEDS.has(track), `${tileset}: ${track}`).toBe(false);
+            expect(track, tileset).not.toBe(bgmForDungeon(sectionOwners.get(tileset)!));
+        }
+    });
+
+    it("Quicksand Cave plays its own theme above the Pit and the Pit's from its first floor", () => {
+        const cave = getDungeonById('quicksand-cave')!;
+        const pitFrom = cave.tilesetSections![0].fromFloor;
+        const at = (floor: number) => bgmForFloor(cave, tilesetForFloor(cave, floor));
+        expect(at(1)).toBe('explorers_of_sky/1-41-quicksand-cave');
+        expect(at(pitFrom - 1)).toBe('explorers_of_sky/1-41-quicksand-cave');
+        expect(at(pitFrom)).toBe('explorers_of_sky/1-42-quicksand-pit');
+        expect(at(cave.floors)).toBe('explorers_of_sky/1-42-quicksand-pit');
+    });
+
+    it("a section with no row keeps its dungeon's track", () => {
+        const wish = getDungeonById('wish-cave')!;
+        expect(DUNGEON_SECTION_BGM['WishCave2']).toBeUndefined();
+        expect(bgmForFloor(wish, 'WishCave2')).toBe(bgmForDungeon(wish));
+    });
+
+    it("another dungeon's section tileset never brings its track", () => {
+        const woods = getDungeonById('tiny-woods')!;
+        expect(bgmForFloor(woods, 'QuicksandPit')).toBe(bgmForDungeon(woods));
     });
 });

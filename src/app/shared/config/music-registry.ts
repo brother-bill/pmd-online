@@ -8,7 +8,9 @@ import type { DungeonDef, ThemeTag } from './dungeon-registry';
  * extension; MusicService resolves the URL.
  *
  * A dungeon's regular floors loop one track for the whole dungeon (design
- * decision): its row in `DUNGEON_BGM`, else its first theme tag's.
+ * decision): its row in `DUNGEON_BGM`, else its first theme tag's. A deeper
+ * section with its own theme in the original plays that instead
+ * (`DUNGEON_SECTION_BGM`, #7034).
  */
 
 /**
@@ -563,6 +565,31 @@ export const DUNGEON_BGM: Readonly<Record<string, DungeonBgm>> = {
 /** Looping BGM for a dungeon's regular floors: its `DUNGEON_BGM` row, else its first theme tag's. */
 export function bgmForDungeon(def: DungeonDef): string {
     return DUNGEON_BGM[def.id]?.track ?? THEME_BGM[def.themeTags[0]] ?? THEME_BGM.cave;
+}
+
+/**
+ * The tracks of a dungeon's deeper sections (`DungeonDef.tilesetSections`,
+ * #7034), keyed by the section's tileset: the section's own theme in the
+ * original, and only where it has one. A section with no row keeps its
+ * dungeon's track (`bgmForFloor`). `dungeon-bgm.spec.ts` holds every key to
+ * a section some registry row wears, and every track to the catalog's
+ * `explore` tracks.
+ */
+export const DUNGEON_SECTION_BGM: Readonly<Record<string, DungeonBgm>> = {
+    MtThunderPeak: { track: 'rescue_team_dx/1-33-mt-thunder-peak', why: "its own theme: Mt. Thunder Peak, the summit under Zapdos's storm" },
+    QuicksandPit: { track: 'explorers_of_sky/1-42-quicksand-pit', why: "its own theme: Quicksand Pit, the sand's depths before Mesprit" },
+    TemporalSpire: { track: 'explorers_of_sky/1-65-temporal-spire', why: "its own theme: Temporal Spire, the tower's top floors before Dialga" },
+    VastIceMountainPeak: { track: 'explorers_of_sky/1-135-vast-ice-mountain-peak', why: "its own theme: Vast Ice Mountain Peak, the climb's last floors before Kyurem" },
+};
+
+/**
+ * Looping BGM for a regular floor that wears `floorTileset` (the run's
+ * `floorTileset`): its deeper section's own track (`DUNGEON_SECTION_BGM`)
+ * when it is one of `def`'s sections, else the dungeon's (`bgmForDungeon`).
+ */
+export function bgmForFloor(def: DungeonDef, floorTileset: string): string {
+    const isSection = def.tilesetSections?.some(section => section.tileset === floorTileset) ?? false;
+    return (isSection ? DUNGEON_SECTION_BGM[floorTileset]?.track : undefined) ?? bgmForDungeon(def);
 }
 
 /**

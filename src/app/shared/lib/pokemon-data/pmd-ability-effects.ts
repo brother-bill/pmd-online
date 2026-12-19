@@ -293,6 +293,13 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * the Speed drop" has nothing to act on: the turns paralysis takes, it
  * still takes. Neither draws from the seeded stream.
  *
+ * Speed Boost (`speedBoost`) is read there too, for a team body only: one
+ * permanent level as it arrives on each floor (the first, and a resumed
+ * one), then another every `everyTurns` turns it spends there
+ * (`TurnEngine.tickSpeedBoost`). Before 2026-12-19 the first level also
+ * waited `everyTurns` turns, and a floor rarely lasts that long (player
+ * report, owner's call: "floor 1 turn 1, then every 250 turns after").
+ *
  * ## Afflictions the holder spreads
  *
  * `contactStatus` (Static, Poison Point) is the DEFENDER's: a hit on the
@@ -768,7 +775,7 @@ export type PMDAbilityMechanic =
     | { kind: 'surviveOHKO' }
     /** On faint, explode for area damage (Aftermath). */
     | { kind: 'faintExplode' }
-    /** Every `everyTurns` turns on the floor, the holder gains a speed stage (Speed Boost). */
+    /** On arriving on a floor, then every `everyTurns` turns there, the holder gains a speed stage (Speed Boost). */
     | { kind: 'speedBoost'; everyTurns: number }
     /** At end of turn, `chance` to cure all status conditions (Shed Skin). */
     | { kind: 'endTurnCure'; chance: number }
@@ -2241,7 +2248,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Speed Boost': {
         name: 'Speed Boost',
-        description: "On a player's team, it moves one level faster for every 250 turns it spends on a floor, up to the fastest speed.",
+        description: "On a player's team, it moves one level faster as it arrives on each floor, then again every 250 turns it spends there, up to the fastest speed.",
         mechanic: { kind: 'speedBoost', everyTurns: 250 },
     },
     Static: {

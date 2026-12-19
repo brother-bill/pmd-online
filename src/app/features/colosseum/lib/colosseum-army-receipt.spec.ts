@@ -316,7 +316,9 @@ describe('the army grows by one a bout (§1.3)', () => {
                 r = fight(r, 'red').receipt;
             }
         }
-    });
+        // 150 whole runs: over 20 s on a loaded gate runner
+        // (bump 50440538412 timed out here), so it gets a minute.
+    }, 60_000);
 
     it('takes the Spoils after a win, then the next bout', () => {
         const won = fight(started(), 'red').receipt;

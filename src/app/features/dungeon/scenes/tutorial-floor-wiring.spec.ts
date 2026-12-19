@@ -64,7 +64,7 @@ function fixture() {
             isTutorial: () => true, isActive: () => active, isDojo: () => false,
             isPit: () => false, isRaid: () => false, dl: () => 3,
             runSeed: () => seed, floorSeed: () => 42, floorContentsSeed: () => 42, contentsSalt: () => null, stairsLeadToBoss: vi.fn(() => false),
-            endRun: vi.fn(), dungeon: () => undefined,
+            endRun: vi.fn(), dungeon: () => undefined, floorTileset: () => null,
         },
         dungeonLoader: {
             load: async () => true, loadOrStandIn: async (_scene: unknown, mapName: string) => ({ mapName }),

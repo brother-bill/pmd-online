@@ -78,6 +78,7 @@ function harness(options: { running: boolean }) {
             onBossFloor: () => false,
             stairsLeadToBoss: () => false,
             isPit: () => false,
+            floorTileset: () => null,
         },
         battleSfx: { play: vi.fn(async () => undefined) },
         floorSync: { hostCarryEscorts: vi.fn(), reportStairsWait: vi.fn(), stopFloor: vi.fn() },

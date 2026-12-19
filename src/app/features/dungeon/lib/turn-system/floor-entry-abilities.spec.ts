@@ -14,6 +14,7 @@ import {
     abilityFloorEntryFoeDrop,
     abilityFloorEntrySlow,
     abilityFloorEntryStages,
+    abilitySpeedBoostInterval,
 } from './ability-engine';
 import {
     addTimedTravelSpeed,
@@ -33,7 +34,8 @@ import { pushLog, pushLogKeys } from '../../../../../testing/log-text';
  * holder a level faster while it has a harmful status; Slow Start lays a
  * timed slow as its holder arrives on a floor; Intrepid Sword and Dauntless
  * Shield raise a stage there; Supersweet Syrup takes a stage of evasion off
- * the foes in its reach.
+ * the foes in its reach. Speed Boost raises a team body a level there, then
+ * again every interval it spends on the floor (2026-12-19).
  */
 
 /** The seeded stream pinned: a duration roll lands mid-range, and nothing here draws. */
@@ -367,5 +369,82 @@ describe('on floor entry (TurnEngine.applyFloorEntryAbilities)', () => {
         engine.setEnemies([syrup]);
         enterFloor([leader, partner, syrup]);
         expect(draws).not.toHaveBeenCalled();
+    });
+});
+
+describe('Speed Boost: a level on arrival, then one every interval on the floor', () => {
+    const SPEED_BOOST = 'dungeon.log.ability.speed-boost';
+    const INTERVAL = 250;
+
+    interface SpeedBoostEngine { tickSpeedBoost(member: DungeonEntity): void }
+    const tick = (engine: TurnEngine, member: DungeonEntity, turns: number) => {
+        for (let turn = 0; turn < turns; turn++) (engine as unknown as SpeedBoostEngine).tickSpeedBoost(member);
+    };
+
+    it('the ability data is the interval this spec walks', () => {
+        const { leader } = makeEngine('Speed Boost');
+        expect(abilitySpeedBoostInterval(leader)).toBe(INTERVAL);
+    });
+
+    it('arrival: one level and one line; the second comes 250 turns later, not one sooner', () => {
+        const { engine, leader, keys, enterFloor } = makeEngine('Speed Boost');
+        enterFloor([leader]);
+        expect(leader.stats.travelSpeed).toBe(2);
+        expect(keys.filter(key => key === SPEED_BOOST)).toHaveLength(1);
+
+        tick(engine, leader, INTERVAL - 1);
+        expect(leader.stats.travelSpeed).toBe(2);
+        tick(engine, leader, 1);
+        expect(leader.stats.travelSpeed).toBe(3);
+        expect(keys.filter(key => key === SPEED_BOOST)).toHaveLength(2);
+    });
+
+    it('a new floor starts again with the arrival level', () => {
+        const first = makeEngine('Speed Boost');
+        first.enterFloor([first.leader]);
+        tick(first.engine, first.leader, INTERVAL);
+        expect(first.leader.stats.travelSpeed).toBe(3);
+
+        // The stairs: a fresh engine, and the body rebuilt at its permanent level.
+        const next = makeEngine('Speed Boost');
+        next.enterFloor([next.leader]);
+        expect(next.leader.stats.travelSpeed).toBe(2);
+        expect(next.keys.filter(key => key === SPEED_BOOST)).toHaveLength(1);
+        tick(next.engine, next.leader, INTERVAL);
+        expect(next.leader.stats.travelSpeed).toBe(3);
+    });
+
+    it('a partner holds it too; a body without it, a wild holder and a fallen one do not rise', () => {
+        const { engine, leader, partner, keys, enterFloor } = makeEngine('Synchronize', 'Speed Boost');
+        const wild = body('enemy-0', 'Yanmega', 12, 'foe', 'Speed Boost');
+        engine.setEnemies([wild]);
+        enterFloor([leader, partner, wild]);
+        expect(partner.stats.travelSpeed).toBe(2);
+        expect(leader.stats.travelSpeed).toBe(1);
+        expect(wild.stats.travelSpeed).toBe(1);
+        expect(keys.filter(key => key === SPEED_BOOST)).toHaveLength(1);
+
+        const down = makeEngine('Speed Boost');
+        down.leader.stats.hp = 0;
+        down.enterFloor([down.leader]);
+        expect(down.leader.stats.travelSpeed).toBe(1);
+    });
+
+    it('stops at the fastest speed, saying nothing there', () => {
+        const { engine, leader, keys, enterFloor } = makeEngine('Speed Boost');
+        leader.stats.travelSpeed = 4;
+        enterFloor([leader]);
+        tick(engine, leader, INTERVAL);
+        expect(leader.stats.travelSpeed).toBe(4);
+        expect(keys).not.toContain(SPEED_BOOST);
+    });
+
+    it('goes under a timed slow, so the arrival level outlasts it', () => {
+        const { leader, enterFloor } = makeEngine('Speed Boost');
+        addTimedTravelSpeed(leader.stats, -1, 1);
+        enterFloor([leader]);
+        expect(leader.stats.travelSpeed).toBe(1);
+        tickTravelSpeedChanges(leader.stats);
+        expect(leader.stats.travelSpeed).toBe(2);
     });
 });

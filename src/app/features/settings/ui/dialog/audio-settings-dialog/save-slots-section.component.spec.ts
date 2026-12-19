@@ -17,13 +17,12 @@ import type { SaveFileLoadOutcome } from '../../../services/save-slots.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 
-const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as { saveSlots: Record<string, unknown> };
+const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as Record<string, unknown>;
 
-/** The English row for `saveSlots.*`, with `{{param}}`s filled the way the real service does. */
+/** The English row for `key`, with `{{param}}`s filled the way the real service does. */
 function english(key: string, params: Record<string, unknown> = {}): string {
-    const path = key.split('.').slice(1);
-    let node: unknown = en.saveSlots;
-    for (const part of path) node = (node as Record<string, unknown>)[part];
+    let node: unknown = en;
+    for (const part of key.split('.')) node = (node as Record<string, unknown> | undefined)?.[part];
     if (typeof node !== 'string') return key;
     return node.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(params[name]));
 }
@@ -48,7 +47,12 @@ describe('Settings → Save slots', () => {
     async function render(
         pointer?: SaveSlotPointer,
         block: SaveSlotSwitchBlock | null = null,
-        options: { resetBlock?: SaveSlotResetBlock | null; accountBackup?: boolean; account?: boolean } = {},
+        options: {
+            resetBlock?: SaveSlotResetBlock | null;
+            accountBackup?: boolean;
+            account?: boolean;
+            registeredLeftBehind?: number;
+        } = {},
     ): Promise<HTMLElement> {
         stub = saveSlotsStub({ ...(pointer ? { pointer } : {}), block, ...options });
         switchTo = vi.fn((_slot: 1 | 2) => Promise.resolve(false));
@@ -399,6 +403,24 @@ describe('Settings → Save slots', () => {
             expect(confirm).toHaveBeenCalledWith(
                 expect.objectContaining({ note: expect.stringContaining('Slot 1 on your account becomes this save too') }),
             );
+        });
+
+        it('says first how many registered Pokémon the file leaves on the account that registered them (player report 2026-12-12)', async () => {
+            const host = await render(undefined, null, { account: true, registeredLeftBehind: 3 });
+            files.read.mockResolvedValue({ ok: true, blob: BLOB, teamName: 'Team Tide', exportedAt: '2026-11-30T12:00:00.000Z' });
+            await pick(host);
+            const body = (confirm.mock.calls[0]?.[0] as { body: string }).body;
+            expect(body).toContain('replaces Team Ember');
+            expect(body).toContain('3 registered Pokémon in this save will not come along. They stay on the account they were registered on.');
+            expect(body).toContain("#feedback forum on Bill's server");
+            expect(loadFile).toHaveBeenCalledWith(BLOB);
+        });
+
+        it('says nothing of registered Pokémon when none would stay behind', async () => {
+            const host = await render(undefined, null, { account: true });
+            files.read.mockResolvedValue({ ok: true, blob: BLOB, teamName: 'Team Tide', exportedAt: '2026-11-30T12:00:00.000Z' });
+            await pick(host);
+            expect((confirm.mock.calls[0]?.[0] as { body: string }).body).not.toContain('registered');
         });
 
         it('changes nothing when the player says no', async () => {

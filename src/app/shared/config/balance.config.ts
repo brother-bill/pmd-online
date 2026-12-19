@@ -496,6 +496,17 @@ export const BALANCE = {
      */
     coopStrandedGraceMs: 15_000,
     /**
+     * How long a downed co-op player's run is held for a teammate who
+     * DROPPED (left the session while standing in the dungeon) to come
+     * back, before nobody standing ends it as `coopStrandedGraceMs` would
+     * (`PartyDropMemory`, coop-downed-exit.ts). Owner 2026-12-16, after a
+     * player lost their bag in the Pit of 104 Trials when their partner
+     * disconnected as they fell: "I can add a grace timer for reconnecting
+     * so it doesn't just kill the run immediately. maybe something like 5
+     * minutes." Counted from the drop, per teammate.
+     */
+    coopReconnectGraceMs: 5 * 60_000,
+    /**
      * Co-op turn timeout (owner report 2026-09-30: "in multiplayer, after 15
      * seconds, it should just skip the player's turn to try to unsoftlock").
      * A player the round is waiting on who has not acted this long has the
@@ -1544,6 +1555,20 @@ export const BALANCE = {
      * a wild Pokémon of its species and level (`createOutlawStats`).
      */
     outlawStatScalar: 1.1,
+    /**
+     * Levels a mission outlaw stands over its floor (doc 05 §1,
+     * `outlawLevel`), never past `MAX_LEVEL`: a KO'd outlaw can be
+     * recruited, and a level-98 floor made a level-101 Pawniard
+     * (Discord, 2026-12-12).
+     */
+    outlawLevelBonus: 3,
+    /**
+     * Levels a Pit trial's boss stands over the Pit floor's enemies
+     * (`pitBossLevel`), never past `MAX_LEVEL`: the trial prize is the boss
+     * itself, and floor 125's level-100 enemies made a level-105 shiny
+     * (Discord, 2026-12-12).
+     */
+    pitBossLevelBonus: 5,
     /**
      * The personality quiz's balanced draw (owner 2026-12-02: "all starter
      * pokemon are correctly and fairly available"): each question of a
@@ -7459,8 +7484,23 @@ export const BALANCE = {
          * haul is worth crafting, never worth farming for the till.
          */
         haul: {
-            /** One unknown themed recipe per clear, at most (doc 53 §2.1). */
-            scrollChance: 0.04,
+            /**
+             * One unknown themed recipe per clear, at most (doc 53 §2.1).
+             * Was 0.04 until 2026-12-19: a player reported hundreds of runs
+             * without the iron ingot or cloth scroll, and the owner agreed it
+             * was very low. The wiki's crafting page prints this number.
+             */
+            scrollChance: 0.12,
+            /**
+             * The refining recipes the rest of crafting is built on (most
+             * recipes need an ingot, cloth, glass or string), so a clear that
+             * teaches a scroll picks each of these this many times as often
+             * as any other unknown recipe while it is unknown. Plank and
+             * nails are starters, so they are not here. `material-haul.spec.ts`
+             * fails on an id that is not a scroll recipe.
+             */
+            basicRecipes: ['cloth', 'glass', 'iron_ingot', 'string'] as readonly string[],
+            basicRecipeWeight: 3,
             weight: { common: 6, uncommon: 3, rare: 1 },
             rollsBase: 2,
             floorsPerExtraRoll: 5,

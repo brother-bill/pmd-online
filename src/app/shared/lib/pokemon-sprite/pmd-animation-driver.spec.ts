@@ -9,6 +9,7 @@ import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { PMDAnimationDriver, setPokemonBaseTint } from './pmd-animation-driver';
 import { tileToWorld } from '../../config/dungeon-grid/dungeon.config';
 import { dungeonActorDepth, dungeonPropDepth, enableDungeonYSort } from './dungeon-depth';
+import type { Direction8 } from '../../types/grid';
 
 // Measured from assets.tahatime.com/sprites/0025/0000/{Idle,Walk,Attack}-Shadow.json
 // and manifest.json on 2026-10-02. Idle is a 240×448 sheet, NOT a sprite that
@@ -65,8 +66,19 @@ function atlasFrames(key: string, prefix: string, info: typeof ATLAS.Idle) {
     return frames;
 }
 
-async function setup(initial = ['Idle', 'Walk', 'Attack'], opts: { ySorted?: boolean; intendedOnly?: boolean } = {}) {
+async function setup(
+    initial = ['Idle', 'Walk', 'Attack'],
+    opts: {
+        ySorted?: boolean;
+        intendedOnly?: boolean;
+        /** A sheet's `available_directions`, as the CDN's manifest lists a partial one. */
+        directions?: Partial<Record<keyof typeof ATLAS, Direction8[]>>;
+    } = {},
+) {
     const manifest = makeSpriteManifest(Object.keys(ATLAS));
+    for (const [name, listed] of Object.entries(opts.directions ?? {})) {
+        manifest.variants['0000'].animations[name].available_directions = listed;
+    }
     const xml = new DOMParser().parseFromString(`<AnimData><Anims>${Object.entries(ATLAS).map(([name, info]) =>
         `<Anim><Name>${name}</Name><FrameWidth>${info.width}</FrameWidth><FrameHeight>${info.height}</FrameHeight>` +
         `<Durations>${info.durations.map(ticks => `<Duration>${ticks}</Duration>`).join('')}</Durations></Anim>`,
@@ -554,5 +566,94 @@ describe('PMDAnimationDriver.holdFrame (the little dance, doc 71 §15 item 9)', 
         expect(sprite.anims.currentAnim!.key).toContain('_Idle_down');
         expect(sprite.anims.pause).not.toHaveBeenCalled();
         expect(load).toHaveBeenCalledWith(['Walk']);
+    });
+});
+
+describe('PMDAnimationDriver, a sheet short of a direction (Farigiraf, 2026-12-13)', () => {
+    /** The stock fake has no `pause`; Phaser's own stops the clock and sets the frame. */
+    async function partial(directions: Partial<Record<keyof typeof ATLAS, Direction8[]>>) {
+        const ctx = await setup(['Idle', 'Walk', 'Attack'], { directions });
+        for (const target of [ctx.sprite, ctx.shadow]) {
+            const pause = vi.fn((frame?: Animations.AnimationFrame) => {
+                target.anims.isPlaying = false;
+                if (frame) {
+                    animationState.prototype.setCurrentFrame.call(
+                        { parent: target } as unknown as Animations.AnimationState, frame,
+                    );
+                }
+                return target;
+            });
+            Object.assign(target.anims, { pause });
+        }
+        return ctx;
+    }
+    const ALL: Direction8[] = ['down', 'down-right', 'right', 'up-right', 'up', 'up-left', 'left', 'down-left'];
+    /** Farigiraf's Idle on the CDN: every row but `right` (002) and `left` (006). */
+    const FARIGIRAF_IDLE: Direction8[] = ['down', 'down-right', 'up-right', 'up', 'up-left', 'down-left'];
+
+    it('rests facing left on a left-facing frame, never turned to the camera or the wall', async () => {
+        const { driver, sprite, shadow } = await partial({ Idle: FARIGIRAF_IDLE });
+        driver.setIdle('left');
+        expect(sprite.frame.name).toBe('Idle-Anim_007_000.png');
+        expect(shadow.frame.name).toBe('Idle-Shadow_007_000.png');
+        expect(driver.facing, 'the facing is kept for the next walk or turn').toBe('left');
+        driver.setIdle('right');
+        expect(sprite.frame.name).toBe('Idle-Anim_001_000.png');
+        expect(driver.facing).toBe('right');
+    });
+
+    it('draws a species with complete sheets exactly as before', async () => {
+        const { driver, sprite } = await partial({});
+        for (const [row, direction] of ALL.entries()) {
+            driver.setIdle(direction);
+            expect(sprite.frame.name).toBe(`Idle-Anim_${String(row).padStart(3, '0')}_000.png`);
+            expect(driver.facing).toBe(direction);
+        }
+        driver.playAttack('left');
+        expect(sprite.frame.name).toBe('Attack-Anim_006_000.png');
+    });
+
+    it('stands on Walk\'s first frame facing the way asked when no row of the rest is within 45°', async () => {
+        const { driver, sprite, shadow } = await partial({ Idle: ['down', 'up'] });
+        driver.setIdle('left');
+        expect(sprite.anims.currentAnim!.key).toMatch(/_Walk_left$/);
+        expect(sprite.frame.name).toBe('Walk-Anim_006_000.png');
+        expect(shadow.frame.name).toBe('Walk-Shadow_006_000.png');
+        expect(sprite.anims.isPlaying, 'a still, not a walk').toBe(false);
+        expect(driver.facing).toBe('left');
+        driver.setIdle('down');
+        expect(sprite.frame.name).toBe('Idle-Anim_000_000.png');
+    });
+
+    it('swings on the nearest row, and ends a Walk still standing in for a swing as the swing would', async () => {
+        const near = await partial({ Attack: ALL.filter(d => d !== 'right') });
+        near.driver.playAttack('right');
+        expect(near.sprite.frame.name).toBe('Attack-Anim_001_000.png');
+
+        const far = await partial({ Attack: ['up', 'down'] });
+        const fired = vi.fn();
+        const delays: number[] = [];
+        const clock = far.fake.scene.time as unknown as { delayedCall: (ms: number, cb: () => void) => unknown };
+        const inline = clock.delayedCall;
+        vi.spyOn(clock, 'delayedCall').mockImplementation((ms, cb) => {
+            delays.push(ms);
+            return inline(ms, cb);
+        });
+        far.sprite.on('animationcomplete', fired);
+        far.driver.playAttack('left');
+        expect(far.sprite.frame.name).toBe('Walk-Anim_006_000.png');
+        expect(far.driver.facing).toBe('left');
+        const ticks = ATLAS.Attack.durations.reduce((sum, t) => sum + t, 0);
+        expect(delays).toEqual([ticks * (1000 / 60)]);
+        expect(fired, 'the swing lock waits on it').toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a one-row sheet direction-less: the sleep pose lies down whichever way the body faces', async () => {
+        const { driver, sprite, manager } = await partial({ Sleep: ['down'] });
+        await manager.loadAnimations(['Sleep']);
+        driver.setAsleep(true);
+        driver.setIdle('left');
+        expect(sprite.anims.currentAnim!.key).toMatch(/_Sleep_down$/);
+        expect(driver.facing).toBe('left');
     });
 });

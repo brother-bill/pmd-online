@@ -14,6 +14,7 @@ import { firstClearLevelCap } from '../lib/progression/first-clear-cap';
 import type { TurnMessage } from '../../../shared/types/turn-message';
 import { bossLevel, dungeonExpLadderScale, dungeonLevel, enemyLevelForFloor, getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { offlineSeeds, saltedSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { FeatureGateService } from '../../town/services/feature-gate.service';
@@ -58,6 +59,18 @@ describe('DungeonRunService', () => {
             expect(service.enemyLevelFor(floor)).toBe(enemyLevelForFloor(dungeonLevel(thunder.index), floor, thunder.floors));
         }
         expect(service.bossLevel()).toBe(bossLevel(dungeonLevel(thunder.index)));
+    });
+
+    it('never puts a Pit trial boss above MAX_LEVEL, however deep (Discord 2026-12-12)', () => {
+        service.startPitRun(7);
+        service.pitAdvanceTo(50);
+        expect(service.bossLevel()).toBe(service.enemyLevelFor(50) + BALANCE.pitBossLevelBonus);
+        // Floor 125's enemies are level 100: its trial boss stood at 105,
+        // and the trial prize is that boss.
+        for (const floor of [125, 150, 250, 1000]) {
+            service.pitAdvanceTo(floor);
+            expect(service.bossLevel()).toBe(MAX_LEVEL);
+        }
     });
 
     it("pays the run's dungeon's EXP share, and the main quest's in the tutorial and the Pit (owner 2026-12-09)", () => {

@@ -22,6 +22,7 @@ import {
     openingFloorLevelEase,
     DEFAULT_RAMP_FLOORS,
     getDungeonById,
+    tilesetForFloor,
 } from '../../../shared/config/dungeon-registry';
 import {
     storyDescentDungeon,
@@ -42,6 +43,7 @@ import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.confi
 import {
     isPitBossFloor,
     pitDungeonLevel,
+    pitBossLevel,
     pitEnemyLevel,
     pitFloorInBand,
     pitSegmentDef,
@@ -1522,9 +1524,9 @@ export class DungeonRunService implements RunInPlay {
     }
 
     bossLevel(): number {
-        if (this.isPit()) return pitEnemyLevel(this._pitFloor()) + 5;
+        if (this.isPit()) return pitBossLevel(this._pitFloor());
         const seeded = this._seeded();
-        if (seeded) return pitEnemyLevel(seededRampFloor(seeded, this._seededFloor())) + 5;
+        if (seeded) return pitBossLevel(seededRampFloor(seeded, this._seededFloor()));
         if (this.isRaid()) return raidBossLevel();
         // The boss's opening ease (`dungeonBossLevel`) belongs to its
         // dungeon, as the floors' does; a story descent keeps the plain level.
@@ -1549,6 +1551,36 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
+     * The floor of the run's dungeon in that dungeon's OWN floor count. A raid
+     * keeps its source's id (and so its bands and sections) at RAID_FLOORS
+     * deep, and a story descent its own dungeon's at the descent's depth, so
+     * both map the floor there (`bandFloorFor`); every other run is already
+     * in it.
+     */
+    private sourceFloor(def: DungeonDef, floor: number): number {
+        const source = this.isRaid() || this._descent() ? getDungeonById(def.id) : undefined;
+        return source ? bandFloorFor(floor, def.floors, source.floors) : floor;
+    }
+
+    /**
+     * The tileset floor `floor` of this run wears (#7034): the run's
+     * dungeon's deeper section by then (`tilesetForFloor`), read at the
+     * source floor as its spawn bands are. The Pit and a seeded run re-skin
+     * by segment instead (`pitAdvanceTo`, `seededAdvanceTo`), so they wear
+     * the segment dungeon's own tileset. Null outside a run.
+     *
+     * Every client of a party derives it from the same dungeon and floor,
+     * so nothing about it crosses the wire.
+     */
+    floorTileset(floor: number): string | null {
+        const def = this._dungeon();
+        if (!def) return null;
+        if (this.isPit() || this.isSeeded()) return def.tileset;
+        const source = this.isRaid() || this._descent() ? getDungeonById(def.id) : def;
+        return tilesetForFloor(source ?? def, this.sourceFloor(def, floor));
+    }
+
+    /**
      * Enemy pool for a floor (doc 16 unified format), as loader-ready configs
      * (sprite id = padded dex number): entries whose `floors` band includes
      * `floor` (or that are floorless) are eligible, each carrying its
@@ -1570,11 +1602,7 @@ export class DungeonRunService implements RunInPlay {
         if (!def) return [];
         // A story run has its own small pool; the generated tables are keyed by registry ids.
         const table = storyRun(def.id)?.pool ?? tables[def.id] ?? [];
-        // A raid keeps its source's id (and so its bands) at RAID_FLOORS deep;
-        // a story descent its own dungeon's, at the descent's depth.
-        const source = this.isRaid() || this._descent() ? getDungeonById(def.id) : undefined;
-        const band =
-            floor === undefined || !source ? floor : bandFloorFor(floor, def.floors, source.floors);
+        const band = floor === undefined ? undefined : this.sourceFloor(def, floor);
         // The Pit borrows a registry dungeon for a segment: its bands are read
         // across the segment's floors (`pitFloorInBand`), and its levels are
         // the Pit's depth ramp alone, so an entry's EoS `level` is dropped

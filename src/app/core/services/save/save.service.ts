@@ -1,4 +1,5 @@
 import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
+import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
 import { Injectable, inject, isDevMode } from '@angular/core';
@@ -1368,7 +1369,11 @@ export class SaveService {
                 `${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
             species,
             dexNo: parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0,
-            level,
+            // Never above the cap, whoever computed the level: a recruit,
+            // a trial prize or a grant over it (a level-105 Pit shiny,
+            // Discord 2026-12-12) made a row the save contract refuses, and
+            // `level-cap-repair.ts` only mends it on the next open.
+            level: Math.min(MAX_LEVEL, level),
             xp: opts.xp ?? 0,
             moves: opts.moves ?? [],
             heldItem: opts.heldItem ?? null,

@@ -944,7 +944,7 @@
                 "lede": "Swalot abre la boca, expectante. Algo tintinea ahí dentro."
             },
             "offer": {
-                "heal": "Curar a todo el equipo",
+                "heal": "Restaurar los PS y PP de todo el equipo",
                 "belly": "Llenar la barriga",
                 "escape": "Salir de la mazmorra conservándolo todo",
                 "buy": "Comprar: {{item}}",
@@ -954,7 +954,7 @@
             },
             "why": {
                 "broke": "No te lo puedes permitir.",
-                "unhurt": "Aquí no hay nadie herido.",
+                "unhurt": "Aquí a nadie le faltan PS ni PP.",
                 "full": "Ya estás lleno.",
                 "soldOut": "Agotado."
             }
@@ -19801,6 +19801,7 @@
                 "woke-on-new-floor": "Recobraste el sentido en el nuevo piso. 1 PS, ¡ten cuidado!",
                 "carried-out": "¡{{name}} escapó y te sacó de la mazmorra consigo!",
                 "stranded": "No queda nadie de tu equipo en pie en la mazmorra. Tu equipo ha sido enviado de vuelta...",
+                "awaiting-return": "{{name}} perdió la conexión. Tu expedición espera hasta {{minutes}} minutos a que tu equipo vuelva...",
                 "caught-up": "¡Alcanzaste a tu equipo!",
                 "peer-defeated": "¡Un compañero derrotó a {{name}}!",
                 "strike-lost": "¡El movimiento de {{name}} no llegó a realizarse!",
@@ -19823,9 +19824,9 @@
             "bazaar": {
                 "broke": "No te lo puedes permitir.",
                 "gone": "Ya no queda.",
-                "nobody-hurt": "Aquí no hay nadie herido.",
+                "nobody-hurt": "Aquí a nadie le faltan PS ni PP.",
                 "heal-lede": "Kirlia: «A ver…» Una luz cálida envuelve al equipo.",
-                "healed": "¡Todos se curaron! ({{amount}} Poké)",
+                "healed": "¡Todos recuperaron sus PS y PP! ({{amount}} Poké)",
                 "belly-full": "Estás lleno.",
                 "belly-lede": "Mime Jr.: «¡Come, come!»",
                 "belly-filled": "¡Tu barriga se llenó! ({{amount}} Poké)",
@@ -21802,6 +21803,11 @@
             "not_kept_guest": "Este dispositivo no pudo guardar una copia de tu partida de invitado, así que si empiezas una partida nueva aquí, la perderás.",
             "caption_guest": "Tu partida de invitado",
             "adopt_guest": "Moverla a esta cuenta"
+        },
+        "left_behind": {
+            "count_one": "1 Pokémon registrado de esta partida no vendrá contigo. Se queda en la cuenta en la que se registró.",
+            "count_other": "{{count}} Pokémon registrados de esta partida no vendrán contigo. Se quedan en la cuenta en la que se registraron.",
+            "help": "El desarrollador puede mover Pokémon registrados entre cuentas: pídelo en el foro #feedback de {{server}}, el servidor de Discord del juego."
         }
     },
     "common_units": {

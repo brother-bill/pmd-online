@@ -11,6 +11,7 @@
  */
 
 import { SLEEP_POSE_ANIMATIONS } from '../app/shared/config/sprite-animation-sets';
+import { missingDirections } from '../app/shared/lib/pokemon-sprite/drawn-direction';
 
 /**
  * The animations a sprite needs to be COMPLETE, each with the names that
@@ -35,6 +36,25 @@ export function coreGaps(animationNames: Iterable<string>): string[] {
         .map(([core]) => core);
 }
 
+/**
+ * The core animations (by manifest name: `Idle`, `Walk`, `Sleep`…) whose
+ * sheet lacks a direction, each with the directions it lacks. A sheet drawn
+ * in one direction only lacks nothing (every Sleep sheet is `down`-only);
+ * the driver draws such a gap through `drawnDirection`.
+ */
+export function coreDirectionGaps(
+    animations: Readonly<Record<string, { available_directions?: readonly string[] } | undefined>>,
+): Record<string, string[]> {
+    const gaps: Record<string, string[]> = {};
+    for (const name of new Set(Object.values(CORE_SPRITE_ANIMATIONS).flat())) {
+        const entry = animations[name];
+        if (!entry) continue;
+        const lacks = missingDirections(entry.available_directions);
+        if (lacks.length > 0) gaps[name] = lacks;
+    }
+    return gaps;
+}
+
 /** One manifest, summarized. */
 export interface SpriteSetEntry {
     /** The manifest's `default_variant`, which it may not carry. */
@@ -43,6 +63,12 @@ export interface SpriteSetEntry {
     variants: Record<string, string>;
     /** Manifest key → the core animations it lacks; absent when none does. */
     gaps?: Record<string, string[]>;
+    /**
+     * Manifest key → core animation → the directions its sheet lacks
+     * (`coreDirectionGaps`); absent when no variant lacks one. Farigiraf's
+     * Idle has no `left` or `right` (player report 2026-12-13).
+     */
+    directionGaps?: Record<string, Record<string, string[]>>;
 }
 
 export interface SpriteSets {

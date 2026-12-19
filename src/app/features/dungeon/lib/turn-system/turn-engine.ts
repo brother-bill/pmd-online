@@ -1666,6 +1666,24 @@ export class TurnEngine implements TurnEngineContext {
 
     private readonly pendingPpRestore = new Map<string, number[]>();
 
+    /**
+     * True when any of a tracked entity's moves is below its max PP — what
+     * Kirlia's paid heal reads to decide whether there is anything to sell
+     * (doc 30 §1.3.2). An entity with no tracked moves is missing none.
+     */
+    isMissingPp(entityId: string): boolean {
+        return (this.ppTracker.getMoveSlotsForEntity(entityId) ?? []).some(s => s.currentPp < s.maxPp);
+    }
+
+    /**
+     * Every move of a tracked entity back to its max PP (Kirlia's paid heal).
+     * The HUD hears it through the `syncEntities` that follows every stall
+     * visit (`visitBazaarStall`).
+     */
+    restoreAllPp(entityId: string): void {
+        this.ppTracker.restoreAllPP(entityId);
+    }
+
     async run(): Promise<void> {
         if (this.halted) return;
         this.running = true;
@@ -4519,23 +4537,37 @@ export class TurnEngine implements TurnEngineContext {
     private readonly speedBoostCounters = new Map<string, number>();
 
     /**
-     * Speed Boost ability: every N turns a party member spends on the floor,
-     * its travel speed rises one level (1→2→3→4). Owner-authoritative (only the
-     * player's own party); the seeded turn count is deterministic.
+     * Speed Boost ability: a party member's travel speed rises one level
+     * (1→2→3→4) as it arrives on a floor (`applyFloorEntryAbilities`: every
+     * floor, the first and a resumed one included), and again every N turns
+     * it spends there after that (player report 2026-12-10, owner's call: a
+     * counter that started at 0 on each floor almost never reached N).
+     * Owner-authoritative (only the player's own party); no draws.
      */
     private tickSpeedBoost(member: DungeonEntity): void {
         const interval = abilitySpeedBoostInterval(member);
         if (interval <= 0 || member.stats.hp <= 0) return;
         const progress = (this.speedBoostCounters.get(member.id) ?? 0) + 1;
         if (progress >= interval && member.stats.travelSpeed < 4) {
-            this.speedBoostCounters.set(member.id, 0);
-            // Permanent (the ability's own clock is the counter), so it goes
-            // under any timed slow rather than being wiped when that ends.
-            raiseTravelSpeedBase(member.stats, 1);
-            this.addMessage('dungeon.log.ability.speed-boost', { name: who(member) });
+            this.raiseSpeedBoost(member);
         } else {
             this.speedBoostCounters.set(member.id, progress);
         }
+    }
+
+    /** Speed Boost's arrival rise: the first level, and the clock to the next starts now. */
+    private applySpeedBoostOnArrival(member: DungeonEntity): void {
+        if (abilitySpeedBoostInterval(member) <= 0 || member.stats.hp <= 0) return;
+        if (member.stats.travelSpeed < 4) this.raiseSpeedBoost(member);
+        else this.speedBoostCounters.set(member.id, 0);
+    }
+
+    private raiseSpeedBoost(member: DungeonEntity): void {
+        this.speedBoostCounters.set(member.id, 0);
+        // Permanent (the ability's own clock is the counter), so it goes
+        // under any timed slow rather than being wiped when that ends.
+        raiseTravelSpeedBase(member.stats, 1);
+        this.addMessage('dungeon.log.ability.speed-boost', { name: who(member) });
     }
 
     private applyNaturalRegen(): void {
@@ -7445,8 +7477,9 @@ export class TurnEngine implements TurnEngineContext {
      * The abilities that act as their holder arrives on a floor (#6486, part
      * 10; pmd-ability-effects.ts, "Floor entry and travel speed"): everyone,
      * as a floor begins, or a late spawn as it lands. Slow Start lays its
-     * tagged slow, Intrepid Sword and Dauntless Shield raise a stage, and
-     * Supersweet Syrup takes a stage of evasion off each foe in its reach.
+     * tagged slow, Intrepid Sword and Dauntless Shield raise a stage, a team
+     * Speed Boost raises travel speed a level, and Supersweet Syrup takes a
+     * stage of evasion off each foe in its reach.
      *
      * Only the bodies this client owns are changed: its leader and local
      * allies, and the enemies on the floor's authority (solo, or the floor
@@ -7475,7 +7508,12 @@ export class TurnEngine implements TurnEngineContext {
             // state, `statsAfterRebuild`), so a team body takes its own form
             // back. Illusion: a team body puts its guise on again.
             this.applyAbilityStateForme(holder);
-            if (!isEnemy(holder)) holder.stats.illusion = teamIllusionGuise(holder, this.illusionTeam());
+            if (!isEnemy(holder)) {
+                holder.stats.illusion = teamIllusionGuise(holder, this.illusionTeam());
+                // Speed Boost is the team's (as its turn clock is,
+                // `tickSpeedBoost`): the first level as it walks in.
+                this.applySpeedBoostOnArrival(holder);
+            }
             for (const change of abilityFloorEntryStages(holder)) {
                 const landed = CombatResolver.applyAbilityStages(
                     this,

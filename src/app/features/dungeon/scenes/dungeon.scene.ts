@@ -121,6 +121,7 @@ import {
     reformStats,
     createKecleonStats,
     createOutlawStats,
+    outlawLevel,
     addCombatBonus,
     getDefaultMoveset,
     canEnterTile,
@@ -314,7 +315,7 @@ import { recallParty } from '../../../shared/lib/net/remembered-party';
 import {
     BOSS_BATTLE_BGM,
     MONSTER_HOUSE_BGM,
-    bgmForDungeon,
+    bgmForFloor,
 } from '../../../shared/config/music-registry';
 import {
     applyScreenFlash,
@@ -373,6 +374,8 @@ import { isPresenceSlug } from '../../multiplayer/lib/parse';
 import {
     shouldFollowEscape,
     partyFooting,
+    PartyDropMemory,
+    type PartyFooting,
     StrandedDownWatch,
     teammateStillStanding,
 } from '../lib/coop-downed-exit';
@@ -399,6 +402,7 @@ import {
 } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import type { DungeonDetour } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import { applyBazaarOffer, bazaarSheet } from '../lib/secret-bazaar';
+import type { BazaarMember, BazaarParty } from '../lib/secret-bazaar';
 import { bazaarStall } from '../config/secret-bazaar.config';
 import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
 import { SecretBazaarDialogComponent } from '../ui/dialog/secret-bazaar-dialog/secret-bazaar-dialog.component';
@@ -855,6 +859,8 @@ export class DungeonScene extends BaseScene {
     private revivesSent = new Set<string>();
     /** Down with nobody left standing to come back for us (doc 10 §5). */
     private readonly strandedWatch = new StrandedDownWatch();
+    /** Teammates who dropped while standing, held for (doc 10 §5, rule 3). Per run, never per floor. */
+    private readonly partyDrops = new PartyDropMemory();
     /**
      * "Leave the dungeon?" after a finished request (owner 2026-12-10).
      * Lazy, like `foundMissionItems`: the scene specs build the scene with
@@ -1579,8 +1585,10 @@ export class DungeonScene extends BaseScene {
     }
 
     override async onPreload() {
-        // Active main-quest run drives the tileset (doc 02); fallback = debug map
-        this.currentMapName = this.run.dungeon()?.tileset ?? this.currentMapName;
+        // Active main-quest run drives the tileset (doc 02); fallback = debug map.
+        // The floor the visit opens on picks it: a resume or a cold join deep
+        // in a long dungeon lands in its deeper section (#7034).
+        this.currentMapName = this.run.floorTileset(this.run.peekResumeFloor() ?? 1) ?? this.currentMapName;
         // Started before any await: `onCreate` awaits the same answer.
         const tileset = (this.visitTileset = this.chooseVisitTileset(this.currentMapName));
         // A visit restarted while this preload waited (Try again on a hung
@@ -3745,9 +3753,10 @@ export class DungeonScene extends BaseScene {
         /** The bout on the mat, or null outside the dojo (dojo-config). */
         const dojoBout = this.dojoArena ? this.run.dojoBout() : null;
 
-        // Looping dungeon BGM: one track for the whole dungeon, floors 1–5
-        // (play() no-ops when the track is already running, so per-floor
-        // rebuilds don't restart it). A story descent's deep floors lose
+        // Looping dungeon BGM: one track for the whole dungeon, or for each
+        // deeper section that has its own (`bgmForFloor`, #7034). play()
+        // no-ops when the track is already running, so per-floor rebuilds
+        // don't restart it. A story descent's deep floors lose
         // their color, then this music (doc 71 §8, `descent-silence.ts`).
         const runDef = this.run.dungeon();
         this.applyDescentWash(bossFloor);
@@ -8889,14 +8898,19 @@ export class DungeonScene extends BaseScene {
         if (!this.playerAdapter) return;
         const seed = this.detourContentsSeed();
         const dl = this.run.isActive() ? this.run.dl() : 1;
-        // Leader first, then the allies who are still standing — a paid heal
+        // Leader first, then the allies who are still standing: a paid heal
+        // (HP and every move's PP, which the turn engine's PP tracker holds)
         // must not spend itself on a fainted ally the Reviver Seed prompt
         // owns.
-        const party = {
+        const party: BazaarParty = {
             members: [
-                this.playerAdapter as { speciesName: string; stats: { hp: number; maxHp: number } },
+                this.playerAdapter as BazaarMember,
                 ...this.enemies.filter(e => e.isAlly && e.stats.hp > 0),
             ],
+            pp: {
+                missing: id => this.turnEngine?.isMissingPp(id) ?? false,
+                refill: id => this.turnEngine?.restoreAllPp(id),
+            },
             belly: this.dungeonTurnStore.belly(),
             maxBelly: this.dungeonTurnStore.maxBelly(),
         };
@@ -10392,12 +10406,27 @@ export class DungeonScene extends BaseScene {
         // who fell a heartbeat before us still reads as standing in their
         // last sample, and spectating on that left the party lying down
         // together with nobody to revive anyone.
-        const down = teammateStillStanding(this.session.peers(), id => this.floorSync.isDownedShared(id));
+        const footing = this.partyFootingNow(Date.now());
         // A vote already open for this floor: we follow the party down. A
         // microtask, so the engine finishes our faint (its log line, the
         // entity sync) before the vote can resolve under it.
-        if (down && this.stairsVote) queueMicrotask(() => this.followStairsVoteDowned());
-        return down;
+        if (footing === 'standing' && this.stairsVote) queueMicrotask(() => this.followStairsVoteDowned());
+        // A teammate who dropped on their feet a moment ago may come back
+        // and revive us (Discord report 2026-12-15): we spectate, and the
+        // strand watch holds the run for them (`checkStrandedDown`).
+        return footing === 'standing' || footing === 'awaitingReturn';
+    }
+
+    /**
+     * Who is left to come back for us, after the drop memory has seen this
+     * sample of the party (`PartyDropMemory`): the one reading the faint's
+     * verdict and the strand watch share.
+     */
+    private partyFootingNow(now: number): PartyFooting {
+        const peers = this.session.peers();
+        const isDownedShared = (id: string) => this.floorSync.isDownedShared(id);
+        this.partyDrops.observe(now, this.run.runInstanceId(), peers, isDownedShared);
+        return partyFooting(peers, isDownedShared, this.partyDrops.awaitingReturn(now));
     }
 
     /**
@@ -10598,11 +10627,24 @@ export class DungeonScene extends BaseScene {
      * party that fell together, #5850), after the grace when only presence
      * says so (an escaper on an older build, a last teammate who collapsed,
      * quit or dropped).
+     *
+     * A teammate who DROPPED on their feet holds it instead, for
+     * `BALANCE.coopReconnectGraceMs` from the drop (`awaitingReturn`, one log
+     * line when the hold starts); the run ends as above only when that runs
+     * out with nobody back on their feet. Sampled standing or down, so a drop
+     * before our own faint is remembered too.
      */
     private checkStrandedDown(): void {
+        const now = Date.now();
         const downed = this.isCoopDowned() && this.runStillOpen();
-        const footing = downed ? partyFooting(this.session.peers(), id => this.floorSync.isDownedShared(id)) : 'standing';
-        if (!this.strandedWatch.observe(Date.now(), downed, footing)) return;
+        const footing = this.partyFootingNow(now);
+        if (this.strandedWatch.takeHoldNotice(downed, footing)) {
+            this.dungeonTurnStore.addMessage('dungeon.log.party.awaiting-return', {
+                name: this.partyDrops.lastDroppedName(now) ?? A_TEAMMATE,
+                minutes: Math.round(BALANCE.coopReconnectGraceMs / 60_000),
+            });
+        }
+        if (!this.strandedWatch.observe(now, downed, downed ? footing : 'standing')) return;
         this.dungeonTurnStore.addMessage('dungeon.log.party.stranded');
         this.dungeonTurnStore.setEndReason('defeat');
         this.turnEngine?.stop();
@@ -13690,8 +13732,8 @@ export class DungeonScene extends BaseScene {
         if (!pos) return false;
         const sprite = getPMDSpriteInfo(mission.target);
 
-        // Outlaws run +3 levels with a slight stat edge (doc 05 §1)
-        const level = this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) + 3;
+        // Outlaws run a few levels over the floor, capped, with a slight stat edge (doc 05 §1)
+        const level = outlawLevel(this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()));
         const moves = await getDefaultMoveset(mission.target, level);
         const manager = await this.pokemonLoader.loadPokemon(
             this,
@@ -14695,6 +14737,14 @@ export class DungeonScene extends BaseScene {
                     dungeon: this.runDungeonName() ?? '',
                 });
             }
+        } else if (!toSecretRoom) {
+            // A long dungeon's deeper section (#7034): the stairs into it
+            // change the tileset. Compared with the floor being LEFT's own
+            // tileset, not the one worn, so a floor on a stand-in does not
+            // ask the CDN again for the tileset that just failed.
+            const sectionMap = this.run.floorTileset(nextFloor);
+            const leftMap = this.run.floorTileset(nextFloor - 1);
+            if (sectionMap && sectionMap !== leftMap) this.currentMapName = sectionMap;
         }
 
         this.beginFloorEntry(nextFloor);
@@ -15035,7 +15085,8 @@ export class DungeonScene extends BaseScene {
             if (this.musicService.current() !== null) void this.musicService.stop(BALANCE.descentMusicFadeMs);
             return;
         }
-        void this.musicService.play(bgmForDungeon(def), opts);
+        const floorTileset = this.run.floorTileset(this.dungeonTurnStore.floorNumber());
+        void this.musicService.play(bgmForFloor(def, floorTileset ?? def.tileset), opts);
     }
 
     // ─── Graypatch treatment (doc 15 A1-9 arena-tint fallback until P1.6) ───

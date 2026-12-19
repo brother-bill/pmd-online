@@ -82,6 +82,7 @@ export {
     reformStats,
     createKecleonStats,
     createOutlawStats,
+    outlawLevel,
     applyPermanentBoosts,
     getDefaultMoveset,
     getBossMoveset,
