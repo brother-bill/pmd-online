@@ -8133,6 +8133,7 @@
                 "counter": "Los movimientos físicos que lo golpean vuelven contra quien los usó.",
                 "mirrorCoat": "Los movimientos especiales de un rival adyacente vuelven contra él.",
                 "metalBurst": "La mitad de cada golpe de un rival adyacente vuelve contra él.",
+                "shellTrap": "Hasta su próximo turno, un golpe físico de un rival adyacente activa su Trampa Coraza contra todos los rivales a su alrededor.",
                 "aquaRing": "Recupera {{heal}} PS cada {{turns}} turnos.",
                 "destinyBond": "Recibe el mismo daño que quien lo vinculó.",
                 "enduring": "Un golpe que lo debilitaría lo deja con 1 PS.",
@@ -19628,6 +19629,11 @@
                     "expired": "El Repr. Metal de {{name}} se desvaneció.",
                     "reflected": "¡El Repr. Metal de {{source}} devolvió el golpe! ¡{{name}} recibió {{amount}} de daño!"
                 },
+                "shellTrap": {
+                    "applied": "¡{{name}} preparó una Trampa Coraza!",
+                    "expired": "La Trampa Coraza de {{name}} no llegó a activarse.",
+                    "sprung": "¡La Trampa Coraza de {{name}} se activó!"
+                },
                 "aquaRing": {
                     "applied": "¡{{name}} se rodeó de un velo de agua!",
                     "expired": "El Acua Aro de {{name}} se desvaneció.",
@@ -20366,6 +20372,7 @@
                 "counter": "Contraataque",
                 "mirrorCoat": "Manto Espejo",
                 "metalBurst": "Represión Metal",
+                "shellTrap": "Trampa Coraza",
                 "aquaRing": "Acua Aro",
                 "destinyBond": "Mismo Destino",
                 "enduring": "Aguante",

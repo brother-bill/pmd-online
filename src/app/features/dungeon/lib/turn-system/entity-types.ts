@@ -223,6 +223,13 @@ export interface EntityAction {
      */
     calledMove?: boolean;
     /**
+     * Shell Trap's blast (doc 83 §3.15): the holder's out-of-turn use of the
+     * move whose trap a physical hit sprang (`TurnEngine.answerTraps`). The
+     * cast laid the trap and paid the PP; this one strikes. Never sent: traps
+     * are laid on solo floors only.
+     */
+    sprungTrap?: boolean;
+    /**
      * The swing was committed without its animation (`SwingGate` 'defer'):
      * the floor host rolls where it goes, and the leader plays it when the
      * outcome arrives (doc 55 §4.4).
@@ -813,6 +820,21 @@ export interface TurnEngineContext {
      * number, which a holder there never sees. Absent: a solo floor.
      */
     partyFloor?(): boolean;
+    /**
+     * Shell Trap (doc 83 §3.15): can a trap laid here be sprung, with its
+     * holder striking out of its own turn (`springTrap`)? True only on the
+     * dungeon engine of a solo floor (`TurnEngine.trapsSpring`). Absent or
+     * false: a party floor, whose wire has no out-of-turn strike, and the
+     * Colosseum, so the move is the plain strike on its own turn there.
+     */
+    trapsSpring?(): boolean;
+    /**
+     * Shell Trap (doc 83 §3.15): a physical hit sprang `holder`'s striking
+     * reactive `state` (`CombatResolver.reflectDamage`). The engine spends
+     * the state and has the holder use the move that laid it once the
+     * strike that sprang it has resolved (`TurnEngine.answerTraps`).
+     */
+    springTrap?(holder: DungeonEntity, state: StatusType): void;
     /**
      * A mission objective staged on THIS floor is still unfinished, so its
      * exit staircase asks before leaving (owner 2026-10-05).

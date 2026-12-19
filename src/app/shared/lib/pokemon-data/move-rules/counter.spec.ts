@@ -4,6 +4,7 @@ import {
     COUNTER_EFFECTS,
     COUNTER_MOVE_IDS,
     REACTIVE_STATE_RULES,
+    answersWithStrike,
     counterEffect,
     counterRule,
     isStoringMove,
@@ -12,7 +13,7 @@ import {
 
 describe('move rules: counter', () => {
     it('holds the reactive moves, the stored and summoned hits and the callers', () => {
-        for (const name of ['Counter', 'Mirror Coat', 'Metal Burst', 'Bide', 'Beat Up', 'Fling', 'Payback', 'Metronome']) {
+        for (const name of ['Counter', 'Mirror Coat', 'Metal Burst', 'Shell Trap', 'Bide', 'Beat Up', 'Fling', 'Payback', 'Metronome']) {
             const input = moveRuleInput(name);
             expect(counterRule.matches(input, mechanicsOf(input)), name).toBe(true);
         }
@@ -48,9 +49,19 @@ describe('the EoS numbers', () => {
     });
 
     it('Counter and Mirror Coat send the whole hit back for 7 to 12 turns, Metal Burst half for 8 to 11', () => {
-        expect(REACTIVE_STATE_RULES.counter).toEqual({ answers: 'Physical', reflectScalar: 1, turns: [7, 12] });
-        expect(REACTIVE_STATE_RULES.mirrorCoat).toEqual({ answers: 'Special', reflectScalar: 1, turns: [7, 12] });
-        expect(REACTIVE_STATE_RULES.metalBurst).toEqual({ answers: 'any', reflectScalar: 0.5, turns: [8, 11] });
+        expect(REACTIVE_STATE_RULES.counter).toEqual({ reply: 'reflect', answers: 'Physical', reflectScalar: 1, turns: [7, 12] });
+        expect(REACTIVE_STATE_RULES.mirrorCoat).toEqual({ reply: 'reflect', answers: 'Special', reflectScalar: 1, turns: [7, 12] });
+        expect(REACTIVE_STATE_RULES.metalBurst).toEqual({ reply: 'reflect', answers: 'any', reflectScalar: 0.5, turns: [8, 11] });
+    });
+
+    it('Shell Trap, which no Mystery Dungeon game has, lays a trap that answers a physical hit with the move itself', () => {
+        expect(counterEffect('Shell Trap')).toEqual({ kind: 'reactive', state: 'shellTrap' });
+        expect(REACTIVE_STATE_RULES.shellTrap).toEqual({ reply: 'strike', answers: 'Physical', turns: [2, 2] });
+        expect(answersWithStrike('Shell Trap')).toBe(true);
+        expect(answersWithStrike('shelltrap')).toBe(true);
+        for (const name of ['Counter', 'Mirror Coat', 'Metal Burst', 'Bide', 'Tackle', undefined]) {
+            expect(answersWithStrike(name), name).toBe(false);
+        }
     });
 
     it('Bide, Revenge and Avalanche are the Bide wait, released doubled', () => {
@@ -81,7 +92,8 @@ describe('reflectedShare: what one use can send back, against the hit survived',
         expect(reflectedShare(name)).toBe(share);
     });
 
-    it('is null for a move with no counter effect', () => {
+    it('is null for a move with no counter effect, and for Shell Trap, whose answer is a calc strike', () => {
+        expect(reflectedShare('Shell Trap')).toBeNull();
         expect(reflectedShare('Beat Up')).toBeNull();
         expect(reflectedShare('Assurance')).toBeNull();
     });

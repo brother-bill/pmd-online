@@ -383,8 +383,8 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     },
     shelltrap: {
         explorers: 'No Mystery Dungeon game. Main series: the user sets a trap; if a foe\'s physical move hits it that turn, it blasts every adjacent foe, and otherwise it fails.',
-        differs: true,
-        gap: 'plain damage on its own turn: no trap that answers a physical hit, Counter\'s family in §3.15',
+        differs: false,
+        gap: '',
         owner: 'counter',
         file: 'src/app/shared/lib/pokemon-data/move-rules/counter.ts',
         source: `${BP}Shell_Trap_(move)`,

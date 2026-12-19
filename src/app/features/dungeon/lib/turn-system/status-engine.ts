@@ -212,6 +212,13 @@ interface StatusMeta {
     
     /** [min, max] turns rolled on application; null = until cured / floor end. */
     duration: [number, number] | null;
+    /**
+     * The state also ends as its holder's own next turn starts (`canAct`),
+     * with its `expireMsg`: Shell Trap's trap, which holds "that turn" only
+     * (doc 83 §3.15). `duration` is then the bound for a holder that never
+     * gets one.
+     */
+    endsAtOwnTurn?: boolean;
     /** Types that can never receive this status. */
     immuneTypes: TypeName[];
     /**
@@ -799,6 +806,24 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.metalBurst.applied'),
         expireMsg: msg('dungeon.log.status.metalBurst.expired'),
     },
+    // Shell Trap (doc 83 §3.15): the fourth reactive state, laid until the
+    // holder's next turn. A physical hit from a foe next to it springs it
+    // (`CombatResolver.reflectDamage`), and the holder answers with Shell
+    // Trap itself, once (`TurnEngine.answerTraps`). Beneficial for the
+    // same reason as the three above.
+    shellTrap: {
+        label: 'Shell Trap',
+        glyph: '🐢',
+        icon: 'Sword_Shield_Tan.None',
+        major: false,
+        beneficial: true,
+        duration: [...REACTIVE_STATE_RULES.shellTrap.turns],
+        endsAtOwnTurn: true,
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.shellTrap.applied'),
+        expireMsg: msg('dungeon.log.status.shellTrap.expired'),
+    },
 
     // ─── The self and team states (dungeon moves 1/2) ───
     // Each is the EoS status its move gives, cast on the user or its team,
@@ -1195,6 +1220,7 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     counter: FREE,
     mirrorCoat: FREE,
     metalBurst: FREE,
+    shellTrap: FREE,
     enduring: FREE,
     focusEnergy: FREE,
     aquaRing: FREE,
@@ -2553,6 +2579,11 @@ export class StatusEngine {
         // guard waits for (RECOVERY_GUARDS). No draw.
         if (entity.stats.statusRecovery) entity.stats.statusRecovery = undefined;
         if (getStatuses(entity).length === 0) return true;
+        // A state that holds until this turn (Shell Trap's trap) ends here,
+        // whether or not the turn is then taken. No draw.
+        for (const type of getStatuses(entity).map(s => s.type).filter(t => STATUS_META[t].endsAtOwnTurn)) {
+            this.cure(entity, type, addMessage);
+        }
         for (const [type, rule] of TURN_RULES) {
             if (!hasStatus(entity, type)) continue;
             const turn = rule.turn!;

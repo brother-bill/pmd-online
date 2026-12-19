@@ -232,6 +232,8 @@ test('riskFlags flags the counter moves that send back at least the whole hit su
     }
     // Half the hit: never more than the holder had, so no reflected flag.
     assert.ok(!riskFlags('Metal Burst', getMoveMechanics('Metal Burst')).includes('KO reflected'));
+    // Shell Trap answers with a strike through the damage calc, not a share of the hit.
+    assert.ok(!riskFlags('Shell Trap', getMoveMechanics('Shell Trap')).includes('KO reflected'));
     assert.ok(!riskFlags('Tackle', getMoveMechanics('Tackle')).includes('KO reflected'));
 });
 
