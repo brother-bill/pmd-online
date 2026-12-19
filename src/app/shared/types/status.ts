@@ -53,6 +53,10 @@
  * The eleventh is Charged (#6486, part 21), the main series' Charge effect,
  * whose producers are two ABILITIES, Wind Power and Electromorphosis. The
  * move Charge still only raises a stage (its own audit's business).
+ *
+ * The twelfth is Shell Trap's trap (doc 83 §3.15), a reactive state beside
+ * Counter's three that answers with a strike of its move instead of a share
+ * of the hit.
  */
 export type StatusType =
     | 'sleep'
@@ -127,6 +131,11 @@ export type StatusType =
     | 'mirrorCoat'
     /** Metal Burst (EoS): half of any adjacent hit goes back at the attacker. */
     | 'metalBurst'
+    /**
+     * Shell Trap (doc 83 §3.15): until its next turn, a physical hit from an
+     * adjacent foe sets off the holder's Shell Trap at every foe around it.
+     */
+    | 'shellTrap'
     /** Enduring (Endure): a hit that would knock it out leaves it at 1 HP. */
     | 'enduring'
     /** Focus Energy (Focus Energy, Laser Focus): every move it lands is a critical hit. */

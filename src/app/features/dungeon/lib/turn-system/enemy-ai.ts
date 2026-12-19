@@ -1,6 +1,7 @@
 import { movementCornersClear, movementWallBlocker, reachFor } from './movement-corners';
 import type { Direction8 } from '../../../../shared/types/grid';
 import {
+    answersWithStrike,
     calculatePMDDamage,
     calcPMDTypeEffectiveness,
     eosMoveAiWeight,
@@ -186,6 +187,18 @@ type GrantedState = StatusType | 'decoy';
  * which is how G4b (Leech Seed, Taunt, Encore, Attract) and G4c's Ingrain,
  * Torment and Disable are known here without being named here.
  */
+/**
+ * The self-cast state a defensive or reactive move lays on this board
+ * (`DEFENSIVE_STATUS_MOVES`), or undefined. Shell Trap lays its trap only
+ * where one can be sprung (`trapsSpring`, doc 83 §3.15); anywhere else (a
+ * party floor, the Colosseum, no board) it is the strike it casts as.
+ */
+function selfStateOnBoard(moveName: string, context: TurnEngineContext | undefined): StatusType | undefined {
+    const state = DEFENSIVE_STATUS_MOVES[moveName];
+    if (state && answersWithStrike(moveName) && context?.trapsSpring?.() !== true) return undefined;
+    return state;
+}
+
 function grantedStateOf(moveName: string): GrantedState | null {
     const defensive = DEFENSIVE_STATUS_MOVES[moveName];
     if (defensive) return defensive;
@@ -239,6 +252,10 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
                 ? BALANCE.aiReactiveScoreMatched
                 : BALANCE.aiReactiveScoreUnmatched,
         metalBurst: () => BALANCE.aiReactiveScoreMatched,
+        // Shell Trap's trap holds until the user's next turn, and only a foe
+        // next to it can spring it, by any physical move or the regular
+        // attack, which every foe has (doc 83 §3.15).
+        shellTrap: s => (s.nearest <= 1 ? BALANCE.aiReactiveScoreMatched : BALANCE.aiReactiveScoreUnmatched),
         // A free body between you and the foe — worth most when the foe is
         // already on top of you, still worth something while it closes.
         decoy: s =>
@@ -2334,7 +2351,7 @@ export class EnemyAI {
             // — spend the turn on yourself — and because its whole weighting
             // is about the distance to the nearest foe, which this branch is
             // the only one that consults.
-            const state = SELF_SETUP_MOVES[moveName] ?? DEFENSIVE_STATUS_MOVES[moveName] ?? null;
+            const state = SELF_SETUP_MOVES[moveName] ?? selfStateOnBoard(moveName, context) ?? null;
             if (!state || this.setupAlreadyUp(entity, state, context)) continue;
             if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
             const share = STATUS_MOVE_SCORING[state]?.(situation) ?? 0;
@@ -2493,7 +2510,7 @@ export class EnemyAI {
         const gen = pmdGenerations.get(9);
         let best: { category: 'Physical' | 'Special'; score: number } | null = null;
         for (const moveName of entity.moves) {
-            if (DEFENSIVE_STATUS_MOVES[moveName]) continue;
+            if (selfStateOnBoard(moveName, context)) continue;
             if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
             let move;
             try {
@@ -2983,8 +3000,10 @@ export class EnemyAI {
     ): boolean {
         // Counter / Mirror Coat / Metal Burst keep a damaging category
         // (it is the category they answer), but casting one deals
-        // nothing: they are scored as the self-cast states they are.
-        const reactiveState = move.category !== 'Status' ? DEFENSIVE_STATUS_MOVES[moveName] : undefined;
+        // nothing: they are scored as the self-cast states they are. Shell
+        // Trap is one too, where a trap can be sprung (`trapsSpring`);
+        // anywhere else it is the strike it casts as (doc 83 §3.15).
+        const reactiveState = move.category !== 'Status' ? selfStateOnBoard(moveName, context) : undefined;
         if (reactiveState) {
             if (!context || !this.setupAlreadyUp(entity, reactiveState, context)) {
                 statusMoves.push(moveName);
@@ -3434,7 +3453,7 @@ export class EnemyAI {
             } catch {
                 continue;
             }
-            if (move.category === 'Status' || DEFENSIVE_STATUS_MOVES[moveName]) continue;
+            if (move.category === 'Status' || selfStateOnBoard(moveName, context)) continue;
             if (moveDamageRule(move.id) === 'ohko') continue;
             // A partner never picks a self-KO move (doc 83 §4.5), its
             // finisher included.

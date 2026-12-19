@@ -9927,6 +9927,7 @@
                 "counter": "Physical moves that hit it come back at their user.",
                 "mirrorCoat": "Special moves from an adjacent foe come back at it.",
                 "metalBurst": "Half of any hit from an adjacent foe goes back at it.",
+                "shellTrap": "Until its next turn, a physical hit from a foe next to it sets off its Shell Trap at every foe around it.",
                 "enduring": "A hit that would knock it out leaves it at 1 HP.",
                 "focusEnergy": "Every move it lands is a critical hit.",
                 "aquaRing": "Heals {{heal}} HP every {{turns}} turns.",
@@ -20109,6 +20110,11 @@
                     "expired": "{{name}}'s Metal Burst wore off.",
                     "reflected": "{{source}}'s Metal Burst struck back! {{name}} took {{amount}} damage!"
                 },
+                "shellTrap": {
+                    "applied": "{{name}} set a shell trap!",
+                    "expired": "{{name}}'s shell trap was never set off.",
+                    "sprung": "{{name}}'s shell trap went off!"
+                },
                 "enduring": {
                     "applied": "{{name}} braced itself!",
                     "expired": "{{name}} is no longer enduring.",
@@ -20844,6 +20850,7 @@
                 "counter": "Counter",
                 "mirrorCoat": "Mirror Coat",
                 "metalBurst": "Metal Burst",
+                "shellTrap": "Shell Trap",
                 "enduring": "Enduring",
                 "focusEnergy": "Focus Energy",
                 "aquaRing": "Aqua Ring",
