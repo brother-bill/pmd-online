@@ -687,8 +687,9 @@ plain damage today:
   on sale on 2026-12-14, with pmd-contracts' Trade Post tables regenerated
   for them in pmd-shared (a new disc changes those tables). Expanding Force stays
   held, because it does not spread on Psychic Terrain (the range category).
-  Psychic Fangs stays held too, because it does not break screens (the
-  protection category, with Brick Break).
+  Psychic Fangs was held because it did not break screens; it does since
+  #7114 (2026-12-19, Brick Break's rule) and reads `same`, so it waits only
+  for its disc (`AWAITING_CONTRACTS`).
 - Alluring Voice, Burning Jealousy, Fire Pledge, Grass Pledge, Water Pledge,
   Flip Turn, Grassy Glide, Poltergeist, Supercell Slam, Temper Flare and Tera
   Blast: unchecked when this section was written, and in no doc-83 row,
@@ -902,10 +903,14 @@ Open item below.
   #6499, Agility, Air Slash and Bug Buzz stay on sale, and #6508, the board's
   band is left as it is, so every disc here is unique and a 5★ notice's
   reward only.
-- #5461 Expanding Force and Psychic Fangs are held until their range and
-  protection category fixes land (#6320's check of 2026-12-13 found the
-  difference); each joins the list by the rule when its doc-83 row reads
-  `same`.
+- #5461 Expanding Force is held until its range category fix lands
+  (#6320's check of 2026-12-13 found the difference); it joins the list by
+  the rule when its doc-83 row reads `same`.
+- #7114 Psychic Fangs' check reads `same` since its screen break was built
+  (2026-12-19), and it waits for its Scarlet and Violet row as Supercell
+  Slam does: the row, `pnpm run generate:market-items` into pmd-shared and
+  the pointer bump land together, and the name comes out of
+  `AWAITING_CONTRACTS`.
 - #6320 done: Stored Power and Ice Spinner read `same` since #6320 and are
   sold since 2026-12-14: their Scarlet and Violet rows, `pnpm run
   generate:market-items` into pmd-shared and the pointer bump landed
