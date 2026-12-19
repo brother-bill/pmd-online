@@ -460,6 +460,10 @@ export function applyCombatSheet(
     // only when it is set, so a sheet without it is a last move that worked.
     if (sheet.lastMoveFailed) stats.lastMoveFailed = true;
     else if (stats.lastMoveFailed !== undefined) stats.lastMoveFailed = undefined;
+    // The owner's count of the hits it took this floor, whole, the same way:
+    // a sheet without it is a body no hit has landed on.
+    if (sheet.hitsTaken) stats.hitsTaken = sheet.hitsTaken;
+    else if (stats.hitsTaken !== undefined) stats.hitsTaken = undefined;
     if (sheet.pp !== undefined) {
         mirror.movePp = {};
         sheet.pp.forEach((pp, slot) => {
