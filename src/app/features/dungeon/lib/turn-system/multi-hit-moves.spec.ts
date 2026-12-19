@@ -7,6 +7,7 @@ vi.mock('phaser', async () =>
 );
 
 import { CombatResolver } from './combat-resolver';
+import { StatusEngine, hasStatus } from './status-engine';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { getMoveMechanics } from '../../../../shared/lib/pokemon-data/pmd-move-mechanics';
 import { moveDetails } from '../../../../shared/lib/pokemon-data/pmd-move-adapter';
@@ -42,10 +43,10 @@ function body(id: string, speciesName: string, x: number, isPlayer: boolean): Du
     };
 }
 
-/** `attackerSpecies` one tile left of a 10,000-HP Snorlax, facing it. */
-function duel(attackerSpecies: string) {
+/** `attackerSpecies` one tile left of a 10,000-HP `foeSpecies` (Snorlax), facing it. */
+function duel(attackerSpecies: string, foeSpecies = 'Snorlax') {
     const attacker = body('p', attackerSpecies, 1, true);
-    const target = body('e', 'Snorlax', 2, false);
+    const target = body('e', foeSpecies, 2, false);
     target.stats.hp = target.stats.maxHp = 10_000;
     const messages: string[] = [];
     const context: TurnEngineContext = {
@@ -162,5 +163,102 @@ describe('multi-hit moves: Explorers of Sky counts and the hit cap', () => {
         expect(three).toBeLessThan(3 * (one + 1));
         expect(target.stats.hp).toBe(10_000 - one - two - three);
         expect(draws).toBe(3 * 3);
+    });
+});
+
+/**
+ * One use of a rampage by a Dragonite, with the real `StatusEngine` behind
+ * `applyStatusToEntity` (so Own Tempo and a confusion already there are the
+ * engine's), on the same stream as `use`. Each status the use asks for is
+ * logged as `[<status>]` where it was asked, so its place among the lines
+ * shows. `faintAfterStrike` knocks the user out once that strike resolves,
+ * as a Rough Skin or a Rocky Helmet would.
+ */
+function rampage(
+    moveName: string,
+    options: { first?: number; foe?: string; ability?: string; faintAfterStrike?: number; confused?: boolean } = {},
+) {
+    const rng = vi.fn(() => 0.5).mockReturnValueOnce(options.first ?? 0.5);
+    setGameplayRng(rng);
+    const { attacker, target, context, messages } = duel('Dragonite', options.foe);
+    if (options.ability) attacker.stats.abilityOverride = options.ability;
+    const engine = new StatusEngine();
+    if (options.confused) engine.apply(attacker, 'confusion');
+    const drawsBefore = rng.mock.calls.length;
+    const asked: string[] = [];
+    context.applyStatusToEntity = (entity, status, source, data, opts) => {
+        asked.push(`${entity.id}:${status}`);
+        messages.push(`[${status}]`);
+        return engine.apply(entity, status, context.addMessage, source, data, opts);
+    };
+    const damage: number[] = [];
+    let strike = 0;
+    for (const resolve of CombatResolver.strikes(attacker, { type: 'attack', moveName }, context)) {
+        damage.push(...resolve().map(result => result.damage));
+        if (++strike === options.faintAfterStrike) attacker.stats.hp = 0;
+    }
+    return { attacker, target, damage, asked, messages, draws: rng.mock.calls.length - drawsBefore };
+}
+
+describe('rampages: Outrage, Thrash, Petal Dance and Raging Fury (doc 83 §3.1)', () => {
+    afterEach(() => {
+        resetGameplayRng();
+        vi.restoreAllMocks();
+    });
+
+    it.each(['Outrage', 'Thrash', 'Petal Dance', 'Raging Fury'])(
+        '%s draws its strike count once, then confuses its user once, after the last strike',
+        moveName => {
+            expect(getMoveMechanics(moveName).confusesUser).toBe(true);
+            for (const entry of BALANCE.multihitDistribution) {
+                const { attacker, damage, asked, messages, draws } = rampage(moveName, {
+                    first: entry.cumulativeChance - 0.01,
+                });
+                expect(damage).toHaveLength(entry.hits);
+                expect(damage.every(hit => hit > 0)).toBe(true);
+                // The count, accuracy, crit and roll per strike, and the
+                // confusion's length: nothing per strike for the confusion.
+                expect(draws).toBe(1 + entry.hits * 3 + 1);
+                expect(asked).toEqual(['p:confusion']);
+                expect(hasStatus(attacker, 'confusion')).toBe(true);
+                const hitLine = messages.findIndex(line => line.includes(`Hit ${entry.hits} times!`));
+                expect(hitLine).toBeGreaterThanOrEqual(0);
+                expect(messages.indexOf('[confusion]')).toBeGreaterThan(hitLine);
+            }
+        },
+    );
+
+    it('confuses nobody when no strike landed damage (Outrage on a Wonder Guard Shedinja)', () => {
+        const { attacker, damage, asked } = rampage('Outrage', { foe: 'Shedinja' });
+        expect(damage.length).toBeGreaterThanOrEqual(2);
+        expect(damage.every(hit => hit === 0)).toBe(true);
+        expect(asked).toEqual([]);
+        expect(hasStatus(attacker, 'confusion')).toBe(false);
+    });
+
+    it('spares a user knocked out mid-use: no more strikes, and no confusion', () => {
+        const { damage, asked, draws } = rampage('Outrage', { first: 0.9, faintAfterStrike: 2 });
+        expect(damage).toHaveLength(2);
+        expect(asked).toEqual([]);
+        expect(draws).toBe(1 + 2 * 3);
+    });
+
+    it('lets Own Tempo hold: the engine refuses the confusion and says so', () => {
+        const { attacker, asked, messages } = rampage('Outrage', { ability: 'Own Tempo' });
+        expect(asked).toEqual(['p:confusion']);
+        expect(hasStatus(attacker, 'confusion')).toBe(false);
+        expect(messages.at(-1)).toContain('is unaffected!');
+    });
+
+    it('leaves a confusion already there as it was, with no second line', () => {
+        const { attacker, asked } = rampage('Outrage', { confused: true });
+        expect(asked).toEqual([]);
+        expect(attacker.statuses?.filter(status => status.type === 'confusion')).toHaveLength(1);
+    });
+
+    it('locks nothing: the next use is a free choice, and a plain multi-hit confuses nobody', () => {
+        const { attacker } = rampage('Outrage');
+        expect(attacker.statuses?.map(status => status.type)).toEqual(['confusion']);
+        expect(rampage('Fury Attack').asked).toEqual([]);
     });
 });

@@ -146,6 +146,8 @@ export type MoveHpCost =
  */
 export interface MoveMechanicsOverride {
     readonly hits?: MoveHitCount | null;
+    /** The user is confused once the use is over (Outrage's rampage, `multi-hit.ts`). */
+    readonly confusesUser?: boolean;
     /** A share of the user's MAX HP (`resolveRecoil`), not of the damage. */
     readonly recoil?: DamageFraction | null;
     readonly drain?: DamageFraction | null;

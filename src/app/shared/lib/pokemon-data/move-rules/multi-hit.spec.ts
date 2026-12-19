@@ -6,6 +6,7 @@ import {
     dexHitCount,
     expectedHitCount,
     multiHitRule,
+    resolveConfusesUser,
     resolveHits,
     rollHitCount,
     strikeDamageFactor,
@@ -61,6 +62,33 @@ describe('move rules: multi-hit', () => {
         expect([0, 1, 2].map(strike => strikeDamageFactor(kick, strike))).toEqual([1, 2, 3]);
         expect(strikeDamageFactor({ min: 2, max: 5 }, 3)).toBe(1);
         expect(strikeDamageFactor(null, 0)).toBe(1);
+    });
+
+    it('rampages Outrage, Thrash and Petal Dance 2 to 5 strikes, then confuses the user, by Explorers of Sky (doc 83 §3.1)', () => {
+        for (const name of ['Outrage', 'Thrash', 'Petal Dance']) {
+            const input = moveRuleInput(name);
+            expect(input.isEos, name).toBe(true);
+            // The dex's one strike and turn lock are not what the dungeon plays.
+            expect(input.dex?.multihit, name).toBeUndefined();
+            expect(resolveHits(input), name).toEqual({ value: { min: 2, max: 5 }, source: 'eos' });
+            expect(resolveConfusesUser(input), name).toEqual({ value: true, source: 'eos' });
+            expect(mechanicsOf(input).categories, name).toContain('multi-hit');
+        }
+    });
+
+    it('gives Raging Fury, a move Sky never had, Outrage\'s rampage as the rule (doc 83a)', () => {
+        const input = moveRuleInput('Raging Fury');
+        expect(input.isEos).toBe(false);
+        expect(resolveHits(input)).toEqual({ value: { min: 2, max: 5 }, source: 'rule' });
+        expect(resolveConfusesUser(input)).toEqual({ value: true, source: 'rule' });
+    });
+
+    it('confuses no other user: a plain move, a multi-hit, and an override can take it away', () => {
+        expect(resolveConfusesUser(moveRuleInput('Tackle'))).toEqual({ value: false, source: 'dex' });
+        expect(resolveConfusesUser(moveRuleInput('Fury Attack'))).toEqual({ value: false, source: 'dex' });
+        const calm = { ...moveRuleInput('Outrage'), mechanics: { confusesUser: false } };
+        expect(resolveConfusesUser(calm)).toEqual({ value: false, source: 'override' });
+        expect(mechanicsOf(calm).confusesUser).toBe(false);
     });
 
     it('takes an override over the dex', () => {

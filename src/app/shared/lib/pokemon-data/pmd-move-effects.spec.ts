@@ -151,6 +151,9 @@ const EFFECTS: readonly EffectRow[] = [
     // sheet named after each, as the adapter infers it.
     ['Draining Kiss', 'projectile', 'Draining_Kiss'],
     ['Oblivion Wing', 'projectile', 'Oblivion_Wing'],
+    // Its rampage's description (move-rules/multi-hit.ts): the look the
+    // adapter infers for it.
+    ['Raging Fury', 'melee', 'Raging_Fury'],
     ['Chloroblast', 'projectile', 'Chloroblast'],
     ['Clangorous Soul', 'status', 'Clangorous_Soul'],
     ['Fillet Away', 'status', 'Fillet_Away'],
