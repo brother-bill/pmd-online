@@ -1078,8 +1078,9 @@ for what the seeds do, and pmdsky-debug's symbol notes for how
   `visibleTiles` takes a `dropeye` flag beside Blinker's: the lit-room rule
   is off, an undarkened or Luminous-lit floor darkens, and the box is the
   floor's own (`darknessSightTiles`), or `BALANCE.dropeyeSightTiles` (Sky's
-  2) on a floor with no darkness. Blinker's smaller box wins when both are
-  on. It is the leader's, as Blinker's sight half is (`TurnEngine.visibleArea`),
+  2) on a floor with no darkness. Blinker's smaller box wins if both flags
+  are ever on, which the one slot below keeps a status pair from doing. It
+  is the leader's, as Blinker's sight half is (`TurnEngine.visibleArea`),
   and the scene mounts its mask for either (`cutsSight`). Sky blacks the
   minimap out for Blinker alone, so Dropeye keeps the map, and the minimap
   needed no change. 40-49 turns (`BALANCE.dropeyeTurns`). Sky keeps
@@ -1093,6 +1094,20 @@ for what the seeds do, and pmdsky-debug's symbol notes for how
   both read it. Sky's 127 turns are its "infinite", so Slip is untimed and
   lasts the floor. It is `beneficial`: a Wonder Tile, the team cures and
   the AI's "already statused" read all leave it.
+- **One slot each** (2026-12-19). Sky's `statuses` struct (pmdsky-debug)
+  keeps a family in one field: `blinded_class_status` holds Blinker,
+  Cross-Eyed, Eyedrops or Dropeye, and `invisible_class_status` holds
+  Invisible, Transformed, Mobile or Slip. A new one written there replaces
+  the one already there. `STATUS_SLOTS` (status-engine.ts) is the modeled
+  part of that, Blinker with Dropeye and Invisible with Slip, and
+  `supersededBy` takes the old one off when the new one lands, as Nightmare
+  takes a sleep off. The same state again is still refused, a member that
+  is refused leaves the old one alone, and the new one rolls its own length.
+  The replaced state goes quietly (the new one's line is the news), and the
+  HUD and the Status panel show only the one left. A Slip walker on water
+  that turns Invisible can leave the water only onto ground, the same case
+  as the Heal Seed bullet under Open items. `lookalike-statuses.spec.ts`
+  covers each direction.
 
 ### Where they come from (2026-12-16)
 
@@ -1186,8 +1201,9 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
 - #6643 The bag gives two disguises away: the Eyedrop Seed asks "who?" and
   the Dropeye Seed (an `apply-status` seed) does not, as the Wonder Gummi
   asks and the Wander Gummi does not.
-- #6643 Sky's one-slot rules are not modeled: a Blinker and a Dropeye can
-  stand together (Blinker's box wins), and so can Slip and Invisible.
+- #6643 done: Sky's one-slot rules: Dropeye replaces Blinker (and back),
+  and Invisible replaces Slip (and back), under "Dropeye and Slip" above
+  (`STATUS_SLOTS`).
 - #6643 done: where the lookalikes are found (their EoS dungeons' floors,
   the Y-Ray Specs on deep stalls), generator v19, above.
 - #6643 The Plain Seed's own icon, art order row 16.
