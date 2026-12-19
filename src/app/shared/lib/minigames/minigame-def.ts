@@ -79,6 +79,14 @@ export interface MinigameView {
     rows: number;
     /** Row-major, exactly `cols * rows` entries. */
     cells: readonly MinigameCell[];
+    /**
+     * Draw the board turned half a turn, for a seat that sits on the far
+     * side of it (chess's black). Ranks AND files are reversed together, so
+     * the board is the same board seen from the other chair, never a mirror
+     * image. `cells` stay in the def's own order either way: the renderer
+     * maps what it draws back, and every index it emits is a `cells` index.
+     */
+    flipped?: boolean;
     /** Accessible name for the grid as a whole. */
     labelKey: string;
     labelParams?: Record<string, string | number>;

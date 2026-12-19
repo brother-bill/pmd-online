@@ -207,6 +207,11 @@ export const CHESS: MinigameDef<ChessState, ChessMove> = {
             cols: 8,
             rows: 8,
             cells,
+            // Each player sees their own side nearest them: white (and a
+            // spectator) with rank 1 at the bottom, black with rank 8 there.
+            // Without it black read the board from white's chair, and their
+            // own queen and king looked mirrored to them (Discord, 12-10).
+            flipped: seat === 1,
             labelKey: 'story.yard.chess.board',
             turnSeat: CHESS.terminal(state) ? null : state.position.turn,
             log: state.moves.map((move, index) => ({
