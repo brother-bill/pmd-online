@@ -20942,7 +20942,49 @@
                     "player": "Player",
                     "floor": "Floor",
                     "time": "Time",
-                    "end": "How it ended"
+                    "end": "How it ended",
+                    "review": "Review",
+                    "report": "Report"
+                },
+                "scope_label": "Whose results",
+                "scope": {
+                    "friends": "Friends",
+                    "public": "Everyone"
+                },
+                "public": {
+                    "title": "Public board",
+                    "about": "Everyone's best attempt at this week's trial, deepest floor first, then the fastest time to it by the server's clock. Only finished attempts are listed.",
+                    "hold": "The top {{count}} results say “Pending review” until a moderator has checked them.",
+                    "empty": "Nobody has finished this week's trial yet.",
+                    "own": "Your best this week",
+                    "review": {
+                        "pending": "Pending review",
+                        "cleared": "Reviewed"
+                    }
+                },
+                "report": {
+                    "open": "Report",
+                    "reported": "Reported",
+                    "row_label": "Report {{name}}'s result",
+                    "reported_label": "Reported: you reported {{name}}'s result",
+                    "title": "Report {{name}}'s result",
+                    "hint": "Tell a moderator this result looks wrong. They look at the attempt; {{name}} is not told, and the result stays on the board until then.",
+                    "note_label": "Note for the moderator (optional)",
+                    "count": "{{count}} / {{max}} characters",
+                    "send": "Send report",
+                    "sending": "Sending…",
+                    "cancel": "Cancel",
+                    "outcome": {
+                        "sent": "Thanks. Your report about {{name}}'s result reached a moderator.",
+                        "entry_unknown": "That result is no longer on the board.",
+                        "self_report": "That is your own result, so it can't be reported.",
+                        "already_reported": "You already reported {{name}}'s result.",
+                        "report_limit": "You have sent as many board reports as you can today. Please try again tomorrow.",
+                        "rate_limited": "Too many reports at once. Please try again in a moment.",
+                        "signed_out": "Sign in to report a result.",
+                        "offline": "Could not reach the server. Check your connection and try again.",
+                        "unavailable": "Could not send the report just now. Please try again."
+                    }
                 }
             }
         }

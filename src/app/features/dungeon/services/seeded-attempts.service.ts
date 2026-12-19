@@ -6,6 +6,8 @@ import type {
     SeededAttemptMode,
     SeededAttemptTicket,
     SeededBoardResponse,
+    SeededPublicBoardMode,
+    SeededPublicBoardResponse,
     SeededRelease,
     SeededTodayResponse,
 } from '@singularity/pmd-contracts';
@@ -22,6 +24,9 @@ import type * as SeededFetch from './seeded-attempt-fetch';
 import { SeededReleaseStore } from './seeded-release.store';
 
 type Fetch = typeof SeededFetch;
+
+/** How a board report went (`seeded-attempt-fetch.ts` says each one). */
+export type SeededReportOutcome = SeededFetch.SeededReportOutcome;
 
 /**
  * Where an attempt about to start takes its seed from (doc 87 §5.2):
@@ -54,6 +59,11 @@ export type SeededBoardAnswer =
     | { readonly kind: 'signed-out' }
     | { readonly kind: 'unavailable' };
 
+/** A public board read (doc 87 §5.3, SR-7): the board, or no answer. */
+export type SeededPublicBoardAnswer =
+    | { readonly kind: 'board'; readonly board: SeededPublicBoardResponse }
+    | { readonly kind: 'unavailable' };
+
 /**
  * Seeded runs, phase 2 (doc 87 §5.2, ticket SR-5): the client side of
  * api-time's recorded attempts (SR-4) and the friends board.
@@ -76,6 +86,10 @@ export type SeededBoardAnswer =
  * - **The board** (`board`): the caller's and their friends' ended attempts
  *   at one day or week (§7 Q7: friends only), ranked by api-time by depth,
  *   then by the server's time.
+ * - **The public board** (`publicBoard`, doc 87 §5.3, SR-7): every
+ *   account's best ended Weekly Trial, its top rows held for review. A
+ *   guest reads it too. **Report** (`reportEntry`) files one of its rows
+ *   for an admin; signed in only.
  *
  * The requests are their own chunk (`seeded-attempt-fetch.ts`), loaded on
  * the first one, and nothing here imports a value from pmd-contracts: the
@@ -212,6 +226,42 @@ export class SeededAttemptsService {
         if (reply.kind === 'board' || reply.kind === 'signed-out') return reply;
         if (reply.timedOut) this.health.record('timeout', Date.now() - startedAt);
         return { kind: 'unavailable' };
+    }
+
+    /**
+     * The public board for `mode` on `key` (a game week: only the weekly is
+     * public yet). Guests read it too. Never rejects.
+     */
+    async publicBoard(mode: SeededPublicBoardMode, key: string): Promise<SeededPublicBoardAnswer> {
+        if (!this.online) return { kind: 'unavailable' };
+        const fetch = await this.fetch();
+        if (!fetch) return { kind: 'unavailable' };
+        const startedAt = Date.now();
+        const reply = await fetch.fetchSeededPublicBoard(this.http, this.auth, mode, key, BALANCE.seededReportTimeoutMs);
+        if (reply.kind === 'board') return reply;
+        if (reply.timedOut) this.health.record('timeout', Date.now() - startedAt);
+        return { kind: 'unavailable' };
+    }
+
+    /** Whether Report can be offered on a public board row: a signed-in player, in a build with a server. */
+    reportOffered(): boolean {
+        return this.online && this.auth.isSignedIn();
+    }
+
+    /**
+     * Report public board row `entryId` for an admin to look at, with
+     * `note` when the player wrote one. A guest is told without a request.
+     * Never rejects.
+     */
+    async reportEntry(entryId: number, note: string): Promise<SeededReportOutcome> {
+        if (!this.online) return 'offline';
+        if (!this.auth.isSignedIn()) return 'signed-out';
+        const fetch = await this.fetch();
+        if (!fetch) return 'offline';
+        const startedAt = Date.now();
+        const reply = await fetch.reportSeededBoardEntry(this.http, this.auth, entryId, note, BALANCE.seededReportTimeoutMs);
+        if (reply.timedOut) this.health.record('timeout', Date.now() - startedAt);
+        return reply.outcome;
     }
 
     private async sendPending(): Promise<void> {

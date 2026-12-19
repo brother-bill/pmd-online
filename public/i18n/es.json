@@ -20536,7 +20536,49 @@
                     "player": "Jugador",
                     "floor": "Piso",
                     "time": "Tiempo",
-                    "end": "Cómo terminó"
+                    "end": "Cómo terminó",
+                    "review": "Revisión",
+                    "report": "Denunciar"
+                },
+                "scope_label": "De quién son los resultados",
+                "scope": {
+                    "friends": "Amigos",
+                    "public": "Todos"
+                },
+                "public": {
+                    "title": "Tabla pública",
+                    "about": "El mejor intento de cada jugador en la prueba de esta semana: primero el piso más hondo, luego el tiempo más rápido hasta él según el reloj del servidor. Solo aparecen los intentos terminados.",
+                    "hold": "Los {{count}} primeros resultados dicen «Revisión pendiente» hasta que un moderador los haya comprobado.",
+                    "empty": "Nadie ha terminado todavía la prueba de esta semana.",
+                    "own": "Tu mejor intento esta semana",
+                    "review": {
+                        "pending": "Revisión pendiente",
+                        "cleared": "Revisado"
+                    }
+                },
+                "report": {
+                    "open": "Denunciar",
+                    "reported": "Denunciado",
+                    "row_label": "Denunciar el resultado de {{name}}",
+                    "reported_label": "Denunciado: denunciaste el resultado de {{name}}",
+                    "title": "Denunciar el resultado de {{name}}",
+                    "hint": "Avisa a un moderador de que este resultado parece incorrecto. Revisará el intento; a {{name}} no se le avisa, y el resultado sigue en la tabla hasta entonces.",
+                    "note_label": "Nota para el moderador (opcional)",
+                    "count": "{{count}} / {{max}} caracteres",
+                    "send": "Enviar denuncia",
+                    "sending": "Enviando…",
+                    "cancel": "Cancelar",
+                    "outcome": {
+                        "sent": "Gracias. Tu denuncia sobre el resultado de {{name}} ha llegado a un moderador.",
+                        "entry_unknown": "Ese resultado ya no está en la tabla.",
+                        "self_report": "Ese es tu propio resultado, así que no se puede denunciar.",
+                        "already_reported": "Ya denunciaste el resultado de {{name}}.",
+                        "report_limit": "Ya has enviado todas las denuncias de tabla que puedes hoy. Vuelve a intentarlo mañana.",
+                        "rate_limited": "Demasiadas denuncias a la vez. Vuelve a intentarlo en un momento.",
+                        "signed_out": "Inicia sesión para denunciar un resultado.",
+                        "offline": "No se pudo conectar con el servidor. Comprueba tu conexión y vuelve a intentarlo.",
+                        "unavailable": "Ahora no se pudo enviar la denuncia. Vuelve a intentarlo."
+                    }
                 }
             }
         }
