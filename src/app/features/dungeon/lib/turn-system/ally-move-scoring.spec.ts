@@ -12,6 +12,7 @@ import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-ty
 import { seedGameplayRng, weightedIndex } from '../../../../shared/lib/util/rng';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { recoilDamage } from '../../../../shared/lib/pokemon-data';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import {
     PARTNER_SCENARIOS,
     runPartnerSeeds,
@@ -267,6 +268,26 @@ describe('partner move scoring', () => {
         expect(value('Take Down')).toBeCloseTo(share('Take Down') - recoil / user.stats.maxHp, 10);
         expect(value('Take Down')).toBeLessThan(share('Take Down'));
         expect(value('Body Slam')).toBeCloseTo(share('Body Slam'), 10);
+    });
+
+    it('charges a rampage its self-confusion, unless the partner cannot be confused or already is', () => {
+        expect(expectedStrikes('Outrage')).toBeCloseTo(3.1, 10);
+        const user = body('ally-1', { x: 3, y: 2 }, 'Dragonite', ['Outrage'], 'partner', 30);
+        // Sturdy enough that no use knocks it out (no KO bonus).
+        const target = body('foe-1', { x: 4, y: 2 }, 'Snorlax', ['Tackle'], 'foe', 50);
+        const context = partnerRoom(user, [target]);
+        const value = () => allyDamageOptions(user, context, noFriendlyFire).find(o => o.moveName === 'Outrage')!.value;
+        const estimate = estimateStrike(user, target, 'Outrage', context)!;
+        expect(estimate.landed).toBeLessThan(target.stats.hp);
+        const share = estimate.expected / target.stats.maxHp;
+        expect(share).toBeGreaterThan(BALANCE.allySelfConfusionCost);
+        expect(value()).toBeCloseTo(share - BALANCE.allySelfConfusionCost * estimate.hitChance, 10);
+
+        user.stats.abilityOverride = 'Own Tempo';
+        expect(value()).toBeCloseTo(share, 10);
+        user.stats.abilityOverride = undefined;
+        user.statuses = [{ type: 'confusion', turnsLeft: 5 }];
+        expect(value()).toBeCloseTo(share, 10);
     });
 });
 

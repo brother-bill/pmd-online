@@ -95,10 +95,16 @@ function todaysValues(name: string) {
     // and Triple Axel rises too.
     const cap = isEos ? Infinity : BALANCE.moveRules.hitCap;
     const rising = dex?.id === 'triplekick' || dex?.id === 'tripleaxel' ? { rising: true } : {};
+    // The rampage ticket's EoS fact and rule (doc 83 §3.1): Outrage, Thrash
+    // and Petal Dance strike 2 to 5 times in Explorers, and Raging Fury by
+    // the same rule, where the dex gives each one strike and a turn lock.
+    const rampage = ['outrage', 'thrash', 'petaldance', 'ragingfury'].includes(id);
     return {
         accuracy: adapted.accuracy,
         range: adapted.range,
-        hits: !multihit
+        hits: rampage
+            ? { min: 2, max: 5 }
+            : !multihit
             ? null
             : typeof multihit === 'number'
               ? { min: Math.min(multihit, cap), max: Math.min(multihit, cap), ...rising }

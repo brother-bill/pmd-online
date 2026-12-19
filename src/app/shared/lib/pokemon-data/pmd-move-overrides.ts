@@ -473,6 +473,14 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
             'Hits the first Pokémon in a line from range. A teammate it reaches is healed by half its max HP instead of hurt.',
     },
 
+    // Raging Fury (no PMD game; Outrage's rule in the main series): Outrage's
+    // Explorers rampage, 2 to 5 strikes in one use and then the user is
+    // confused (doc 83 §3.1, `move-rules/multi-hit.ts`), where the mainline
+    // shortDesc promises a 2 or 3 turn lock no dungeon turn has.
+    ragingfury: {
+        pmdDescription: 'Strikes the target two to five times in one turn, then leaves the user confused.',
+    },
+
     // ─── What a move EoS never had costs its user (doc 83 §3.16, §4.5) ───
     // The mainline shortDesc says these faint or cost the user outright;
     // the dungeon never takes a price below 1 HP (`move-rules/self-ko.ts`).

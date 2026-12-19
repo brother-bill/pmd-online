@@ -5850,6 +5850,11 @@ export const BALANCE = {
      *   (Solar Beam, Fly, Dig: one turn charging, one striking).
      * - `allyRecoilWeight`: recoil taken, as a share of the user's own max
      *   HP, is subtracted at this weight.
+     * - `allySelfConfusionCost`: a rampage that leaves its user confused
+     *   (Outrage, Thrash, Petal Dance, Raging Fury: doc 83 §3.1) costs this
+     *   much, times the odds a strike lands. Half a foe, as a knockout is
+     *   worth: 7 to 12 turns of half its actions going astray, so a partner
+     *   does not rampage on a foe a plain hit finishes.
      * - `allyWeakTypePickerLean`: Weak-Type Picker's extra lean on a
      *   super-effective hit (×1.5 on that foe's value).
      * - `allyIqTargetLean`: Efficiency Expert's lean toward a hurt foe
@@ -5860,6 +5865,7 @@ export const BALANCE = {
     allyPpTieShare: 0.1,
     allyChargeMoveShare: 0.5,
     allyRecoilWeight: 1,
+    allySelfConfusionCost: 0.5,
     allyWeakTypePickerLean: 0.5,
     allyIqTargetLean: 0.5,
     /**

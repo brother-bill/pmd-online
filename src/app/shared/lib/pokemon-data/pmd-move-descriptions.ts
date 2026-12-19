@@ -505,7 +505,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     teeterdance: 'Confuses every other Pokémon in the room.',
     teleport: 'Warps the user to another spot on the floor.',
     thief: 'Hits the target and takes its held item, if the user is not already holding one.',
-    thrash: 'The user lashes out three times, each in a random direction.',
+    thrash: 'Strikes the target two to five times in one turn, then leaves the user confused.',
     thunder:
         'Hits the target and may paralyze it, even one that is flying or bouncing. The weather changes how often it lands.',
     thunderbolt: 'Hits every foe next to the user and may paralyze them.',
