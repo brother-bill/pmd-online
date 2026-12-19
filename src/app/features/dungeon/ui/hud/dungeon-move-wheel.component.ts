@@ -18,6 +18,7 @@ import { DungeonActionService } from '../../services/dungeon-action.service';
 import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
 import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
@@ -169,6 +170,7 @@ export class DungeonMoveWheelComponent {
     private readonly store = inject(DungeonTurnStore);
     private readonly actionService = inject(DungeonActionService);
     private readonly dialogService = inject(DialogService);
+    private readonly pageOwners = inject(PageOwnerService);
     private readonly friendlyFire = inject(FriendlyFireGuardService);
     private readonly restoreRequests = inject(MoveRestoreRequestService);
     private readonly sceneService = inject(SceneService);
@@ -317,7 +319,11 @@ export class DungeonMoveWheelComponent {
             .subscribe(e => {
                 if (e.action === PAD.HOLD) {
                     if (e.type === 'down') {
-                        this.tryOpen();
+                        // One pull, one meaning (doc 86 §2.4, §6 row 5): LT
+                        // pages whatever holds focus and pages (the quick
+                        // strip, the requests card), so it opens no wheel
+                        // there, in focus mode or out of it.
+                        if (!this.pageOwners.active()) this.tryOpen();
                     } else if (!this.tapMode()) {
                         // Touch LATCHES: the L/R pill is a tap, not a hold, so
                         // closing on release would shut the wheel before a
