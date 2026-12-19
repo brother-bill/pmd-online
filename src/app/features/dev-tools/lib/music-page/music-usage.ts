@@ -10,6 +10,7 @@ import {
     CLUB_BGM,
     COLOSSEUM_BGM,
     DUNGEON_BGM,
+    DUNGEON_SECTION_BGM,
     INTRO_BGM,
     MENU_BGM,
     MONSTER_HOUSE_BGM,
@@ -49,7 +50,8 @@ import { STORY_BEAT_DEV_INFO } from '../story-dev/story-dev-catalog';
  *
  * Built from the tables the game itself plays from, never a copy: the
  * district descriptors' `bgm`, the base camps and the zones' music rule,
- * every dungeon through `bgmForDungeon` (with its `DUNGEON_BGM` reason), the story score's rows
+ * every dungeon through `bgmForDungeon` (with its `DUNGEON_BGM` reason) and its deeper
+ * sections' own tracks (`DUNGEON_SECTION_BGM`), the story score's rows
  * (`story-score.config.ts`, R20), the Keeper scenes' `{ music }` cues, the
  * ambient beds, the café's radio lists and the screen and fight constants of
  * `music-registry.ts`. `music-usage.spec.ts` walks every track the registry
@@ -227,6 +229,13 @@ function buildIndex(): UsageIndex {
         const why = DUNGEON_BGM[def.id]?.why;
         const detail = why ? `its regular floors: ${why}` : `its regular floors (no row: the "${def.themeTags[0]}" fallback)`;
         index.add(track, { kind: 'dungeon', where: def.displayName, detail });
+        // A deeper section with its own theme (#7034), from the floor it starts on.
+        for (const section of def.tilesetSections ?? []) {
+            const row = DUNGEON_SECTION_BGM[section.tileset];
+            if (!row) continue;
+            dungeonTracks.add(row.track);
+            index.add(row.track, { kind: 'dungeon', where: def.displayName, detail: `B${section.fromFloor}F down (${section.tileset}): ${row.why}` });
+        }
     }
     const registryIds = new Set(DUNGEON_REGISTRY.map(def => def.id));
     for (const [id, row] of Object.entries(DUNGEON_BGM)) {

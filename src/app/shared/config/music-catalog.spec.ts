@@ -20,7 +20,7 @@ import type { MusicUse } from './music-catalog';
 import { MUSIC_CATALOG_ROWS } from './music-catalog.generated';
 import { catalogRows } from './music-catalog-rows';
 import * as REGISTRY from './music-registry';
-import { BOSS_OUTRO_BGM, DUNGEON_BGM, bgmForDungeon, musicTrackPath } from './music-registry';
+import { BOSS_OUTRO_BGM, DUNGEON_BGM, DUNGEON_SECTION_BGM, bgmForDungeon, musicTrackPath } from './music-registry';
 import type { BossSceneBgm } from './music-registry';
 import VIBES from './music-vibes.data.json';
 
@@ -76,8 +76,12 @@ const UNDESCRIBED_IN_GAME_WITHOUT_USES: readonly string[] = [
     'blue_rescue_team/2-2-training-unused-2',
 ];
 
-/** `music-registry.ts` exports whose values are per-dungeon tables, counted once per dungeon that plays them. */
-const PER_DUNGEON_TABLES = new Set(['THEME_BGM', 'DUNGEON_BGM']);
+/**
+ * `music-registry.ts` exports whose values are per-dungeon tables, counted
+ * once per dungeon that plays them (a deeper section's row once per section
+ * a dungeon wears).
+ */
+const PER_DUNGEON_TABLES = new Set(['THEME_BGM', 'DUNGEON_BGM', 'DUNGEON_SECTION_BGM']);
 
 /**
  * `music-registry.ts` exports whose rows are one scene each (`BossSceneBgm`),
@@ -154,7 +158,13 @@ function fixedChoices(): Map<string, string[]> {
             }
         }
     }
-    for (const def of DUNGEON_REGISTRY) add(bgmForDungeon(def), `dungeon:${def.id}`);
+    for (const def of DUNGEON_REGISTRY) {
+        add(bgmForDungeon(def), `dungeon:${def.id}`);
+        for (const section of def.tilesetSections ?? []) {
+            const row = DUNGEON_SECTION_BGM[section.tileset];
+            if (row) add(row.track, `dungeon:${def.id}:${section.tileset}`);
+        }
+    }
     return scenes;
 }
 
