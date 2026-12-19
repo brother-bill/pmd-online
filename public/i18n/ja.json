@@ -19341,6 +19341,7 @@
                 "switched-places": "{{name}}は {{target}}と いれかわった！",
                 "called-move": "{{name}}の わざが {{move}}に なった！",
                 "defogged": "{{name}}の まもりが ふきとばされた！",
+                "screens-broken": "{{move}}で {{name}}の かべが くだけた！",
                 "grudge": "{{name}}は おんねんを いだいた！",
                 "healing-wish-cost": "{{name}}は なかまの ために じぶんの ちからを ささげた！",
                 "left-at-one-hp": "{{name}}の HPが 1に なった！",

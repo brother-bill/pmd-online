@@ -846,6 +846,7 @@
         "dungeon.log.combat.recoil": ["4709795f8b40356c","4709795f8b40356c"],
         "dungeon.log.combat.recovered": ["fb1bfd2d95dbfab8","fb1bfd2d95dbfab8"],
         "dungeon.log.combat.screen-softened": ["8bb56329772a62e6","8bb56329772a62e6"],
+        "dungeon.log.combat.screens-broken": ["02210880ca87642c","02210880ca87642c"],
         "dungeon.log.combat.shielded": ["5678fd08b256a14f","5678fd08b256a14f"],
         "dungeon.log.combat.speed-boost-faded": ["d7396de3479b4216","d7396de3479b4216"],
         "dungeon.log.combat.speed-ceiling": ["5aa56f23768ac129","5aa56f23768ac129"],
