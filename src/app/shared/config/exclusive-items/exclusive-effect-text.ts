@@ -1,7 +1,13 @@
-import type { ItemDef } from '../item-registry';
 import type { ExclusiveEffect } from './exclusive-effects';
 import { EXCLUSIVE_ITEMS_TABLE } from './exclusive-item-additions';
+import type { EosExclusiveItem } from './exclusive-item-source';
 import { EXCLUSIVE_EFFECT_KINDS_WIRED } from './exclusive-items.tracking';
+
+/**
+ * An exclusive row's facts (`ItemDef.exclusive`), spelled out here so this
+ * file needs nothing from `item-registry.ts`, which imports it.
+ */
+type ExclusiveFacts = { readonly eosName: string } & Pick<EosExclusiveItem, 'appliesTo' | 'effect'>;
 
 /**
  * What an exclusive item does, in words (doc 88 §3, EX-1a): one source of
@@ -97,7 +103,7 @@ export function describeExclusiveEffect(effect: ExclusiveEffect): string {
 }
 
 /** Every Pokémon an item helps, by its source row's group (doc 88 §2.4). */
-function whoItHelps(facts: NonNullable<ItemDef['exclusive']>): string {
+function whoItHelps(facts: ExclusiveFacts): string {
     if ('type' in facts.appliesTo) return `every ${facts.appliesTo.type}-type Pokémon on the team`;
     const species = englishList(facts.appliesTo.species);
     return GROUP_BY_NAME.get(facts.eosName) === 'egg' ? `only the ${species} it hatched with` : `${species} on the team`;
@@ -115,7 +121,7 @@ function englishList(words: readonly string[]): string {
  * and what it does. Until the engine reads its effect's kind from the bag
  * (`EXCLUSIVE_EFFECT_KINDS_WIRED`) the item does nothing, and says so.
  */
-export function describeExclusiveItem(facts: NonNullable<ItemDef['exclusive']>): string {
+export function describeExclusiveItem(facts: ExclusiveFacts): string {
     const parts = [
         `An exclusive item. It works from your bag and is never held: it helps ${whoItHelps(facts)} (${describeExclusiveEffect(facts.effect)}).`,
     ];
