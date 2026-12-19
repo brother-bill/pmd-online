@@ -722,7 +722,10 @@ is kept for the record rather than as a work queue._
       `table-sim.spec.ts`, `combat-replay.golden.spec.ts`). **Outstanding:**
       the same replay over a **LOSSY intent channel** (doc 39 §4 step 9),
       which is exactly the scenario a reliable-transport assumption hides —
-      so the existing sims cannot fail on it.
+      so the existing sims cannot fail on it. Built (2026-12-14) and run for
+      the first time on 2026-12-19: `mp-two-clients.mjs --intent-loss 30`
+      and `--kill-host --intent-loss 20` both passed, twice each (doc 39
+      §9). No workflow runs them yet (#6483).
 
 **Not done, tracked elsewhere:** reliable peer→host intents (doc 39 — the
 design is agreed as of PR #242, but nothing is built and there is no
