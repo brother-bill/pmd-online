@@ -203,7 +203,7 @@ import {
     type RegularOnlyMark,
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem } from '../../../../shared/config/item-registry';
+import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem, isExclusiveItem } from '../../../../shared/config/item-registry';
 import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
 import type { CombatResult } from './combat-resolver';
@@ -1399,9 +1399,10 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage('dungeon.log.shop.no-deal');
             return;
         }
-        // An Egg is never sold (doc 91 §8): it stays in the bag, asked about
-        // before the offer so no price is ever named for it.
-        if (isEggItem(itemKey)) {
+        // An Egg is never sold (doc 91 §8), nor an exclusive item (doc 88
+        // §3): it stays in the bag, asked about before the offer so no price
+        // is ever named for it.
+        if (isEggItem(itemKey) || isExclusiveItem(itemKey)) {
             this.addMessage('dungeon.log.shop.wont-buy', { item: name });
             return;
         }
@@ -2466,6 +2467,11 @@ export class TurnEngine implements TurnEngineContext {
         // The Egg is walked in the bag, never held (doc 91 §2.2, §8).
         if (isEggItem(itemKey)) {
             this.addMessage('dungeon.log.egg.kept', { item: def.name });
+            return;
+        }
+        // An exclusive item works from the bag, never held (doc 88 §3).
+        if (isExclusiveItem(itemKey)) {
+            this.addMessage('dungeon.log.item.exclusive', { item: def.name });
             return;
         }
         // A sticky pile can't be handed over either (doc 30 §1.4) — only a

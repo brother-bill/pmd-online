@@ -36,7 +36,7 @@ import {
     bazaarWares,
 } from '../config/secret-bazaar.config';
 import type { BazaarServiceKind } from '../config/secret-bazaar.config';
-import { getItemDef, isEggItem } from '../../../shared/config/item-registry';
+import { getItemDef, isEggItem, isExclusiveItem } from '../../../shared/config/item-registry';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import { logLine, type LogLine } from '../../../shared/lib/log-line/log-line';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
@@ -222,7 +222,8 @@ export function bazaarSheet(
                 .inventory()
                 .map((slot, index) => ({ slot, index }))
                 // An Egg is never sold or swapped (doc 91 §8), so it gets no row.
-                .filter(({ slot }) => !slot.sticky && slot.count > 0 && !isEggItem(slot.itemKey))
+                // Nor an exclusive item (doc 88 §3): it works from the bag.
+                .filter(({ slot }) => !slot.sticky && slot.count > 0 && !isEggItem(slot.itemKey) && !isExclusiveItem(slot.itemKey))
                 .flatMap(({ slot, index }) => {
                     const name = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
                     const paid = bazaarSellPrice(slot.itemKey, 1, dungeonLevel);
@@ -345,8 +346,9 @@ export function applyBazaarOffer(
         const slot = store.inventory()[index];
         if (!slot || slot.count <= 0) return { ok: false, messages: [GONE] };
         if (slot.sticky) return { ok: false, messages: [logLine('dungeon.log.bazaar.stuck')] };
-        // No row offers an Egg; an offer id that names one anyway is refused.
-        if (isEggItem(slot.itemKey)) return { ok: false, messages: [logLine('dungeon.log.bazaar.no-swap')] };
+        // No row offers an Egg or an exclusive item; an offer id that names
+        // one anyway is refused.
+        if (isEggItem(slot.itemKey) || isExclusiveItem(slot.itemKey)) return { ok: false, messages: [logLine('dungeon.log.bazaar.no-swap')] };
         const name = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
 
         if (offerId.startsWith('sell:')) {

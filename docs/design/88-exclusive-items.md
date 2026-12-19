@@ -365,7 +365,9 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
 | `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (910), `EXCLUSIVE_EFFECT_KINDS_WIRED` (empty), `EXCLUSIVE_ITEMS_VERIFIED` (empty) |
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
-| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. No row has one yet |
+| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 629 `exclusive` rows (EX-1a, §8) and on no other |
+| `shared/config/exclusive-items/exclusive-item-defs.ts` | `EXCLUSIVE_ITEM_DEFS`, one registry row per source item of EX-1's ten kinds, built from the source row (§8, "As built (EX-1a)") |
+| `shared/config/exclusive-items/exclusive-effect-text.ts` | the effect wording, one source for the items' Info text and the audit |
 | `exclusive-items-fidelity.spec.ts` | the unit suite's gate (below) |
 | `docs/audit/exclusive-items.md` | every item with its family, ROM id, ★, who it helps, effect, source and status; `pnpm run audit:exclusive-items -- --write`, `--check` in `scripts/audit-exclusive-items.spec.ts` |
 
@@ -406,6 +408,52 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | EX-6 | The `adapt` kinds, then the `new` ones, each lowering the ratchet as its items land | EX-1 |
 | EX-7 | Art: an icon per shape (Silk, Dust, Gem, Globe, Claw, Fang, Card, Scarf …), tinted per type; PMDO's `Silk_*` exist on the CDN | in parallel |
 | EX-8 | Eggs that hatch after one day: the plan (§11.1, [doc 91](91-eggs.md)), which makes the 15 egg items and egg moves on a hatched Pokémon possible | filed 2026-12-12 |
+
+### As built (EX-1a, 2026-12-19, parent #7091)
+
+EX-1a makes the items exist as items. It wires no effect kind, so
+`EXCLUSIVE_EFFECT_KINDS_WIRED` is still empty and `EXCLUSIVE_ITEMS_NOT_BUILT`
+is still 910: an item is built only when its kind is wired as well.
+
+- **The category.** `exclusive` is an `ItemCategoryId`, and doc 53 §1.3's
+  sites decide it: the legacy `ItemCategory` enum, trade (`never`, §9 Q5),
+  the bag sort (last, after the Egg), the shop's kind label
+  (`story.shop.kind.exclusive`) and the wiki's trade phrase. Storage needed
+  no change: the category falls into Kangaskhan's pool, one space a copy
+  (§6), and `storage-pools.spec.ts` pins it.
+- **The rows.** `EXCLUSIVE_ITEM_DEFS` has one row per source item whose
+  kind is one of EX-1's ten: 629, EoS's 627 and the Fairy family's Pixie
+  Silk and Fairy Dust. Each is built from its source row (`exclusiveItemDef`)
+  and shares that row's `appliesTo` and `effect` objects rather than copying
+  them. The id is `exclusiveItemId(name)`, except Chansey's Lucky Charm,
+  which is `chansey_lucky_charm` because the garden's Lucky Charm had
+  `lucky_charm` first; it keeps EoS's name.
+- **Never sold, stocked, held or thrown.** Buy and sell prices are 0, and so
+  are the shop and stall weights. No row is floor loot, stacks or is
+  vault-eligible, so none is listed or sent by Post Vault. Shops never stock
+  or buy one: the town counter's buy-back skips a 0-Poké row, and the dungeon
+  Kecleon refuses with `dungeon.log.shop.wont-buy`. Swalot offers no row
+  for one and refuses an offer that names one. Using one, giving it to hold
+  or throwing it is refused with `dungeon.log.item.exclusive`, and the item
+  and the turn are kept. The market generator leaves the category out
+  (`OFF_MARKET_CATEGORIES`), so the pmd-contracts market table did not
+  change.
+- **Words.** The Info text says the item works from the bag, whom it helps
+  and what it does, in this game's words (`exclusive-effect-text.ts`, which
+  the audit reads too). While its kind is unwired it adds "Its effect is not
+  in the game yet."
+- **The wiki and the site leave them out** (the item tables, `/wiki/items/`)
+  until a way to get them exists, EX-2 to EX-5.
+- **The rows do nothing until their kind is wired** (EX-1's bag hook, then
+  EX-6).
+- **Egg items.** Five egg items use these kinds: Thundershard, the Yellow,
+  Red and Blue Jewels and Guard Sand. A hatchling's item of those five is now
+  handed over at the hatch, and one bound before reaches the bag at the next
+  hub entry (`deliverOwedItems`). They start working when their kind is
+  wired. The other ten still wait in their binding until their rows exist.
+- **Icons.** One existing CDN item texture per shape, the last word of the
+  name (`EXCLUSIVE_SHAPE_TEXTURE`), until EX-7's art.
+  `scripts/audit-item-assets.ts` reads that table and HEAD-checks each one.
 
 ## §9 The first plan's questions, answered by the rule
 
