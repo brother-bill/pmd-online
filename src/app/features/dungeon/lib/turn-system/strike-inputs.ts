@@ -35,6 +35,7 @@ import {
     hasStatus,
     hasSureShot,
     isExposed,
+    isHeldDown,
     isPoisoned,
     statusAccuracyStages,
 } from './status-engine';
@@ -595,6 +596,10 @@ export function strikeDamageContext(
         ...damageAurasOf(attacker, target, context),
         // The floor conditions the calc has to know (floor-conditions.ts).
         ...(conditions.includes('gravity') ? { gravity: true } : {}),
+        // Smack Down's Grounded (doc 83 §3.11): Gravity for the target alone.
+        // Written only for a held-down target, so every other strike's
+        // context is what it always was.
+        ...(isHeldDown(target) ? { defenderGrounded: true } : {}),
         ...(wonderRoomActive(conditions) ? { wonderRoom: true } : {}),
         ...(floorType ? { moveType: floorType } : formeType ? { moveType: formeType } : {}),
         // The attacker's rank in this move (doc 87 §3.1). Only a rank above

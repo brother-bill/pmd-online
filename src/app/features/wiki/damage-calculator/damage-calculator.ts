@@ -91,6 +91,8 @@ export interface CalcInputs {
     burned: boolean;
     /** The defender has Reflect (physical) or Light Screen (special) up. */
     screen: boolean;
+    /** The defender is Grounded: Smack Down or Thousand Arrows hit it (doc 83 §3.11). */
+    grounded: boolean;
 }
 
 const gen = pmdGenerations.get(9);
@@ -143,6 +145,7 @@ export function defaultInputs(): CalcInputs {
         critical: false,
         burned: false,
         screen: false,
+        grounded: false,
     };
 }
 
@@ -277,7 +280,8 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         : [];
     const burn: EntityStatus[] = inputs.burned ? [{ type: 'burn', turnsLeft: -1 }] : [];
     const attackerBody = paperBody('calc-attacker', attacker, burn, !foeAttacks);
-    const defenderBody = paperBody('calc-defender', defender, screens, foeAttacks);
+    const held: EntityStatus[] = inputs.grounded ? [{ type: 'grounded', turnsLeft: -1 }] : [];
+    const defenderBody = paperBody('calc-defender', defender, [...screens, ...held], foeAttacks);
 
     // A boss's wall (boss-floor.ts): only the foe gets one, and only when it is the one being hit.
     const bossDefender = !foeAttacks && inputs.foe !== 'wild';
@@ -320,7 +324,8 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         defenderHpFraction: 1,
         // A burn is an afflicting status: Guts reads it.
         attackerHasStatus: inputs.burned,
-        defenderHasStatus: false,
+        // Grounded is an affliction, as the resolver reads it (Hex, Marvel Scale).
+        defenderHasStatus: inputs.grounded,
         defenderPoisoned: false,
         isCritical: inputs.critical,
         isTeamMember: !foeAttacks,
@@ -333,6 +338,9 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         defenderStats: defenderBody.stats,
         iqSkills: [],
         typeless: false,
+        // Smack Down's Grounded (doc 83 §3.11): Levitate and a Flying type
+        // lose their footing against Ground, as `strikeDamageContext` says.
+        ...(inputs.grounded ? { defenderGrounded: true } : {}),
     });
 
     const flat = rule === 'fixed' || rule === 'ohko';
@@ -434,6 +442,7 @@ export function matchupFragment(inputs: CalcInputs): string {
     if (inputs.critical) params.set('c', '1');
     if (inputs.burned) params.set('b', '1');
     if (inputs.screen) params.set('r', '1');
+    if (inputs.grounded) params.set('g', '1');
     return `${CALCULATOR_SECTION_ID}?${params.toString()}`;
 }
 
@@ -472,5 +481,6 @@ export function inputsFromFragment(fragment: string): CalcInputs | null {
         critical: params.get('c') === '1',
         burned: params.get('b') === '1',
         screen: params.get('r') === '1',
+        grounded: params.get('g') === '1',
     };
 }

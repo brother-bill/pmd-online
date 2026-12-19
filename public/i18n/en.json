@@ -9945,7 +9945,8 @@
                 "matBlock": "Damaging moves from other Pokémon are turned away.",
                 "dropeye": "Sees {{tiles}} tiles around itself, even in a room (on a dark floor, that floor's own distance). The map still works.",
                 "slip": "Walks on water. Lava and chasms stay closed.",
-                "charged": "Its next Electric-type move deals x{{scalar}} damage."
+                "charged": "Its next Electric-type move deals x{{scalar}} damage.",
+                "grounded": "Held on the ground: Ground-type moves hit it."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -10038,11 +10039,12 @@
                 "critical": "Critical hit",
                 "burned": "The attacker is burned",
                 "screen": "The defender has Reflect or Light Screen",
+                "grounded": "The defender is grounded (Smack Down hit it)",
                 "swap": "Swap sides",
                 "reset": "Back to a new player's first floor",
                 "result": "Result",
                 "steps": "Step by step",
-                "not-counted": "Not counted here: IQ skills, low HP, conditions other than a burn, and floor effects. A move that misses does nothing.",
+                "not-counted": "Not counted here: IQ skills, low HP, conditions other than a burn or being grounded, and floor effects. A move that misses does nothing.",
                 "error": "This matchup could not be worked out. Try another move.",
                 "summary": {
                     "matchup": "Level {{attackerLevel}} {{attacker}} ({{attackerTypes}}) uses {{move}} ({{moveType}}) on level {{defenderLevel}} {{defender}} ({{defenderTypes}}).",
@@ -20189,6 +20191,10 @@
                 "charged": {
                     "applied": "{{name}} is charged with power!",
                     "expired": "{{name}} unleashes its stored charge!"
+                },
+                "grounded": {
+                    "applied": "{{name}} was knocked to the ground!",
+                    "expired": "{{name}} can take to the air again."
                 }
             },
             "move": {
@@ -20862,7 +20868,8 @@
                 "matBlock": "Mat Block",
                 "dropeye": "Dropeye",
                 "slip": "Slip",
-                "charged": "Charged"
+                "charged": "Charged",
+                "grounded": "Grounded"
             }
         },
         "pit": {

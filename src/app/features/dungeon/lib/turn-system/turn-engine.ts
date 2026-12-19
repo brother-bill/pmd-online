@@ -987,6 +987,15 @@ export class TurnEngine implements TurnEngineContext {
     private readonly dancedThisTurn = new Set<string>();
 
     /**
+     * Core Enforcer (doc 83 §3.11): the bodies that have used a move or the
+     * regular attack this turn (`noteActed`, from the resolver's every
+     * strike). Cleared with the Dancer record at the world phase, so "this
+     * turn" is the round: a speed sub-round's strike counts, and a step or
+     * an item does not. No draws.
+     */
+    private readonly actedThisTurn = new Set<string>();
+
+    /**
      * The leader's quick move earned it another action: the next pass of
      * the loop prompts it again in the same slot, without moving the speed
      * sub-rounds on.
@@ -2353,6 +2362,7 @@ export class TurnEngine implements TurnEngineContext {
             this.quickEarned.clear();
             this.quickSpent.clear();
             this.dancedThisTurn.clear();
+            this.actedThisTurn.clear();
             await this.tracked('world-phase', this.processWorldPhase(this.activeExternalTick?.scope ?? this.worldScopeForRoundTick()));
             this.reportEndedEnemyStatuses();
             this.onRoundCompleted?.();
@@ -7732,6 +7742,16 @@ export class TurnEngine implements TurnEngineContext {
         return this.arrivedOnTurn.get(entity.id) === this.store.turnNumber();
     }
 
+    /** TurnEngineContext: `entity` used a move or the regular attack this turn (Core Enforcer). */
+    noteActed(entity: DungeonEntity): void {
+        this.actedThisTurn.add(entity.id);
+    }
+
+    /** TurnEngineContext: has `entity` used a move or the regular attack this turn (Core Enforcer)? */
+    hasActedThisTurn(entity: DungeonEntity): boolean {
+        return this.actedThisTurn.has(entity.id);
+    }
+
     /** Everybody on the floor, both sides (Damp's presence check, Bad Dreams). */
     private everyoneOnFloor(): DungeonEntity[] {
         return [this.playerAdapter, ...this.getAllAllies(), ...this.getAllEnemies()];
@@ -9246,6 +9266,7 @@ export class TurnEngine implements TurnEngineContext {
         this.quickEarned.clear();
         this.quickSpent.clear();
         this.dancedThisTurn.clear();
+        this.actedThisTurn.clear();
         this.holdLeaderSlot = false;
         this.playerAttackedThisTurn = false;
         this.regenCounters.delete(adapter.id);

@@ -69,6 +69,7 @@ import {
     isCharged,
     isEnduring,
     isHealBlocked,
+    isHeldDown,
     guardAgainst,
     isPoisoned,
     isRooted,
@@ -152,7 +153,7 @@ import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { addTimedTravelSpeed } from './travel-speed';
-import { floorConditionDamageScale, isGrounded } from './floor-conditions';
+import { floorConditionDamageScale, isAloft, isGrounded } from './floor-conditions';
 import {
     ACUPRESSURE_MOVE,
     ACUPRESSURE_STAGES,
@@ -663,6 +664,10 @@ export class CombatResolver {
         // §3.14), so it is read before this cast overwrites it.
         const previousMove = attacker.stats.lastMoveUsed;
         if (!isRegularAttack) attacker.stats.lastMoveUsed = moveName;
+        // Core Enforcer's "already moved this turn" (doc 83 §3.11): this body
+        // has used a move or the regular attack in this round, whatever came
+        // of it. The turn engine keeps the record until the world phase.
+        context.noteActed?.(attacker);
 
         // Look up move data for logging & messages
         let moveData: PMDMove | null = null;
@@ -3560,13 +3565,34 @@ export class CombatResolver {
             const topVolatile = mechanics.volatileStatus
                 ? mapDexStatus(mechanics.volatileStatus)
                 : null;
+            // Smack Down's and Thousand Arrows' Grounded (doc 83 §3.11) on a
+            // body that is already on the ground is no news: the main series
+            // says nothing, so the status engine is not asked to refuse it
+            // out loud on every hit.
+            const nothingToGround = topVolatile === 'grounded' && (isHeldDown(target) || !isAloft(target));
             if (
                 topVolatile &&
                 topVolatile !== 'immobilized' &&
+                !nothingToGround &&
                 !secondaries.statusApplied.includes(topVolatile) &&
                 this.applyVolatile(attacker, target, topVolatile, m => context.addMessage(m), context)
             ) {
                 secondaries.statusApplied.push(topVolatile);
+            }
+            // Core Enforcer (doc 83 §3.11): a target that has already used a
+            // move this turn (`hasActedThisTurn`) has its abilities
+            // suppressed, the profile's `movedTargetStatus`. One that has not
+            // moved yet, or is suppressed already, is left as it is, in
+            // silence. No draw but the state's own length.
+            const movedStatus = mechanics.movedTargetStatus;
+            if (
+                movedStatus &&
+                attacker.id !== target.id &&
+                !hasStatus(target, movedStatus) &&
+                context.hasActedThisTurn?.(target) === true &&
+                this.applyVolatile(attacker, target, movedStatus, m => context.addMessage(m), context)
+            ) {
+                secondaries.statusApplied.push(movedStatus);
             }
             if (
                 mechanics.trap &&

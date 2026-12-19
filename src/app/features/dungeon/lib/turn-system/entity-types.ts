@@ -794,6 +794,20 @@ export interface TurnEngineContext {
      * `TurnEngine.arrivedThisTurn`)? Absent in a context with no floor: no.
      */
     arrivedThisTurn?(entity: DungeonEntity): boolean;
+    /**
+     * Core Enforcer (doc 83 §3.11): `entity` has used a move or the regular
+     * attack this turn. The resolver tells it at the top of every strike it
+     * resolves (`resolveStrike`); the turn engine keeps the record until
+     * the round's world phase (`TurnEngine.actedThisTurn`). Absent in a
+     * context with no turn: nothing is recorded.
+     */
+    noteActed?(entity: DungeonEntity): void;
+    /**
+     * Core Enforcer (doc 83 §3.11): has `entity` already used a move or the
+     * regular attack this turn (`noteActed`)? A step or an item is not a
+     * move. Absent in a context with no turn: no, so the move lays nothing.
+     */
+    hasActedThisTurn?(entity: DungeonEntity): boolean;
     /** MP: true on a non-host client (enemy state is host-authoritative). */
     isMpPuppet?(): boolean;
     /**

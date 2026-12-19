@@ -355,6 +355,14 @@ export interface PMDDamageContext {
      * Absent is a floor without them.
      */
     gravity?: boolean;
+    /**
+     * The defender is Grounded (Smack Down, Thousand Arrows, doc 83 §3.11):
+     * what Gravity does to the defender alone. A Flying type takes a Ground
+     * move at the chart's neutral, and Levitate stops none. Nothing else
+     * Gravity touches (Grav Apple's power) moves. Absent is a body that is
+     * not held down.
+     */
+    defenderGrounded?: boolean;
     wonderRoom?: boolean;
     moveType?: TypeName;
     /**

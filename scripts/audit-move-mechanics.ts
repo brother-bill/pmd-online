@@ -495,6 +495,7 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     guard: 'guard',
     swapsBehind: 'teammate swap',
     allyHeal: 'teammate heal',
+    movedTargetStatus: 'moved-target status',
 };
 
 /** `range eos`, `cringe eos`: every field (and effect) whose value is not the dex fallback. */

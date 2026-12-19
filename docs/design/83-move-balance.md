@@ -228,8 +228,8 @@ The audit's unchecked count is 0.
   `BALANCE.expandingForceScale`). Ice Spinner ends the terrain on the
   cast-level floor path, so a miss ends it too.
 - **Recorded as differences**, each owned by a category under #5461: Blood
-  Moon and Gigaton Hammer (usable every turn), Core Enforcer (no Gastro Acid),
-  Double Shock (keeps its Electric type), Expanding Force (no spread on
+  Moon and Gigaton Hammer (usable every turn), Core Enforcer (no Gastro Acid,
+  fixed since by #7114: §3.11), Double Shock (keeps its Electric type), Expanding Force (no spread on
   Psychic Terrain), Glaive Rush (no Wide Open state), Psychic Fangs (does not
   break screens), Raging Fury (one strike, no confusion), Shell Trap (no trap)
   and Spectral Thief (steals no stages).
@@ -239,6 +239,22 @@ Explorers rows, which the audit cannot flag because their names appear in
 the range table: Brick Break shatters the target's Reflect and Light Screen
 in EoS, and Outrage, Thrash and Petal Dance strike 2 to 5 times and then
 confuse their user. Open items tracks both.
+
+**As built (Smack Down and Core Enforcer, #7114, 2026-12-19).** Two of the
+status category's differences in doc 83a are closed. §3.11 has the rules.
+
+- **Smack Down grounds its target.** The dex's top-level `smackdown` volatile,
+  which the resolver already lays on every landed hit, maps to a new
+  `grounded` status (`mapDexStatus`). **Thousand Arrows carries the same
+  volatile, so it grounds too.** Its own rule, that a Flying type takes it at
+  ×1, is unchanged.
+- **Core Enforcer suppresses an ability.** A landed hit lays the existing
+  `gastroAcid` on a target that has already used a move this turn. A new
+  profile field, `movedTargetStatus`, carries the rule (`MOVED_TARGET_STATUS`
+  in `status-chance.ts`, the rule layer), and the resolver reads that field,
+  never the move's name. "Already moved" is a per-turn record in the turn
+  engine (`noteActed`, `hasActedThisTurn`), modeled on Dancer's
+  `dancedThisTurn`.
 
 ## 3. The categories
 
@@ -687,6 +703,49 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
 - **Chance:** a status move's own effect is its accuracy. A damaging move's
   secondary status is the usual order, under §4.1's cap for non-EoS moves.
 - **Rule:** chain-disable (§5.1) for sleep and paralysis.
+- **Grounded (Smack Down, Thousand Arrows, #7114).** The dex's top-level
+  `smackdown` volatile is the `grounded` status. It lands only on a body that
+  flies or floats: a Flying type, a Levitate holder (not under Gastro Acid),
+  or a Magnet Rise floater (`isAloft`, `floor-conditions.ts`). On any other
+  body the resolver skips it without a word, because the main series says
+  nothing there either. The status engine refuses it the same way, and
+  refuses Magnet Rise on a Grounded body. Landing it ends a Magnet Rise
+  (`supersededBy`). While it holds, the body is on the ground:
+  - `isGrounded` reads it, for terrains and Terrain Pulse.
+  - `floatsOverGround` reads it, so Magnet Rise turns no Ground move away.
+  - The damage calc takes `defenderGrounded` (`strike-inputs.ts`). Levitate
+    stops no Ground move, and a Flying type takes one at the chart's neutral,
+    as under Gravity. Nothing else Gravity changes (Grav Apple) moves.
+  - The partner scorer (`ally-move-scoring.ts`) reads the same two.
+  - The wiki's damage calculator has a "The defender is grounded" box (link
+    flag `g`).
+
+  **Behavior (decided):** it lasts `BALANCE.groundedTurns`, 10 turns, which
+  is Magnet Rise's own length. The main series holds it until the target
+  switches out, and a dungeon has no switch. A boss takes it halved, as it
+  takes any timed affliction. It is an affliction: a Wonder Tile, a Heal Seed
+  or a team cure takes it off. **Behavior (decided):** where a body may walk
+  does not change (`terrain-traversal.ts`'s `isAirborne` is untouched), so a
+  flier over water or a chasm is never stranded there. A floater's feet
+  still miss a ground trap. Grounded is a combat state, not a change of
+  footing. Under Gravity the state still lands on a flier, which changes
+  nothing until Gravity ends.
+- **Core Enforcer (#7114).** A landed hit lays Gastro Acid's `gastroAcid` on
+  a target that has already moved this turn. The profile field is
+  `movedTargetStatus`. A target that has not moved, or whose ability is
+  already suppressed, is left as it is, in silence. **Behavior (decided):
+  "already moved this turn" means the target has used a move or the regular
+  attack in this round**, whatever came of it (a miss, a status move or a
+  charge turn all count), before the Core Enforcer strike resolves. A step
+  or an item is not a move. Walking happens all at once with the leader's
+  step, so it has no order to be "before" in, while strikes resolve one at a
+  time. The round runs from the leader's action to the world phase, so a
+  speed sub-round's strike counts. In practice a foe's Core Enforcer catches
+  a leader or partner that attacked this round, and the leader's catches
+  only a foe that struck first (a faster foe's sub-round, or a counter). The
+  turn engine keeps the record (`TurnEngine.actedThisTurn`, cleared with the
+  Dancer record). The Colosseum keeps its own per turn, and a context with
+  no turn records nothing, so the move lays nothing there.
 - **Replaces:** the status arm of `applySecondaryEffects` (~3391), the
   by-name status tables above, and the Healing Wish / Shed Tail / Teleport
   branches (~709 to ~721), which become `self-cost.ts` and a `teleport` row
