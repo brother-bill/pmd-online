@@ -88,6 +88,11 @@
                 (change)="setFlag('screen', $any($event.target).checked)" />
             {{ t('story.wiki.calculator.screen') }}
         </label>
+        <label libGameChoice>
+            <input type="checkbox" libGameCheckbox [checked]="current.wideOpen"
+                (change)="setFlag('wideOpen', $any($event.target).checked)" />
+            {{ t('story.wiki.calculator.wide-open') }}
+        </label>
         <div class="calc-actions">
             <button type="button" libGameBtn variant="secondary" data-calc="swap" (click)="swap()">
                 {{ t('story.wiki.calculator.swap') }}

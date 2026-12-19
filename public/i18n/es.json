@@ -8141,7 +8141,8 @@
                 "matBlock": "Rechaza los movimientos que causan daño de otros Pokémon.",
                 "dropeye": "Ve {{tiles}} casillas a su alrededor, incluso en una sala (en un piso oscuro, la distancia de ese piso). El mapa sigue funcionando.",
                 "slip": "Camina sobre el agua. La lava y los abismos siguen cerrados.",
-                "charged": "Su próximo movimiento de tipo Eléctrico causa x{{scalar}} de daño."
+                "charged": "Su próximo movimiento de tipo Eléctrico causa x{{scalar}} de daño.",
+                "wideOpen": "Hasta su próximo turno, todos los movimientos contra él aciertan y causan x{{scalar}} de daño."
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
@@ -8235,11 +8236,12 @@
                 "critical": "Golpe crítico",
                 "burned": "El atacante está quemado",
                 "screen": "El defensor tiene Reflejo o Pantalla de Luz",
+                "wide-open": "El defensor está desprotegido (usó Asalto Espadón)",
                 "swap": "Cambiar de lado",
                 "reset": "Volver al primer piso de un jugador nuevo",
                 "result": "Resultado",
                 "steps": "Paso a paso",
-                "not-counted": "No se cuentan aquí: habilidades de CI, PS bajos, problemas de estado distintos de la quemadura ni efectos del piso. Un movimiento que falla no hace nada.",
+                "not-counted": "No se cuentan aquí: habilidades de CI, PS bajos, problemas de estado distintos de la quemadura y de Desprotegido ni efectos del piso. Un movimiento que falla no hace nada.",
                 "error": "No se pudo calcular este enfrentamiento. Prueba otro movimiento.",
                 "summary": {
                     "matchup": "{{attacker}} de nivel {{attackerLevel}} ({{attackerTypes}}) usa {{move}} ({{moveType}}) contra {{defender}} de nivel {{defenderLevel}} ({{defenderTypes}}).",
@@ -8319,6 +8321,7 @@
                     },
                     "reflect": "Reflejo en {{defender}}: ×{{factor}}, redondeado hacia abajo, como mínimo 1: de {{min}} a {{max}}.",
                     "light-screen": "Pantalla de Luz en {{defender}}: ×{{factor}}, redondeado hacia abajo, como mínimo 1: de {{min}} a {{max}}.",
+                    "wide-open": "{{defender}} está desprotegido: ×{{factor}}, redondeado hacia abajo: de {{min}} a {{max}}.",
                     "flat": "Nada de lo que viene después cambia un movimiento de daño fijo: hace {{min}}.",
                     "second-strike": "{{ability}}: {{move}} de {{attacker}} golpea una segunda vez, con ×{{factor}} del daño, redondeado hacia abajo, al menos 1: de {{min}} a {{max}}.",
                     "none": {
@@ -19677,6 +19680,10 @@
                 "charged": {
                     "applied": "¡{{name}} está cargado de energía!",
                     "expired": "¡{{name}} libera la energía acumulada!"
+                },
+                "wideOpen": {
+                    "applied": "¡{{name}} ha quedado desprotegido!",
+                    "expired": "{{name}} ya no está desprotegido."
                 }
             },
             "move": {
@@ -20350,7 +20357,8 @@
                 "matBlock": "Escudo Tatami",
                 "dropeye": "Vista nublada",
                 "slip": "Caminaguas",
-                "charged": "Cargado"
+                "charged": "Cargado",
+                "wideOpen": "Desprotegido"
             }
         },
         "name": {

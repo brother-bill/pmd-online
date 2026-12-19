@@ -230,9 +230,11 @@ The audit's unchecked count is 0.
 - **Recorded as differences**, each owned by a category under #5461: Blood
   Moon and Gigaton Hammer (usable every turn), Core Enforcer (no Gastro Acid),
   Double Shock (keeps its Electric type), Expanding Force (no spread on
-  Psychic Terrain), Glaive Rush (no Wide Open state), Psychic Fangs (does not
-  break screens), Raging Fury (one strike, no confusion), Shell Trap (no trap)
-  and Spectral Thief (steals no stages).
+  Psychic Terrain), Psychic Fangs (does not break screens), Raging Fury (one
+  strike, no confusion), Shell Trap (no trap) and Spectral Thief (steals no
+  stages).
+- **Fixed since** (#7114, 2026-12-19): Glaive Rush, once plain damage, now
+  leaves its user Wide Open until its next turn (§3.11, "Wide Open").
 
 The check also found two EoS moves that play plain damage against their
 Explorers rows, which the audit cannot flag because their names appear in
@@ -692,6 +694,54 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   branches (~709 to ~721), which become `self-cost.ts` and a `teleport` row
   here.
 - **File:** `move-rules/status.ts`.
+- **Self status** (#7114): the state a damaging move's landed hit lays on
+  its own user, the profile's `selfStatus`. `resolveSelfStatus`
+  (`move-rules/status-chance.ts`) reads the dex's `self.volatileStatus`
+  through a whitelist, `DEX_SELF_STATUS`, under an override. Its one row is
+  Glaive Rush's `glaiverush`. The dex's other self volatiles are not states
+  here: `mustrecharge` is the recharge (§3.8), and Outrage's `lockedmove`,
+  Rage, Roost and Uproar map to nothing. `CombatResolver.applyUseSelfStatus`
+  lays it once per use, beside the move's own stages, when a strike of it
+  landed damage and the user still stands. It goes through
+  `applyStatusToEntity`, so a party member's mirror sends it to its owner
+  (`self.status`).
+- **Wide Open** (#7114): Glaive Rush is in no Mystery Dungeon game. In the
+  main series a successful use leaves the user open until its next turn:
+  every move against it hits and deals double damage. Here that is the
+  `wideOpen` status:
+  - **Every strike on the holder hits.** `strikeIsSureHit` takes the target
+    now, and a Wide Open target skips the accuracy roll, as a sure-hit move
+    does: no draw. So the seeded stream moves only when a Wide Open body is
+    struck, and every other strike keeps its draws. That covers the
+    regular attack, a status move and a one-hit KO that passed its level
+    and boss rule. The holder's own strikes are unchanged. The partner AI
+    reads the same chance (`strikeHitChance`), so it sees the sure hit.
+  - **Every strike on it deals double.** `landedDamage`'s `wideOpenScalar`
+    (`BALANCE.wideOpenDamageScalar`, read through `wideOpenScalarFor`),
+    one product with the screen and the floor factor, floored once. A
+    fixed number (Dragon Rage, Seismic Toss, a one-hit KO) is the effect
+    and stays as it is, as it does under a screen. The partner AI's
+    estimate and the wiki's damage calculator (a "Wide Open" box, link flag
+    `o`, and a line of its own in the steps) take the same layer.
+  - **Behavior (decided): it ends as the holder's own next turn starts.**
+    That is "until its next turn" read as the dungeon's turn order has it:
+    `STATUS_META.endsAtOwnTurn`, in `StatusEngine.canAct`, with its line,
+    whether or not the turn is then taken (a sleep that takes it still ends
+    Wide Open). A timer alone would be wrong both ways: one turn of the
+    floor's clock ends a foe's state at the close of the round it was laid
+    in, before the team's next move, and a longer one outlasts a
+    fast holder's next action. The clock still bounds it, at
+    `BALANCE.wideOpenTurns` (2), for a holder that never gets a turn, and a
+    boss keeps the whole bound (`bossFullDuration`). A speed-boosted holder
+    is open only until its own next action, that same round.
+  - **Behavior (decided): it is an affliction, not a boon.** `beneficial`
+    is unset: the state is a price the holder pays, as a recharge is. So
+    it is on the Wonder Tile's cured list (it is timed), a Heal Seed or a
+    team cure takes it off, and Hex, Guts and Marvel Scale read it as any
+    affliction, as they read a recharge or a confusion here.
+  - **The Colosseum** lays and reads it the same way, through the same
+    resolver and `canAct`. No move in `simVersion`'s probe lays it, so the
+    fingerprint does not move.
 
 ### 3.12 Weather and field (rider on the floor)
 

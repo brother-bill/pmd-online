@@ -211,6 +211,14 @@ interface StatusMeta {
     
     /** [min, max] turns rolled on application; null = until cured / floor end. */
     duration: [number, number] | null;
+    /**
+     * The state also ends as its holder's own next turn starts (`canAct`),
+     * with its `expireMsg`, whether or not that turn is then taken: Glaive
+     * Rush's Wide Open, which lasts "until the user's next turn" (doc 83
+     * §3.11). `duration` is then only the bound for a holder that never
+     * gets one.
+     */
+    endsAtOwnTurn?: boolean;
     /** Types that can never receive this status. */
     immuneTypes: TypeName[];
     /**
@@ -1056,6 +1064,30 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.charged.applied'),
         expireMsg: msg('dungeon.log.status.charged.expired'),
     },
+
+    // ─── Wide Open (doc 83 §3.11) ───
+    // Glaive Rush's drawback, laid on its own user when the move lands
+    // (`MoveMechanicFields.selfStatus`). Until the holder's next turn every
+    // strike on it skips the accuracy roll (`strikeIsSureHit`) and deals
+    // `BALANCE.wideOpenDamageScalar` times the damage (`wideOpenScalarFor`).
+    wideOpen: {
+        label: 'Wide Open',
+        glyph: '🎯',
+        // A guard dropped: the red "exposed" sheet, which no other row wears.
+        icon: 'Exposed_Red.None',
+        major: false,
+        // A price the holder pays, not a boon it holds: an affliction, as a
+        // recharge is. Timed, so a Wonder Tile, a Heal Seed or a team cure
+        // takes it off, and Hex and Guts read it as any affliction.
+        duration: [BALANCE.wideOpenTurns, BALANCE.wideOpenTurns],
+        endsAtOwnTurn: true,
+        // A boss keeps the whole bound: halved, it would end at the close of
+        // the round that laid it, before the team's next move.
+        bossFullDuration: true,
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.wideOpen.applied'),
+        expireMsg: msg('dungeon.log.status.wideOpen.expired'),
+    },
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -1218,6 +1250,8 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     slip: FREE,
     // Charged powers up a move (`chargedPowerScalar`); it takes no action.
     charged: FREE,
+    // Wide Open only changes what strikes on the holder do; it takes no action.
+    wideOpen: FREE,
 };
 
 /**
@@ -1814,6 +1848,24 @@ export function critAssured(entity: DungeonEntity): boolean {
  */
 export function isCharged(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'charged');
+}
+
+/**
+ * Wide Open (Glaive Rush, doc 83 §3.11): until the holder's next turn, every
+ * strike on it is a sure hit (`strikeIsSureHit`) and deals
+ * `wideOpenScalarFor` times the damage.
+ */
+export function isWideOpen(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'wideOpen');
+}
+
+/**
+ * The factor a strike on `target` deals for Wide Open: `BALANCE.
+ * wideOpenDamageScalar` on a Wide Open body, 1 on any other. The damage
+ * layer (`landedDamage`'s `wideOpenScalar`) applies it after the screens.
+ */
+export function wideOpenScalarFor(target: DungeonEntity): number {
+    return isWideOpen(target) ? BALANCE.wideOpenDamageScalar : 1;
 }
 
 /** Lucky Chant (EoS): no critical hit lands on the holder. */
@@ -2521,6 +2573,11 @@ export class StatusEngine {
         // guard waits for (RECOVERY_GUARDS). No draw.
         if (entity.stats.statusRecovery) entity.stats.statusRecovery = undefined;
         if (getStatuses(entity).length === 0) return true;
+        // A state that holds until this turn (Glaive Rush's Wide Open) ends
+        // here, whether or not the turn is then taken. No draw.
+        for (const type of getStatuses(entity).map(s => s.type).filter(t => STATUS_META[t].endsAtOwnTurn)) {
+            this.cure(entity, type, addMessage);
+        }
         for (const [type, rule] of TURN_RULES) {
             if (!hasStatus(entity, type)) continue;
             const turn = rule.turn!;

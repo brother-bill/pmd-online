@@ -36,6 +36,7 @@ import {
     hasSureShot,
     isExposed,
     isPoisoned,
+    isWideOpen,
     statusAccuracyStages,
 } from './status-engine';
 import {
@@ -134,17 +135,21 @@ function wonderSkinScalar(move: Pick<PMDMove, 'id' | 'category'>, target: Dungeo
 /**
  * True when the strike cannot miss, so the resolver draws NO accuracy roll
  * for it: a PMD sure-hit move (accuracy 0), the Sure-Hit Attacker IQ skill,
- * or Sure Shot (Lock-On, Mind Reader). Kept apart from `strikeHitChance`
- * because the draw is skipped only for these, never for a chance that the
- * stages merely push to 1 or above.
+ * Sure Shot (Lock-On, Mind Reader), or a Wide Open `target` (Glaive Rush,
+ * doc 83 §3.11). Kept apart from `strikeHitChance` because the draw is
+ * skipped only for these, never for a chance that the stages merely push to
+ * 1 or above. Wide Open is the target's, so it skips the draw only for a
+ * strike on its holder: every other strike keeps its draw.
  */
-export function strikeIsSureHit(moveAccuracy: number, attacker: DungeonEntity): boolean {
+export function strikeIsSureHit(moveAccuracy: number, attacker: DungeonEntity, target: DungeonEntity): boolean {
     // "Sure hit" moves (accuracy === 0 means always hits in PMD)
     if (moveAccuracy === 0) return true;
     // Sure-Hit Attacker IQ skill — the holder's attacks never miss.
     if (iqSureHit(attacker)) return true;
     // Sure Shot (Lock-On, Mind Reader, EoS): the same, for a while.
-    return hasSureShot(attacker);
+    if (hasSureShot(attacker)) return true;
+    // Wide Open (Glaive Rush): every strike on the holder hits.
+    return isWideOpen(target);
 }
 
 /**
@@ -171,7 +176,7 @@ export function strikeHitChance(
     moveId?: string,
     accuracyScalar = 1,
 ): number {
-    if (strikeIsSureHit(moveAccuracy, attacker)) return 1;
+    if (strikeIsSureHit(moveAccuracy, attacker, target)) return 1;
 
     // No Guard on either side (EoS): accuracy and evasion changes, good and
     // bad, count for nothing, and so do the holder's own accuracy and

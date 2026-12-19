@@ -79,6 +79,7 @@ import {
     STATUS_META,
     statusNameLine,
     statusUnaffectedMessage,
+    wideOpenScalarFor,
 } from './status-engine';
 import { DEFEAT_SOURCE } from './defeat-report';
 import {
@@ -579,6 +580,7 @@ export class CombatResolver {
         }
         if (landed > 0) context.addMessage('dungeon.log.combat.multihit', { count: landed });
         this.applyUseSelfBoosts(attacker, action.moveName!, landed > 0, context);
+        this.applyUseSelfStatus(attacker, action.moveName!, landed > 0, context);
     }
 
     /**
@@ -1012,7 +1014,9 @@ export class CombatResolver {
         // Meteor, Hammer Arm), once per use. A multi-hit move pays it once
         // after its last strike instead (`strikes`).
         if (moveData && moveData.category !== 'Status' && !mechanics.hits) {
-            this.applyUseSelfBoosts(attacker, moveName, results.some(r => r.hit && r.damage > 0), context);
+            const landed = results.some(r => r.hit && r.damage > 0);
+            this.applyUseSelfBoosts(attacker, moveName, landed, context);
+            this.applyUseSelfStatus(attacker, moveName, landed, context);
         }
 
         // Hyper Beam / Giga Impact: a landed hit costs next turn (consumed
@@ -2557,6 +2561,9 @@ export class CombatResolver {
         const floorScalar = flat
             ? 1
             : floorConditionDamageScale(conditions, effectType, moveName, attacker, target) * (use.damageScale ?? 1);
+        // Wide Open (Glaive Rush, doc 83 §3.11): a strike on the holder
+        // deals double. A fixed number is the effect, so it stays as it is.
+        const wideOpenScalar = flat ? 1 : wideOpenScalarFor(target);
 
         // The layers themselves are `landedDamage` (landed-damage.ts), the
         // arithmetic the wiki's damage calculator runs too.
@@ -2577,6 +2584,7 @@ export class CombatResolver {
                 : null,
             screenScalar,
             floorScalar,
+            wideOpenScalar,
         });
         return { ...landed, screenScalar };
     }
@@ -4657,6 +4665,26 @@ export class CombatResolver {
     }
 
     /**
+     * The state the move lays on its own user (`selfStatus`, doc 83 §3.11):
+     * Glaive Rush leaves it Wide Open. Once per use, after its hits, when
+     * one of them landed damage and the user still stands, as the main
+     * series lays it only when the move succeeds. Through
+     * `applyStatusToEntity`, so a party member's mirror reports it to its
+     * owner (`self.status`). The duration's draw is the only one, and only
+     * a move with a self status makes it.
+     */
+    private static applyUseSelfStatus(
+        attacker: DungeonEntity,
+        moveName: string,
+        landed: boolean,
+        context: TurnEngineContext,
+    ): void {
+        const { selfStatus } = getMoveMechanics(moveName);
+        if (!selfStatus || !landed || attacker.stats.hp <= 0) return;
+        context.applyStatusToEntity?.(attacker, selfStatus);
+    }
+
+    /**
      * Apply MAINLINE boost data onto the PMD 0–20 stat-stage scale (±2 PMD
      * stages per mainline stage — doc 07 §3): what an ability's stage change
      * still is (Storm Drain's Sp. Atk). A move's stages are steps already
@@ -5340,7 +5368,7 @@ export class CombatResolver {
         moveId: string | undefined,
         context: TurnEngineContext,
     ): boolean {
-        if (strikeIsSureHit(moveAccuracy, attacker)) return true;
+        if (strikeIsSureHit(moveAccuracy, attacker, target)) return true;
         // Victory Star moves the threshold of the one draw, never the draws.
         const star = abilityTeamAccuracyScalar(attacker, context.getFloorBodies?.() ?? []);
         return chance(strikeHitChance(moveAccuracy, attacker, target, weather, moveId, star));

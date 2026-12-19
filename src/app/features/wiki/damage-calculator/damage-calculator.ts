@@ -34,7 +34,7 @@ import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-fa
 import type { DungeonEntity, EntityStats, EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
 import { landedDamage, type LandedDamage, type LandedDamageLayers } from '../../dungeon/lib/turn-system/landed-damage';
 import { isMoveImplemented } from '../../dungeon/lib/turn-system/move-support';
-import { screenScalarFor } from '../../dungeon/lib/turn-system/status-engine';
+import { screenScalarFor, wideOpenScalarFor } from '../../dungeon/lib/turn-system/status-engine';
 import { CALCULATOR_SECTION_ID } from './calculator-link';
 
 /**
@@ -91,6 +91,8 @@ export interface CalcInputs {
     burned: boolean;
     /** The defender has Reflect (physical) or Light Screen (special) up. */
     screen: boolean;
+    /** The defender is Wide Open: it used Glaive Rush (doc 83 §3.11). */
+    wideOpen: boolean;
 }
 
 const gen = pmdGenerations.get(9);
@@ -143,6 +145,7 @@ export function defaultInputs(): CalcInputs {
         critical: false,
         burned: false,
         screen: false,
+        wideOpen: false,
     };
 }
 
@@ -276,8 +279,9 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         ? [{ type: 'reflect', turnsLeft: -1 }, { type: 'lightScreen', turnsLeft: -1 }]
         : [];
     const burn: EntityStatus[] = inputs.burned ? [{ type: 'burn', turnsLeft: -1 }] : [];
+    const open: EntityStatus[] = inputs.wideOpen ? [{ type: 'wideOpen', turnsLeft: -1 }] : [];
     const attackerBody = paperBody('calc-attacker', attacker, burn, !foeAttacks);
-    const defenderBody = paperBody('calc-defender', defender, screens, foeAttacks);
+    const defenderBody = paperBody('calc-defender', defender, [...screens, ...open], foeAttacks);
 
     // A boss's wall (boss-floor.ts): only the foe gets one, and only when it is the one being hit.
     const bossDefender = !foeAttacks && inputs.foe !== 'wild';
@@ -320,7 +324,8 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         defenderHpFraction: 1,
         // A burn is an afflicting status: Guts reads it.
         attackerHasStatus: inputs.burned,
-        defenderHasStatus: false,
+        // Wide Open is an affliction, as the resolver reads it (Hex, Marvel Scale).
+        defenderHasStatus: inputs.wideOpen,
         defenderPoisoned: false,
         isCritical: inputs.critical,
         isTeamMember: !foeAttacks,
@@ -345,6 +350,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
             : null,
         screenScalar: flat ? 1 : screenScalarFor(defenderBody, pmdMove.category, attackerBody),
         floorScalar: 1,
+        wideOpenScalar: flat ? 1 : wideOpenScalarFor(defenderBody),
     };
     const rolls = engine.damageRolls.map(roll => landedDamage(roll, layers));
 
@@ -434,6 +440,7 @@ export function matchupFragment(inputs: CalcInputs): string {
     if (inputs.critical) params.set('c', '1');
     if (inputs.burned) params.set('b', '1');
     if (inputs.screen) params.set('r', '1');
+    if (inputs.wideOpen) params.set('o', '1');
     return `${CALCULATOR_SECTION_ID}?${params.toString()}`;
 }
 
@@ -472,5 +479,6 @@ export function inputsFromFragment(fragment: string): CalcInputs | null {
         critical: params.get('c') === '1',
         burned: params.get('b') === '1',
         screen: params.get('r') === '1',
+        wideOpen: params.get('o') === '1',
     };
 }
