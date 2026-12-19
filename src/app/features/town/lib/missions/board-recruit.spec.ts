@@ -36,7 +36,8 @@ describe('board-recruit', () => {
         for (const notice of manyRescueNotices(200)) {
             expect(boardRecruit({ ...notice })).toBe(boardRecruit(notice));
             // The rest of the notice does not move it.
-            expect(boardRecruit({ ...notice, dungeonId: 'tiny-woods', targetFloor: 1 }) !== null).toBe(boardRecruit(notice) !== null);
+            const moved: Mission = { ...notice, dungeonId: 'tiny-woods', targetFloor: 1 };
+            expect(boardRecruit(moved) !== null).toBe(boardRecruit(notice) !== null);
         }
     });
 
