@@ -138,6 +138,7 @@ import {
     floorEntryTerrain,
     abilityFloorEntryStages,
 } from './ability-engine';
+import { emitsNeutralizingGas, holdsNeutralizingGas } from './held-abilities';
 import {
     applyLevelUps,
     applyLevelUpsWithSummary,
@@ -1656,6 +1657,9 @@ export class TurnEngine implements TurnEngineContext {
         for (const enemy of enemies) {
             this.ppTracker.initEntity(enemy.id, enemy.moves);
         }
+        // Neutralizing Gas: the new roster's holders, before the scene
+        // reads the floor's weather abilities. The line waits for `run`.
+        this.settleNeutralizingGas();
     }
 
     /** Remaining PP in move order for a tracked entity (quicksave, doc 09 §1). */
@@ -1749,6 +1753,12 @@ export class TurnEngine implements TurnEngineContext {
             this.ppTracker.applyPpSnapshot(entityId, pp);
         }
         this.pendingPpRestore.clear();
+
+        // Neutralizing Gas before anything an ability does as the floor
+        // begins (Pickup, Screen Cleaner, the terrain setters and the rest),
+        // so a suppressed body's does nothing. A leader switch is the same
+        // floor, whose line was already said.
+        this.announceNeutralizingGas(!this.continuesFloor);
 
         // What a floor does once, as the party walks in, waits for a real
         // arrival: a leader switch (`continueFloor`) is the same floor, and
@@ -2666,6 +2676,8 @@ export class TurnEngine implements TurnEngineContext {
             !abilityLocked(body);
         if (!changes.every(change => may(change.body))) return false;
         for (const { body, ability } of changes) body.stats.abilityOverride = ability;
+        // A swap that gave or took Neutralizing Gas (Wandering Spirit).
+        this.announceNeutralizingGas();
         this.store.syncEntities(this.snapshotEntities());
         for (const { body } of changes) this.onAbilityChanged?.(body);
         return true;
@@ -3038,6 +3050,10 @@ export class TurnEngine implements TurnEngineContext {
     halt(): void {
         this.running = false;
         this.halted = true;
+        // The floor's Neutralizing Gas does not follow its bodies off it: a
+        // body carried to the next floor still points at this cloud until
+        // the next engine settles it.
+        this.gasCloud.holders = [];
         const error = new Error('Turn engine halted before queued world rounds completed');
         this.activeExternalTick?.reject(error);
         this.activeExternalTick = undefined;
@@ -3668,6 +3684,11 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.enemies.push(enemy);
         this.ppTracker.initEntity(enemy.id, enemy.moves);
+        // Neutralizing Gas first: an arriving holder turns the floor's
+        // abilities off, and an arrival beside one has its own off, before
+        // any of its entry abilities acts. The weather and terrain the floor
+        // began with stay.
+        this.announceNeutralizingGas();
         // A Screen Cleaner that walks onto the floor mid-way clears it as
         // one there from the start would (the main series' switch-in), and
         // so do Slow Start, Intrepid Sword, Dauntless Shield and Supersweet
@@ -5610,6 +5631,10 @@ export class TurnEngine implements TurnEngineContext {
 
     /** `phase` turns 'player', and `onPlayerPhase` claims it before any prompt opens. */
     private beginPlayerPhase(): void {
+        // Neutralizing Gas: a body that came onto the floor by no door of
+        // the engine's (a teammate's mirror) or stood up again is settled
+        // once a round.
+        this.announceNeutralizingGas();
         // The world round a carried step completed is still that step's.
         this.leaderVacated = this.carriedLeaderStep?.vacated ?? null;
         this.store.setPhase('player');
@@ -6486,6 +6511,9 @@ export class TurnEngine implements TurnEngineContext {
         this.regularOnlyMarks.delete(entity.id);
         const wasEnemy = this.enemies.includes(entity);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
+        // A Neutralizing Gas holder that left: the others' abilities are back
+        // before anyone answers the faint (Receiver, Soul-Heart).
+        this.announceNeutralizingGas();
         if (onBoard) this.rallyRetaliators(entity);
         if (onBoard) this.answerFaint(entity);
         if (!opts.keepBody) entity.destroy();
@@ -6514,6 +6542,52 @@ export class TurnEngine implements TurnEngineContext {
             CombatResolver.applyStatStageDeltas(mate, { ...RETALIATE_ATTACK_DELTA }, lines, this);
         }
         for (const line of lines) this.addMessage(line);
+    }
+
+    /**
+     * Neutralizing Gas (pmd-ability-effects.ts, "Neutralizing Gas"): this
+     * floor's cloud, the bodies on it that hold the ability. One object for
+     * the floor, handed to each body on it (`settleNeutralizingGas`), so
+     * the state is this engine's and never a module's.
+     */
+    private readonly gasCloud: { holders: readonly DungeonEntity[] } = { holders: [] };
+
+    /** The gas's line has been said, and no settle since found it off. */
+    private gasAnnounced = false;
+
+    /**
+     * Neutralizing Gas: name the floor's holders in its cloud and hand the
+     * cloud to every body on the floor, both sides, a party member's mirror
+     * and a fainted body still on the board included (`activeAbilities`
+     * reads it). Returns the first holder whose gas is on, or undefined.
+     * Public for the scene, which reads the floor's weather abilities before
+     * `run` begins. Prints nothing; no draws.
+     */
+    settleNeutralizingGas(): DungeonEntity | undefined {
+        const bodies = new Set<DungeonEntity>([this.playerAdapter, ...this.entityGrid.getAllAllies(), ...this.enemies]);
+        this.gasCloud.holders = [...bodies].filter(holdsNeutralizingGas);
+        for (const body of bodies) body.neutralizingGas = this.gasCloud;
+        return this.gasCloud.holders.find(emitsNeutralizingGas);
+    }
+
+    /**
+     * `settleNeutralizingGas`, and its line once each time the gas comes on.
+     * `say` false (a leader switch, the same floor) marks it said without
+     * printing. No draws.
+     */
+    private announceNeutralizingGas(say = true): void {
+        const holder = this.settleNeutralizingGas();
+        if (!holder) {
+            this.gasAnnounced = false;
+            return;
+        }
+        if (this.gasAnnounced) return;
+        this.gasAnnounced = true;
+        if (!say) return;
+        this.addMessage('dungeon.log.ability.neutralizing-gas', {
+            name: who(holder),
+            ability: abilityNamed(holder, 'suppressOtherAbilities'),
+        });
     }
 
     /**

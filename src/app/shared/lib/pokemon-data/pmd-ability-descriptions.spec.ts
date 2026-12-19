@@ -652,6 +652,19 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
                 /such as Trace, Receiver, Illusion or Wonder Guard/,
             );
             break;
+        case 'suppressOtherAbilities':
+            // Neutralizing Gas (#7033): the reach, who is spared, when it
+            // ends, the floor's weather and terrain, and the party floor.
+            out.push(
+                /^While it is anywhere on the floor, the abilities of every other Pokémon there, on both sides, do nothing/,
+                /Its own abilities still work/,
+                /such as Stance Change, Schooling or Disguise/,
+                /When it faints or leaves the floor, the others' abilities work again at once/,
+                /weather and terrain abilities, such as Drizzle or Electric Surge, set nothing/,
+                /the weather and terrain already there stay/,
+                /On a party floor/,
+            );
+            break;
         case 'highestStatBoost':
             out.push(
                 mechanic.weather ? /^In sun, / : /^On Electric Terrain, /,
