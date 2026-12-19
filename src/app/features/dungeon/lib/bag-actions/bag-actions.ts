@@ -1,0 +1,26 @@
+import { isThrowOnlyItem, type ItemDef } from '../../../../shared/config/item-registry';
+
+/** A row of an item's action list, the bag's and a quick slot's. */
+export type ItemAction = 'Use' | 'Give' | 'Throw' | 'Sell' | 'Quick';
+
+/**
+ * The dungeon bag's action list for one item (`DungeonGroundMenuComponent`'s
+ * item submenu). Throw-only ammunition has no Use. Sell is there only at a
+ * Kecleon counter, and Quick comes last so Use and Throw keep their rows
+ * (#6105): any item may go in a quick slot, ammunition included.
+ *
+ * Pure, so `lookalike-bag-face.spec.ts` can hold every lookalike's list to
+ * its counterpart's (doc 06 §3.12).
+ */
+export function bagItemActions(item: ItemDef | undefined, canSell: boolean): ItemAction[] {
+    const actions: ItemAction[] =
+        item && isThrowOnlyItem(item) ? ['Give', 'Throw'] : ['Use', 'Give', 'Throw'];
+    if (canSell) actions.push('Sell');
+    actions.push('Quick');
+    return actions;
+}
+
+/** The action a quick slot's list opens on: Use, or Throw for ammunition, which has none. */
+export function defaultBagAction(item: ItemDef | undefined): ItemAction {
+    return item && isThrowOnlyItem(item) ? 'Throw' : 'Use';
+}
