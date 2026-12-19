@@ -23,6 +23,8 @@ import {
 } from './sprite-fallback';
 import type { SpriteFaultReason } from './sprite-fallback';
 import { dungeonActorDepth, isDungeonYSorted } from './dungeon-depth';
+import { drawnDirection } from './drawn-direction';
+import type { DrawnDirection } from './drawn-direction';
 import type { Direction8 } from '../../types/grid';
 import { portraitCoatOf } from '../portraits/portrait-face';
 import type { PortraitCoat } from '../portraits/portrait-face';
@@ -176,6 +178,12 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      * player moves, which no timer ends.
      */
     private emoteHold: { readonly loops: boolean; readonly until: number } | null = null;
+    /**
+     * Bumped by every play that replaces what the body shows, so a Walk
+     * still standing in for a one-shot (`finishStandIn`) only reports the
+     * end of the play that put it up.
+     */
+    private standInSerial = 0;
     /**
      * Animations this driver has already asked the manager to load on
      * demand. Play calls repeat (setIdle runs on every arrival), and the
@@ -476,9 +484,11 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         if (!this.spritesAlive()) return;
         const manager = this.live();
         if (!manager) return;
+        this.standInSerial++;
         const animName = this.resolveLoadedAnim(manager, 'Walk', direction);
-        const d = this.resolvePlayableDirection(manager, animName, direction);
-        this.currentDirection = d;
+        const drawn = this.resolveDrawn(manager, animName, direction);
+        const d = this.drawnRow(drawn, direction);
+        this.currentDirection = this.facingAfter(drawn, direction);
         const ak = manager.getAnimationKey(animName, d);
         const sk = manager.getShadowAnimationKey(animName, d);
         const timeScale = typeof fast === 'number' ? fast : fast ? 2.5 : 1;
@@ -539,8 +549,13 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const animName = this.resolveLoadedAnim(manager, 'Idle', direction);
         const hasIdle = animName === 'Idle';
 
-        const d = this.resolvePlayableDirection(manager, animName, direction);
-        this.currentDirection = d;
+        // A rest the sheet does not draw this way (Farigiraf's Idle has no
+        // `left` or `right`, 2026-12-13) stands still on Walk's first frame
+        // in it, when no row 45° off is drawn either (`drawnDirection`).
+        const drawn = this.resolveDrawn(manager, animName, direction, animName !== 'Walk');
+        this.currentDirection = this.facingAfter(drawn, direction);
+        if (drawn.kind === 'walk-still' && this.holdWalkStill(manager, drawn.direction)) return;
+        const d = this.drawnRow(drawn, direction);
 
         const ak = manager.getAnimationKey(animName, d);
         const sk = manager.getShadowAnimationKey(animName, d);
@@ -824,10 +839,12 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const manager = this.live();
         if (!manager) return false;
         if (this.resolveLoadedAnim(manager, animName, direction) !== animName) return false;
-        const d = this.resolvePlayableDirection(manager, animName, direction);
+        const drawn = this.resolveDrawn(manager, animName, direction);
+        const d = this.drawnRow(drawn, direction);
         const ak = manager.getAnimationKey(animName, d);
         if (!hasLiveAnimationFrames(this.scene.anims.get(ak))) return false;
-        this.currentDirection = d;
+        this.standInSerial++;
+        this.currentDirection = this.facingAfter(drawn, direction);
         const hold = (target: GameObjects.Sprite, key: string) => {
             const frames = this.scene.anims.get(key)?.frames;
             if (!frames?.length) return;
@@ -941,9 +958,21 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
             if (oneShot) this.completeUnplayed();
             return;
         }
+        this.standInSerial++;
         const resolved = this.resolveLoadedAnim(manager, animName, direction);
-        const d = this.resolvePlayableDirection(manager, resolved, direction);
-        this.currentDirection = d;
+        // A swing or a flinch the sheet does not draw this way, nor 45° off,
+        // stands still on Walk's first frame facing it, for as long as the
+        // swing would have run. Never for an emote (a gesture the player
+        // chose, drawn in another facing sooner than not at all) or a pose.
+        const stillAllowed = !opts.everyFrame && !opts.repeat && resolved !== 'Walk' &&
+            !SLEEP_POSE_ANIMATIONS.includes(resolved);
+        const drawn = this.resolveDrawn(manager, resolved, direction, stillAllowed);
+        this.currentDirection = this.facingAfter(drawn, direction);
+        if (drawn.kind === 'walk-still' && this.holdWalkStill(manager, drawn.direction)) {
+            if (oneShot) this.finishStandIn(manager, resolved);
+            return;
+        }
+        const d = this.drawnRow(drawn, direction);
         const ak = manager.getAnimationKey(resolved, d);
         const sk = manager.getShadowAnimationKey(resolved, d);
         // The stand-in takes the REQUESTED animation's looping, not its own.
@@ -1453,47 +1482,109 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         }
     }
 
+    /**
+     * The row a sheet draws for `direction` (or the row that stands in for
+     * it): `drawnDirection`'s rule over what this sprite really has, a row
+     * being playable when its frame is in the atlas AND its animation was
+     * registered (the manager registers only `available_directions`).
+     */
     private resolvePlayableDirection(
         manager: PokemonSpriteManager,
         animName: string,
         direction: Direction8,
     ): Direction8 {
+        return this.drawnRow(this.resolveDrawn(manager, animName, direction), direction);
+    }
+
+    /**
+     * `drawnDirection` for one of this sprite's sheets. `walkStill` lets
+     * Walk's first frame in `direction` stand in when the sheet has no row
+     * within 45° of it. An atlas that is not in yet has no rows to choose
+     * from, so it answers `direction` itself and the caller's guards skip
+     * the play, as before.
+     */
+    private resolveDrawn(
+        manager: PokemonSpriteManager,
+        animName: string,
+        direction: Direction8,
+        walkStill = false,
+    ): DrawnDirection {
         const atlas = manager._getAnimAtlasKey(animName);
-        if (!atlas || !this.scene.textures.exists(atlas)) return direction;
+        if (!atlas || !this.scene.textures.exists(atlas)) return { kind: 'sheet', direction };
+        return drawnDirection(direction, d => this.rowPlayable(manager, animName, d), {
+            walkHas: walkStill ? d => this.rowPlayable(manager, 'Walk', d) : undefined,
+        });
+    }
 
-        // Check both frame existence AND animation registration
-        const isPlayable = (d: Direction8): boolean => {
-            const idx = this.pad3(pmdDirIndex(d));
-            const fname = `${animName}-Anim_${idx}_000.png`;
-            if (!this.hasFrame(this.scene, atlas, fname)) return false;
-            // Also verify the animation was actually registered
-            const ak = manager.getAnimationKey(animName, d);
-            return this.scene.anims.exists(ak);
+    /** Is `animName`'s row for `d` in its atlas and registered as an animation? */
+    private rowPlayable(manager: PokemonSpriteManager, animName: string, d: Direction8): boolean {
+        const atlas = manager._getAnimAtlasKey(animName);
+        if (!atlas || !this.scene.textures.exists(atlas)) return false;
+        const fname = `${animName}-Anim_${this.pad3(pmdDirIndex(d))}_000.png`;
+        if (!this.hasFrame(this.scene, atlas, fname)) return false;
+        return this.scene.anims.exists(manager.getAnimationKey(animName, d));
+    }
+
+    /** The sheet row to play for a resolution (`direction` itself when there is none). */
+    private drawnRow(drawn: DrawnDirection, direction: Direction8): Direction8 {
+        return drawn.kind === 'none' ? direction : drawn.direction;
+    }
+
+    /**
+     * The facing a play leaves the body with. A row 45° off, a one-row
+     * sheet or a Walk still keeps the facing asked for, so the next rest,
+     * walk or turn starts from the way the body should face. Only the last
+     * resort, a row facing elsewhere, turns it.
+     */
+    private facingAfter(drawn: DrawnDirection, direction: Direction8): Direction8 {
+        return drawn.kind === 'other' ? drawn.direction : direction;
+    }
+
+    /**
+     * Stand body and shadow on Walk's first frame facing `direction`, held
+     * (paused), the stand-in for a sheet with no row near it. Cheap when the
+     * frame is already held, since the walkers rest on every still frame.
+     * False when Walk has no live frames for it, and the caller draws the
+     * sheet's last resort instead.
+     */
+    private holdWalkStill(manager: PokemonSpriteManager, direction: Direction8): boolean {
+        const ak = manager.getAnimationKey('Walk', direction);
+        if (!hasLiveAnimationFrames(this.scene.anims.get(ak))) return false;
+        const hold = (target: GameObjects.Sprite, key: string) => {
+            const first = this.scene.anims.get(key)?.frames[0];
+            if (!first) return;
+            const state = target.anims;
+            if (state.currentAnim?.key === key && !state.isPlaying && state.currentFrame === first) return;
+            state.timeScale = 1;
+            target.play({ key, repeat: 0 }, true);
+            state.pause(first);
         };
+        hold(this.sprite, ak);
+        const sk = manager.getShadowAnimationKey('Walk', direction);
+        this.playShadow(sk, () => hold(this.shadow, sk));
+        return true;
+    }
 
-        // First check if requested direction exists
-        if (isPlayable(direction)) {
-            return direction;
-        }
-
-        // For animations that typically only have forward facing (like Sleep, Eat, etc)
-        // Try 'down' first as it's the most common single-direction animation
-        const fallbackOrder: Direction8[] = ['down', 'right', 'left', 'up'];
-
-        for (const d of fallbackOrder) {
-            if (isPlayable(d)) {
-                return d;
-            }
-        }
-
-        // Last resort: try all directions
-        for (const d of PMD_DIRECTIONS) {
-            if (isPlayable(d)) {
-                return d;
-            }
-        }
-
-        return direction; // Return original if nothing found
+    /**
+     * A Walk still stood in for a one-shot: whoever asked for the swing is
+     * waiting for its `animationcomplete` (`playOnce`), so send it when the
+     * swing would have ended. Not if something else has been played since,
+     * or the still is gone: Phaser fires nothing for a replaced animation,
+     * and neither does this.
+     */
+    private finishStandIn(manager: PokemonSpriteManager, animName: string): void {
+        const serial = this.standInSerial;
+        const key = this.sprite.anims.currentAnim?.key;
+        const finish = () => {
+            if (serial !== this.standInSerial || !this.spritesAlive()) return;
+            const state = this.sprite.anims;
+            if (state.currentAnim?.key !== key || state.isPlaying) return;
+            this.sprite.emit('animationcomplete');
+        };
+        const ticks = manager._getAnimMetadata(animName)?.durations?.reduce((sum: number, t: number) => sum + t, 0) ?? 0;
+        const time = (this.scene as { time?: Phaser.Time.Clock }).time;
+        if (time) time.delayedCall(ticks * (1000 / 60), finish);
+        else finish();
     }
 }
 
