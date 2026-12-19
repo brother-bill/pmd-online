@@ -395,6 +395,44 @@ unit-tested) and enforced for the player, enemies, and allies alike:
 
 ## §6 Bonus pool (unused tilesets)
 
+**Deeper sections (2026-12-19, #7034).** Sixteen dungeons now change onto a
+spare variant of their own tileset partway down (`deepSections` in
+`dungeon-registry.ts`; Discord "Dungeons need more variance", owner
+2026-12-14): at Explorers of Sky's own split where the original has one,
+scaled to the dungeon's length, else halfway. Purity Forest takes all three
+of its spares, one each quarter of the way down. Four sections play their
+own theme from the original (`DUNGEON_SECTION_BGM` in `music-registry.ts`);
+the rest keep the dungeon's track, and no section has a spawn pool of its own.
+`dungeon-tileset-sections.spec.ts` lists them and holds every tileset on the
+CDN list to a row, a section or a stated reason.
+
+| Dungeon | Section tileset | From | Split | Track |
+|---|---|---|---|---|
+| Mt. Thunder | MtThunderPeak | B3F | halfway | Mt. Thunder Peak |
+| Western Cave | WesternCave2 | B3F | halfway | the dungeon's |
+| Mt. Faraway | MtFaraway4 | B6F | halfway | the dungeon's |
+| Purity Forest | PurityForest4, PurityForest6, PurityForest7 | B4F, B7F, B10F | quarters | the dungeon's |
+| Stormy Sea | StormySea2 | B9F | halfway | the dungeon's |
+| Wish Cave | WishCave2 | B8F | halfway | the dungeon's |
+| Quicksand Cave | QuicksandPit | B6F | EoS 10 + 10 | Quicksand Pit |
+| Temporal Tower | TemporalSpire | B14F | EoS 13 + 10 | Temporal Spire |
+| Spacial Rift | SpacialRift2 | B15F | EoS 15 + 9 | the dungeon's |
+| Northern Desert | NorthernDesert2 | B13F | halfway | the dungeon's |
+| Vast Ice Mountain | VastIceMountainPeak | B14F | EoS 9 + 8 | Vast Ice Mountain Peak |
+| Buried Relic Vault | BuriedRelic3 | B22F | halfway | the dungeon's |
+| Dusk Forest | DuskForest2 | B29F | halfway | the dungeon's |
+| Deep Dusk Forest | DeepDuskForest2 | B31F | halfway | the dungeon's |
+| Future Temporal Tower | FutureTemporalSpire | B38F | EoS 10 + 9 | the dungeon's |
+| Rock Path | RockPathRB | B38F | halfway | the dungeon's |
+
+The floors are today's lengths; the registry stores the share, so a change
+to `DUNGEON_FLOORS` moves them with it. A raid or a story descent reaches a
+section at the matching floor of its source, as it reads its spawn bands;
+the Pit keeps each segment dungeon's own tileset.
+
+What follows is the pool as it stood before the sections; the variants above
+have left it.
+
 ~37 tilesets remain (BeachCave, DrenchedBluff, MtBristle, LapisCave,
 WaterfallCave, BrineCave, LowerBrineCave, StormySea2, IcicleForest, MtFreeze,
 MtThunderPeak, TemporalSpire, FutureTemporalSpire, VastIceMountainPeak,

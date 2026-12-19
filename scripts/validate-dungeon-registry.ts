@@ -5,7 +5,7 @@
  *  - registry invariants: 104 entries, contiguous indexes, unique ids/tilesets
  *  - every boss species resolves in the dex and matches its recorded dex no
  *  - every spawn-table species resolves and has a sprite-range dex no (≤1025)
- *  - CDN: every tileset's dungeon-atlas.png/json exists (HEAD)
+ *  - CDN: every tileset's dungeon-atlas.png/json exists (HEAD), deeper sections' included
  *  - CDN: every boss dex number has a sprite manifest (HEAD)
  *
  * A sprite failure is a CONTENT DECISION (swap that boss's dungeon into the
@@ -117,14 +117,17 @@ if (!SKIP_CDN) {
     const checks: Array<() => Promise<void>> = [];
 
     for (const d of DUNGEON_REGISTRY) {
-        checks.push(async () => {
-            for (const ext of ['png', 'json']) {
-                const url = `${ASSET_BASE}/tilesets/${d.tileset}/dungeon-atlas.${ext}`;
-                const answer = await cdn.request(url);
-                if (answer.kind === 'absent') fail(`${d.id}: tileset missing on CDN: ${url}`);
-                else if (isUnchecked(answer)) fail(`${d.id}: tileset ${describeAnswer(answer)}: ${url}`);
-            }
-        });
+        // The dungeon's own tileset and each deeper section's (#7034).
+        for (const tileset of [d.tileset, ...(d.tilesetSections ?? []).map(section => section.tileset)]) {
+            checks.push(async () => {
+                for (const ext of ['png', 'json']) {
+                    const url = `${ASSET_BASE}/tilesets/${tileset}/dungeon-atlas.${ext}`;
+                    const answer = await cdn.request(url);
+                    if (answer.kind === 'absent') fail(`${d.id}: tileset missing on CDN: ${url}`);
+                    else if (isUnchecked(answer)) fail(`${d.id}: tileset ${describeAnswer(answer)}: ${url}`);
+                }
+            });
+        }
     }
 
     const bossDexNos = [...new Set(DUNGEON_REGISTRY.map(d => d.boss.dexNo))];

@@ -62,6 +62,24 @@ const LOCAL_AT = '2026-09-19T10:00:00.000Z';
 const OLD_AT = '2026-09-01T10:00:00.000Z';
 const NEWER_AT = '2026-09-25T10:00:00.000Z';
 
+/** `sealed` registered roster rows and `plain` unregistered ones. */
+function sealedRoster(sealed: number, plain: number): PmdSaveBlob['roster'] {
+    const row = (i: number, registered: boolean) =>
+        ({
+            id: `mon-${registered ? 's' : 'p'}${i}`,
+            species: 'pikachu',
+            dexNo: 25,
+            level: 5,
+            xp: 0,
+            moves: ['tackle'],
+            partySlot: -1,
+            isBossRecruit: false,
+            registered,
+            recruitedAt: LOCAL_AT,
+        }) as unknown as PmdSaveBlob['roster'][number];
+    return [...Array.from({ length: sealed }, (_, i) => row(i, true)), ...Array.from({ length: plain }, (_, i) => row(i, false))];
+}
+
 function blob(teamName: string, at: string): PmdSaveBlob {
     return {
         profile: { id: 'profile', teamName, money: 1, rankPoints: 0, storyFlags: {}, updatedAt: at },
@@ -330,6 +348,17 @@ describe('SyncService: the local save belongs to an account', () => {
             expect(await sync.settled()).toBe(false);
             expect(sync.foreignSave()).not.toBeNull();
             expect(puts()).toEqual([]);
+        });
+
+        it('that save’s offer counts the registered Pokémon whose seals stay on A (player report 2026-12-12)', async () => {
+            clearSaveOwner();
+            localStorage.setItem(LAST_SYNCED_KEY, JSON.stringify({ savedAt: OLD_AT, contentHash: null, userId: A.id }));
+            local = { ...local, roster: sealedRoster(3, 2) };
+            server.user = B;
+            clouds.set(B.id, null);
+            const { sync } = boot({ hint: B.id });
+            expect(await sync.settled()).toBe(false);
+            expect(sync.foreignSave()?.registeredLeftBehind).toBe(3);
         });
     });
 
@@ -733,6 +762,7 @@ describe('SyncService: the local save belongs to an account', () => {
             await signIn(auth, A);
             expect(await sync.settled(), 'a question is open').toBe(false);
             expect(sync.foreignSave()).toMatchObject({ guest: true, kept: true, local: { profile: { teamName: 'Team Guest' } } });
+            expect(sync.foreignSave()?.registeredLeftBehind, 'nothing sealed, nothing to warn about').toBe(0);
             expect(await sync.pushSnapshot()).toBe(false);
             expect(puts()).toEqual([]);
 
@@ -750,6 +780,15 @@ describe('SyncService: the local save belongs to an account', () => {
             expect(readSaveOwner()).toBe(B.id);
             expect(guestTeam()).toBe('Team Guest');
             expect(puts().filter(call => call.team === 'Team Guest')).toEqual([]);
+        });
+
+        it('the guest’s save holding Pokémon registered on another account says how many stay there', async () => {
+            const { auth, sync } = await bootAsGuest();
+            local = { ...local, roster: sealedRoster(2, 1) };
+            clouds.set(A.id, null);
+            await signIn(auth, A);
+            expect(await sync.settled()).toBe(false);
+            expect(sync.foreignSave()).toMatchObject({ guest: true, registeredLeftBehind: 2 });
         });
 
         it('guest, then sign-in, and “move it into this account”: pushed as the account’s, and the guest copy goes', async () => {

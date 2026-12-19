@@ -5,6 +5,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import type { ForeignSaveOffer } from '../../../../core/services/sync/sync.service';
+import { registeredLeftBehind } from '../../../../core/services/sync/save-owner';
 import { ForeignSaveDialogComponent } from './foreign-save-dialog.component';
 
 /**
@@ -123,5 +124,66 @@ describe('ForeignSaveDialogComponent', () => {
         expect(buttons.map(button => button.textContent?.trim())).toEqual(['Start a new save']);
         buttons[0].click();
         expect(close).toHaveBeenLastCalledWith('new');
+    });
+
+    describe('registered Pokémon whose seals stay on the account that registered them (player report 2026-12-12)', () => {
+        /** `local()` with `sealed` registered rows and two unregistered ones. */
+        function withSealed(sealed: number): PmdSaveBlob {
+            const roster = [
+                ...Array.from({ length: sealed }, (_, i) => ({ id: `s${i}`, registered: true })),
+                { id: 'p0' },
+                { id: 'p1', registered: false },
+            ];
+            return { ...local(), roster } as unknown as PmdSaveBlob;
+        }
+
+        /** The offer the sync raises for account 8: the count is `registeredLeftBehind`'s. */
+        function offer(save: PmdSaveBlob, extra: Partial<ForeignSaveOffer> = {}): ForeignSaveOffer {
+            return { local: save, kept: true, registeredLeftBehind: registeredLeftBehind(save, 8), ...extra };
+        }
+
+        const warning = (el: HTMLElement) => el.querySelector('[data-testid="registered-left-behind"]');
+
+        it('says how many will not come along, where they stay and whom to ask, before the buttons', async () => {
+            const { el } = await render(offer(withSealed(40)));
+            const text = warning(el)?.textContent ?? '';
+            expect(text).toContain('40 registered Pokémon in this save will not come along.');
+            expect(text).toContain('They stay on the account they were registered on.');
+            expect(text).toContain("#feedback forum on Bill's server");
+            const adopt = [...el.querySelectorAll('button')].find(button => button.textContent?.includes('Use this save on this account'));
+            expect(adopt).toBeDefined();
+            expect(
+                warning(el)!.compareDocumentPosition(adopt!) & Node.DOCUMENT_POSITION_FOLLOWING,
+                'read before the answer',
+            ).toBeTruthy();
+            expect(warning(el)!.querySelector('a, button'), 'no control above the buttons to take first focus').toBeNull();
+        });
+
+        it('says one in the singular', async () => {
+            const { el } = await render(offer(withSealed(1)));
+            expect(warning(el)?.textContent).toContain('1 registered Pokémon in this save will not come along. It stays');
+        });
+
+        it('warns on the guest’s save too', async () => {
+            const { el } = await render(offer(withSealed(3), { guest: true }));
+            expect(warning(el)?.textContent).toContain('3 registered Pokémon');
+        });
+
+        it('shows no warning for a save with none registered', async () => {
+            const { el } = await render(offer(withSealed(0)));
+            expect(warning(el)).toBeNull();
+            expect(el.textContent).not.toContain('registered Pokémon');
+            TestBed.resetTestingModule();
+            const guest = await render(offer(withSealed(0), { guest: true }));
+            expect(warning(guest.el)).toBeNull();
+        });
+
+        it('shows no warning on the offers that cannot carry the save over', async () => {
+            const interrupted = await render(offer(withSealed(5), { interrupted: true }));
+            expect(warning(interrupted.el)).toBeNull();
+            TestBed.resetTestingModule();
+            const privateSave = await render(offer(withSealed(5), { kept: false, privateSave: true }));
+            expect(warning(privateSave.el)).toBeNull();
+        });
     });
 });

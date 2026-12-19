@@ -53,6 +53,7 @@ function makeScene(options: SceneOptions) {
             onBossFloor: () => !!options.bossFloor,
             descent: () => (options.descent === false ? null : { dungeonId, beat: 'act4.pecharunt', floors: 40 }),
             dungeon: () => def,
+            floorTileset: () => def.tileset,
         },
         dungeonTurnStore: { floorNumber: () => options.floor },
         musicService: music,
