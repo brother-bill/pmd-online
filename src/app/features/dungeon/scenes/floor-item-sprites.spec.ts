@@ -208,7 +208,7 @@ function floorScene() {
     const emit = (event: string, data: unknown) => {
         for (const handler of handlers.get(event) ?? []) handler(data);
     };
-    return { stand, call, emit, state, itemManager, sprites, ...minimap };
+    return { stand, call, emit, state, itemManager, sprites, scene, ...minimap };
 }
 
 afterEach(() => {
@@ -328,5 +328,114 @@ describe('floor item sprites follow the floor state', () => {
         const live = sprites.filter(sprite => sprite.active);
         expect(live.map(sprite => sprite.texture.key)).toEqual([ITEM_CONFIGS['pecha_berry'].texture]);
         expect(drawnTiles(sprites)).toEqual(liveTiles(state));
+    });
+});
+
+/**
+ * Phantom items (Discord "Phantom Items" 2026-12-12, "funny lil tile bug"
+ * 2026-12-13): a picked-up item's sprite and stack count stayed drawn, and
+ * stayed on every later floor.
+ *
+ * Phaser never awaits an async preload, so `onCreate` starts at
+ * `onPreload`'s first await and builds floor 1 at once when the tileset is
+ * already cached (any repeat visit). The scene object is reused across
+ * visits, and the item manager used to be made AFTER the preload's leader
+ * read, so that build drew floor 1 with the LAST visit's manager, which the
+ * preload then replaced. Nothing owned those sprites and counts any more:
+ * a pickup redrew through the new manager and left them, and no floor build
+ * cleared them.
+ */
+describe('a visit\'s floor items are drawn by that visit\'s item manager', () => {
+    /**
+     * A `DungeonScene` on a repeat visit, its `onPreload` held at its first
+     * await (the tileset choice) until `chooseTileset` lets it go on to the
+     * end, every load and read after it answered at once.
+     */
+    function revisitedScene() {
+        const floor = floorScene();
+        const lastVisit = floor.itemManager;
+        let chooseTileset!: (mapName: string) => void;
+        const tileset = new Promise<string>(resolve => {
+            chooseTileset = resolve;
+        });
+        // The scene draws into itself (`createInjectableClass(DungeonItemManager, [this])`).
+        const { add, textures, load, cameras } = floor.scene as unknown as Record<string, unknown>;
+        Object.assign(floor.stand, {
+            add,
+            textures,
+            load: Object.assign(load as object, { spritesheet: () => undefined, audio: () => undefined }),
+            cameras,
+            sceneVisit: {},
+            run: {
+                dungeon: () => ({ tileset: 'TinyWoods' }),
+                // A run's tileset for a floor, read by the preload once a run
+                // can change tileset partway down (#3045).
+                floorTileset: () => 'TinyWoods',
+                peekResumeFloor: () => undefined,
+                isJoiningInProgress: () => false,
+                isPit: () => false,
+                isSeeded: () => false,
+                isDojo: () => false,
+            },
+            chooseVisitTileset: () => tileset,
+            beginFloorEntry: vi.fn(),
+            entryRecovery: () => undefined,
+            resolveFirstClearCap: () => Promise.resolve(null),
+            bossFloorController: { beginRun: vi.fn() },
+            saveService: { getLeader: () => Promise.resolve(null) },
+            particleLoader: { preloadManifest: vi.fn() },
+            sheetLoader: { preloadManifests: vi.fn() },
+            assetService: { getAssetUrl: (path: string) => path },
+            resetSpriteCache: vi.fn(),
+            loadVisitTilesets: () => Promise.resolve(),
+            injectableService: {
+                createInjectableClass: (cls: new (scene: Scene) => DungeonItemManager, [scene]: [Scene]) =>
+                    TestBed.runInInjectionContext(() => new cls(scene)),
+            },
+        });
+        const manager = () => (floor.stand as { itemManager: DungeonItemManager }).itemManager;
+        return { ...floor, lastVisit, manager, chooseTileset };
+    }
+
+    it('has this visit\'s manager in place before the preload first waits, the last one retired', () => {
+        const { call, state, lastVisit, manager, sprites } = revisitedScene();
+        // The last visit left an item drawn (its display list then went with
+        // the scene's shutdown).
+        state.setItemAt(7, 7, 'oran_berry', 2);
+        lastVisit.renderItems(state.getItemLocations());
+        const leftOver = sprites.filter(sprite => sprite.active);
+
+        void call('onPreload');
+
+        expect(manager()).not.toBe(lastVisit);
+        expect(leftOver.every(sprite => !sprite.active)).toBe(true);
+    });
+
+    it('floor 1, built before the preload is done, is taken down by a pickup and by the next floor', async () => {
+        const { call, emit, state, manager, sprites, chooseTileset } = revisitedScene();
+        call('setupEventHandlers');
+        const preload = call('onPreload') as Promise<void>;
+
+        // `onCreate` → `buildDungeon` while `onPreload` waits (`buildDungeon`
+        // reads `this.itemManager` as it draws).
+        state.setItemAt(1, 1, 'oran_berry', 3);
+        state.setItemAt(2, 1, 'pecha_berry');
+        manager().clear();
+        manager().renderItems(state.getItemLocations());
+
+        // …and only then does the preload run to its end.
+        chooseTileset('TinyWoods');
+        await preload;
+
+        state.pickUpItem(1, 1);
+        emit(AppEvents.ITEM_PICKED_UP, { x: 1, y: 1, itemKey: 'oran_berry', count: 3 });
+        expect(drawnTiles(sprites)).toEqual(['2,1']);
+
+        // The next floor's build.
+        const next = new DungeonStateManager();
+        next.setItemAt(5, 5, 'pecha_berry');
+        manager().clear();
+        manager().renderItems(next.getItemLocations());
+        expect(drawnTiles(sprites)).toEqual(['5,5']);
     });
 });

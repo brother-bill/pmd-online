@@ -158,13 +158,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRoster": {
-        "version": 15,
-        "fingerprint": "931d49ab",
+        "version": 16,
+        "fingerprint": "d3f31f87",
         "previous": {
-            "version": 14,
-            "commit": "e18d3ea8",
+            "version": 15,
+            "commit": "7cc29679",
             "schema": {
-                "version": 14,
+                "version": 15,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -299,6 +299,14 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                     "forme": {
                         "type": "string",
                         "maxLength": 24
+                    },
+                    "iqSkillsOff": {
+                        "type": "array",
+                        "maxItems": 64,
+                        "items": {
+                            "type": "string",
+                            "maxLength": 32
+                        }
                     }
                 },
                 "required": [

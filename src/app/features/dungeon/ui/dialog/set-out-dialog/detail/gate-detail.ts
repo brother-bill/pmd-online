@@ -136,11 +136,14 @@ export interface GateDetailInput {
     readonly row: GateRow;
     /** The entry's info, for an enterable row (null for a group or a shut door). */
     readonly info: EntryInfo | null;
-    /** A campaign beat is homed in this dungeon and not yet played. */
+    /**
+     * Going in can still move the story on: a beat homed here that can still
+     * play (`storyDungeons`, never one a rival door shut out).
+     */
     readonly storyHere: boolean;
     /**
      * The Story tab's act when this place is one the act does NOT need
-     * (`isRouteRequired` false), else null: a quest taken there is a side
+     * (`isRouteStillRequired` false), else null: a quest taken there is a side
      * story, and the pane says the act goes on without it.
      */
     readonly sideTripOfAct?: number | null;
@@ -358,30 +361,6 @@ export function gateDetail(input: GateDetailInput): GateDetail {
         wildFacts: wildFacts(factTiles(info)),
         flags: [],
     };
-}
-
-/** The campaign slice `dungeonBeatHomes` reads. */
-export interface GateCampaignBeats {
-    readonly beats: readonly { readonly id: string; readonly home: { readonly kind: string; readonly dungeonId?: string } }[];
-}
-
-/**
- * Dungeon id → the campaign beats homed there (a boss floor or a numbered
- * floor, doc 35 §2). The pane's "The story moves on when you clear it" flag
- * and its Story kicker show while any of these is unplayed.
- */
-export function dungeonBeatHomes(campaigns: readonly GateCampaignBeats[]): ReadonlyMap<string, readonly string[]> {
-    const out = new Map<string, string[]>();
-    for (const campaign of campaigns) {
-        for (const beat of campaign.beats) {
-            const home = beat.home;
-            if ((home.kind !== 'boss' && home.kind !== 'floor') || !home.dungeonId) continue;
-            const list = out.get(home.dungeonId) ?? [];
-            list.push(beat.id);
-            out.set(home.dungeonId, list);
-        }
-    }
-    return out;
 }
 
 /**
