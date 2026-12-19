@@ -6442,6 +6442,7 @@
         "story.fishing.ui.lake.controls.gamepad": ["4215c3c4fa530279","4215c3c4fa530279"],
         "story.fishing.ui.lake.controls.keyboard": ["3b0929fc53adcdbe","3b0929fc53adcdbe"],
         "story.fishing.ui.lake.controls.touch": ["9a09a2baa74ba5b9","9a09a2baa74ba5b9"],
+        "story.fishing.ui.lake.hideResult": ["05019cee5d14e8be","05019cee5d14e8be"],
         "story.fishing.ui.lake.interrupted": ["9ea0434d4abb05aa","9ea0434d4abb05aa"],
         "story.fishing.ui.lake.loadFailed": ["c605bfbbcc94301c","c605bfbbcc94301c"],
         "story.fishing.ui.lake.loading": ["315e388c11296a69","315e388c11296a69"],

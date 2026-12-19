@@ -7232,7 +7232,8 @@
                             "gamepad": "Hold {{strike}} to lift the band, let go to drop it.",
                             "touch": "Hold the button (or anywhere on the lake) to lift the band, let go to drop it."
                         }
-                    }
+                    },
+                    "hideResult": "Hide this message"
                 },
                 "button": {
                     "log": "Log",

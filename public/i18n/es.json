@@ -5439,7 +5439,8 @@
                             "gamepad": "Mantén {{strike}} para subir la franja; suéltalo para bajarla.",
                             "touch": "Mantén pulsado el botón (o cualquier punto del lago) para subir la franja; suelta para bajarla."
                         }
-                    }
+                    },
+                    "hideResult": "Ocultar este mensaje"
                 },
                 "button": {
                     "log": "Registro",
