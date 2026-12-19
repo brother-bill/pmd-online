@@ -10,8 +10,9 @@
  * Everything is read off code, never restated: the source table
  * (`EXCLUSIVE_ITEMS_TABLE`: EoS's items and the Fairy family), the engine map (`EXCLUSIVE_EFFECT_ENGINE`) and
  * the computed statuses (`exclusiveItemStatuses`) and the chamber
- * placements (`chamberPlacements`). The effect lines are this
- * script's own words for each kind.
+ * placements (`chamberPlacements`). The effect lines are the game's own
+ * words for each kind (`describeExclusiveEffect`, which the items' Info text
+ * reads too).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -21,95 +22,14 @@ import { chamberPlacements } from '../src/app/shared/config/exclusive-items/excl
 import { EXCLUSIVE_ITEMS_TABLE } from '../src/app/shared/config/exclusive-items/exclusive-item-additions';
 import { DUNGEON_REGISTRY } from '../src/app/shared/config/dungeon-registry';
 import { EXCLUSIVE_EFFECT_ENGINE } from '../src/app/shared/config/exclusive-items/exclusive-effects';
-import type { ExclusiveEffect, ExclusiveEffectKind } from '../src/app/shared/config/exclusive-items/exclusive-effects';
+import type { ExclusiveEffectKind } from '../src/app/shared/config/exclusive-items/exclusive-effects';
+import { describeExclusiveEffect } from '../src/app/shared/config/exclusive-items/exclusive-effect-text';
 import type { EosExclusiveItem, ExclusiveSource } from '../src/app/shared/config/exclusive-items/exclusive-item-source';
 import { EXCLUSIVE_EFFECT_KINDS_WIRED, EXCLUSIVE_ITEMS_NOT_BUILT } from '../src/app/shared/config/exclusive-items/exclusive-items.tracking';
 import { exclusiveItemStatuses } from '../src/app/shared/config/exclusive-items/exclusive-items-status';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const AUDIT_DOC_PATH = 'docs/audit/exclusive-items.md';
-
-const STAT_NAME = { atk: 'Atk', spAtk: 'Sp. Atk', def: 'Def', spDef: 'Sp. Def' } as const;
-const WEATHER_NAME: Record<string, string> = {
-    clear: 'Clear', sunny: 'Sunny', rain: 'Rain', sandstorm: 'Sandstorm', hail: 'Hail', cloudy: 'Cloudy', fog: 'Fog', snow: 'Snow',
-};
-const STATUS_NAME: Record<string, string> = {
-    all: 'every status', confusion: 'confusion', cringe: 'cringe', paralysis: 'paralysis', burn: 'burn', freeze: 'freeze',
-    sleep: 'sleep', poison: 'poison', blinker: 'Blinker', shadowHold: 'Shadow Hold', sealed: 'Seal', perishSong: 'Perish Song',
-    infatuation: 'infatuation', constriction: 'Constriction', nightmare: 'Nightmare', disable: 'Disable',
-};
-
-function fraction(value: number): string {
-    if (value === 0.5) return '1/2';
-    if (value === 0.25) return '1/4';
-    return String(value);
-}
-
-/** This audit's own one-line description of an effect. */
-export function describeEffect(effect: ExclusiveEffect): string {
-    switch (effect.kind) {
-        case 'statBoost':
-            return (Object.keys(STAT_NAME) as (keyof typeof STAT_NAME)[])
-                .filter(stat => effect[stat] !== undefined)
-                .map(stat => `${STAT_NAME[stat]} +${effect[stat]}`)
-                .join(', ');
-        case 'maxHpBoost': return `max HP +${effect.amount}`;
-        case 'weatherSpeed': return `speed +1 level in ${WEATHER_NAME[effect.weather]}`;
-        case 'weatherEvasion': return `evasion +${effect.stages} in ${WEATHER_NAME[effect.weather]}`;
-        case 'weatherStatusGuard': return `no negative status in ${WEATHER_NAME[effect.weather]}`;
-        case 'weatherDoubleStrike': return `attacks twice in ${WEATHER_NAME[effect.weather]}`;
-        case 'typeGuard': return `${effect.type} moves do no damage`;
-        case 'typeAbsorb': return `${effect.type} damage heals instead`;
-        case 'typeMatchupUp': return `${effect.moveTypes.join(' and ')} moves hit ${effect.targetType} harder`;
-        case 'pierceScreens': return 'moves pass Reflect and Light Screen';
-        case 'ppBoost': return `+${effect.amount} PP on every move`;
-        case 'critImmunity': return 'no critical hits taken';
-        case 'counterStatus': {
-            const who = effect.gender === 'male' ? 'a male attacker' : effect.gender === 'opposite' ? 'an attacker of the other gender' : 'an attacker';
-            return `${who} sometimes gets ${effect.statuses.map(status => STATUS_NAME[status]).join(' or ')}`;
-        }
-        case 'statusImmunity': return `immune to ${effect.statuses.map(status => STATUS_NAME[status]).join(', ')}`;
-        case 'weatherStatusImmunity': return `immune to status in ${WEATHER_NAME[effect.weather]}`;
-        case 'statDropImmunity': return 'stats cannot be lowered';
-        case 'regenScale': return `HP recovery ×${effect.scalar}${effect.walking ? ' while walking' : ''}`;
-        case 'ppOnDamage': return effect.oneMove ? 'sometimes PP back to one move when hit' : 'sometimes PP back when hit';
-        case 'xpOnDamage': return `${effect.amount} Exp. Points when hit`;
-        case 'xpScale': return effect.scalar === null ? 'extra Exp. Points (amount not given)' : `Exp. Points ×${effect.scalar}`;
-        case 'explosionGuard': return effect.mode === 'one' ? 'explosions do 1 damage' : `explosions do half damage${effect.selfDestruct ? ', own Selfdestruct too' : ''}`;
-        case 'weatherDamageImmunity': return 'no weather damage';
-        case 'physicalCounter': return `${effect.fraction === 1 ? 'all' : fraction(effect.fraction)} of physical damage returned`;
-        case 'ppSaver': return 'moves sometimes use no PP';
-        case 'boxDropUp': return 'foes drop more Treasure Boxes';
-        case 'pokeDropUp': return 'foes drop more Poké';
-        case 'thrownBounce': return 'thrown items bounce off';
-        case 'thrownGuard': return 'protected from thrown items';
-        case 'drainFull': return 'draining moves restore all damage dealt';
-        case 'hiddenStairsUp': return 'more Hidden Stairs';
-        case 'kecleonShopUp': return 'more Kecleon Shops';
-        case 'damageTakenScale': return `${effect.category} damage taken ×${fraction(effect.scalar)}`;
-        case 'endureChance': return 'sometimes survives a fatal hit at 1 HP';
-        case 'lowHpWarp': return 'sometimes warps away at low HP';
-        case 'longToss': return 'Long Toss';
-        case 'extraPpCost': return 'attackers spend more PP';
-        case 'floorFullHeal': return 'full HP on each new floor';
-        case 'floorPpRestore': return `+${effect.amount} PP to each move on each new floor`;
-        case 'waterRegen': return `${effect.amount} HP a turn on water`;
-        case 'waterCure': return 'status cured on water';
-        case 'attackerSlow': return 'an attacker that hits is sometimes slowed';
-        case 'allyPassThrough': return 'moves and throws pass through teammates';
-        case 'pickupUp': return 'Pickup works more often';
-        case 'berryHeal': return 'Berries and Apples also heal';
-        case 'statusReflect': return 'a status taken goes back to the attacker';
-        case 'invisibleWhenHit': return 'sometimes turns Invisible when hit';
-        case 'speedUpWhenHit': return 'sometimes speed +1 when hit';
-        case 'damageDealtScale': return `damage dealt ×${effect.scalar}`;
-        case 'statMovesShareParty': return 'stat-raising moves reach the whole party';
-        case 'typeShiftResist': return 'changes to a type that resists the hit';
-        case 'moveReflect': return 'sometimes reflects enemy moves';
-        case 'absorbTeamPoison': return `takes teammates' poison, heals ${effect.heal}`;
-        case 'unclassified': return `UNCLASSIFIED: ${effect.text}`;
-    }
-}
 
 function describeSource(source: ExclusiveSource): string {
     switch (source.kind) {
@@ -217,7 +137,7 @@ export function report(): string {
         out.push('| Family | Item | ROM id | ★ | Helps | Effect | Source | Status |', '|---|---|---|---|---|---|---|---|');
         for (const row of rows.filter(r => r.group === group)) {
             out.push(
-                `| ${cell(row.family)} | ${cell(row.name)}${row.addition ? ' (addition)' : ''} | ${row.romId ?? (row.addition ? '—' : '?')} | ${row.stars} | ${cell(helps(row))} | ${cell(describeEffect(row.effect))} | ${cell(row.sources.map(describeSource).join('; '))} | ${statuses.get(row.name)?.status ?? 'not-started'} |`,
+                `| ${cell(row.family)} | ${cell(row.name)}${row.addition ? ' (addition)' : ''} | ${row.romId ?? (row.addition ? '—' : '?')} | ${row.stars} | ${cell(helps(row))} | ${cell(describeExclusiveEffect(row.effect))} | ${cell(row.sources.map(describeSource).join('; '))} | ${statuses.get(row.name)?.status ?? 'not-started'} |`,
             );
         }
         out.push('');

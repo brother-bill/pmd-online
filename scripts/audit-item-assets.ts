@@ -4,7 +4,8 @@
  * that is not there.
  *
  * Covers `item/<texture>.png` for every ItemDef — consumables, held items,
- * TMs (both disc tables), and the furniture/swatch bag icons — every café
+ * TMs (both disc tables), the exclusive items' shape icons (doc 88, EX-1a),
+ * and the furniture/swatch bag icons — every café
  * dish's own icon, every rank badge image, plus `objects/<texture>.png` for
  * every furniture piece that HAS art. Rows whose `baseTexture` is empty are
  * the labelled placeholders (doc 22 §8): a first-class state, and correctly
@@ -55,6 +56,7 @@ const itemTextures = [
         ...[...read('furniture-registry.ts').matchAll(/\bitemTexture:\s*'([A-Za-z0-9_.]+)'/g)],
         ...[...swatchSectionTextures().matchAll(/'([A-Za-z0-9_.]+)'/g)],
         ...[...tmDiscTextures().matchAll(/'([A-Za-z0-9_.]+)'/g)],
+        ...[...exclusiveShapeTextures().matchAll(/'([A-Za-z0-9_.]+)'/g)],
     ].map(m => m[1])),
     ...rankBadgeImages(),
     // A drawn dish (the steak, the hotcakes) has no CDN icon to check.
@@ -89,6 +91,21 @@ function tmDiscTextures(): string {
         process.exit(1);
     }
     return blocks.join('\n');
+}
+
+/**
+ * The exclusive items' bag icons (doc 88, EX-1a): built per row from the
+ * item's shape (`exclusiveItemTexture`), so no `texture:` literal names
+ * them. Read the shape table by NAME, as the TM discs above.
+ */
+function exclusiveShapeTextures(): string {
+    const block = read('exclusive-items/exclusive-item-defs.ts').match(/const EXCLUSIVE_SHAPE_TEXTURE\b[^=]*=\s*{([^}]*)}/)?.[1];
+    const textures = block?.match(/'[A-Za-z0-9_.]+'/g) ?? [];
+    if (textures.length < 20) {
+        console.error(`✗ only ${textures.length} exclusive item shape textures found in exclusive-item-defs.ts — the scanner is stale`);
+        process.exit(1);
+    }
+    return block!;
 }
 
 /**
