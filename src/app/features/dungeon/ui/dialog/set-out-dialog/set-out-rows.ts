@@ -9,7 +9,7 @@ import {
 } from '../../../../../shared/config/regions/story-places';
 import type { ActiveGateEvent } from '../../../config/gate-events';
 import {
-    isRouteRequired,
+    isRouteStillRequired,
     requiredMet,
     type CampaignRouteAct,
     type RouteActState,
@@ -444,8 +444,9 @@ export function storyLineStrip(ctx: StoryLineContext & Pick<SetOutListContext, '
 
 /**
  * The picked story line's acts as groups; each act lists its dungeons in
- * route order, required ones marked in words, with the beacon on any holding
- * an unplayed scene. A locked act says why and shows nothing under it. The
+ * route order, required ones marked in words (one side of an either/or reads
+ * as a side trip once another side is cleared), with the beacon on any where
+ * the story can still move on (`storyDungeons`). A locked act says why and shows nothing under it. The
  * filter keeps only places with notices (and drops an act left empty by it).
  *
  * A story run waiting to be started (R74) comes first under its act, with
@@ -464,7 +465,7 @@ export function storyItems(ctx: SetOutListContext): SetOutItem[] {
                 if (!def) continue;
                 const row = dungeonRow(ctx.rows, def, 1);
                 if (ctx.noticesOnly && !noticed(ctx, row)) continue;
-                children.push(actChild(ctx, act, row, { required: isRouteRequired(act, id) }));
+                children.push(actChild(ctx, act, row, { required: isRouteStillRequired(act, id, other => ctx.rows.isCleared(other)) }));
             }
         }
         if (ctx.noticesOnly && (children.length === 0 || !(header.state === 'current' || header.state === 'done'))) {

@@ -257,6 +257,84 @@ describe('PokemonSpriteManager set substitution (ANIMATION_FALLBACKS)', () => {
 });
 
 /**
+ * A look (an altcolor, `SpriteVariant.look`) with a partial animation set
+ * (owner 2026-12-19: "expect partial animation sets"): each animation the alt
+ * has no sheet for is drawn from the coat it would wear without the look,
+ * keyed and loaded as that coat's, and nothing else changes.
+ */
+describe('PokemonSpriteManager borrowed animations (a look)', () => {
+    function altWithout(...missing: string[]): PokemonManifest {
+        const manifest = makeManifest();
+        for (const name of missing) delete manifest.variants['0001'].animations[name];
+        return manifest;
+    }
+
+    it("loads an animation the alt lacks from the base coat's folder, under the base coat's keys", async () => {
+        const { scene, atlas, xml } = makeFakeScene(altWithout('Attack'));
+        const manager = new PokemonSpriteManager(scene, '0352');
+        await manager.initialize({ look: '0001' });
+
+        expect(manager.getCurrentVariantId()).toBe('0001');
+        expect(queuedAnimAtlases(atlas, '0001').sort()).toEqual(['Idle', 'QuickStrike', 'Swing', 'Walk']);
+        expect(queuedAnimAtlases(atlas, '0000')).toEqual(['Attack']);
+        const attack = atlas.mock.calls.find(call => call[0] === 'Attack_Anim_0352_0000');
+        expect(attack?.[1]).toBe('sprites/0352/0000/Attack-Anim.png');
+        // Both AnimData.xml: the borrowed animation's timing is the base coat's.
+        expect(xml.mock.calls.map(call => call[1]).sort()).toEqual([
+            'sprites/0352/0000/AnimData.xml',
+            'sprites/0352/0001/AnimData.xml',
+        ]);
+    });
+
+    it('draws it as the alt variant: listed, loaded and keyed to the borrowed sheet', async () => {
+        const { scene } = makeFakeScene(altWithout('Attack'));
+        const manager = new PokemonSpriteManager(scene, '0352');
+        await manager.initialize({ look: '0001' });
+
+        expect(manager.hasAnimationInManifest('Attack')).toBe(true);
+        expect(manager.hasAnimationLoaded('Attack')).toBe(true);
+        expect(manager.getAnimationNames()).toContain('Attack');
+        expect(manager.getBorrowedAnimationNames()).toEqual(['Attack']);
+        expect(manager.getAnimTextureKey('Attack')).toBe('Attack_Anim_0352_0000');
+        expect(manager.getAnimTextureKey('Walk')).toBe('Walk_Anim_0352_0001');
+        expect(manager.getFrameSize('Attack')).toEqual([24, 24]);
+        expect(scene.anims.exists(manager.getAnimationKey('Attack', 'down'))).toBe(true);
+    });
+
+    it('a scoped load borrows only what the set asks for', async () => {
+        const { scene, atlas } = makeFakeScene(altWithout('Idle'));
+        const manager = new PokemonSpriteManager(scene, '0352', { animations: HUB_STATION_ANIMATIONS });
+        await manager.initialize({ look: '0001' });
+
+        // The base coat's Idle, not the alt's Walk standing in for it.
+        expect(queuedAnimAtlases(atlas, '0000')).toEqual(['Idle']);
+        expect(queuedAnimAtlases(atlas, '0001')).toEqual([]);
+    });
+
+    it('widens on demand from the base coat too', async () => {
+        const { scene, atlas } = makeFakeScene(altWithout('Swing'));
+        const manager = new PokemonSpriteManager(scene, '0352', { animations: ['Walk'] });
+        await manager.initialize({ look: '0001' });
+        atlas.mockClear();
+
+        await manager.loadAnimations(['Swing']);
+
+        expect(queuedAnimAtlases(atlas, '0000')).toEqual(['Swing']);
+        expect(manager.hasAnimationLoaded('Swing')).toBe(true);
+    });
+
+    it('borrows nothing for a variant that is not a look', async () => {
+        const { scene, atlas } = makeFakeScene(altWithout('Attack'));
+        const manager = new PokemonSpriteManager(scene, '0352');
+        await manager.initialize({ variantId: '0001' });
+
+        expect(queuedAnimAtlases(atlas, '0000')).toEqual([]);
+        expect(manager.hasAnimationInManifest('Attack')).toBe(false);
+        expect(manager.getBorrowedAnimationNames()).toEqual([]);
+    });
+});
+
+/**
  * Atlas-ownership audit: `destroy()` releases everything this manager
  * currently holds, but Phaser's loader is shared by the scene and cannot be
  * pulled back once a file is queued — a load this manager started can still

@@ -80,3 +80,62 @@ export interface SpriteSets {
     /** Dex ids with no manifest on the CDN. */
     missing: string[];
 }
+
+/**
+ * One SpriteCollab altcolor of a species' base form, as the CDN carries it
+ * (`ALTCOLOR_LOOKS`, `altcolor-looks.generated.ts`, is written from these).
+ */
+export interface AltcolorLookRow {
+    /** SpriteCollab's form number: `sprites/<dex>/<form>/`, `portraits/<dex>/<form>/`. */
+    form: string;
+    /** The plain coat (`Altcolor`) is on the CDN. */
+    plain: boolean;
+    /** Its shiny (`Altcolor_Shiny`, `<form>/0001`) is on the CDN. */
+    shiny: boolean;
+    /**
+     * Core animations (`CORE_SPRITE_ANIMATIONS`) either coat lacks. Each one is
+     * drawn from the base coat's sheet instead (`PokemonSpriteManager`'s
+     * borrowed animations); absent when it has them all.
+     */
+    lacks?: string[];
+}
+
+/** The word SpriteCollab names an alternate-color form with ('Altcolor', 'Altcolor_Shiny'). */
+const ALTCOLOR = 'altcolor';
+
+/**
+ * Every species' altcolor forms, by dex number, read off the same
+ * `sprite-sets.json` the mega and coverage specs read (`emit:sprite-sets`).
+ *
+ * A form counts when EVERY variant under it is an altcolor of the base form
+ * ('Altcolor', 'Altcolor_Shiny', 'Altcolor_Female'): an altcolor of another
+ * form ('Mega_Altcolor', 'Attack_Altcolor', 'Cutscene_Altcolor') is that
+ * form's, never the species' look. A form with neither a plain nor a shiny
+ * coat (gendered sheets only) draws nothing a look could ask for, so it is
+ * left out. Forms in SpriteCollab's number order, which is the order of
+ * the player's "alt 1, alt 2".
+ */
+export function altcolorLooksFrom(sets: SpriteSets): Record<number, AltcolorLookRow[]> {
+    const looks: Record<number, AltcolorLookRow[]> = {};
+    for (const [id, entry] of Object.entries(sets.sprites)) {
+        const forms = new Map<string, string[]>();
+        for (const [key, name] of Object.entries(entry.variants)) {
+            const form = key.split('/')[0];
+            forms.set(form, [...(forms.get(form) ?? []), name]);
+        }
+        const rows: AltcolorLookRow[] = [];
+        for (const [form, names] of [...forms.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+            if (form === '0000') continue;
+            if (!names.every(name => name.toLowerCase().split('_')[0] === ALTCOLOR)) continue;
+            const plain = form in entry.variants;
+            const shiny = `${form}/0001` in entry.variants;
+            if (!plain && !shiny) continue;
+            const lacks = [
+                ...new Set([...(entry.gaps?.[form] ?? []), ...(entry.gaps?.[`${form}/0001`] ?? [])]),
+            ].sort();
+            rows.push({ form, plain, shiny, ...(lacks.length > 0 ? { lacks } : {}) });
+        }
+        if (rows.length > 0) looks[Number(id)] = rows;
+    }
+    return looks;
+}

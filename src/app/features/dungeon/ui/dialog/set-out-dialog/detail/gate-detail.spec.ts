@@ -9,7 +9,7 @@ import { entryInfo, type GateInfoContext } from '../../dungeon-select-dialog/gat
 import { REGIONS } from '../../../../../../shared/config/regions/regions.config';
 import { STORY_QUESTS } from '../../../../../story/config/story-quests';
 import { PIT_ENTRY_LEVEL } from '../../../../../../shared/config/pit-config';
-import { dungeonBeatHomes, gateDetail, gateDetailIcon, kickerGlyph } from './gate-detail';
+import { gateDetail, gateDetailIcon, kickerGlyph } from './gate-detail';
 
 /**
  * The Set Out Exploring detail pane's model (doc 69 §4 [P], ticket G2): what
@@ -303,23 +303,5 @@ describe('gateDetailIcon', () => {
         expect(gateDetailIcon({ kind: 'dungeon', regionId: 'the-hometown-wilds' })).toBe('the-hometown-wilds');
         expect(gateDetailIcon({ kind: 'group', regionId: null })).toBeNull();
         expect(gateDetailIcon({ kind: 'group', regionId: 'not-a-region' })).toBeNull();
-    });
-});
-
-describe('dungeonBeatHomes', () => {
-    it('maps boss- and floor-homed beats to their dungeon, and ignores the rest', () => {
-        const homes = dungeonBeatHomes([
-            {
-                beats: [
-                    { id: 'a', home: { kind: 'boss', dungeonId: 'tiny-woods' } },
-                    { id: 'b', home: { kind: 'floor', dungeonId: 'tiny-woods' } },
-                    { id: 'c', home: { kind: 'hub' } },
-                    { id: 'd', home: { kind: 'boss', dungeonId: 'thunderwave-cave' } },
-                ],
-            },
-        ]);
-        expect(homes.get('tiny-woods')).toEqual(['a', 'b']);
-        expect(homes.get('thunderwave-cave')).toEqual(['d']);
-        expect(homes.size).toBe(2);
     });
 });

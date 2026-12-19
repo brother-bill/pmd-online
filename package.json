@@ -48,6 +48,7 @@
         "generate:site-portraits": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-site-portraits.ts",
         "generate:species-names": "node --experimental-strip-types scripts/generate-species-names.ts",
         "generate:fishing-pools": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-fishing-pools.ts",
+        "generate:altcolor-looks": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/generate-altcolor-looks.ts",
         "generate:mega-stones": "node --experimental-strip-types scripts/generate-mega-stones.ts",
         "generate:move-data": "node --experimental-strip-types scripts/generate-move-data.ts",
         "rhythm:chart": "${PYTHON:-python3} -I scripts/rhythm-chart/build_chart.py",

@@ -14,7 +14,7 @@ import {
     SaveNotWrittenError,
 } from '../database/save-database-closed';
 import { SaveDatabaseOpenError } from '../database/open-save-database';
-import { SAVE_QUOTA_REPORT } from '../database/save-storage-unavailable';
+import { SAVE_DISK_REPORT, SAVE_QUOTA_REPORT } from '../database/save-storage-unavailable';
 import { SaveDatabaseDeletedService } from '../database/save-database-deleted';
 import { CutsceneCancelledError } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import { AppUpdateService } from '../app-update/app-update.service';
@@ -326,6 +326,64 @@ describe('CrashReportService (pmd-online)', () => {
         });
         // Not the closed save: the next write may well fit.
         expect(TestBed.inject(SaveDatabaseClosedService).isClosed()).toBe(false);
+    });
+
+    describe('WebKit could not open an IndexedDB file on disk (PMD-ONLINE-G4)', () => {
+        /** The exact error Mobile Safari 27.2 on iOS 18.7 left uncaught, and Dexie's wrapper over it. */
+        const onDisk = () => Object.assign(new Error('Unable to open database file on disk'), { name: 'UnknownError' });
+        const dexieOver = () =>
+            Object.assign(new Error('UnknownError Unable to open database file on disk'), { name: 'OpenFailedError', inner: onDisk() });
+
+        it('while the save opens or its open failed: devtools only, the open reports it', () => {
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            const reports = withLoader(deferredLoader().load);
+            const deleted = TestBed.inject(SaveDatabaseDeletedService);
+            const exception = vi.spyOn(reports, 'captureException');
+            const degradation = vi.spyOn(reports, 'captureDegradation');
+            deleted.beginOpen();
+
+            reports.captureUnhandled(onDisk());
+            reports.reportRejection('save/profile')(dexieOver());
+            deleted.endOpen('failed');
+            reports.captureUnhandled(onDisk());
+
+            expect(exception).not.toHaveBeenCalled();
+            expect(degradation).not.toHaveBeenCalled();
+            expect(warn).toHaveBeenCalledWith(
+                '[crash-report] (save storage could not open on disk, not reported: the open reports it)',
+                { where: 'unhandled' },
+                expect.anything(),
+            );
+            // Not the deleted save, nor the closed one.
+            expect(deleted.deletion()).toBeNull();
+            expect(TestBed.inject(SaveDatabaseClosedService).isClosed()).toBe(false);
+            // Anything else is still a fault.
+            reports.captureUnhandled(new TypeError('x is undefined'));
+            expect(exception).toHaveBeenCalledOnce();
+        });
+
+        it('with a save open: one degradation a page, never an error', () => {
+            vi.spyOn(console, 'error').mockImplementation(() => undefined);
+            const reports = withLoader(deferredLoader().load);
+            const deleted = TestBed.inject(SaveDatabaseDeletedService);
+            deleted.beginOpen();
+            deleted.endOpen('open');
+            const exception = vi.spyOn(reports, 'captureException');
+            const message = vi.spyOn(reports, 'captureMessage');
+
+            reports.captureUnhandled(onDisk());
+            reports.reportRejection('save/profile')(dexieOver());
+            reports.captureException(onDisk(), { tags: { where: 'tutorial-skip/recovery' } });
+
+            expect(exception).toHaveBeenCalledOnce();
+            expect(message).toHaveBeenCalledOnce();
+            expect(message).toHaveBeenCalledWith(SAVE_DISK_REPORT.message, {
+                tags: { at: 'unhandled', where: SAVE_DISK_REPORT.where },
+                fingerprint: [SAVE_DISK_REPORT.where, SAVE_DISK_REPORT.message],
+                level: 'warning',
+            });
+            expect(TestBed.inject(SaveDatabaseClosedService).isClosed()).toBe(false);
+        });
     });
 
     /** What Chrome rejects with when the player clears the site's data (PMD-ONLINE-14). */

@@ -57,6 +57,32 @@ function stickableSlotIndices(inventory: readonly InventoryItem[]): number[] {
 }
 
 /**
+ * `count` of an item taken off loose stacks, in order, sticky piles skipped
+ * and emptied stacks dropped: `removeFromInventory`'s rule, pure, so a check
+ * can run it on a copy (`hasRoomForSwap`) and agree with the real spend.
+ */
+function spendLoose(
+    inventory: readonly InventoryItem[],
+    itemKey: string,
+    count: number,
+): { stacks: InventoryItem[]; removed: number } {
+    let left = count;
+    let removed = 0;
+    const stacks: InventoryItem[] = [];
+    for (const slot of inventory) {
+        if (left <= 0 || slot.itemKey !== itemKey || slot.sticky) {
+            stacks.push(slot);
+            continue;
+        }
+        const take = Math.min(slot.count, left);
+        left -= take;
+        removed += take;
+        if (slot.count > take) stacks.push({ ...slot, count: slot.count - take });
+    }
+    return { stacks, removed };
+}
+
+/**
  * A ware carried off Kecleon's carpet but not yet paid for (doc 30 §1.3).
  * It IS in the bag — that is how you carry it to the counter — but it is not
  * yours: stepping off the carpet with one opens the pay-up sheet, and
@@ -927,21 +953,22 @@ export const DungeonTurnStore = signalStore(
         removeFromInventory(itemKey: string, count = 1): number {
             let removed = 0;
             patchState(store, s => {
-                let left = count;
-                const updated: InventoryItem[] = [];
-                for (const slot of s.inventory) {
-                    if (left <= 0 || slot.itemKey !== itemKey || slot.sticky) {
-                        updated.push(slot);
-                        continue;
-                    }
-                    const take = Math.min(slot.count, left);
-                    left -= take;
-                    removed += take;
-                    if (slot.count > take) updated.push({ ...slot, count: slot.count - take });
-                }
-                return { inventory: updated };
+                const spent = spendLoose(s.inventory, itemKey, count);
+                removed = spent.removed;
+                return { inventory: spent.stacks };
             });
             return removed;
+        },
+        /**
+         * Would one `returnedKey` fit once one loose `givenKey` has left the
+         * bag? A Give's swap, asked on a copy before anything moves. A
+         * single given frees its own slot; one off a stack (Apple x5) frees
+         * nothing, so in a full bag the held item coming off had nowhere to
+         * go and was destroyed (Discord, 2026-12-13).
+         */
+        hasRoomForSwap(givenKey: string, returnedKey: string): boolean {
+            const after = spendLoose(store.inventory(), givenKey, 1).stacks;
+            return addStacked(after, returnedKey, 1, store.bagCap()).added >= 1;
         },
         /**
          * Remove from ONE slot by index — the bag UI's own verb, since an
