@@ -10,7 +10,8 @@ import { EnemyAI } from './enemy-ai';
 import { StatusEngine } from './status-engine';
 import { createEntityStats } from './entity-stats-factory';
 import { DecoyEntity } from './decoy-entity';
-import { RemotePeerEntity, applyCombatSheet } from './remote-peer-entity';
+import { RemotePeerEntity, applyCombatSheet, applyPeerPresenceToMirror } from './remote-peer-entity';
+import { parsePresence } from '../../../multiplayer/lib/parse';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { pushLog } from '../../../../../testing/log-text';
@@ -152,5 +153,43 @@ describe('Gaggle Specs: foes target the holder first', () => {
         applyCombatSheet(mirror, { heldItem: GAGGLE });
         expect(mirror.heldItem).toBe(GAGGLE);
         expect(heading(foe, context)).toMatchObject(TOWARD_LEADER);
+    });
+
+    describe('on the floor host, presence names the item before any combat sheet', () => {
+        /** A peer's heartbeat as the wire carries it, parsed as the host's session does. */
+        const heartbeat = (extra: Record<string, unknown> = {}) => {
+            const parsed = parsePresence({
+                name: 'Bill', species: 'Pikachu', badge: '', floor: 1, hp: 30, maxHp: 30, x: 2, y: 2, ...extra,
+            });
+            if (!parsed) throw new Error('the heartbeat should parse');
+            return parsed;
+        };
+
+        it('a mirror of a peer holding Gaggle Specs is the target on the first turn', () => {
+            const mirror = new RemotePeerEntity('bbb-peer', 'Pikachu', 20, { x: 2, y: 2 });
+            const { leader, foe, context } = board([mirror]);
+            leader.position = { x: 9, y: 9 };
+            expect(context.getTurnNumber()).toBe(1);
+
+            applyPeerPresenceToMirror(mirror, heartbeat({ hi: GAGGLE }));
+            expect(mirror.heldItem).toBe(GAGGLE);
+            expect(heading(foe, context)).toMatchObject(TOWARD_LEADER);
+        });
+
+        it("'' takes it away, and an older peer's heartbeat without the field keeps the mirror's", () => {
+            const mirror = new RemotePeerEntity('bbb-peer', 'Pikachu', 20, { x: 2, y: 2 });
+            const { leader, foe, context } = board([mirror]);
+            leader.position = { x: 9, y: 9 };
+
+            applyPeerPresenceToMirror(mirror, heartbeat({ hi: GAGGLE }));
+            const older = heartbeat();
+            expect(older).not.toHaveProperty('hi');
+            applyPeerPresenceToMirror(mirror, older);
+            expect(heading(foe, context)).toMatchObject(TOWARD_LEADER);
+
+            applyPeerPresenceToMirror(mirror, heartbeat({ hi: '' }));
+            expect(mirror.heldItem).toBeNull();
+            expect(heading(foe, context)).toMatchObject(AT_TEAMMATE);
+        });
     });
 });

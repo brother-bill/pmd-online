@@ -134,6 +134,7 @@ describe('dungeonPresenceStatus — what we tell the party about ourselves', () 
             fm: '',
             il: '',
             ab: '',
+            hi: '',
             mvs: 'Ember,Scratch',
         });
     });
@@ -160,6 +161,21 @@ describe('dungeonPresenceStatus — what we tell the party about ourselves', () 
             { dungeonId: '', floor: 1, midStep: false },
         );
         expect(status).toMatchObject({ ab: 'Mummy' });
+    });
+
+    it("names the held item's id (doc 06 §3.12), '' for none", () => {
+        const status = dungeonPresenceStatus(
+            { ...adapter, heldItem: 'gaggle_specs' } as unknown as typeof adapter,
+            { dungeonId: '', floor: 1, midStep: false },
+        );
+        expect(status).toMatchObject({ hi: 'gaggle_specs' });
+        expect(
+            dungeonPresenceStatus({ ...adapter, heldItem: null } as unknown as typeof adapter, {
+                dungeonId: '',
+                floor: 1,
+                midStep: false,
+            }),
+        ).toMatchObject({ hi: '' });
     });
 
     it('flags a step in flight, names the mega forme, and sends no statuses as empty', () => {
