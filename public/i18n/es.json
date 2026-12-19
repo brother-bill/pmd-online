@@ -19388,6 +19388,7 @@
                 "gave-held": "Le diste {{item}} a {{name}}.",
                 "took-held": "Recuperaste {{item}} de {{name}}.",
                 "take-bag-full": "La bolsa está llena ({{used}}/{{max}}), así que {{item}} se queda con {{name}}. Dale a {{name}} un objeto de la bolsa para intercambiarlo.",
+                "give-bag-full": "La bolsa está llena ({{used}}/{{max}}), así que {{name}} no puede cambiar {{held}} por {{item}}. Haz sitio en la bolsa primero.",
                 "take-nothing": "{{name}} no lleva ningún objeto.",
                 "revived": "¡{{item}} se activó! ¡{{name}} se reanimó!",
                 "target-gone": "¡Ese Pokémon ya no está aquí para usarlo!",
