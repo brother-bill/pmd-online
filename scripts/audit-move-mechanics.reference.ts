@@ -238,11 +238,11 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Dragon_Energy_(move)`,
     },
     expandingforce: {
-        explorers: 'No Mystery Dungeon game. Main series: on Psychic Terrain under a grounded user, ×1.5 power (with the terrain\'s own boost) and it hits both foes. Here: the ×1.5 (`floorConditionDamageScale`).',
-        differs: true,
-        gap: 'one target on Psychic Terrain too: the main series spreads it to every foe, and a move\'s range here cannot change with the floor',
+        explorers: 'No Mystery Dungeon game. Main series: on Psychic Terrain under a grounded user, ×1.5 power (with the terrain\'s own boost) and it hits both foes. Here: the ×1.5 (`floorConditionDamageScale`), and on Psychic Terrain under a grounded user it reaches every foe in the room (`floorMoveReach`, doc 83 §3.13, #7114).',
+        differs: false,
+        gap: '',
         owner: 'range',
-        file: 'src/app/shared/lib/pokemon-data/move-rules/range.ts',
+        file: FLOOR_RULES,
         source: `${BP}Expanding_Force_(move)`,
     },
     fishiousrend: {
@@ -495,11 +495,11 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Flip_Turn_(move)`,
     },
     grassyglide: {
-        explorers: 'No Mystery Dungeon game. Main series: damage, with +1 priority while a grounded user stands on Grassy Terrain.',
-        differs: true,
-        gap: 'plain front-1 hit: no front-2 dash on Grassy Terrain (§4.2 makes +1 priority the dash)',
+        explorers: 'No Mystery Dungeon game. Main series: damage, with +1 priority while a grounded user stands on Grassy Terrain. Here: a front-1 hit, and on Grassy Terrain under a grounded user the front-2 dash §4.2 makes of +1 priority (`floorMoveReach`, doc 83 §3.13, #7114).',
+        differs: false,
+        gap: '',
         owner: 'range',
-        file: 'src/app/shared/lib/pokemon-data/move-rules/range.ts',
+        file: FLOOR_RULES,
         source: `${BP}Grassy_Glide_(move)`,
     },
     poltergeist: {

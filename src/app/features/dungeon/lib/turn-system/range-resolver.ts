@@ -6,6 +6,8 @@ import type { GridPosition } from '../../../../shared/types/grid';
 import { ALL_OFFSETS, DIRECTION_OFFSETS, DIR_ORDER, chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { isEnemy, isNeutralToAi } from './entity-queries';
 import { reachFor } from './movement-corners';
+import { floorMoveReach } from './floor-conditions';
+import type { MoveReach } from '../../../../shared/lib/pokemon-data/move-rules/range';
 
 const ROOM_FLOOD_CAP = 100;
 
@@ -92,6 +94,24 @@ export function passesWallCorner(
     if (move.cutsCorners) return true;
     if (LINE_RANGES.has(move.range)) return true;
     return move.range === 'front-2' && view === 'strike';
+}
+
+/**
+ * What `moveName` reaches as `attacker` uses it on this floor: the floor's
+ * reach (`floorMoveReach`: Expanding Force on Psychic Terrain, Grassy Glide
+ * on Grassy Terrain), else the move's own row. Every reader of a move's range
+ * on a live floor goes through this or `RangeResolver`'s target search,
+ * which asks it too, so the strike, the AI, the prediction and the HUD agree.
+ */
+export function liveMoveReach<M extends MoveReach>(
+    moveName: string,
+    move: M,
+    attacker: DungeonEntity,
+    context: Pick<TurnEngineContext, 'getFloorConditions'>,
+): MoveReach {
+    const conditions = context.getFloorConditions?.();
+    if (!conditions || conditions.length === 0) return move;
+    return floorMoveReach(moveName, attacker, conditions) ?? move;
 }
 
 /**
@@ -250,9 +270,10 @@ export class RangeResolver {
         confused: boolean,
         view: ReachView,
     ): DungeonEntity[] {
-        let move: { range: PMDMoveRange; target: PMDMoveTarget; cutsCorners: boolean };
+        let move: MoveReach;
         try {
-            move = getPMDMove(moveName);
+            // The floor can change a move's reach (`liveMoveReach`).
+            move = liveMoveReach(moveName, getPMDMove(moveName), attacker, context);
         } catch {
             // Fallback: front-1 enemy targeting
             move = {

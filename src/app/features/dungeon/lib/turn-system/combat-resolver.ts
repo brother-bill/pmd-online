@@ -151,7 +151,7 @@ import {
 } from './iq-skills';
 import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/rng';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { RangeResolver } from './range-resolver';
+import { RangeResolver, liveMoveReach } from './range-resolver';
 import { addTimedTravelSpeed } from './travel-speed';
 import { floorConditionDamageScale, isGrounded } from './floor-conditions';
 import {
@@ -673,7 +673,7 @@ export class CombatResolver {
             /* fallback */
         }
 
-        const rangeStr = moveData?.range ?? 'front-1';
+        const rangeStr = moveData ? liveMoveReach(moveName, moveData, attacker, context).range : 'front-1';
 
         // Two-turn charge moves (Solar Beam, Fly, Dig, Focus Punch…, doc 83
         // §3.8): the first use only charges — the turn engine auto-fires the
@@ -1895,12 +1895,12 @@ export class CombatResolver {
         };
         const target = this.frontEntity(attacker, action, context);
         if (!target) return fail(logLine('dungeon.log.combat.failed'));
-        const refusal = this.blowRefusal(attacker, target, moveName, moveData);
+        const refusal = this.blowRefusal(attacker, target, moveName, moveData, context);
         if (refusal) {
             const turned = fail(refusal);
             // A shield that turned the move away punishes a contact move
             // (doc 83 §3.14), as it does at a strike.
-            const guarding = this.guardOn(target, attacker, moveData);
+            const guarding = this.guardOn(target, attacker, moveData, context);
             if (guarding) this.punishContact(attacker, target, guarding, moveName, context);
             // Wind Rider: the Whirlwind it turned away raises its Attack.
             else if (refusal.key === 'dungeon.log.ability.blocked-move') {
@@ -1947,7 +1947,7 @@ export class CombatResolver {
             y: Math.sign(target.position.y - attacker.position.y),
         };
         if (delta.x === 0 && delta.y === 0) return [];
-        const refusal = this.blowRefusal(attacker, target, moveName, moveData);
+        const refusal = this.blowRefusal(attacker, target, moveName, moveData, context);
         if (refusal) {
             if (refusal.key !== 'dungeon.log.combat.failed') {
                 context.addMessage(refusal);
@@ -1974,11 +1974,12 @@ export class CombatResolver {
         target: DungeonEntity,
         moveName: string,
         moveData: PMDMove | null,
+        context: TurnEngineContext,
     ): LogLine | null {
         if (target.isBoss || target.isDecoy || target.isPassive || target.isRemotePeer) {
             return logLine('dungeon.log.combat.failed');
         }
-        if (this.guardOn(target, attacker, moveData)) return logLine('dungeon.log.combat.protected', { name: who(target) });
+        if (this.guardOn(target, attacker, moveData, context)) return logLine('dungeon.log.combat.protected', { name: who(target) });
         if (abilityBlocksMoveFlag(target, pmdGenerations.get(9).moves.get(moveName)?.flags)) {
             return logLine('dungeon.log.ability.blocked-move', {
                 name: who(target),
@@ -2222,11 +2223,14 @@ export class CombatResolver {
         target: DungeonEntity,
         attacker: DungeonEntity,
         move: PMDMove | null,
+        context: TurnEngineContext,
     ): EntityStatus | undefined {
         if (target.id === attacker.id) return undefined;
         const guarding = guardAgainst(target, {
             category: move?.category ?? 'Physical',
-            range: move?.range ?? 'front-1',
+            // The floor's reach (`liveMoveReach`): a spread Expanding Force
+            // is wide-ranging, a dashing Grassy Glide comes from two tiles.
+            range: move ? liveMoveReach(move.name, move, attacker, context).range : 'front-1',
             distance: chebyshev(attacker.position, target.position),
         });
         if (!guarding) return undefined;
@@ -2566,7 +2570,8 @@ export class CombatResolver {
             burnWeakened,
             enemyTuning: attackerIsEnemy && targetIsPlayerSide
                 ? {
-                      range: move?.range ?? 'front-1',
+                      // The floor's reach: a dashing Grassy Glide is not melee.
+                      range: move ? liveMoveReach(moveName, move, attacker, context).range : 'front-1',
                       isBoss: attacker.isBoss,
                       isRaidBoss: attacker.isRaidBoss,
                       attackerLevel: attacker.stats.level,
@@ -2799,7 +2804,7 @@ export class CombatResolver {
         // must not read a blocked swing as a whiff it can profit from.
         // One chokepoint for damage and status alike: status moves resolve
         // through here as well, and the secondaries never get reached.
-        const guarding = this.guardOn(target, attacker, move);
+        const guarding = this.guardOn(target, attacker, move, context);
         if (guarding) {
             const blocked = move?.category === 'Status'
                 ? statusUnaffectedMessage(target)
@@ -3015,7 +3020,7 @@ export class CombatResolver {
         // front-1) attack. `iqIntimidator` gates the RNG so non-holders draw
         // none; runs wherever the attack resolves (host-authoritative in MP).
         if (
-            (move?.range ?? 'front-1') === 'front-1' &&
+            (move ? liveMoveReach(moveName, move, attacker, context).range : 'front-1') === 'front-1' &&
             iqIntimidator(target) &&
             chance(INTIMIDATOR_CHANCE)
         ) {
@@ -5019,7 +5024,7 @@ export class CombatResolver {
             context.addMessage('dungeon.log.combat.failed');
             return { ...base, messages: [logLine('dungeon.log.combat.failed')] };
         }
-        const guarding = this.guardOn(target, attacker, moveData);
+        const guarding = this.guardOn(target, attacker, moveData, context);
         if (guarding) {
             context.addMessage('dungeon.log.combat.protected', { name: who(target) });
             this.punishContact(attacker, target, guarding, moveName, context);
@@ -5231,7 +5236,7 @@ export class CombatResolver {
         };
         const thrown = this.frontEntity(attacker, action, context);
         if (!thrown || thrown.isBoss || thrown.isDecoy || thrown.isPassive) return fail();
-        if (this.guardOn(thrown, attacker, moveData)) return fail('dungeon.log.combat.protected', { name: who(thrown) });
+        if (this.guardOn(thrown, attacker, moveData, context)) return fail('dungeon.log.combat.protected', { name: who(thrown) });
         if (abilityResistsWarp(thrown)) {
             return fail('dungeon.log.ability.suction-cups', {
                 name: who(thrown),

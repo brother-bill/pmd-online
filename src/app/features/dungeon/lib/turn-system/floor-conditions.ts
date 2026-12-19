@@ -3,8 +3,10 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { StatusType } from '../../../../shared/types/status';
 import type { PMDTerrain } from '../../../../shared/lib/pokemon-data/pmd-types';
+import { DASH_REACH, ROOM_FOES_REACH, type MoveReach } from '../../../../shared/lib/pokemon-data/move-rules/range';
 import {
     EXPANDING_FORCE_MOVE,
+    GRASSY_GLIDE_MOVE,
     GRASSY_HALVED_MOVES,
     TERRAIN_PULSE_MOVE,
     TERRAIN_PULSE_TYPES,
@@ -81,6 +83,35 @@ function terrainPulseType(conditions: readonly FloorConditionType[], attacker: F
     const terrain = activeTerrain(conditions);
     if (!terrain || !isGrounded(attacker, conditions)) return undefined;
     return TERRAIN_PULSE_TYPES[terrain] as TypeName | undefined;
+}
+
+/**
+ * The reach the floor gives a move, or undefined for its own row (doc 83
+ * §3.13, "Behavior (decided)"). Two moves change with a terrain, both under
+ * a grounded user, as in the main series (neither is in a Mystery Dungeon
+ * game):
+ *
+ * - **Expanding Force on Psychic Terrain** hits every foe: §4.3's foes in
+ *   the user's room (`ROOM_FOES_REACH`), the reach Explorers of Sky gave
+ *   the main series' other spread special moves (Heat Wave, Blizzard).
+ * - **Grassy Glide on Grassy Terrain** takes +1 priority, which §4.2 makes
+ *   the dash (`DASH_REACH`, two tiles).
+ *
+ * Every reader of a move's range on a live floor asks this first (the
+ * strike, the AI, the prediction, the HUD), so they agree. No wire change:
+ * each client lays the floor conditions itself.
+ */
+export function floorMoveReach(
+    moveName: string,
+    attacker: FloorBody,
+    conditions: readonly FloorConditionType[],
+): MoveReach | undefined {
+    if (moveName !== EXPANDING_FORCE_MOVE && moveName !== GRASSY_GLIDE_MOVE) return undefined;
+    const terrain = activeTerrain(conditions);
+    if (!terrain || !isGrounded(attacker, conditions)) return undefined;
+    if (moveName === EXPANDING_FORCE_MOVE && terrain === 'psychicTerrain') return ROOM_FOES_REACH;
+    if (moveName === GRASSY_GLIDE_MOVE && terrain === 'grassyTerrain') return DASH_REACH;
+    return undefined;
 }
 
 /**

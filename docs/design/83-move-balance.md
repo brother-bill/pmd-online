@@ -227,11 +227,16 @@ The audit's unchecked count is 0.
   (`floor-conditions.ts`, `BALANCE.terrainPulseScale`,
   `BALANCE.expandingForceScale`). Ice Spinner ends the terrain on the
   cast-level floor path, so a miss ends it too.
+- **Given a floor reach** (two, #7114, 2026-12-19): Expanding Force reaches
+  every foe in the room on Psychic Terrain, and Grassy Glide is the
+  two-tile dash on Grassy Terrain, each under a grounded user
+  (`floorMoveReach`, §3.13). Both were recorded as range differences on
+  2026-12-13 and read `same` now.
 - **Recorded as differences**, each owned by a category under #5461: Core
   Enforcer (no Gastro Acid),
-  Double Shock (keeps its Electric type), Expanding Force (no spread on
-  Psychic Terrain), Glaive Rush (no Wide Open state), Raging Fury (one strike,
-  no confusion), Shell Trap (no trap) and Spectral Thief (steals no stages).
+  Double Shock (keeps its Electric type), Glaive Rush (no Wide Open state),
+  Raging Fury (one strike, no confusion), Shell Trap (no trap) and Spectral
+  Thief (steals no stages).
 - **Fixed since** (#7114, 2026-12-19): Blood Moon and Gigaton Hammer, once
   usable every turn, now shut themselves the turn after a use that did not
   fail (§3.8, "Repeat lockout"). Psychic Fangs, which did not break screens,
@@ -772,6 +777,39 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   Perish Song's `getAllCombatants()` (`combat-resolver.ts` ~1330) takes the
   room too.
 - **File:** `move-rules/area.ts`.
+- **A reach the floor changes (#7114, 2026-12-19).** A move's range used
+  to be its row alone, so two moves whose main-series reach turns on the
+  terrain could not follow it. `floorMoveReach` (`floor-conditions.ts`,
+  beside `floorMoveType`) answers first, and `liveMoveReach`
+  (`range-resolver.ts`) is the one door every reader of a range on a live
+  floor goes through: the strike and the AI's target search
+  (`RangeResolver.resolveTargets`, so the ally scorer and the strike
+  prediction too), the AI's ranged rung, its corner checks, the guards,
+  the enemy tuning's melee test, Intimidator and the HUD's move card. No
+  wire change: each client lays the floor conditions itself.
+
+**Behavior (decided)** (#7114, 2026-12-19):
+
+- **Expanding Force on Psychic Terrain reaches every foe in the user's
+  room** (`ROOM_FOES_REACH`), not the tiles around the user. The main
+  series spreads it to every foe in the battle, and §4.3 gives a body-
+  touching "every foe" the room; Explorers of Sky gave the room to the
+  main series' other spread special moves too (Heat Wave and Blizzard are
+  `ROOM_ENEMIES` rows). Teammates are never caught (target `enemy`), and
+  being an area, a Wide Guard turns it.
+- **Grassy Glide on Grassy Terrain is the dash** (`DASH_REACH`): §4.2's
+  reading of its +1 priority, two tiles, a row that does not cut corners.
+  Off the terrain it is its row's front-1 hit. Being a dash, Intimidator
+  no longer stops it, and the enemy tuning counts it as ranged, as every
+  other two-tile move.
+- **Both need a grounded user**, as in the main series (`isGrounded`: not
+  Flying, not Levitate, not on Magnet Rise, unless Gravity is on). A bird
+  on the terrain uses each move by its row.
+- **The HUD's move card shows the live range.** The card's range word
+  (and its accessible name) reads the leader's reach on this floor
+  (`liveDetails` in `dungeon-move-cards.component.ts`), so the card says
+  what the press will do; the move details panel off the floor still
+  shows the row.
 
 ### 3.14 Protection (path)
 
