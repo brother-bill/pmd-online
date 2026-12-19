@@ -506,13 +506,16 @@ like a fallback for a pair ICE cannot connect. It is the wrong one:
 | #1632 | Read two weeks of connectivity telemetry from Sentry into this section, and decide the next relay steps | 1 | #1627 |
 | #1633 | Guest TURN: relay credentials for signed-out players | 2 | #1632 |
 
-**Known weak points with no ticket, waiting for #1632's data:**
+**Known weak points that waited for #1632's data**, decided by the
+2026-12-19 read (§7.6.4):
 
-- an ICE restart before Trystero's 5 s close (item 5);
+- an ICE restart before Trystero's 5 s close (item 5). (c) failed its bar,
+  so the ICE-restart / re-pair ticket is filed (§ Open items);
 - the floor election dropping a host whose presence is stale, rather than
-  waiting for `onPeerLeave` (item 6);
+  waiting for `onPeerLeave` (item 6). Q5 kept it under its bar: no ticket;
 - the 20-offer pool (item 7). It is hard-coded in Trystero 0.25.2, so
-  changing it needs an upstream change.
+  changing it needs an upstream change. (d) found no late credentials at
+  all: no ticket.
 
 ### §7.6 #1632: the read, set up before the window closes
 
@@ -522,6 +525,10 @@ it is not over until 2026-10-21. This pass checked the preconditions, wrote
 each query down, and fixed every threshold in advance, so that seeing the
 data cannot move the bar. The collection pass fills in the empty cells in
 §7.6.3 and the answers in §7.6.4, and nothing else._
+
+_Collected 2026-12-19, for 2026-12-05 to 2026-12-18 (§7.6.3 says why not the
+October window, and what changed in the instrumentation since). The bars in
+§7.6.4 were applied as written._
 
 #### §7.6.1 Preconditions, checked 2026-10-19
 
@@ -539,8 +546,10 @@ data cannot move the bar. The collection pass fills in the empty cells in
   sessions that saw one.
 - **Paired is sampled at 0.2** (`BALANCE.connectivityOutcomeSampleRate`).
   Sessions that paired ≈ `count(Party connection paired) / 0.2`. Failures and
-  drops are not sampled.
-- **There is no region on any event.** The tunnel forwards the body only:
+  drops are not sampled. (Both changed in December: paired is a breadcrumb
+  and the route failures and drops are sampled at 0.1, §7.6.3.)
+- **There is no region on any event** (but the browser's time zone is,
+  §7.6.3). The tunnel forwards the body only:
   "no client IP, cookie, `Authorization` or forwarding header is sent on"
   (`issue-tunnel.service.ts:38-41` in api-time). The SDK runs with
   `sendDefaultPii: false` (`crash-report.service.ts:167`). So Sentry's geo
@@ -561,16 +570,50 @@ connectivity events are messages), with release `2026.10.07+*` or later and
 the window above unless a row says otherwise. Every column is an enum or a
 bucket. Count events, never users, because no user is set.
 
+**Collected 2026-12-19, for 2026-12-05 00:00 to 2026-12-19 00:00 UTC**
+(fourteen full days, `environment:production`, releases
+`2026.12.04+2589b43` to `2026.12.18+8d6212f`), through the Sentry events
+API with the operator's read token. The October window above was never
+collected, and it is past Sentry's retention now: the oldest event the
+project still holds is from 2026-11-18. Three changes since this section
+was written decide how the counts read:
+
+- **`Party connection paired` is no longer an event.** Since `9d3eda319`
+  (2026-12-02, first in `2026.12.03+…`) it is a breadcrumb only. The window
+  holds 0 of them, so Q2 and Q3 have nothing to count, and every answer
+  below that needed a success count says what it used instead.
+- **`pairing`, `no-peer` and every link drop are sampled now.** Since
+  `6a444f5f6` (2026-12-03, the Sentry budget), an expected-network kind is
+  sent on 10 % of device-days (`sample_rate:0.1` on the event), at most
+  once per kind per session. `join-error` and `unavailable` are not on that
+  list and are not sampled. Every occurrence is still counted in
+  the device's daily summary (`where:crash-report/foreign`, "counted N
+  expected-network degradations", itself sent for 20 % of device-days).
+  The 156 summaries in the window count 41 `pairing`, 40 `no-peer`, 94
+  `ice-disconnected`, 53 `ice-failed` and 42 `stalled`, so about five
+  times that many occurred.
+- **Guests get TURN since 2026-12-06** (owner decision, doc 52 §2.4, fleet
+  ticket #5847, `72fa6b530`, first in `2026.12.08+…`). From that release on
+  the `account` tag says signed-in or signed-out, and `turn:signed-out`
+  means only a server that refused a guest. Before it, `turn:signed-out` is
+  the guest.
+
+Two sources were added to the table's own. The browser's time zone is on
+every event (`contexts.culture.timezone`, sent by the SDK), which is a
+coarse region. The link-health reports (`where:party/link-health`, 238 in
+the window) carry the issue report's whole summary in `extra.summary`,
+`links[].medianMs` and `route` included.
+
 | # | Query | Columns, `count()` against | Result |
 |---|---|---|---|
-| Q1 | `where:party/connectivity message:"Party connection failed:*"` | `message`, `turn`, `relay_gathered`, `sockets_open`, `local_types`, `intent`, `browser.name`, `os.name` | _not yet run_ |
-| Q2 | `where:party/connectivity message:"Party connection paired"` | `turn`, `relay_gathered`, `local_types`, `route`, `ttfp`, `browser.name`, `os.name` | _not yet run_ |
-| Q3 | Q1 and Q2 together, `message` only: paired ÷ 0.2 vs each failure category | `message` | _not yet run_ |
-| Q4 | `where:party/connectivity message:"Party link dropped:*"` | `message` (the cause), `route`, `recovered`, `recover_ms`, `was_host` | _not yet run_ |
-| Q5 | Q4 with `was_host:yes` | `migration_ms`, `message` | _not yet run_ |
-| Q6 | `where:party/connectivity turn:timeout` and `turn:none`, split by `message` and `relay_gathered`. Run it twice: once for this window, and once for releases `2026.10.04+*` to `2026.10.06+*` (before the prefetch; failures only, since the `turn` tag dates from #602 and paired from #1627) | `message`, `turn`, `relay_gathered`, `release` | _not yet run_ |
-| Q7 | User Feedback (issue reports), same window | `route.worst`, `intent.giveups`, `turn`, `relay_gathered`, `party.size` | _not yet run_ |
-| Q8 | Q7 rows with `route.worst:relayed`: open each one's `issue-summary.json` and list `links[].medianMs` where `route` is `relayed` | — (read by hand) | _not yet run_ |
+| Q1 | `where:party/connectivity message:"Party connection failed:*"` | `message`, `turn`, `relay_gathered`, `sockets_open`, `local_types`, `intent`, `browser.name`, `os.name` | **141 failures**: `join-error` 95 (unsampled; 93 with a relay gathered, so not a route failure), `pairing` 27, `no-peer` 18, `unavailable` 1. Of the 45 `pairing` + `no-peer`: `sockets_open:1+` 44 (one `pairing` at 0); `turn:ok` 43, `turn:signed-out` 2 (both before `2026.12.08`, so guests); `account` signed-in 23, signed-out 1, untagged 21 (releases before `2026.12.08`). `relay_gathered:yes` on 24 of 27 `pairing`, and on none of the 18 `no-peer`, 17 of which gathered no candidate at all (`local_types:none`). `intent`: `pairing` join 19, create 8; `no-peer` join 18. `pairing` by browser: Firefox 15 (Windows 12, Linux 3), Chrome 5, Opera 3, Edge 2, Chrome Mobile 1, Mobile Safari 1 |
+| Q2 | `where:party/connectivity message:"Party connection paired"` | `turn`, `relay_gathered`, `local_types`, `route`, `ttfp`, `browser.name`, `os.name` | **0 events.** The paired outcome is a breadcrumb since `9d3eda319` (2026-12-02), so this window holds none to count |
+| Q3 | Q1 and Q2 together, `message` only: paired ÷ 0.2 vs each failure category | `message` | **Not computable**: no paired count (Q2). The failures alone, scaled by `sample_rate`: about 270 `pairing` and 180 `no-peer` session-kinds, and the daily summaries about 205 and 200 occurrences |
+| Q4 | `where:party/connectivity message:"Party link dropped:*"` | `message` (the cause), `route`, `recovered`, `recover_ms`, `was_host` | **80 drops**, all `sample_rate:0.1`: `ice-disconnected` 50, `stalled` 17, `ice-failed` 13. Recovered: `ice-disconnected` 33 of 50, `ice-failed` 13 of 13, `stalled` 17 of 17. `recover_ms` of the 46 recovered `ice-*`: `<1s` 1, `1-3s` 13, `3-10s` 18, `10-30s` 13, `>30s` 1. Route of the 63 `ice-*`: `direct-nat` 31 (10 not recovered), `relayed` 22 (4), `unknown` 6 (0), `direct-lan` 4 (3). Every `stalled` drop was `relayed`. `was_host:yes` on 10 |
+| Q5 | Q4 with `was_host:yes` | `migration_ms`, `message` | **10 host drops** (8 `ice-disconnected`, 1 `ice-failed`, 1 `stalled`): `migration_ms` `<1s` 6, `1-3s` 1, `3-10s` 1, `none` 2 (one `ice-disconnected`, one `stalled`) |
+| Q6 | `where:party/connectivity turn:timeout` and `turn:none`, split by `message` and `relay_gathered`. Run it twice: once for this window, and once for releases `2026.10.04+*` to `2026.10.06+*` (before the prefetch; failures only, since the `turn` tag dates from #602 and paired from #1627) | `message`, `turn`, `relay_gathered`, `release` | **0 events** with `turn:timeout` or `turn:none` in this window, and 0 in everything the project still holds (from 2026-11-18). Every connectivity event in the window has `turn:ok` (213) or `turn:signed-out` (8). The before-prefetch run (`2026.10.04+*` to `2026.10.06+*`) is past retention and cannot be read |
+| Q7 | User Feedback (issue reports), same window | `route.worst`, `intent.giveups`, `turn`, `relay_gathered`, `party.size` | **211 reports** (the `issuePlatform` dataset, title `User Feedback*`). 63 had a live party link: `route.worst` `direct-nat` 44, `relayed` 16, `direct-lan` 3 (and 1 `unknown`; the rest `none`, solo). `intent.giveups:1-2` on 2, `0` or `none` on the rest. Time zones of the 16 relayed: Europe 11, North America 4, Asia 1 |
+| Q8 | Q7 rows with `route.worst:relayed`: open each one's `issue-summary.json` and list `links[].medianMs` where `route` is `relayed` | — (read by hand) | **Not read.** 9 of the 16 relayed reports carry the two attachments, and the read token gets `403` on every download (attachments need a token with attachment access). In their place, the link-health reports' summaries (same `links[]` shape, but sent only when a link went bad, so slower than a typical link): 65 relayed links. Median relayed `medianMs` by the reporter's time zone: North America 315 ms over 24 links (23 reports, lowest 229), Europe 117 ms over 22, South America 438 ms over 10, Asia 398 ms over 7. Their `direct-nat` links: North America 74 ms (137), Europe 46 ms (97) |
 
 #### §7.6.4 The four questions, with the bar set in advance
 
@@ -590,7 +633,16 @@ lower bound. Numerator: those with `turn:signed-out`.
   than signed-in. That is Q1's signed-out share against Q2's signed-out share
   of paired sessions.
 - **< 5 %**: #1633 waits for another window.
-- _Answer:_ pending.
+- _Answer (2026-12-19):_ **6.8 % on the wider count, 3.8 % on `pairing`
+  alone: the 5–20 % band, and moot.** Of the 44 `pairing` + `no-peer`
+  failures with `sockets_open:1+`, 3 were guests (2 `turn:signed-out` from
+  before `2026.12.08`, 1 `account:signed-out` after it); of the 26
+  `pairing`, 1. The band asks for the signed-out share of paired sessions,
+  and there is no paired count any more (Q2), so the comparison cannot be
+  made. It does not need to be: the owner gave guests TURN on 2026-12-06
+  (#5847, doc 52 §2.4), which is #1633's work, so #1633 is superseded by
+  #5847 and nothing is filed. The one guest failure since then had
+  `turn:ok`, a guest set in hand.
 
 **(b) Do relayed NA pairs justify a second, NA TURN box?** As instrumented,
 **Sentry cannot answer this.** There is no region on any event and no RTT on
@@ -607,7 +659,22 @@ the paired event (§7.6.2). What can be read:
   and an RTT bucket on `Party connection paired`), and the box decision
   waits for that read. The box itself costs money, so it would be a new
   owner-gated ticket and is never built under #1632.
-- _Answer:_ pending.
+- _Answer (2026-12-19):_ **The relayed share is well over 5 %, and the
+  box decision now waits on the telemetry ticket, as set.** Q2's share
+  cannot be read (no paired events), so it was bounded from what the
+  window has, each a sample of links somebody had trouble with: 16 of the
+  63 player reports with a live link had a relayed one (25 %), 65 of the
+  350 routed links in the link-health summaries were relayed (19 %), and
+  22 of the 63 `ice-*` drops. Q8 itself could not be read (attachments,
+  `403`). Its stand-in, the link-health summaries, puts the median relayed
+  link from a North American time zone at **315 ms over 24 links** (lowest
+  229 ms), against 117 ms from Europe. That is over the 200 ms bar on more
+  than 10, but from the wrong source: links reported because they went
+  bad, and the reporter's zone only, not the far side's. So the step set
+  in advance holds: the telemetry ticket (§ Open items) gives an unbiased
+  relayed share and RTT, by the time zone the SDK already sends, inside
+  the Sentry budget. A second box costs money, so it is the owner's
+  decision on that read, and nothing is filed for it here.
 
 **(c) Do drops recover within the window?** Denominator: the
 `ice-disconnected` and `ice-failed` drops in Q4. A `graceful` drop is a
@@ -619,7 +686,17 @@ player leaving, and `unknown` is reported but not counted. The window is
   first unticketed weak point in §7.5). Q5 says whether the floor-election
   item 6 rides along: if `migration_ms` is `10-30s`, `>30s` or `none` in
   more than 20 % of host drops, it gets its own ticket.
-- _Answer:_ pending.
+- _Answer (2026-12-19):_ **No. 73 % recovered, under the 80 % bar: the
+  ICE-restart / re-pair ticket is filed** (§ Open items). Of the 63
+  `ice-disconnected` and `ice-failed` drops, 46 had `recovered:yes`, and
+  only 1 of those took `>30s`, so what fails is the drop that never comes
+  back, not a slow return. The ones that did not come back were mostly on
+  direct routes: `direct-nat` 10 of 31 and `direct-lan` 3 of 4, against
+  `relayed` 4 of 22. Item 6 does not ride along: 2 of the 10 host drops
+  (20 %, not more) had `migration_ms` `10-30s`, `>30s` or `none`, both
+  `none`, so the floor election gets no ticket of its own. Ten is the
+  floor of what counts, so the next read checks it again. The 17 `stalled`
+  drops (a cause added after this bar was set) all recovered.
 
 **(d) Does the late-credential `turn: timeout` still occur after the
 prefetch?** From Q6.
@@ -630,4 +707,26 @@ prefetch?** From Q6.
 - Under that bar it is **gone in practice**. No ticket, and the before-window
   count from Q6 is recorded beside it as the evidence that the prefetch
   is what moved it.
-- _Answer:_ pending.
+- _Answer (2026-12-19):_ **Gone in practice. No ticket.** No failure in
+  the window carries `turn:timeout` or `turn:none` (0 of 141), nor does any
+  connectivity event the project still holds, back to 2026-11-18. That
+  is not only the sampling: the 95 `join-error` failures are not sampled
+  and carry the page's latest credential fetch too, and all of them
+  read `turn:ok`. The before-prefetch count is past Sentry's retention, so
+  it cannot be recorded beside this one as the bar asked. The 20-offer
+  pool (item 7) stays as it is.
+
+## Open items
+
+From the 2026-12-19 read (§7.6). Both tickets were proposed by that pass,
+which had no `fleet` login; the board numbers them, and the number replaces
+the `none` here.
+
+- none (proposed 2026-12-19, number pending): **ICE restart / re-pair a
+  dropped party link inside the rejoin window** (§7.2 item 5). (c): 46 of
+  63 `ice-*` drops recovered, 73 % against an 80 % bar.
+- none (proposed 2026-12-19, number pending): **Count paired outcomes
+  again, with route, an RTT bucket and the time-zone region, inside the
+  Sentry budget** ((b), and Q2 and Q3 for the next read). The NA-box
+  decision waits on it and is the owner's.
+- #1633 superseded by #5847: guest TURN shipped 2026-12-06 ((a)).
