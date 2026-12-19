@@ -1,26 +1,44 @@
 import { describe, expect, it } from 'vitest';
-import { isWildShiny, ShinySightings, type ShinySightCandidate } from './shiny-sighting';
+import { isAnnouncedShiny, ShinySightings, sightKey, type ShinySightCandidate } from './shiny-sighting';
 
 /**
- * A wild shiny's first sight on a floor (owner 2026-12-06): once per
- * Pokémon per floor, only for a wild shiny, and only off what the leader can
+ * A shiny foe's first sight on a floor (owner 2026-12-06, bosses since
+ * 2026-12-19): once per Pokémon per floor, only for a shiny foe (a wild one
+ * or a boss), and only off what the leader can
  * see (the scene hands in Z-targeting's list; `shiny-sighting-wiring.spec.ts`).
  */
 
-function foe(id: string, extra: Partial<ShinySightCandidate> = {}): ShinySightCandidate {
+type Foe = ShinySightCandidate & { readonly isBoss?: boolean };
+
+function foe(id: string, extra: Partial<Foe> = {}): Foe {
     return { id, isShiny: false, isAlly: false, stats: { hp: 20 }, ...extra };
 }
 
-describe('isWildShiny — who the cue is about', () => {
-    it('a live wild shiny, and nobody else', () => {
-        expect(isWildShiny(foe('a', { isShiny: true }))).toBe(true);
-        expect(isWildShiny(foe('b'))).toBe(false);
+describe('isAnnouncedShiny — who the cue is about', () => {
+    it('a live shiny foe, wild or a boss, and nobody else', () => {
+        expect(isAnnouncedShiny(foe('a', { isShiny: true }))).toBe(true);
+        // A shiny boss gets the wild shiny's cue (Discord 2026-12-14)
+        expect(isAnnouncedShiny(foe('boss-0', { isShiny: true, isBoss: true }))).toBe(true);
+        expect(isAnnouncedShiny(foe('b'))).toBe(false);
+        expect(isAnnouncedShiny(foe('boss-1', { isBoss: true }))).toBe(false);
         // A shiny recruit walking with you is yours, not news
-        expect(isWildShiny(foe('c', { isShiny: true, isAlly: true }))).toBe(false);
-        // Pit and raid bosses are shiny every time
-        expect(isWildShiny(foe('d', { isShiny: true, isBoss: true }))).toBe(false);
-        expect(isWildShiny(foe('e', { isShiny: true, isPassive: true }))).toBe(false);
-        expect(isWildShiny(foe('f', { isShiny: true, stats: { hp: 0 } }))).toBe(false);
+        expect(isAnnouncedShiny(foe('c', { isShiny: true, isAlly: true }))).toBe(false);
+        // The purple Kecleon wears its coat by design
+        expect(isAnnouncedShiny(foe('e', { isShiny: true, isPassive: true }))).toBe(false);
+        expect(isAnnouncedShiny(foe('f', { isShiny: true, stats: { hp: 0 } }))).toBe(false);
+    });
+});
+
+describe('sightKey — who a foe is for the once-per-floor rule', () => {
+    it('a phases boss\'s later forme is the guardian it changed from', () => {
+        expect(sightKey('boss-0-forme-1')).toBe('boss-0');
+        expect(sightKey('boss-2-forme-3')).toBe('boss-2');
+        expect(sightKey('boss-0')).toBe('boss-0');
+    });
+
+    it('a crew\'s later wave and every other foe are themselves', () => {
+        expect(sightKey('boss-1-wave-1')).toBe('boss-1-wave-1');
+        expect(sightKey('enemy-4')).toBe('enemy-4');
     });
 });
 
@@ -54,10 +72,29 @@ describe('ShinySightings — first sight per floor', () => {
         expect(sightings.anyUnseen(floor)).toBe(false);
     });
 
-    it('the fast path is false on a floor with no wild shiny, which is nearly every floor', () => {
+    it('the fast path is false on a floor with no shiny foe, which is nearly every floor', () => {
         const sightings = new ShinySightings();
         expect(sightings.anyUnseen([])).toBe(false);
-        expect(sightings.anyUnseen([foe('a'), foe('b', { isShiny: true, isBoss: true })])).toBe(false);
+        expect(sightings.anyUnseen([foe('a'), foe('b', { isShiny: true, isAlly: true }), foe('boss-0', { isBoss: true })])).toBe(false);
+        expect(sightings.anyUnseen([foe('boss-0', { isShiny: true, isBoss: true })])).toBe(true);
+    });
+
+    it('a shiny boss\'s forme change is the same Pokémon: announced once', () => {
+        const sightings = new ShinySightings();
+        const first = foe('boss-0', { isShiny: true, isBoss: true });
+        expect(sightings.sight([first])).toEqual([first]);
+        const next = foe('boss-0-forme-1', { isShiny: true, isBoss: true });
+        expect(sightings.anyUnseen([next])).toBe(false);
+        expect(sightings.sight([next])).toEqual([]);
+        expect(sightings.hasSeen('boss-0-forme-1')).toBe(true);
+    });
+
+    it('a crew\'s next wave is a Pokémon of its own: announced when it stands', () => {
+        const sightings = new ShinySightings();
+        const first = foe('boss-0', { isShiny: true, isBoss: true });
+        const second = foe('boss-0-wave-1', { isShiny: true, isBoss: true });
+        sightings.sight([first]);
+        expect(sightings.sight([second])).toEqual([second]);
     });
 
     it('a new floor forgets: the same id on the next floor is a new Pokémon', () => {

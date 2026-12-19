@@ -7604,23 +7604,27 @@ export class DungeonScene extends BaseScene {
         };
     }
 
-    /** Which wild shinies have had their first-sight cue on this floor (`shiny-sighting.ts`). */
+    /** Which shiny foes have had their first-sight cue on this floor (`shiny-sighting.ts`). */
     private readonly shinySightings = new ShinySightings();
 
     /**
-     * Each frame: a wild shiny the leader can see for the first time on this
-     * floor gets its cue. "Can see" is `visibleEnemies()`, Z-targeting's own
-     * rule, so the line never names a Pokémon you could not have targeted.
-     * Only asked while an unseen shiny is on the floor at all, and only at
-     * the leader's prompt: never under the floor card's hold or a cutscene,
-     * where nobody would see the sparkle. A shiny that walks into view on
-     * the enemies' turn is announced the moment the prompt comes back.
+     * Each frame: a shiny foe (a wild one or a boss) the leader can see for
+     * the first time on this floor gets its cue. "Can see" is
+     * `visibleEnemies()`, Z-targeting's own rule, so the line never names a
+     * Pokémon you could not have targeted. Only asked while an unseen shiny
+     * is on the floor at all, and only at the leader's prompt: never under
+     * the floor card's hold or a cutscene, where nobody would see the
+     * sparkle. A shiny that walks into view on the enemies' turn is announced
+     * the moment the prompt comes back. A boss is held until its intro is
+     * over (`bossIntroDone`), so a shiny guardian is announced as the fight
+     * opens, not under its own cutscene or the plain intro's story box.
      */
     private watchShinySightings(): void {
         if (!this.player || !this.turnEngine || this.enemies.length === 0) return;
         if (!this.shinySightings.anyUnseen(this.enemies)) return;
         if (!this.turnEngine.playerAcceptsActions()) return;
-        for (const shiny of this.shinySightings.sight(this.visibleEnemies())) {
+        const revealed = this.visibleEnemies().filter(foe => foe.isBoss !== true || this.bossIntroDone);
+        for (const shiny of this.shinySightings.sight(revealed)) {
             this.announceShinySighting(shiny);
         }
     }

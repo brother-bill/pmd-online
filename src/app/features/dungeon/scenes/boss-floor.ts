@@ -36,6 +36,7 @@ import type { BossArenaBackdropObservation } from '../lib/boss/boss-arena-backdr
 import { arenaFloorRect, arenaSlotsAround, buildBossArena } from '../lib/boss/boss-arena-builder';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
 import { bossAlwaysShiny, storyBossShiny, storyBossShinyChance } from '../lib/boss/boss-variant';
+import { SHINY_SIGHTING_SFX } from '../config/shiny-sighting-sfx.config';
 import { CrewTells, crewSpares } from '../lib/boss/crew-tells';
 import type { CrewTell } from '../../story/config/story-runs.config';
 import { isEnemy } from '../lib/turn-system/entity-queries';
@@ -1379,6 +1380,10 @@ export class BossFloor {
             // The coat the revisit offer reads (`maybeRecruitBoss`): only a
             // single guardian can ask, and that is spawn 0.
             if (i === 0) this.guardianShiny = bossShiny;
+            // A shiny boss is announced as the fight opens, with the wild
+            // shiny's cue (`DungeonScene.watchShinySightings`): fetched now,
+            // so its sound lands on the sparkle.
+            if (bossShiny) this.host.battleSfx.preload(SHINY_SIGHTING_SFX.key);
             // A boss fights with its real kit (getBossMoveset above), and
             // that kit is what its sprite has to be able to play — a
             // guardian rendering a frozen frame mid-fight is the failure
