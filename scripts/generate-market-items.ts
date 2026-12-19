@@ -136,8 +136,12 @@ const bandFor = (refBuy: number): string =>
  * existed before (pmd-contracts `board-rewards.ts` excludes the two
  * categories as well, for the day this filter is ever deleted). The one row
  * that leaves is the Watering Can's, which was never eligible.
+ *
+ * Explorers of Sky's exclusive items are left out the same way (doc 88 §9
+ * Q5: EoS has no player market for them), so their 629 rows (EX-1a) left
+ * the table byte-identical and needed no library change.
  */
-const OFF_MARKET_CATEGORIES: ReadonlySet<ItemDef['category']> = new Set(['material', 'tool']);
+const OFF_MARKET_CATEGORIES: ReadonlySet<ItemDef['category']> = new Set(['material', 'tool', 'exclusive']);
 
 /**
  * …and neither does a crafted-only piece (`source: 'craft'`, the stations a

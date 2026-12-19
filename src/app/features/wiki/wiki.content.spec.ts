@@ -654,7 +654,7 @@ describe('player wiki derived tables', () => {
         expect(covered).toBe(100);
     });
 
-    it('builds the item catalogue from the registry and covers everything but furniture, retired items and the Egg', () => {
+    it('builds the item catalogue from the registry and covers everything but furniture, retired items, the Egg and exclusive items', () => {
         // The lookalikes have a table of their own (doc 06 §3.12), and are in
         // no category table: there their row would tell their disguise.
         const catalogue = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
@@ -665,8 +665,9 @@ describe('player wiki derived tables', () => {
         expect(new Set(listed).size).toBe(listed.length);
         expect(listed).toHaveLength(
             // The Egg gets its own Eggs entry with the hatch (doc 91 §9, EG-6),
-            // not a row in an item table.
-            Object.values(ITEM_REGISTRY).filter(i => i.category !== 'furniture' && i.category !== 'egg' && !i.retired).length,
+            // not a row in an item table. Exclusive items get none until a way
+            // to get them exists (doc 88 §8, EX-2 to EX-5).
+            Object.values(ITEM_REGISTRY).filter(i => !['furniture', 'egg', 'exclusive'].includes(i.category) && !i.retired).length,
         );
         // Heat Wave's disc was the first retired item, and is sold again.
         expect(listed).toContain('TM Heat Wave');
@@ -705,7 +706,9 @@ describe('player wiki derived tables', () => {
     it('says "Tradable at the Trade Post" only of what the Post will list', () => {
         const rows = [HELD_TABLE, STONE_TABLE, FOOD_TABLE, SEED_ORB_TABLE, THROWABLE_TM_TABLE, KEY_BOX_TABLE]
             .flatMap(table => table.rows);
-        const byName = new Map(Object.values(ITEM_REGISTRY).map(item => [item.name, item.id]));
+        // No table lists an exclusive item, and Chansey's Lucky Charm shares the
+        // garden charm's name (`exclusiveItemId`), so they are not looked up.
+        const byName = new Map(Object.values(ITEM_REGISTRY).filter(item => item.category !== 'exclusive').map(item => [item.name, item.id]));
         for (const [name, line] of rows) {
             expect(line.includes('Tradable at the Trade Post'), name).toBe(isVaultEligible(byName.get(name)!));
         }
@@ -714,7 +717,9 @@ describe('player wiki derived tables', () => {
     it('says "Does not stack" of exactly the items the bag and storage count one per copy', () => {
         const rows = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
             KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE].flatMap(table => table.rows);
-        const byName = new Map(Object.values(ITEM_REGISTRY).map(item => [item.name, item.id]));
+        // No table lists an exclusive item, and Chansey's Lucky Charm shares the
+        // garden charm's name (`exclusiveItemId`), so they are not looked up.
+        const byName = new Map(Object.values(ITEM_REGISTRY).filter(item => item.category !== 'exclusive').map(item => [item.name, item.id]));
         for (const [name, line] of rows) {
             expect(line.includes('Does not stack.'), name).toBe(!isStackable(byName.get(name)!));
         }
