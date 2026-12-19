@@ -23,6 +23,11 @@ describe('MissionPayoutService', () => {
     /** What `claimMissionReward` answers: a fresh claim, a replay, or the ledger's refusal. */
     let claimAnswer: { claimed: boolean; crossed: typeof RANK_TIERS[number][] } | null;
     let eggAnswer: EggReceipt;
+    /** The mission ledger's status for every id, and the roster, as the recruit reads them. */
+    let missionStatus: string;
+    let roster: { id: string }[];
+    let rosterRoom: boolean;
+    let added: { species: string; level: number; opts: Record<string, unknown> }[];
     const open = vi.fn(() => ({ closed: of(undefined) }));
 
     function setup(): MissionPayoutService {
@@ -30,6 +35,10 @@ describe('MissionPayoutService', () => {
         statusTaken = true;
         claimAnswer = { claimed: true, crossed: [RANK_TIERS[1]] };
         eggAnswer = 'bag';
+        missionStatus = 'completed';
+        roster = [];
+        rosterRoom = true;
+        added = [];
         open.mockClear();
         TestBed.configureTestingModule({
             providers: [
@@ -43,6 +52,15 @@ describe('MissionPayoutService', () => {
                         },
                         setMissionStatus: async () => { order.push('claimed'); return statusTaken; },
                         clearMissionClaimReceipts: async (id: string) => { order.push(`clear ${id}`); },
+                        getMissions: async () => [{ id: 'daily-2026-12-15-3', status: missionStatus }],
+                        getRoster: async () => roster,
+                        canAddToRoster: async () => rosterRoom,
+                        addToRoster: async (species: string, level: number, opts: Record<string, unknown>) => {
+                            order.push(`recruit ${String(opts['id'])}`);
+                            added.push({ species, level, opts });
+                            roster.push({ id: String(opts['id']) });
+                            return { id: opts['id'], species, level };
+                        },
                     },
                 },
                 { provide: SyncService, useValue: { markDirty: () => order.push('dirty') } },
@@ -114,7 +132,7 @@ describe('MissionPayoutService', () => {
         const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: 'oran_berry', treasure: 'max_elixir', pointsOnly: true, via: 'board' });
         expect(order).toEqual([`pay ${mission.id} money 0 rp 30`, 'claimed', `clear ${mission.id}`, 'dirty']);
         expect(order.some(step => step.startsWith('grant'))).toBe(false);
-        expect(payment).toEqual({ itemNames: [], crossed: [RANK_TIERS[1]], egg: null });
+        expect(payment).toEqual({ itemNames: [], crossed: [RANK_TIERS[1]], egg: null, recruit: null });
     });
 
     it('pays a points-only rescue nothing at all once the ledger has it', async () => {
@@ -159,6 +177,60 @@ describe('MissionPayoutService', () => {
             const points = await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null, egg, pointsOnly: true, via: 'board' });
             expect(points?.egg).toBeNull();
             expect(order.some(step => step.startsWith('egg'))).toBe(false);
+        });
+    });
+
+    describe('a daily rescue notice\'s "???" rescued Pokémon (board-recruit.ts)', () => {
+        const daily = { ...mission, id: 'daily-2026-12-15-3', kind: 'daily', target: 'Togepi' } as Mission;
+        const recruit = { species: 'Togepi', level: 7 };
+
+        it('joins to storage under its fixed id, before the ledger flip, and says so', async () => {
+            const payout = setup();
+            const payment = await payout.pay({ id: daily.id }, daily, { bonusItem: null, treasure: null, recruit, via: 'board' });
+            expect(order).toEqual([
+                `grant mission:${daily.id}:reward`,
+                `recruit mission-recruit-${daily.id}`,
+                `pay ${daily.id} money 40 rp 30`,
+                'claimed',
+                `clear ${daily.id}`,
+                'dirty',
+            ]);
+            expect(payment?.recruit).toEqual({ species: 'Togepi', joined: true });
+            expect(added).toHaveLength(1);
+            expect(added[0]).toMatchObject({ species: 'Togepi', level: 7, opts: { toStorage: true, origin: 'unfiled' } });
+            expect((added[0].opts['moves'] as string[]).length).toBeGreaterThan(0);
+        });
+
+        it('adds no second one when a turn-in a reload cut short runs again', async () => {
+            const payout = setup();
+            roster = [{ id: `mission-recruit-${daily.id}` }];
+            const payment = await payout.pay({ id: daily.id }, daily, { bonusItem: null, treasure: null, recruit, via: 'board' });
+            expect(added).toHaveLength(0);
+            expect(payment?.recruit).toEqual({ species: 'Togepi', joined: true });
+        });
+
+        it('cannot join a full roster, and the receipt says it could not', async () => {
+            const payout = setup();
+            rosterRoom = false;
+            const payment = await payout.pay({ id: daily.id }, daily, { bonusItem: null, treasure: null, recruit, via: 'board' });
+            expect(added).toHaveLength(0);
+            expect(payment?.recruit).toEqual({ species: 'Togepi', joined: false });
+        });
+
+        it('adds nothing for a job no longer completed (a stale tab paying a claimed job)', async () => {
+            const payout = setup();
+            missionStatus = 'claimed';
+            statusTaken = false;
+            expect(await payout.pay({ id: daily.id }, daily, { bonusItem: null, treasure: null, recruit, via: 'board' })).toBeNull();
+            expect(added).toHaveLength(0);
+        });
+
+        it('is null on a job without one, and never asked for on a points-only rescue', async () => {
+            const payout = setup();
+            expect((await payout.pay({ id: daily.id }, daily, { bonusItem: null, treasure: null, via: 'board' }))?.recruit).toBeNull();
+            const points = await payout.pay({ id: daily.id }, daily, { bonusItem: null, treasure: null, recruit, pointsOnly: true, via: 'board' });
+            expect(points?.recruit).toBeNull();
+            expect(added).toHaveLength(0);
         });
     });
 

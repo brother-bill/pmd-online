@@ -9531,6 +9531,7 @@
                 "duplicate": "Ya habías aceptado ese rescate.",
                 "expedition": "Tienes una expedición pendiente. Termínala o abandónala antes de aceptar trabajos nuevos.",
                 "full": "Tu lista de trabajos está llena. Termina o abandona uno primero.",
+                "rescues_full": "Ya llevas {{count}} rescates, los que caben en una expedición. Termina uno o renuncia a él primero.",
                 "locked": "Aún no has llegado a esa mazmorra, así que no puedes partir hacia ella.",
                 "own_run": "Ese es el código de tu propio equipo. Tiene que venir otra persona a buscarte.",
                 "wrong_kind": "Ese código no es una petición de ayuda."
@@ -11462,6 +11463,7 @@
                 "claimed-items": "¡Has reclamado {{money}}P + {{rp}} RP + {{items}}!",
                 "expedition": "Tienes una expedición pendiente. Termínala o abandónala antes de aceptar trabajos nuevos.",
                 "full": "Ya llevas {{count}} misiones. Termina o abandona una primero.",
+                "rescues-full": "Ya llevas {{count}} rescates, los que caben en una expedición. Termina uno o renuncia a él primero.",
                 "rescue-claimed": "¡Rescate reclamado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
                 "rescue-revived": "Tu equipo está a salvo. Reanuda la expedición en {{dungeon}} desde la pestaña Expediciones.",
                 "rescue-taken": "¡Rescate aceptado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
@@ -11519,6 +11521,10 @@
                 "received-storage": "¡Has recibido un Huevo! Tu bolsa está llena, así que te espera en la pestaña Huevos del almacén de Kangaskhan. Llévalo por una mazmorra para ayudarlo a eclosionar.",
                 "not-received": "Solo puedes llevar un Huevo, así que este trabajo no te ha dado ninguno.",
                 "unreadable": "Ahora mismo no se ha podido revisar el Huevo de este trabajo. Comprueba tu conexión y vuelve a entregarlo."
+            },
+            "recruit": {
+                "joined": "¡{{species}} estaba tan agradecido por el rescate que se ha unido a tu equipo! Te espera en el almacén de Kangaskhan.",
+                "roster-full": "{{species}} quería unirse a tu equipo, pero tu plantel está lleno ({{cap}} Pokémon)."
             }
         },
         "turn-in-summary": {

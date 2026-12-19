@@ -2883,7 +2883,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Where Eggs come from', paragraphs: [
-                `Some daily jobs on the bulletin board show a “???” reward. About ${percent(EGG_BOARD_CHANCE)} of daily jobs carry an Egg, at any rank. Story jobs and rescues never do.`,
+                `Some daily jobs on the bulletin board show a “???” reward. About ${percent(EGG_BOARD_CHANCE)} of daily jobs carry an Egg, at any rank. Story jobs and rescues never do. On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” is the Pokémon you bring home instead: it joins your team when you turn the job in, and waits at Kangaskhan Storage.`,
                 'The Pokémon inside is chosen from the base forms of the Pokémon on the floor the job is on, never a legendary, a mythical or Kecleon. Everyone who takes that job gets the same Pokémon.',
                 'A job on an odd floor gives a male and a job on an even floor gives a female, where the Pokémon can be either.',
             ], difference: 'The same as Explorers of Sky, where Eggs are the reward of jobs listed as “???”. Spinda’s Café has no Juice Bar here, so there are no café Eggs.' },
@@ -3013,7 +3013,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A new board comes every day at 2 AM US Eastern, the same for every player, online or not.',
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
                 'An escort joins your team on the first floor and walks in beside your leader on every floor, in a party too. Keep it on its feet until the floor it asks for.',
-                `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run.`,
+                `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run. At most ${BOARD.maxAcceptedRescues} of them can be other players’ rescues, so one run rescues ${BOARD.maxAcceptedRescues} teams at most.`,
                 'When a job is done in the dungeon, you are asked whether to leave. A finished job’s reward is yours either way; a found item still has to get out of the dungeon with you. Leaving brings your bag home, as an Escape Orb does.',
                 'In a party, every player is asked and answers alone: whoever leaves goes home with their run complete, and whoever stays keeps exploring. There is no vote.',
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,

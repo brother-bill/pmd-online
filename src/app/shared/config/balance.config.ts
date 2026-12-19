@@ -9993,6 +9993,22 @@ export const BOARD = {
     /** Accepted missions a team may carry at once (doc 05 §2). */
     maxAcceptedMissions: 8,
     /**
+     * Of those, how many may be player rescues: SOS calls taken off the
+     * Rescue Post or typed in as a code (ids under `player-rescue-`). Every
+     * one rides the same run, so this is also the most a team can rescue
+     * in one run (owner, Discord "Bot Rescues" 2026-12-10, decided
+     * 2026-12-19: was the job cap's 8). The job cap still counts them.
+     */
+    maxAcceptedRescues: 4,
+    /**
+     * The share of daily RESCUE notices whose "???" is the rescued Pokémon,
+     * who joins the team at turn-in (`board-recruit.ts`; owner 2026-12-19:
+     * "on a rare occasion ... there is a chance to recruit the pokemon").
+     * About two of a day's notices are rescues, so this is one every five
+     * days or so. A notice whose "???" is an Egg never carries it.
+     */
+    rescueRecruitChance: 0.1,
+    /**
      * How long a turn-in waits for `POST /pmd/board/complete` before it pays
      * locally as an offline claim. The turn-in waits at all because a job
      * the server refuses as out of its window must not pay here either.

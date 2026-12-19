@@ -1,6 +1,7 @@
 import { localizeMissionClient } from '../../../../dungeon/lib/rescue-code/rescue-code-client';
 import { missionTitle } from '../../../lib/missions/mission-title';
-import { eggReceiptLine, vaultCreditLine } from '../../../lib/missions/turn-in-lines';
+import { eggReceiptLine, recruitReceiptLine, vaultCreditLine } from '../../../lib/missions/turn-in-lines';
+import { boardRecruit } from '../../../lib/missions/board-recruit';
 import {
     afterRenderEffect,
     ChangeDetectionStrategy,
@@ -66,7 +67,7 @@ import type { RescueCompletionResult, RescueJob } from '../../../../dungeon/serv
 import { rescueRewardClaimed, rescuersOnTheWay, rescueSosTimeLeft, sortRescueJobs } from '../../../../dungeon/services/rescue-board-order';
 import { offerRescueReclaim } from '../../../../dungeon/services/rescue-reclaim';
 import { RescueConfirmService } from '../../../../dungeon/services/rescue-confirm.service';
-import { MissionPayoutService } from '../../../services/mission-turn-in/mission-payout.service';
+import { MissionPayoutService, type RecruitReceipt } from '../../../services/mission-turn-in/mission-payout.service';
 import { MissionTurnInService } from '../../../services/mission-turn-in/mission-turn-in.service';
 import type { ConfirmedRescue, TurnInPaid } from '../../../services/mission-turn-in/mission-turn-in.service';
 import { rescueShortTime, hasLiveRescueDeadline } from '../../../../dungeon/services/rescue-claim-time';
@@ -95,6 +96,7 @@ import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-
 import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { missionBoardView } from '../../../../../shared/lib/mission-ledger/mission-status';
+import { countActiveRescues } from '../../../../../shared/lib/mission-ledger/rescue-mission-ids';
 import { claimRewardScene } from '../../../../dungeon/lib/missions/claim-reward-scene';
 import { RewardSceneService } from '../../../../story/services/reward-scene.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -166,8 +168,9 @@ interface BoardRow {
      */
     rewardNote?: string;
     /**
-     * A daily notice whose "???" is an Egg (doc 91 §3.1): the "???" shown,
-     * and the name a screen reader reads in its place ("Mystery reward").
+     * A daily notice whose "???" is an Egg (doc 91 §3.1) or a rescued
+     * Pokémon who joins (`board-recruit.ts`): the "???" shown, and the name
+     * a screen reader reads in its place ("Mystery reward").
      */
     mystery?: { text: string; name: string };
     /** The row's ONE control. Never empty — see `disabled`. */
@@ -1255,11 +1258,25 @@ export class BulletinBoardDialogComponent {
      * in; a claimed one says nothing more).
      */
     private eggLabel(mission: Mission, warn: boolean): Pick<BoardRow, 'mystery' | 'rewardNote'> {
-        if (!this.eggOf(mission)) return {};
+        if (!this.eggOf(mission)) return this.recruitLabel(mission);
         return {
-            mystery: { text: this.t('story.board.egg.mystery'), name: this.t('story.board.egg.mystery-name') },
+            mystery: this.mystery(),
             ...(warn && this.holdingEgg() ? { rewardNote: this.t('story.board.egg.one-only') } : {}),
         };
+    }
+
+    /**
+     * A daily rescue notice whose "???" is the rescued Pokémon
+     * (`board-recruit.ts`): the same "???" an Egg shows, so the row does not
+     * give away which it is. Never on an Egg notice (`boardRecruit`).
+     */
+    private recruitLabel(mission: Mission): Pick<BoardRow, 'mystery'> {
+        return boardRecruit(mission) ? { mystery: this.mystery() } : {};
+    }
+
+    /** A notice's "???" and the name a screen reader reads in its place. */
+    private mystery(): NonNullable<BoardRow['mystery']> {
+        return { text: this.t('story.board.egg.mystery'), name: this.t('story.board.egg.mystery-name') };
     }
 
     /**
@@ -2097,6 +2114,11 @@ export class BulletinBoardDialogComponent {
         return this.t('story.board.notice.full', { count: BOARD.maxAcceptedMissions });
     }
 
+    /** …and one for the player-rescue cap inside it (`BOARD.maxAcceptedRescues`). */
+    private rescuesFullNotice(): string {
+        return this.t('story.board.notice.rescues-full', { count: BOARD.maxAcceptedRescues });
+    }
+
     /** Claim locks the job server-side, then rides the mission runtime. */
     protected async claimRescue(job: RescueJob): Promise<void> {
         // Check capacity/expedition BEFORE locking the job for everyone else
@@ -2107,6 +2129,10 @@ export class BulletinBoardDialogComponent {
         const active = (await this.save.getMissions()).filter(m => m.status !== 'claimed');
         if (active.length >= BOARD.maxAcceptedMissions) {
             this.notice.set(this.fullNotice());
+            return;
+        }
+        if (countActiveRescues(active) >= BOARD.maxAcceptedRescues) {
+            this.notice.set(this.rescuesFullNotice());
             return;
         }
         const outcome = await this.rescueService.claimOutcome(job.id);
@@ -2121,8 +2147,14 @@ export class BulletinBoardDialogComponent {
         // one: a shared SOS already paid out is accepted as points only.
         const claimed = { ...outcome.job, rewardClaimed: outcome.job.rewardClaimed ?? job.rewardClaimed };
         const result = await this.save.acceptMission(rescueJobToMission(claimed));
-        if (result === 'full' || result === 'expedition') {
-            this.notice.set(result === 'expedition' ? this.expeditionNotice() : this.fullNotice());
+        if (result === 'full' || result === 'rescues-full' || result === 'expedition') {
+            this.notice.set(
+                result === 'expedition'
+                    ? this.expeditionNotice()
+                    : result === 'rescues-full'
+                      ? this.rescuesFullNotice()
+                      : this.fullNotice(),
+            );
             return;
         }
         this.notice.set(this.t('story.board.notice.rescue-claimed', { dungeon: this.dungeonName(job.dungeonId) }));
@@ -2149,7 +2181,9 @@ export class BulletinBoardDialogComponent {
                   ? this.expeditionNotice()
                   : result === 'full'
                     ? this.fullNotice()
-                    : this.t('story.board.notice.already-accepted'),
+                    : result === 'rescues-full'
+                      ? this.rescuesFullNotice()
+                      : this.t('story.board.notice.already-accepted'),
         );
         await this.refresh();
     }
@@ -2301,7 +2335,8 @@ export class BulletinBoardDialogComponent {
                 ? this.t('story.board.notice.claimed-items', { ...reward, items: itemNames.join(' + ') })
                 : this.t('story.board.notice.claimed', reward)) +
                 (paid.vaultCredited ? ` ${this.vaultCreditLine(mission)}` : '') +
-                this.eggReceiptLine(payment.egg),
+                this.eggReceiptLine(payment.egg) +
+                this.recruitReceiptLine(payment.recruit),
         );
 
         // Make-room step BEFORE the reward scene (owner, 2026-09-12): the
@@ -2344,6 +2379,12 @@ export class BulletinBoardDialogComponent {
     /** The turn-in receipt's Egg sentence, led by a space, or '' (`turn-in-lines.ts`). */
     private eggReceiptLine(receipt: EggReceipt | null): string {
         const line = eggReceiptLine(receipt, (key, params) => this.t(key, params));
+        return line ? ` ${line}` : '';
+    }
+
+    /** The turn-in receipt's recruit sentence, led by a space, or '' (`turn-in-lines.ts`). */
+    private recruitReceiptLine(receipt: RecruitReceipt | null): string {
+        const line = recruitReceiptLine(receipt, (key, params) => this.t(key, params));
         return line ? ` ${line}` : '';
     }
 

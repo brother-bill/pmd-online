@@ -123,6 +123,7 @@ import {
     claimedHistoryOverflow,
     staleClaimedRescueJobs,
 } from '../../../shared/lib/mission-ledger/claimed-history';
+import { countActiveRescues, isPlayerRescueMissionId } from '../../../shared/lib/mission-ledger/rescue-mission-ids';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
@@ -137,6 +138,12 @@ const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
 
 /** How `SaveService.importBlob` treats what the local save holds now. */
+/**
+ * What accepting a mission came to (`acceptMission`). `full` is the job cap,
+ * `rescues-full` the player-rescue cap inside it.
+ */
+export type MissionAcceptance = 'accepted' | 'full' | 'rescues-full' | 'duplicate' | 'expedition';
+
 export interface ImportBlobOptions {
     /**
      * Keep the local save's known recipes (doc 53 §5): union them into the
@@ -3317,10 +3324,12 @@ export class SaveService {
         });
     }
 
-    /** Accept a mission from the board; cap `BOARD.maxAcceptedMissions` active (doc 05 §1). */
-    async acceptMission(
-        mission: Mission,
-    ): Promise<'accepted' | 'full' | 'duplicate' | 'expedition'> {
+    /**
+     * Accept a mission from the board; cap `BOARD.maxAcceptedMissions` active
+     * (doc 05 §1), and of those `BOARD.maxAcceptedRescues` player rescues
+     * (`rescues-full`, which only a player rescue can get).
+     */
+    async acceptMission(mission: Mission): Promise<MissionAcceptance> {
         // A parked expedition freezes the mission ledger (2026-07-15):
         // a job accepted now would ride a run quicksaved BEFORE it existed
         // — resuming could complete it retroactively against old floors.
@@ -3333,6 +3342,9 @@ export class SaveService {
             if (missions.some(m => m.id === mission.id)) return 'duplicate';
             const active = missions.filter(m => m.status !== 'claimed');
             if (active.length >= BOARD.maxAcceptedMissions) return 'full';
+            if (isPlayerRescueMissionId(mission.id) && countActiveRescues(active) >= BOARD.maxAcceptedRescues) {
+                return 'rescues-full';
+            }
             await collections.pmdMissions.insert({
                 id: mission.id,
                 boardDate: mission.id.startsWith('daily-') ? mission.id.slice(6, 16) : '',
