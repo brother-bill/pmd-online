@@ -49,13 +49,15 @@ export function spawnRingWalkable(floor: FloorTileReader): (x: number, y: number
 
 export interface StandableNearOptions {
     floor: FloorTileReader;
-    /** The floor's width in tiles: the bound of the stairs flood. */
+    /** The floor's width in tiles (`list_tiles.length`): the bound of the stairs flood. */
     width: number;
     /** The floor's staircases (`DungeonStateManager.getStairLocations`). */
     stairs: readonly StairStart[];
     /**
      * The walker may stand on this tile by its OWN traversal (a swimmer on
-     * water, a Ghost in a wall it may phase into). Asked of `at` only.
+     * water, a floater over lava). Asked of `at` only. The scene never lets
+     * a wall through here, whoever is walking (owner 2026-12-02: a tile from
+     * somewhere else never puts the player inside a wall of this floor).
      */
     canEnter: (x: number, y: number) => boolean;
     /** No other body stands here. Asked of every tile but `at`. */
