@@ -129,6 +129,7 @@ import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 import { checkNickname, type NicknameCheck } from '../../../shared/lib/team/pokemon-nickname';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { blobSuspendedRuns, mergeSuspendedRuns, suspendedRunKey } from './suspended-runs';
+import { withUniqueItemRows } from './blob-item-rows';
 import { LoggerService } from '../logger/logger.service';
 
 const PROFILE_ID = 'main';
@@ -3726,7 +3727,12 @@ export class SaveService {
     async importBlob(blob: PmdSaveBlob, options: ImportBlobOptions = {}): Promise<ImportBlobResult> {
         // Refuse malformed input BEFORE invalidating the current save/run.
         const validated = PmdSaveBlobSchema.parse(blob);
-        return this.db.replaceSave(() => this.importSaveBlob(validated, options));
+        // And one row per item id, also before anything is wiped: a second
+        // row of one item is a CONFLICT on insert, halfway through the
+        // import, with the save already gone (`withUniqueItemRows`).
+        const { blob: unique, merged } = withUniqueItemRows(validated);
+        if (merged.length) this.logger.warn('save/import-merged-duplicate-rows', merged);
+        return this.db.replaceSave(() => this.importSaveBlob(unique, options));
     }
 
     private async importSaveBlob(blob: PmdSaveBlob, options: ImportBlobOptions): Promise<ImportBlobResult> {
