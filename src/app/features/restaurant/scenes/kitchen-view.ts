@@ -120,6 +120,18 @@ export class KitchenView {
         return this.bodies.get(index)?.driver ?? null;
     }
 
+    /** Each mounted chef's body as drawn (the test API's readout). */
+    snapshot(): { index: number; x: number; y: number; walking: boolean; facing: Direction8; anim: string | null }[] {
+        return [...this.bodies.entries()].map(([index, body]) => ({
+            index,
+            x: body.sprite.x,
+            y: body.sprite.y,
+            walking: body.walking,
+            facing: body.facing,
+            anim: body.sprite.anims?.currentAnim?.key ?? null,
+        }));
+    }
+
     get size(): number {
         return this.bodies.size;
     }

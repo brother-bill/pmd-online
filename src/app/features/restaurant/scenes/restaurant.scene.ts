@@ -2510,6 +2510,8 @@ export class RestaurantScene extends DistrictScene {
             blueprintId: state?.blueprintId ?? this.blueprintId,
             palette: this.palette.dungeonId,
             chefs: state?.chefs ?? [],
+            /** Each chef's body as the kitchen view draws it: walking, facing, the playing animation key. */
+            chefBodies: this.view?.snapshot() ?? [],
             orders: state?.orders ?? [],
             score: state?.score ?? {
                 takings: 0,
