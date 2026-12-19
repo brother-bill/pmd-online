@@ -32,6 +32,42 @@ describe('ALTCOLOR_LOOKS', () => {
         expect(ALTCOLOR_LOOKS[648]).toBeUndefined();
     });
 
+    it("lists every recolor of rule class look: Magearna's Original, as its look 1", () => {
+        expect(ALTCOLOR_LOOKS[801]).toEqual([{ form: '0001', kind: 'original', plain: true, shiny: true }]);
+        const kinds = new Set(Object.values(ALTCOLOR_LOOKS).flatMap(looks => looks.map(look => look.kind ?? 'alt')));
+        expect([...kinds].sort()).toEqual(['alt', 'original']);
+    });
+
+    it('offers only forms the CDN carries sprites for, and never a recolor of another form', () => {
+        // SpriteCollab lists Magearna's Mega and Original_Mega (0002, 0003) with
+        // no sprite: the CDN has neither, so the picker offers Original alone.
+        const upstream: SpriteSets = {
+            ...sets,
+            sprites: {
+                '0801': {
+                    default: '0000',
+                    variants: { '0000': '0000', '0001': 'Original', '0001/0001': 'Original_Shiny' },
+                },
+            },
+        };
+        expect(altcolorLooksFrom(upstream)).toEqual({ 801: [{ form: '0001', kind: 'original', plain: true, shiny: true }] });
+        // Once the CDN carries Original_Mega it is the Mega's (drawn with it), still not a look.
+        const withMega: SpriteSets = {
+            ...upstream,
+            sprites: {
+                '0801': {
+                    default: '0000',
+                    variants: { ...upstream.sprites['0801'].variants, '0003': 'Original_Mega', '0003/0001': 'Original_Mega_Shiny' },
+                },
+            },
+        };
+        expect(altcolorLooksFrom(withMega)).toEqual(altcolorLooksFrom(upstream));
+        // A form SpriteCollab names but the CDN does not carry is not offered.
+        expect(altcolorLooksFrom({ ...sets, sprites: { '0801': { default: '0000', variants: { '0000': '0000' } } } })).toEqual({});
+        // Pikachu's Original_Cap is a cap, not a palette.
+        expect(altcolorLooksFrom({ ...sets, sprites: { '0025': { default: '0000', variants: { '0008': 'Original_Cap' } } } })).toEqual({});
+    });
+
     it('names the core animations an alt has no sheet for', () => {
         // Dragonair's alt has no Idle (nor has its base coat): the driver walks in place.
         expect(ALTCOLOR_LOOKS[148]).toEqual([{ form: '0001', plain: true, shiny: false, lacks: ['Idle'] }]);

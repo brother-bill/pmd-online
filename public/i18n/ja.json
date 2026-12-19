@@ -3206,6 +3206,8 @@
                 "colors_alt": "べつの いろ",
                 "colors_alt_n": "べつの いろ {{n}}",
                 "colors_alt_hint": "ダンジョンでも 町でも かおでも べつの いろで 見せる。かわるのは 見た目だけ",
+                "colors_original": "もとの いろ",
+                "colors_original_hint": "ダンジョンでも 町でも かおでも もとの いろで 見せる。かわるのは 見た目だけ",
                 "colors_usual": "いつもの いろ",
                 "colors_usual_hint": "また いつもの いろで 見せる",
                 "iq": "IQスキル",
@@ -3369,6 +3371,7 @@
                 "town_look_off": "町で また リーダーの すがたに なった。",
                 "forme": "{{name}}は {{forme}}に なった。ダンジョンにも この すがたで 行く。",
                 "colors_alt": "{{name}}は べつの いろに なった。かわるのは 見た目だけ。",
+                "colors_original": "{{name}}は もとの いろに なった。かわるのは 見た目だけ。",
                 "colors_usual": "{{name}}は いつもの いろに もどった。",
                 "iq_on": "{{name}}の {{skill}}を オンに もどした。",
                 "iq_off": "{{name}}の {{skill}}を オフにした。オンに もどすまで ダンジョンで はたらきません。"

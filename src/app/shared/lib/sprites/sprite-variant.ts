@@ -48,10 +48,11 @@ export interface SpriteVariant {
      */
     form?: string;
     /**
-     * The altcolor form its look draws ('0001', `lookForm`, altcolor-look.ts):
-     * SpriteCollab's alternate colors, picked at Chansey. Drawn only where no
-     * mega or form is (those have no altcolor here), as `<look>/0001` for a
-     * shiny. An animation the alt has no sheet for is drawn from the coat it
+     * The recolor form its look draws ('0001', `lookForm`, altcolor-look.ts):
+     * SpriteCollab's alternate or original colors, picked at Chansey. Drawn
+     * where no mega or form is, as `<look>/0001` for a shiny; a Mega draws
+     * its own recolor in that look when SpriteCollab has one
+     * ('Original_Mega'), and a form wins over it. An animation the alt has no sheet for is drawn from the coat it
      * would wear without the look (`PokemonSpriteManager`, borrowed
      * animations). Part of `spriteVariantKey`.
      */
@@ -99,7 +100,7 @@ export interface SpriteVariantSource {
      * (`inBodyForme`).
      */
     forme?: string;
-    /** Its look, alt n (`PmdRosterEntry.look`, altcolor-look.ts); absent = usual colors. */
+    /** Its look, look n (`PmdRosterEntry.look`, altcolor-look.ts); absent = usual colors. */
     look?: number | null;
 }
 
@@ -150,7 +151,7 @@ export function spriteVariantFor(
 }
 
 /**
- * The altcolor form a look draws on `species` (`lookForm`), or null. A kept
+ * The recolor form a look draws on `species` (`lookForm`), or null. A kept
  * forme's species ('Meloetta-Pirouette') has none, so the forme wins.
  */
 function lookOf(species: string, shiny: boolean, look: number | null | undefined): string | null {
@@ -308,8 +309,9 @@ export function variantTraits(variant: Pick<PokemonVariant, 'name'>): SpriteVari
  * that form draws the species' own base (the nearest art there is), shiny
  * or not; it never borrows another dex's sprite.
  *
- * A look (`want.look`, an altcolor picked at Chansey) is its form number
- * too, picked by id in its own coat; see `SpriteVariant.look`.
+ * A look (`want.look`, a recolor picked at Chansey) is its form number
+ * too, picked by id in its own coat; with a Mega it is the Mega's recolor
+ * in that look, by name (`megaInLook`); see `SpriteVariant.look`.
  */
 export function pickSpriteVariant(
     variants: readonly PokemonVariant[],
@@ -328,6 +330,10 @@ export function pickSpriteVariant(
 
     if (want.mega) {
         const letter = want.mega.toLowerCase().replace(/^mega-?/, '');
+        // A Mega in its look's colors ('Original_Mega', 'Mega_Altcolor') when
+        // SpriteCollab draws one; else the Mega as below.
+        const lookMega = want.look ? megaInLook(variants, want.look, letter, want.shiny === true) : undefined;
+        if (lookMega) return lookMega;
         // 'Mega-X' → 'x'; a plain 'Mega' → '', which only an unlettered mega has.
         const megas = plain.filter(({ traits }) => traits.mega && traits.megaLetter === letter);
         const mega = (want.shiny ? find(true, true, megas) : undefined) ?? find(true, false, megas);
@@ -338,14 +344,52 @@ export function pickSpriteVariant(
         const form = (want.shiny ? byId(`${want.form}/0001`) : undefined) ?? byId(want.form);
         if (form) return form;
     }
-    // The look (an altcolor) only where no mega or form was asked for: those
-    // have no altcolor here. It keeps its coat, so a shiny draws `<look>/0001`
-    // and never the plain alt; a coat the alt lacks draws as if no look.
+    // The look on its own only where no mega or form was asked for: a form
+    // wins over it, and a Mega took its look's art above when there is one.
+    // It keeps its coat, so a shiny draws `<look>/0001` and never the plain
+    // recolor; a coat the recolor lacks draws as if no look.
     if (want.look && !want.mega && !want.form) {
         const look = variants.find(variant => variant.id === (want.shiny ? `${want.look}/0001` : want.look));
         if (look) return look;
     }
     return want.shiny ? find(false, true) : undefined;
+}
+
+/**
+ * The variant that draws a Mega (its `letter`: 'x', 'y', '' for a plain
+ * Mega) in the colors of look `look` (its form id, '0001'), or undefined
+ * when the manifest has none. Matched by NAME, since SpriteCollab numbers
+ * the recolor of a Mega as a form of its own: the look's variant names the
+ * recolor ('Original', 'Altcolor'), and the one wanted has those same form
+ * words plus the Mega's ('Original_Mega', 'Mega_Altcolor',
+ * 'Mega_Z_Altcolor'), in either order. A shiny takes only its shiny coat,
+ * as a look always does; without one it draws the Mega as if no look.
+ */
+function megaInLook(
+    variants: readonly PokemonVariant[],
+    look: string,
+    letter: string,
+    shiny: boolean,
+): PokemonVariant | undefined {
+    // A recolor drawn shiny only (Raichu's) is named by its shiny variant.
+    const recolor =
+        variants.find(variant => variant.id === look) ?? variants.find(variant => variant.id === `${look}/0001`);
+    const want = recolor ? formWordsOf(recolor) : [];
+    if (want.length === 0) return undefined;
+    return variants.find(variant => {
+        const traits = variantTraits(variant);
+        if (!traits.mega || traits.megaLetter !== letter || traits.shiny !== shiny || traits.female) return false;
+        const words = formWordsOf(variant).filter(word => word !== 'mega' && word !== letter);
+        return words.length === want.length && want.every(word => words.includes(word));
+    });
+}
+
+/** A variant's form words: its name's, less the coat words ('Original_Shiny' → ['original']). */
+function formWordsOf(variant: Pick<PokemonVariant, 'name'>): string[] {
+    return (variant.name ?? '')
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter(word => word !== '' && !/^\d+$/.test(word) && !['shiny', 'female', 'male', 'normal'].includes(word));
 }
 
 /** The manifest fields the variant rules below read. */

@@ -230,10 +230,13 @@ pnpm generate:portrait-forms
 # that every gift, spawn, recruit and starter species draws a complete sprite,
 # and lists the gaps it knows of; art that closes one drops its row there.
 # It also rewrites src/app/shared/lib/pokemon-data/altcolor-looks.generated.ts
-# from that fixture: each species' SpriteCollab altcolor forms, the looks
-# Chansey's desk offers (`pnpm generate:altcolor-looks` re-writes it from the
-# committed fixture, no network)
+# from that fixture: each species' SpriteCollab recolors (rule class `look`:
+# `Altcolor`, `Original`), the looks Chansey's desk offers
+# (`pnpm generate:altcolor-looks` re-writes it from the committed fixture, no
+# network), then re-write the form-name audit against it
+# (docs/audit/sprite-variants.md; `--refresh` also re-reads SpriteCollab's tracker)
 pnpm emit:sprite-sets
+pnpm audit:sprite-variants -- --write
 
 # Gate everything
 pnpm validate:content && pnpm audit:sprites && pnpm test

@@ -67,7 +67,7 @@ export class PokemonSpriteManager {
     private readonly pendingAnimations = new Map<string, Promise<void>>();
     /**
      * Borrowed animations: variant id → the variant whose sheets draw the
-     * animations it has none of. Set for a LOOK (an altcolor, `SpriteVariant.look`):
+     * animations it has none of. Set for a LOOK (a recolor, `SpriteVariant.look`):
      * SpriteCollab draws many alts with only some of the base's animations
      * (owner 2026-12-19: "expect partial animation sets"), so each one the
      * alt lacks is drawn from the coat it would wear without the look, per
@@ -428,13 +428,15 @@ export class PokemonSpriteManager {
     }
 
     /**
-     * When `variantId` is the look `want` asked for (an altcolor), borrow the
-     * animations it lacks from the variant the same coat draws without the
-     * look (`borrowFrom`): a shiny alt from the shiny, a plain one from the
-     * base.
+     * When `variantId` is drawn because of the look `want` asked for (a
+     * recolor, or a Mega's recolor in that look), borrow the animations it
+     * lacks from the variant the same want draws without the look
+     * (`borrowFrom`): a shiny alt from the shiny, a plain one from the base,
+     * an `Original_Mega` from the Mega. A look that drew nothing of its own
+     * is the usual variant, which borrows nothing.
      */
     private noteBorrowing(variantId: string, want: SpriteVariant | undefined): void {
-        if (!this.manifest || !want?.look || variantId.split('/')[0] !== want.look) return;
+        if (!this.manifest || !want?.look) return;
         const usual = drawnVariantId(this.manifest, { ...want, look: undefined });
         if (usual && usual !== variantId && this.manifest.variants[usual]) this.borrowFrom.set(variantId, usual);
     }

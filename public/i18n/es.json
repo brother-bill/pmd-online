@@ -3206,6 +3206,8 @@
                 "colors_alt": "Colores alternativos",
                 "colors_alt_n": "Colores alternativos {{n}}",
                 "colors_alt_hint": "Muéstralo con sus colores alternativos en las mazmorras, en el pueblo y en su retrato. Solo cambia el aspecto",
+                "colors_original": "Colores originales",
+                "colors_original_hint": "Muéstralo con sus colores originales en las mazmorras, en el pueblo y en su retrato. Solo cambia el aspecto",
                 "colors_usual": "Colores habituales",
                 "colors_usual_hint": "Vuelve a mostrarlo con sus colores habituales",
                 "iq": "Habilidades de CI",
@@ -3369,6 +3371,7 @@
                 "town_look_off": "En el pueblo vuelves a lucir como tu líder.",
                 "forme": "{{name}} está ahora en {{forme}} y así entra en las mazmorras.",
                 "colors_alt": "{{name}} luce ahora sus colores alternativos. Solo cambia el aspecto.",
+                "colors_original": "{{name}} luce ahora sus colores originales. Solo cambia el aspecto.",
                 "colors_usual": "{{name}} vuelve a lucir sus colores habituales.",
                 "iq_on": "{{skill}} de {{name}} vuelve a estar activada.",
                 "iq_off": "{{skill}} de {{name}} está desactivada. No hace nada en las mazmorras hasta que la vuelvas a activar."

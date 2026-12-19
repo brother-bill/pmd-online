@@ -89,6 +89,7 @@ import {
     storedFormeValue,
     townFormeChoices,
     lookChoices,
+    lookKind,
     nextLook,
     moveRankDetail,
     moveRankKey,
@@ -2083,26 +2084,35 @@ export class TeamManagementDialogComponent {
     /**
      * The colors switch (player request 2026-12-15, owner 2026-12-16: "like
      * Meloetta", alts as an option): shown only on a Pokémon whose species
-     * has SpriteCollab alternate colors in its coat (`lookChoices`), so every
-     * other row shows nothing new. The label names the look it switches TO;
-     * the hint says it is the look alone, as the Town look's does.
+     * has SpriteCollab recolors in its coat (`lookChoices`: alternate colors,
+     * or original ones like Magearna's, owner 2026-12-19), so every other
+     * row shows nothing new. The label names the look it switches TO, by its
+     * kind (`lookKind`); the hint says it is the look alone, as the Town
+     * look's does.
      */
     private colorsMenuItem(member: PmdRosterEntry): PmdRowMenuItem[] {
         const subject = this.lookSubject(member);
         const choices = subject ? lookChoices(subject) : [];
         if (choices.length === 0) return [];
         const next = nextLook(member.look, choices);
+        const kind = subject && next !== null ? lookKind(subject.species, next) : null;
         return [
             {
                 id: 'colors' satisfies RowAction,
                 label:
                     next === null
                         ? this.t('story.register.menu.colors_usual')
-                        : choices.length > 1
-                          ? this.t('story.register.menu.colors_alt_n', { n: next })
-                          : this.t('story.register.menu.colors_alt'),
+                        : kind === 'original'
+                          ? this.t('story.register.menu.colors_original')
+                          : choices.length > 1
+                            ? this.t('story.register.menu.colors_alt_n', { n: next })
+                            : this.t('story.register.menu.colors_alt'),
                 hint: this.t(
-                    next === null ? 'story.register.menu.colors_usual_hint' : 'story.register.menu.colors_alt_hint',
+                    next === null
+                        ? 'story.register.menu.colors_usual_hint'
+                        : kind === 'original'
+                          ? 'story.register.menu.colors_original_hint'
+                          : 'story.register.menu.colors_alt_hint',
                 ),
             },
         ];
@@ -3154,10 +3164,16 @@ export class TeamManagementDialogComponent {
         if (choices.length === 0) return;
         const next = nextLook(member.look, choices);
         if (!(await this.save.setLook(member.id, next))) return;
+        const kind = subject && next !== null ? lookKind(subject.species, next) : null;
         this.notice.set(
-            this.t(next === null ? 'story.register.notice.colors_usual' : 'story.register.notice.colors_alt', {
-                name: this.nameOf(member),
-            }),
+            this.t(
+                next === null
+                    ? 'story.register.notice.colors_usual'
+                    : kind === 'original'
+                      ? 'story.register.notice.colors_original'
+                      : 'story.register.notice.colors_alt',
+                { name: this.nameOf(member) },
+            ),
         );
         await this.session.reannounceIdentity();
         await this.refresh();
