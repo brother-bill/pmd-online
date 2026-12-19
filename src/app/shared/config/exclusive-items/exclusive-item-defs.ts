@@ -1,4 +1,3 @@
-import type { ItemDef } from '../item-registry';
 import type { ExclusiveEffectKind } from './exclusive-effects';
 import { EXCLUSIVE_ITEMS_TABLE } from './exclusive-item-additions';
 import { exclusiveItemId } from './exclusive-item-id';
@@ -119,6 +118,27 @@ export function exclusiveItemTexture(name: string): string {
 const PLURAL_SHAPES: ReadonlySet<string> = new Set(['Glasses', 'Sunglasses', 'Goggles', 'Specs']);
 
 /**
+ * An exclusive item's registry row: the `ItemDef` fields it sets, spelled
+ * out here so this file needs nothing from `item-registry.ts`, which
+ * imports it (the splice into `ITEM_REGISTRY` checks it is an `ItemDef`).
+ */
+export interface ExclusiveItemRow {
+    readonly id: string;
+    readonly name: string;
+    readonly article?: 'some';
+    readonly category: 'exclusive';
+    readonly texture: string;
+    readonly buyPrice: 0;
+    readonly sellPrice: 0;
+    readonly effect: { readonly kind: 'exclusive' };
+    readonly exclusive: { readonly eosName: string } & Pick<EosExclusiveItem, 'stars' | 'appliesTo' | 'effect'>;
+    readonly shopWeight: 0;
+    readonly stallWeight: 0;
+    readonly stackable: false;
+    readonly vaultEligible: false;
+}
+
+/**
  * The registry row of one source item (doc 88 §3, §6): category and effect
  * `exclusive`, its facts copied from the row (the same objects, not copies),
  * worth nothing to a counter (`buyPrice`/`sellPrice` 0), on no shelf, stall
@@ -126,11 +146,11 @@ const PLURAL_SHAPES: ReadonlySet<string> = new Set(['Glasses', 'Sunglasses', 'Go
  * slot (not `stackable`) and never vault-eligible, so never sent by Post
  * Vault or listed (doc 88 §9 Q5).
  */
-export function exclusiveItemDef(row: EosExclusiveItem): ItemDef {
+export function exclusiveItemDef(row: EosExclusiveItem): ExclusiveItemRow {
     return {
         id: exclusiveItemId(row.name),
         name: row.name,
-        ...(PLURAL_SHAPES.has(shapeOf(row.name)) ? { article: 'some' as const } : {}),
+        ...(PLURAL_SHAPES.has(shapeOf(row.name)) ? { article: 'some' } : {}),
         category: 'exclusive',
         texture: exclusiveItemTexture(row.name),
         buyPrice: 0,
@@ -149,6 +169,6 @@ export function exclusiveItemDef(row: EosExclusiveItem): ItemDef {
  * kind is in `EXCLUSIVE_ROW_KINDS`, in the source table's order (629 on
  * 2026-12-19: EoS's 627 and the Fairy family's Pixie Silk and Fairy Dust).
  */
-export const EXCLUSIVE_ITEM_DEFS: readonly ItemDef[] = EXCLUSIVE_ITEMS_TABLE.filter(row =>
+export const EXCLUSIVE_ITEM_DEFS: readonly ExclusiveItemRow[] = EXCLUSIVE_ITEMS_TABLE.filter(row =>
     EXCLUSIVE_ROW_KINDS.has(row.effect.kind),
 ).map(exclusiveItemDef);
