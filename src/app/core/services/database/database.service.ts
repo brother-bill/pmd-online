@@ -277,6 +277,18 @@ export interface PmdRosterEntry {
      */
     iqSkillsOff?: string[];
     /**
+     * Its look (schema v16, player request 2026-12-15): alt n of
+     * SpriteCollab's alternate colors for its species, picked at Chansey's
+     * desk. Absent = its usual colors, never 0 (`SaveService.setLook`
+     * deletes the key). Cosmetic, and kept through an evolution (alt 1 of
+     * the new species). Read through `lookForm` / `lookChoices`
+     * (`shared/lib/pokemon-data/altcolor-look.ts`), never raw.
+     *
+     * Local for now: `PmdRosterEntrySchema` does not declare it, so a cloud
+     * push strips it and a restore on another device shows the usual colors.
+     */
+    look?: number;
+    /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and
      * verified (doc 24 §5), and the only kind that may go back out

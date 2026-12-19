@@ -117,7 +117,15 @@ export class PokemonLoaderService {
         // (`speciesFormVariant`): a wild Deoxys-Attack or Wormadam-Sandy
         // passes only its shiny flag, and drew the base form.
         const form = opts?.form ?? speciesFormVariant(pokemonName) ?? undefined;
-        const variant: SpriteVariant = { shiny: opts?.shiny, mega: opts?.mega, variantId: opts?.variantId, form };
+        // `look` too (an altcolor, `spriteVariantFor`): a coat of its own, so a
+        // Pokémon in its alt colors never shares a manager with one in its usual ones.
+        const variant: SpriteVariant = {
+            shiny: opts?.shiny,
+            mega: opts?.mega,
+            variantId: opts?.variantId,
+            form,
+            ...(opts?.look ? { look: opts.look } : {}),
+        };
         const variantKey = `${paddedId}${spriteVariantKey(variant)}`;
         const cacheKey = opts?.animations
             ? `${variantKey}:anims:${[...opts.animations].sort().join(',')}`

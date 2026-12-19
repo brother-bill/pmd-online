@@ -1,9 +1,11 @@
 import {
+    ALTCOLOR_LOOK_MAX,
     arrivedFormVariant,
     battleFormeSpecies,
     entryFormeSpecies,
     formeFormVariant,
     isBattleFormeOf,
+    lookForm,
     megaEligibility,
     resolveMega,
 } from '../pokemon-data';
@@ -45,6 +47,15 @@ export interface SpriteVariant {
      * `spriteVariantKey`, like the coat.
      */
     form?: string;
+    /**
+     * The altcolor form its look draws ('0001', `lookForm`, altcolor-look.ts):
+     * SpriteCollab's alternate colors, picked at Chansey. Drawn only where no
+     * mega or form is (those have no altcolor here), as `<look>/0001` for a
+     * shiny. An animation the alt has no sheet for is drawn from the coat it
+     * would wear without the look (`PokemonSpriteManager`, borrowed
+     * animations). Part of `spriteVariantKey`.
+     */
+    look?: string;
 }
 
 /**
@@ -88,6 +99,8 @@ export interface SpriteVariantSource {
      * (`inBodyForme`).
      */
     forme?: string;
+    /** Its look, alt n (`PmdRosterEntry.look`, altcolor-look.ts); absent = usual colors. */
+    look?: number | null;
 }
 
 /** The mega forme `entry` fights and renders in under `rule`, if any. */
@@ -128,10 +141,20 @@ export function spriteVariantFor(
     rule: MegaRule = 'never',
 ): SpriteVariant {
     const form = entry ? speciesFormVariant(keptFormeSpecies(entry), entry.arrivedAs) : null;
+    const look = entry ? lookOf(keptFormeSpecies(entry), entry.shiny === true, entry.look) : null;
     return {
         ...spriteVariant(entry?.shiny === true, megaFormeFor(entry, rule)?.forme),
         ...(form ? { form } : {}),
+        ...(look ? { look } : {}),
     };
+}
+
+/**
+ * The altcolor form a look draws on `species` (`lookForm`), or null. A kept
+ * forme's species ('Meloetta-Pirouette') has none, so the forme wins.
+ */
+function lookOf(species: string, shiny: boolean, look: number | null | undefined): string | null {
+    return lookForm({ species, shiny, look });
 }
 
 /** The species a roster Pokémon is drawn as outside a dungeon: its kept forme's, else its own. */
@@ -166,6 +189,12 @@ export interface PeerCoatSource {
     fm?: string;
     /** The peer's species, when known: a `fm` that is not one of its formes is ignored. */
     species?: string;
+    /**
+     * The peer's look (`PeerPresence.lk`, alt n, 0 = usual colors), read on
+     * `species` and the coat: drawn in town and in a dungeon alike, since it
+     * is cosmetic. Without `species` it draws nothing.
+     */
+    lk?: number;
 }
 
 /**
@@ -179,7 +208,11 @@ export interface PeerCoatSource {
 export function peerSpriteVariant(peer: PeerCoatSource, where: 'dungeon' | 'town'): SpriteVariant {
     const coat = spriteVariant(peer.shiny === 1, where === 'dungeon' ? peer.mega : peer.tm);
     const form = where === 'dungeon' ? peerFormeForm(peer) : null;
-    return form ? { ...coat, form } : coat;
+    const look =
+        peer.species !== undefined && typeof peer.lk === 'number' && peer.lk > 0 && peer.lk <= ALTCOLOR_LOOK_MAX
+            ? lookOf(peer.species, peer.shiny === 1, peer.lk)
+            : null;
+    return { ...coat, ...(form ? { form } : {}), ...(look ? { look } : {}) };
 }
 
 /** The SpriteCollab form of a peer's move forme (`PeerCoatSource.fm`), or null for the base. */
@@ -208,14 +241,14 @@ function spriteVariant(shiny: boolean, mega: string | undefined): SpriteVariant 
 
 /**
  * The coat as a key suffix: '' for the base coat, else `:shiny`,
- * `:mega:<forme>` or `:shiny:mega:<forme>`, then `:v:<id>` and
- * `:form:<form>` when set. It is the loader's cache-key
+ * `:mega:<forme>` or `:shiny:mega:<forme>`, then `:v:<id>`,
+ * `:form:<form>` and `:look:<form>` when set. It is the loader's cache-key
  * suffix (a shiny and a normal manager must never be shared — a manager's
  * variant is mutable and every sprite on it repaints) and the ghost
  * signature a changed coat rebuilds on.
  */
 export function spriteVariantKey(variant: SpriteVariant | undefined): string {
-    return `${variant?.shiny ? ':shiny' : ''}${variant?.mega ? `:mega:${variant.mega}` : ''}${variant?.variantId ? `:v:${variant.variantId}` : ''}${variant?.form ? `:form:${variant.form}` : ''}`;
+    return `${variant?.shiny ? ':shiny' : ''}${variant?.mega ? `:mega:${variant.mega}` : ''}${variant?.variantId ? `:v:${variant.variantId}` : ''}${variant?.form ? `:form:${variant.form}` : ''}${variant?.look ? `:look:${variant.look}` : ''}`;
 }
 
 /** What a manifest variant IS, read off its name (see `variantTraits`). */
@@ -274,6 +307,9 @@ export function variantTraits(variant: Pick<PokemonVariant, 'name'>): SpriteVari
  * '0001/0001' for its shiny): an Unown B, a Flabébé-Blue. A manifest without
  * that form draws the species' own base (the nearest art there is), shiny
  * or not; it never borrows another dex's sprite.
+ *
+ * A look (`want.look`, an altcolor picked at Chansey) is its form number
+ * too, picked by id in its own coat; see `SpriteVariant.look`.
  */
 export function pickSpriteVariant(
     variants: readonly PokemonVariant[],
@@ -283,7 +319,7 @@ export function pickSpriteVariant(
         const exact = variants.find(variant => variant.id === want.variantId);
         if (exact) return exact;
     }
-    if (!want?.shiny && !want?.mega && !want?.form) return undefined;
+    if (!want?.shiny && !want?.mega && !want?.form && !want?.look) return undefined;
     const plain = variants
         .map(variant => ({ variant, traits: variantTraits(variant) }))
         .filter(({ traits }) => !traits.female && !traits.otherForm);
@@ -301,6 +337,13 @@ export function pickSpriteVariant(
         const byId = (id: string) => variants.find(variant => variant.id === id);
         const form = (want.shiny ? byId(`${want.form}/0001`) : undefined) ?? byId(want.form);
         if (form) return form;
+    }
+    // The look (an altcolor) only where no mega or form was asked for: those
+    // have no altcolor here. It keeps its coat, so a shiny draws `<look>/0001`
+    // and never the plain alt; a coat the alt lacks draws as if no look.
+    if (want.look && !want.mega && !want.form) {
+        const look = variants.find(variant => variant.id === (want.shiny ? `${want.look}/0001` : want.look));
+        if (look) return look;
     }
     return want.shiny ? find(false, true) : undefined;
 }
