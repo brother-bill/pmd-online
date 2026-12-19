@@ -866,9 +866,11 @@ describe('RegistryService — attestation (doc 28 §7)', () => {
     });
 
     it('does not re-ask on every hub entry once an answer failed to verify', async () => {
-        // The register's public key is still unpublished, so every answer
-        // fails closed and NOTHING caches — which is how hub entry became an
-        // unconditional GET on every single walk into the square. The read
+        // An answer that fails verification (the register's key was
+        // unpublished until 2026-12-19; a dev build against a local api-time
+        // still fails every one) fails closed and NOTHING caches — which is
+        // how hub entry became an unconditional GET on every single walk into
+        // the square. The read
         // cache cannot cover this on its own: a registry write clears it.
         const apiCalls = serve(apiMock(async () => ({
             body: {
@@ -1590,8 +1592,9 @@ describe('RegistryService — the e2e attestation key (doc 62 §9 lane 7)', () =
     });
 
     it('verifies our own attestation and a peer\'s under the handed-over key, after boot', async () => {
-        // The shipped build's key is empty; the suite's key arrives once the
-        // service already exists, as `__pmdTestApi.useRegistryKey` does.
+        // Under no key at all (this setup's), every answer is refused; the
+        // suite's key arrives once the service already exists, as
+        // `__pmdTestApi.useRegistryKey` does.
         const proof = await signedProof();
         const { registry } = setup([], { deviceKeys: proof.deviceKeys });
         serve(attestationApi(() => proof.response));
