@@ -794,6 +794,17 @@ export interface TurnEngineContext {
      * `TurnEngine.arrivedThisTurn`)? Absent in a context with no floor: no.
      */
     arrivedThisTurn?(entity: DungeonEntity): boolean;
+    /**
+     * Alluring Voice and Burning Jealousy (doc 83 §3.11, #7114): did one of
+     * `entity`'s stats rise this turn (`TurnEngine.statsRoseThisTurn`, kept
+     * by `noteStatsRose`)? Absent in a context with no turns: no.
+     */
+    statsRoseThisTurn?(entity: DungeonEntity): boolean;
+    /**
+     * A stage or travel-speed raise just landed on `entity`
+     * (`noteStageRaises` in `stats-rose.ts`, the one caller). No draws.
+     */
+    noteStatsRose?(entity: DungeonEntity): void;
     /** MP: true on a non-host client (enemy state is host-authoritative). */
     isMpPuppet?(): boolean;
     /**

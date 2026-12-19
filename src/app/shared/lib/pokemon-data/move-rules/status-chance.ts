@@ -188,6 +188,26 @@ export function randomStatusChoices(moveId: string): readonly StatusType[] | nul
     return byId(RANDOM_STATUS_EFFECTS, moveId) ?? null;
 }
 
+/**
+ * A secondary the dex writes as a bare chance whose `onHit` lays a status
+ * only on a target whose stats rose earlier that turn (doc 83 §3.11, #7114):
+ * the status in the dex's own ids, as a secondary that laid it would name
+ * it. The mechanics read such a secondary as that status's, marked
+ * `whenStatsRose`, so its chance is this file's (Alluring Voice's confusion
+ * held to the §4.1 cap, Burning Jealousy's burn at the dex's 100%), and
+ * combat lays it only on a target the turn engine saw raised
+ * (`TurnEngineContext.statsRoseThisTurn`).
+ */
+export const STATS_ROSE_STATUS_EFFECTS: Readonly<Record<string, { readonly status?: string; readonly volatileStatus?: string }>> = {
+    alluringvoice: { volatileStatus: 'confusion' },
+    burningjealousy: { status: 'brn' },
+};
+
+/** The status a move's bare secondary lays on a raised target, or `null`. */
+export function statsRoseStatus(moveId: string): { readonly status?: string; readonly volatileStatus?: string } | null {
+    return byId(STATS_ROSE_STATUS_EFFECTS, moveId) ?? null;
+}
+
 /** The dex's top-level major status, as combat reads it for a status move. */
 export function resolveStatus(input: MoveRuleInput): Resolved<string | null> {
     return resolveLayers({ dex: input.dex?.status ?? null });

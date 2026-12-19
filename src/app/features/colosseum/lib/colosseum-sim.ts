@@ -8,6 +8,7 @@ import { rollConfusedDirection } from '../../dungeon/lib/turn-system/confusion-r
 import { EnemyAI } from '../../dungeon/lib/turn-system/enemy-ai';
 import { EntityGrid } from '../../dungeon/lib/turn-system/entity-grid';
 import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import { noteStageRaises } from '../../dungeon/lib/turn-system/stats-rose';
 import type { LogLine, LogParams } from '../../../shared/lib/log-line/log-line';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from '../../dungeon/lib/turn-system/entity-types';
 import type { StatusType } from '../../../shared/types/status';
@@ -329,6 +330,11 @@ export class ColosseumSim {
     private readonly turnLimit: number;
     private claimed: Set<string> | null = null;
     private turnNumber = 0;
+    /**
+     * Alluring Voice and Burning Jealousy (doc 83 §3.11, #7114): the turn
+     * each fighter's stats last rose, by id, as the dungeon's engine keeps it.
+     */
+    private readonly statsRoseOnTurn = new Map<string, number>();
     private strikeCount = 0;
     private log: ColosseumEvent[] = [];
     /** The turn's attacker reactions, beside `log` (never in it: the fingerprint hashes the log). */
@@ -979,6 +985,7 @@ export class ColosseumSim {
                     Object.fromEntries(effect.stats.map(stat => [stat, effect.delta])),
                     [],
                 );
+                noteStageRaises(this.context, entity, stages);
                 return Object.keys(stages).length > 0 ? { id, stages } : null;
             }
             case 'reviver': {
@@ -1094,6 +1101,8 @@ export class ColosseumSim {
             isWalkable: pos => this.inPit(pos),
             getTurnNumber: () => this.turnNumber,
             getPhase: () => 'enemy',
+            noteStatsRose: entity => void this.statsRoseOnTurn.set(entity.id, this.turnNumber),
+            statsRoseThisTurn: entity => this.statsRoseOnTurn.get(entity.id) === this.turnNumber,
             // Silent, except that a recorded strike hears which ability a
             // reaction came from (`ColosseumReaction.ability`).
             addMessage: (key, params) => this.heard(key, params),
