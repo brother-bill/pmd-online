@@ -4,6 +4,7 @@ import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev, dirToDelta, manhattan } from '../../../../shared/lib/grid/grid-util';
 import { isDevMode } from '@angular/core';
 import {
+    answersWithStrike,
     calculatePMDDamage,
     counterEffect,
     explosionDamage,
@@ -28,6 +29,7 @@ import {
     REACTIVE_STATE_RULES,
     REACTIVE_STATES,
     weatherSkipsCharge,
+    type ReactiveState,
 } from '../../../../shared/lib/pokemon-data';
 import type {
     MoveExplosion,
@@ -447,11 +449,12 @@ function noteDamageTaken(
 }
 
 /** The line each reactive state prints when it answers a hit (`reflectDamage`). */
-const REFLECTED_KEYS = {
+const ANSWERED_KEYS: Readonly<Record<ReactiveState, string>> = {
     counter: 'dungeon.log.status.counter.reflected',
     mirrorCoat: 'dungeon.log.status.mirrorCoat.reflected',
     metalBurst: 'dungeon.log.status.metalBurst.reflected',
-} as const;
+    shellTrap: 'dungeon.log.status.shellTrap.sprung',
+};
 
 /**
  * The production fallback when the damage calc fails (a bug, which throws in
@@ -797,8 +800,15 @@ export class CombatResolver {
         // (doc 10 §2), so a room-wide grant would land on the caster's
         // screen only. Per-entity is also what the ticket's EoS rules for
         // Reflect/Light Screen/Mist already say.
+        //
+        // Shell Trap's trap answers with the move itself (doc 83 §3.15), so
+        // the move is that strike when the trap was sprung, and also where no
+        // trap can be (`trapsSpring`: a party floor, the Colosseum). Either
+        // way it falls through to the range resolution below.
         const defensiveState = DEFENSIVE_STATUS_MOVES[moveName];
-        if (defensiveState) {
+        const strikesNow =
+            answersWithStrike(moveName) && (action.sprungTrap === true || context.trapsSpring?.() !== true);
+        if (defensiveState && !strikesNow) {
             return [
                 this.resolveDefensiveState(attacker, moveName, defensiveState, moveData, context),
             ];
@@ -1242,8 +1252,10 @@ export class CombatResolver {
 
         const messages: LogLine[] = [];
         const statusApplied: string[] = [];
+        // A trap that answers with its move remembers which move that is.
+        const data = answersWithStrike(moveName) ? { moveName } : undefined;
         // A state already up fails (StatusEngine.apply refuses a duplicate).
-        if (context.applyStatusToEntity?.(attacker, state)) {
+        if (context.applyStatusToEntity?.(attacker, state, undefined, data)) {
             statusApplied.push(state);
         } else {
             const failed = logLine('dungeon.log.combat.failed');
@@ -5279,7 +5291,11 @@ export class CombatResolver {
      *  - Counter (and Payback, which lays it) returns the same damage from a
      *    physical move or the regular attack;
      *  - Mirror Coat does the same for a special move;
-     *  - Metal Burst answers any hit, for half the damage.
+     *  - Metal Burst answers any hit, for half the damage;
+     *  - Shell Trap's trap answers a physical move or the regular attack
+     *    with no damage sent back here: the hit springs it, and the engine
+     *    has the holder use Shell Trap once the hit has resolved
+     *    (`springTrap`, doc 83 §3.15).
      * Each answers only an attacker next to the holder (EoS: "back to any
      * adjacent opponents"), so a hit from range goes unanswered. One state
      * answers one hit, in that order. Only a hostile attacker is answered:
@@ -5301,14 +5317,21 @@ export class CombatResolver {
             return hasStatus(holder, reactive) && (answers === 'any' || answers === category);
         });
         if (!state) return;
-        const amount = Math.max(1, Math.floor(damage * REACTIVE_STATE_RULES[state].reflectScalar));
+        const rule = REACTIVE_STATE_RULES[state];
+        if (rule.reply === 'strike') {
+            if (!context.springTrap) return;
+            context.addMessage(ANSWERED_KEYS[state], { name: who(holder) });
+            context.springTrap(holder, state);
+            return;
+        }
+        const amount = Math.max(1, Math.floor(damage * rule.reflectScalar));
         context.recordFatalDamage?.(attacker, {
             source: holder.speciesName,
             move: statusNameLine(state),
             damage: amount,
         });
         attacker.stats.hp = Math.max(0, attacker.stats.hp - amount);
-        context.addMessage(REFLECTED_KEYS[state], {
+        context.addMessage(ANSWERED_KEYS[state], {
             name: who(attacker),
             source: who(holder),
             amount,

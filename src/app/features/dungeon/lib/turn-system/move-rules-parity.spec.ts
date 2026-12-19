@@ -32,7 +32,7 @@ function idOf(name: string): string {
     return move?.id ?? name;
 }
 
-const REACTIVE_STATES = new Set(['counter', 'mirrorCoat', 'metalBurst']);
+const REACTIVE_STATES = new Set(['counter', 'mirrorCoat', 'metalBurst', 'shellTrap']);
 
 describe('move rules: id lists match the turn system tables', () => {
     it("protection holds every protecting state's move, the Decoy and Shed Tail", () => {
@@ -47,7 +47,7 @@ describe('move rules: id lists match the turn system tables', () => {
         const reactive = Object.entries(DEFENSIVE_STATUS_MOVES)
             .filter(([, state]) => REACTIVE_STATES.has(state))
             .map(([name, state]) => [idOf(name), state] as const);
-        // The reactive rows ARE the counter rule's: Counter, Payback, Mirror Coat, Metal Burst.
+        // The reactive rows ARE the counter rule's: Counter, Payback, Mirror Coat, Metal Burst, Shell Trap.
         const fromRule = Object.entries(COUNTER_EFFECTS)
             .filter(([, effect]) => effect.kind === 'reactive')
             .map(([id, effect]) => [id, effect.kind === 'reactive' ? effect.state : null] as const);

@@ -7,6 +7,8 @@ vi.mock('phaser', async () =>
 );
 
 import { CombatResolver } from './combat-resolver';
+import { EntityGrid } from './entity-grid';
+import { TurnEngine } from './turn-engine';
 import { StatusEngine, hasStatus } from './status-engine';
 import { createEntityStats } from './entity-stats-factory';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
@@ -14,15 +16,15 @@ import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../../../share
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { StatusType } from '../../../../shared/types/status';
-import { pushLog } from '../../../../../testing/log-text';
+import { pushLog, pushLogKeys } from '../../../../../testing/log-text';
 
 /**
  * The counter moves through the real `CombatResolver` and `StatusEngine`
  * (doc 83 §3.15, `move-rules/counter.ts`), at Explorers of Sky's values:
  * Counter, Payback, Mirror Coat and Metal Burst reflect what their holder
  * survives, Bide, Revenge and Avalanche store it and pay it back doubled,
- * and Assurance and Lash Out are the damage-taken power moves on their
- * rules.
+ * Shell Trap lays a trap that a physical hit springs, and Assurance and Lash
+ * Out are the damage-taken power moves on their rules.
  */
 
 /** Pinned roll: every accuracy check lands, no crit, `chance(p)` is 0.5 < p. */
@@ -282,9 +284,202 @@ describe('damage-taken power moves', () => {
     });
 });
 
+describe('Shell Trap: a trap that answers a physical hit with a Fire strike (doc 83 §3.15)', () => {
+    /**
+     * The leader's Turtonator at (1,1), a foe at (2,1), on a board where
+     * traps spring (a solo floor) and the springs are recorded.
+     */
+    function trapBoard(foeSpecies = 'Machop', opts: { trapsSpring?: boolean } = {}) {
+        const board = duel('Turtonator', foeSpecies);
+        const sprung: [DungeonEntity, StatusType][] = [];
+        const context: TurnEngineContext = {
+            ...board.context,
+            trapsSpring: () => opts.trapsSpring ?? true,
+            springTrap: (holder, state) => {
+                sprung.push([holder, state]);
+            },
+        };
+        return { ...board, context, sprung };
+    }
+
+    it('the cast lays the trap on the user, remembering its move, and hits nobody', () => {
+        const { user, foe, context } = trapBoard();
+        const [cast] = use(user, 'Shell Trap', context);
+        expect(cast.damage).toBe(0);
+        expect(cast.statusApplied).toEqual(['shellTrap']);
+        expect(user.statuses?.find(s => s.type === 'shellTrap')?.data?.moveName).toBe('Shell Trap');
+        expect(foe.stats.hp).toBe(foe.stats.maxHp);
+    });
+
+    it('a physical hit from a foe next to it springs the trap, and sends no flat damage back', () => {
+        const { user, foe, context, messages, sprung } = trapBoard();
+        use(user, 'Shell Trap', context);
+        const [hit] = use(foe, 'Tackle', context);
+        expect(hit.damage).toBeGreaterThan(0);
+        expect(sprung).toEqual([[user, 'shellTrap']]);
+        expect(messages.join(' ')).toMatch(/shell trap went off/i);
+        expect(foe.stats.hp).toBe(foe.stats.maxHp);
+    });
+
+    it('the regular attack springs it too, which is physical', () => {
+        const { user, foe, context, sprung } = trapBoard();
+        use(user, 'Shell Trap', context);
+        use(foe, undefined, context);
+        expect(sprung).toHaveLength(1);
+    });
+
+    it('a special hit does not spring it, nor a physical hit from range', () => {
+        const near = trapBoard('Charmander');
+        use(near.user, 'Shell Trap', near.context);
+        const [ember] = use(near.foe, 'Ember', near.context);
+        expect(ember.damage).toBeGreaterThan(0);
+        expect(near.sprung).toEqual([]);
+        expect(hasStatus(near.user, 'shellTrap')).toBe(true);
+
+        const far = duel('Turtonator', 'Cubone', { gap: 3 });
+        const sprung: DungeonEntity[] = [];
+        const context = { ...far.context, trapsSpring: () => true, springTrap: (holder: DungeonEntity) => void sprung.push(holder) };
+        use(far.user, 'Shell Trap', context);
+        const [bone] = use(far.foe, 'Bonemerang', context);
+        expect(bone.damage).toBeGreaterThan(0);
+        expect(sprung).toEqual([]);
+    });
+
+    it('sprung, it is a real Fire strike through the calc at every foe around the holder', () => {
+        const { user, foe } = duel('Turtonator', 'Machop');
+        const second = makeEntity({ id: 'enemy-2', speciesName: 'Machop', position: { x: 1, y: 2 }, direction: 'up' });
+        const { context } = makeBoard([user, foe, second]);
+        const results = use(user, 'Shell Trap', { ...context, trapsSpring: () => true }, { sprungTrap: true });
+        expect(results.map(r => r.targetId).sort()).toEqual(['enemy-1', 'enemy-2']);
+        for (const result of results) expect(result.damage).toBeGreaterThan(0);
+        expect(foe.stats.hp).toBeLessThan(foe.stats.maxHp);
+        expect(second.stats.hp).toBeLessThan(second.stats.maxHp);
+        expect(hasStatus(user, 'shellTrap')).toBe(false);
+    });
+
+    it('where no trap can be sprung (a party floor, the Colosseum) the cast is that strike on its own turn', () => {
+        for (const trapsSpring of [false, undefined]) {
+            const board = duel('Turtonator', 'Machop');
+            const context = trapsSpring === undefined ? board.context : { ...board.context, trapsSpring: () => trapsSpring };
+            const [cast] = use(board.user, 'Shell Trap', context);
+            expect(cast.damage).toBeGreaterThan(0);
+            expect(hasStatus(board.user, 'shellTrap')).toBe(false);
+            expect(board.foe.stats.hp).toBe(Math.max(0, board.foe.stats.maxHp - cast.damage));
+        }
+    });
+
+    it('the trap ends as its holder\'s next turn starts, saying it never went off', () => {
+        const engine = new StatusEngine(() => PINNED);
+        const holder = castOn('Shell Trap', () => PINNED, { trapsSpring: () => true });
+        expect(turnsOf(holder, 'shellTrap')).toBe(REACTIVE_STATE_RULES.shellTrap.turns[0]);
+        const keys: string[] = [];
+        expect(engine.canAct(holder, pushLogKeys(keys))).toBe(true);
+        expect(hasStatus(holder, 'shellTrap')).toBe(false);
+        expect(keys).toEqual(['dungeon.log.status.shellTrap.expired']);
+    });
+
+    it('and the floor clock ends it after two turns for a holder that never gets one', () => {
+        const engine = new StatusEngine(() => PINNED);
+        const holder = castOn('Shell Trap', () => PINNED, { trapsSpring: () => true });
+        engine.tick(holder);
+        expect(hasStatus(holder, 'shellTrap')).toBe(true);
+        engine.tick(holder);
+        expect(hasStatus(holder, 'shellTrap')).toBe(false);
+    });
+});
+
+describe('Shell Trap on the engine (TurnEngine.springTrap, answerTraps)', () => {
+    /** A bare engine: the leader's Turtonator, and the bodies given. */
+    function makeEngine(leader: DungeonEntity, ...rest: DungeonEntity[]) {
+        const keys: string[] = [];
+        const logKey = pushLogKeys(keys);
+        const store = {
+            inventory: () => [],
+            addMessage: (key: string, params?: Record<string, unknown>) => logKey(key, params as never),
+            setEndReason: vi.fn(),
+            endDungeon: vi.fn(),
+            syncEntities: vi.fn(),
+            setPhase: () => undefined,
+            allyTacticFor: () => 'normal' as const,
+            dungeonActive: () => true,
+            turnNumber: () => 1,
+            currentWeather: () => null,
+            floorConditions: () => [],
+            belly: () => 100,
+            phase: () => 'player',
+        };
+        const grid = new EntityGrid();
+        const floor = { getTileAt: (x: number, y: number) => (x >= 0 && y >= 0 && x < 30 && y < 30 ? { type: 2 } : null) };
+        // Whatever else a strike asks the store for (a damage trace, a sync)
+        // is a no-op here.
+        const quietStore = new Proxy(store, {
+            get: (target, key) => (key in target ? target[key as keyof typeof store] : () => undefined),
+        });
+        const engine = new TurnEngine(quietStore as never, grid, floor as never, leader as never, {} as never);
+        (engine as never as { running: boolean }).running = true;
+        grid.add(leader);
+        for (const other of rest) grid.add(other);
+        engine.setEnemies(rest.filter(other => !other.isAlly));
+        const strike = (attacker: DungeonEntity, moveName: string | undefined) =>
+            (engine as unknown as {
+                playCombatStrikes(attacker: DungeonEntity, action: EntityAction, animation: Promise<void>): Promise<void>;
+            }).playCombatStrikes(attacker, { type: 'attack', moveName, direction: attacker.direction }, Promise.resolve());
+        return { engine, keys, strike };
+    }
+
+    function bodies(foeSpecies = 'Machop') {
+        const leader = makeEntity({ id: 'player', speciesName: 'Turtonator', isPlayer: true, statuses: [] }, 30);
+        const foe = makeEntity({ id: 'enemy-1', speciesName: foeSpecies, position: { x: 2, y: 1 }, direction: 'left', statuses: [] });
+        // Room for every hit here to leave both standing.
+        for (const body of [leader, foe]) {
+            body.stats.maxHp = 900;
+            body.stats.hp = 900;
+        }
+        return { leader, foe };
+    }
+
+    it('a foe\'s physical hit springs the leader\'s trap, and the leader answers with Shell Trap at once', async () => {
+        const { leader, foe } = bodies();
+        const { engine, keys, strike } = makeEngine(leader, foe);
+        await strike(leader, 'Shell Trap');
+        expect(hasStatus(leader, 'shellTrap')).toBe(true);
+        expect(foe.stats.hp).toBe(900);
+
+        await strike(foe, 'Tackle');
+        expect(hasStatus(leader, 'shellTrap')).toBe(false);
+        expect(keys).toContain('dungeon.log.status.shellTrap.sprung');
+        expect(foe.stats.hp).toBeLessThan(900);
+        // Spent by the one hit: a second hit springs nothing.
+        const after = foe.stats.hp;
+        await strike(foe, 'Tackle');
+        expect(foe.stats.hp).toBe(after);
+        expect(engine.trapsSpring()).toBe(true);
+    });
+
+    it('a special hit leaves the trap standing and draws no answer', async () => {
+        const { leader, foe } = bodies('Charmander');
+        const { keys, strike } = makeEngine(leader, foe);
+        await strike(leader, 'Shell Trap');
+        await strike(foe, 'Ember');
+        expect(hasStatus(leader, 'shellTrap')).toBe(true);
+        expect(keys).not.toContain('dungeon.log.status.shellTrap.sprung');
+        expect(foe.stats.hp).toBe(900);
+    });
+
+    it('a party floor lays no trap: the cast is the strike', async () => {
+        const { leader, foe } = bodies();
+        const { engine, strike } = makeEngine(leader, foe);
+        engine.puppetEnemyPhase = () => false;
+        expect(engine.trapsSpring()).toBe(false);
+        await strike(leader, 'Shell Trap');
+        expect(hasStatus(leader, 'shellTrap')).toBe(false);
+        expect(foe.stats.hp).toBeLessThan(900);
+    });
+});
+
 /** A fresh holder that cast `name` on a board whose status draws are `roll`. */
-function castOn(name: string, roll: () => number): DungeonEntity {
+function castOn(name: string, roll: () => number, more: Partial<TurnEngineContext> = {}): DungeonEntity {
     const { user, context } = duel('Machop', 'Rattata', { roll });
-    use(user, name, context);
+    use(user, name, { ...context, ...more });
     return user;
 }
