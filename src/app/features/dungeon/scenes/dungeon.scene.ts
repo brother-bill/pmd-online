@@ -4021,6 +4021,9 @@ export class DungeonScene extends BaseScene {
         // What a kill pays belongs to the run's dungeon: the opening pays
         // EoS's pace (`BALANCE.openingExpPace`, owner 2026-12-09)
         this.turnEngine.setExperienceLadderScale(this.run.expLadderScale());
+        // …and the Pit pays an entrant below its foes' level more
+        // (`BALANCE.pitExp`, owner 2026-12-19)
+        this.turnEngine.setExperienceCatchUp(this.run.expCatchUp());
         this.fillRestedBelly = false;
         if (this.fillRescuedBelly) this.turnEngine.fillBellyOnFloorEntry();
         this.fillRescuedBelly = false;
