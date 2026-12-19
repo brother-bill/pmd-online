@@ -19388,6 +19388,7 @@
                 "gave-held": "{{name}}に {{item}}を もたせた。",
                 "took-held": "{{name}}から {{item}}を かえしてもらった。",
                 "take-bag-full": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}は {{name}}が もったままだ。 バッグの どうぐを {{name}}に わたせば いれかえられる。",
+                "give-bag-full": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{name}}の {{held}}を {{item}}と もちかえられない。 さきに バッグを あけよう。",
                 "take-nothing": "{{name}}は なにも もっていない。",
                 "revived": "{{item}}が はつどうした！ {{name}}は ふっかつした！",
                 "target-gone": "その ポケモンは ここに いない！",

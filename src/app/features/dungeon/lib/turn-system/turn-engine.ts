@@ -2457,8 +2457,10 @@ export class TurnEngine implements TurnEngineContext {
 
     /**
      * Equip a bag item as a party member's held item (doc 06 §3.5). Any
-     * item they already held swaps back into the bag — net slot change is
-     * zero, so the bag cap can't reject it.
+     * item they already held swaps back into the bag. Giving a single frees
+     * its own slot for it, but one off a stack (Apple x5) frees nothing, so
+     * a full bag refuses the swap before anything moves (Discord,
+     * 2026-12-13: the held Farsight Specs used to vanish).
      */
     private giveHeldItem(itemKey: string, targetId: string): void {
         const target = this.partyMember(targetId);
@@ -2490,6 +2492,19 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         const returned = target.heldItem ?? null;
+        // …and what comes off has to fit back in the bag once the given
+        // copy has left it. Refused before the bag is touched, like the two
+        // above: a dropped held item is not a trade the player agreed to.
+        if (returned && !this.store.hasRoomForSwap(itemKey, returned)) {
+            this.addMessage('dungeon.log.item.give-bag-full', {
+                item: def.name,
+                held: getItemDef(returned)?.name ?? returned,
+                name: who(target),
+                used: this.store.inventorySlots(),
+                max: this.store.bagCap(),
+            });
+            return;
+        }
         this.store.removeFromInventory(itemKey, 1);
         if (returned) {
             this.applyHeldStatBonuses(target, returned, -1);
