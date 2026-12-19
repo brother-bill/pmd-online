@@ -368,6 +368,9 @@ describe('a visit\'s floor items are drawn by that visit\'s item manager', () =>
             sceneVisit: {},
             run: {
                 dungeon: () => ({ tileset: 'TinyWoods' }),
+                // A run's tileset for a floor, read by the preload once a run
+                // can change tileset partway down (#3045).
+                floorTileset: () => 'TinyWoods',
                 peekResumeFloor: () => undefined,
                 isJoiningInProgress: () => false,
                 isPit: () => false,
