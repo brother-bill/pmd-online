@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 19;
+const PINNED_GENERATOR_VERSION = 20;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -128,9 +128,15 @@ const PINNED: Record<string, number> = {
     // the later draws shifted). Tiny Woods and Sky Tower have no rows, and
     // neither hash moved. The Y-Ray Specs' deep stall is no part of the
     // fingerprint.
+    // v20 (owner, Discord 2026-12-19): the Monster House chances from DL 9
+    // went 10/15/20 → 8/10/12. The roll is drawn whatever the chance, so
+    // only a floor whose roll fell between the new and the old chance moved.
+    // Sky Tower B5F (DL 21) was one: it no longer builds its house, and every
+    // field moved. Tiny Woods (none at DL 3) and Surrounded Sea B1F (no house
+    // under 15%) did not.
     'tiny-woods@3#123456789': 1312936078,
     'surrounded-sea@1#-42': 4194648783,
-    'sky-tower@5#1592594996': 4229074423,
+    'sky-tower@5#1592594996': 3529741435,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;

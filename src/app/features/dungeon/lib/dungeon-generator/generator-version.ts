@@ -338,5 +338,16 @@
  *     the last shipped version, 17, is refused by name: its floors may be
  *     other floors (18's Monster Houses and stairs check), its Pokémon
  *     other moves, its items other items and its deep stalls other wares.
+ * 20 — fewer Monster Houses on the later dungeons (owner, Discord
+ *     2026-12-19: "swung a little too far on the later dungeons", after a
+ *     player met four in eight floors). `BALANCE.floorHazardsByDL`'s
+ *     Monster House chances from DL 9 went 10/15/20 → 8/10/12 (DL 6-8 stays
+ *     at 5). `GenerateMonsterHouse` draws its roll whatever the chance, so a
+ *     floor whose roll fell below the new chance, or at or above the old
+ *     one, kept every draw; only a floor whose roll fell between the two
+ *     lost its house, and with it every field after. Trap density did not
+ *     change. Of the pinned floors only Sky Tower B5F moved (the house it
+ *     rolled under 20%). A v19 code's floor may have had a house that this
+ *     version's does not.
  */
-export const GENERATOR_VERSION = 19;
+export const GENERATOR_VERSION = 20;
