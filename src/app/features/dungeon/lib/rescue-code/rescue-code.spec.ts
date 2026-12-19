@@ -256,10 +256,13 @@ describe('versioning refuses cleanly (doc 16: "so a code reproduces byte-identic
         expect(result.message).toMatch(/\b18\b/);
     });
 
-    it('refuses a v19 code on v20 by name: its floor may have had a Monster House this one does not', () => {
-        // v20 (Discord 2026-12-19): the Monster House chances from DL 9 went
-        // 10/15/20 → 8/10/12, so a floor whose roll fell between the two lost
-        // its house and every field after it.
+    it('refuses a v19 code on v20 by name: its floor may bury an item in the border, or hold a Monster House this one does not', () => {
+        // v20, two changes. Buried items lie only in walls something can open
+        // (player report 2026-12-10), so a v19 floor that buried one in the
+        // border or other impassable rock promised an item a v20 floor lacks.
+        // The Monster House chances from DL 9 went 10/15/20 → 8/10/12 (Discord
+        // 2026-12-19), so a floor whose roll fell between the two lost its
+        // house and every field after it.
         expect(GENERATOR_VERSION).toBe(20);
         const v19 = encodeRescueCode({ ...SAMPLE, generator: 19 });
         const result = decodeRescueCode(v19);

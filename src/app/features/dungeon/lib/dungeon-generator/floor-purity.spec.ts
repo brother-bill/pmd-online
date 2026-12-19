@@ -128,14 +128,18 @@ const PINNED: Record<string, number> = {
     // the later draws shifted). Tiny Woods and Sky Tower have no rows, and
     // neither hash moved. The Y-Ray Specs' deep stall is no part of the
     // fingerprint.
-    // v20 (owner, Discord 2026-12-19): the Monster House chances from DL 9
-    // went 10/15/20 → 8/10/12. The roll is drawn whatever the chance, so
-    // only a floor whose roll fell between the new and the old chance moved.
-    // Sky Tower B5F (DL 21) was one: it no longer builds its house, and every
-    // field moved. Tiny Woods (none at DL 3) and Surrounded Sea B1F (no house
-    // under 15%) did not.
+    // v20, two changes in one version. The buried half (player report
+    // 2026-12-10): `buryItems` buries only in a wall `canBreakWall` passes,
+    // still spending the draws of a flagged wall it passes over. Surrounded
+    // Sea B1F moved, in `buried` alone: its Sitrus Berry in the border
+    // (55,12) is gone, its other two are 19's. The Monster House half
+    // (owner, Discord 2026-12-19): the chances from DL 9 went 10/15/20 →
+    // 8/10/12. The roll is drawn whatever the chance, so only a floor whose
+    // roll fell between the new and the old chance moved. Sky Tower B5F
+    // (DL 21) was one: it no longer builds its house, and every field moved.
+    // Tiny Woods (no houses at DL 3, nothing buried in such rock) did not.
     'tiny-woods@3#123456789': 1312936078,
-    'surrounded-sea@1#-42': 4194648783,
+    'surrounded-sea@1#-42': 535034196,
     'sky-tower@5#1592594996': 3529741435,
 };
 
