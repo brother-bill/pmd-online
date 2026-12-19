@@ -246,7 +246,7 @@ describe('versioning refuses cleanly (doc 16: "so a code reproduces byte-identic
         // lookalike's Explorers of Sky namesake draws a lookalike step after
         // the treasure draw, so a v18 code's floor there holds other items on
         // the same tiles, and a stall at DL 70 or deeper other wares.
-        expect(GENERATOR_VERSION).toBe(19);
+        expect(GENERATOR_VERSION).toBeGreaterThanOrEqual(19);
         const v18 = encodeRescueCode({ ...SAMPLE, generator: 18 });
         const result = decodeRescueCode(v18);
         expect(result.ok).toBe(false);
@@ -254,6 +254,23 @@ describe('versioning refuses cleanly (doc 16: "so a code reproduces byte-identic
         expect(result.error).toBe('generator');
         expect(result.code?.dungeonIndex).toBe(SAMPLE.dungeonIndex);
         expect(result.message).toMatch(/\b18\b/);
+    });
+
+    it('refuses a v19 code on v20 by name: its floor may bury an item in the border, or hold a Monster House this one does not', () => {
+        // v20, two changes. Buried items lie only in walls something can open
+        // (player report 2026-12-10), so a v19 floor that buried one in the
+        // border or other impassable rock promised an item a v20 floor lacks.
+        // The Monster House chances from DL 9 went 10/15/20 → 8/10/12 (Discord
+        // 2026-12-19), so a floor whose roll fell between the two lost its
+        // house and every field after it.
+        expect(GENERATOR_VERSION).toBe(20);
+        const v19 = encodeRescueCode({ ...SAMPLE, generator: 19 });
+        const result = decodeRescueCode(v19);
+        expect(result.ok).toBe(false);
+        if (result.ok) return;
+        expect(result.error).toBe('generator');
+        expect(result.code?.dungeonIndex).toBe(SAMPLE.dungeonIndex);
+        expect(result.message).toMatch(/\b19\b/);
     });
 
     it('accepts the stale code when asked to read that generation', () => {
