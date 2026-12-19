@@ -520,7 +520,9 @@ page 1 of 3", "Rest of the bag, page 2 of 3"). Doc 86 §4 has the keys.
 **On a phone** (2026-12-10): held upright a page is one row of four, in
 the same order: quick slots 1-4, then 5-8, then the rest of the bag four at
 a time, with ‹ › at its sides in place of 2026-12-09's flip (§7). On its
-side it still folds behind the Bag's count (§7 has the measurements).
+side (2026-12-19) it is the same row of four, the bar's second row, under
+the move cards, Bag and Menu, with the bar between the touch deck's corners
+(§7 has the measurements).
 
 **Behavior (decided), #6105:** choosing a row of the picker goes back to
 the item's action list, the cursor on Quick slot… (the question is
@@ -1261,22 +1263,48 @@ short side ≤ 500px):
 
 - **Desktop / tablet**: as §3.
 - **Phone, landscape (e.g. 844×390)**: the bar keeps the portrait block and
-  **2 move cards visible + a "More" card** that opens the wheel; item slots
-  collapse into the Bag button with a count. Party cards and log default
+  **2 move cards visible + a "More" card** that opens the wheel; the item
+  slots show as the portrait's row of four under them (2026-12-19; until
+  then they collapsed into the Bag button with a count). Party cards and log default
   collapsed. Minimap defaults small. The touch deck keeps its corners; the
   bar sits between them.
-  **2026-12-09 (#6105): the quick slots stay folded here.** The bar is
-  right-aligned along the bottom edge, and the deck's face diamond and
-  START stand over that row: measured at 844×390 with the slots folded, the
-  bar is x 520-841, y 316-387 CSS px, B is x 722-770, y 318-366 (already
-  over Bag), START x 380-464 and ! x 328-372, both y 338-382, the stick
-  x 24-134, y 256-366. One row of four slots and the flip adds about 234
-  CSS px, so the bar runs from about x 290 and the flip came out under B
-  (x ≈ 700-744); right-aligned, the flip and Bag are under B on any width,
-  and below about 790 px START covers slot 1. The middle column clear of
-  the stick and the diamond above START is x 142-664 at 844×390 (522 px),
-  against about 480 px for the bar with the row at its narrowest move
-  cards. Where the landscape bar goes relative to the deck is a follow-up.
+  - **2026-12-09 (#6105)**: the quick slots stayed folded here. The bar
+    was right-aligned along the bottom edge, and the deck's face diamond
+    and START stood over that row: measured at 844×390 with the slots
+    folded, the bar was x 520-841, y 316-387 CSS px, with B at x 722-770,
+    y 318-366 (already over Bag).
+  - **2026-12-19 (the landscape follow-up to #6125)**: the bar stands in the middle
+    column the deck leaves and shows the quick slots. The deck publishes
+    `barBand` (`touch-deck-band.ts`: `--pmd-touch-bar-left`, `-right`,
+    `-bottom` on `:root`), which is right of L and the resting stick, left
+    of R and the diamond, and above START and !, each 8 px clear. Each side
+    is measured on its own, unlike the story box's evened-out band: at
+    640×360 the even column is 276 CSS px, too narrow for the row of four
+    and its arrows. The bar centers itself there in two rows (a grid in
+    `dungeon-hud-overlay.component.ts`; the quick items' host is `display:
+    contents`, so its strip and its Bag / Menu are cells of it). On top are
+    the two move cards, More, Bag and Menu. Under them is the portrait's
+    row of four between ‹ and ›, paged the same way (slots 1-4, 5-8, then
+    the bag). The move cards give width first, down to their 130 design px
+    floor.
+  - Every cell, arrow, card, More, Bag and Menu is at least 44 CSS px
+    (`$touch-floor` in `_dungeon-hud-chrome.scss`). Measured in Chromium
+    with phone emulation on 2026-12-19, nothing overlaps a deck control at
+    either size. At 640×360 (column x 142-460, floor y 300) the bar is
+    x 142-460, y 172-300. The cards are 79 px wide, the row is x 163-439 and
+    the Face strip ends at x 460. At 844×390 (column x 142-664, floor
+    y 330) the bar is x 237-569, y 202-330, centered, with the cards
+    87 px wide.
+  - **Focus order (decided):** F6 still walks the moves, then the quick
+    items, then Bag and Menu (`HUD_FOCUS_GROUPS`). The row of four is
+    under all three, so from the move cards focus goes down to the row,
+    then back up to Bag. Neither order fits one line here: the row beside
+    Bag and Menu is ~330 CSS px, and 640×360 leaves 318.
+  - The camera's framing offset (`hudBarCover`) reads the taller bar at
+    its 0.4 cap. At 640×360 the leader stands just above the bar.
+  - `ui-scale-probe.spec.ts` holds both sizes: the row pages by touch, every
+    target is 44 px, and the bar and its buttons are clear of every deck
+    control.
 - **Phone, portrait**: the bar is the quick items: **one row of four
   cells, ‹ › at its sides, then Bag and Menu** (moves by wheel); party
   cards collapsed; log one line above the bar. (#6105, 2026-12-09; the
@@ -1297,8 +1325,8 @@ short side ≤ 500px):
     `vw` / `vh`. Measured at 390×844 on 2026-12-09 with the flip: slots
     44×44 CSS px from x 69 to 252, the flip 255-299, Bag and Menu to 384,
     in a bar 325 px wide (x 62-387); ‹ adds one more 44 px cell at the
-    row's left. `ui-scale-probe.spec.ts` holds the boxes, taps › to slots
-    5-8 and ‹ back, and holds the landscape strip folded.
+    row's left. `ui-scale-probe.spec.ts` holds the boxes and taps › to
+    slots 5-8 and ‹ back, upright and on its side (above).
   - The bar's cover (`hudBarCover`) and the camera framing measure the
     taller bar as they measure any bar contents.
 - **Cutscene** (`hudFolded`): bar, cards, map and requests hide, as today.

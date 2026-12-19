@@ -23,6 +23,11 @@
  *   the left and the diamond and R on the right (the same inset each side,
  *   so it stays centred), and sits above START and !.
  *
+ * The dungeon HUD's bottom bar keeps clear of the same landscape controls
+ * by `barBand` (doc 69 §7): the middle column between the stick and the
+ * diamond, above START and !, each side measured on its own, since the
+ * stick is narrower than the diamond and the bar needs every px of it.
+ *
  * Every number is a CSS px in client coordinates, the page's own (screen
  * space: the overlay wrapper is not zoomed).
  */
@@ -212,4 +217,55 @@ export function readStoryInsets(root: HTMLElement): StoryInsets | null {
     const read = (edge: keyof StoryInsets) => parseFloat(root.style.getPropertyValue(STORY_INSET_VARS[edge]));
     const insets = { top: read('top'), right: read('right'), bottom: read('bottom'), left: read('left') };
     return Object.values(insets).every(Number.isFinite) ? insets : null;
+}
+
+/** Distances from three viewport edges the dungeon's bottom bar keeps inside, px. */
+export interface BarBand {
+    readonly left: number;
+    readonly right: number;
+    readonly bottom: number;
+}
+
+/** The custom properties `BarBand` is published as, on `:root`. */
+export const BAR_BAND_VARS = {
+    left: '--pmd-touch-bar-left',
+    right: '--pmd-touch-bar-right',
+    bottom: '--pmd-touch-bar-bottom',
+} as const satisfies Record<keyof BarBand, string>;
+
+/**
+ * Where the dungeon HUD's bottom bar may sit on a screen on its side (doc 69
+ * §7, phone landscape): right of L and the stick's resting base, left of R
+ * and the face diamond, and above START and !, each `TOUCH_DECK_BAND.gap`
+ * clear. Unlike `storyBandInsets` the two sides are NOT evened out: the
+ * stick is ~110px wide and the diamond ~150, and at 640x360 the quick-slot
+ * row of four 44px cells and its two 44px arrows needs the 318px between
+ * them, where the evened-out column leaves 276. The bar centers itself in
+ * what is left (dungeon-hud-overlay.component.ts). Null upright, or with
+ * none of those controls drawn.
+ */
+export function barBand(deck: TouchDeckControls): BarBand | null {
+    if (deck.orientation !== 'landscape') return null;
+    const { width, height } = deck.viewport;
+    const { gap } = TOUCH_DECK_BAND;
+    const left = present([deck.shoulderL, deck.stick]);
+    const right = present([deck.shoulderR, deck.faces]);
+    const bottom = present([deck.report, deck.start]);
+    if (left.length + right.length + bottom.length === 0) return null;
+    return {
+        left: Math.max(0, ...left.map(r => r.right + gap)),
+        right: Math.max(0, ...right.map(r => width - r.left + gap)),
+        bottom: Math.max(0, ...bottom.map(r => height - r.top + gap)),
+    };
+}
+
+/** Write `band` onto `root` as `BAR_BAND_VARS` (null clears them). Only what changed is written. */
+export function publishBarBand(root: HTMLElement, band: BarBand | null): void {
+    for (const edge of Object.keys(BAR_BAND_VARS) as (keyof BarBand)[]) {
+        const name = BAR_BAND_VARS[edge];
+        const value = band ? `${Math.ceil(band[edge])}px` : '';
+        if (root.style.getPropertyValue(name) === value) continue;
+        if (value) root.style.setProperty(name, value);
+        else root.style.removeProperty(name);
+    }
 }
