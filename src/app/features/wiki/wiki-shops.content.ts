@@ -91,7 +91,7 @@ export const SHOP_ROWS: readonly ShopRow[] = [
     },
     {
         id: 'kecleon-tms', who: 'Purple Kecleon', where: 'Pokémon Square',
-        what: 'Sells TMs, a new stock each game day. Buys TMs back.',
+        what: 'Sells TMs, a new stock each game day, and names on each disc which of your Pokémon could learn it. Buys TMs back.',
         pays: 'carried',
     },
     {
