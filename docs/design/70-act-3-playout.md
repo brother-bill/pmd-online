@@ -2426,4 +2426,10 @@ question in doc 68's Open items (#5072).
   flipped; the blizzard is `summit-wind`, which nothing claims (its row
   carries the owner's windy track as music, which would replace A3-7e's
   score), and the town's evening through the door of dusk (A3-2a) has no
-  mid-scene hook yet (Evensong's own beat holds that loop).
+  mid-scene hook yet (Evensong's own beat holds that loop). Since 2026-12-19
+  the run is one command, `pnpm run generate:story-sound`
+  (`scripts/audio/story-sound-briefs.ts` holds every prompt word for word):
+  it generates each loop with ElevenLabs' `loop`, masters it to -25 LUFS
+  with one constant gain and encodes it into `cdn-upload/`. What is left is
+  that run on the owner's ElevenLabs subscription, the audition, the upload
+  and the flips.

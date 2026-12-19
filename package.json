@@ -90,6 +90,7 @@
         "probe:signaling": "node docs/audit/probe-signaling-relays.mjs",
         "convert:wardrobe-art": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/convert-wardrobe-art.ts",
         "encode:mp3": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audio/encode-mp3.ts",
+        "generate:story-sound": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/audio/generate-story-sound.ts",
         "gate:thumbs": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/gate-thumbs.ts",
         "survey:home-surfaces": "node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/survey-home-surfaces.ts",
         "author:zone-collision": "node --experimental-transform-types --no-warnings=ExperimentalWarning --import ./scripts/ts-extension-resolver.mjs scripts/author-zone-collision.ts",

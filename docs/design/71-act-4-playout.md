@@ -2919,9 +2919,14 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   THE bell and the "name returned" stinger, each with its brief. Until a
   file ships, THE bell plays the `EVT_Assembly_Bell` stand-in (the town's
   other bells keep it for good, `TOWN_BELL_SFX`), the stinger plays
-  `_UNK_DUN_Twinkle` at A4-7a, and the rest are silent. What is left is
-  generating (the bell sourced) and uploading the files, and flipping each
-  row.
+  `_UNK_DUN_Twinkle` at A4-7a, and the rest are silent. Since 2026-12-19
+  THE bell is sourced: the single strike of a 15 cm bell from a
+  public-domain recording (PDSounds 517, on Wikimedia Commons; `HAND_BELL`
+  in `scripts/audio/story-sound-briefs.ts`), mastered into
+  `cdn-upload/sound/battle/EVT_Story_Bell.mp3` and waiting on the upload.
+  Everything else is one command, `pnpm run generate:story-sound`, on the
+  owner's ElevenLabs subscription. What is left is that run, the audition,
+  the uploads and flipping each row.
 - #6496 done **Act 4's pieces left** (items 3, 6, 8, 9, 11, 13 and 15):
   the key items and the bell ringing on an emote, the little dance and
   its emote, the choral oath box, the Return's rising voices, the credits
