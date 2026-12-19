@@ -110,6 +110,18 @@ export class KitchenView {
         return body ? { x: body.sprite.x, y: body.sprite.y } : null;
     }
 
+    /**
+     * A chef's body as everyone else should see it: where it stands, whether
+     * the view is walking it and which way it faces. The café's presence
+     * reads the local chef's (`RestaurantScene.presencePose`), so a player in
+     * the lobby who is not in this service sees the cook walk and turn
+     * rather than glide. Null while loading.
+     */
+    poseOf(index: number): { x: number; y: number; walking: boolean; facing: Direction8 } | null {
+        const body = this.bodies.get(index);
+        return body ? { x: body.sprite.x, y: body.sprite.y, walking: body.walking, facing: body.facing } : null;
+    }
+
     /** A chef's sprite — what a chat bubble hangs over during a service. Null while loading. */
     spriteOf(index: number): Phaser.GameObjects.Sprite | null {
         return this.bodies.get(index)?.sprite ?? null;
