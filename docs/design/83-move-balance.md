@@ -231,8 +231,17 @@ The audit's unchecked count is 0.
   Moon and Gigaton Hammer (usable every turn), Core Enforcer (no Gastro Acid),
   Double Shock (keeps its Electric type), Expanding Force (no spread on
   Psychic Terrain), Glaive Rush (no Wide Open state), Psychic Fangs (does not
-  break screens), Raging Fury (one strike, no confusion), Shell Trap (no trap)
-  and Spectral Thief (steals no stages).
+  break screens), Raging Fury (one strike, no confusion) and Shell Trap (no
+  trap). Spectral Thief was one (it stole no stages) until #7114 gave it
+  its theft (§3.10).
+
+**As built (stat riders, #7114, 2026-12-19).** The audit's last three stat
+moves differences are built, and the stat moves category has none left.
+Clear Smog, Spectral Thief and Fell Stinger keep their stage effect in a
+dex hook, not a `boosts` field, so each was plain damage. Each is now a
+`STAGE_RIDER_MOVES` row in `move-rules/stat-stages.ts`, read through the
+profile's `stageRider` field, never a by-name branch in the resolver. The
+rows sit in the stat-stages category. §3.10 says how each one plays.
 
 The check also found two EoS moves that play plain damage against their
 Explorers rows, which the audit cannot flag because their names appear in
@@ -674,6 +683,39 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   by-name stage tables above (they become rows in this file). `Haze`'s
   by-name branch (~620) becomes the rule's room-plus-user target.
 - **File:** `move-rules/stat-change.ts`.
+
+**Behavior (decided, #7114, 2026-12-19).** Three damaging moves carry a
+stage effect that is not a count laid on a hit: the profile's `stageRider`,
+from `STAGE_RIDER_MOVES`. None of them is in Explorers of Sky.
+
+- **Clear Smog** (Gates to Infinity and Super Mystery Dungeon: the enemy's
+  stat changes are reset). A target the hit leaves standing goes back to
+  neutral on all six stages, as Haze resets each body it reaches
+  (`neutralizeStages`), after the move's other effects. Travel speed is a
+  level, not a stage, so it stays. The reset line prints only when a stage
+  moved, and the deltas ride the result's `boostDeltas`.
+- **Spectral Thief** (no Mystery Dungeon game; the main series: before the
+  damage, the user takes every raised stage). Once the strike passes the
+  accuracy roll and Intimidator, and before the damage is worked out, the
+  user takes each of the target's six stages that is above neutral. The
+  target's go back to neutral, and the user's rise by the same amount, held
+  to 20. Lowered stages stay where they are. The stolen stages count in the
+  same hit. As with Psych Up's copy, the stages change hands rather than
+  being raised or lowered, so Clear Body, Mist, Simple and Contrary have no
+  say. A hit that a shield or an absorber turns away after the theft still
+  carries the theft on its result.
+- **Fell Stinger** (Super Mystery Dungeon: the user's Attack rises two
+  stages when it makes its target faint). §4.9's count for a move EoS never
+  had: one step a stage, a lone stat at most 2, so **+2 Attack steps** on a
+  knockout. The dex's gen-7 +3 comes out the same under that cap. It goes
+  through the move stage path, beside the knockout's self secondaries, so
+  Simple and Contrary have their say. Nothing happens on a hit the target
+  survives.
+- **Replication.** What a target loses (Clear Smog, Spectral Thief) rides
+  the result's `boostDeltas`, so a foe's copies and a party member's owner
+  apply the same numbers. A party member's own gain (the theft, the
+  knockout rise) is its mirror's, so it returns in the strike's `self`. A
+  wild user's gain goes out through `reportEnemyBoosts`, as Moxie's does.
 
 ### 3.11 Status (path for status moves, rider for damaging ones)
 
