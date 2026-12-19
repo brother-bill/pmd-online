@@ -2840,6 +2840,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/dungeon/lib/progression/recruitment.ts',
             'src/app/shared/lib/pokemon-data/pmd-gummi.ts',
             'src/app/shared/lib/pokemon-data/pmd-iq.ts',
+            'src/app/shared/lib/pokemon-data/pmd-iq-legendary.ts',
         ],
         topics: [
             { title: 'Recruiting', paragraphs: [
@@ -2863,7 +2864,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
                 `A Rainbow Gummi counts as every type, so it gives any Pokémon the +5 of its own type. In a dungeon it restores ${rainbowGummiBelly()} Belly.`,
-                'A Pokémon’s IQ group decides which skills it can ever learn.',
+                'A Pokémon’s IQ group decides which skills it can ever learn. The first 492 Pokémon have their Explorers of Sky groups. Arceus and every later legendary or mythical have a group picked for how they fight, the same in a family: sturdy ones like Zamazenta are in group E, healers like Xerneas in H, fast ones like Zacian in D, and heavy hitters like Zekrom in C. Every other later Pokémon takes its group from its Egg Group.',
                 'Outside a dungeon, the juice bar at Spinda’s Café blends Gummis into juice for any Pokémon on your team, as many at once as you like (see Spinda’s Café).',
             ] },
             { title: 'IQ skills', paragraphs: [
