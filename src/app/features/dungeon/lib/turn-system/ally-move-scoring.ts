@@ -82,7 +82,7 @@ import { floorConditionDamageScale } from './floor-conditions';
 import { iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
 import { landedDamage } from './landed-damage';
 import { RangeResolver } from './range-resolver';
-import { floatsOverGround, hasStatus, screenScalarFor } from './status-engine';
+import { floatsOverGround, hasStatus, screenScalarFor, wideOpenScalarFor } from './status-engine';
 import {
     strikeDamageContext,
     strikeHitChance,
@@ -209,6 +209,8 @@ export function estimateStrike(
         !hasActiveAbility(attacker, 'Guts');
     const screen = screenScalarFor(target, move.category, attacker);
     const floor = floorConditionDamageScale(conditions, effectType, name, attacker, target);
+    // Wide Open (Glaive Rush): the resolver's double on a strike at the holder.
+    const open = wideOpenScalarFor(target);
 
     let total = 0;
     let weights = 0;
@@ -234,7 +236,14 @@ export function estimateStrike(
         if (rolls.length === 0) continue;
         let sum = 0;
         for (const roll of rolls) {
-            sum += landedDamage(roll, { flat, burnWeakened, enemyTuning: null, screenScalar: screen, floorScalar: floor }).landed;
+            sum += landedDamage(roll, {
+                flat,
+                burnWeakened,
+                enemyTuning: null,
+                screenScalar: screen,
+                floorScalar: floor,
+                wideOpenScalar: open,
+            }).landed;
         }
         total += (sum / rolls.length) * weight;
     }

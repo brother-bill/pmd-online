@@ -4131,6 +4131,18 @@ export const BALANCE = {
     luckyChantTurns: { min: 8, max: 15 },
     followMeTurns: { min: 21, max: 50 },
     /**
+     * Wide Open (Glaive Rush, doc 83 §3.11), a move no Mystery Dungeon game
+     * has. The main series leaves the user open "until its next turn": every
+     * move against it hits and deals double damage. The state ends as the
+     * holder's own next turn starts (`STATUS_META.endsAtOwnTurn`), and these
+     * turns of the floor's clock only bound it for a holder that never gets
+     * one. Two, because the clock ticks at the end of the round that laid it
+     * (one turn would end a foe's state before the player's next move).
+     */
+    wideOpenTurns: 2,
+    /** What a strike on a Wide Open body deals, times the damage (the main series' 2). */
+    wideOpenDamageScalar: 2,
+    /**
      * The foe-facing states of dungeon moves 2/2, at their Explorers of Sky
      * numbers (Bulbapedia, "Pokémon Mystery Dungeon series"):
      *

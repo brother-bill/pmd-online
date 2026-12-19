@@ -91,7 +91,10 @@ function strike(inputs: CalcInputs, r: number, defenderHp: number, tweak?: (atta
         isBoss: !foeAttacks && inputs.foe === 'boss',
         isRaidBoss: !foeAttacks && inputs.foe === 'raid',
     }, { def: defenseStage, spDef: defenseStage },
-    inputs.screen ? [{ type: 'reflect', turnsLeft: -1 }, { type: 'lightScreen', turnsLeft: -1 }] : []);
+    [
+        ...(inputs.screen ? [{ type: 'reflect', turnsLeft: -1 }, { type: 'lightScreen', turnsLeft: -1 }] as EntityStatus[] : []),
+        ...(inputs.wideOpen ? [{ type: 'wideOpen', turnsLeft: -1 }] as EntityStatus[] : []),
+    ]);
     defender.stats.maxHp = defender.stats.hp = defenderHp;
     tweak?.(attacker);
     const entities = [attacker, defender];
@@ -134,6 +137,14 @@ const CASES: readonly [string, CalcInputs][] = [
         c.foe = 'boss';
         c.burned = true;
         c.screen = true;
+    })],
+    ['a Wide Open defender (Glaive Rush) behind Reflect', matchup(c => {
+        c.attacker = { species: 'Bidoof', level: 6, ability: 'Simple', item: '', stage: 0 };
+        c.defender = { species: 'Garchomp', level: 5, ability: 'Sand Veil', item: '', stage: 0 };
+        c.move = 'Tackle';
+        c.side = 'foe';
+        c.screen = true;
+        c.wideOpen = true;
     })],
     ['a raid boss with a melee move, the defender’s Defense up two', matchup(c => {
         c.attacker = { species: 'Machop', level: 20, ability: 'Guts', item: '', stage: 0 };

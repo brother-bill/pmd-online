@@ -160,6 +160,8 @@ export interface MoveMechanicsOverride {
     readonly hpCost?: MoveHpCost | null;
     readonly charge?: boolean;
     readonly recharge?: boolean;
+    /** The state a landed hit lays on the user (`resolveSelfStatus`), `null` for none. */
+    readonly selfStatus?: StatusType | null;
     readonly guard?: MoveGuard | null;
     readonly swapsBehind?: boolean;
     readonly allyHeal?: number | null;

@@ -335,6 +335,9 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // Charged (#6486, part 21): Wind Power and Electromorphosis lay it,
         // never a move (the move Charge only raises a stage here).
         charged: undefined,
+        // Wide Open (doc 83 §3.11): Glaive Rush lays it on its own user as
+        // the price of a damaging move, never a cast there is a weight for.
+        wideOpen: undefined,
 
         // The last three (doc 30 §1.1). Smokescreen, Worry Seed and Embargo
         // are plain afflictions aimed at a foe, and scored as the plain ones

@@ -9945,7 +9945,8 @@
                 "matBlock": "Damaging moves from other Pokémon are turned away.",
                 "dropeye": "Sees {{tiles}} tiles around itself, even in a room (on a dark floor, that floor's own distance). The map still works.",
                 "slip": "Walks on water. Lava and chasms stay closed.",
-                "charged": "Its next Electric-type move deals x{{scalar}} damage."
+                "charged": "Its next Electric-type move deals x{{scalar}} damage.",
+                "wideOpen": "Until its next turn, every move against it hits and deals x{{scalar}} damage."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -10038,11 +10039,12 @@
                 "critical": "Critical hit",
                 "burned": "The attacker is burned",
                 "screen": "The defender has Reflect or Light Screen",
+                "wide-open": "The defender is Wide Open (it used Glaive Rush)",
                 "swap": "Swap sides",
                 "reset": "Back to a new player's first floor",
                 "result": "Result",
                 "steps": "Step by step",
-                "not-counted": "Not counted here: IQ skills, low HP, conditions other than a burn, and floor effects. A move that misses does nothing.",
+                "not-counted": "Not counted here: IQ skills, low HP, conditions other than a burn or Wide Open, and floor effects. A move that misses does nothing.",
                 "error": "This matchup could not be worked out. Try another move.",
                 "summary": {
                     "matchup": "Level {{attackerLevel}} {{attacker}} ({{attackerTypes}}) uses {{move}} ({{moveType}}) on level {{defenderLevel}} {{defender}} ({{defenderTypes}}).",
@@ -10122,6 +10124,7 @@
                     },
                     "reflect": "Reflect on {{defender}}: ×{{factor}}, rounded down, at least 1: {{min}} to {{max}}.",
                     "light-screen": "Light Screen on {{defender}}: ×{{factor}}, rounded down, at least 1: {{min}} to {{max}}.",
+                    "wide-open": "{{defender}} is Wide Open: ×{{factor}}, rounded down: {{min}} to {{max}}.",
                     "flat": "Nothing after that changes a fixed-damage move: it does {{min}}.",
                     "second-strike": "{{ability}}: {{attacker}}'s {{move}} strikes a second time, at ×{{factor}} of the damage, rounded down, at least 1: {{min}} to {{max}}.",
                     "none": {
@@ -20189,6 +20192,10 @@
                 "charged": {
                     "applied": "{{name}} is charged with power!",
                     "expired": "{{name}} unleashes its stored charge!"
+                },
+                "wideOpen": {
+                    "applied": "{{name}} is left wide open!",
+                    "expired": "{{name}} is no longer wide open."
                 }
             },
             "move": {
@@ -20862,7 +20869,8 @@
                 "matBlock": "Mat Block",
                 "dropeye": "Dropeye",
                 "slip": "Slip",
-                "charged": "Charged"
+                "charged": "Charged",
+                "wideOpen": "Wide Open"
             }
         },
         "pit": {
