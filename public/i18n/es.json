@@ -19696,7 +19696,8 @@
                 "heal-blocked": "¡{{name}} está bajo Anticura! ¡No puede usar {{move}}!",
                 "tormented": "¡{{name}} sufre Tormento! ¡No puede usar {{move}} dos veces seguidas!",
                 "link-moved": "{{second}} pasa a la casilla {{slot}}, debajo de {{first}}, para enlazarse con él.",
-                "rank-up": "¡{{move}} ha subido al Rango {{rank}}!"
+                "rank-up": "¡{{move}} ha subido al Rango {{rank}}!",
+                "repeat-locked": "¡{{name}} no puede usar {{move}} dos veces seguidas!"
             },
             "bag": {
                 "full-stepped-over": "¡Tu bolsa está llena ({{used}}/{{max}})! Pasaste por encima de {{item}}.",
@@ -20150,7 +20151,8 @@
                     "healBlock": "Anticura",
                     "taunt": "Mofa",
                     "terrified": "Aterrorizado",
-                    "torment": "Tormento"
+                    "torment": "Tormento",
+                    "repeatLockout": "Recién usado"
                 },
                 "locked_aria": {
                     "disable": "Anulado por ahora",
@@ -20158,7 +20160,8 @@
                     "healBlock": "Anticura: no se pueden usar movimientos curativos",
                     "taunt": "Mofa: solo se pueden usar movimientos de daño",
                     "terrified": "Aterrorizado: solo se pueden usar movimientos de estado",
-                    "torment": "Tormento: no se puede usar dos veces seguidas"
+                    "torment": "Tormento: no se puede usar dos veces seguidas",
+                    "repeatLockout": "Recién usado: no se puede usar dos veces seguidas"
                 },
                 "more": "Más",
                 "more_aria": "Más movimientos: abrir la rueda de movimientos",

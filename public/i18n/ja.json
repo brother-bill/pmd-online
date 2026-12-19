@@ -19696,7 +19696,8 @@
                 "heal-blocked": "{{name}}は かいふくふうじを うけている！ {{move}}が つかえない！",
                 "tormented": "{{name}}は いちゃもんを つけられている！ {{move}}を 2かい つづけて つかえない！",
                 "link-moved": "{{second}}は {{first}}の した、{{slot}}ばんめに うごいて れんけつした。",
-                "rank-up": "{{move}}が ランク{{rank}}に なった！"
+                "rank-up": "{{move}}が ランク{{rank}}に なった！",
+                "repeat-locked": "{{name}}は {{move}}を 2かい つづけて つかえない！"
             },
             "bag": {
                 "full-stepped-over": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}の うえを とおりすぎた。",
@@ -20150,7 +20151,8 @@
                     "healBlock": "かいふくふうじ",
                     "taunt": "ちょうはつ",
                     "terrified": "おびえ",
-                    "torment": "いちゃもん"
+                    "torment": "いちゃもん",
+                    "repeatLockout": "さっき つかった"
                 },
                 "locked_aria": {
                     "disable": "いまは かなしばりで つかえない",
@@ -20158,7 +20160,8 @@
                     "healBlock": "かいふくふうじ：かいふくわざが つかえない",
                     "taunt": "ちょうはつ：こうげきわざしか つかえない",
                     "terrified": "おびえ：へんかわざしか つかえない",
-                    "torment": "いちゃもん：2かい つづけて つかえない"
+                    "torment": "いちゃもん：2かい つづけて つかえない",
+                    "repeatLockout": "さっき つかった：2かい つづけて つかえない"
                 },
                 "more": "ほかの わざ",
                 "more_aria": "ほかの わざ：わざホイールを ひらく",

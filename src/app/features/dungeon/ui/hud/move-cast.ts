@@ -10,7 +10,8 @@ export type MoveCastRefusal = 'empty' | 'sealed' | 'locked' | 'no-pp';
  * the bottom bar's move cards. A Seal Trap shuts a slot as surely as an
  * empty PP bar does; sealed is reported first because it is the stranger of
  * the two and the one a player will not guess. A status that shuts the slot
- * (`lockedBy`: Taunt, Torment, Disable, Encore, Heal Block) comes next, so
+ * (`lockedBy`: Taunt, Torment, Disable, Encore, Heal Block, or a Blood
+ * Moon or Gigaton Hammer used last) comes next, so
  * the player learns it here rather than from the log after casting.
  */
 export function moveCastRefusal(slot: MoveSlotSnapshot | null | undefined): MoveCastRefusal | null {
@@ -29,6 +30,7 @@ export const MOVE_LOCK_WORD_KEYS: Readonly<Record<MoveLockReason, string>> = {
     disable: 'dungeon.hud.moves.locked.disable',
     encore: 'dungeon.hud.moves.locked.encore',
     healBlock: 'dungeon.hud.moves.locked.healBlock',
+    repeatLockout: 'dungeon.hud.moves.locked.repeatLockout',
 };
 
 /** The reason in a sentence, for the slot's accessible name. */
@@ -39,6 +41,7 @@ export const MOVE_LOCK_REASON_KEYS: Readonly<Record<MoveLockReason, string>> = {
     disable: 'dungeon.hud.moves.locked_aria.disable',
     encore: 'dungeon.hud.moves.locked_aria.encore',
     healBlock: 'dungeon.hud.moves.locked_aria.healBlock',
+    repeatLockout: 'dungeon.hud.moves.locked_aria.repeatLockout',
 };
 
 /**

@@ -227,12 +227,15 @@ The audit's unchecked count is 0.
   (`floor-conditions.ts`, `BALANCE.terrainPulseScale`,
   `BALANCE.expandingForceScale`). Ice Spinner ends the terrain on the
   cast-level floor path, so a miss ends it too.
-- **Recorded as differences**, each owned by a category under #5461: Blood
-  Moon and Gigaton Hammer (usable every turn), Core Enforcer (no Gastro Acid),
+- **Recorded as differences**, each owned by a category under #5461: Core
+  Enforcer (no Gastro Acid),
   Double Shock (keeps its Electric type), Expanding Force (no spread on
   Psychic Terrain), Glaive Rush (no Wide Open state), Psychic Fangs (does not
   break screens), Raging Fury (one strike, no confusion), Shell Trap (no trap)
   and Spectral Thief (steals no stages).
+- **Fixed since** (#7114, 2026-12-19): Blood Moon and Gigaton Hammer, once
+  usable every turn, now shut themselves the turn after a use that did not
+  fail (§3.8, "Repeat lockout").
 
 The check also found two EoS moves that play plain damage against their
 Explorers rows, which the audit cannot flag because their names appear in
@@ -554,7 +557,9 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   Focus Punch, a two-turn move in EoS that the dex does not flag (an `eos`
   fact), and `self.volatileStatus: 'mustrecharge'` (Hyper Beam, Giga Impact,
   Blast Burn, Frenzy Plant, Hydro Cannon, Roar of Time, Rock Wrecker,
-  Prismatic Laser, Eternabeam, Meteor Assault).
+  Prismatic Laser, Eternabeam, Meteor Assault). Also the dex's
+  `flags.cantusetwice` (Blood Moon, Gigaton Hammer), the repeat lockout
+  below.
 - **Charge turn:** stores `stats.charging`. The release fires next turn with
   `chargedRelease`, PP-free. The skips: the weather table
   (`weatherSkipsCharge`: Solar Beam and Solar Blade in sun, Electro Shot in
@@ -578,6 +583,33 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   the status clock. The clock runs at the end of the turn that laid it, so
   until 2026-12-05 a Hyper Beam's recharge was gone before the turn it was
   meant to cost.
+- **Repeat lockout** (#7114): Blood Moon and Gigaton Hammer are in no
+  Mystery Dungeon game, and the main series forbids either twice in a row
+  unless the first use failed. Recharge's family, paid in choice rather
+  than in a turn: the profile's `repeatLockout` (override, then the dex's
+  `cantusetwice`) and `repeatLockoutBlocksMove` (`status-engine.ts`, beside
+  Torment's gate) shut the move while it is `stats.lastMoveUsed` and
+  `stats.lastMoveFailed` is not set. It is a `MoveLockReason`
+  (`'repeatLockout'`), so the menus, the wheel and the move cards gray the
+  slot and say "Used last", the leader's cast is refused with its own log
+  line, the AI skips it through `canEntityUseMove`, Encore and a linked
+  chain meet the same gate, and the Colosseum's own gate (`colosseum-sim.ts`
+  `canUseMove`) asks it too. Each owner checks its own casts: on a shared
+  floor the owner records its own `lastMoveUsed` when its strike goes to
+  the host (the host's mirror keeps its copy), so no field crosses the
+  wire. Decided (2026-12-19):
+  - **The regular attack does not free it.** The lock reads `lastMoveUsed`,
+    which the regular attack never writes (it is not a move: Encore's and
+    Torment's rule). Nor does a turn spent walking, waiting or using an
+    item. Another move frees it, as it does in the main series, and a
+    called move (Metronome landing on Gigaton Hammer) records its caller,
+    so it shuts nothing.
+  - **A floor change frees it.** The stairs are a new fight, as a switch-out
+    is in the main series, so the move is open on arrival:
+    `clearFloorScopedPartyState` forgets a party body's last move when that
+    move is a lockout move (and only then, so Encore, Torment and Copycat
+    still read any other last move across the stairs). A leader switch on
+    the same floor keeps it, like the seal and the Grudge.
 - **Not taken:** EoS doubles a two-turn move's damage at the end of the
   calc. That doubling is priced against EoS's own low powers, and this game
   reads the mainline's base power, which already pays for the charge turn

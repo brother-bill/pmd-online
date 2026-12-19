@@ -3,6 +3,7 @@ import type { TypeName } from '@pkmn/data';
 import { heldBonuses } from './held-item-gate';
 import { gameplayRng } from '../../../../shared/lib/util/rng';
 import { REACTIVE_STATE_RULES } from '../../../../shared/lib/pokemon-data/move-rules/counter';
+import { getMoveMechanics } from '../../../../shared/lib/pokemon-data';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { isAdjacent } from '../../../../shared/lib/grid/grid-util';
 import {
@@ -1586,6 +1587,26 @@ export function encoredMove(entity: DungeonEntity): string | null {
  */
 export function tormentBlocksMove(entity: DungeonEntity, moveName: string): boolean {
     return hasStatus(entity, 'torment') && entity.stats.lastMoveUsed === moveName;
+}
+
+/**
+ * Blood Moon and Gigaton Hammer (doc 83 §3.8, `repeatLockout`): the user
+ * may not use the move twice running, unless that last use failed. No
+ * status holds it: it is read off the user's own record, the way Torment's
+ * is, so it binds every body with no state of its own.
+ *
+ * "Running" is `lastMoveUsed`'s sense of it: the regular attack is not a
+ * move and leaves the lock where it was, and so does a turn spent walking,
+ * waiting or using an item. Another move frees it, and so do the stairs
+ * (`clearFloorScopedPartyState`). A called move (Metronome's) records the
+ * caller, so a Gigaton Hammer that Metronome picked shuts nothing.
+ */
+export function repeatLockoutBlocksMove(entity: DungeonEntity, moveName: string): boolean {
+    return (
+        entity.stats.lastMoveUsed === moveName &&
+        entity.stats.lastMoveFailed !== true &&
+        getMoveMechanics(moveName).repeatLockout
+    );
 }
 
 /** The single move a Disable has sealed on this entity, or null. */
