@@ -46,6 +46,7 @@ import type {
     LogLine,
 } from '../../lib/turn-system';
 import {
+    bagFace,
     downedTargetRows,
     itemNeedsPartyTarget,
     itemRestoresOneMove,
@@ -53,6 +54,7 @@ import {
     moveRestoreRows,
     partyTargetRows,
 } from '../../../../shared/lib/items/item-target';
+import { bagItemActions, defaultBagAction, type ItemAction } from '../../lib/bag-actions/bag-actions';
 import type {
     MoveRestoreRow,
     PartyTargetMember,
@@ -262,8 +264,6 @@ interface GroundRow {
 
 type GroundOption = LibGameMenuOption<GroundRow>;
 
-/** A row of an item's action list (`itemActions`). */
-type ItemAction = 'Use' | 'Give' | 'Throw' | 'Sell' | 'Quick';
 
 /** The item submenu's verbs, by the action each row runs. */
 const ITEM_ACTION_KEYS: Readonly<Record<ItemAction, string>> = {
@@ -700,16 +700,9 @@ export class DungeonGroundMenuComponent {
     protected readonly selectedIndex = signal(0);
     /** The bag item whose Use/Give/Throw submenu is open. */
     protected readonly pendingItemKey = signal('');
-    protected readonly itemActions = computed(() => {
-        const item = getItemDef(this.pendingItemKey());
-        const actions: ItemAction[] =
-            item && isThrowOnlyItem(item) ? ['Give', 'Throw'] : ['Use', 'Give', 'Throw'];
-        if (this.canSell()) actions.push('Sell');
-        // Last, so Use / Throw keep their rows (#6105): any item may go in a
-        // quick slot, ammunition included.
-        actions.push('Quick');
-        return actions;
-    });
+    protected readonly itemActions = computed(() =>
+        bagItemActions(getItemDef(this.pendingItemKey()), this.canSell()),
+    );
 
     private readonly quickSlots = inject(QuickSlotsService);
 
@@ -3073,8 +3066,7 @@ export class DungeonGroundMenuComponent {
         }
         this.menuState.set('item-action');
         this.playSound('menuConfirm');
-        const def = getItemDef(itemKey);
-        const preferred = def && isThrowOnlyItem(def) ? 'Throw' : 'Use';
+        const preferred = defaultBagAction(getItemDef(itemKey));
         this.selectedIndex.set(Math.max(0, this.itemActions().indexOf(preferred)));
     }
 
@@ -3173,7 +3165,10 @@ export class DungeonGroundMenuComponent {
                 return;
             }
         } else if (def && itemNeedsPartyTarget(def) && this.targetMembers().length > 1) {
-            this.openUseTargets(def.effect.kind === 'teach-move' ? def.effect.move : null);
+            // The bag face's TM, not the item's own effect (doc 06 §3.12): a
+            // lookalike asks what its counterpart asks, all the way down.
+            const face = bagFace(def).effect;
+            this.openUseTargets(face.kind === 'teach-move' ? face.move : null);
             return;
         }
         // No "who?" to ask — but an Elixir still has a "which move?" to ask,
@@ -3190,7 +3185,9 @@ export class DungeonGroundMenuComponent {
         // A PP item opens on whoever needs it most (#6373 option B); every
         // other item keeps the leader on row 0. The rows are the members, in
         // order (`partyTargetRows`), so the index is the row's.
-        if (getItemDef(this.pendingItemKey())?.effect.kind === 'restore-pp') {
+        // A Mix Elixir opens where the Max Elixir it wears would (`bagFace`).
+        const def = getItemDef(this.pendingItemKey());
+        if (def && bagFace(def).effect.kind === 'restore-pp') {
             this.selectedIndex.set(emptiestMemberIndex(this.targetMembers()));
         }
         this.tmProbe = tmMove ? this.loadLearnability(tmMove) : Promise.resolve();
