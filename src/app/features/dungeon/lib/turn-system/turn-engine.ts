@@ -80,6 +80,7 @@ import {
     statusUnaffectedMessage,
     tauntBlocksMove,
     terrifiedBlocksMove,
+    repeatLockoutBlocksMove,
     tormentBlocksMove,
     wishRegenPerTurn,
 } from './status-engine';
@@ -4287,6 +4288,11 @@ export class TurnEngine implements TurnEngineContext {
                     // for every link we spend PP on (`linkedChainBelly`).
                     this.linkedChainCast = this.linkedChainFor(playerAction).length;
                 }
+                // The move this cast leaves as our last, owner-local as the
+                // gate that reads it (Torment, Blood Moon's repeat lockout):
+                // the host records it on its mirror, which never comes back.
+                // A chain's last link is the last move it casts.
+                adapter.stats.lastMoveUsed = this.linkedChainFor(playerAction).at(-1) ?? moveName;
             }
             if (refused) {
                 await this.awaitAnimation(animDone, 'player-attack');
@@ -6682,7 +6688,8 @@ export class TurnEngine implements TurnEngineContext {
      * draws open is never one the cast refuses (dungeon moves 2/2: before
      * this a Taunted leader only learned from the log). In the order a
      * player can do something about: the category states first, then the
-     * named-move ones, then Heal Block (dungeon moves 2/2: a status move the
+     * named-move ones (Blood Moon's and Gigaton Hammer's own repeat lockout
+     * beside Torment), then Heal Block (dungeon moves 2/2: a status move the
      * dex flags as healing), then Encore — which never refuses a cast, it
      * rewrites it (`applyEncore`), so it grays every slot but the locked one
      * and is left out of `canEntityUseMove`.
@@ -6692,6 +6699,7 @@ export class TurnEngine implements TurnEngineContext {
         if (category === 'dungeon.log.move.taunted') return 'taunt';
         if (category !== null) return 'terrified';
         if (tormentBlocksMove(entity, moveName)) return 'torment';
+        if (repeatLockoutBlocksMove(entity, moveName)) return 'repeatLockout';
         if (disabledMove(entity) === moveName) return 'disable';
         if (isHealBlocked(entity) && isHealBlockedMove(moveName)) return 'healBlock';
         const locked = encoredMove(entity);
@@ -6718,6 +6726,8 @@ export class TurnEngine implements TurnEngineContext {
                 return 'dungeon.log.status.terrified.blocked';
             case 'torment':
                 return 'dungeon.log.move.tormented';
+            case 'repeatLockout':
+                return 'dungeon.log.move.repeat-locked';
             case 'disable':
                 return 'dungeon.log.move.disabled';
             case 'healBlock':
@@ -6991,17 +7001,21 @@ export class TurnEngine implements TurnEngineContext {
     private continuesFloor = false;
 
     /**
-     * The seal and the Grudge end with their floor. A leader switch rebuilds
+     * The seal and the Grudge end with their floor, and so does a Blood Moon
+     * or Gigaton Hammer's repeat lockout (doc 83 §3.8): the stairs are a new
+     * fight, as a switch-out is in the main series, so the move is open on
+     * arrival. Only a lockout move's record is forgotten; any other last move
+     * stays for Encore, Torment and Copycat to read. A leader switch rebuilds
      * the engine on the SAME floor, so it is no cure: its party keeps what
      * the floor did to it (`continueFloor`).
      */
     private clearFloorScopedPartyState(): void {
         if (this.continuesFloor) return;
-        this.playerAdapter.stats.sealedMoves = undefined;
-        this.playerAdapter.stats.grudge = undefined;
-        for (const ally of this.entityGrid.getAllAllies()) {
-            ally.stats.sealedMoves = undefined;
-            ally.stats.grudge = undefined;
+        for (const body of [this.playerAdapter, ...this.entityGrid.getAllAllies()]) {
+            body.stats.sealedMoves = undefined;
+            body.stats.grudge = undefined;
+            const last = body.stats.lastMoveUsed;
+            if (last && getMoveMechanics(last).repeatLockout) body.stats.lastMoveUsed = undefined;
         }
     }
 

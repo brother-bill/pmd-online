@@ -1173,7 +1173,15 @@ export interface DamageTrace {
 }
 
 /** Why a status shuts one move slot (`MoveSlotSnapshot.lockedBy`). */
-export type MoveLockReason = 'taunt' | 'terrified' | 'torment' | 'disable' | 'encore' | 'healBlock';
+export type MoveLockReason =
+    | 'taunt'
+    | 'terrified'
+    | 'torment'
+    | 'disable'
+    | 'encore'
+    | 'healBlock'
+    /** Blood Moon, Gigaton Hammer: used last, and that use did not fail (doc 83 §3.8). */
+    | 'repeatLockout';
 
 export interface MoveSlotSnapshot {
     name: string;
@@ -1196,9 +1204,11 @@ export interface MoveSlotSnapshot {
      * Shut by a status on the leader, and which one: Taunt and Terrified
      * judge the move's category, Torment the move last used, Disable one
      * named move, Heal Block a heal move, and Encore every move but the one
-     * it locked. The menus gray the slot and say this reason in words; the
-     * engine refuses the same casts (`TurnEngine.moveLockReason`), so the
-     * player learns it before casting, not from the log after.
+     * it locked. Not a status: Blood Moon and Gigaton Hammer shut themselves
+     * the turn after a use that did not fail (`repeatLockout`). The menus
+     * gray the slot and say this reason in words; the engine refuses the
+     * same casts (`TurnEngine.moveLockReason`), so the player learns it
+     * before casting, not from the log after.
      */
     lockedBy?: MoveLockReason;
     /**
