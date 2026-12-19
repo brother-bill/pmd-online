@@ -48,6 +48,22 @@ describe('floorItemArt', () => {
         expect(floorItemArt('no_such_item')).toBeUndefined();
     });
 
+    it("draws a lookalike's contributed icon on the floor, the bag's head link, and no other item sprite", () => {
+        expect(floorItemArt('oren_berry')).toEqual({
+            key: 'floor-art:item/Berry_Oren.None.png',
+            path: 'item/Berry_Oren.None.png',
+            strip: false,
+        });
+        for (const item of Object.values(ITEM_REGISTRY)) {
+            if (item.category === 'furniture') continue;
+            const icon = item.lookalike?.icon;
+            const art = floorItemArt(item.id);
+            expect(art?.path, item.id).toBe(icon ?? (art ? itemIconChain(item.id)[0]!.path : undefined));
+        }
+        // The Dropeye Seed has no icon of its own: the floor draws its disguise sprite.
+        expect(floorItemArt('dropeye_seed')).toBeUndefined();
+    });
+
     it('marks an animated piece as a strip, as the bag does', () => {
         expect(floorItemArt('flowers_town_1')).toMatchObject({ strip: true });
     });
@@ -101,6 +117,14 @@ describe('floorItemImage', () => {
         const texture = getItemDef('crate')!.texture;
         expect(floorItemImage(sceneWith({ [texture]: { width: 16, height: 16 } }).scene, 'crate')).toEqual({ key: texture, scale: 1 });
         expect(floorItemImage(sceneWith({}).scene, 'crate')).toBeNull();
+    });
+
+    it("draws a loaded lookalike icon at 1x, and the counterpart's sprite until then", () => {
+        const art = floorItemArt('via_seed')!;
+        const texture = getItemDef('via_seed')!.texture;
+        expect(floorItemImage(sceneWith({ [art.key]: { width: 16, height: 16 }, [texture]: { width: 16, height: 16 } }).scene, 'via_seed'))
+            .toEqual({ key: art.key, scale: 1 });
+        expect(floorItemImage(sceneWith({ [texture]: { width: 16, height: 16 } }).scene, 'via_seed')).toEqual({ key: texture, scale: 1 });
     });
 
     it('crops a strip to its first square once, however often it is drawn', () => {

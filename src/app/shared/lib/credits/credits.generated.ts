@@ -1048,6 +1048,39 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "Lookalike item icons (item/Berry_Oren.None.png, Gummi_Wander.None.png, Medicine_Mix.None.png, Rock_Gone.None.png, Rock_Gravely.None.png, Seed_Dough.None.png, Seed_Reviser.None.png, Seed_Slip.None.png, Seed_Via.None.png)"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Author",
+                                    "value": [
+                                        {
+                                            "text": "painnodanna, a player, who drew them as subtly different copies of the items the lookalikes imitate and posted them to the game's Discord on 2026-12-16"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "License or terms",
+                                    "value": [
+                                        {
+                                            "text": "Contributed for use in this game, after the owner said contributed sprites would be added. No license beyond that was stated. The item sprites they imitate keep the terms of the PMDO row above"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source",
+                                    "value": [
+                                        {
+                                            "text": "docs/art/lookalikes/README.md"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Zone paintings (feature/zone/*.png: 58 friend areas and 11 boss arenas)"
                                 }
                             ],
