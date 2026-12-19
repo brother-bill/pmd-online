@@ -5740,7 +5740,6 @@
                 "aria": "Movimientos que puede usar {{name}}",
                 "on": "Activado",
                 "off": "Desactivado",
-                "row_aria": "{{move}}, {{state}}",
                 "hint": "{{name}} nunca usa un movimiento desactivado. Con todos desactivados, usa un ataque normal.",
                 "set_off": "{{name}} ya no usará {{move}}.",
                 "set_on": "{{name}} vuelve a poder usar {{move}}."
@@ -20029,7 +20028,6 @@
                 "throw": "Lanzar",
                 "give_to": "Dar a…",
                 "unstuck": "Desatascar",
-                "hits-allies": " · alcanza a aliados",
                 "coop": "Conexión",
                 "options": "Opciones",
                 "rest": "Descansar (guardar y salir)",
@@ -20181,7 +20179,12 @@
                     "room": "Sala",
                     "self": "Uno mismo"
                 },
-                "sealed": "Sellado"
+                "sealed": "Sellado",
+                "row": {
+                    "power_aria": "potencia {{power}}",
+                    "linked_next": "enlazado con el siguiente movimiento",
+                    "linked_previous": "enlazado con el movimiento anterior"
+                }
             },
             "party": {
                 "online": "En línea",

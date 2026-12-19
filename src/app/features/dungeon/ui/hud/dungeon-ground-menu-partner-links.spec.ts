@@ -116,7 +116,9 @@ function render(partnerLinks: boolean[] = [false, false]) {
         fixture.detectChanges();
     };
     const rows = () => [...host().querySelectorAll<HTMLElement>('.menu-item, .lib-game-menu-item')];
-    const rowLabels = () => rows().map(b => (b.querySelector('.item-name') ?? b).textContent?.trim());
+    /** A move row's name (doc 85 §3), or a plain row's label. */
+    const rowLabels = () =>
+        rows().map(b => (b.querySelector('app-move-row .name') ?? b.querySelector('.item-name') ?? b).textContent?.trim());
     const openPartnerMoves = () => {
         key('Escape');
         click('Team');
@@ -142,8 +144,9 @@ describe('Team → a partner → Moves arranges the partner links', () => {
         expect(ember.textContent).toContain('┌');
         expect(scratch.textContent).toContain('└');
         expect(growl.textContent).not.toMatch(/[┌├└]/);
-        expect(ember.getAttribute('aria-label')).toBe('Ember, On, 10 of 20 PP, part of a linked chain');
-        expect(growl.getAttribute('aria-label')).toBe('Growl, On, 10 of 20 PP');
+        expect(ember.getAttribute('aria-label')).toBe('Ember, Fire, Special, power 40, 10 of 20 PP, On, linked to the next move');
+        expect(scratch.getAttribute('aria-label')).toBe('Scratch, Normal, Physical, power 40, 10 of 20 PP, On, linked to the move before');
+        expect(growl.getAttribute('aria-label')).toBe('Growl, Normal, Status, 10 of 20 PP, On');
     });
 
     it('links the partner moves, asking the engine with the partner id', () => {
