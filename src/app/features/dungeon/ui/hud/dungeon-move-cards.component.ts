@@ -461,6 +461,9 @@ interface MoveCard {
             :host-context(.phone) .card {
                 flex: 0 1 200px;
                 min-width: 130px;
+                /* A finger's target (doc 69 §7): 44 CSS px tall at any UI
+                   size, as the quick slots under them */
+                min-height: chrome.$touch-floor;
             }
 
             /* A phone card is too narrow for "Physical 150 PP 35/35" (owner
@@ -489,6 +492,11 @@ interface MoveCard {
                 gap: 4px;
                 text-align: center;
                 box-shadow: none;
+            }
+
+            /* More is as narrow as its word; a finger still needs 44 CSS px */
+            :host-context(.phone) .card.more {
+                min-width: chrome.$touch-floor;
             }
 
             .card.more .name {

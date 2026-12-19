@@ -368,7 +368,7 @@ describe('the strip is ONE stop, Up / Down a row (doc 86 §2, §3)', () => {
     });
 });
 
-describe('a phone held upright pages ONE row of four: slots 1-4, 5-8, then the bag (doc 69 §7)', () => {
+describe('a phone pages ONE row of four, either way up: slots 1-4, 5-8, then the bag (doc 69 §7)', () => {
     const drawn = (host: HTMLElement) =>
         Array.from(host.querySelectorAll<HTMLElement>('button[data-strip-cell]')).map(el =>
             el.dataset['quickSlot'] ? `q${el.dataset['quickSlot']}` : `b${el.dataset['bagIndex']}`,
@@ -459,12 +459,22 @@ describe('a phone held upright pages ONE row of four: slots 1-4, 5-8, then the b
         expect(drawn(view.host)).toEqual(['q5', 'q6', 'q7', 'q8']);
     });
 
-    it('a phone on its side and a desktop draw all eight slots on page 1', () => {
-        for (const screen of ['phone-landscape', 'desktop'] as const) {
-            const view = render([], slotsOf(), screen);
-            expect(drawn(view.host), screen).toEqual(['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8']);
-            view.fixture.destroy();
-        }
+    it('a desktop draws all eight slots on page 1', () => {
+        const view = render([], slotsOf(), 'desktop');
+        expect(drawn(view.host)).toEqual(['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8']);
+    });
+
+    it('a phone on its side draws the same row of four, and pages it the same way (2026-12-19)', () => {
+        const view = render([stack(BERRY), stack(SEED)], slotsOf(BERRY), 'phone-landscape');
+        expect(drawn(view.host)).toEqual(['q1', 'q2', 'q3', 'q4']);
+        expect(view.comp.pageCount()).toBe(3);
+        next(view.host).click();
+        view.flush();
+        expect(drawn(view.host)).toEqual(['q5', 'q6', 'q7', 'q8']);
+        // Turned upright, still a page of four: the page the player asked for stays
+        view.media.set(PORTRAIT_QUERY, true);
+        view.flush();
+        expect(drawn(view.host)).toEqual(['q5', 'q6', 'q7', 'q8']);
     });
 });
 

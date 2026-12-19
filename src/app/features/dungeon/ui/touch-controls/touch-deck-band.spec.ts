@@ -2,14 +2,18 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { DeckRect, StoryInsets, TouchDeckControls } from './touch-deck-band';
+import { UI_TOUCH_TARGET_PX } from '../../../../shared/config/ui-scale.config';
 import {
+    BAR_BAND_VARS,
     DOCK_ROOM_VAR,
     END_BAND_VAR,
     START_ROOM_VAR,
     STORY_INSET_VARS,
     TOUCH_DECK_BAND,
+    barBand,
     dockRoom,
     endBand,
+    publishBarBand,
     publishDockRoom,
     publishEndBand,
     publishStoryInsets,
@@ -324,5 +328,75 @@ describe('endBand / publishEndBand', () => {
         expect(at).toBeGreaterThan(-1);
         expect(dock.slice(dock.lastIndexOf('@media', at), at)).toContain('(hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 500px)');
         expect(dock.slice(at, dock.indexOf('}', at))).toContain(`var(${END_BAND_VAR}, 0px)`);
+    });
+});
+
+describe('barBand / publishBarBand (the dungeon bar on a phone on its side, doc 69 §7)', () => {
+    afterEach(() => publishBarBand(document.documentElement, null));
+
+    /**
+     * The smallest phone on its side the bar is held to, 640x360. Not
+     * measured: worked out from the landscape stylesheet the 844x390 row
+     * above WAS measured against (24px edges; the stick's 110px floor; the
+     * 48px face floor, three faces and two 2px gaps; R 22px over the
+     * diamond, L 18px over the stick; START 84px centered and ! 50px left
+     * of center, both 8px up), which reproduces that row to the px.
+     */
+    const SIDEWAYS_640: Measured = {
+        viewport: [640, 360],
+        L: [24, 164, 96, 208], report: [226, 308, 270, 352], start: [278, 308, 362, 352], R: [544, 126, 616, 170],
+        stick: [24, 226, 134, 336], faces: [468, 188, 616, 336], dock: [12, 12, 628, 60],
+    };
+    const decks: [string, Measured][] = [['640x360', SIDEWAYS_640], ['844x390', MEASURED['844x390']]];
+    /** The bar's widest row there: four quick slots and the two page arrows, each a finger's target. */
+    const QUICK_ROW_PX = 6 * UI_TOUCH_TARGET_PX;
+
+    for (const [size, m] of decks) {
+        it(`${size}: the column between the stick and the diamond, above START, touches no control`, () => {
+            const b = barBand(deckOf(m))!;
+            expect(b).not.toBeNull();
+            const [width, height] = m.viewport;
+            const free = { left: b.left, top: 0, right: width - b.right, bottom: height - b.bottom };
+            for (const [name, control] of controlsOf(m)) {
+                expect(intersects(free, control), `${size}: bar band ${JSON.stringify(free)} covers ${name}`).toBe(false);
+            }
+            // Each side its own: the stick ends 134px in, the diamond starts further from its edge
+            expect(b.left).toBe(m.stick[2] + TOUCH_DECK_BAND.gap);
+            expect(b.right).toBe(width - m.faces[0] + TOUCH_DECK_BAND.gap);
+            expect(b.bottom).toBe(height - m.start[1] + TOUCH_DECK_BAND.gap);
+            // Room for the row of four and its arrows, with gaps to spare
+            expect(free.right - free.left).toBeGreaterThanOrEqual(QUICK_ROW_PX + 24);
+        });
+    }
+
+    it('640x360: the story box\'s evened-out column would be too narrow for the quick row', () => {
+        const story = storyBandInsets(deckOf(SIDEWAYS_640))!;
+        expect(640 - story.left - story.right).toBeLessThan(QUICK_ROW_PX + 24);
+        const b = barBand(deckOf(SIDEWAYS_640))!;
+        expect(640 - b.left - b.right).toBe(318);
+    });
+
+    it('is nothing upright, or with nothing drawn', () => {
+        expect(barBand(deckOf(MEASURED['390x844']))).toBeNull();
+        const none = { shoulderL: null, report: null, start: null, shoulderR: null, stick: null, faces: null };
+        expect(barBand({ orientation: 'landscape', viewport: { width: 844, height: 390 }, ...none })).toBeNull();
+    });
+
+    it('writes whole px onto :root, rounded up so the bar clears the deck, and clears them', () => {
+        const root = document.documentElement;
+        publishBarBand(root, { left: 142, right: 180.2, bottom: 60 });
+        expect(root.style.getPropertyValue(BAR_BAND_VARS.left)).toBe('142px');
+        expect(root.style.getPropertyValue(BAR_BAND_VARS.right)).toBe('181px');
+        expect(root.style.getPropertyValue(BAR_BAND_VARS.bottom)).toBe('60px');
+        publishBarBand(root, null);
+        for (const name of Object.values(BAR_BAND_VARS)) expect(root.style.getPropertyValue(name)).toBe('');
+    });
+
+    it('the dungeon HUD reads all three for its bar on a touch phone on its side', () => {
+        const hud = readFileSync(join(process.cwd(), 'src/app/features/dungeon/ui/hud/dungeon-hud-overlay.component.ts'), 'utf-8');
+        const at = hud.indexOf('.hud-frame.phone.landscape .bar-slot {');
+        expect(at).toBeGreaterThan(-1);
+        expect(hud.slice(hud.lastIndexOf('@media', at), at)).toContain('(hover: none) and (pointer: coarse) and (orientation: landscape)');
+        for (const name of Object.values(BAR_BAND_VARS)) expect(hud).toContain(`var(${name}, 0px)`);
     });
 });

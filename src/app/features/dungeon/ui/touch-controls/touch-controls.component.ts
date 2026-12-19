@@ -19,7 +19,17 @@ import { TownFaceHoldService } from '../../../../core/services/input/town-face-h
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { DeckRect, TouchDeckControls } from './touch-deck-band';
-import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets, storyBandInsets } from './touch-deck-band';
+import {
+    START_ROOM_VAR,
+    barBand,
+    dockRoom,
+    endBand,
+    publishBarBand,
+    publishDockRoom,
+    publishEndBand,
+    publishStoryInsets,
+    storyBandInsets,
+} from './touch-deck-band';
 
 /**
  * On-screen touch controls that impersonate a standard-mapping gamepad, so
@@ -46,7 +56,8 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
  * While it is mounted it measures its own controls and publishes the band a
  * bottom-docked panel may use without covering any of them
  * (`touch-deck-band.ts`): the story box sits there, in the empty middle of
- * the portrait deck and between the landscape corners.
+ * the portrait deck and between the landscape corners, and on its side the
+ * dungeon's bottom bar keeps between the corners above START (`barBand`).
  *
  * Magnification (ui-scale.config.ts, the overlay's siblings): the LABELS
  * read `--ui-magnification`, so the player's text size reaches them as it
@@ -805,6 +816,7 @@ export class TouchControlsComponent {
             publishDockRoom(root, null);
             publishDockRoom(root, null, START_ROOM_VAR);
             publishEndBand(root, null);
+            publishBarBand(root, null);
         });
     }
 
@@ -851,6 +863,9 @@ export class TouchControlsComponent {
         publishDockRoom(root, deck ? dockRoom(deck, dock) : null);
         publishDockRoom(root, deck ? dockRoom(deck, lane) : null, START_ROOM_VAR);
         publishEndBand(root, deck ? endBand(deck) : null);
+        // The dungeon's bottom bar keeps between the corners, above START
+        // (doc 69 §7): its own sides, not the story box's evened ones.
+        publishBarBand(root, deck ? barBand(deck) : null);
     }
 
     protected press(event: PointerEvent, button: number): void {
