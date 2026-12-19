@@ -178,7 +178,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
         <div
             class="hud-frame lib-game-focus-strong"
             [class.phone]="layout.phone()"
-            [class.portrait]="layout.phone() && layout.portrait()">
+            [class.portrait]="layout.phone() && layout.portrait()"
+            [class.landscape]="layout.phone() && !layout.portrait()">
             <div class="hud-region party-region" [class.folded]="layout.hudFolded()">
                 <!-- The party panel (owner 2026-11-04: the team "should move
                      to the top left in the same container as in combat /
@@ -315,6 +316,15 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                applies: its media block below sets them aside. */
             $log-inline: calc(var(--hud-dock-start-inline-size, 0px) / var(--ui-scale, 1));
             $log-block: calc(var(--hud-dock-start-block-size, 0px) / var(--ui-scale, 1));
+            /* A touch phone on its side (doc 69 §7): how far the bar keeps in
+               from each edge of the frame to stand between the deck's
+               corners, above START and ! (barBand in touch-deck-band.ts, on
+               :root in client px; the canvas box is the viewport there, so
+               over --ui-scale it is design px from the box's edges, less the
+               frame's own gutter). 0 with no deck drawn. */
+            $deck-bar-left: max(0px, calc(var(--pmd-touch-bar-left, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
+            $deck-bar-right: max(0px, calc(var(--pmd-touch-bar-right, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
+            $deck-bar-bottom: max(0px, calc(var(--pmd-touch-bar-bottom, 0px) / var(--ui-scale, 1) - #{$phone-gutter}));
             /* The bar row: the bar and the Face strip over it. */
             $bar-row: chrome.$bar-height + 56px;
             /* The party column's right edge (the open panel and its tab),
@@ -627,6 +637,42 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                 min-height: 0;
             }
 
+            /* A phone on its side (doc 69 §7): two rows, the two move cards,
+               More, Bag and Menu over the quick-slot row of four and its
+               arrows. One row of all of it is ~600 CSS px at a finger's
+               44px, and the deck leaves 318 between its corners at 640x360.
+               The quick items' host steps out of the box (display:
+               contents) so its strip and its Bag / Menu are cells of this
+               grid; that component places them (grid-area strip, system). */
+            .hud-frame.phone.landscape .bottom-bar {
+                display: grid;
+                /* The move cards give first (to their 130px floor): at
+                   640x360 the cards' 200px basis ran the bar 15 CSS px under
+                   the diamond's Y. A track whose floor is 0 lets the bar
+                   shrink to the column, and the cards shrink with it. It is
+                   the flexible one, so the row of four spanning all three
+                   widens the moves' track only: as auto tracks the divider's
+                   took a share and opened a gap before Bag. */
+                grid-template-columns: minmax(0, 1fr) auto auto;
+                grid-template-areas:
+                    'moves divider system'
+                    'strip strip strip';
+                justify-content: center;
+                align-items: stretch;
+            }
+
+            .hud-frame.phone.landscape app-dungeon-move-cards.bar-cell {
+                grid-area: moves;
+            }
+
+            .hud-frame.phone.landscape .bar-divider {
+                grid-area: divider;
+            }
+
+            .hud-frame.phone.landscape app-dungeon-quick-items.bar-cell {
+                display: contents;
+            }
+
             /* A touch screen held sideways anchors the dock to the TOP right
                instead (the virtual diamond owns the bottom-right), and its
                reach is measured from that edge: the map starts under it. */
@@ -655,6 +701,33 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
 
                 .bar-slot {
                     max-width: 100%;
+                }
+
+                /* A phone's bar stands in the middle column the touch deck
+                   leaves (doc 69 §7): right of the stick and L, left of the
+                   diamond and R, above START and !, centered there. It
+                   used to sit right-aligned on the bottom edge, with B over
+                   its Bag and the quick slots folded away for want of
+                   room (2026-12-09). */
+                .hud-frame.phone.landscape .bar-slot {
+                    margin-left: $deck-bar-left;
+                    margin-right: $deck-bar-right;
+                    margin-bottom: $deck-bar-bottom;
+                    /* The whole column, which sizes nothing: this slot spans
+                       all three of the frame's max-content columns, and its
+                       content plus those margins counted toward them, so
+                       the frame grew past the screen and the bar with it
+                       (measured at 640x360: 509 CSS px, over the diamond).
+                       Contained, it counts its margins only. */
+                    justify-self: stretch;
+                    contain: inline-size;
+                    max-width: none;
+                    /* Inside, one column as wide as the bar, never wider than
+                       the slot, centered; the Face strip spans it, so its
+                       buttons end at the bar's right end. */
+                    display: grid;
+                    grid-template-columns: minmax(0, max-content);
+                    justify-content: center;
                 }
             }
 

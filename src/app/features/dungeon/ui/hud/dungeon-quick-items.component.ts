@@ -96,13 +96,16 @@ import {
  * This component only reports which; the overlay owns the menu. A pointer
  * press never takes focus, so Space after a tap is still the walker's.
  *
- * On a phone held upright (`PhoneLayoutService.phone` and `portrait`; doc
- * 69 §7) a page is ONE row of four: quick slots 1-4, then 5-8, then the
- * rest of the bag four at a time, with the same ‹ › at its sides. Every
- * cell and both arrows are a finger's 44 CSS px or more at any UI size
- * (`$touch-floor` below). On a phone on its side the strip still folds away
- * behind the Bag's count: there the touch deck's face diamond and START
- * stand over the bar's row (measured 2026-12-09, doc 69 §7).
+ * On a phone (`PhoneLayoutService.phone`, either way up; doc 69 §7) a page
+ * is ONE row of four: quick slots 1-4, then 5-8, then the rest of the bag
+ * four at a time, with the same ‹ › at its sides. Every cell, both arrows,
+ * Bag and Menu are a finger's 44 CSS px or more at any UI size
+ * (`chrome.$touch-floor`). Upright the row sits beside Bag and Menu. On its
+ * side it is the bar's second row, under the move cards, Bag and Menu, and
+ * the bar stands between the touch deck's corners above START (the
+ * overlay's grid and `barBand`). Until 2026-12-19 it folded away there,
+ * behind the Bag's count: the deck's diamond and START stood over the bar's
+ * one row.
  */
 @Component({
     selector: 'app-dungeon-quick-items',
@@ -475,33 +478,17 @@ import {
                 display: none;
             }
 
-            /* Phone, landscape: no strip (the Bag carries the count); the
-               deck's diamond and START stand over the bar's row there. */
-            :host-context(.phone) .strip {
-                display: none;
-            }
-
-            /* Phone, portrait (doc 69 §7): one row of four cells a page,
-               with the arrows at its sides, beside Bag and Menu. Each is a
-               finger's target, 44 CSS px (UI_TOUCH_TARGET_PX): --ui-real-px
-               is one CSS px in design px whatever the scale (the player's UI
-               size included), so this is 44 real px on every phone, and
-               never under the desktop's 54 design px. Never vw / vh. */
-            $touch-floor: max(54px, calc(44 * var(--ui-real-px, 1px)));
-
+            /* Phone, either way up (doc 69 §7): one row of four cells a
+               page, with the arrows at its sides. Each is a finger's target,
+               44 CSS px (chrome.$touch-floor, UI_TOUCH_TARGET_PX). Upright
+               the row sits beside Bag and Menu; on its side under them (the
+               overlay's grid, below). */
             :host-context(.phone) {
                 padding: 4px 6px;
+                --quick-slot-size: #{chrome.$touch-floor};
             }
 
-            :host-context(.phone.portrait) {
-                --quick-slot-size: #{$touch-floor};
-            }
-
-            :host-context(.phone.portrait) .strip {
-                display: grid;
-            }
-
-            :host-context(.phone.portrait) .pager {
+            :host-context(.phone) .pager {
                 width: var(--quick-slot-size);
             }
 
@@ -509,10 +496,27 @@ import {
                 flex-direction: row;
             }
 
-            /* Bag and Menu beside the row: as tall as a slot (the row
-               stretches them) and at least as wide */
-            :host-context(.phone.portrait) .sys {
+            /* Bag and Menu: as tall as a slot (a row stretches them) and at
+               least as wide */
+            :host-context(.phone) .sys {
                 min-width: max(96px, var(--quick-slot-size));
+                min-height: var(--quick-slot-size);
+            }
+
+            /* Phone, on its side (doc 69 §7): this host steps out of the box
+               (display: contents, the overlay's rule) and its two parts are
+               cells of the bar's grid: Bag and Menu right of the move cards,
+               the row of four under them, centered. The host's padding went
+               with its box, so each part pads itself. */
+            :host-context(.phone.landscape) .strip {
+                grid-area: strip;
+                justify-self: center;
+                padding: 0 6px 6px;
+            }
+
+            :host-context(.phone.landscape) .system {
+                grid-area: system;
+                padding: 6px;
             }
 
             /* The count follows the word, in the row: a corner badge sat
@@ -599,8 +603,8 @@ export class DungeonQuickItemsComponent {
         return restOfBag(this.store.inventory(), slotted);
     });
 
-    /** A phone held upright: a page is one row of four (doc 69 §7). */
-    protected readonly phoneRowShown = computed(() => this.layout.phone() && this.layout.portrait());
+    /** A phone, either way up: a page is one row of four (doc 69 §7). */
+    protected readonly phoneRowShown = computed(() => this.layout.phone());
 
     /** Every page: the quick slots, then the rest of the bag. */
     readonly pages = computed((): StripPage[] =>
