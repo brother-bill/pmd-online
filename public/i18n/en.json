@@ -20672,7 +20672,8 @@
                 "page": "{{page}}/{{total}}",
                 "page_quick": "Quick slots {{from}} to {{to}}, page {{page}} of {{total}}",
                 "page_bag": "Rest of the bag, page {{page}} of {{total}}",
-                "page_hint": "{{label}} ({{key}} or {{pad}})"
+                "page_hint": "{{label}} ({{key}} or {{pad}})",
+                "system_aria": "Bag and menu"
             },
             "team": {
                 "aria": "Team",
@@ -20685,7 +20686,10 @@
                 "title": "Requests {{done}}/{{taken}}",
                 "title_aria": "Requests: {{done}} of {{taken}} done",
                 "none": "No requests taken. The square's board has some.",
-                "fold": "Requests"
+                "fold": "Requests",
+                "scroll_up": "Scroll the requests up",
+                "scroll_down": "Scroll the requests down",
+                "scroll_hint": "More requests than fit: the arrow keys or the d-pad scroll the list."
             },
             "toolbar": {
                 "aria": "HUD view",
@@ -20746,7 +20750,7 @@
             },
             "map": {
                 "label": "Floor map: walk to a spot",
-                "hint": "Click or tap a spot to walk there. Or move the cursor with the arrow keys or the d-pad, and press Enter, Space or Ⓐ to walk there. Esc or Ⓑ goes back.",
+                "hint": "Click or tap a spot to walk there. Or press Enter, Space or Ⓐ to bring up the cursor, move it with the arrow keys or the d-pad, and press Enter, Space or Ⓐ again to walk there. Esc or Ⓑ puts the cursor away.",
                 "cursor": "{{where}}: {{what}}",
                 "joiner": ", ",
                 "east": "{{n}} east",

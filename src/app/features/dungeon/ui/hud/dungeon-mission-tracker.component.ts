@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    ElementRef,
+    afterRenderEffect,
+    computed,
+    inject,
+    signal,
+    viewChild,
+} from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
@@ -7,6 +17,9 @@ import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.ser
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
+import { PmdPagerDirective } from '../../../../shared/components/cursor-list/pmd-pager.directive';
+import type { PageDirection } from '../../../../core/services/input/dialog-page-input.service';
+import { SCROLL_KEYS, scrollEnds, scrollListBy, type ScrollMove } from '../../../../shared/lib/input/scroll-step';
 
 /**
  * The mark at the head of each row, by state: a checklist's tick and its
@@ -43,14 +56,30 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
  * A panel of the HUD family (#3114): `chrome.panel-frame`, the title on a
  * header strip, rows in `--dhud-text` and a done row in `--pmd-ok`, every
  * pair held to AA over a white floor in `ui-colours.config.spec.ts`.
+ *
+ * MORE THAN FITS (doc 86 §2.5, §2.6, §6 row 4). Past its slot the list
+ * scrolls inside the card, and then the title row grows a ▲ and a ▼, each
+ * disabled (never hidden) at its end, so the player sees there is more and
+ * a pointer can reach it. They are pointer controls (tabindex -1), as the
+ * quick strip's ‹ › are: the group's one stop stays the fold button, and
+ * from it Up and Down scroll the list a row, Home and End to its ends,
+ * and PageUp / PageDown or the pad's LT / RT a card's height
+ * (`appPmdPager`). The d-pad arrives as those arrows from the HUD's focus
+ * pad. At an end the key is left unanswered.
  */
 @Component({
     selector: 'app-dungeon-mission-tracker',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective],
+    imports: [LibGameButtonDirective, PmdPagerDirective],
     template: `
-        <aside class="tracker" data-hud-obstacle [class.collapsed]="collapsed()" [attr.aria-label]="t('dungeon.hud.requests.aria')">
+        <aside
+            class="tracker"
+            data-hud-obstacle
+            appPmdPager
+            (pmdPageTurn)="pageBy($event)"
+            [class.collapsed]="collapsed()"
+            [attr.aria-label]="t('dungeon.hud.requests.aria')">
             <div class="title">
                 <span class="count" aria-hidden="true">{{
                     t('dungeon.hud.requests.title', { done: counts().done, taken: counts().taken })
@@ -58,6 +87,36 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                 <span class="sr-only">{{
                     t('dungeon.hud.requests.title_aria', { done: counts().done, taken: counts().taken })
                 }}</span>
+                @if (scrolls()) {
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="ghost"
+                    class="scroll up"
+                    tabindex="-1"
+                    aria-controls="dhud-requests-list"
+                    [disabled]="!more().up"
+                    [attr.aria-label]="t('dungeon.hud.requests.scroll_up')"
+                    [title]="t('dungeon.hud.requests.scroll_up')"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="scroll('row-up')">
+                    <span aria-hidden="true">▲</span>
+                </button>
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="ghost"
+                    class="scroll down"
+                    tabindex="-1"
+                    aria-controls="dhud-requests-list"
+                    [disabled]="!more().down"
+                    [attr.aria-label]="t('dungeon.hud.requests.scroll_down')"
+                    [title]="t('dungeon.hud.requests.scroll_down')"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="scroll('row-down')">
+                    <span aria-hidden="true">▼</span>
+                </button>
+                }
                 <button
                     type="button"
                     libGameBtn
@@ -66,14 +125,19 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                     aria-controls="dhud-requests-list"
                     [attr.aria-expanded]="!collapsed()"
                     [attr.aria-label]="t('dungeon.hud.requests.fold')"
+                    [attr.aria-describedby]="scrolls() ? 'dhud-requests-scroll-hint' : null"
                     [title]="foldKey()"
                     (mousedown)="$event.preventDefault()"
+                    (keydown)="onFoldKey($event)"
                     (click)="toggle()">
                     <span class="key" aria-hidden="true">{{ foldKey() }}</span>
                     <span class="chevron" aria-hidden="true">{{ collapsed() ? '▴' : '▾' }}</span>
                 </button>
+                @if (scrolls()) {
+                <span id="dhud-requests-scroll-hint" class="sr-only">{{ t('dungeon.hud.requests.scroll_hint') }}</span>
+                }
             </div>
-            <div id="dhud-requests-list" class="body" [hidden]="collapsed()">
+            <div #list id="dhud-requests-list" class="body" [hidden]="collapsed()" (scroll)="measure()">
                 @if (store.missionObjectives().length > 0) {
                 <ul class="objectives">
                     @for (objective of store.missionObjectives(); track objective.label) {
@@ -164,6 +228,22 @@ export function requestCounts(objectives: readonly { done: boolean }[]): { done:
                 margin: -10px 0;
                 padding: 0 6px;
                 font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
+                font-size: calc(10px * var(--ui-font-scale, 1));
+                line-height: 1;
+            }
+
+            /* ▲ ▼ over a list that scrolls: as tall to the touch as the
+               fold (SC 2.5.8), narrow, and shown only while there is more
+               than fits; disabled, not hidden, at an end (doc 86 §2.5). */
+            .scroll {
+                pointer-events: auto;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                min-width: max(var(--ui-target-min, 24px), 28px);
+                min-height: 44px;
+                margin: -10px 0;
+                padding: 0 4px;
                 font-size: calc(10px * var(--ui-font-scale, 1));
                 line-height: 1;
             }
@@ -263,5 +343,59 @@ export class DungeonMissionTrackerComponent {
 
     toggle(): void {
         this.ui.toggleDungeonHudFold('requests', this.layout.phone());
+    }
+
+    private readonly list = viewChild.required<ElementRef<HTMLElement>>('list');
+
+    /** Whether the list is more than its box shows, above and below (`scrollEnds`). */
+    protected readonly more = signal({ up: false, down: false });
+    /** Whether the list scrolls at all: the ▲ ▼ and the keys exist only then. */
+    protected readonly scrolls = computed(() => this.more().up || this.more().down);
+
+    constructor() {
+        // Measured after every render that can change it (a request taken or
+        // ticked, the fold), on a scroll, and when the slot resizes.
+        afterRenderEffect(() => {
+            this.store.missionObjectives();
+            this.collapsed();
+            this.measure();
+        });
+        if (typeof ResizeObserver !== 'undefined') {
+            const resize = new ResizeObserver(() => this.measure());
+            afterRenderEffect({ read: () => resize.observe(this.list().nativeElement) });
+            inject(DestroyRef).onDestroy(() => resize.disconnect());
+        }
+    }
+
+    protected measure(): void {
+        const box = this.list().nativeElement;
+        const next = this.collapsed()
+            ? { up: false, down: false }
+            : scrollEnds({ scrollTop: box.scrollTop, clientHeight: box.clientHeight, scrollHeight: box.scrollHeight });
+        const now = this.more();
+        if (next.up !== now.up || next.down !== now.down) this.more.set(next);
+    }
+
+    /** One move of the list; false at that end, or when it does not scroll. */
+    scroll(move: ScrollMove): boolean {
+        if (this.collapsed()) return false;
+        const box = this.list().nativeElement;
+        const moved = scrollListBy(box, Array.from(box.querySelectorAll('.objective')), move);
+        this.measure();
+        return moved;
+    }
+
+    /** The fold button is the group's one stop: from it the arrows, Home and End scroll the list. */
+    protected onFoldKey(event: KeyboardEvent): void {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        const move = SCROLL_KEYS[event.key];
+        // PageUp / PageDown come through the pager, with the pad's LT / RT.
+        if (!move || move === 'page-up' || move === 'page-down') return;
+        if (this.scroll(move)) event.preventDefault();
+    }
+
+    /** PageUp / PageDown or LT / RT while focus is in the card (`appPmdPager`). */
+    protected pageBy(direction: PageDirection): void {
+        this.scroll(direction > 0 ? 'page-down' : 'page-up');
     }
 }
