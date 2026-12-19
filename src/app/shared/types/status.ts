@@ -53,6 +53,11 @@
  * The eleventh is Charged (#6486, part 21), the main series' Charge effect,
  * whose producers are two ABILITIES, Wind Power and Electromorphosis. The
  * move Charge still only raises a stage (its own audit's business).
+ *
+ * Wide Open (doc 83 §3.11) is the drawback Glaive Rush lays on its own user
+ * when it lands, the dex's `self.volatileStatus` (`MoveMechanicFields.
+ * selfStatus`): until the holder's next turn, every strike on it hits and
+ * deals double damage.
  */
 export type StatusType =
     | 'sleep'
@@ -173,4 +178,9 @@ export type StatusType =
     /** Slip (Slip Seed, EoS): the holder can walk on water. Not lava, not a chasm. */
     | 'slip'
     /** Charged (Wind Power, Electromorphosis): its next Electric-type move deals double damage. */
-    | 'charged';
+    | 'charged'
+    /**
+     * Wide Open (Glaive Rush, doc 83 §3.11): until its next turn, every
+     * strike on it hits and deals double damage.
+     */
+    | 'wideOpen';

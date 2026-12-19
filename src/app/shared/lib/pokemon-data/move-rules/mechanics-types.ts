@@ -161,6 +161,8 @@ export interface MoveMechanicsOverride {
     readonly charge?: boolean;
     readonly recharge?: boolean;
     readonly repeatLockout?: boolean;
+    /** The state a landed hit lays on the user (`resolveSelfStatus`), `null` for none. */
+    readonly selfStatus?: StatusType | null;
     readonly guard?: MoveGuard | null;
     readonly breaksScreens?: boolean;
     readonly swapsBehind?: boolean;

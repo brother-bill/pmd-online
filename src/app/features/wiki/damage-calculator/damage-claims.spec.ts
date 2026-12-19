@@ -148,7 +148,7 @@ function foe(species: string, ability?: string, flags: Partial<DungeonEntity> = 
 const status = (type: EntityStatus['type']): EntityStatus => ({ type, turnsLeft: -1 });
 
 const NO_LAYERS: LandedDamageLayers = {
-    flat: false, burnWeakened: false, enemyTuning: null, screenScalar: 1, floorScalar: 1,
+    flat: false, burnWeakened: false, enemyTuning: null, screenScalar: 1, floorScalar: 1, wideOpenScalar: 1,
 };
 
 /** The strike count the resolver rolls: the dex's `multihit` read as a hit count, then `rollHitCount`. */
@@ -548,11 +548,15 @@ describe('damage claims: the resolver\'s layers (combat-resolver.ts, landed-dama
         expect(tuned.landed).toBe(Math.floor(9 * BALANCE.screenDamageScalar));
         expect(landedDamage(1, { ...NO_LAYERS, screenScalar: BALANCE.screenDamageScalar }).landed).toBe(1);
         expect(landedDamage(10, { ...NO_LAYERS, floorScalar: 0.5, screenScalar: 0.5 }).landed).toBe(2);
+        // Wide Open (Glaive Rush) doubles, in the same product as the screen.
+        expect(landedDamage(10, { ...NO_LAYERS, wideOpenScalar: BALANCE.wideOpenDamageScalar }).landed).toBe(20);
+        expect(landedDamage(7, { ...NO_LAYERS, screenScalar: 0.5, wideOpenScalar: 2 }).landed).toBe(7);
     });
 
     it('the fixed-damage and one-hit-KO families skip every layer', () => {
         expect(landedDamage(20, {
             flat: true, burnWeakened: true, enemyTuning: { range: 'front-10' }, screenScalar: 0.5, floorScalar: 0.5,
+            wideOpenScalar: 2,
         }).landed).toBe(20);
     });
 

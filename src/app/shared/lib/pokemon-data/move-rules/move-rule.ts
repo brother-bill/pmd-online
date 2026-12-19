@@ -201,6 +201,12 @@ export interface MoveMechanicFields {
     /** `status-chance.ts`: the dex's top-level volatile (Wrap's trap, Confuse Ray's confusion). */
     readonly volatileStatus: string | null;
     /**
+     * `status-chance.ts`: the state a damaging move's landed hit lays on its
+     * own user, the dex's `self.volatileStatus` mapped (Glaive Rush's Wide
+     * Open). `null` for none. A recharge is `recharge`'s, not this.
+     */
+    readonly selfStatus: StatusType | null;
+    /**
      * `recoil-drain.ts`: after a hit that dealt damage, the user takes this
      * share of its own MAX HP, at least 1 (`recoilDamage`; Take Down, Brave
      * Bird). Not a share of the damage, as EoS charges it.

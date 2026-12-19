@@ -247,7 +247,7 @@
             "reason": "internal 149: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/status-engine.ts": {
-            "count": 19,
+            "count": 20,
             "reason": "data-known 19: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
         },
         "src/app/features/dungeon/lib/turn-system/strike-inputs.ts": {
@@ -623,7 +623,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1494,
+            "count": 1496,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {

@@ -203,6 +203,31 @@ export function resolveVolatileStatus(input: MoveRuleInput): Resolved<string | n
 }
 
 /**
+ * The dex's `self.volatileStatus` ids this game lays on the move's user, and
+ * the state each one is. A whitelist, as `mapDexStatus` is: `mustrecharge`
+ * is `resolveRecharge`'s, and the rest (Outrage's `lockedmove`, Rage, Roost,
+ * Uproar) are not states here.
+ */
+const DEX_SELF_STATUS: Readonly<Record<string, StatusType>> = {
+    // Glaive Rush (doc 83 §3.11): until its next turn the user is hit by
+    // every strike, for double damage.
+    glaiverush: 'wideOpen',
+};
+
+/**
+ * The state a damaging move's landed hit lays on its own user (doc 83
+ * §3.11): override, then the dex's `self.volatileStatus` through
+ * `DEX_SELF_STATUS`.
+ */
+export function resolveSelfStatus(input: MoveRuleInput): Resolved<StatusType | null> {
+    const volatile = input.dex?.self?.volatileStatus;
+    return resolveLayers({
+        override: input.mechanics?.selfStatus,
+        dex: volatile ? byId(DEX_SELF_STATUS, String(volatile)) ?? null : null,
+    });
+}
+
+/**
  * Doc 83 §4.1's cap for a move EoS never had, 0 to 1:
  * `BALANCE.nonEosStatusChanceCap` when one of `statuses` costs turns and
  * the dex chance is above the cap, nothing (the dex stands) otherwise.
@@ -249,5 +274,6 @@ export const statusChanceRule: MoveCategoryRule = {
     matches: (_input, fields) =>
         isStatusChanceStatus(fields.status ? mapDexStatus(fields.status) : null) ||
         isStatusChanceStatus(fields.volatileStatus ? mapDexStatus(fields.volatileStatus) : null) ||
+        fields.selfStatus !== null ||
         fields.effects.some(effect => isStatusChanceStatus(effect.lays) || effect.laysOneOf !== null),
 };

@@ -17,7 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **751** moves; **435** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **559** are in an enemy, boss or dojo kit; **108** reach a starter or partner by level 20.
 - **226** carry a risk flag: 79 can chain-disable, 128 can one-shot, 34 reach past walls.
-- **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **12** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
+- **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **11** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -77,7 +77,6 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 | Move | Gap | File | Source |
 |---|---|---|---|
 | Core Enforcer | plain damage: no Gastro Acid on the target, whose "already moved this turn" condition needs a dungeon reading | `src/app/shared/lib/pokemon-data/move-rules/status-chance.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Core_Enforcer_(move)) |
-| Glaive Rush | plain damage: the user is never left Wide Open, a state no body here has | `src/app/features/dungeon/lib/turn-system/status-engine.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Glaive_Rush_(move)) |
 | Smack Down | plain damage: no Grounded status | `src/app/shared/lib/pokemon-data/move-rules/status-chance.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Smack_Down_(move)) |
 | Throat Chop | plain damage: no Throat Chop status | `src/app/shared/lib/pokemon-data/move-rules/status-chance.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Throat_Chop_(move)) |
 
@@ -101,7 +100,7 @@ None today.
 - #5461 The range and field category's differences: Expanding Force (one target on Psychic Terrain too: the main series spreads it to every foe, and a move's range here cannot change with the floor).
 - #5461 The self-KO category's differences: Double Shock (plain damage: the user keeps its Electric type and can repeat it, Burn Up's price, which no move here pays).
 - #5461 The stat moves category's differences: Clear Smog (plain damage: the target's stages are not reset), Fell Stinger (plain damage: no Attack rise on a knockout), Spectral Thief (plain damage: no raised stage changes hands).
-- #5461 The status category's differences: Core Enforcer (plain damage: no Gastro Acid on the target, whose "already moved this turn" condition needs a dungeon reading), Glaive Rush (plain damage: the user is never left Wide Open, a state no body here has), Smack Down (plain damage: no Grounded status), Throat Chop (plain damage: no Throat Chop status).
+- #7114 The status category's differences: Core Enforcer (plain damage: no Gastro Acid on the target, whose "already moved this turn" condition needs a dungeon reading), Smack Down (plain damage: no Grounded status), Throat Chop (plain damage: no Throat Chop status).
 
 ## Every move
 
@@ -370,7 +369,7 @@ None today.
 | Gigaton Hammer |  | deferred |   | L1 |   |   | KO 69% HP | same |
 | Glacial Lance |  |   |   | L1 |   |   | KO 53% HP | same |
 | Glaciate |  | stat-stages, range | range eos, side stages rule | L1 | boss: Kyurem |   | wall room | same |
-| Glaive Rush |  |   |   | L1 |   |   | KO 53% HP | differs (status) |
+| Glaive Rush |  | status-chance |   | L1 |   |   | KO 53% HP | same |
 | Glare | ✓ | status-chance | accuracy eos, range eos | L13 E6 | Dunsparce, Ekans |   | chain paralysis | same |
 | Grass Knot | ✓ | fixed-damage | range eos, damage rule override | L5 TM | Pansage |   |   | same |
 | Grass Pledge |  |   |   | TM |   |   |   |   |

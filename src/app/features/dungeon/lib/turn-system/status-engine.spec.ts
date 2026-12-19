@@ -390,6 +390,9 @@ describe('StatusEngine', () => {
                 'destinyBond',
                 // The Dropeye Seed's state (#6643): timed, 40-49 turns.
                 'dropeye',
+                // Glaive Rush's Wide Open (doc 83 §3.11): a price its user
+                // pays, timed, so a tile takes it off as it takes a recharge.
+                'wideOpen',
             ]);
         });
 

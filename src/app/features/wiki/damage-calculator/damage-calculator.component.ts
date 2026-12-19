@@ -231,7 +231,7 @@ export class DamageCalculatorComponent {
     protected setFoe(foe: FoeKind): void { this.update(inputs => ({ ...inputs, foe })); }
     protected setTeamSize(teamSize: number): void { this.update(inputs => ({ ...inputs, teamSize })); }
     protected setWeather(weather: string): void { this.update(inputs => ({ ...inputs, weather: weather as CalcWeather })); }
-    protected setFlag(flag: 'critical' | 'burned' | 'screen', on: boolean): void {
+    protected setFlag(flag: 'critical' | 'burned' | 'screen' | 'wideOpen', on: boolean): void {
         this.update(inputs => ({ ...inputs, [flag]: on }));
     }
 

@@ -463,6 +463,9 @@ function statusParams(status: EntityStatus): Record<string, string | number> {
         case 'charged':
             // Wind Power and Electromorphosis's charge (#6486, part 21).
             return { scalar: BALANCE.abilities.chargedPowerScalar };
+        case 'wideOpen':
+            // Glaive Rush's drawback (doc 83 §3.11).
+            return { scalar: BALANCE.wideOpenDamageScalar };
         case 'dropeye':
             // The box on a floor with no darkness; a dark floor's own box is
             // the sentence's "or a dark floor's own distance".
