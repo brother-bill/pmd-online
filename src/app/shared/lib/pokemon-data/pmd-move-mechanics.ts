@@ -39,6 +39,7 @@ import {
     eosStatusMoveAccuracy,
     randomStatusChoices,
     randomStatusEffectChance,
+    resolveMovedTargetStatus,
     resolveStatus,
     resolveVolatileStatus,
     statusChanceRule,
@@ -230,6 +231,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         guard: resolveGuard(input),
         swapsBehind: resolveSwapsBehind(input),
         allyHeal: resolveAllyHeal(input),
+        movedTargetStatus: resolveMovedTargetStatus(input),
     };
     const fields: MoveMechanicFields = {
         accuracy: input.accuracy,
@@ -254,6 +256,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         guard: resolved.guard.value,
         swapsBehind: resolved.swapsBehind.value,
         allyHeal: resolved.allyHeal.value,
+        movedTargetStatus: resolved.movedTargetStatus.value,
     };
     const sources: Readonly<Record<MechanicField, MechanicSource>> = Object.freeze({
         accuracy: accuracySource(id),
@@ -277,6 +280,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         guard: resolved.guard.source,
         swapsBehind: resolved.swapsBehind.source,
         allyHeal: resolved.allyHeal.source,
+        movedTargetStatus: resolved.movedTargetStatus.source,
     });
 
     return Object.freeze({

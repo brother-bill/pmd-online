@@ -390,6 +390,8 @@ describe('StatusEngine', () => {
                 'destinyBond',
                 // The Dropeye Seed's state (#6643): timed, 40-49 turns.
                 'dropeye',
+                // Smack Down's Grounded (doc 83 §3.11): a foe's doing, timed.
+                'grounded',
             ]);
         });
 

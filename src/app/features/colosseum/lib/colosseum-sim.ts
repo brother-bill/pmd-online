@@ -329,6 +329,11 @@ export class ColosseumSim {
     private readonly turnLimit: number;
     private claimed: Set<string> | null = null;
     private turnNumber = 0;
+    /**
+     * Core Enforcer (doc 83 §3.11): the turn each fighter last used a move
+     * or the regular attack on (`noteActed`), as the turn engine's record.
+     */
+    private readonly actedOnTurn = new Map<string, number>();
     private strikeCount = 0;
     private log: ColosseumEvent[] = [];
     /** The turn's attacker reactions, beside `log` (never in it: the fingerprint hashes the log). */
@@ -1093,6 +1098,12 @@ export class ColosseumSim {
             canMoveTo: (_entity, pos) => this.canMoveTo(pos),
             isWalkable: pos => this.inPit(pos),
             getTurnNumber: () => this.turnNumber,
+            // Core Enforcer: strikes resolve one at a time in initiative
+            // order, so "already moved this turn" reads as on a floor.
+            noteActed: entity => {
+                this.actedOnTurn.set(entity.id, this.turnNumber);
+            },
+            hasActedThisTurn: entity => this.actedOnTurn.get(entity.id) === this.turnNumber,
             getPhase: () => 'enemy',
             // Silent, except that a recorded strike hears which ability a
             // reaction came from (`ColosseumReaction.ability`).

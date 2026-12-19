@@ -138,11 +138,11 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Fell_Stinger_(move)`,
     },
     smackdown: {
-        explorers: 'Gates to Infinity and Super Mystery Dungeon: a Flying or levitating enemy is left Grounded, so Ground moves hit it.',
-        differs: true,
-        gap: 'plain damage: no Grounded status',
-        owner: 'status-chance',
-        file: 'src/app/shared/lib/pokemon-data/move-rules/status-chance.ts',
+        explorers: 'Gates to Infinity and Super Mystery Dungeon: a Flying or levitating enemy is left Grounded, so Ground moves hit it. Here: the dex\'s `smackdown` volatile maps to `grounded` on every landed hit of a body that flies or floats (Thousand Arrows lays the same), and Levitate, a Flying type\'s Ground resistance and Magnet Rise stop no Ground move while it holds.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/dex-status.ts',
         source: `${BP}Smack_Down_(move)`,
     },
     throatchop: {
@@ -214,10 +214,10 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Bolt_Beak_(move)`,
     },
     coreenforcer: {
-        explorers: 'No Mystery Dungeon game. Main series: damage, and the target\'s Ability is suppressed if it already moved that turn (Gastro Acid\'s state).',
-        differs: true,
-        gap: 'plain damage: no Gastro Acid on the target, whose "already moved this turn" condition needs a dungeon reading',
-        owner: 'status-chance',
+        explorers: 'No Mystery Dungeon game. Main series: damage, and the target\'s Ability is suppressed if it already moved that turn (Gastro Acid\'s state). Here: a landed hit lays `gastroAcid` on a target that has used a move or the regular attack this round (field `movedTargetStatus`, the turn engine\'s `hasActedThisTurn`).',
+        differs: false,
+        gap: '',
+        owner: 'none',
         file: 'src/app/shared/lib/pokemon-data/move-rules/status-chance.ts',
         source: `${BP}Core_Enforcer_(move)`,
     },
@@ -610,6 +610,9 @@ export const AUDIT_TRACKING: Readonly<Record<string, Tracking>> = {
  * repository: every category commit cites the parent ("Stat moves: … (#5461)",
  * "(#5461, deferred)"), and the owner confirmed on 2026-12-12 that there are
  * no separate child tickets, so each row cites #5461. A category with no row renders its Open items bullet with no ticket.
+ * The status row cites #7114 since 2026-12-19: that ticket fixes the move
+ * gaps doc 83a lists (Smack Down and Core Enforcer in this change) and owns
+ * what is left of them.
  */
 export const CATEGORY_TICKETS: Readonly<Partial<Record<Exclude<ReferenceOwner, 'none'>, Tracking>>> = {
     'multi-hit': { ticket: '#5461' },
@@ -619,7 +622,8 @@ export const CATEGORY_TICKETS: Readonly<Partial<Record<Exclude<ReferenceOwner, '
     deferred: { ticket: '#5461' },
     trapping: { ticket: '#5461' },
     'stat-stages': { ticket: '#5461' },
-    'status-chance': { ticket: '#5461' },
+    // The status category's remaining gaps (Throat Chop, Glaive Rush) are #7114's.
+    'status-chance': { ticket: '#7114' },
     protection: { ticket: '#5461' },
     counter: { ticket: '#5461' },
     'self-ko': { ticket: '#5461' },
