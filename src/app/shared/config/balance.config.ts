@@ -1556,6 +1556,20 @@ export const BALANCE = {
      */
     outlawStatScalar: 1.1,
     /**
+     * Levels a mission outlaw stands over its floor (doc 05 §1,
+     * `outlawLevel`), never past `MAX_LEVEL`: a KO'd outlaw can be
+     * recruited, and a level-98 floor made a level-101 Pawniard
+     * (Discord, 2026-12-12).
+     */
+    outlawLevelBonus: 3,
+    /**
+     * Levels a Pit trial's boss stands over the Pit floor's enemies
+     * (`pitBossLevel`), never past `MAX_LEVEL`: the trial prize is the boss
+     * itself, and floor 125's level-100 enemies made a level-105 shiny
+     * (Discord, 2026-12-12).
+     */
+    pitBossLevelBonus: 5,
+    /**
      * The personality quiz's balanced draw (owner 2026-12-02: "all starter
      * pokemon are correctly and fairly available"): each question of a
      * sitting is the best-balancing of this many candidates drawn at random

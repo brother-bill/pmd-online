@@ -4,6 +4,7 @@ import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
 import { FakeCollection } from '../database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { defaultRosterFilters } from '../../../shared/lib/roster/roster-query';
 import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
 import { RosterIdentityService } from './roster-identity.service';
@@ -72,6 +73,17 @@ describe('SaveService — roster cap (doc 28 §4)', () => {
         await save.addToRoster('Eevee', 5, { origin: 'wild' });
         expect(await save.getRosterCount()).toBe(BALANCE.rosterCap);
         expect(await save.canAddToRoster()).toBe(false);
+    });
+
+    it('never writes a Pokémon above MAX_LEVEL, whatever level it joins at (Discord 2026-12-12)', async () => {
+        const { save } = setup([]);
+
+        const prize = await save.addToRoster('Giratina', 105, { origin: 'boss', toStorage: true });
+        const wild = await save.addToRoster('Eevee', 42, { origin: 'wild' });
+
+        expect(prize.level).toBe(MAX_LEVEL);
+        expect(wild.level).toBe(42);
+        expect((await save.getRoster()).find(r => r.id === prize.id)?.level).toBe(MAX_LEVEL);
     });
 
     it('reports usage for the cap meter', async () => {

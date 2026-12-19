@@ -121,6 +121,7 @@ import {
     reformStats,
     createKecleonStats,
     createOutlawStats,
+    outlawLevel,
     addCombatBonus,
     getDefaultMoveset,
     canEnterTile,
@@ -13728,8 +13729,8 @@ export class DungeonScene extends BaseScene {
         if (!pos) return false;
         const sprite = getPMDSpriteInfo(mission.target);
 
-        // Outlaws run +3 levels with a slight stat edge (doc 05 §1)
-        const level = this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) + 3;
+        // Outlaws run a few levels over the floor, capped, with a slight stat edge (doc 05 §1)
+        const level = outlawLevel(this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()));
         const moves = await getDefaultMoveset(mission.target, level);
         const manager = await this.pokemonLoader.loadPokemon(
             this,

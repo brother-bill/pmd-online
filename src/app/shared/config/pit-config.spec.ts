@@ -1,5 +1,6 @@
 import {
     isPitBossFloor,
+    pitBossLevel,
     pitEnemyLevel,
     pitFloorInBand,
     pitSegmentFloor,
@@ -11,6 +12,8 @@ import {
     pitName,
 } from './pit-config';
 import { DUNGEON_REGISTRY } from './dungeon-registry';
+import { BALANCE } from './balance.config';
+import { MAX_LEVEL } from '../types/pokemon';
 import { enInstant } from '../../../testing/en-pack';
 
 describe('pit config (endless mode)', () => {
@@ -77,5 +80,15 @@ describe('pit config (endless mode)', () => {
         expect(pitEnemyLevel(1)).toBeLessThanOrEqual(5); // fair to level-5 entrants
         expect(pitEnemyLevel(50)).toBeGreaterThan(pitEnemyLevel(10));
         expect(pitEnemyLevel(500)).toBe(100);
+    });
+
+    it('keeps the trial boss over its floor and never above MAX_LEVEL (Discord 2026-12-12)', () => {
+        expect(pitBossLevel(50)).toBe(pitEnemyLevel(50) + BALANCE.pitBossLevelBonus);
+        // Floor 125 was a level-105 shiny prize.
+        expect(pitEnemyLevel(125)).toBe(MAX_LEVEL);
+        expect(pitBossLevel(125)).toBe(MAX_LEVEL);
+        for (let floor = PIT_BOSS_INTERVAL; floor <= 2000; floor += PIT_BOSS_INTERVAL) {
+            expect(pitBossLevel(floor)).toBeLessThanOrEqual(MAX_LEVEL);
+        }
     });
 });

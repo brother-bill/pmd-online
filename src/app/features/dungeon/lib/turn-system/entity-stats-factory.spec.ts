@@ -3,9 +3,26 @@ import {
     createKecleonStats,
     createRosterStats,
     getDefaultMoveset,
+    outlawLevel,
     reformStats,
 } from './entity-stats-factory';
 import { getPMDSpecies, megaFormes, unlockedIqSkills } from '../../../../shared/lib/pokemon-data';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import { MAX_LEVEL } from '../../../../shared/types/pokemon';
+
+describe('outlawLevel (doc 05 §1)', () => {
+    it('stands a few levels over its floor', () => {
+        expect(outlawLevel(40)).toBe(40 + BALANCE.outlawLevelBonus);
+    });
+
+    it('never spawns a mission target above MAX_LEVEL, however high the floor (Discord 2026-12-12)', () => {
+        // A KO'd outlaw can be recruited at its own level: a level-98 floor
+        // made a level-101 Pawniard.
+        for (let floor = MAX_LEVEL - BALANCE.outlawLevelBonus; floor <= MAX_LEVEL; floor++) {
+            expect(outlawLevel(floor)).toBe(MAX_LEVEL);
+        }
+    });
+});
 
 describe('getDefaultMoveset', () => {
     it('only rolls level-up moves learnable at or below the level', async () => {
