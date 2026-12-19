@@ -338,5 +338,22 @@
  *     the last shipped version, 17, is refused by name: its floors may be
  *     other floors (18's Monster Houses and stairs check), its Pokémon
  *     other moves, its items other items and its deep stalls other wares.
+ * 20 — buried items lie only in walls something can open (player report
+ *     2026-12-10, owner 2026-12-16: X-Ray Specs showed loot in the floor's
+ *     border, which nothing can break). The generator flags `f_item` on any
+ *     wall, the outer border and other impassable rock included (221 of
+ *     1,916 flagged walls over 400 floors of four dungeons, on 156 of
+ *     them). `buryItems` now buries only in a wall `canBreakWall` passes,
+ *     the one rule Rock Smash, a Tunnel Wand, an Absolute Mover and a
+ *     Ghost's phasing read. A flagged wall it passes over still spends its
+ *     draws on the buried stream, so every item in a wall that can be
+ *     opened is the one 19 put there, and a floor holds fewer buried items
+ *     only by the ones nobody could reach. Comparing the pinned floors
+ *     field by field, only Surrounded Sea B1F moved, in `buried` alone (its
+ *     Sitrus Berry in the right-hand border at 55,12 is gone); Tiny Woods
+ *     and Sky Tower bury nothing in rock nothing opens. Tiles, floor items,
+ *     traps, spawn tiles, wild movesets and both streams are 19's. A v19
+ *     code's floor promised an item a v20 floor does not have, so it is
+ *     refused by name.
  */
-export const GENERATOR_VERSION = 19;
+export const GENERATOR_VERSION = 20;

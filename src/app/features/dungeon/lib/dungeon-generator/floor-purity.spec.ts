@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 19;
+const PINNED_GENERATOR_VERSION = 20;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -128,8 +128,13 @@ const PINNED: Record<string, number> = {
     // the later draws shifted). Tiny Woods and Sky Tower have no rows, and
     // neither hash moved. The Y-Ray Specs' deep stall is no part of the
     // fingerprint.
+    // v20 (player report 2026-12-10): `buryItems` buries only in a wall
+    // `canBreakWall` passes, still spending the draws of a flagged wall it
+    // passes over. Surrounded Sea B1F moved, in `buried` alone: its Sitrus
+    // Berry in the border (55,12) is gone, its other two are 19's. Tiny
+    // Woods and Sky Tower bury nothing in such rock, and did not move.
     'tiny-woods@3#123456789': 1312936078,
-    'surrounded-sea@1#-42': 4194648783,
+    'surrounded-sea@1#-42': 535034196,
     'sky-tower@5#1592594996': 4229074423,
 };
 
