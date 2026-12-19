@@ -315,7 +315,7 @@ import { recallParty } from '../../../shared/lib/net/remembered-party';
 import {
     BOSS_BATTLE_BGM,
     MONSTER_HOUSE_BGM,
-    bgmForDungeon,
+    bgmForFloor,
 } from '../../../shared/config/music-registry';
 import {
     applyScreenFlash,
@@ -1585,8 +1585,10 @@ export class DungeonScene extends BaseScene {
     }
 
     override async onPreload() {
-        // Active main-quest run drives the tileset (doc 02); fallback = debug map
-        this.currentMapName = this.run.dungeon()?.tileset ?? this.currentMapName;
+        // Active main-quest run drives the tileset (doc 02); fallback = debug map.
+        // The floor the visit opens on picks it: a resume or a cold join deep
+        // in a long dungeon lands in its deeper section (#7034).
+        this.currentMapName = this.run.floorTileset(this.run.peekResumeFloor() ?? 1) ?? this.currentMapName;
         // Started before any await: `onCreate` awaits the same answer.
         const tileset = (this.visitTileset = this.chooseVisitTileset(this.currentMapName));
         // A visit restarted while this preload waited (Try again on a hung
@@ -3751,9 +3753,10 @@ export class DungeonScene extends BaseScene {
         /** The bout on the mat, or null outside the dojo (dojo-config). */
         const dojoBout = this.dojoArena ? this.run.dojoBout() : null;
 
-        // Looping dungeon BGM: one track for the whole dungeon, floors 1–5
-        // (play() no-ops when the track is already running, so per-floor
-        // rebuilds don't restart it). A story descent's deep floors lose
+        // Looping dungeon BGM: one track for the whole dungeon, or for each
+        // deeper section that has its own (`bgmForFloor`, #7034). play()
+        // no-ops when the track is already running, so per-floor rebuilds
+        // don't restart it. A story descent's deep floors lose
         // their color, then this music (doc 71 §8, `descent-silence.ts`).
         const runDef = this.run.dungeon();
         this.applyDescentWash(bossFloor);
@@ -14734,6 +14737,14 @@ export class DungeonScene extends BaseScene {
                     dungeon: this.runDungeonName() ?? '',
                 });
             }
+        } else if (!toSecretRoom) {
+            // A long dungeon's deeper section (#7034): the stairs into it
+            // change the tileset. Compared with the floor being LEFT's own
+            // tileset, not the one worn, so a floor on a stand-in does not
+            // ask the CDN again for the tileset that just failed.
+            const sectionMap = this.run.floorTileset(nextFloor);
+            const leftMap = this.run.floorTileset(nextFloor - 1);
+            if (sectionMap && sectionMap !== leftMap) this.currentMapName = sectionMap;
         }
 
         this.beginFloorEntry(nextFloor);
@@ -15074,7 +15085,8 @@ export class DungeonScene extends BaseScene {
             if (this.musicService.current() !== null) void this.musicService.stop(BALANCE.descentMusicFadeMs);
             return;
         }
-        void this.musicService.play(bgmForDungeon(def), opts);
+        const floorTileset = this.run.floorTileset(this.dungeonTurnStore.floorNumber());
+        void this.musicService.play(bgmForFloor(def, floorTileset ?? def.tileset), opts);
     }
 
     // ─── Graypatch treatment (doc 15 A1-9 arena-tint fallback until P1.6) ───

@@ -40,6 +40,7 @@ function fakeScene(def: DungeonDef) {
             isActive: () => true,
             runSeed: () => 1,
             dungeon: () => def,
+            floorTileset: () => def.tileset,
             peekResumeFloor: () => null,
             isJoiningInProgress: () => false,
             isPit: () => false,

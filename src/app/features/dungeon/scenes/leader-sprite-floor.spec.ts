@@ -173,7 +173,7 @@ function harness(manifest: PokemonManifest, state: Record<string, unknown> = {})
             resetForNewFloor: vi.fn(),
         },
         session: { isActive: () => false },
-        run: { isPit: () => false },
+        run: { isPit: () => false, floorTileset: () => null },
         floorSync: { hostCarryEscorts: vi.fn() },
         crashReports: { reportRejection: () => () => undefined },
         logger: { debug: vi.fn(), info: vi.fn() },

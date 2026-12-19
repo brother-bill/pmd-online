@@ -234,6 +234,25 @@ export interface DungeonDef {
      * `buried`, so the `def(...)` row stays one line.
      */
     buriedItemDensity?: number;
+    /**
+     * The deeper stretches of a long dungeon that wear another tileset
+     * (#7034, Discord "Dungeons need more variance", owner 2026-12-14): the
+     * unused variant of the dungeon's own tileset family, so Quicksand Cave
+     * goes down into Quicksand Pit and Temporal Tower climbs into Temporal
+     * Spire. In floor order; each holds from its `fromFloor` to the next one,
+     * the last one through the boss floor. Absent on most rows: a dungeon
+     * with no spare variant wears `tileset` all the way down. Set it with
+     * `deepSections`, read it through `tilesetForFloor`.
+     */
+    tilesetSections?: readonly TilesetSection[];
+}
+
+/** One deeper stretch of a dungeon on its own tileset (`DungeonDef.tilesetSections`). */
+export interface TilesetSection {
+    /** The first regular floor that wears it (B13F is 13). */
+    readonly fromFloor: number;
+    /** A CDN tileset name, as `DungeonDef.tileset`. */
+    readonly tileset: string;
 }
 
 /** A dungeon's halfway floor (doc 68 §3.9). */
@@ -616,6 +635,48 @@ export function levelKit(dungeon: DungeonDef, moves?: readonly string[]): Dungeo
     return { ...dungeon, boss: { ...dungeon.boss, kit: moves ?? 'level' } };
 }
 
+/**
+ * Wrap a registry row with deeper tileset stretches (`DungeonDef.tilesetSections`),
+ * as `darkened` does darkness. Each stretch starts after `after: [n, of]`, n
+ * of every `of` regular floors: Explorers of Sky's own split where the
+ * original has one (Quicksand Cave's 10 floors, then Quicksand Pit's 10:
+ * `[10, 20]`), else halfway (`[1, 2]`). Written as a share rather than a
+ * floor so an edit to `DUNGEON_FLOORS` moves the change with the dungeon's
+ * length, by `rescaleFloorBand`'s rule (whole numbers, so 13 of 23 floors on
+ * a 23-floor dungeon is exactly B14F). A stretch never starts on floor 1 and
+ * always starts on a regular floor.
+ */
+export function deepSections(
+    dungeon: DungeonDef,
+    sections: readonly { readonly tileset: string; readonly after: readonly [number, number] }[],
+): DungeonDef {
+    const lastStart = Math.max(2, dungeon.floors);
+    const tilesetSections = sections.map(({ tileset, after: [n, of] }) => ({
+        tileset,
+        fromFloor: Math.max(2, Math.min(lastStart, Math.floor((n * dungeon.floors) / of) + 1)),
+    }));
+    return { ...dungeon, tilesetSections };
+}
+
+/**
+ * The tileset floor `floor` of `dungeon` wears: the last of its
+ * `tilesetSections` that has started by then, else its own `tileset`. A
+ * floor past the last regular one (the boss floor) wears the deepest
+ * stretch. `floor` is in the dungeon's OWN floor count: a raid or a story
+ * descent maps its floor there first (`bandFloorFor`), as it does for its
+ * spawn bands.
+ */
+export function tilesetForFloor(
+    dungeon: Pick<DungeonDef, 'tileset' | 'tilesetSections'>,
+    floor: number,
+): string {
+    let tileset = dungeon.tileset;
+    for (const section of dungeon.tilesetSections ?? []) {
+        if (floor >= section.fromFloor) tileset = section.tileset;
+    }
+    return tileset;
+}
+
 /** Wrap a registry row with its own buried-item density, as `darkened` does darkness. */
 export function buried(dungeon: DungeonDef, buriedItemDensity: number): DungeonDef {
     return { ...dungeon, buriedItemDensity };
@@ -702,7 +763,19 @@ function def(
  */
 export const WESTERN_CAVE_MEWTWO_KIT: readonly string[] = ['Disable', 'Confusion', 'Barrier'];
 
-/** Doc 02 §4 — the full boss ↔ dungeon mapping, strict National Dex order. */
+/**
+ * Doc 02 §4 — the full boss ↔ dungeon mapping, strict National Dex order.
+ *
+ * `deepSections` rows (#7034): each dungeon whose tileset family has a
+ * variant no row wears (doc 02 §6's bonus pool) changes onto it partway down,
+ * at Explorers of Sky's own split where the original has one and halfway
+ * otherwise. Every section tileset is on the CDN list and worn by no other
+ * row (`dungeon-registry.spec.ts`). The `Unused` and `Test` tilesets stay
+ * dev-only, and a variant whose family has no dungeon here (Brine Cave, Zero
+ * Isle, Dark Ice Mountain, Limestone Cavern above its Deep namesake) waits
+ * for one. Spawn pools do not change with a section: each dungeon's EoS
+ * bands already climb across its floors.
+ */
 export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(1, 'Tiny Woods', 'TinyWoods', 'Bidoof', 399, ['forest'], 2),
     // Articuno is held to its level kit (owner 2026-12-06, after "hail plus
@@ -712,7 +785,7 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     // Shard, the guardian kit's picks, come off. Powder Snow's room range and
     // the hail are EoS's or milder.
     levelKit(def(2, 'Frosty Forest', 'FrostyForest', 'Articuno', 144, ['ice', 'forest'])),
-    def(3, 'Mt. Thunder', 'MtThunder', 'Zapdos', 145, ['electric', 'mountain']),
+    deepSections(def(3, 'Mt. Thunder', 'MtThunder', 'Zapdos', 145, ['electric', 'mountain']), [{ tileset: 'MtThunderPeak', after: [1, 2] }]),
     // Moltres and Mewtwo are eased as Articuno is (owner 2026-12-09,
     // docs/audit/early-xp.md): two levels off, half the HP wall, and the
     // moves their level-up list teaches them by their Lv 9 and 10 instead of
@@ -725,29 +798,33 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     // 76%, and a weak-kit starter's party to about half. With this kit it is
     // 97%, every starter's party 67% or more (doc 01, "Western Cave's Mewtwo
     // retuned", 2026-12-16).
-    levelKit(def(5, 'Western Cave', 'WesternCave1', 'Mewtwo', 150, ['cave']), WESTERN_CAVE_MEWTWO_KIT),
+    deepSections(levelKit(def(5, 'Western Cave', 'WesternCave1', 'Mewtwo', 150, ['cave']), WESTERN_CAVE_MEWTWO_KIT), [{ tileset: 'WesternCave2', after: [1, 2] }]),
     buried(def(6, 'Buried Relic', 'BuriedRelic1', 'Mew', 151, ['ruin']), 12),
     def(7, 'Lightning Field', 'LightningField', 'Raikou', 243, ['electric', 'meadow']),
     def(8, 'Deep Dark Crater', 'DeepDarkCrater', 'Entei', 244, ['fire', 'cave']),
     def(9, 'Northwind Field', 'NorthwindField', 'Suicune', 245, ['water', 'meadow']),
     def(10, 'Surrounded Sea', 'SurroundedSea', 'Lugia', 249, ['water']),
-    def(11, 'Mt. Faraway', 'MtFaraway2', 'Ho-Oh', 250, ['ice', 'mountain']),
-    def(12, 'Purity Forest', 'PurityForest2', 'Celebi', 251, ['forest']),
+    deepSections(def(11, 'Mt. Faraway', 'MtFaraway2', 'Ho-Oh', 250, ['ice', 'mountain']), [{ tileset: 'MtFaraway4', after: [1, 2] }]),
+    // Three spare variants: the forest changes every quarter of the way down.
+    deepSections(def(12, 'Purity Forest', 'PurityForest2', 'Celebi', 251, ['forest']), [{ tileset: 'PurityForest4', after: [1, 4] }, { tileset: 'PurityForest6', after: [2, 4] }, { tileset: 'PurityForest7', after: [3, 4] }]),
     def(13, 'Aegis Cave: Rock', 'RockAegisCave', 'Regirock', 377, ['rock', 'cave']),
     def(14, 'Aegis Cave: Ice', 'IceAegisCave', 'Regice', 378, ['ice', 'cave']),
     def(15, 'Aegis Cave: Steel', 'SteelAegisCave', 'Registeel', 379, ['steel', 'cave']),
     def(16, 'Pitfall Valley', 'PitfallValley1', 'Latias', 380, ['sky']),
     def(17, 'Northern Range', 'NorthernRange1', 'Latios', 381, ['sky', 'mountain']),
-    def(18, 'Stormy Sea', 'StormySea1', 'Kyogre', 382, ['water']),
+    deepSections(def(18, 'Stormy Sea', 'StormySea1', 'Kyogre', 382, ['water']), [{ tileset: 'StormySea2', after: [1, 2] }]),
     def(19, 'Magma Cavern', 'MagmaCavern2', 'Groudon', 383, ['fire', 'cave']),
     def(20, 'Sky Tower', 'SkyTower', 'Rayquaza', 384, ['sky']),
-    def(21, 'Wish Cave', 'WishCave1', 'Jirachi', 385, ['cave']),
+    deepSections(def(21, 'Wish Cave', 'WishCave1', 'Jirachi', 385, ['cave']), [{ tileset: 'WishCave2', after: [1, 2] }]),
     def(22, 'Meteor Cave', 'MeteorCave', 'Deoxys', 386, ['space', 'cave'], undefined, 'phases', DEOXYS_PHASES),
     def(23, 'Foggy Forest', 'FoggyForest', 'Uxie', 480, ['forest', 'spooky']),
-    def(24, 'Quicksand Cave', 'QuicksandCave', 'Mesprit', 481, ['desert', 'cave']),
+    // Explorers of Sky: Quicksand Cave's 10 floors, then Quicksand Pit's 10.
+    deepSections(def(24, 'Quicksand Cave', 'QuicksandCave', 'Mesprit', 481, ['desert', 'cave']), [{ tileset: 'QuicksandPit', after: [10, 20] }]),
     def(25, 'Crystal Crossing', 'CrystalCrossing', 'Azelf', 482, ['crystal']),
-    def(26, 'Temporal Tower', 'TemporalTower', 'Dialga', 483, ['space', 'ruin']),
-    def(27, 'Spacial Rift', 'SpacialRift1', 'Palkia', 484, ['space']),
+    // Explorers of Sky: Temporal Tower's 13 floors, then Temporal Spire's 10.
+    deepSections(def(26, 'Temporal Tower', 'TemporalTower', 'Dialga', 483, ['space', 'ruin']), [{ tileset: 'TemporalSpire', after: [13, 23] }]),
+    // Explorers of Sky: Spacial Rift's 15 floors, then Deep Spacial Rift's 9.
+    deepSections(def(27, 'Spacial Rift', 'SpacialRift1', 'Palkia', 484, ['space']), [{ tileset: 'SpacialRift2', after: [15, 24] }]),
     def(28, 'Magma Cavern Pit', 'MagmaCavern3', 'Heatran', 485, ['fire', 'cave']),
     def(29, 'Concealed Ruins', 'ConcealedRuins', 'Regigigas', 486, ['ruin', 'spooky']),
     def(30, 'World Abyss', 'WorldAbyss2', 'Giratina', 487, ['spooky', 'cave']),
@@ -765,8 +842,9 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(42, 'Amp Plains', 'AmpPlains', 'Thundurus', 642, ['electric', 'meadow']),
     def(43, 'Wyvern Hill', 'WyvernHill', 'Reshiram', 643, ['sky', 'mountain']),
     def(44, 'Far Amp Plains', 'FarAmpPlains', 'Zekrom', 644, ['electric', 'meadow']),
-    def(45, 'Northern Desert', 'NorthernDesert1', 'Landorus', 645, ['desert']),
-    def(46, 'Vast Ice Mountain', 'VastIceMountain', 'Kyurem', 646, ['ice', 'mountain']),
+    deepSections(def(45, 'Northern Desert', 'NorthernDesert1', 'Landorus', 645, ['desert']), [{ tileset: 'NorthernDesert2', after: [1, 2] }]),
+    // Explorers of Sky: Vast Ice Mountain's 9 floors, then its Peak's 8.
+    deepSections(def(46, 'Vast Ice Mountain', 'VastIceMountain', 'Kyurem', 646, ['ice', 'mountain']), [{ tileset: 'VastIceMountainPeak', after: [9, 17] }]),
     def(47, 'Craggy Coast', 'CraggyCoast', 'Keldeo', 647, ['water', 'rock']),
     def(48, 'Mystifying Forest', 'MystifyingForest', 'Meloetta', 648, ['forest']),
     def(49, 'Darknight Relic', 'DarknightRelic', 'Genesect', 649, ['ruin', 'spooky']),
@@ -792,7 +870,7 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(69, 'Treeshroud Thicket', 'TreeshroudForest2', 'Kartana', 798, ['forest']),
     def(70, 'Murky Cave', 'MurkyCave', 'Guzzlord', 799, ['cave', 'poison']),
     def(71, 'Dark Hill', 'DarkHill1', 'Necrozma', 800, ['spooky']),
-    buried(def(72, 'Buried Relic Vault', 'BuriedRelic2', 'Magearna', 801, ['ruin', 'steel']), 15),
+    deepSections(buried(def(72, 'Buried Relic Vault', 'BuriedRelic2', 'Magearna', 801, ['ruin', 'steel']), 15), [{ tileset: 'BuriedRelic3', after: [1, 2] }]),
     def(73, 'Murky Forest', 'MurkyForest', 'Marshadow', 802, ['forest', 'spooky']),
     def(74, 'Chasm Cave', 'ChasmCave1', 'Poipole', 803, ['cave', 'poison']),
     def(75, 'Chasm Cave Depths', 'ChasmCave2', 'Naganadel', 804, ['cave', 'poison']),
@@ -810,16 +888,17 @@ export const DUNGEON_REGISTRY: readonly DungeonDef[] = [
     def(87, 'Sealed Ruin', 'SealedRuin', 'Regieleki', 894, ['ruin', 'electric']),
     def(88, 'Southern Cavern Pit', 'SouthernCavern2', 'Regidrago', 895, ['cave']),
     def(89, 'Snow Path', 'SnowPath', 'Glastrier', 896, ['ice']),
-    def(90, 'Dusk Forest', 'DuskForest1', 'Spectrier', 897, ['spooky', 'forest']),
+    deepSections(def(90, 'Dusk Forest', 'DuskForest1', 'Spectrier', 897, ['spooky', 'forest']), [{ tileset: 'DuskForest2', after: [1, 2] }]),
     halfwayAt(def(91, 'Apple Woods', 'AppleWoods', 'Calyrex', 898, ['forest', 'grass']), { floor: 29, key: 'story.act4.halfway.apple-woods', feast: true }),
     halfwayAt(def(92, 'Tiny Meadow', 'TinyMeadow', 'Enamorus', 905, ['meadow']), { floor: 28, key: 'story.act4.halfway.tiny-meadow' }),
-    def(93, 'Deep Dusk Forest', 'DeepDuskForest1', 'Wo-Chien', 1001, ['spooky', 'forest']),
+    deepSections(def(93, 'Deep Dusk Forest', 'DeepDuskForest1', 'Wo-Chien', 1001, ['spooky', 'forest']), [{ tileset: 'DeepDuskForest2', after: [1, 2] }]),
     def(94, 'Ice Maze', 'IceMaze', 'Chien-Pao', 1002, ['ice']),
     def(95, 'Desert Region', 'DesertRegion', 'Ting-Lu', 1003, ['desert']),
     def(96, 'Golden Chamber', 'GoldenChamber', 'Chi-Yu', 1004, ['ruin', 'fire']),
     def(97, 'Deep Limestone Cavern', 'DeepLimestoneCavern', 'Koraidon', 1007, ['cave', 'crystal']),
-    def(98, 'Future Temporal Tower', 'FutureTemporalTower', 'Miraidon', 1008, ['space', 'steel']),
-    halfwayAt(def(99, 'Rock Path', 'RockPathTDS', 'Okidogi', 1014, ['rock', 'poison']), { floor: 37, key: 'story.act4.halfway.rock-path' }),
+    // Explorers of Sky's future: Temporal Tower's 10 floors, then Temporal Spire's 9.
+    deepSections(def(98, 'Future Temporal Tower', 'FutureTemporalTower', 'Miraidon', 1008, ['space', 'steel']), [{ tileset: 'FutureTemporalSpire', after: [10, 19] }]),
+    deepSections(halfwayAt(def(99, 'Rock Path', 'RockPathTDS', 'Okidogi', 1014, ['rock', 'poison']), { floor: 37, key: 'story.act4.halfway.rock-path' }), [{ tileset: 'RockPathRB', after: [1, 2] }]),
     halfwayAt(def(100, 'Side Path', 'SidePath', 'Munkidori', 1015, ['meadow', 'poison']), { floor: 38, key: 'story.act4.halfway.side-path' }),
     halfwayAt(def(101, 'Forest Path', 'ForestPath', 'Fezandipiti', 1016, ['forest', 'poison']), { floor: 40, key: 'story.act4.halfway.forest-path' }),
     halfwayAt(def(102, 'Uproar Forest', 'UproarForest', 'Ogerpon', 1017, ['forest', 'grass']), { floor: 42, key: 'story.act4.halfway.uproar-forest' }),
