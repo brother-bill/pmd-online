@@ -508,7 +508,10 @@ like a fallback for a pair ICE cannot connect. It is the wrong one:
 
 **Known weak points with no ticket, waiting for #1632's data:**
 
-- an ICE restart before Trystero's 5 s close (item 5);
+- an ICE restart before Trystero's 5 s close (item 5). _Update 2026-12-19:
+  #2162 restarts ICE once on a relayed link (`peer-link-upkeep.ts`), and
+  #5342 keeps that link's TURN transport across the restart, so the Co-op
+  hint's TCP or TLS relay line still fires after it;_
 - the floor election dropping a host whose presence is stale, rather than
   waiting for `onPeerLeave` (item 6);
 - the 20-offer pool (item 7). It is hard-coded in Trystero 0.25.2, so
