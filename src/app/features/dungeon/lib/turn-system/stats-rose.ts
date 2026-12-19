@@ -12,10 +12,19 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
  *
  * Called by `applyStageSteps` (moves, Defiant and its kin, Opportunist's
  * copy, abilities through `applyStatStages`), `applyStatStageDeltas` when it
- * has a context (a replicated hit, Retaliate, an enemy's replicated stages),
- * Anger Point, and the item and trap writers. Psych Up, the stage swaps,
+ * has a context (a replicated hit, Retaliate, an enemy's replicated stages,
+ * an owner applying its host-resolved strike), Anger Point, Belly Drum,
+ * Motor Drive's level, the item writers (stat seeds, Quick Seed, All-Mach
+ * Orb) and the trap writer.
+ *
+ * Left out on purpose (doc 83 §3.11): Psych Up, the stage swaps,
  * Topsy-Turvy and Haze SET stages rather than raise them (Mist and Clear
- * Body have no say either), and are left out on purpose.
+ * Body have no say either, and the main series does not count them).
+ * Trick Room's level shuffle is a field effect, not a raise. Unburden and
+ * Quick Feet change speed without a stage, as in the main series. Speed
+ * Boost and Steadfast lay a level outside these writers: Speed Boost's
+ * lands in the world phase, after every move of its turn, and Steadfast's
+ * as a cringe lands, which costs the holder the rest of that turn.
  */
 export function noteStageRaises(
     context: TurnEngineContext | undefined,
