@@ -7,6 +7,7 @@ import {
     type FloorSimState,
 } from '../../multiplayer/lib/floor-state';
 import {
+    PartyDropMemory,
     partyFooting,
     shouldFollowEscape,
     StrandedDownWatch,
@@ -257,5 +258,88 @@ describe('StrandedDownWatch', () => {
         watch.reset();
         expect(watch.observe(100, true, 'stranded')).toBe(false);
         expect(watch.observe(200, true, 'stranded')).toBe(true);
+    });
+});
+
+describe('rule 3: a teammate who dropped gets time to come back', () => {
+    const reconnect = BALANCE.coopReconnectGraceMs;
+    const standing = [{ peerId: 'b', hp: 30, location: 'dungeon' as const, name: 'Lucario' }];
+
+    it('is the owner\'s 5 minutes, far longer than the strand grace', () => {
+        expect(reconnect).toBe(5 * 60_000);
+        expect(reconnect).toBeGreaterThan(BALANCE.coopStrandedGraceMs);
+    });
+
+    it('partyFooting: a hold outranks stranded and allDown, but never a teammate standing', () => {
+        expect(partyFooting([], nobodyDowned, true)).toBe('awaitingReturn');
+        expect(partyFooting([{ peerId: 'c', hp: 0, location: 'dungeon' }], () => true, true)).toBe('awaitingReturn');
+        expect(partyFooting(standing, nobodyDowned, true)).toBe('standing');
+        expect(partyFooting([], nobodyDowned)).toBe('stranded');
+    });
+
+    it('remembers a teammate who vanished on their feet, for the grace from the drop', () => {
+        const memory = new PartyDropMemory();
+        memory.observe(0, 'run-1', standing, nobodyDowned);
+        expect(memory.awaitingReturn(0)).toBe(false);
+        memory.observe(1_000, 'run-1', [], nobodyDowned);
+        expect(memory.awaitingReturn(1_000)).toBe(true);
+        expect(memory.lastDroppedName(1_000)).toBe('Lucario');
+        expect(memory.awaitingReturn(1_000 + reconnect - 1)).toBe(true);
+        expect(memory.awaitingReturn(1_000 + reconnect)).toBe(false);
+        expect(memory.lastDroppedName(1_000 + reconnect)).toBeUndefined();
+    });
+
+    it('forgets the drop when the same peer is in the session again', () => {
+        const memory = new PartyDropMemory();
+        memory.observe(0, 'run-1', standing, nobodyDowned);
+        memory.observe(100, 'run-1', [], nobodyDowned);
+        memory.observe(200, 'run-1', [{ peerId: 'b', hp: 0, location: 'dungeon' }], nobodyDowned);
+        expect(memory.awaitingReturn(200)).toBe(false);
+    });
+
+    it('is no drop when the last sample had them in town, fallen or ordered down', () => {
+        for (const [last, downed] of [
+            [{ peerId: 'b', hp: 40, location: 'hub' as const }, nobodyDowned],
+            [{ peerId: 'b', hp: 0, location: 'dungeon' as const }, nobodyDowned],
+            [{ peerId: 'b', hp: 30, location: 'dungeon' as const }, (id: string) => id === 'b'],
+        ] as const) {
+            const memory = new PartyDropMemory();
+            memory.observe(0, 'run-1', [last], downed);
+            memory.observe(100, 'run-1', [], downed);
+            expect(memory.awaitingReturn(100)).toBe(false);
+        }
+    });
+
+    it('is no drop when the host ordered them down in the tick they vanished', () => {
+        const memory = new PartyDropMemory();
+        memory.observe(0, 'run-1', standing, nobodyDowned);
+        memory.observe(100, 'run-1', [], id => id === 'b');
+        expect(memory.awaitingReturn(100)).toBe(false);
+    });
+
+    it('belongs to one run: a new run instance starts it empty', () => {
+        const memory = new PartyDropMemory();
+        memory.observe(0, 'run-1', standing, nobodyDowned);
+        memory.observe(100, 'run-1', [], nobodyDowned);
+        memory.observe(200, 'run-2', [], nobodyDowned);
+        expect(memory.awaitingReturn(200)).toBe(false);
+    });
+
+    it('StrandedDownWatch never ends a held run, and ends it at once when the hold runs out empty', () => {
+        const watch = new StrandedDownWatch();
+        expect(watch.observe(0, true, 'awaitingReturn')).toBe(false);
+        expect(watch.observe(reconnect - 1, true, 'awaitingReturn')).toBe(false);
+        // The hold's time counted toward the strand: nobody back, the run ends now.
+        expect(watch.observe(reconnect, true, 'stranded')).toBe(true);
+    });
+
+    it('takeHoldNotice answers once per hold, and again after a teammate stood back up', () => {
+        const watch = new StrandedDownWatch();
+        expect(watch.takeHoldNotice(false, 'awaitingReturn')).toBe(false);
+        expect(watch.takeHoldNotice(true, 'stranded')).toBe(false);
+        expect(watch.takeHoldNotice(true, 'awaitingReturn')).toBe(true);
+        expect(watch.takeHoldNotice(true, 'awaitingReturn')).toBe(false);
+        watch.observe(0, true, 'standing');
+        expect(watch.takeHoldNotice(true, 'awaitingReturn')).toBe(true);
     });
 });
