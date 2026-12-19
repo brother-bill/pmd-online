@@ -5297,10 +5297,21 @@ export const BALANCE = {
      * dungeon level (owner, 2026-12-04, after the Discord feedback that
      * early dungeons should lay no traps, as no early Mystery Dungeon game
      * does). Both were flat before: 5 and 20 on every floor, DL 3 included.
-     * The last row is that old value, which is Explorers of Sky's usual
-     * mid-game figure. DL 3-5 is Tiny Woods to Mt. Thunder, 6-8 Mt. Blaze to
-     * Buried Relic, 9-11 Lightning Field to Northwind Field, 12-14
-     * Surrounded Sea to Aegis Cave: Rock.
+     * The last row's trap density is that old value, which is Explorers of
+     * Sky's usual mid-game figure. DL 3-5 is Tiny Woods to Mt. Thunder, 6-8
+     * Mt. Blaze to Buried Relic, 9-11 Lightning Field to Northwind Field,
+     * 12-14 Surrounded Sea to Aegis Cave: Rock.
+     *
+     * The Monster House chances were 5/10/15/20 until generator 20 (owner,
+     * Discord 2026-12-19: "swung a little too far on the later dungeons").
+     * Once generator 18 built houses at all, a player met one on about 18%
+     * of floors from DL 15 (about 20,000 registry floors measured; a floor
+     * with a Kecleon Shop never has one), so one run in twenty met four or
+     * more in its first eight floors. They are 5/8/10/12 now. Every dungeon of a band
+     * gets the same chance: no registry row or override moves it, and
+     * `floor-generation-profile.spec.ts` measures each band's rate on real
+     * floors. A house also lays traps among its items where the floor lays
+     * traps (about 3.5 a house), on top of the counts below.
      *
      * What a density lays is dungeon-mystery's draw, not the number itself:
      * `RandRange(floor(d / 2), d)` is `floor(d / 2)` up to `d - 1` traps, so
@@ -5318,9 +5329,9 @@ export const BALANCE = {
     floorHazardsByDL: [
         { maxDL: 5, trapDensity: 0, monsterHouseChance: 0 },
         { maxDL: 8, trapDensity: 0, monsterHouseChance: 5 },
-        { maxDL: 11, trapDensity: 1, monsterHouseChance: 10 },
-        { maxDL: 14, trapDensity: 3, monsterHouseChance: 15 },
-        { maxDL: 100, trapDensity: 5, monsterHouseChance: 20 },
+        { maxDL: 11, trapDensity: 1, monsterHouseChance: 8 },
+        { maxDL: 14, trapDensity: 3, monsterHouseChance: 10 },
+        { maxDL: 100, trapDensity: 5, monsterHouseChance: 12 },
     ],
     /**
      * Per-dungeon (or per-mode) floor settings laid OVER the dungeon-level
