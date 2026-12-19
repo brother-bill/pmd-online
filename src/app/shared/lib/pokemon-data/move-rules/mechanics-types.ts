@@ -109,6 +109,25 @@ export interface MoveGuard {
 }
 
 /**
+ * A damaging move's stage effect that is not a count laid on a hit (doc 83
+ * §3.10, `move-rules/stat-stages.ts`):
+ *
+ * - `reset-target`: a target the hit leaves standing goes back to neutral
+ *   stages (Clear Smog), as Haze does to each body it reaches.
+ * - `steal-raised`: once the strike has passed the accuracy roll, and before
+ *   its damage, the user takes every stage the target has above neutral and
+ *   the target's go back to it (Spectral Thief).
+ * - `knockout-boost`: a hit that knocks its target out raises the user's
+ *   stages by `selfBoosts`, in steps (Fell Stinger).
+ *
+ * Speed is a travel level here, never a stage, so none of them touches it.
+ */
+export type StageRider =
+    | { readonly kind: 'reset-target' }
+    | { readonly kind: 'steal-raised' }
+    | { readonly kind: 'knockout-boost'; readonly selfBoosts: StageSteps };
+
+/**
  * An Explorers of Sky explosion (`TryExplosion`): every body within
  * `radius` tiles of the user AND the user itself take the blast. A team
  * member loses half its current HP (at least 1), anyone else `foeDamage`,
@@ -155,6 +174,7 @@ export interface MoveMechanicsOverride {
     readonly boosts?: StageSteps | null;
     /** In steps (`StageSteps`), not the dex's mainline stages. */
     readonly selfBoosts?: StageSteps | null;
+    readonly stageRider?: StageRider | null;
     readonly selfKo?: MoveSelfKo | null;
     readonly explosion?: MoveExplosion | null;
     readonly hpCost?: MoveHpCost | null;

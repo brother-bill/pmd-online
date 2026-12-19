@@ -19312,6 +19312,7 @@
                 "psyched-up": "¡{{name}} copió los cambios de características de {{target}}!",
                 "spite": "¡{{move}} de {{name}} perdió todos sus PP!",
                 "stages-inverted": "¡Los cambios de características de {{name}} se invirtieron!",
+                "stages-stolen": "¡{{name}} robó las mejoras de características de {{target}}!",
                 "stages-swapped": "¡{{name}} intercambió sus cambios de características con {{target}}!",
                 "stats-reset": "¡Se eliminaron los cambios de características de {{name}}!",
                 "teleported": "¡{{name}} se teletransportó!",

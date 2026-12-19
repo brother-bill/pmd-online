@@ -187,6 +187,8 @@ export type {
     MoveMechanicsOverride,
     MoveSelfKo,
     MoveTrap,
+    StageRider,
+    StageSteps,
 } from './move-rules/move-rule';
 export { MOVE_MECHANIC_CATEGORIES } from './move-rules/move-rule';
 export { expectedHitCount, rollHitCount, strikeDamageFactor } from './move-rules/multi-hit';

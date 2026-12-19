@@ -19312,6 +19312,7 @@
                 "psyched-up": "{{name}}は {{target}}の のうりょくへんかを コピーした！",
                 "spite": "{{name}}の {{move}}の PPが なくなった！",
                 "stages-inverted": "{{name}}の のうりょくへんかが ひっくりかえった！",
+                "stages-stolen": "{{name}}は {{target}}の のうりょくアップを うばった！",
                 "stages-swapped": "{{name}}は {{target}}と のうりょくへんかを いれかえた！",
                 "stats-reset": "{{name}}の のうりょくへんかが もとに もどった！",
                 "teleported": "{{name}}は ワープした！",

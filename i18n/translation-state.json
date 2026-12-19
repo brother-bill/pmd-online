@@ -852,6 +852,7 @@
         "dungeon.log.combat.speed-up": ["6d0319576e50e7c6","6d0319576e50e7c6"],
         "dungeon.log.combat.spite": ["69e56ddfc48382b1","69e56ddfc48382b1"],
         "dungeon.log.combat.stages-inverted": ["e1ecc516eb8f5aed","e1ecc516eb8f5aed"],
+        "dungeon.log.combat.stages-stolen": ["b07fab9988ec28d5","b07fab9988ec28d5"],
         "dungeon.log.combat.stages-swapped": ["631536759f6689ae","631536759f6689ae"],
         "dungeon.log.combat.stats-reset": ["bb644c1002d553dd","bb644c1002d553dd"],
         "dungeon.log.combat.stockpiled": ["b2dbac4a9a8b2e6f","b2dbac4a9a8b2e6f"],

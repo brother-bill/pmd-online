@@ -478,6 +478,7 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     hits: 'hits',
     boosts: 'stages',
     selfBoosts: 'self stages',
+    stageRider: 'stage rider',
     status: 'status',
     volatileStatus: 'volatile',
     recoil: 'recoil',

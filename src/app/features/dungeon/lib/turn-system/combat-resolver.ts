@@ -35,6 +35,7 @@ import type {
     MoveHpCost,
     MoveTrap,
     PMDBeamShape,
+    StageSteps,
     DamageFraction,
     PMDDamageResult,
     PMDMove,
@@ -286,6 +287,14 @@ export { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 
 /** A stat stage with nothing on it, on the PMD 0–20 scale. */
 const NEUTRAL_STAGE = 10;
+
+/** The top of the PMD 0–20 stage scale. */
+const MAX_STAGE = 20;
+
+/** A wild body, whose own stage changes the floor host reports to its party (`reportEnemyBoosts`). */
+function isFoeBody(body: DungeonEntity): boolean {
+    return isEnemy(body) && !body.isRemotePeer;
+}
 
 /**
  * The VFX fields every CombatResult carries off its move, in one place —
@@ -1787,6 +1796,75 @@ export class CombatResolver {
     }
 
     /**
+     * `body`'s six stages back to neutral, with the arrows: Haze's reset of
+     * each body it reaches, and Clear Smog's of a target its hit leaves
+     * standing. Speed is a travel level, never a stage, so it stays. Returns
+     * what moved, for the result to carry to every copy. No draw.
+     */
+    private static neutralizeStages(body: DungeonEntity, context: TurnEngineContext): Record<string, number> {
+        const boostDeltas: Record<string, number> = {};
+        for (const key of PSYCH_UP_STAGES) {
+            const stage = body.stats.statStages[key];
+            if (stage === undefined || stage === NEUTRAL_STAGE) continue;
+            boostDeltas[key] = NEUTRAL_STAGE - stage;
+            body.stats.statStages[key] = NEUTRAL_STAGE;
+        }
+        showStageArrows(context, body, boostDeltas);
+        return boostDeltas;
+    }
+
+    /**
+     * Spectral Thief (`stageRider` `steal-raised`, move-rules/stat-stages.ts):
+     * the user takes every stage `target` has above neutral, held to the top
+     * of the scale, and the target's go back to neutral. The stages change
+     * hands rather than being raised or lowered, as Psych Up's are copied,
+     * so Clear Body, Mist, Simple and Contrary have no say. What the target
+     * lost goes into `taken`, for its result to carry to every copy; a foe
+     * user's gain is reported as a move's effect on a foe is. No draw.
+     */
+    private static stealRaisedStages(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+        taken: Record<string, number>,
+    ): void {
+        if (attacker === target) return;
+        const gained: Record<string, number> = {};
+        const lost: Record<string, number> = {};
+        for (const key of PSYCH_UP_STAGES) {
+            const raised = target.stats.statStages[key] - NEUTRAL_STAGE;
+            if (raised <= 0) continue;
+            target.stats.statStages[key] = NEUTRAL_STAGE;
+            lost[key] = -raised;
+            const own = attacker.stats.statStages[key];
+            const next = Math.min(MAX_STAGE, own + raised);
+            attacker.stats.statStages[key] = next;
+            if (next !== own) gained[key] = next - own;
+        }
+        if (Object.keys(lost).length === 0) return;
+        addDeltas(taken, lost);
+        showStageArrows(context, target, lost);
+        showStageArrows(context, attacker, gained);
+        context.addMessage('dungeon.log.combat.stages-stolen', { name: who(attacker), target: who(target) });
+        if (isFoeBody(attacker) && Object.keys(gained).length > 0) context.reportEnemyBoosts?.(attacker.id, gained);
+    }
+
+    /**
+     * Fell Stinger (`stageRider` `knockout-boost`, move-rules/stat-stages.ts):
+     * the hit knocked its target out, so the user's stages rise, through the
+     * move stage path (Simple and Contrary have their say). A foe user's
+     * rise is reported as Moxie's is (`creditKnockout`); a party member's
+     * mirror carries it back to its owner in its strike's `self`. No draw.
+     */
+    private static knockoutRise(attacker: DungeonEntity, steps: StageSteps, context: TurnEngineContext): void {
+        if (attacker.stats.hp <= 0) return;
+        const lines: LogLine[] = [];
+        const landed = this.applyStageSteps(context, attacker, steps, lines, attacker);
+        for (const line of lines) context.addMessage(line);
+        if (isFoeBody(attacker) && Object.keys(landed).length > 0) context.reportEnemyBoosts?.(attacker.id, landed);
+    }
+
+    /**
      * Haze (EoS): every Pokémon in the room, the user included, back to
      * neutral stages. One result per body, carrying what moved, so every
      * copy on a shared floor resets the same stages.
@@ -1803,14 +1881,7 @@ export class CombatResolver {
             ...RangeResolver.findTargetsInRange(attacker, HAZE_MOVE, context, action.confused),
         ];
         return bodies.map(body => {
-            const boostDeltas: Record<string, number> = {};
-            for (const key of PSYCH_UP_STAGES) {
-                const stage = body.stats.statStages[key];
-                if (stage === undefined || stage === NEUTRAL_STAGE) continue;
-                boostDeltas[key] = NEUTRAL_STAGE - stage;
-                body.stats.statStages[key] = NEUTRAL_STAGE;
-            }
-            showStageArrows(context, body, boostDeltas);
+            const boostDeltas = this.neutralizeStages(body, context);
             const line = logLine('dungeon.log.combat.stats-reset', { name: who(body) });
             context.addMessage(line);
             return {
@@ -2674,12 +2745,21 @@ export class CombatResolver {
         // (absorbs, Sturdy, Wonder Guard, Soundproof, the on-hit reactions, a
         // status immunity), and back on the moment it returns.
         const hpBefore = target.stats.hp;
+        // What Spectral Thief took off the target (`stealRaisedStages`). It
+        // goes on whichever result the strike ends in, here rather than at
+        // each of the strike's returns, so a hit a shield or an absorber
+        // turns away after the theft still carries it to every copy.
+        const stolen: Record<string, number> = {};
         const result = withAbilitiesSuppressed(
             attacker,
             target,
-            () => this.resolveSingleTargetUnbroken(attacker, target, moveName, context, typeless, accuracyScale, use),
+            () => this.resolveSingleTargetUnbroken(attacker, target, moveName, context, typeless, accuracyScale, use, stolen),
             typeless ? undefined : moveName,
         );
+        if (Object.keys(stolen).length > 0) {
+            result.boostDeltas ??= {};
+            addDeltas(result.boostDeltas, stolen);
+        }
         // Emergency Exit / Wimp Out: read once the strike is over, outside
         // the suppression, because Mold Breaker does not stop them in the
         // main series either.
@@ -2780,6 +2860,8 @@ export class CombatResolver {
         typeless: boolean,
         accuracyScale: number,
         use: StrikeUse,
+        /** Filled with the stages Spectral Thief takes off the target. */
+        stolen: Record<string, number>,
     ): CombatResult {
         const messages: LogLine[] = [];
 
@@ -3043,6 +3125,14 @@ export class CombatResolver {
             return this.resolveGiftHeal(attacker, target, move, context, PMD_VARIABLE_DAMAGE.presentHealFraction);
         }
 
+        const mechanics = getMoveMechanics(moveName);
+
+        // Spectral Thief: the target's raised stages are the user's before
+        // the damage is worked out, so what it took counts in this hit.
+        if (!typeless && mechanics.stageRider?.kind === 'steal-raised') {
+            this.stealRaisedStages(attacker, target, context, stolen);
+        }
+
         // What Hidden Power / Natural Gift are this use, and the floor's
         // retype (Ion Deluge): the type every type-keyed reaction downstream
         // reads. The damage context works it out the same way
@@ -3088,8 +3178,6 @@ export class CombatResolver {
             (typeless || move?.category === 'Physical') &&
             abilityRollsPower(attacker) &&
             chance(BALANCE.abilities.hugePowerChance);
-
-        const mechanics = getMoveMechanics(moveName);
 
         // Calculate damage using the pokemon-data layer. A `'resolver'` move
         // is branched by name in `resolveStrike` and never gets here; one that
@@ -3551,6 +3639,15 @@ export class CombatResolver {
             const roll = this.applySecondaryEffects(attacker, target, moveName, context);
             secondaries.statusApplied.push(...roll.statusApplied);
             Object.assign(secondaries.boostDeltas, roll.boostDeltas);
+            // Clear Smog: the survivor's stages back to neutral, after the
+            // move's other effects, as Haze resets each body it reaches.
+            if (!typeless && mechanics.stageRider?.kind === 'reset-target') {
+                const reset = this.neutralizeStages(target, context);
+                if (Object.keys(reset).length > 0) {
+                    addDeltas(secondaries.boostDeltas, reset);
+                    context.addMessage('dungeon.log.combat.stats-reset', { name: who(target) });
+                }
+            }
             // TOP-LEVEL volatileStatus — on every landed hit, never inside
             // `secondaries` so the loop above can't see it. Skip when a
             // secondary already landed the same status this resolve (no
@@ -3687,6 +3784,9 @@ export class CombatResolver {
             // that carry a self boost roll, so a knockout by any other move
             // draws exactly what it always drew.
             this.applySelfSecondaries(attacker, moveName, context);
+            // Fell Stinger: the knockout itself raises the user's stages.
+            const rider = typeless ? null : mechanics.stageRider;
+            if (rider?.kind === 'knockout-boost') this.knockoutRise(attacker, rider.selfBoosts, context);
         }
 
         return {

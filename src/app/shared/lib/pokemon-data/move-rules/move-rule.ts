@@ -13,6 +13,7 @@ import type {
     MoveMechanicsOverride,
     MoveSelfKo,
     MoveTrap,
+    StageRider,
     StageSteps,
 } from './mechanics-types';
 
@@ -27,6 +28,7 @@ export type {
     MoveMechanicsOverride,
     MoveSelfKo,
     MoveTrap,
+    StageRider,
     StageSteps,
 } from './mechanics-types';
 
@@ -196,6 +198,8 @@ export interface MoveMechanicFields {
     readonly boosts: StageSteps | null;
     /** `stat-stages.ts`: the move's own `self.boosts`, in steps (no turn-system file reads it yet). */
     readonly selfBoosts: StageSteps | null;
+    /** `stat-stages.ts`: Clear Smog's reset, Spectral Thief's theft, Fell Stinger's knockout rise. `null` for none. */
+    readonly stageRider: StageRider | null;
     /** `status-chance.ts`: the dex's top-level major status (a status move's). */
     readonly status: string | null;
     /** `status-chance.ts`: the dex's top-level volatile (Wrap's trap, Confuse Ray's confusion). */
