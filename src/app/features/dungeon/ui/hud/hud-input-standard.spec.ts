@@ -100,7 +100,10 @@ async function setup({ bag = [{ itemKey: 'oran_berry', count: 2 } as InventoryIt
                 provide: TranslationService,
                 useValue: { instant: (key: string, params?: Record<string, string | number>) => logText(key, params) },
             },
-            { provide: DungeonActionService, useValue: { submitAction: vi.fn(), cancelBuffered: () => false, stairsHere: () => false } },
+            {
+                provide: DungeonActionService,
+                useValue: { submitAction: vi.fn(), cancelBuffered: () => false, stairsHere: () => false, buffered: signal(null), cancelled: signal(null) },
+            },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
             { provide: DatabaseService, useValue: fakeDatabaseService({ profile: [PROFILE] }).service },
             { provide: PARTY_ROSTER, useValue: { isActive: () => false, peers: () => [] } },
@@ -236,8 +239,17 @@ describe('doc 86 §6 row 1: the party panel is ONE stop, walked with Up and Down
         const expanded = collapse.getAttribute('aria-expanded');
         await view.pad(HUD_FOCUS_PAD.CONFIRM);
         expect(collapse.getAttribute('aria-expanded'), 'A folded the panel').not.toBe(expanded);
+        // The fold draws the cards again (faces and bars), so read them anew:
+        // focus stays on the tab that was pressed, and the panel is still one
+        // stop. WHICH item holds that stop is ngx-ui's: its toolbar takes the
+        // first new card (a fresh button's native tabindex 0) over the focused
+        // tab, a lib fix filed beside doc 86 §6 row 6, not patched here.
+        const folded = Array.from(view.host.querySelectorAll<HTMLElement>(`${PARTY} [librovingtoolbaritem]`));
+        expect(document.activeElement).toBe(collapse);
+        expect(view.stops(PARTY)).toHaveLength(1);
         await view.pad(HUD_FOCUS_PAD.UP);
-        expect(document.activeElement).toBe(items[2]);
+        expect(document.activeElement).toBe(folded[folded.indexOf(collapse) - 1]);
+        expect(view.stops(PARTY)).toEqual([document.activeElement]);
         // B hands the game back.
         await view.pad(HUD_FOCUS_PAD.BACK);
         expect(view.store.hudFocusActive()).toBe(false);
@@ -334,5 +346,27 @@ describe('doc 86 §6 row 3: the minimap’s cursor is an opt-in, by key and by p
         await view.settle();
         expect(document.activeElement).toBe(map(view.host));
         expect(cursor(view).cursor()).toEqual({ x: 1, y: 1 });
+    });
+});
+
+/**
+ * Visible focus (doc 86 §2.7). jsdom computes no styles, so the ring itself
+ * is held where it is drawn: `game-focus-ring()` in styles.scss on every
+ * `:focus`, with `pmd/no-component-interaction-styles` failing a component
+ * that takes it away, and the browser walk in `hud-keyboard-walk.spec.ts`
+ * reading the outline. Here: every stop F6 lands on in rows 1 to 3 is a
+ * `libGameBtn` (the ring's control), shown, and holds focus itself.
+ */
+describe('doc 86 §6 rows 1 to 3: each stop F6 lands on is a ringed, shown control', () => {
+    it('the party panel, Bag and Menu, and the map', async () => {
+        const view = await setup();
+        for (const group of ['party', 'map', 'system']) {
+            await view.toGroup(group);
+            const at = document.activeElement as HTMLElement;
+            expect(at.closest(`[data-hud-group="${group}"]`), group).not.toBeNull();
+            expect(at.classList.contains('lib-game-btn'), `${group}: a libGameBtn`).toBe(true);
+            expect(at.closest('[hidden]'), `${group}: shown`).toBeNull();
+            expect(at.tabIndex, `${group}: the group's stop`).toBe(0);
+        }
     });
 });

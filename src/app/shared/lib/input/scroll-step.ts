@@ -70,7 +70,7 @@ export function scrollStepTarget(box: ScrollBox, rows: readonly RowSpan[], move:
             break;
         }
         case 'row-up': {
-            const previous = rows.findLast(row => row.top < top - SLACK);
+            const previous = [...rows].reverse().find(row => row.top < top - SLACK);
             target = previous ? previous.top : 0;
             break;
         }
