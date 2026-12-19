@@ -974,6 +974,15 @@ Sky has no identify mechanic, so neither does this game:
 - The pun name is always shown, with the counterpart's icon: each row's
   `texture` is its counterpart's (`berry-seed-icons.spec.ts` audits the
   seeds and the berry as `disguise`).
+- Nine of them draw a subtly different copy of that icon, as Sky draws its
+  lookalikes (2026-12-19): the Oren Berry, Reviser, Via, Dough and Slip
+  Seeds, Gone Pebble, Gravelyrock, Mix Elixir and Wander Gummi. painnodanna,
+  a player, drew them (`docs/art/lookalikes/README.md`). Each is the row's
+  `lookalike.icon`, first in `itemIconChain` and on the floor
+  (`floorItemArt`), with the counterpart's `texture` behind it, so a file
+  that does not load shows the plain disguise. The Dropeye Seed, the Gaggle
+  and Y-Ray Specs, the No-Slip Cap and the Plain Seed have no drawing yet and
+  wear their sprite alone.
 - `describeItem` shows the counterpart's Info text with its last full stop
   turned into "...?". The Gaggle Specs and the No-Slip Cap have no
   counterpart row, so `lookalike.disguise` holds that sentence in our own

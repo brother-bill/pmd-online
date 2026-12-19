@@ -70,6 +70,10 @@ export const CDN_ROOTS: readonly string[] = [
     'video',
 ];
 
+/** Why the lookalike icons wait (`ItemDef.lookalike.icon`). */
+const LOOKALIKE_ICONS =
+    "painnodanna's lookalike item icons (doc 06 §3.12), staged under docs/art/lookalikes/cdn/; the bag and the floor show the counterpart's sprite until the upload";
+
 /**
  * Keys the client asks for that the CDN does not carry yet, each waiting on
  * an upload only the owner can run (a production write). Emptied on
@@ -81,8 +85,20 @@ export const CDN_ROOTS: readonly string[] = [
  * answers 200 (the audit says which) and `--write` records it. The hideout
  * set's painting (`feature/set/hideout.png`, doc 70 §14 item 7) was the last
  * entry; it answers 200 since 2026-12-14 and left the list on 2026-12-16.
+ * The nine lookalike icons joined it on 2026-12-19, staged under
+ * `docs/art/lookalikes/cdn/` in the CDN's layout for the owner to upload.
  */
-export const PENDING_UPLOAD: Readonly<Record<string, string>> = {};
+export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
+    'item/Berry_Oren.None.png': LOOKALIKE_ICONS,
+    'item/Gummi_Wander.None.png': LOOKALIKE_ICONS,
+    'item/Medicine_Mix.None.png': LOOKALIKE_ICONS,
+    'item/Rock_Gone.None.png': LOOKALIKE_ICONS,
+    'item/Rock_Gravely.None.png': LOOKALIKE_ICONS,
+    'item/Seed_Dough.None.png': LOOKALIKE_ICONS,
+    'item/Seed_Reviser.None.png': LOOKALIKE_ICONS,
+    'item/Seed_Slip.None.png': LOOKALIKE_ICONS,
+    'item/Seed_Via.None.png': LOOKALIKE_ICONS,
+};
 
 /**
  * Files whose keys are written relative to a CDN folder the code joins on

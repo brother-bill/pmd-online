@@ -4,7 +4,7 @@ import { realFramesPerRow } from '../../../../testing/objects-manifest-stills';
 import { FLOWER_STAGE_STRIP_SHEETS } from '../../config/flower-genetics';
 import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
 import { EGG_ART } from '../../config/egg-art.config';
-import { EGG_ITEM_ID, getItemDef } from '../../config/item-registry';
+import { EGG_ITEM_ID, ITEM_REGISTRY, getItemDef, isLookalike } from '../../config/item-registry';
 import { SWATCH_LIST } from '../../config/swatch-registry';
 import { hasItemIcon, itemIconChain } from './item-icon';
 
@@ -63,6 +63,27 @@ describe('itemIconChain', () => {
             { path: EGG_ART.icon, strip: false },
             { path: `item/${getItemDef(EGG_ITEM_ID)!.texture}.png`, strip: false },
         ]);
+    });
+
+    it("draws a lookalike from its contributed icon, with its counterpart's sprite behind it", () => {
+        const drawn = Object.values(ITEM_REGISTRY).filter(def => def.lookalike?.icon);
+        expect(drawn.map(def => def.id).sort()).toEqual([
+            'dough_seed', 'gone_pebble', 'gravelyrock', 'mix_elixir', 'oren_berry',
+            'reviser_seed', 'slip_seed', 'via_seed', 'wander_gummi',
+        ]);
+        expect(itemIconChain('oren_berry')).toEqual([
+            { path: 'item/Berry_Oren.None.png', strip: false },
+            { path: 'item/Berry_Oran.None.png', strip: false },
+        ]);
+        for (const def of drawn) {
+            expect(def.lookalike!.icon, def.id).toMatch(/^item\/[A-Za-z0-9_]+\.None\.png$/);
+            expect(def.lookalike!.icon, def.id).not.toBe(`item/${def.texture}.png`);
+        }
+        // A lookalike nobody drew keeps its disguise sprite alone.
+        const undrawn = Object.values(ITEM_REGISTRY).filter(def => isLookalike(def) && !def.lookalike?.icon);
+        expect(undrawn.map(def => def.id).sort()).toEqual(['dropeye_seed', 'gaggle_specs', 'no_slip_cap', 'yray_specs']);
+        for (const def of undrawn) expect(itemIconChain(def.id)).toEqual([{ path: `item/${def.texture}.png`, strip: false }]);
+        expect(itemIconChain('plain_seed')).toEqual([{ path: `item/${getItemDef('plain_seed')!.texture}.png`, strip: false }]);
     });
 
     it('has nothing for an id the registry does not know', () => {
