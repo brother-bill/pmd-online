@@ -1,4 +1,5 @@
 import { SAVE_LIMITS } from '@singularity/pmd-contracts';
+import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { slotScopedKey } from '../save-slots/save-slot-pointer';
 import type { LastSyncedStamp } from './last-synced';
 
@@ -400,4 +401,30 @@ export function readSetAsideSave(): SetAsideSave | null {
  */
 export function writeSetAsideSave(save: SetAsideSave): boolean {
     return writeVerified(slotScopedKey(SET_ASIDE_SAVE_KEY), JSON.stringify(save));
+}
+
+/**
+ * How many registered Pokémon in `blob` would stay behind if the save became
+ * `accountId`'s (player report 2026-12-12, "Leader of the party disappeared
+ * after pit of 104 trials"; owner 2026-12-16).
+ *
+ * A seal (`registered`) lives on the Guild Register under the account that
+ * sealed it, and the register only ever seals for a signed-in account, so
+ * every sealed row in a save belongs to SOME account. Moving the save to
+ * another account moves the rows but not the seals: the account it came
+ * from keeps them, and only the owner can move them over by hand. So every
+ * sealed roster row counts, unless the save's lineage stamp
+ * (`verifiedBase`, the server's own word on whose save it is) names
+ * `accountId` itself.
+ *
+ * `stampedOnly` counts nothing for a save with no stamp. A file the player
+ * picks may well be their own account's, written before stamps existed
+ * (#5690), so the file load warns only when a stamp names another account.
+ * The adopt offers need no such care: what they offer is, by the owner
+ * record, not this account's save.
+ */
+export function registeredLeftBehind(blob: PmdSaveBlob, accountId: number, stampedOnly = false): number {
+    const from = blob.verifiedBase?.accountId;
+    if (from === accountId || (from === undefined && stampedOnly)) return 0;
+    return blob.roster.filter(entry => entry.registered === true).length;
 }
