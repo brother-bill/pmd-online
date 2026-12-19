@@ -516,6 +516,13 @@ Most are `Altcolor`, `Cutscene`, `Alternate` and `Beta`; there are also
 `Shadow` Lugia and Mewtwo, and Rotom-Drone. They are not species forms, so
 they are out of this scan.
 
+The `Altcolor` forms are a player's choice since 2026-12-19: a Pokémon whose
+species has one can wear it, picked at Chansey's desk (the colors switch in
+the Team Register), and it shows in dungeons, in town and on its portrait.
+217 species have one on the CDN, read off `sprite-sets.json` into
+`altcolor-looks.generated.ts`; an animation an alt has no sheet for is drawn
+from the base coat's sheet.
+
 Two are worth knowing about for story scenes, not for the roster:
 
 -   `Kecleon Purple` is the purple shopkeeper brother of the Pokémon Mystery

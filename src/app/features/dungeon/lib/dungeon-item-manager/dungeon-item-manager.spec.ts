@@ -4,6 +4,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
+import { DungeonStateManager } from '../dungeon-state';
 import { DungeonItemManager } from './dungeon-item-manager';
 import { floorItemArt } from './floor-item-art';
 
@@ -374,5 +375,117 @@ describe('DungeonItemManager.renderItems follows the tile state', () => {
                 .sort();
             expect(drawn).toEqual(wanted);
         }
+    });
+
+    /**
+     * Every display object a floor item makes (its sprite and its stack
+     * count) goes with the item, whichever way the item leaves (Discord
+     * "Phantom Items" 2026-12-12: a picked-up item's sprite and count stayed
+     * drawn, and stayed after a floor change). The scene redraws from tile
+     * state after each of these (`DungeonScene.redrawFloorItems`), so each
+     * case is the state change followed by that redraw.
+     */
+    describe('takes every display object of an item down with it', () => {
+        /** A board with its item manager, redrawn from its own tile state. */
+        function board() {
+            const drawn = drawingScene();
+            const state = new DungeonStateManager();
+            const manager = managerFor(drawn.scene);
+            const redraw = () => manager.renderItems(state.getItemLocations());
+            return { ...drawn, state, manager, redraw };
+        }
+
+        it('a pickup removes the sprite and the stack count', () => {
+            const { state, redraw, sprites, labels } = board();
+            state.setItemAt(3, 2, 'oran_berry', 3);
+            state.setItemAt(5, 5, 'pecha_berry', 1);
+            redraw();
+            expect(sprites()).toHaveLength(2);
+            expect(labels()).toEqual(['3']);
+
+            state.pickUpItem(3, 2);
+            redraw();
+
+            expect(sprites().map(s => [s.x, s.y])).toEqual([[5.5 * TILE, 5.5 * TILE]]);
+            expect(labels()).toEqual([]);
+        });
+
+        it('a ware taken off Kecleon\'s carpet, bought or stolen, leaves nothing drawn', () => {
+            const { state, redraw, sprites, labels } = board();
+            state.setShopItemAt(2, 2, 'oran_berry', 2, 80);
+            redraw();
+            expect(labels()).toEqual(['2']);
+
+            // Held for purchase or taken from a hostile shop: the same pickup.
+            state.pickUpItem(2, 2);
+            redraw();
+
+            expect(sprites()).toEqual([]);
+            expect(labels()).toEqual([]);
+        });
+
+        it('a teammate\'s pickup removes the sprite and count from the other player\'s floor', () => {
+            const picker = board();
+            const other = board();
+            for (const player of [picker, other]) {
+                player.state.setItemAt(4, 1, 'oran_berry', 5);
+                player.redraw();
+                expect(player.labels()).toEqual(['5']);
+            }
+
+            picker.state.pickUpItem(4, 1);
+            picker.redraw();
+            // The claim reaches the other client (`retireClaimedTile`).
+            expect(other.state.retireClaimedItem(4, 1)).toBe(true);
+            other.redraw();
+
+            for (const player of [picker, other]) {
+                expect(player.sprites()).toEqual([]);
+                expect(player.labels()).toEqual([]);
+            }
+        });
+
+        it('a floor advance leaves no display object of the old floor', () => {
+            const { manager, sprites, labels } = board();
+            const oldFloor = [
+                { x: 1, y: 1, itemKey: 'oran_berry', count: 3 },
+                { x: 6, y: 2, itemKey: 'pecha_berry', count: 2 },
+                { x: 3, y: 7, itemKey: 'oran_berry', count: 1 },
+            ];
+            manager.renderItems(oldFloor);
+            const oldObjects = [...sprites()];
+            expect(labels()).toEqual(['3', '2']);
+
+            // `buildDungeon`: the new floor's state, the old sprites cleared,
+            // the new floor drawn.
+            const newFloor = [{ x: 9, y: 9, itemKey: 'pecha_berry', count: 4 }];
+            manager.clear();
+            manager.renderItems(newFloor);
+
+            expect(oldObjects.every(o => !o.active)).toBe(true);
+            expect(sprites().map(s => [s.key, s.x, s.y])).toEqual([[PECHA, 9.5 * TILE, 9.5 * TILE]]);
+            expect(labels()).toEqual(['4']);
+        });
+
+        it('a label that throws while it is set up is still taken down with its item', () => {
+            const drawn = drawingScene();
+            const add = drawn.scene.add;
+            const text = add.text;
+            add.text = (x: number, y: number, value: string) => {
+                const label = text(x, y, value);
+                label.setOrigin = () => {
+                    throw new Error('no canvas');
+                };
+                return label;
+            };
+            const manager = managerFor(drawn.scene);
+
+            expect(() => manager.renderItems([{ x: 2, y: 3, itemKey: 'oran_berry', count: 3 }])).toThrow('no canvas');
+            add.text = text;
+            manager.renderItems([]);
+
+            expect(drawn.sprites()).toEqual([]);
+            expect(drawn.labels()).toEqual([]);
+        });
     });
 });
