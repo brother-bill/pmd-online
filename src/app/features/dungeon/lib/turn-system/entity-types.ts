@@ -354,6 +354,18 @@ export interface EntityStats {
      */
     lastDamageTaken?: { physical?: number; special?: number; bide?: number };
     /**
+     * The hits this body has taken on this floor (`noteDamageTaken`, the one
+     * writer): every landed hit that took HP, a flat one (Fling, a payback)
+     * included, and nothing else (no recoil, weather, poison or trap). Rage
+     * Fist's power (`hits-taken`, doc 83 §3.2) reads it: the main series'
+     * "during the battle" read as the floor, by §4.2's conversion. Absent
+     * before the first hit. The stairs clear it (`statsAfterRebuild`), as
+     * does a new spar game; a leader switch keeps it. It crosses the wire on
+     * the combat sheet, so a floor host resolving a teammate's Rage Fist
+     * knows how hard that body has been hit.
+     */
+    hitsTaken?: number;
+    /**
      * The flat bonuses from vitamins and held items that are already IN
      * `atk` / `def` / `spAtk` / `spDef`, kept apart as a record. The damage
      * calc does not read them (it reads the four stats themselves, since

@@ -519,6 +519,8 @@ export function strikeDamageContext(
         // Stomping Tantrum: the record the user's previous use left
         // (`move-outcome.ts`), not yet overwritten by this one.
         attackerLastMoveFailed: attacker.stats.lastMoveFailed === true,
+        // Rage Fist: the hits the user has taken on this floor.
+        attackerHitsTaken: attacker.stats.hitsTaken ?? 0,
         // Acrobatics doubles only for an empty hand.
         attackerHoldsItem: !!attacker.heldItem,
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.

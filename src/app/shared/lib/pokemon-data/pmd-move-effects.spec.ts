@@ -70,6 +70,7 @@ const EFFECTS: readonly EffectRow[] = [
     ['Fishious Rend', 'melee', 'Fishious_Rend'],
     ['Stored Power', 'projectile', 'Stored_Power'],
     ['Power Trip', 'melee', 'Power_Trip'],
+    ['Rage Fist', 'melee', 'Rage_Fist'],
     ['Revelation Dance', 'projectile', 'Revelation_Dance'],
     ['Sonic Boom', 'projectile', 'Sonic_Boom'],
     ['Final Gambit', 'projectile', 'Final_Gambit'],

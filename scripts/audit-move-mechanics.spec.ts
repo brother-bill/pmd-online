@@ -342,11 +342,12 @@ test('classify reads the three moves modern learnsets put in an enemy kit (#6785
     // Hawlucha, Primeape and Tauros spawn knowing the three since the dungeon
     // reads modern level-up lists. Flying Press and Freeze-Dry shared one
     // type-effectiveness seam, fixed on 2026-12-16: both are checked and
-    // match, so neither is a candidate any more.
+    // match, so neither is a candidate any more. Rage Fist counts the hits
+    // its user took on the floor since 2026-12-19 (#7114), so it matches too.
     const differs: Record<string, string | null> = {
         'Flying Press': null,
         'Freeze-Dry': null,
-        'Rage Fist': 'fixed-damage',
+        'Rage Fist': null,
         'Raging Bull': 'protection',
     };
     const usage = new Map<string, MoveUsage>();
@@ -360,10 +361,11 @@ test('classify reads the three moves modern learnsets put in an enemy kit (#6785
         assert.equal(row.unchecked, null, `${row.name} has its MD_REFERENCE row`);
         assert.deepEqual(row.gaps.map(gap => gap.owner), owner ? [owner] : [], `${row.name}: ${owner ? `differs, owned by ${owner}` : 'matches'}`);
     }
-    for (const id of ['flyingpress', 'freezedry']) assert.equal(AUDIT_TRACKING[id], undefined, `${id} needs no tracking row`);
+    for (const id of ['flyingpress', 'freezedry', 'ragefist']) assert.equal(AUDIT_TRACKING[id], undefined, `${id} needs no tracking row`);
     const open = section(renderAudit(rows), 'Open items');
     assert.doesNotMatch(open, /\*\*Flying Press\*\*/);
     assert.doesNotMatch(open, /\*\*Freeze-Dry\*\*/);
+    assert.doesNotMatch(open, /Rage Fist/);
     assert.deepEqual(await docFollowups(renderAudit(rows)), []);
 });
 

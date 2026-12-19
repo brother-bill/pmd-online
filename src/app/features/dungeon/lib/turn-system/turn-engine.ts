@@ -9524,6 +9524,7 @@ export class TurnEngine implements TurnEngineContext {
         resetTravelSpeed(stats, permanentTravelSpeed(stats));
         stats.charging = undefined;
         stats.lastDamageTaken = undefined;
+        stats.hitsTaken = undefined;
         stats.practiceSwinger = undefined;
         stats.waryRetreat = undefined;
         stats.sealedMoves = undefined;

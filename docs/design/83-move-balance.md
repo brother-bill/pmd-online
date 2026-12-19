@@ -243,6 +243,15 @@ the range table: Brick Break shatters the target's Reflect and Light Screen
 in EoS, and Outrage, Thrash and Petal Dance strike 2 to 5 times and then
 confuse their user. Open items tracks both.
 
+**Behavior (decided): a main-series rule that counts "during the battle"
+counts on the floor** (Rage Fist, #7114, 2026-12-19). This is §4.2's own
+conversion, where "first turn only" became "the user's first use on this
+floor". The run was the other reading. It was not chosen because a count
+that never resets would let one long run hold Rage Fist at 350 from the
+second floor on. So the stairs clear the count, a leader switch (the same
+floor) keeps it, and a new spar game clears it. Rage Fist is no longer one
+of the audit's differences (§3.4).
+
 ## 3. The categories
 
 Each move has **one damage path** and **zero or more riders**. The damage
@@ -324,9 +333,10 @@ real `CombatResolver` on a pinned stream.
 
 - **Members:** `damageRule` `fixed`, `magnitude`, `iq`, `punishment`,
   `stockpile`, `present`, `pp`, `target-weight`, `half-speed`,
-  `hidden-power` and `natural-gift`: Sonic Boom, Dragon Rage, Seismic Toss,
-  Night Shade, Psywave, Magnitude, Return, Frustration, Spit Up, Present,
-  Trump Card, Low Kick, Grass Knot, Gyro Ball, Hidden Power and Natural Gift.
+  `hidden-power`, `natural-gift` and `hits-taken`: Sonic Boom, Dragon Rage,
+  Seismic Toss, Night Shade, Psywave, Magnitude, Return, Frustration, Spit
+  Up, Present, Trump Card, Low Kick, Grass Knot, Gyro Ball, Hidden Power,
+  Natural Gift and Rage Fist.
 - **Power:** the `PMD_VARIABLE_DAMAGE` row (an EoS row). A new move of this
   kind without an EoS row takes the nearest EoS sibling's rule through an
   override, as Nature's Madness takes Super Fang's.
@@ -338,7 +348,8 @@ real `CombatResolver` on a pinned stream.
   Sonic Boom hit a Ghost in full and Night Shade a Normal type, as in
   Explorers of Sky (owner 2026-12-06, #5647). The resolver passes `attackerHp`, `defenderHp`,
   `attackerLevel`, `attackerIq`, `movePpFraction`, `magnitudeLevel`,
-  `stockpileCount`, `presentPower` and `psywavePercent`. Every draw
+  `stockpileCount`, `presentPower`, `psywavePercent` and
+  `attackerHitsTaken`. Every draw
   (Magnitude, Present, Psywave) happens once per use on the floor host,
   before the targets are iterated (doc 55).
 - **Replaces:** nothing in the resolver; this category is already one path.
@@ -436,6 +447,22 @@ Reversal, Crush Grip and Wring Out tiers. Changed:
 - **Temper Flare** (in no Mystery Dungeon game) takes the same rule: the
   main series doubles its 75 after a failed move, as it does Stomping
   Tantrum's (doc 06 §3.11's check, 2026-12-13).
+- **Rage Fist** (in no Mystery Dungeon game, #7114, 2026-12-19) takes the
+  main series' rule on the floor (§2's decision): the dex's 50, plus 50 for
+  each hit its user has taken on this floor, 350 at most after six (rule
+  `hits-taken`, `PMD_VARIABLE_DAMAGE.hitsTakenPowerPerHit` and
+  `hitsTakenMaxHits`). The count is `EntityStats.hitsTaken`, written by
+  `noteDamageTaken`, the one place a hit is recorded. So it counts each
+  strike of a multi-hit move that took HP, and a flat hit (Fling,
+  Comeuppance, Bide's release) too. It does not count a hit that took no HP,
+  recoil, weather, a status or a trap, because none of those is a move's hit
+  on the body. Confusion here turns its victim and never makes it hit
+  itself, so the main series' self-hit exception has nothing to exclude.
+  Before this change Rage Fist was plain 50-power damage. On a shared floor
+  the owner's combat sheet carries the count to the host, clamped there to
+  the six the power reads. The host puts back a bystander's count after a
+  teammate's strike, as it does that bystander's HP. The wiki calculator
+  shows a fresh body: 50.
 
 The audit's one-shot flags after this: `KO one-hit` stays on the four OHKO
 moves (bounded now by the gate and the 50% cap), `KO fixed` stays on the

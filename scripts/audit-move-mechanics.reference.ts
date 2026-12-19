@@ -561,11 +561,11 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Freeze-Dry_(move)`,
     },
     ragefist: {
-        explorers: 'No Mystery Dungeon game. Main series: 50 power, plus 50 for each time a damaging move hit the user during the battle, up to 350 after six hits (a confused self-hit and a hit on its substitute do not count).',
-        differs: true,
-        gap: 'plain 50-power damage: the hits its user takes never raise it, and "during the battle" needs a dungeon reading (the floor, or the run)',
-        owner: 'fixed-damage',
-        file: 'src/app/shared/lib/pokemon-data/move-rules/fixed-damage.ts',
+        explorers: 'No Mystery Dungeon game. Main series: 50 power, plus 50 for each time a damaging move hit the user during the battle, up to 350 after six hits (a confused self-hit and a hit on its substitute do not count). Here: the battle is the floor (doc 83 §4.2\'s conversion), so +50 for each hit the user has taken on this floor, up to 350 (rule `hits-taken`, `EntityStats.hitsTaken`); the stairs and a new spar game clear the count.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: MOVE_POWER,
         source: `${BP}Rage_Fist_(move)`,
     },
     ragingbull: {

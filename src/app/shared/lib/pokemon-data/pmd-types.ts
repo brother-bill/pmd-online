@@ -156,6 +156,8 @@ export interface PMDDamageContext {
     attackerIq?: number;
     /** The user's last move failed (`EntityStats.lastMoveFailed`): Stomping Tantrum's rule. */
     attackerLastMoveFailed?: boolean;
+    /** The hits the user has taken on this floor (`EntityStats.hitsTaken`): Rage Fist's rule. Absent is none. */
+    attackerHitsTaken?: number;
     /** PP fraction at use time, supplied by the turn resolver. */
     movePpFraction?: number;
     /** Caller consumes these stocks after resolving the move. */

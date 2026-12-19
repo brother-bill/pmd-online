@@ -17,7 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **751** moves; **435** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **559** are in an enemy, boss or dojo kit; **108** reach a starter or partner by level 20.
 - **226** carry a risk flag: 79 can chain-disable, 128 can one-shot, 34 reach past walls.
-- **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **14** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
+- **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **13** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -39,12 +39,6 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 | Move | Gap | File | Source |
 |---|---|---|---|
 | Shell Trap | plain damage on its own turn: no trap that answers a physical hit, Counter's family in §3.15 | `src/app/shared/lib/pokemon-data/move-rules/counter.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Shell_Trap_(move)) |
-
-### fixed, OHKO and HP-based
-
-| Move | Gap | File | Source |
-|---|---|---|---|
-| Rage Fist | plain 50-power damage: the hits its user takes never raise it, and "during the battle" needs a dungeon reading (the floor, or the run) | `src/app/shared/lib/pokemon-data/move-rules/fixed-damage.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Rage_Fist_(move)) |
 
 ### multi-hit
 
@@ -103,7 +97,6 @@ None today.
 ## Open items
 
 - #5461 The counters category's differences: Shell Trap (plain damage on its own turn: no trap that answers a physical hit, Counter's family in §3.15).
-- #5461 The fixed, OHKO and HP-based category's differences: Rage Fist (plain 50-power damage: the hits its user takes never raise it, and "during the battle" needs a dungeon reading (the floor, or the run)).
 - #5461 The multi-hit category's differences: Raging Fury (plain damage: one strike and no confusion, as the EoS moves Outrage, Thrash and Petal Dance play here too).
 - #5461 The protection category's differences: Psychic Fangs (plain damage: the target's Reflect and Light Screen stay, as they do under Brick Break here, an EoS move), Raging Bull (plain damage: the target's Reflect and Light Screen stay, as they do under Brick Break here, an EoS move).
 - #5461 The range and field category's differences: Expanding Force (one target on Psychic Terrain too: the main series spreads it to every foe, and a move's range here cannot change with the floor).
@@ -621,7 +614,7 @@ None today.
 | Quick Guard |  | range, protection | range eos, guard rule | L42 E17 | Archen, Crobat, Gallade +6 | Treecko |   | same |
 | Quiver Dance |  | stat-stages | stages rule, range eos | L21 | Beautifly, Butterfree, Cutiefly +5 |   |   | same |
 | Rage | ✓ |   | accuracy eos, range eos | L3 E10 | Beautifly |   |   | same |
-| Rage Fist |  |   |   | L2 | Primeape |   |   | differs (fixed, OHKO and HP-based) |
+| Rage Fist |  | fixed-damage | damage rule override | L2 | Primeape |   |   | same |
 | Rage Powder |  | status-chance | range eos | L12 E4 | Butterfree, Foongus, Paras +3 |   |   | same |
 | Raging Bull |  |   |   | L4 | Tauros |   |   | differs (protection) |
 | Raging Fury |  |   |   | L3 | Gouging Fire, Infernape |   | KO 53% HP | differs (multi-hit) |
