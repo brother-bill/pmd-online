@@ -172,6 +172,16 @@ export interface EntityAction {
      */
     targetPeerId?: string;
     /**
+     * useItem / throwItem / giveItem / sellItem: the bag stack the player
+     * picked, by index (player report 2026-12-17). The item is still named by
+     * `itemKey`; this only says which of its stacks pays, and the store's
+     * `spendStacks` ignores it when it no longer names a loose stack of that
+     * item (the bag was sorted or spent while the action waited). Local
+     * only: bag order is nobody else's business, so it never goes on the
+     * party wire or into the input log.
+     */
+    bagIndex?: number;
+    /**
      * MP world tick (doc 10 §3): an engine-injected wait that runs the
      * enemy/world phases for a completed round — never mirrored as an
      * intent and never counted as the player's own action.
