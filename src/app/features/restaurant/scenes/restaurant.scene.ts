@@ -1589,7 +1589,7 @@ export class RestaurantScene extends DistrictScene {
     }
 
     /**
-     * Sprint held, as the walker reads it (`HubWorldPlayer`): Shift, B or a
+     * Sprint held, as the walker reads it (`HubWorldPlayer`): Shift or a
      * pad's Ⓑ by default, the player's own remap otherwise. Not the touch
      * deck's B, which is the kitchen's Work button (`kitchen-bindings.ts`).
      */

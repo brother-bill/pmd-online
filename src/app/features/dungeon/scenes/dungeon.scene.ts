@@ -3620,7 +3620,7 @@ export class DungeonScene extends BaseScene {
         this.player.onStepCounted = () => this.eggWalk?.step();
         // Ⓐ / Space facing a client or a keeper talks to them (walk-up prompt)
         this.player.talkInstead = facing => this.talkFacing(facing);
-        // PMD's run: hold Sprint (Shift / B / pad Ⓑ, remappable in Controls).
+        // PMD's run: hold Sprint (Shift / pad Ⓑ, remappable in Controls).
         this.player.sprintHeld = pad => this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, pad);
         // …which stops on arriving beside a wall with a buried item, as
         // Explorers of Sky's dash does (`run-stop.ts`). Read live: a wall

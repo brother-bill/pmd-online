@@ -6014,7 +6014,7 @@
                     },
                     "menu": {
                         "gamepad": "START / Ⓧ",
-                        "keyboard": "Esc",
+                        "keyboard": "Esc · I o B abre la bolsa",
                         "label": "Menú / Objetos",
                         "touch": "Menú / X"
                     },
@@ -6032,7 +6032,7 @@
                     },
                     "run": {
                         "gamepad": "Ⓑ",
-                        "keyboard": "Mayús / B",
+                        "keyboard": "Mayús",
                         "label": "Correr",
                         "touch": "B"
                     },

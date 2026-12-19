@@ -155,7 +155,7 @@ export class DungeonPlayer {
     private faceToggleWas = false;
     /**
      * Is the player's Sprint binding held on this pad or the keyboard
-     * (`INPUT_ACTIONS.SPRINT` — Shift / B / pad Ⓑ by default)? Wired by the
+     * (`INPUT_ACTIONS.SPRINT` — Shift / pad Ⓑ by default)? Wired by the
      * scene to `HeldInputService`, which owns the bindings and the keyboard.
      * Unset, the walker never runs.
      */

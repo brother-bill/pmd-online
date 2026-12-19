@@ -13,7 +13,7 @@ import type { FloorPropertiesOverride } from '../types/floor-properties-override
 // the walker's pace below rather than tuned beside it (playtest 2026-09-27:
 // a separately tuned 90/63 made the chef walk slower on shift than off it).
 
-/** The district walker's walk and sprint (`INPUT_ACTIONS.SPRINT`: hold Shift / B / pad Ⓑ) pace, world px a second. */
+/** The district walker's walk and sprint (`INPUT_ACTIONS.SPRINT`: hold Shift / pad Ⓑ) pace, world px a second. */
 const WALKER_WALK_PX_PER_SECOND = 160;
 const WALKER_RUN_PX_PER_SECOND = 240;
 /** Café machine ticks a second (50 ms a tick). */
@@ -2806,6 +2806,15 @@ export const BALANCE = {
      * wrapper, so this is the same distance under the finger at every UI size.
      */
     listDragPageMinPx: 24,
+    /**
+     * A mouse wheel or a trackpad over a paged list (a cursor list, an icon
+     * grid: the bags, storage, the shops) turns ONE page per gesture
+     * (`shared/lib/input/wheel-page.ts`, Discord QoL request 2026-12-18): a
+     * wheel event less than this long after the last one is the same gesture
+     * and turns nothing. The quick item strip's `quickBarWheelGapMs`, for the
+     * same reason.
+     */
+    listWheelGapMs: 180,
 
     /**
      * Applied to all regular enemy outgoing damage vs player/allies, by the
@@ -3296,7 +3305,7 @@ export const BALANCE = {
      */
     dungeonWalkSpeedPxPerSec: 96,
     /**
-     * PMD's run — hold Sprint (`INPUT_ACTIONS.SPRINT`: Shift / B / pad Ⓑ by
+     * PMD's run — hold Sprint (`INPUT_ACTIONS.SPRINT`: Shift / pad Ⓑ by
      * default) — as a multiplier on the walk speed above.
      */
     dungeonRunSpeedMultiplier: 4,
@@ -8404,7 +8413,7 @@ export const BALANCE = {
     walkerWalkPxPerSecond: WALKER_WALK_PX_PER_SECOND,
     /**
      * `HubWorldPlayer`'s sprint pace — hold Sprint (`INPUT_ACTIONS.SPRINT`:
-     * Shift / B / pad Ⓑ by default, remappable in Controls) — world px a
+     * Shift / pad Ⓑ by default, remappable in Controls) — world px a
      * second. Towns, the square, the plot and the club all walk on it (the
      * club times `CLUB_WALK.scale`, the scale it draws the body at:
      * `HubWorldPlayer.paceScale`, so it is the same pace in body lengths).
@@ -9022,7 +9031,7 @@ export const BALANCE = {
         /**
          * A sprinting chef's pace over the walk, DERIVED from the district
          * walker's own sprint (`walkerRunPxPerSecond / walkerWalkPxPerSecond`,
-         * 1.5), so Sprint (`INPUT_ACTIONS.SPRINT`: Shift / B / pad Ⓑ) moves a
+         * 1.5), so Sprint (`INPUT_ACTIONS.SPRINT`: Shift / pad Ⓑ) moves a
          * chef exactly as it moves the walker in the square (owner
          * 2026-11-26, movement parity). A sprinting chef covers that distance
          * in two half-steps a tick (`moveChefs`), each no longer than a

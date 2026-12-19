@@ -248,6 +248,39 @@ describe('ground menu — the bag turns its pages', () => {
         expect(view.cursor()).toBe('Oran Berry');
     });
 
+    it('the mouse wheel turns the page, one per gesture, and uses nothing (Discord QoL request 2026-12-18)', () => {
+        let now = 1000;
+        const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+        try {
+            const view = render();
+            view.openBag();
+            down(view, 1);
+            const list = (view.fixture.nativeElement as HTMLElement).querySelector('.menu-scroll')!;
+            const wheel = (deltaY: number) => {
+                const event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
+                list.dispatchEvent(event);
+                view.fixture.detectChanges();
+                TestBed.tick();
+                view.fixture.detectChanges();
+                return event;
+            };
+            expect(wheel(40).defaultPrevented).toBe(true);
+            expect(view.counter()).toBe('Page 2 / 2');
+            expect(view.cursor()).toBe('Blast Seed'); // the bag keeps the cursor's row
+            now += 16;
+            wheel(-40); // the same gesture
+            expect(view.counter()).toBe('Page 2 / 2');
+            now += BALANCE.listWheelGapMs;
+            wheel(-40);
+            expect(view.counter()).toBe('Page 1 / 2');
+            expect(view.cursor()).toBe('Oran Berry');
+            expect(view.title()).toMatch(/^Items/);
+            expect(view.submitted).toEqual([]);
+        } finally {
+            clock.mockRestore();
+        }
+    });
+
     it('d-pad Left / Right turn the page', () => {
         const view = render();
         view.openBag();

@@ -28,6 +28,7 @@ import { ItemIconComponent } from '../../../../shared/components/item-icon/item-
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { PmdPagerDirective } from '../../../../shared/components/cursor-list/pmd-pager.directive';
 import { DragPage } from '../../../../shared/lib/input/drag-page';
+import { WheelPage } from '../../../../shared/lib/input/wheel-page';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { HudAnnouncerService } from './hud-announcer.service';
 import {
@@ -810,18 +811,15 @@ export class DungeonQuickItemsComponent {
 
     // ─── wheel (doc 86 §4; the swipe is DragPage's, in the constructor) ───
 
-    /** When the last wheel event over the strip came (performance.now()). */
-    private lastWheelAt = Number.NEGATIVE_INFINITY;
+    /** One page per wheel gesture, the lists' own rule (`WheelPage`). */
+    private readonly wheel = new WheelPage({
+        pageBy: step => this.pageBy(step),
+        gapMs: BALANCE.quickBarWheelGapMs,
+    });
 
-    /** One page per wheel gesture: the events inside one gesture after its first turn nothing. */
+    /** A wheel event over the strip: the events inside one gesture after its first turn nothing. */
     protected onWheel(event: WheelEvent): void {
-        const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-        if (delta === 0) return;
-        event.preventDefault();
-        const now = performance.now();
-        const fresh = now - this.lastWheelAt >= BALANCE.quickBarWheelGapMs;
-        this.lastWheelAt = now;
-        if (fresh) this.pageBy(delta > 0 ? 1 : -1);
+        this.wheel.onWheel(event);
     }
 
     /**
