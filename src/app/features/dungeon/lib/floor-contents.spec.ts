@@ -163,8 +163,8 @@ describe('contentsShinyRoll', () => {
     });
 
     it('keeps shinies rare: the wild odds, never more', () => {
-        const hits = rolls(0x5eed, BALANCE.shinySpawnChance, 256_000).filter(Boolean).length;
-        // 1000 expected at 1/256; a fair stream lands well inside ±20%.
+        const hits = rolls(0x5eed, BALANCE.shinySpawnChance, 1_024_000).filter(Boolean).length;
+        // 1000 expected at 1/1024; a fair stream lands well inside ±20%.
         expect(hits).toBeGreaterThan(800);
         expect(hits).toBeLessThan(1200);
     });

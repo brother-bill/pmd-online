@@ -577,6 +577,12 @@ shipped legs: `loadPokemon(..., {shiny: true})` for the leap
 species has no shiny pack — the pit rule, and the log still says shiny),
 `addToRoster(..., {shiny: true})`, and the sparkle particle.
 
+**Since 2026-12-19** (epic #85) the dungeons' wild rate is 1/1024, cut from
+the 1/256 this section was decided against, and the pond's numbers were
+left as they are. The pond's base rate now equals the dungeons', and the
+Super Rod's 1/512 is twice it, which is past the ceiling above (see Open
+items).
+
 ---
 
 ## §6 Junk and items
@@ -865,3 +871,10 @@ serializes with them, which is correct):
 - `pnpm exec eslint .`, `tsc --noEmit -p tsconfig.app.json`, `pnpm run test`,
   `pnpm run validate:story-keys` green. Skip Playwright (automated job).
 - Report `git status --porcelain` in the handoff.
+
+## Open items
+
+- none (the 2026-12-19 wild-rate cut left `fishShinyChance` 1/1024 and
+  `fishShinyChanceSuperRod` 1/512 as they were, so the pond now meets or
+  beats the dungeons for shinies, against §5.5's ceiling; retuning them is
+  the owner's call and was proposed as a ticket in that pull request)

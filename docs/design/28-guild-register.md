@@ -277,7 +277,7 @@ a deploy between the two must not void an honest recruit.
 | Run window | 12 h | slots are granted only within 12 h of the run grant's receipt |
 | Redemption window | 48 h | from the slot grant's receipt |
 | Run grants per game day | 60 | the day row; bounds storage, not gameplay |
-| `rareCoatChance` | 1/256 | `BALANCE.shinySpawnChance`, mirrored into contracts with a spec holding the two equal, as `rosterCap` is |
+| `rareCoatChance` | 1/1024 (1/256 until 2026-12-19) | `BALANCE.shinySpawnChance`, mirrored into contracts with a spec holding the two equal, as `rosterCap` is |
 
 A slot counts the moment it is granted, redeemed or not. A timed-out
 request or a reload keeps its count, because a cap that refunded unredeemed

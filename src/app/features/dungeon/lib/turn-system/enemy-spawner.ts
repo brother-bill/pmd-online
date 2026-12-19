@@ -113,8 +113,8 @@ export function wildSpawnLook(
  * seed's roster.
  *
  * A legendary or mythical rolls `BALANCE.legendaryShinyChance` (1 in 512)
- * instead of the wild 1 in 256 (owner, 2026-12-12): a shiny legendary is
- * the sure prize of a Pit trial and the weekly raid, and a rare find
+ * instead of the wild `BALANCE.shinySpawnChance` (owner, 2026-12-12): a
+ * shiny legendary is the sure prize of a Pit trial and the weekly raid, and a rare find
  * anywhere else. It is still ONE draw either way, so the stream after it,
  * and every other spawn's coat, species and level, stays the seed's.
  */

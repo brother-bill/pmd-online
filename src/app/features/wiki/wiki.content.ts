@@ -2177,7 +2177,7 @@ export const FISHING_PRIZE_TABLE: WikiTable = {
 
 // ─── Shiny Pokémon ───
 
-/** `1 in 256`: a chance said the way players count shiny odds. */
+/** `1 in 1,024`: a chance said the way players count shiny odds. */
 export { oneIn };
 
 /** The Colosseum's per-bout shiny shares, first bout to the Final. */
@@ -2428,7 +2428,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Anything you take without paying is stolen, even once Kecleon has turned on you or been beaten, and costs rank points when the run ends.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
-                `Shiny Pokémon: about 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild Pokémon and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} bosses, but only 1 in ${Math.round(1 / BALANCE.legendaryShinyChance)} legendaries. A recruited shiny stays shiny.`,
+                `Shiny Pokémon: about ${oneIn(BALANCE.shinySpawnChance)} wild Pokémon, ${oneIn(BALANCE.legendaryShinyChance)} legendaries and ${oneIn(BALANCE.shinyBossChance)} bosses. A recruited shiny stays shiny.`,
             ], figure: { kind: 'capture', media: 'dungeon-shop',
                 caption: 'A Kecleon shop on a floor: the wares lie on the carpet, and Kecleon waits by the way out.' },
             more: { table: SECRET_BAZAAR_TABLE },

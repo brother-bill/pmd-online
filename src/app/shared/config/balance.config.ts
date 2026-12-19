@@ -3245,15 +3245,20 @@ export const BALANCE = {
      * leader knocks out and a boss beaten on a revisit (owner 2026-12-06,
      * #5810), and keeps its coat (roster `shiny`). The wild rate was
      * reviewed for that change and kept at 1/256, the pond's odds with it
-     * (owner 2026-12-12): no cut to pay for "always joins".
+     * (owner 2026-12-12): no cut to pay for "always joins". Owner
+     * 2026-12-19 (epic #85, players: "shinies are way too common"): cut to
+     * 1/1024. An Egg's hatch reads this rate too (`hatchShiny`).
      */
-    shinySpawnChance: 1 / 256,
+    shinySpawnChance: 1 / 1024,
     shinyBossChance: 1 / 64,
     /**
      * A legendary or mythical's shiny odds in a regular dungeon, wild or as a
-     * story boss (owner 2026-12-12, replacing the 2026-12-10 "never"): rarer
-     * than any other wild shiny, so the Pit trials and the weekly raid, whose
-     * bosses are always shiny, stay the way to count on one.
+     * story boss (owner 2026-12-12, replacing the 2026-12-10 "never"): set
+     * rarer than any other wild shiny (half the wild 1/256), so the Pit
+     * trials and the weekly raid, whose bosses are always shiny, stay the
+     * way to count on one. Left at 1/512 when the wild rate went to 1/1024
+     * (2026-12-19), which makes it the commoner of the two until the owner
+     * retunes it (asked in that change's pull request).
      */
     legendaryShinyChance: 1 / 512,
     /**

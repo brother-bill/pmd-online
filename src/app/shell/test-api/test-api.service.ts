@@ -4106,7 +4106,7 @@ export class TestApiService implements TestApiHookSink {
             stageEnemy: (enemyId: string, x: number, y: number) =>
                 this.turnEngine?.debugStageEnemy(enemyId, { x, y }) ?? false,
             /**
-             * Flag enemy `enemyId` as a wild shiny, as its 1-in-256 spawn roll
+             * Flag enemy `enemyId` as a wild shiny, as its 1-in-1,024 spawn roll
              * would have (`BALANCE.shinySpawnChance`), so a probe can stage
              * the first-sight cue (`shiny-sighting.ts`: the sparkle, the
              * sound, the log line) and the minimap's star without searching

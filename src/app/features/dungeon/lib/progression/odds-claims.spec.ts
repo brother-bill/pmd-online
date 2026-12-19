@@ -378,8 +378,8 @@ describe('boss recruitment (doc 03 §2, boss-floor.ts maybeRecruitBoss)', () => 
 // ═══ Shiny odds ═══
 
 describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pokémon")', () => {
-    it('a wild spawn is 1 in 256, a boss 1 in 64', () => {
-        expect(BALANCE.shinySpawnChance).toBe(1 / 256);
+    it('a wild spawn is 1 in 1,024, a boss 1 in 64', () => {
+        expect(BALANCE.shinySpawnChance).toBe(1 / 1024);
         expect(BALANCE.shinyBossChance).toBe(1 / 64);
     });
 
@@ -394,8 +394,8 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok�
         });
     }
 
-    it('so over the seeded stream the odds are exactly 2^24 draws in 2^32', () => {
-        // mulberry32 returns k / 2^32, so P(draw < 1/256) counts the k below 2^24
+    it('so over the seeded stream the odds are exactly 2^22 draws in 2^32', () => {
+        // mulberry32 returns k / 2^32, so P(draw < 1/1024) counts the k below 2^22
         const draw = mulberry32(7)();
         expect(Number.isInteger(draw / ULP)).toBe(true);
         expect(Math.ceil(BALANCE.shinySpawnChance / ULP) * ULP).toBe(BALANCE.shinySpawnChance);
@@ -426,11 +426,13 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok�
     });
 
     // Owner 2026-12-12 (epic #84, replacing 2026-12-10's "never"): a legendary
-    // rolls 1 in 512 in a regular dungeon, wild or as a story boss; the wild
-    // rate stays 1 in 256 (#6363); the Pit trials and the raid keep "always".
-    it('a legendary rolls 1 in 512, every other wild Pokémon still 1 in 256', () => {
+    // rolls 1 in 512 in a regular dungeon, wild or as a story boss; the Pit
+    // trials and the raid keep "always". Owner 2026-12-19 (epic #85): the
+    // wild rate 1 in 256 → 1 in 1,024; the legendary's 1 in 512 is unchanged
+    // and is an open question for the owner.
+    it('a legendary rolls 1 in 512, every other wild Pokémon 1 in 1,024', () => {
         expect(BALANCE.legendaryShinyChance).toBe(1 / 512);
-        expect(BALANCE.shinySpawnChance).toBe(1 / 256);
+        expect(BALANCE.shinySpawnChance).toBe(1 / 1024);
         expect(Math.ceil(BALANCE.legendaryShinyChance / ULP) * ULP).toBe(BALANCE.legendaryShinyChance);
     });
 
@@ -450,10 +452,11 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok�
             expect(below.every(e => e.isShiny === true)).toBe(true);
             expect(at.length).toBe(below.length);
             expect(at.every(e => e.isShiny !== true)).toBe(true);
-            // The draw that makes a legendary plain still makes anyone else shiny
-            const plain = await withConstantStream(BALANCE.legendaryShinyChance, SPAWN_PATHS[path]!);
-            expect(plain.length).toBeGreaterThan(0);
-            expect(plain.every(e => e.isShiny === true)).toBe(true);
+            // Anyone else takes the same draw against the wild odds, not the legendary's
+            const others = await withConstantStream(BALANCE.legendaryShinyChance, SPAWN_PATHS[path]!);
+            expect(others.length).toBeGreaterThan(0);
+            const wildShiny = BALANCE.legendaryShinyChance < BALANCE.shinySpawnChance;
+            expect(others.every(e => (e.isShiny === true) === wildShiny)).toBe(true);
         });
     }
 
@@ -496,10 +499,10 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok�
     });
 
     it("the wiki's SHINY_TABLE prints the odds BALANCE holds", () => {
-        expect(SHINY_TABLE.rows[0][1]).toBe('1 in 256');
+        expect(SHINY_TABLE.rows[0][1]).toBe('1 in 1,024');
         expect(SHINY_TABLE.rows[1][1]).toBe('1 in 64');
         expect(SHINY_TABLE.rows[2][1]).toBe('1 in 512');
-        expect(oneIn(BALANCE.shinySpawnChance)).toBe('1 in 256');
+        expect(oneIn(BALANCE.shinySpawnChance)).toBe('1 in 1,024');
     });
 
     it('a shiny boss beaten on a revisit always asks and joins shiny (wiki SHINY_TABLE, #5810), and Pit wilds never join', () => {
