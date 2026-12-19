@@ -216,7 +216,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     healblock: 'Stops every foe in the room from healing (Heal Block).',
     healingwish:
         "Fully heals HP and status problems for the user's teammates in the room. The user drops to 1 HP, even with nobody to heal.",
-    healorder: 'Heals the user.',
+    healorder: 'Heals the user by half its maximum HP.',
     heartswap: 'Trades all its stat changes with the Pokémon in front of it.',
     heatwave: 'Hits every foe in the room and may burn them. A frozen Pokémon it hits is thawed.',
     helpinghand:
@@ -297,7 +297,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     metalsound: "Lowers the target's Special Defense by three stages.",
     meteormash: "Hits a target from range. It may also raise the user's Attack by one stage.",
     metronome: 'Uses a random move picked from almost every move a Pokémon can learn.',
-    milkdrink: 'Heals the user and every teammate on the floor by a quarter of their maximum HP.',
+    milkdrink: 'Heals the user and every teammate on the floor by half their maximum HP.',
     mimic: 'Uses the last move the foe in front of the user used. A few moves cannot be copied.',
     mindreader:
         "The user reads the foe's movements (Sure Shot), so its moves and attacks cannot miss.",
@@ -405,7 +405,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     rollingkick: 'Hits the target. Sometimes makes it cringe, wasting its next action.',
     rollout:
         'Rolls into the target again and again in one turn, harder each time, until a hit misses or five have landed.',
-    roost: 'Heals the user. A Flying-type user loses its Flying type until the next turn.',
+    roost: 'Heals the user by half its maximum HP. A Flying-type user loses its Flying type until the next turn.',
     sacredfire: 'Hits every foe in the room. Sometimes burns them.',
     safeguard:
         'Guards the user and every teammate in the room against status problems (Safeguard).',
@@ -457,7 +457,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     smokescreen: 'Blinds the target with smoke (Whiffer), so nearly all of its moves miss.',
     snatch: 'Readies a Snatch: the user steals the effects of the moves used by Pokémon on the floor.',
     snore: 'While the user sleeps, it hits back at an attacker and may make it cringe. It does nothing while the user is awake.',
-    softboiled: 'Heals the user and every teammate in the room by a quarter of their maximum HP.',
+    softboiled: 'Heals the user and every teammate in the room by half their maximum HP.',
     solarbeam:
         'The user soaks up light for a turn, then fires the next. In sunshine it fires at once. It cannot be part of a linked move.',
     sonicboom: 'Deals exactly 20 damage to a target from range.',
