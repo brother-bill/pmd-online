@@ -2332,12 +2332,9 @@ export class TurnEngine implements TurnEngineContext {
 
             }
 
-            // Ensure all living enemies return to idle at end of enemy phase
-            for (const enemy of enemies) {
-                if (enemy.stats.hp > 0) {
-                    enemy.returnToIdle?.();
-                }
-            }
+            // Everyone who walked this round settles into idle with the
+            // leader: the foes, and the partners (`settleIdle`).
+            this.settleIdle(enemies);
 
             if (!this.running) break;
 
@@ -3909,12 +3906,34 @@ export class TurnEngine implements TurnEngineContext {
             if (!(await this.runEnemyAttack(enemy, action))) { fought = false; break; }
         }
         if (fought && this.running) fought = await this.runLateSwings(lateAllyAttacks, lateEnemies);
-        for (const enemy of fastEnemies) {
-            if (enemy.stats.hp > 0) enemy.returnToIdle?.();
-        }
+        this.settleIdle(fastEnemies);
 
         this.store.syncEntities(this.snapshotEntities());
         return fought && this.running;
+    }
+
+    /**
+     * End of a round or a speed sub-round: every living body that may have
+     * walked goes back to idle once its walk cycle ends (`returnToIdle`),
+     * the given foes and every partner of this client. A partner's walk does
+     * not idle on landing (a trailing partner walks on with the leader), and
+     * with nothing settling it, a partner that took one step kept walking on
+     * the spot until the player acted again (Discord report 2026-12-19). A
+     * peer's mirror is its own client's to animate (FloorSync). While the
+     * leader is in a step the party walks on, so nobody idles until he stops.
+     */
+    private settleIdle(enemies: readonly DungeonEntity[]): void {
+        // His landing frame, drawn past the tile, is the one between two
+        // steps of a held direction (`landingOvershoot`).
+        const walkingOn = () =>
+            this.playerAdapter.currentStep?.() != null || this.playerAdapter.landingOvershoot?.() != null;
+        for (const enemy of enemies) {
+            if (enemy.stats.hp > 0) enemy.returnToIdle?.(walkingOn);
+        }
+        for (const ally of this.entityGrid.getAllAllies()) {
+            if (ally.isRemotePeer || ally.stats.hp <= 0) continue;
+            ally.returnToIdle?.(walkingOn);
+        }
     }
 
     /**
