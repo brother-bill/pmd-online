@@ -104,7 +104,7 @@ import { iqMoneyMultiplier } from '../lib/turn-system/iq-skills';
 import { bossStoryRewardOwed } from '../lib/boss-story-reward';
 import type { SecretRoom } from '../lib/secret-room/secret-room-builder';
 import { assignArenaSlots } from '../../multiplayer/lib/mp-spawn';
-import { bossHpMultiplier, entrantPeers, runEntrants, scaledBossMaxHp } from '../../multiplayer/lib/run-entrants';
+import { bossCrowd, bossHpMultiplier, entrantPeers, runEntrants, scaledBossMaxHp } from '../../multiplayer/lib/run-entrants';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import type { StoryMomentKind } from '../../story/lib/campaign';
 import type { DueStoryBeat } from '../../story/lib/story-director';
@@ -1262,14 +1262,12 @@ export class BossFloor {
         const level = this.host.run.bossLevel();
         const isSwarm = (def.boss.count ?? 1) > 1;
         // The wall scales with the crowd it faces: allies fielded plus the
-        // run's other entrants (doc 50 §7a.5) — never a member who stayed in
-        // town, and deliberately not peersOnFloor, which is racy at staggered
-        // arrivals and would give each client a different boss max-HP (a
-        // desync in a kill-mirrored fight). `run-entrants.ts` says why the
-        // dungeon-presence set is the one every client agrees on.
-        const extraMembers =
-            grid.getAllAllies().length +
-            (this.host.session.isActive() ? entrantPeers(this.host.session.peers()).length : 0);
+        // run's other entrants (doc 50 §7a.5, `bossCrowd`), so a solo team of
+        // three meets the wall a party of three players does.
+        const extraMembers = bossCrowd(
+            grid.getAllAllies().length,
+            this.host.session.isActive() ? this.host.session.peers() : null,
+        );
         const isRaid = this.host.run.isRaid();
         // An opening boss's EoS scale belongs to its dungeon's own run, not a
         // story descent through it (which has a level of its own).
