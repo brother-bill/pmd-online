@@ -340,6 +340,14 @@ only a number and not only in a detail box. The rest is **Behavior
   Moves pages, the hub Tab menu's Moves page, and the Team box's move
   list. It is one shared component, so doc 85's `app-move-row` (BM-1)
   hosts the same one when it lands, rather than a second copy.
+- The dungeon's quick paths to a move carry it too (player request
+  2026-12-18, owner 2026-12-19): the bottom bar's move cards, at the end of
+  the type and range row (the name's row has no room to give), and the
+  quick-move wheel's spokes, beside the PP. There it is
+  the same component in its `compact` size: a shorter bar and no "Max" word
+  (rank 5 is the chip's `R5` over a full bar). The card or spoke is the
+  focused control, so its name carries the words after the PP, and its
+  focus ring is the button's own.
 - An excluded move shows no chip and no bar, and its detail says "Doesn't
   rank" in words.
 - The detail box lists each number with its bonus, for example
