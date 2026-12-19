@@ -1,0 +1,472 @@
+# 94. Spinda's spots: a pattern per Spinda, painted from a seed
+
+_Provenance: **an investigation with a prototype, for the owner to approve
+an approach from** (fleet job 10606, 2026-12-19, ticket #7054). The owner's
+decision on #7054 (2026-12-19): build it, but investigate first. "Ideally
+its a programmable feature as we can't have this many sprites loaded. Maybe
+we can load in the patterns overtop base spinda?" They asked for findings, a
+comparison of approaches and a prototype screenshot or numbers BEFORE
+anything is built. **Nothing under `src/` is changed.** The evidence is
+`scripts/spinda-spots-prototype.ts`, the contact sheets beside this file in
+`spinda-spots/`, and the numbers that script wrote to
+`spinda-spots/numbers.json`. The code was read at pmd-online `2c05809a0`._
+
+## 1. The answer in short
+
+- **It can be done with no sheet per pattern.** One pure painter takes a
+  32-bit seed and SpriteCollab's own Spinda atlas. It erases the painted
+  spots, then paints the seed's spots on each frame's head in 3D, using
+  SpriteCollab's head dot and a small table for Spinda (0327). The
+  prototype does all eight facings, every frame, both coats and the
+  portraits (§3 to §5, §8).
+- **Recommended: approach A, paint at load, with the painted copy repacked
+  to trimmed frames.** Each Spinda gets its own texture, painted once when
+  it loads, from the same pure painter in Phaser, three.js and the DOM.
+  Measured per Spinda: **1.09 MB** of RGBA for the dungeon set, 0.78 MB for
+  the town player's set and 0.30 MB for a ghost in the square. Painting
+  takes **62 ms** for the dungeon set with the CPU throttled 4× (15 ms
+  unthrottled), in eight pieces of at most 15.5 ms each (§6).
+- The owner's overlay idea is approach C. It is smaller (0.42 MB for the
+  dungeon set), but it is not a shared pattern laid over the base. It has
+  to be painted per Spinda and per frame too, and every effect on the body
+  would also have to reach the overlay (§6.3).
+- Two things the plan did not expect. **Spinda's Walk spins**: 14 of its
+  88 frames face another way than their row. And **`readBody` cannot read
+  Spinda**: its crown lands on an ear, and the swirl eyes never read. So
+  the build ships a small generated table for 0327, reviewed by eye,
+  instead of reading the pixels at run time (§4).
+
+## 2. What Spinda's sprite is
+
+`sprites/0327/manifest.json` has eight variants: normal (`0000`), shiny
+(`0000/0001`), two cutscene bodies, and the altcolor look with its shiny
+and cutscene twins (`0002`, `0002/0001`, `0003`, `0003/0001`).
+
+**Every animation of every variant ships `offset_data`** (`numbers.json`
+→ `coverage`: 35 of 35 normal, 13 of 13 shiny, 19 of 19 cutscene, 35 of 35
+altcolor). The type is `OffsetData` (`shared/lib/sprites/accessory-pose.ts`),
+read by `PokemonSpriteManager.getFrameOffsetData` and `PmdSpriteSheets`, and
+`PokemonAccessoryRig` already rides its head (`black`) dot frame by frame.
+
+| set | animations on the CDN | frames | atlas RGBA | atlas PNGs |
+|---|---|---|---|---|
+| town player, `HUB_PLAYER_ANIMATIONS` | Idle, Walk, Attack, Shoot, Charge | 416 | 4.24 MB | 75 KB |
+| town ghost, `HUB_NPC_ANIMATIONS` | Idle, Walk | 160 | 1.12 MB | 32 KB |
+| dungeon, `DUNGEON_ACTOR_ANIMATIONS` | Idle, Walk, Attack, Shoot, Charge, Hurt, Double, Sleep (no Throw or Special0) | 562 | 6.54 MB | 104 KB |
+
+MB here is 10⁶ bytes. Every Spinda atlas is untrimmed (each cell is its
+full frame box), which matters for §6.1.
+
+## 3. Erasing the stock spots
+
+### 3.1 The ramps
+
+The two coats share one atlas layout, so the script diffs them pixel for
+pixel (`coatRamps`). A color that changes between the coats is the coat's.
+A color that stays is the outline or the fur.
+
+| shade | fur, both coats | spot, normal | spot, shiny | pixels changed (10 sheets) |
+|---|---|---|---|---|
+| light | `#ffe79f` | `#ff875f` | `#b4c65c` | 21,178 |
+| mid | `#dfaf67` | `#d73f00` | `#6d7738` | 11,999 |
+| dark | `#bf7727` | `#773f00` | `#2e3317` | 4,367 |
+
+The outline is `#000000` in both coats. `#a75f1f` and `#df771f` (36 pixels
+between them) are one-off details and stay as they are.
+
+The **altcolor** look (Chansey's, roster `look`, v16) is a third coat. It
+changes the fur ramp (`#f4f3e2`, `#d7b787`, `#a67155`) and the two lighter
+spot shades (`#ef7e7c`, `#d53d4f`), and keeps `#773f00` (`numbers.json` →
+`altcolor`). The painter takes it as one more ramp row, and its shiny is a
+fourth.
+
+### 3.2 The spot ramp is not disjoint
+
+**No.** The spot ramp also paints other parts of Spinda:
+
+- the light and mid spot shades also color **the ear insides, the hands
+  and the feet**;
+- the dark spot shade `#773f00` also colors **the eye swirls, the mouth's
+  corners and the ears' inner edge**, and the shiny coat turns it green
+  there as well;
+- the fur ramp is disjoint from the eyes and the mouth, which are outline
+  black and `#773f00`.
+
+So a color swap alone would erase the ears and hands, and a swap of
+`#773f00` would repaint the eyes.
+
+### 3.3 The region mask
+
+`paintAtlas` erases with a region mask built from three rules. There is no
+per-frame mask image.
+
+1. Only the light and mid spot shades are erasable (`SPRITE_ERASE_MAP`
+   `[0, 1, -1]`). `#773f00` is never touched, so the eyes cannot be.
+2. Erasable pixels group into 4-connected components. A component is a
+   painted spot when 85% of it lies inside the frame's head ellipse (§4).
+   It is also a spot when most of it lies inside the ellipse and the
+   silhouette's rim makes up under 40% of its border. The rim is
+   transparent pixels, or outline pixels with a transparent pixel beside
+   them, so an eye's outline is not the rim and a spot that wraps round
+   an eye still counts as a spot.
+3. An erased pixel goes back to the fur shade of the same rank: light to
+   light, mid to mid.
+
+Ear insides sit above the ellipse, and hands and feet below it. All of
+them are drawn against the rim, so they stay. The HEAD row of every sheet
+shows the classes: blue is erased, red is the spot ramp kept, white is fur
+the painter may paint, gray is anything else. The ellipse is the blue
+ring.
+
+![Idle, normal coat: stock, the mask, erased, and six seeds over eight facings](spinda-spots/idle-normal.png)
+
+The ERASED rows are clean on all eight facings of Idle, Walk and Attack in
+both coats. Per sheet it erased 1,623 pixels of Idle (2,813 kept), 1,999
+of Walk (3,518 kept) and 1,739 of Attack (3,522 kept). An earlier rule
+with the rim test alone left the stock spot where it runs to the back of
+the head in profile. The 85% rule is the fix.
+
+## 4. Anchoring per frame and facing
+
+### 4.1 The head dot moves; the head table rides it
+
+Each frame's head is an ellipse placed relative to that frame's `black`
+dot, so it follows the head through every bob and lean that `offset_data`
+records. `walk-frames.png` shows one seed over all 88 Walk frames, and it
+stays on the head.
+
+![One seed over every Walk frame, a facing per row](spinda-spots/walk-frames.png)
+
+### 4.2 `readBody` does not read Spinda
+
+`cosmetic-fit-analysis.ts`'s `readBody` (crown, the head's middle, the
+eyes) is what seats hats. On Spinda (`numbers.json` → `readBody`):
+
+- **its crown lands on an ear.** The crown it reads is 2.5 px above the
+  head's top from the front, and 6 to 6.5 px above it in the four turned
+  facings (DOWN-R, RIGHT, LEFT, DOWN-L). Spinda's ears stand over the
+  head's middle in those views;
+- **it reads no eyes.** It found eyes on 5 of the 20 front frames (fewer
+  than half, so it uses none) and on none of the others. A swirl is a ring
+  of dark pixels that is wider than `MAX_EYE_CLUSTER_PX` and touches the
+  outline.
+
+So the head size per facing cannot come from `readBody`. It is
+`SPINDA_HEAD`, an **eight-row table** (dx and dy from the dot's pixel
+center, rx and ry, in art px). It was measured off frame 0 of Idle in each
+facing and checked on every frame of the sheets. The left facings are not
+mirrors of the right ones: the mouth sits 5 px off the head's middle facing
+down-right, and 3 px off it facing down-left. So each row is measured on
+its own.
+
+| facing | dx | dy | rx | ry |
+|---|---|---|---|---|
+| down | 1.5 | -4.5 | 8 | 6 |
+| down-right | -5 | -3 | 7.5 | 5.5 |
+| right | -4.5 | -4 | 7 | 5.5 |
+| up-right | -2 | -1.5 | 7.5 | 5 |
+| up | 0.5 | 0 | 8 | 5.5 |
+| up-left | 2 | -1.5 | 7.5 | 5 |
+| left | 5.5 | -3 | 7 | 5.5 |
+| down-left | 3 | -4.5 | 7.5 | 5 |
+
+### 4.3 Spinda's Walk spins
+
+**Some of Spinda's frames face another way than their row.** Its walk is a
+spin. In both diagonal rows, frames 2, 3 and 6 are the front view and
+frames 7 and 8 are the profile. In both profile rows, frames 2 and 3 turn
+toward the camera. That is 14 of Walk's 88 frames (`REVIEWED_HEADINGS`).
+
+Painting such a frame with its row's turn would put the spots on the wrong
+side of the face, and the pattern would jump twice per step. Its head dot
+also keeps the row's convention while the art is another heading's, so the
+dot cannot place its head either. The prototype places each turned frame's
+head by matching its silhouette against its heading's Idle frame
+(`alignedHeadCenter`, a search of ±8 px).
+
+An automatic classifier (`headingOf`) was tried as a draft. It matches the
+reviewed table on 78 of 88 Walk frames, but misses the diagonal rows'
+turns. On Shoot and Charge it flips whole rows where the arms cover the
+face. **So the build ships a reviewed, generated table for 0327**: per
+(animation, facing, frame), its heading and, for a turned frame, its head
+center. The generator drafts it, and a person checks it on a contact sheet
+like `walk-frames.png`. The town and dungeon sets hold 562 frames. The
+prototype reviewed Walk's; Idle and Attack were checked on the frames the
+sheets show.
+
+### 4.4 How spots project
+
+The head is a sphere whose outline is the frame's ellipse. For each fur
+pixel inside it, the painter unprojects the pixel onto the sphere, undoes
+the camera's pitch (`PITCH` 0.3 rad; PMD looks down a little) and the
+heading's turn (`FACING_YAW`: 0°, 45°, …, 180°, −135°, …), and tests the
+point against each spot. That gives three things for free:
+
+- **Spots are head-local and turn with the heading.** A spot on the left
+  cheek is on the left cheek from every side.
+- **A spot that turns away is hidden.** It has no visible pixel to land on.
+  The back views show the nape spot (§5), and the face spots go behind the
+  head.
+- **Mirrored facings are consistent, not mirrored.** LEFT shows Spinda's
+  left side and RIGHT its right side, as a real head would. A mirror image
+  of one profile would put the left cheek's spot on the right cheek.
+
+## 5. The spot model
+
+From one 32-bit seed (`spotsOf`):
+
+- **Four face spots, placed by Gen III's rule.** In Ruby, Sapphire and
+  Emerald, each of the personality value's four bytes places one spot: the
+  low nibble across and the high nibble down, 16 steps each. Here byte *i*
+  places spot *i* on the head's sphere. The four bases (`SPOT_BASES`) are
+  two on the crown (longitude ∓0.45 and 0.5 rad, latitude 0.75 and 0.7)
+  and two round the eyes (∓0.8 and 0.8, latitude 0.1 and 0.05). One step
+  moves a spot 0.06 rad across and 0.05 rad down, so a spot ranges ±0.45
+  rad across and ±0.375 rad up and down. On the front view that is about
+  ±22% of the head's width, against Gen III's 0 to 15 px on a 64 px
+  sprite. Every seed is a distinct placement.
+- **A fifth spot on the nape.** SpriteCollab draws a spot on the back of
+  Spinda's head, and Gen III never showed a back. Without one, all three
+  back views would be plain fur on every Spinda. Its place is drawn from
+  `mulberry32(seed)`: longitude π ± 0.45, latitude 0.3 ± 0.25.
+- **Size and shape come from the seed's stream.** Each spot's angular
+  radius is its base (0.5, 0.46, 0.42, 0.42 and the nape's 0.5) times 0.85
+  to 1.15. Its edge wobbles by three harmonics, with amplitudes up to 0.16,
+  0.08 and 0.05. Nothing beyond the seed is saved.
+- **Clipped to fur.** As in Gen III, where a spot showed only on the face's
+  color, a spot paints only fur pixels. Light and mid fur take the light
+  spot shade, and the fur's rim shade takes the mid one
+  (`SPRITE_PAINT_MAP` `[0, 0, 1]`, as SpriteCollab's own spots do).
+  Outline, eyes, mouth, ears and hands are never touched.
+- **Shiny and altcolor use the same model** on their own ramps (§3.1). The
+  same seed gives the same spots in green.
+
+![Idle, shiny coat: the same six seeds](spinda-spots/idle-shiny.png)
+
+![Walk, normal coat](spinda-spots/walk-normal.png)
+
+![Attack, normal coat (frame 4, the reach)](spinda-spots/attack-normal.png)
+
+`walk-shiny.png` and `attack-shiny.png` sit beside them.
+
+## 6. The approaches, with numbers
+
+Paint time was measured in headless Chromium (Playwright's build 1223) on
+a real 2D canvas: decode the atlas PNG, draw it, read it back, paint, and
+put it back. Each figure is the median of 9 runs after a discarded warm-up
+pass, unthrottled and with `Emulation.setCPUThrottlingRate` at 4. The box
+was the fleet box (24 cores visible, load average 0.7). The painter is the
+prototype's, with no optimization (`Math.acos` and `Map` lookups per
+pixel), so these are ceilings.
+
+| set, per Spinda | decode | read back | **paint** | write | largest single paint |
+|---|---|---|---|---|---|
+| dungeon, 4× | 22.1 ms | 24.5 ms | **62.1 ms** | 2.8 ms | 15.5 ms (Double) |
+| dungeon, 1× | 7.6 ms | 5.7 ms | **14.9 ms** | 0.5 ms | 3.6 ms |
+| town player, 4× | 14.6 ms | 15.9 ms | **44.3 ms** | 1.7 ms | 14.0 ms (Attack) |
+| town ghost, 4× | 4.7 ms | 4.1 ms | **15.6 ms** | 0.3 ms | 8.7 ms (Walk) |
+
+Decoding and reading back the stock atlas happen once per species and
+coat. They can be shared by every Spinda in the scene. What each further
+Spinda costs is the paint and the write.
+
+### 6.1 A: paint at load (recommended)
+
+A canvas copy of each Anim atlas, painted and registered as its own texture
+for that Spinda, keyed by seed and coat. Shadows are not copied: they carry
+no spots.
+
+- **Bytes per Spinda.** A copy at the stock atlas's size: 6.54 MB for the
+  dungeon set, 4.24 MB for the town player's, 1.12 MB for a ghost. That is
+  too much for a floor of The Nightmare, where Spinda spawns at weight 11
+  on six floor bands, and for a busy square. **Repacked to each frame's
+  opaque box: 1.09 MB, 0.78 MB and 0.30 MB** (`trimmedBytes`, packing
+  waste left out). A repacked atlas is an ordinary Phaser trimmed atlas:
+  the same frame names, `sourceSize` and `spriteSourceSize`. So the
+  sprite, its animations and `offset_data` see the same frames as before.
+  `PmdSpriteSheets` reads only `frame` today (its `AtlasJson`), so the 3D
+  views either learn `spriteSourceSize` or keep an unrepacked copy (they
+  hold a handful of bodies).
+- **Time.** 62 ms per dungeon Spinda at 4×, in eight paints of at most
+  15.5 ms. Each atlas can be its own task, so no paint holds the main
+  thread longer than about one frame even throttled. The painted copy
+  should be part of the body's load promise, so the stock spots never
+  flash first.
+- **One painter everywhere.** `paintAtlas` is self-contained (`--bench`
+  ships its source to the browser as it is). The build puts it in one pure
+  module that three callers share:
+  - `PokemonSpriteManager`, through the loader's cache key, which gains
+    the seed;
+  - `PmdSpriteSheets`, which already reads frame pixels through
+    `readPixels`;
+  - the DOM: the portraits through `species-portrait.ts`, and the emote
+    preview strip (`emote-preview-art.service.ts`).
+- **Eviction** stays the manager's: a painted copy is a texture key like
+  any other, held per holder on the game's texture registry and freed with
+  its last holder.
+
+### 6.2 B: a shader
+
+A Phaser 4 filter or render node, with the head ellipse, the turn and the
+spots as uniforms for each frame. It holds no copies. Against it:
+
+- **An extra pass per object.** A Phaser filter renders its object into a
+  framebuffer and runs the shader over it: per Spinda, per frame, a
+  framebuffer switch and a broken batch. A custom render node avoids the
+  framebuffer, but it needs per-sprite attributes for the seed and the
+  frame's head.
+- **WebGL only**, and **three implementations of the same math.** The
+  projection would exist in GLSL for Phaser, in GLSL again for a three.js
+  material, and in JS for the DOM (portraits and the emote strip are
+  canvases). All three would have to agree pixel for pixel.
+- **The erase cannot run in a fragment shader.** It is a flood fill over
+  components (§3.3). B would still need a stock-erased atlas per species
+  and coat: shared, but painted the same way A paints.
+
+B would win only if the number of Spinda on screen at once grew far past
+what the game puts there.
+
+### 6.3 C: a masked spot overlay (the owner's "overtop base spinda")
+
+A second sprite over the stock body, playing frame for frame. Its texture
+holds only the changed pixels of the head: the erased stock spots, now
+fur, and the painted ones.
+
+- **It is not one pattern laid over the base.** The pattern must be
+  clipped to each frame's fur and turned with each frame's heading, and
+  the stock spots under it must be covered. So the overlay is painted per
+  Spinda and per frame, by the same painter as A.
+- **Bytes per Spinda: 0.42 MB** for the dungeon set, 0.31 MB for the town
+  player's and 0.12 MB for a ghost (the head boxes, packed). That is about
+  0.65 MB less than repacked A for a dungeon Spinda.
+- **Against it:** two sprites per Spinda, kept in step. Every effect that
+  touches the body would also have to touch the overlay: the hit flash and
+  attack tints, alpha and fades, depth, hiding, the shadow, the accessory
+  rig's draw order, and the 3D billboard. Any path that misses one leaves
+  spots floating, or red spots on a white flash. A has none of that, since
+  the body simply draws a different texture.
+
+### 6.4 D: a sheet per pattern
+
+Ruled out by the owner. There are 2³² patterns, and the atlases would have
+to be made and hosted per pattern.
+
+### 6.5 Recommendation
+
+**A, with the copy repacked (§6.1).** It costs about 1.1 MB and 62 ms
+(4× throttled) per dungeon Spinda. It leaves one code path for drawing a
+body, and one pure painter for Phaser, three.js and the DOM. C saves
+0.65 MB per Spinda, at the price of a second sprite for every body effect
+to know about. B saves the rest, at the price of three implementations and
+a pass per object. The numbers do not argue against the plan's A.
+
+## 7. Seeds
+
+The plan's proposal holds, with two amendments (marked **amended**):
+
+- **A roster `spotSeed`**, an integer from 1 to 0xFFFFFFFF. It is schema
+  v17 of `pmdRoster` (today v16, the altcolor `look`), with one migration
+  strategy and the save-schema fixture regenerated. It is also declared on
+  `PmdRosterEntrySchema` (pmd-contracts `save-schema.ts`) so cloud saves
+  keep it. **Amended:** `0` means SpriteCollab's own art, chosen on
+  purpose, while an absent field means "derive it" (next bullet). The plan
+  had both meaning stock art, which would leave every existing Spinda
+  stock forever.
+- **A Spinda saved before this reads `hashString(id)`.** **Amended:** a
+  hash of 0 reads as 1, since `hashString` can return 0 and 0 is stock.
+  `adoptRegisteredId` re-keys an entry under the register's id, so it pins
+  the old id's seed into `spotSeed` before it re-keys. Otherwise the
+  pattern would change when the Pokémon is sealed.
+- **`SaveService.addToRoster` rolls it once for a Spinda** with
+  `crypto.getRandomValues` (a 0 is rolled again), never from `rng.ts`: the
+  gameplay stream must not move. When the caller passes a seed (a recruit,
+  a trade, §9), it keeps that one.
+- **A wild Spinda's seed** comes from the floor's spawn seed and
+  `enemy-${index}`, as `spawnMovesetFor` and `wildSpawnLook` derive theirs
+  (`enemy-spawner.ts`): every client and every visit gives the body the
+  same spots, the party follower's repair included. With no spawn seed
+  (free roam, debug) it uses stock art. **The recruit keeps the seed** it
+  was seen with.
+- **NPC Spinda keep stock art**: the café owner, cutscene casts, and the
+  café's guest Spinda (`BALANCE` `guestSpecies`).
+- **Presence carries `sp`**, party-only like `lk` (`PeerPresence`,
+  `PRESENCE_OPTIONAL` in `parse.ts`, read through `peerSpriteVariant`).
+  Zosma gets it once pmd-contracts' `WORLD_PRESENCE_KEYS` lists it.
+  Strangers see stock art until then.
+
+## 8. Portraits
+
+**Yes.** The SpriteCollab portraits are the front face, one per emotion,
+40×40, and they take the same pattern from the same seed. The spots are
+painted with no turn and no pitch, on the portrait's own ramps: fur
+`#ffe79f`, `#e7c78f`, `#dfaf7f`, and spot `#ff875f`, `#cf672f` (shiny
+`#b4c65c`, `#7f8c41`).
+
+![Portraits: Normal and Happy, both coats, stock and three seeds](spinda-spots/portraits.png)
+
+Two differences from the sprite:
+
+- **The backdrop is opaque**, so there is no rim, and the face ellipse
+  alone bounds the erase. The mouth uses its own colors (`#d79787`,
+  `#6f3f3f`), so it is safe. In the shiny portrait even the outline
+  changes (`#3f2f47` to `#3a3d25`): the shiny portrait is a full palette
+  swap.
+- **Each emotion needs its own face ellipse.** `Angry` tilts the head and
+  `Shouting` opens the mouth. That makes 16 rows. A `^` portrait is
+  SpriteCollab's mirror of its base, so it reuses the row with x flipped,
+  and paints the spots unmirrored so the left cheek's spot stays on the
+  left cheek.
+
+The prototype measured `Normal` and `Happy` by eye. The spots also come
+out larger on a portrait, whose face is twice the sprite's. The build
+tunes the portrait's radii to match the sprite's look, since a portrait
+and the walking body should read as one Spinda.
+
+## 9. Trades
+
+A Post Vault or market trade would roll a new seed: the Pokémon arrives
+with a different pattern. The vault's and the market's Pokémon rows are
+the Guild Register's (`VaultPokemonSchema = RegisteredPokemonSchema`,
+pmd-contracts `market.ts` and `register.ts`). That row already carries the
+identity that must survive a trade, `shiny` and `arrivedAs`. Keeping the
+pattern would take:
+
+- a nullable `spotSeed` on `RegisteredPokemonSchema`, written at mint and
+  immutable like `shiny`;
+- api-time's register table gaining the column, set from the roster entry
+  when it is registered;
+- the withdraw path passing it to `addToRoster`, which keeps a given seed.
+
+Until then, a traded Spinda takes a new pattern on arrival. That is not
+in this plan.
+
+## 10. The build, in order
+
+1. The shared painter and the 0327 tables in one pure module: `spotsOf`,
+   `paintAtlas`, the ramps for all four coats, `SPINDA_HEAD`, and the
+   reviewed per-frame heading and head-center table for every frame of the
+   town and dungeon sets. The table's generator grows out of this script.
+   Specs pin a seed to its pixels.
+2. The save: `spotSeed` (v17), its roll, the legacy read, the pin in
+   `adoptRegisteredId`, and a wild seed carried through recruitment.
+3. Phaser: `PokemonSpriteManager` paints a repacked copy for a seeded
+   Spinda (cache key, load promise, eviction); `enemy-spawner.ts` derives
+   wild seeds.
+4. Presence `sp`, party-only; Zosma when the world contract lists it.
+5. three.js (`PmdSpriteSheets`) and the DOM (portraits, the emote preview
+   strip).
+6. Trades (§9), if the owner wants a traded Spinda to keep its spots.
+
+## 11. The owner's decision
+
+Pending: the approach in §6.5, asked on #7054. The answer goes here.
+
+## Open items
+
+- #7054 build ticket 1, the shared painter and the 0327 tables with their reviewed per-frame headings (§10.1): proposed from this doc; its own id goes here once filed
+- #7054 build ticket 2, the roster `spotSeed`, schema v17 and the seed rules of §7 (§10.2): proposed from this doc
+- #7054 build ticket 3, Phaser's painted and repacked copy, and wild seeds (§10.3): proposed from this doc
+- #7054 build ticket 4, presence `sp`, then Zosma (§10.4): proposed from this doc
+- #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): proposed from this doc
+- #7054 trades keep the pattern (§9): not in this plan; filed only if the owner wants it
+- #7054 the owner's approval of §6.5's approach: pending (§11)
