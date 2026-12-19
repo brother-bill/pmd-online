@@ -10733,11 +10733,11 @@
                 "tips": "Tips",
                 "takings": "Takings",
                 "alreadyPaid": "This day was already paid.",
-                "banked": "{{share}} Poké banked for the end of the run.",
+                "banked": "Spinda holds {{share}} Poké for you until the run ends. It is not in your wallet yet.",
                 "paid": "You earned {{money}} Poké.",
                 "capped": "{{capped}} Poké went to Spinda's daily limit. Half pay above it.",
                 "split": "Takings split between {{chefs}} chefs, with a party bonus.",
-                "bank": "Your bank this run: {{bank}} Poké.",
+                "bank": "Spinda holds {{bank}} Poké for you this run.",
                 "runPaid": "The run pays {{money}} Poké ({{banked}} banked × {{mult}}).",
                 "stale": "Your bank from an earlier run paid {{money}} Poké.",
                 "starItem": "Three stars! Spinda hands you a {{item}}.",
@@ -10749,7 +10749,9 @@
                 "plan": "Plan day {{day}}",
                 "saveLeave": "Save & leave",
                 "leave": "Leave the café",
-                "unlocked": "New at this level: {{list}}."
+                "unlocked": "New at this level: {{list}}.",
+                "whenPaid": "A run pays when you lose a day, finish day 10, or pick Close the café while planning. Save & leave keeps the run, and its pay waits with it.",
+                "lastShare": "Today's {{share}} Poké goes into the run's pay."
             },
             "tutorial": {
                 "resultsTitle": "Your first shift",
@@ -10899,7 +10901,9 @@
                 "settings": "Settings",
                 "lookAround": "Look around",
                 "badCheckpoint": "That saved run couldn't be read, so it was set aside. Start a new run instead!",
-                "juiceBar": "Juice Bar"
+                "juiceBar": "Juice Bar",
+                "held": "Spinda holds {{money}} Poké for it",
+                "walkedAwayPaid": "Spinda hands you {{money}} Poké she was holding from a run you left."
             },
             "daycard": {
                 "hint": "Press any key or tap to start.",

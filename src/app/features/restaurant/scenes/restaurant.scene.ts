@@ -44,7 +44,7 @@ import {
 import { checkpointOf } from '../lib/kitchen/kitchen-run';
 import type { CheckpointMeta } from '../lib/kitchen/kitchen-run';
 import type { RestaurantCheckpoint } from '../lib/kitchen/kitchen-run';
-import { cafeLevel, unlockedDishes } from '../lib/economy/restaurant-records';
+import { bankTotal, cafeLevel, unlockedDishes } from '../lib/economy/restaurant-records';
 import type { RestaurantPayout } from '../lib/economy/restaurant-records';
 import type { PmdRestaurantRecord } from '../lib/economy/restaurant-records';
 import { cafeStyle } from '../lib/economy/restaurant-rewards';
@@ -1178,13 +1178,26 @@ export class RestaurantScene extends DistrictScene {
      */
     private async openTitle(): Promise<void> {
         if (this.inService || this.dialogBusy || !this.scene.isActive()) return;
+        // A bank from a run walked away from pays here once it is old enough
+        // (§16.4), not only when another day is cooked: said, never silent.
+        const walkedAway = await this.records.payWalkedAwayBanks().catch((error: unknown) => {
+            this.crashReports.reportRejection('restaurant/pay-walked-away-banks')(error);
+            return 0;
+        });
         const record = await this.records.load().catch(() => this.records.record());
         if (this.inService || this.dialogBusy || !this.scene.isActive()) return;
+        if (walkedAway > 0) {
+            this.dialogBusy = true;
+            await this.sayStory([this.storyText('story.restaurant.title.walkedAwayPaid', { money: String(walkedAway) })]);
+            this.dialogBusy = false;
+            if (this.inService || this.dialogBusy || !this.scene.isActive()) return;
+        }
         // Between runs the sign is this save's own again (R18).
         this.records.showRunSign(undefined);
         this.dialogBusy = true;
+        const newest = record.runs?.[0];
         const ref = this.dialogService.open<RestaurantTitleComponent, RestaurantTitleData>(RestaurantTitleComponent, {
-            data: titleDataOf(record.runs, record.tutorialDone === true),
+            data: titleDataOf(record.runs, record.tutorialDone === true, newest ? bankTotal(record, newest.runId) : 0),
         });
         this.titleRef = ref;
         const choice = (await firstValueFrom(ref.closed)) as RestaurantTitleChoice | undefined;
