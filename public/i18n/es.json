@@ -10332,6 +10332,12 @@
                     "offer": "Guardamos esto para quien nos salvara: {{item}}. ¡Es tuyo, con nuestro agradecimiento!",
                     "points-only": "Otro rescatador nos encontró primero y nuestra recompensa fue para él. Pero tú también viniste a por nosotros, ¡y te has ganado tus puntos de rescate!",
                     "no-points": "Otro rescatador nos encontró primero, pero tú también viniste a por nosotros. ¡Gracias!"
+                },
+                "daily": {
+                    "1": "¡Muchísimas gracias, {{player}}! Sabía que tu equipo lo lograría. ¡Toma, esto es para ti!",
+                    "2": "¡De verdad que no me fallaste! Por favor, acepta esto con mi agradecimiento.",
+                    "3": "¡{{player}}! Te estaba esperando. ¡Gracias de todo corazón!",
+                    "4": "¡Me quitas un gran peso de encima! Tu equipo es el mejor. ¡Aquí tienes tu recompensa!"
                 }
             },
             "handout": {
@@ -10345,6 +10351,10 @@
                 "items": "Una recompensa para tu equipo: ¡{{item}} x{{count}}!",
                 "money": "Una recompensa para tu equipo: ¡{{amount}} Poké!",
                 "rp": "¡Tu equipo gana {{amount}} puntos de rango!"
+            },
+            "skip": {
+                "label": "Saltar los agradecimientos",
+                "padHint": "START: saltar los agradecimientos"
             }
         },
         "quest": {

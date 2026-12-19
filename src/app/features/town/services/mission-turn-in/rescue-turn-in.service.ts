@@ -115,7 +115,7 @@ export class RescueTurnInService {
                 itemId => getItemDef(itemId)?.name ?? itemId,
                 { pointsOnly, rpWithheld },
             );
-            if (scene) await this.rewardScene.play(scene).catch(this.crashReports.reportRejection('hub/rescue-reward-scene'));
+            await this.rewardScene.play(scene).catch(this.crashReports.reportRejection('hub/rescue-reward-scene'));
         }
         if (alive()) await this.payout.showRankUps(paid.flatMap(entry => entry.crossed));
         return paid.map(({ doc }) => ({ missionId: doc.id, byCode: rescueCodeFrom(doc.id) !== null }));

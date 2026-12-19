@@ -3437,7 +3437,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     /**
      * Turn in every finished daily job and story quest (doc 82 §2–§8):
-     * paid while the walker is held, the quests' scenes, ONE summary and the
+     * paid while the walker is held, each paid job's reward scene, ONE summary and the
      * rank-ups (`ArrivalTurnInService`). The items are owed, for the drain
      * that follows to place.
      */

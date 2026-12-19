@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import type {
     StoryLine,
+    StorySceneSkip,
     StorySpeaker,
     StoryTextData,
     StoryTextResult,
@@ -18,6 +19,11 @@ export interface StorySayConfig {
     backdropClass?: string;
     /** Offered once per channel (a scene), so pass it to `createSession`. */
     tutorialSkip?: TutorialSkipAction;
+    /**
+     * A Skip shown on every line of the box (a batch of reward scenes). Pass
+     * the same object for every batch of one scene, or the box reopens.
+     */
+    sceneSkip?: StorySceneSkip;
 }
 
 /**
@@ -156,7 +162,7 @@ class StorySayChannel implements StorySaySession {
             StoryTextData,
             StoryTextResult
         >(StoryTextDialogComponent, {
-            data: { ...{ lines, ...this.skipOffer(config) } },
+            data: { ...{ lines, sceneSkip: config.sceneSkip, ...this.skipOffer(config) } },
             disableClose: config.disableClose,
             backdropClass: config.backdropClass,
         });
@@ -195,7 +201,8 @@ class StorySayChannel implements StorySaySession {
             this.box !== null &&
             this.openedWith.disableClose === config.disableClose &&
             this.openedWith.backdropClass === config.backdropClass &&
-            this.openedWith.tutorialSkip === config.tutorialSkip
+            this.openedWith.tutorialSkip === config.tutorialSkip &&
+            this.openedWith.sceneSkip === config.sceneSkip
         );
     }
 
@@ -210,7 +217,7 @@ class StorySayChannel implements StorySaySession {
             StoryTextData,
             StoryTextResult
         >(StoryTextDialogComponent, {
-            data: { ...{ lines, managed: true, ...this.skipOffer(config) } },
+            data: { ...{ lines, managed: true, sceneSkip: config.sceneSkip, ...this.skipOffer(config) } },
             disableClose: config.disableClose,
             backdropClass: config.backdropClass,
         });
