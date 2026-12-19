@@ -462,6 +462,12 @@ export interface CombatSheet {
      */
     lastMoveFailed?: boolean;
     /**
+     * The hits the body has taken on this floor (`EntityStats.hitsTaken`):
+     * Rage Fist's power. Sent only when above 0; the host clamps it to the
+     * hits the power reads (`PMD_VARIABLE_DAMAGE.hitsTakenMaxHits`).
+     */
+    hitsTaken?: number;
+    /**
      * Each move's PP after this strike paid for it, in `moves`' slot order:
      * Trump Card's power. The owner spends PP; the host only reads it.
      */

@@ -13,7 +13,7 @@ import { doublesOnHiddenPlace } from './move-rules/hidden-place';
 export type MoveDamageRule =
     | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-half-hp' | 'target-weight' | 'weight-ratio'
     | 'half-speed' | 'faster-user' | 'moves-first' | 'last-move-failed' | 'empty-hand' | 'poisoned-target' | 'lowered-user'
-    | 'raised-user' | 'user-type' | 'pp'
+    | 'raised-user' | 'hits-taken' | 'user-type' | 'pp'
     | 'stockpile' | 'magnitude' | 'iq' | 'punishment'
     | 'fixed' | 'ohko' | 'present' | 'hidden-power' | 'natural-gift' | 'weather-ball'
     | 'resolver';
@@ -249,6 +249,18 @@ export function raisedUserSteps(stages: Partial<PMDDamageContext['attackerStatSt
         sum + Math.min(raisedUserMaxStepsPerStat, Math.max(0, (stages[stat] ?? neutralStatStage) - neutralStatStage)), 0);
 }
 
+/**
+ * Rage Fist's power: `base` plus `hitsTakenPowerPerHit` for each hit the user
+ * has taken on this floor, counting at most `hitsTakenMaxHits` of them (the
+ * main series' 50 + 50 a hit, 350 at most). A count that is not a whole
+ * number at or above 0 reads as no hits.
+ */
+export function hitsTakenPower(base: number, hitsTaken: number | undefined): number {
+    const { hitsTakenPowerPerHit, hitsTakenMaxHits } = PMD_VARIABLE_DAMAGE;
+    const hits = Number.isFinite(hitsTaken) ? Math.max(0, Math.floor(hitsTaken!)) : 0;
+    return base + hitsTakenPowerPerHit * Math.min(hitsTakenMaxHits, hits);
+}
+
 /** Pure target calculation. State-changing effects belong to the turn resolver. */
 export function resolveMovePower(
     move: PMDMove,
@@ -370,6 +382,8 @@ export function resolveMovePower(
                 power: move.basePower + config.raisedUserPowerPerStep * raisedUserSteps(context.attackerStatStages),
                 scalar: hidden,
             };
+        case 'hits-taken':
+            return { power: hitsTakenPower(move.basePower, context.attackerHitsTaken), scalar: hidden };
         case 'user-type': {
             const type = userTypeFor(context.attackerTypes);
             return { power: move.basePower, scalar: hidden, ...(type ? { type } : {}) };

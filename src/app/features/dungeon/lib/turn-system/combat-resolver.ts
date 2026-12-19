@@ -430,7 +430,8 @@ function collectInto(lines: LogLine[]): AddMessage {
 /**
  * Record a landed hit in the target's damage memory (`lastDamageTaken`):
  * the per-category payback Comeuppance reads, and — while the target is
- * biding — Bide's store. The one writer, so a host-resolved hit and a
+ * biding — Bide's store. It also counts the hit (`hitsTaken`, Rage Fist's
+ * power), flat hits included. The one writer, so a host-resolved hit and a
  * replicated one remember the same thing.
  */
 function noteDamageTaken(
@@ -439,6 +440,7 @@ function noteDamageTaken(
     damage: number,
 ): void {
     if (damage <= 0) return;
+    target.stats.hitsTaken = (target.stats.hitsTaken ?? 0) + 1;
     const memory = { ...target.stats.lastDamageTaken };
     if (category === 'Physical') memory.physical = damage;
     if (category === 'Special') memory.special = damage;

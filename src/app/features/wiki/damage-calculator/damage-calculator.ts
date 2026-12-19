@@ -162,7 +162,7 @@ export function speciesNames(): string[] {
 const SHOWN_RULES: ReadonlySet<MoveDamageRule | undefined> = new Set<MoveDamageRule | undefined>([
     undefined, 'punishment', 'user-hp', 'user-hp-falloff', 'target-hp', 'target-half-hp', 'target-weight', 'weight-ratio',
     'half-speed', 'faster-user', 'moves-first', 'last-move-failed', 'empty-hand', 'poisoned-target', 'lowered-user',
-    'raised-user', 'user-type', 'pp', 'fixed', 'ohko', 'iq',
+    'raised-user', 'hits-taken', 'user-type', 'pp', 'fixed', 'ohko', 'iq',
 ]);
 const ROLLED_FIXED_MOVES: ReadonlySet<string> = new Set(['psywave']);
 
@@ -303,6 +303,8 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         attackerHalfSpeed: false,
         attackerFaster: false,
         attackerLastMoveFailed: false,
+        // A fresh body has taken no hits: Rage Fist shows its 50.
+        attackerHitsTaken: 0,
         // The calculator has no held item: Acrobatics shows the empty hand.
         attackerHoldsItem: false,
         attackerIq: 0,
