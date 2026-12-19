@@ -23,6 +23,7 @@ import {
 } from '../../../shared/config/buried-loot.config';
 import { POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
+import { canBreakWall } from './wall-break/wall-break';
 
 /**
  * Items buried in a floor's walls (`DungeonStateManager.buryItems`): how
@@ -95,7 +96,7 @@ describe('buried items', () => {
         expect(relicMean - woodsMean).toBeGreaterThan(5);
     });
 
-    it('buries one item per flagged wall, and never turns a wall into a floor item', () => {
+    it('buries one item per flagged wall that can be opened, and never turns a wall into a floor item', () => {
         for (const def of [dungeon('tiny-woods'), dungeon('buried-relic'), dungeon('sky-tower')]) {
             for (const seed of SEEDS.slice(0, 8)) {
                 const { tiles, roll } = buildFloor(def, seed);
@@ -106,7 +107,9 @@ describe('buried items', () => {
                         const tile = tiles[x][y];
                         if (tile.terrain_flags.terrain_type !== WALL) continue;
                         expect(state.getTileStateAt(x, y)?.hasItem).toBeUndefined();
-                        if (tile.spawn_or_visibility_flags.f_item) flaggedWalls.push(`${x},${y}`);
+                        if (tile.spawn_or_visibility_flags.f_item && canBreakWall(tiles, { x, y })) {
+                            flaggedWalls.push(`${x},${y}`);
+                        }
                     }
                 }
                 const locations = state.getBuriedItemLocations();
@@ -198,7 +201,8 @@ describe('buried items', () => {
                 }
             }
         }
-        expect(total).toBe(6 * size * size);
+        // The border ring is rock nothing opens, so it holds none.
+        expect(total).toBe(6 * (size - 2) * (size - 2));
         const tableIds = new Set(BURIED_LOOT_TABLE.map(row => row.itemId));
         for (const key of counts.keys()) expect(tableIds.has(key)).toBe(true);
         for (const row of BURIED_LOOT_TABLE) {
@@ -212,19 +216,22 @@ describe('buried items', () => {
 });
 
 describe('buried item API', () => {
+    /** A 3×3 block of rock whose middle wall, inside the border, is flagged. */
     function oneWall(): { state: DungeonStateManager; x: number; y: number } {
-        const tiles = [
-            [
-                {
-                    terrain_flags: { terrain_type: WALL },
-                    spawn_or_visibility_flags: { f_item: true },
-                } as unknown as Tile,
-            ],
-        ];
+        const tiles = Array.from({ length: 3 }, (_, x) =>
+            Array.from(
+                { length: 3 },
+                (_, y) =>
+                    ({
+                        terrain_flags: { terrain_type: WALL },
+                        spawn_or_visibility_flags: { f_item: x === 1 && y === 1 },
+                    }) as unknown as Tile,
+            ),
+        );
         const state = new DungeonStateManager();
         state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
-        state.buryItems(tiles, 42);
-        return { state, x: 0, y: 0 };
+        expect(state.buryItems(tiles, 42)).toBe(1);
+        return { state, x: 1, y: 1 };
     }
 
     it('digs a buried item out into an ordinary floor item', () => {
