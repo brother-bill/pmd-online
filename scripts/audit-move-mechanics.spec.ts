@@ -201,11 +201,14 @@ test('classify puts used and risk-flagged moves in the priority subset and names
 test('classify reads doc 06 section 3.11\'s eleven checked Scarlet and Violet TMs as their reference rows say, once a kit reaches them', () => {
     // A disc reaching each move puts it in the priority subset, which is what
     // the TM rule's spec asks of doc 83 (doc 06 section 3.11, build item 2).
-    // Supercell Slam differed until crash damage on a miss landed (#6485).
-    const same = ['Fire Pledge', 'Grass Pledge', 'Water Pledge', 'Flip Turn', 'Temper Flare', 'Tera Blast', 'Supercell Slam'];
+    // Supercell Slam differed until crash damage on a miss landed (#6485),
+    // and Alluring Voice and Burning Jealousy until their status on a target
+    // whose stats rose this turn (#7114).
+    const same = [
+        'Fire Pledge', 'Grass Pledge', 'Water Pledge', 'Flip Turn', 'Temper Flare', 'Tera Blast', 'Supercell Slam',
+        'Alluring Voice', 'Burning Jealousy',
+    ];
     const differs: Record<string, string> = {
-        'Alluring Voice': 'status-chance',
-        'Burning Jealousy': 'status-chance',
         'Grassy Glide': 'range',
         Poltergeist: 'none',
     };

@@ -206,6 +206,7 @@ import {
 import { who, whoAsItIs } from './log-ref';
 import { smashFacedWall } from './wall-dig';
 import { blastFloor, explosionStopped } from './explosion-blast';
+import { noteStageRaises } from './stats-rose';
 
 
 /**
@@ -2413,6 +2414,7 @@ export class CombatResolver {
         // made it when `context` plays one (doc 55 §4.5).
         if (context) showStageArrows(context, target, applied);
         else if (Object.keys(applied).length > 0) target.showStatStageChange?.(applied);
+        noteStageRaises(context, target, applied);
         return applied;
     }
 
@@ -3224,6 +3226,7 @@ export class CombatResolver {
             if (absorb.boostSpeed) {
                 const landed = this.stepTravelSpeed(target, 1, messages);
                 if (landed !== 0) boostDeltas['speed'] = landed;
+                noteStageRaises(context, target, { speed: landed });
             }
             for (const msg of messages) context.addMessage(msg);
             return {
@@ -3531,6 +3534,7 @@ export class CombatResolver {
                     stages.atk = 20;
                     stages.spAtk = 20;
                     showStageArrows(context, target, deltas);
+                    noteStageRaises(context, target, deltas);
                     context.addMessage('dungeon.log.ability.anger-point', {
                         name: who(target),
                         ability: abilityNamed(target, 'critMaxOffense'),
@@ -4402,6 +4406,7 @@ export class CombatResolver {
         if (before !== 20) {
             boostDeltas['atk'] = (boostDeltas['atk'] ?? 0) + (20 - before);
             showStageArrows(context, target, { atk: 20 - before });
+            noteStageRaises(context, target, { atk: 20 - before });
         }
         messages.push(logLine('dungeon.log.combat.attack-maxed', { name: who(target), stat: statLabel('atk') }));
     }
@@ -4546,6 +4551,11 @@ export class CombatResolver {
             // effect, whatever the chance.
             const chance = Math.min(1, effect.chance * chanceScalar);
             if (gameplayRng() >= chance) continue;
+            // Alluring Voice, Burning Jealousy (doc 83 §3.11): the roll above
+            // is drawn on every landed hit, and the status is laid only on a
+            // target whose stats rose this turn. Ahead of Shield Dust, which
+            // has nothing to refuse on a target that did not rise.
+            if (effect.whenStatsRose && context.statsRoseThisTurn?.(target) !== true) continue;
 
             if (targetImmune) {
                 // The attacker's own boost is not an effect "on this
@@ -4816,6 +4826,7 @@ export class CombatResolver {
         // clamped "won't go higher!" cases are in `messages`, not in `applied`,
         // so they say so without drawing anything.
         showStageArrows(context, target, applied);
+        noteStageRaises(context, target, applied);
         this.answerStageChanges(context, target, applied, messages, source, copied);
         return applied;
     }

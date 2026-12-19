@@ -13,6 +13,7 @@ import {
     EOS_RANDOM_STATUS_PERCENT,
     EOS_STATUS_PERCENT,
     RANDOM_STATUS_EFFECTS,
+    STATS_ROSE_STATUS_EFFECTS,
 } from './move-rules/status-chance';
 import { DEX_ONHIT_BOOSTS, DEX_VOLATILE_STAGES, EOS_STAT_STAGES, nonEosStageSteps } from './move-rules/stat-stages';
 import type { MoveBoosts } from './move-rules/mechanics-types';
@@ -125,7 +126,16 @@ function todaysValues(name: string) {
         // syrup) is read as those stages (the unchecked-moves pass, #6320).
         effects: (dex?.secondaries ?? []).map(dexSecondary => {
             const volatileStages = dexSecondary.volatileStatus ? DEX_VOLATILE_STAGES[String(dexSecondary.volatileStatus)] : undefined;
-            const secondary = volatileStages ? { chance: dexSecondary.chance, boosts: volatileStages } as typeof dexSecondary : dexSecondary;
+            // A bare secondary that lays a status only on a target whose
+            // stats rose this turn (Alluring Voice, Burning Jealousy, #7114)
+            // is read as that status's secondary.
+            const bareDex = !dexSecondary.volatileStatus && !dexSecondary.status && !dexSecondary.boosts && !dexSecondary.self?.boosts;
+            const raisedOnly = bareDex ? STATS_ROSE_STATUS_EFFECTS[id] : undefined;
+            const secondary = volatileStages
+                ? ({ chance: dexSecondary.chance, boosts: volatileStages } as typeof dexSecondary)
+                : raisedOnly
+                  ? ({ chance: dexSecondary.chance, ...raisedOnly } as typeof dexSecondary)
+                  : dexSecondary;
             const lays = secondary.volatileStatus ?? secondary.status;
             const laid = lays ? mapDexStatus(String(lays)) : null;
             const dexPercent = secondary.chance ?? 100;
@@ -170,6 +180,7 @@ function todaysValues(name: string) {
             return {
                 lays: laid,
                 laysOneOf,
+                whenStatsRose: raisedOnly !== undefined,
                 status: secondary.status ?? null,
                 volatileStatus: secondary.volatileStatus ? String(secondary.volatileStatus) : null,
                 boosts: stagesOf(secondary.boosts, false, 'boosts'),
@@ -201,6 +212,7 @@ function profileValues(mechanics: MoveMechanics) {
         effects: mechanics.effects.map(effect => ({
             lays: effect.lays,
             laysOneOf: effect.laysOneOf,
+            whenStatsRose: effect.whenStatsRose,
             status: effect.status,
             volatileStatus: effect.volatileStatus,
             boosts: effect.boosts,

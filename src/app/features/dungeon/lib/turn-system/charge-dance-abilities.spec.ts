@@ -249,6 +249,8 @@ function makeEngine(leader: DungeonEntity, ...rest: DungeonEntity[]) {
         setEndReason: vi.fn(),
         endDungeon: vi.fn(),
         syncEntities: vi.fn(),
+        // The raise record's clock (`TurnEngine.noteStatsRose`).
+        turnNumber: () => 1,
         setPhase: () => undefined,
         allyTacticFor: () => 'normal' as const,
         dungeonActive: () => true,
