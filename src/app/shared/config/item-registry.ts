@@ -800,6 +800,9 @@ const SCARLET_VIOLET_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][
     ['Ice Spinner', 'phys', 'Ice', 2, 6500],
     ['Upper Hand', 'phys', 'Fighting', 2, 6500],
     ['Hard Press', 'phys', 'Steel', 2, 6500],
+    // Supercell Slam passed its doc-83 check once a miss dealt crash damage
+    // (#6485, 2026-12-14) and went on sale with the contract regeneration.
+    ['Supercell Slam', 'phys', 'Electric', 3, 6500],
 ];
 /** The Scarlet and Violet rows' moves, which `scripts/tm-rule.spec.ts` holds to the rule. */
 export const SCARLET_VIOLET_TM_MOVES: readonly string[] = SCARLET_VIOLET_TM_LIST.map(([move]) => move);
