@@ -91,7 +91,10 @@ function strike(inputs: CalcInputs, r: number, defenderHp: number, tweak?: (atta
         isBoss: !foeAttacks && inputs.foe === 'boss',
         isRaidBoss: !foeAttacks && inputs.foe === 'raid',
     }, { def: defenseStage, spDef: defenseStage },
-    inputs.screen ? [{ type: 'reflect', turnsLeft: -1 }, { type: 'lightScreen', turnsLeft: -1 }] : []);
+    [
+        ...(inputs.screen ? [{ type: 'reflect', turnsLeft: -1 }, { type: 'lightScreen', turnsLeft: -1 }] as EntityStatus[] : []),
+        ...(inputs.grounded ? [{ type: 'grounded', turnsLeft: -1 }] as EntityStatus[] : []),
+    ]);
     defender.stats.maxHp = defender.stats.hp = defenderHp;
     tweak?.(attacker);
     const entities = [attacker, defender];
@@ -134,6 +137,18 @@ const CASES: readonly [string, CalcInputs][] = [
         c.foe = 'boss';
         c.burned = true;
         c.screen = true;
+    })],
+    ['Earthquake on a Grounded Levitate holder (Smack Down)', matchup(c => {
+        c.attacker = { species: 'Golem', level: 30, ability: 'Rock Head', item: '', stage: 0 };
+        c.defender = { species: 'Bronzong', level: 30, ability: 'Levitate', item: '', stage: 0 };
+        c.move = 'Earthquake';
+        c.grounded = true;
+    })],
+    ['Earthquake on a Grounded Flying type (Smack Down)', matchup(c => {
+        c.attacker = { species: 'Golem', level: 30, ability: 'Rock Head', item: '', stage: 0 };
+        c.defender = { species: 'Pidgeot', level: 30, ability: 'Keen Eye', item: '', stage: 0 };
+        c.move = 'Earthquake';
+        c.grounded = true;
     })],
     ['a raid boss with a melee move, the defender’s Defense up two', matchup(c => {
         c.attacker = { species: 'Machop', level: 20, ability: 'Guts', item: '', stage: 0 };

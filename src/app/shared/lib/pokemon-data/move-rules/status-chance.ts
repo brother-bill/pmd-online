@@ -203,6 +203,31 @@ export function resolveVolatileStatus(input: MoveRuleInput): Resolved<string | n
 }
 
 /**
+ * The moves whose landed hit lays a state only on a target that has already
+ * used a move this turn, and the state (doc 83 §3.11). The dex carries this
+ * as code (Core Enforcer's `onHit` asks `queue.willMove`), not as a field,
+ * so it is this game's rule layer. Core Enforcer: the main series' Gastro
+ * Acid, which is this game's `gastroAcid`.
+ */
+const MOVED_TARGET_STATUS: Readonly<Record<string, StatusType>> = {
+    coreenforcer: 'gastroAcid',
+};
+
+/**
+ * The state a damaging move's landed hit lays on a target that has already
+ * used a move this turn (doc 83 §3.11): override, then `MOVED_TARGET_STATUS`.
+ * What "already moved" means in a dungeon round is the turn engine's
+ * (`TurnEngineContext.hasActedThisTurn`).
+ */
+export function resolveMovedTargetStatus(input: MoveRuleInput): Resolved<StatusType | null> {
+    return resolveLayers({
+        override: input.mechanics?.movedTargetStatus,
+        rule: byId(MOVED_TARGET_STATUS, input.id),
+        dex: null,
+    });
+}
+
+/**
  * Doc 83 §4.1's cap for a move EoS never had, 0 to 1:
  * `BALANCE.nonEosStatusChanceCap` when one of `statuses` costs turns and
  * the dex chance is above the cap, nothing (the dex stands) otherwise.
@@ -249,5 +274,6 @@ export const statusChanceRule: MoveCategoryRule = {
     matches: (_input, fields) =>
         isStatusChanceStatus(fields.status ? mapDexStatus(fields.status) : null) ||
         isStatusChanceStatus(fields.volatileStatus ? mapDexStatus(fields.volatileStatus) : null) ||
-        fields.effects.some(effect => isStatusChanceStatus(effect.lays) || effect.laysOneOf !== null),
+        fields.effects.some(effect => isStatusChanceStatus(effect.lays) || effect.laysOneOf !== null) ||
+        fields.movedTargetStatus !== null,
 };

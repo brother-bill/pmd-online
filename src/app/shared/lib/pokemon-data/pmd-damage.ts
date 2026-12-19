@@ -257,9 +257,16 @@ function computePMDDamage(
         evs: PMD_EVS,
     }, context.attackerStats);
 
+    // Grounded (Smack Down, doc 83 §3.11) holds the defender down as Gravity
+    // does, for this body alone. The calc's own Levitate check only knows
+    // Gravity, so a held-down holder's Levitate is kept from it.
+    const heldDown = context.defenderGrounded === true && !context.gravity;
+    const defenderCalcAbilities = heldDown
+        ? defenderAbilities.filter(a => normalizeAbility(a) !== 'levitate')
+        : defenderAbilities;
     const defender = new BodyPokemon(gen, defenderName, {
         level: context.defenderLevel ?? context.attackerLevel ?? 50,
-        ability: calcAbility(calcAbilityFor(defenderAbilities, 'defender', context.defenderAbilities, context.defenderAbility)),
+        ability: calcAbility(calcAbilityFor(defenderCalcAbilities, 'defender', context.defenderAbilities, context.defenderAbility)),
         item: calcItem(context.defenderItem),
         gender: calcGender(context.defenderGender),
         ivs: PMD_IVS,
@@ -425,7 +432,7 @@ function computePMDDamage(
     // holds it down. Mold Breaker reaches it because the resolver suppresses
     // the target's abilities for the strike, so none arrive here. Reported as
     // a 0 effectiveness, the resolver's "It doesn't affect…".
-    const levitating = !context.typeless && !context.gravity && typeThisUse === 'Ground' && defenderHas('levitate');
+    const levitating = !context.typeless && !context.gravity && !heldDown && typeThisUse === 'Ground' && defenderHas('levitate');
 
     // The fixed family (Seismic Toss, Night Shade, Sonic Boom, Super Fang …)
     // reads no type at all, as in Explorers of Sky: Seismic Toss hits a
@@ -494,7 +501,7 @@ function computePMDDamage(
     // calc applies (Flying Press, Freeze-Dry, Thousand Arrows, Gravity), so
     // the ratio below swaps exactly what the calc rolled for the chart's.
     const chartFactor = (defType: TypeName): number =>
-        moveSlotFactor(gen, move, defType, context.gravity === true, typeThisUse);
+        moveSlotFactor(gen, move, defType, context.gravity === true || heldDown, typeThisUse);
     // Delta Stream's strong winds (#6486, part 16): a Flying slot the move
     // would hit super effectively is hit as a neutral one, in the calc's
     // roll (swapped below, as a halved immunity is) and on the PMD chart.
@@ -512,8 +519,11 @@ function computePMDDamage(
     // not the Fire slot's ×2), where the move's rule is that one slot at ×1.
     const halvedSlots = chartTypes.map(t => isHalvedImmunity(mainlineFactor(t)));
     const immunityHalved = halvedSlots.some(Boolean);
+    // A Grounded defender's Flying slot is swapped the same way: the calc
+    // sees no Gravity, so it would return its 0 for the whole hit.
     const neutralSlots = chartTypes.map((t, i) =>
-        halvedSlots[i] || (move.named('Thousand Arrows') && t === 'Flying') || windSheltered(t));
+        halvedSlots[i] || (move.named('Thousand Arrows') && t === 'Flying') ||
+        (heldDown && t === 'Flying' && typeThisUse === 'Ground') || windSheltered(t));
     if (neutralSlots.some(Boolean)) {
         const neutral = neutralDefenderType(chartFactor);
         retype(defender, (t, i) => (neutralSlots[i] ? neutral : t));

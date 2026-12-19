@@ -244,6 +244,12 @@ export interface MoveMechanicFields {
     readonly swapsBehind: boolean;
     /** `ally-heal.ts`: the share of max HP a teammate it reaches is healed instead of hit, `null` for none. */
     readonly allyHeal: number | null;
+    /**
+     * `status-chance.ts`: the state a landed hit lays on a target that has
+     * already used a move this turn (Core Enforcer's Gastro Acid, doc 83
+     * §3.11), `null` for none.
+     */
+    readonly movedTargetStatus: StatusType | null;
 }
 
 /** What each rule file exports: which moves its category holds (doc 83 §3). */

@@ -4132,6 +4132,15 @@ export const BALANCE = {
      */
     magnetRiseTurns: 10,
     /**
+     * Grounded (Smack Down, Thousand Arrows, doc 83 §3.11): how long a flier
+     * or a floater is held on the ground. The main series holds it until it
+     * switches out, which a dungeon has no word for; here it is Magnet
+     * Rise's own ten turns, so the state that knocks a floater down lasts as
+     * long as the one that lifts it. A boss takes it halved, as it takes
+     * any timed affliction.
+     */
+    groundedTurns: 10,
+    /**
      * The self and team states of dungeon moves 1/2, at their Explorers of
      * Sky numbers (Bulbapedia, "Pokémon Mystery Dungeon series"). A range is
      * EoS's own spread, rolled on application like sleep's.

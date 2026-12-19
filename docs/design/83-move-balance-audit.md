@@ -17,7 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **751** moves; **435** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **559** are in an enemy, boss or dojo kit; **108** reach a starter or partner by level 20.
 - **226** carry a risk flag: 79 can chain-disable, 128 can one-shot, 34 reach past walls.
-- **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **14** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
+- **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **12** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -83,9 +83,7 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 
 | Move | Gap | File | Source |
 |---|---|---|---|
-| Core Enforcer | plain damage: no Gastro Acid on the target, whose "already moved this turn" condition needs a dungeon reading | `src/app/shared/lib/pokemon-data/move-rules/status-chance.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Core_Enforcer_(move)) |
 | Glaive Rush | plain damage: the user is never left Wide Open, a state no body here has | `src/app/features/dungeon/lib/turn-system/status-engine.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Glaive_Rush_(move)) |
-| Smack Down | plain damage: no Grounded status | `src/app/shared/lib/pokemon-data/move-rules/status-chance.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Smack_Down_(move)) |
 | Throat Chop | plain damage: no Throat Chop status | `src/app/shared/lib/pokemon-data/move-rules/status-chance.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Throat_Chop_(move)) |
 
 ## Not yet checked against Bulbapedia
@@ -109,7 +107,7 @@ None today.
 - #5461 The range and field category's differences: Expanding Force (one target on Psychic Terrain too: the main series spreads it to every foe, and a move's range here cannot change with the floor).
 - #5461 The self-KO category's differences: Double Shock (plain damage: the user keeps its Electric type and can repeat it, Burn Up's price, which no move here pays).
 - #5461 The stat moves category's differences: Clear Smog (plain damage: the target's stages are not reset), Fell Stinger (plain damage: no Attack rise on a knockout), Spectral Thief (plain damage: no raised stage changes hands).
-- #5461 The status category's differences: Core Enforcer (plain damage: no Gastro Acid on the target, whose "already moved this turn" condition needs a dungeon reading), Glaive Rush (plain damage: the user is never left Wide Open, a state no body here has), Smack Down (plain damage: no Grounded status), Throat Chop (plain damage: no Throat Chop status).
+- #7114 The status category's differences: Glaive Rush (plain damage: the user is never left Wide Open, a state no body here has), Throat Chop (plain damage: no Throat Chop status).
 
 ## Every move
 
@@ -223,7 +221,7 @@ None today.
 | Confusion | ✓ | status-chance | range eos, confusion chance eos | L119 E8 | Baltoy, Celebi, Chingling +21; boss: Calyrex, Celebi +8; dojo: Alakazam | Psyduck |   | same |
 | Constrict | ✓ | stat-stages | range eos, stages chance eos, side stages eos | E2 |   |   |   |   |
 | Copycat | ✓ | counter | accuracy eos, range eos | L50 E13 | Eevee, Maushold, Mesprit +4 | Skitty |   | same |
-| Core Enforcer |  |   |   | L3 | boss: Zygarde |   |   | differs (status) |
+| Core Enforcer |  | status-chance | moved-target status rule | L3 | boss: Zygarde |   |   | same |
 | Cosmic Power | ✓ | stat-stages | accuracy eos, stages eos, range eos | L39 E2 | Baltoy, Claydol, Clefairy +6; boss: Cosmoem |   |   | same |
 | Cotton Guard |  | stat-stages | stages rule, range eos | L16 E1 | Altaria, Ampharos, Cottonee +10 |   |   | same |
 | Cotton Spore | ✓ | stat-stages | stages eos, range eos | L15 E3 | Cacnea, Cacturne, Jumpluff +3 |   |   | same |
@@ -709,7 +707,7 @@ None today.
 | Sludge | ✓ | status-chance | range eos, poison chance eos | L12 | Gulpin, Trubbish, Varoom +1 |   |   | same |
 | Sludge Bomb | ✓ | status-chance | range eos, poison chance eos | L17 TM | Arbok, Croagunk, Dragalge +9 |   |   | same |
 | Sludge Wave |  | status-chance | range eos | L10 TM | Clodsire, Glimmet, Glimmora +3; boss: Munkidori |   |   | same |
-| Smack Down |  |   |   | L46 E2 TM | Anorith, Boldore, Clauncher +15; boss: Terrakion |   |   | differs (status) |
+| Smack Down |  | status-chance |   | L46 E2 TM | Anorith, Boldore, Clauncher +15; boss: Terrakion |   |   | same |
 | Smart Strike |  |   |   | L2 TM |   |   |   |   |
 | Smelling Salts | ✓ |   | range eos | E29 |   |   |   |   |
 | Smog | ✓ | status-chance | range eos, poison chance eos | L26 E4 | Chandelure, Flareon, Koffing +4 | Tepig |   | same |
@@ -792,7 +790,7 @@ None today.
 | Tera Starstorm |  |   |   | L3 | boss: Terapagos |   | KO 53% HP | same |
 | Terrain Pulse |  |   |   | L3 | Arboliva, Dolliv, Smoliv |   |   | same |
 | Thief | ✓ |   | range eos | L4 E1 TM |   |   |   |   |
-| Thousand Arrows |  |   |   | L3 |   |   |   |   |
+| Thousand Arrows |  | status-chance |   | L3 |   |   |   |   |
 | Thousand Waves |  |   |   | L3 |   |   |   |   |
 | Thrash | ✓ |   | range eos | L91 E42 | Archen, Archeops, Basculegion +43; boss: Glastrier, Guzzlord +6; dojo: Marowak |   | KO 53% HP | same |
 | Throat Chop |  |   |   | L25 | Slaking, Slakoth, Spidops +4; boss: Chien-Pao, Ting-Lu |   |   | differs (status) |

@@ -43,7 +43,7 @@ import {
     type GuardedAttack,
 } from '../../../../shared/lib/pokemon-data/move-rules/protection';
 import { who } from './log-ref';
-import { activeTerrain } from './floor-conditions';
+import { activeTerrain, isAloft } from './floor-conditions';
 import type { FloorConditionType } from './floor-condition-type';
 
 /**
@@ -1057,6 +1057,28 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.charged.applied'),
         expireMsg: msg('dungeon.log.status.charged.expired'),
     },
+
+    // ─── Grounded (doc 83 §3.11) ───
+    // Smack Down's and Thousand Arrows' top-level `smackdown` volatile, on
+    // every landed hit. The holder is on the ground for `isGrounded` and the
+    // damage calc (`defenderGrounded`): a Flying type takes Ground moves at
+    // the chart's neutral, a Levitate holder takes them at all, and a Magnet
+    // Rise comes down (`supersededBy`). Refused on a body that does not fly
+    // or float (`statusRefused`). Where it may WALK does not change: a flier
+    // over water or a chasm is never stranded there.
+    grounded: {
+        label: 'Grounded',
+        glyph: '⬇️',
+        // Knocked down: the brown (earth) arrow no other row wears.
+        icon: 'Arrow_Down_Brown.None',
+        major: false,
+        // A foe's doing, so an affliction: timed, a Wonder Tile or a Heal
+        // Seed takes it off, and Hex and Guts read it as any affliction.
+        duration: [BALANCE.groundedTurns, BALANCE.groundedTurns],
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.grounded.applied'),
+        expireMsg: msg('dungeon.log.status.grounded.expired'),
+    },
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -1219,6 +1241,8 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     slip: FREE,
     // Charged powers up a move (`chargedPowerScalar`); it takes no action.
     charged: FREE,
+    // Grounded only changes what Ground moves do to the holder; it takes no action.
+    grounded: FREE,
 };
 
 /**
@@ -1787,7 +1811,17 @@ export function statusTraversal(entity: Pick<DungeonEntity, 'stats' | 'statuses'
  * the same shape the damage calc's own 0× effectiveness already prints.
  */
 export function floatsOverGround(entity: DungeonEntity, moveType?: string): boolean {
-    return moveType === 'Ground' && hasStatus(entity, 'magnetRise');
+    return moveType === 'Ground' && hasStatus(entity, 'magnetRise') && !isHeldDown(entity);
+}
+
+/**
+ * Grounded (Smack Down, Thousand Arrows, doc 83 §3.11): the holder is on the
+ * ground whatever its type, ability or Magnet Rise. `isGrounded` reads it for
+ * the floor's rules, `floatsOverGround` for Magnet Rise, and the damage calc
+ * through `defenderGrounded` for Levitate and a Flying type.
+ */
+export function isHeldDown(entity: Pick<DungeonEntity, 'statuses'>): boolean {
+    return entity.statuses?.some(s => s.type === 'grounded') === true;
 }
 
 /**
@@ -1909,6 +1943,9 @@ function isItemImmune(entity: DungeonEntity, type: StatusType): boolean {
  * Nothing else in the table supersedes anything.
  */
 function supersededBy(entity: DungeonEntity, type: StatusType): StatusType[] {
+    // Smack Down brings a Magnet Rise floater down (doc 83 §3.11), as the
+    // main series' Smack Down ends Magnet Rise.
+    if (type === 'grounded') return hasStatus(entity, 'magnetRise') ? ['magnetRise'] : [];
     if (type === 'nightmare') return SLEEP_STATUSES.filter(s => s !== 'nightmare' && hasStatus(entity, s));
     if (type === 'sleepless') return SLEEPLESS_BLOCKS.filter(s => hasStatus(entity, s));
     return [];
@@ -1931,7 +1968,8 @@ function bossAdmits(entity: DungeonEntity, type: StatusType): boolean {
  *
  * Checks, in order: the states with a rule of their own (Attract's gender,
  * a seed with no seeder, a Disable naming no move, Foresight on a
- * non-Ghost), Sleepless, type immunity (which a Corrosion `source` passes
+ * non-Ghost, Smack Down on a body that neither flies nor floats, Magnet Rise
+ * on a Grounded one), Sleepless, type immunity (which a Corrosion `source` passes
  * for poison), the boss block, held-item, ability
  * and IQ immunity, a team veil (Sweet Veil, Aroma Veil, Flower Veil, on the
  * body or a teammate near it), Safeguard (majors only: Yawn lands, its
@@ -1968,6 +2006,11 @@ export function statusRefused(
     // said the opposite of what it means (the immune list is a blocklist,
     // and this is the one state with an allow-list of exactly one type).
     if (type === 'exposed' && !entity.stats.types.includes('Ghost')) return true;
+    // Grounded (Smack Down) holds a flier or a floater on the ground, so a
+    // body already standing there has nothing to lose (doc 83 §3.11). And a
+    // body held down cannot rise on Magnet Rise until it lets go.
+    if (type === 'grounded' && !isAloft(entity)) return true;
+    if (type === 'magnetRise' && isHeldDown(entity)) return true;
     // Sleepless: the whole sleep slot is taken (see SLEEPLESS_BLOCKS).
     if (SLEEPLESS_BLOCKS.includes(type) && isSleepless(entity)) return true;
     // Just woke, or just shook off a paralysis (RECOVERY_GUARDS).

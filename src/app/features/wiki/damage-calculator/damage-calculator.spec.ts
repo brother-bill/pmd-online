@@ -84,6 +84,7 @@ describe('the share link', () => {
             c.critical = true;
             c.burned = true;
             c.screen = true;
+            c.grounded = true;
         });
         const fragment = matchupFragment(inputs);
         expect(fragment.startsWith(`${CALCULATOR_SECTION_ID}?`)).toBe(true);
@@ -373,5 +374,22 @@ describe('its words', () => {
                 expect(holes(other, key), `${lang} ${key}`).toEqual(holes(en, key));
             }
         }
+    });
+});
+
+describe('Grounded (Smack Down, doc 83 §3.11)', () => {
+    const quake = (species: string, ability: string, grounded: boolean) => calculateMatchup(variant(c => {
+        c.attacker = { species: 'Golem', level: 30, ability: 'Rock Head', item: '', stage: 0 };
+        c.defender = { species, level: 30, ability, item: '', stage: 0 };
+        c.move = 'Earthquake';
+        c.grounded = grounded;
+    }));
+
+    it('lets Earthquake reach a Levitate holder and hit a Flying type at neutral, and rides the link', () => {
+        expect(quake('Bronzong', 'Levitate', false).noDamage).toBe('no-effect');
+        expect(quake('Bronzong', 'Levitate', true).noDamage).toBeNull();
+        expect(quake('Bronzong', 'Levitate', true).range[0]).toBeGreaterThan(0);
+        expect(quake('Pidgeot', 'Keen Eye', true).range[0]).toBeGreaterThan(quake('Pidgeot', 'Keen Eye', false).range[0]);
+        expect(matchupFragment(variant(c => { c.grounded = true; }))).toContain('&g=1');
     });
 });

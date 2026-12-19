@@ -164,6 +164,8 @@ export interface MoveMechanicsOverride {
     readonly guard?: MoveGuard | null;
     readonly swapsBehind?: boolean;
     readonly allyHeal?: number | null;
+    /** The state a landed hit lays on a target that already moved this turn (`resolveMovedTargetStatus`), `null` for none. */
+    readonly movedTargetStatus?: StatusType | null;
 }
 
 /**
