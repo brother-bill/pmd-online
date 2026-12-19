@@ -17,6 +17,44 @@ export function artKey(art: MinigameArt): string {
     return art.kind === 'item' ? `item:${art.texture}` : `${art.kind}:${art.dexNo}`;
 }
 
+/** One drawn square: where it is on screen, and which `cells` entry it shows. */
+export interface BoardGridCell {
+    /** Row-major DRAWN position: focus, tab order and arrow keys run on it. */
+    index: number;
+    /** Drawn column, for the checkerboard parity (see `boardRows`). */
+    column: number;
+    /** Index into `view.cells`: what activation emits, so a def never sees a drawn position. */
+    square: number;
+    data: MinigameCell;
+}
+
+/**
+ * The view's cells laid out as drawn, top row first. A `flipped` view is
+ * turned half a turn: drawn position `i` shows `cells[n - 1 - i]`, which
+ * reverses ranks AND files together (the board seen from the other chair,
+ * never a mirror image). On an even-sided board that also keeps every
+ * square's shade, since (rows - 1 - r) + (cols - 1 - c) has the parity of
+ * r + c.
+ */
+export function boardRows(view: MinigameView): { index: number; cells: BoardGridCell[] }[] {
+    const last = view.rows * view.cols - 1;
+    const rows: { index: number; cells: BoardGridCell[] }[] = [];
+    for (let row = 0; row < view.rows; row++) {
+        const cells: BoardGridCell[] = [];
+        for (let column = 0; column < view.cols; column++) {
+            // `index` is row-major (focus); `column` is carried alongside it
+            // because the checkerboard parity needs the COLUMN, and
+            // (row + rowMajorIndex) reduces to column-only stripes on any odd
+            // column count.
+            const index = row * view.cols + column;
+            const square = view.flipped ? last - index : index;
+            cells.push({ index, column, square, data: view.cells[square] });
+        }
+        rows.push({ index: row, cells });
+    }
+    return rows;
+}
+
 /**
  * The one board renderer for every Play Yard game (design doc 26 §5).
  *
@@ -89,7 +127,7 @@ export function artKey(art: MinigameArt): string {
                                 interactive() && cell.data.selectable ? null : 'true'
                             "
                             (focus)="focused.set(cell.index)"
-                            (click)="activate(cell.index, cell.data)">
+                            (click)="activate(cell.index, cell.square, cell.data)">
                             @if (artFor(cell.data); as art) {
                                 <img class="art" [src]="art" alt="" aria-hidden="true" />
                             }
@@ -307,36 +345,13 @@ export class BoardGridComponent {
      * and entirely optional: a missing entry costs decoration, never meaning.
      */
     readonly artUrls = input<Readonly<Record<string, string>>>({});
-    /** Row-major index of the cell the player activated. */
+    /** Index into `view().cells` of the cell the player activated (never a drawn position). */
     readonly cellActivated = output<number>();
 
     private readonly gridEl = viewChild<ElementRef<HTMLElement>>('grid');
     protected readonly focused = signal(0);
 
-    protected readonly rows = computed(() => {
-        const view = this.view();
-        const rows: {
-            index: number;
-            cells: { index: number; column: number; data: MinigameCell }[];
-        }[] = [];
-        for (let row = 0; row < view.rows; row++) {
-            rows.push({
-                index: row,
-                cells: view.cells
-                    .slice(row * view.cols, (row + 1) * view.cols)
-                    // `index` is row-major (focus, activation); `column` is
-                    // carried alongside it because the checkerboard parity
-                    // needs the COLUMN — (row + rowMajorIndex) reduces to
-                    // column-only stripes on any odd column count.
-                    .map((data, column) => ({
-                        index: row * view.cols + column,
-                        column,
-                        data,
-                    })),
-            });
-        }
-        return rows;
-    });
+    protected readonly rows = computed(() => boardRows(this.view()));
 
     protected gridLabel(): string {
         return this.text(this.view().labelKey, this.view().labelParams);
@@ -360,10 +375,10 @@ export class BoardGridComponent {
         return this.artUrls()[artKey(cell.art)] ?? null;
     }
 
-    protected activate(index: number, cell: MinigameCell): void {
+    protected activate(index: number, square: number, cell: MinigameCell): void {
         this.focused.set(index);
         if (!this.interactive() || !cell.selectable) return;
-        this.cellActivated.emit(index);
+        this.cellActivated.emit(square);
     }
 
     /**
