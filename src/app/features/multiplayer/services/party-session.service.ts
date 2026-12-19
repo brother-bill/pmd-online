@@ -491,6 +491,16 @@ export interface PeerPresence {
      */
     ab?: string;
     /**
+     * The leader's held item id in a dungeon ('' = holds nothing; absent on
+     * older peers, which keeps whatever the host's mirror already holds).
+     * The id only, never a count or a bag slot. Dungeon only: the floor
+     * host's mirror holds it (`applyPeerPresenceToMirror`), so Gaggle Specs
+     * draw enemy attacks from the first turn rather than after the peer's
+     * first strike's `CombatSheet` (doc 06 §3.12). Party-only, never a world
+     * key.
+     */
+    hi?: string;
+    /**
      * Town mega: the forme suffix the leader's held stone shows in town
      * ('Mega', 'Mega-X', 'Mega-Y'; '' / absent = base forme). Purely visual
      * (owner, 2026-12-04). IDENTITY, like `shiny`: read off the roster by
@@ -683,6 +693,8 @@ interface PresencePayload {
     il: string;
     /** An ability swap's ability on this floor ('' = its own) — see PeerPresence.ab. */
     ab: string;
+    /** The leader's held item id in a dungeon ('' = none) — see PeerPresence.hi. */
+    hi: string;
     /** 1 = the leader is shiny (identity — see PeerPresence.shiny). */
     shiny: number;
     /** The leader's held-stone forme in town ('' = base; see PeerPresence.tm). */
@@ -1081,6 +1093,7 @@ export class PartySessionService {
         fm: '',
         il: '',
         ab: '',
+        hi: '',
         shiny: 0,
         tm: '',
         mvs: '',
@@ -3374,6 +3387,7 @@ export class PartySessionService {
                 | 'fm'
                 | 'il'
                 | 'ab'
+                | 'hi'
                 | 'mvs'
                 | 'wab'
                 | 'atStairs'

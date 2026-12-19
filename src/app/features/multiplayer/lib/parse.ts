@@ -2905,6 +2905,13 @@ const PRESENCE_OPTIONAL: {
         const raw = text(v);
         return raw === null ? null : (knownAbilityName(raw) ?? '');
     },
+    // The leader's held item id (`PeerPresence.hi`, doc 06 §3.12): one the
+    // item registry knows, or '' (holds nothing). An unknown id reads as
+    // nothing held rather than costing the heartbeat, as `ab` does.
+    hi: v => {
+        const raw = text(v);
+        return raw === null ? null : getItemDef(raw) ? raw : '';
+    },
     shiny: bit,
     // The town mega forme (`PeerPresence.tm`): the contract's closed set.
     tm: v => (typeof v === 'string' && WORLD_TOWN_MEGA_RE.test(v) ? v : null),
