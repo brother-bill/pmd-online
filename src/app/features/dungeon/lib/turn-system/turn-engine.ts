@@ -2332,12 +2332,9 @@ export class TurnEngine implements TurnEngineContext {
 
             }
 
-            // Ensure all living enemies return to idle at end of enemy phase
-            for (const enemy of enemies) {
-                if (enemy.stats.hp > 0) {
-                    enemy.returnToIdle?.();
-                }
-            }
+            // Everyone who walked this round settles into idle with the
+            // leader: the foes, and the partners (`settleIdle`).
+            this.settleIdle(enemies);
 
             if (!this.running) break;
 
@@ -2457,8 +2454,10 @@ export class TurnEngine implements TurnEngineContext {
 
     /**
      * Equip a bag item as a party member's held item (doc 06 §3.5). Any
-     * item they already held swaps back into the bag — net slot change is
-     * zero, so the bag cap can't reject it.
+     * item they already held swaps back into the bag. Giving a single frees
+     * its own slot for it, but one off a stack (Apple x5) frees nothing, so
+     * a full bag refuses the swap before anything moves (Discord,
+     * 2026-12-13: the held Farsight Specs used to vanish).
      */
     private giveHeldItem(itemKey: string, targetId: string): void {
         const target = this.partyMember(targetId);
@@ -2490,6 +2489,19 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         const returned = target.heldItem ?? null;
+        // …and what comes off has to fit back in the bag once the given
+        // copy has left it. Refused before the bag is touched, like the two
+        // above: a dropped held item is not a trade the player agreed to.
+        if (returned && !this.store.hasRoomForSwap(itemKey, returned)) {
+            this.addMessage('dungeon.log.item.give-bag-full', {
+                item: def.name,
+                held: getItemDef(returned)?.name ?? returned,
+                name: who(target),
+                used: this.store.inventorySlots(),
+                max: this.store.bagCap(),
+            });
+            return;
+        }
         this.store.removeFromInventory(itemKey, 1);
         if (returned) {
             this.applyHeldStatBonuses(target, returned, -1);
@@ -3894,12 +3906,34 @@ export class TurnEngine implements TurnEngineContext {
             if (!(await this.runEnemyAttack(enemy, action))) { fought = false; break; }
         }
         if (fought && this.running) fought = await this.runLateSwings(lateAllyAttacks, lateEnemies);
-        for (const enemy of fastEnemies) {
-            if (enemy.stats.hp > 0) enemy.returnToIdle?.();
-        }
+        this.settleIdle(fastEnemies);
 
         this.store.syncEntities(this.snapshotEntities());
         return fought && this.running;
+    }
+
+    /**
+     * End of a round or a speed sub-round: every living body that may have
+     * walked goes back to idle once its walk cycle ends (`returnToIdle`),
+     * the given foes and every partner of this client. A partner's walk does
+     * not idle on landing (a trailing partner walks on with the leader), and
+     * with nothing settling it, a partner that took one step kept walking on
+     * the spot until the player acted again (Discord report 2026-12-19). A
+     * peer's mirror is its own client's to animate (FloorSync). While the
+     * leader is in a step the party walks on, so nobody idles until he stops.
+     */
+    private settleIdle(enemies: readonly DungeonEntity[]): void {
+        // His landing frame, drawn past the tile, is the one between two
+        // steps of a held direction (`landingOvershoot`).
+        const walkingOn = () =>
+            this.playerAdapter.currentStep?.() != null || this.playerAdapter.landingOvershoot?.() != null;
+        for (const enemy of enemies) {
+            if (enemy.stats.hp > 0) enemy.returnToIdle?.(walkingOn);
+        }
+        for (const ally of this.entityGrid.getAllAllies()) {
+            if (ally.isRemotePeer || ally.stats.hp <= 0) continue;
+            ally.returnToIdle?.(walkingOn);
+        }
     }
 
     /**

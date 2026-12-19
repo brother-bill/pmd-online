@@ -506,6 +506,18 @@ export interface PeerPresence {
      */
     shiny?: number;
     /**
+     * The body's look (altcolor-look.ts): alt n of SpriteCollab's alternate
+     * colors for `species`, picked at Chansey; 0 / absent = usual colors.
+     * IDENTITY, like `shiny`: read off the roster by `loadLocalIdentity`
+     * (the Town look's in town, the leader's in a dungeon), never patched by
+     * a scene. Every ghost reads it through `peerSpriteVariant`, on the
+     * peer's species and coat, so a look its species has no art for draws
+     * the usual colors. Party-only for now: not a `WORLD_PRESENCE_KEYS`
+     * entry until the world contract (pmd-contracts) lists it, so Zosma
+     * strangers see the usual colors.
+     */
+    lk?: number;
+    /**
      * The leader's moveset, comma-joined move names ('' = none/unknown).
      * Party-only (never a `WORLD_PRESENCE_KEYS` entry): teammates preload
      * its particle sheets when the ghost spawns, so the first cast of a move
@@ -685,6 +697,8 @@ interface PresencePayload {
     ab: string;
     /** 1 = the leader is shiny (identity — see PeerPresence.shiny). */
     shiny: number;
+    /** The body's look, alt n (0 = usual colors; identity — see PeerPresence.lk). */
+    lk: number;
     /** The leader's held-stone forme in town ('' = base; see PeerPresence.tm). */
     tm: string;
     /** The leader's moves, comma-joined ('' = none) — see PeerPresence.mvs. */
@@ -1082,6 +1096,7 @@ export class PartySessionService {
         il: '',
         ab: '',
         shiny: 0,
+        lk: 0,
         tm: '',
         mvs: '',
         wab: '',
@@ -4363,7 +4378,7 @@ export class PartySessionService {
 }
 
 /** The presence fields that draw a body: who, and in which coat. */
-type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'tm'>;
+type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'tm'>;
 
 /** The body for each side of the dungeon door. */
 interface PresenceLooks {
@@ -4384,6 +4399,7 @@ function presenceLookOf(entry: PmdRosterEntry | undefined): PresenceLook {
     return {
         species: entry?.species ?? 'Unknown',
         shiny: entry?.shiny === true ? 1 : 0,
+        lk: entry?.look ?? 0,
         tm: megaFormeFor(entry, 'held-stone')?.forme ?? '',
     };
 }

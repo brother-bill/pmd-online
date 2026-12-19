@@ -49,12 +49,12 @@ const BASE_VARIANT = '0000';
 
 /**
  * The portrait coat a sprite drawn in `variant` speaks with: its shiny flag,
- * and its fixed variant or the form it arrived as (the portrait tree shares
- * the sprite tree's form numbers). Never its mega forme: a face is the base
+ * and its fixed variant, the form it arrived as, or its look's altcolor
+ * form (the portrait tree shares the sprite tree's form numbers). Never its mega forme: a face is the base
  * forme's (`MegaRule` `'never'`).
  */
 export function portraitCoatOf(variant: SpriteVariant | undefined): PortraitCoat {
-    const variantId = variant?.variantId ?? variant?.form;
+    const variantId = variant?.variantId ?? variant?.form ?? variant?.look;
     return { ...(variant?.shiny ? { shiny: true } : {}), ...(variantId ? { variantId } : {}) };
 }
 
