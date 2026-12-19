@@ -11475,7 +11475,8 @@
                 "bag": "La bolsa tiene ahora {{slots}} espacios.",
                 "congrats": "¡Enhorabuena! ¡Vuestro equipo ha subido de rango!",
                 "now": "¡Ahora sois un equipo de rescate de rango {{rank}}!",
-                "reward": "¡Recompensa de rango: {{money}} Poké! La bolsa tiene ahora {{slots}} espacios."
+                "reward": "¡Recompensa de rango: {{money}} Poké! La bolsa tiene ahora {{slots}} espacios.",
+                "repeat": "La recompensa de este rango ya se os pagó la primera vez que lo alcanzasteis, así que esta vez el gremio os da un objeto: {{item}}. La bolsa tiene ahora {{slots}} espacios."
             },
             "rescue-job": {
                 "detail": "Cayó en {{dungeon}} · S{{floor}} · misma semilla · {{rp}} RP",

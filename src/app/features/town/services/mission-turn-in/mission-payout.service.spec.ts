@@ -167,4 +167,11 @@ describe('MissionPayoutService', () => {
         await payout.showRankUps([RANK_TIERS[1], RANK_TIERS[2]]);
         expect(open).toHaveBeenCalledTimes(2);
     });
+
+    it('names the small item, not the tier money, for a tier climbed back into', async () => {
+        const payout = setup();
+        await payout.showRankUps([RANK_TIERS[1], { ...RANK_TIERS[2], repeat: true }]);
+        const lines = (open.mock.calls as unknown as [unknown, { data: { lines: unknown[] } }][]).map(call => call[1].data.lines[2]);
+        expect(lines).toEqual(['story.board.rank-up.reward', 'story.board.rank-up.repeat']);
+    });
 });
