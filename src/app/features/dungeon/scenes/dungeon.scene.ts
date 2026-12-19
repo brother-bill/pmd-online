@@ -373,6 +373,8 @@ import { isPresenceSlug } from '../../multiplayer/lib/parse';
 import {
     shouldFollowEscape,
     partyFooting,
+    PartyDropMemory,
+    type PartyFooting,
     StrandedDownWatch,
     teammateStillStanding,
 } from '../lib/coop-downed-exit';
@@ -855,6 +857,8 @@ export class DungeonScene extends BaseScene {
     private revivesSent = new Set<string>();
     /** Down with nobody left standing to come back for us (doc 10 §5). */
     private readonly strandedWatch = new StrandedDownWatch();
+    /** Teammates who dropped while standing, held for (doc 10 §5, rule 3). Per run, never per floor. */
+    private readonly partyDrops = new PartyDropMemory();
     /**
      * "Leave the dungeon?" after a finished request (owner 2026-12-10).
      * Lazy, like `foundMissionItems`: the scene specs build the scene with
@@ -10392,12 +10396,27 @@ export class DungeonScene extends BaseScene {
         // who fell a heartbeat before us still reads as standing in their
         // last sample, and spectating on that left the party lying down
         // together with nobody to revive anyone.
-        const down = teammateStillStanding(this.session.peers(), id => this.floorSync.isDownedShared(id));
+        const footing = this.partyFootingNow(Date.now());
         // A vote already open for this floor: we follow the party down. A
         // microtask, so the engine finishes our faint (its log line, the
         // entity sync) before the vote can resolve under it.
-        if (down && this.stairsVote) queueMicrotask(() => this.followStairsVoteDowned());
-        return down;
+        if (footing === 'standing' && this.stairsVote) queueMicrotask(() => this.followStairsVoteDowned());
+        // A teammate who dropped on their feet a moment ago may come back
+        // and revive us (Discord report 2026-12-15): we spectate, and the
+        // strand watch holds the run for them (`checkStrandedDown`).
+        return footing === 'standing' || footing === 'awaitingReturn';
+    }
+
+    /**
+     * Who is left to come back for us, after the drop memory has seen this
+     * sample of the party (`PartyDropMemory`): the one reading the faint's
+     * verdict and the strand watch share.
+     */
+    private partyFootingNow(now: number): PartyFooting {
+        const peers = this.session.peers();
+        const isDownedShared = (id: string) => this.floorSync.isDownedShared(id);
+        this.partyDrops.observe(now, this.run.runInstanceId(), peers, isDownedShared);
+        return partyFooting(peers, isDownedShared, this.partyDrops.awaitingReturn(now));
     }
 
     /**
@@ -10598,11 +10617,24 @@ export class DungeonScene extends BaseScene {
      * party that fell together, #5850), after the grace when only presence
      * says so (an escaper on an older build, a last teammate who collapsed,
      * quit or dropped).
+     *
+     * A teammate who DROPPED on their feet holds it instead, for
+     * `BALANCE.coopReconnectGraceMs` from the drop (`awaitingReturn`, one log
+     * line when the hold starts); the run ends as above only when that runs
+     * out with nobody back on their feet. Sampled standing or down, so a drop
+     * before our own faint is remembered too.
      */
     private checkStrandedDown(): void {
+        const now = Date.now();
         const downed = this.isCoopDowned() && this.runStillOpen();
-        const footing = downed ? partyFooting(this.session.peers(), id => this.floorSync.isDownedShared(id)) : 'standing';
-        if (!this.strandedWatch.observe(Date.now(), downed, footing)) return;
+        const footing = this.partyFootingNow(now);
+        if (this.strandedWatch.takeHoldNotice(downed, footing)) {
+            this.dungeonTurnStore.addMessage('dungeon.log.party.awaiting-return', {
+                name: this.partyDrops.lastDroppedName(now) ?? A_TEAMMATE,
+                minutes: Math.round(BALANCE.coopReconnectGraceMs / 60_000),
+            });
+        }
+        if (!this.strandedWatch.observe(now, downed, downed ? footing : 'standing')) return;
         this.dungeonTurnStore.addMessage('dungeon.log.party.stranded');
         this.dungeonTurnStore.setEndReason('defeat');
         this.turnEngine?.stop();

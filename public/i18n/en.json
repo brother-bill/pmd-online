@@ -20313,6 +20313,7 @@
                 "woke-on-new-floor": "You came to on the new floor. 1 HP, tread carefully!",
                 "carried-out": "{{name}} escaped and carried you out of the dungeon with them!",
                 "stranded": "Nobody on your team is left standing in the dungeon. Your team was sent back...",
+                "awaiting-return": "{{name}} lost connection. Your run waits up to {{minutes}} minutes for your team to come back...",
                 "caught-up": "You caught up with your team!",
                 "peer-defeated": "A teammate defeated {{name}}!",
                 "strike-lost": "{{name}}'s move didn't go through!",

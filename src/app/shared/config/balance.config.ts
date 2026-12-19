@@ -496,6 +496,17 @@ export const BALANCE = {
      */
     coopStrandedGraceMs: 15_000,
     /**
+     * How long a downed co-op player's run is held for a teammate who
+     * DROPPED (left the session while standing in the dungeon) to come
+     * back, before nobody standing ends it as `coopStrandedGraceMs` would
+     * (`PartyDropMemory`, coop-downed-exit.ts). Owner 2026-12-16, after a
+     * player lost their bag in the Pit of 104 Trials when their partner
+     * disconnected as they fell: "I can add a grace timer for reconnecting
+     * so it doesn't just kill the run immediately. maybe something like 5
+     * minutes." Counted from the drop, per teammate.
+     */
+    coopReconnectGraceMs: 5 * 60_000,
+    /**
      * Co-op turn timeout (owner report 2026-09-30: "in multiplayer, after 15
      * seconds, it should just skip the player's turn to try to unsoftlock").
      * A player the round is waiting on who has not acted this long has the

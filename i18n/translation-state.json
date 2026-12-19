@@ -1043,6 +1043,7 @@
         "dungeon.log.mp.rejoin-hint": ["2e6a04b43093aa79","2e6a04b43093aa79"],
         "dungeon.log.mp.resynced": ["15b84d0d98c865ac","15b84d0d98c865ac"],
         "dungeon.log.party.a-teammate": ["89271b7400a2d432","89271b7400a2d432"],
+        "dungeon.log.party.awaiting-return": ["d5d3370141b2fc28","d5d3370141b2fc28"],
         "dungeon.log.party.carried-out": ["91ba342b2838b675","91ba342b2838b675"],
         "dungeon.log.party.caught-up": ["a3ddc0e30071a455","a3ddc0e30071a455"],
         "dungeon.log.party.detour-vote": ["819c0aaf9719116c","819c0aaf9719116c"],
