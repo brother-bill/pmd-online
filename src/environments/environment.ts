@@ -73,19 +73,16 @@ export const environment = {
      * Read by `REGISTRY_ATTESTATION_PUBLIC_KEY` through `registryPublicKeyFor`,
      * and never in a production build, which always takes the published key.
      *
-     * A local api-time with no `PMD_REGISTRY_PRIVATE_KEY` signs with an
-     * ephemeral key that dies with the process, so against it every
-     * attestation, and so every Spar seat, is refused as bad-signature. To
-     * spar locally, give api-time a key of your own and put its public half
-     * here, in your working copy only (`environment.spec.ts` keeps the
-     * committed value empty):
-     *
-     * ```sh
-     * openssl genpkey -algorithm ed25519 -out pmd-registry-dev.pem
-     * # → PMD_REGISTRY_PRIVATE_KEY in your local api-time's env
-     * openssl pkey -in pmd-registry-dev.pem -pubout -outform DER | tail -c 32 | base64
-     * # → registryPublicKey below
-     * ```
+     * A local api-time signs with an ephemeral key that dies with the
+     * process: it refuses to boot with a `PMD_REGISTRY_PRIVATE_KEY` that is
+     * not the published key's private half (api-time's
+     * `RegistryKeyService`, rule 2). So against it every attestation, and so
+     * every Spar seat, is refused as bad-signature. To spar locally, put that
+     * process's public half (base64 of the raw 32 bytes) here, in your
+     * working copy only (`environment.spec.ts` keeps the committed value
+     * empty), or hand it over at run time in a dev build with
+     * `__pmdTestApi.useRegistryKey(key)`, which lasts until a reload. Either
+     * way it has to be read again after every api-time restart.
      *
      * The e2e build leaves it empty too: `dojo-seal.spec.ts` hands its
      * per-run key over through `__pmdTestApi.useRegistryKey`.
