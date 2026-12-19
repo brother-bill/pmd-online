@@ -112,6 +112,8 @@ describe('SetOutDialogComponent', () => {
     /** Beats this save has NOT played (every other beat reads as played). */
     let unplayed = new Set<string>();
     let jirachiWeek: JirachiWeekState | null = null;
+    /** Dungeons the director says can still move the story on; none unless a test says so. */
+    let litDungeons: ReadonlySet<string> = new Set();
     /** Story runs the director says are due (R74); none unless a test says so. */
     let waitingRuns: WaitingStoryRun[] = [];
     /** The Team Log's Story page as the director reads it; empty (no marker) unless a test says so. */
@@ -139,6 +141,7 @@ describe('SetOutDialogComponent', () => {
         heldNudge = null;
         unplayed = new Set();
         jirachiWeek = null;
+        litDungeons = new Set();
         waitingRuns = [];
         journalRows = [];
         seeded = {};
@@ -220,6 +223,7 @@ describe('SetOutDialogComponent', () => {
                         bossBeatAt: async () => null,
                         clockHeldNudge: async () => heldNudge,
                         jirachiWeek: async () => jirachiWeek,
+                        storyDungeons: async () => litDungeons,
                         waitingStoryRuns: async () => waitingRuns,
                         journal: async () => journalRows,
                     },
@@ -2124,6 +2128,23 @@ describe('SetOutDialogComponent', () => {
             expect(rest.length).toBeLessThanOrEqual(1);
             if (rest.length) expect(rest[0]).toMatch(/^Story: /);
             expect(levels(storyLine)).toBe(false);
+        });
+
+        it("the story beacon is the director's storyDungeons, never a bare unplayed beat (player report 2026-12-19)", async () => {
+            unplayed = new Set([CAMPAIGN_ROUTE[0].completionBeat]);
+            litDungeons = new Set([TINY_WOODS.id]);
+            await open();
+            tab('set_out.tab.story.name').click();
+            await settle();
+            expect(badgeKeys(row(/tiny woods/i))).toContain('story');
+        });
+
+        it('a dungeon the director does not light carries no story beacon, whatever beats are unplayed', async () => {
+            unplayed = new Set([CAMPAIGN_ROUTE[0].completionBeat, 'act1.bidoof']);
+            await open();
+            tab('set_out.tab.story.name').click();
+            await settle();
+            expect(badgeKeys(row(/tiny woods/i))).not.toContain('story');
         });
 
         it('rail lines only where they carry status: Story its act, Events its count, Free Exploration none', async () => {
