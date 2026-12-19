@@ -80,7 +80,6 @@ import { JIRACHI_FESTIVAL_DAY, JIRACHI_WEEK_LENGTH, jirachiDayBeat, jirachiFesti
 import { availableStoryQuests, storyBeatIds, tutorialSettled, type StoryQuestDef } from '../../../../story/config/story-quests';
 import { rankForRp } from '../../../lib/progression';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
-import { playableStoryCampaigns } from '../../../../story/lib/campaign-registry';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { ProgressionService } from '../../../../story/services/progression.service';
 import { StoryQuestService } from '../../../../story/services/story-quest.service';
@@ -121,7 +120,7 @@ import {
     type GateTab,
 } from './gate-tabs';
 import { SetOutDetailComponent } from './detail/set-out-detail.component';
-import { dungeonBeatHomes, gateDetail, type GateDetail } from './detail/gate-detail';
+import { gateDetail, type GateDetail } from './detail/gate-detail';
 import { jirachiEventPanel, raidEventPanel, raidTitle, type EventPanel } from './detail/event-panel';
 import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
@@ -1370,7 +1369,7 @@ export class SetOutDialogComponent {
     protected readonly party = signal<PmdRosterEntry[]>([]);
     private readonly raidClaimed = signal(false);
     private readonly storyQuests = signal<StoryQuestDef[]>([]);
-    /** Dungeons holding a campaign beat not yet played (the Story flag and beacons). */
+    /** Dungeons where going in can still move the story on (the Story flag and beacons). */
     private readonly storyDungeons = signal<ReadonlySet<string>>(new Set());
     /** Story runs whose beat is due (R74): rows under their act on the Story tab. */
     private readonly storyRuns = signal<readonly WaitingStoryRun[]>([]);
@@ -3061,18 +3060,13 @@ export class SetOutDialogComponent {
         this.storyJournal.set(await this.director.journal());
     }
 
-    /** Which dungeons still hold an unplayed campaign beat (doc 69 §4 [P] 4). */
+    /**
+     * Which dungeons can still move the story on (doc 69 §4 [P] 4): a beat
+     * homed there that is due, or due once that dungeon is cleared. Never one
+     * whose beat a rival door shut out, or that waits on a square scene
+     * (`storyDungeons`); the director's read never throws.
+     */
     private async loadStoryDungeons(): Promise<void> {
-        try {
-            const homes = dungeonBeatHomes(playableStoryCampaigns({ preview: false }));
-            const pending = new Set<string>();
-            for (const [dungeonId, beats] of homes) {
-                const played = await Promise.all(beats.map(beat => this.story.hasBeat(beat)));
-                if (played.some(done => !done)) pending.add(dungeonId);
-            }
-            this.storyDungeons.set(pending);
-        } catch {
-            // No story flag is better than a wrong one.
-        }
+        this.storyDungeons.set(await this.director.storyDungeons());
     }
 }

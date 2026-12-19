@@ -102,6 +102,33 @@ describe('set out rows', () => {
         }
     });
 
+    it('Story, Act 3: a dragon door reads as a side trip once the other is cleared, and the beacon follows storyDungeons', () => {
+        const played = new Set(['act1.complete', 'act2.complete']);
+        const act3Places = (cleared: readonly string[], storyDungeons: ReadonlySet<string>) =>
+            storyItems(
+                context(
+                    { actStates: storyActStates(CAMPAIGN_ROUTE, beat => played.has(beat)), storyDungeons },
+                    { isCleared: id => cleared.includes(id) },
+                ),
+            ).filter(entry => entry.row.kind === 'dungeon' && entry.act === 3);
+        const byId = (places: ReturnType<typeof act3Places>, id: string) => places.find(entry => entry.row.id === id)!;
+
+        // Neither door cleared, both still hold story: both required, both lit.
+        const before = act3Places([], new Set(['wyvern-hill', 'far-amp-plains']));
+        expect(byId(before, 'wyvern-hill')).toMatchObject({ required: true, beacon: true });
+        expect(byId(before, 'far-amp-plains')).toMatchObject({ required: true, beacon: true });
+
+        // Wyvern Hill cleared (Reshiram played, so the director lights neither door).
+        const after = act3Places(['wyvern-hill'], new Set());
+        expect(byId(after, 'wyvern-hill')).toMatchObject({ required: true, beacon: false });
+        expect(byId(after, 'far-amp-plains')).toMatchObject({ required: false, beacon: false });
+
+        // The mirror.
+        const mirror = act3Places(['far-amp-plains'], new Set());
+        expect(byId(mirror, 'wyvern-hill').required).toBe(false);
+        expect(byId(mirror, 'far-amp-plains').required).toBe(true);
+    });
+
     it('Free Exploration: the picked region alone, no header; its places at 0, a route a fold at 0 with its places at 1', () => {
         const items = freeItems(context({ scopeRegion: 'the-hometown-wilds' }));
         expect(items.length).toBeGreaterThan(0);
