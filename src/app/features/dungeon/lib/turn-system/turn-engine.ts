@@ -75,6 +75,7 @@ import {
     isBlinded,
     hasDropeye,
     isHealBlocked,
+    isThroatChopped,
     isRooted,
     losesTurnOutright,
     statusBeamKey,
@@ -221,6 +222,7 @@ import {
     hitsAllySide,
     isCallableMove,
     isHealBlockedMove,
+    isSoundMove,
     strikesOnCast,
     TERRAIN_ENDING_MOVE,
     TERRAINS,
@@ -6952,7 +6954,8 @@ export class TurnEngine implements TurnEngineContext {
      * player can do something about: the category states first, then the
      * named-move ones (Blood Moon's and Gigaton Hammer's own repeat lockout
      * beside Torment), then Heal Block (dungeon moves 2/2: a status move the
-     * dex flags as healing), then Encore — which never refuses a cast, it
+     * dex flags as healing), then Throat Chop (doc 83 §3.11: a move the dex
+     * flags as sound, damaging or not), then Encore — which never refuses a cast, it
      * rewrites it (`applyEncore`), so it grays every slot but the locked one
      * and is left out of `canEntityUseMove`.
      */
@@ -6964,6 +6967,7 @@ export class TurnEngine implements TurnEngineContext {
         if (repeatLockoutBlocksMove(entity, moveName)) return 'repeatLockout';
         if (disabledMove(entity) === moveName) return 'disable';
         if (isHealBlocked(entity) && isHealBlockedMove(moveName)) return 'healBlock';
+        if (isThroatChopped(entity) && isSoundMove(moveName)) return 'throatChop';
         const locked = encoredMove(entity);
         if (locked && locked !== moveName) return 'encore';
         return null;
@@ -6994,6 +6998,8 @@ export class TurnEngine implements TurnEngineContext {
                 return 'dungeon.log.move.disabled';
             case 'healBlock':
                 return 'dungeon.log.move.heal-blocked';
+            case 'throatChop':
+                return 'dungeon.log.move.throat-chopped';
             default:
                 return null;
         }

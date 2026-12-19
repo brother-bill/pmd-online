@@ -733,6 +733,34 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
 - **Chance:** a status move's own effect is its accuracy. A damaging move's
   secondary status is the usual order, under §4.1's cap for non-EoS moves.
 - **Rule:** chain-disable (§5.1) for sleep and paralysis.
+- **Throat Chop (#7114).** The dex writes its secondary as a bare
+  `{ chance: 100 }`, because its `onHit` adds the `throatchop` volatile, so
+  until now nothing was laid. `FIXED_STATUS_EFFECTS` (`move-rules/
+  status-chance.ts`) names the state such a secondary lays, and the profile
+  carries it as the effect's `lays` with no dex `status` or `volatileStatus`
+  beside it. `RANDOM_STATUS_EFFECTS` is not used: its `pick()` would add a
+  draw. The resolver lays it on each landed hit, through
+  `applyStatusToEntity`, after the effect's one chance draw, so Shield Dust
+  refuses it and Sheer Force drops it as it does any secondary. The new
+  `throatChop` status shuts every move the dex flags as `sound`
+  (`isSoundMove`, `move-support.ts`, the flag Soundproof reads), damaging
+  or not: `moveLockReason` returns `throatChop` after Heal Block, so
+  `canEntityUseMove` refuses the cast with its own line
+  (`dungeon.log.move.throat-chopped`), the menus gray the slot ("Throat
+  Chop"), and the AI and Encore read the same gate. The Colosseum's copy of
+  the gate (`ColosseumSim.canUseMove`) refuses the same moves.
+  - **Behavior (decided): it lasts 2 turns** (`BALANCE.throatChopTurns`).
+    No Explorers game has the move, and Bulbapedia's Rescue Team DX row
+    names no length, so the main series' 2 turns are taken one to one, as
+    §4.9 takes a stage for a move EoS never had. The status clock runs at
+    the end of each round, so a target struck before it acts loses its
+    sound moves for that action and its next one, which is what the main
+    series' "this turn and the next" costs a target that moves second.
+    Landing it spends one draw more than the plain hit did, the status
+    engine's duration roll, which every status spends whatever its length.
+    A boss takes it halved, to 1, as it takes any timed affliction.
+  - **Behavior (decided): it is an affliction.** `beneficial` is unset, so
+    a Wonder Tile (it is timed), a Heal Seed or a team cure takes it off.
 - **Replaces:** the status arm of `applySecondaryEffects` (~3391), the
   by-name status tables above, and the Healing Wish / Shed Tail / Teleport
   branches (~709 to ~721), which become `self-cost.ts` and a `teleport` row

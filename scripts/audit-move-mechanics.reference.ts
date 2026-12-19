@@ -146,10 +146,10 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Smack_Down_(move)`,
     },
     throatchop: {
-        explorers: 'Rescue Team DX: damage, and the Throat Chop status stops the target using sound-based moves.',
-        differs: true,
-        gap: 'plain damage: no Throat Chop status',
-        owner: 'status-chance',
+        explorers: 'Rescue Team DX: damage, and the Throat Chop status stops the target using sound-based moves. Here: a landed hit lays `throatChop` (`FIXED_STATUS_EFFECTS`), and its holder cannot use a move the dex flags as sound for 2 turns.',
+        differs: false,
+        gap: '',
+        owner: 'none',
         file: 'src/app/shared/lib/pokemon-data/move-rules/status-chance.ts',
         source: `${BP}Throat_Chop_(move)`,
     },
@@ -610,6 +610,9 @@ export const AUDIT_TRACKING: Readonly<Record<string, Tracking>> = {
  * repository: every category commit cites the parent ("Stat moves: … (#5461)",
  * "(#5461, deferred)"), and the owner confirmed on 2026-12-12 that there are
  * no separate child tickets, so each row cites #5461. A category with no row renders its Open items bullet with no ticket.
+ * The status row cites #7114 since 2026-12-19: that ticket fixes the move
+ * gaps doc 83a lists for the status category, Throat Chop's among them, and
+ * owns what is left of them.
  */
 export const CATEGORY_TICKETS: Readonly<Partial<Record<Exclude<ReferenceOwner, 'none'>, Tracking>>> = {
     'multi-hit': { ticket: '#5461' },
@@ -619,7 +622,9 @@ export const CATEGORY_TICKETS: Readonly<Partial<Record<Exclude<ReferenceOwner, '
     deferred: { ticket: '#5461' },
     trapping: { ticket: '#5461' },
     'stat-stages': { ticket: '#5461' },
-    'status-chance': { ticket: '#5461' },
+    // The status category's remaining gaps (Core Enforcer, Glaive Rush,
+    // Smack Down) are #7114's.
+    'status-chance': { ticket: '#7114' },
     protection: { ticket: '#5461' },
     counter: { ticket: '#5461' },
     'self-ko': { ticket: '#5461' },

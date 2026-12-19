@@ -678,8 +678,9 @@ sleeping Pokémon gets no turn here (Sleep Talk's reason).
 classifier finds a gap or an unchecked effect in each, so each would play as
 plain damage today:
 
-- Throat Chop: doc 83 lists the difference (no Throat Chop status), owned by
-  the status category ticket.
+- Throat Chop: doc 83 listed the difference (no Throat Chop status), owned by
+  the status category ticket. Cleared 2026-12-19 by #7114 (below): it now
+  lays the status, and waits for its disc's contract row.
 - Expanding Force, Ice Spinner, Psychic Fangs and Stored Power: on doc 83's
   list of 31 moves to check against Bulbapedia. **Checked 2026-12-13**
   (#6320): Stored Power (+20 power a raised stage) and Ice Spinner (it ends
@@ -915,7 +916,11 @@ Open item below.
   sold since 2026-12-14: their Scarlet and Violet rows, `pnpm run
   generate:market-items` into pmd-shared and the pointer bump landed
   together, and both names came out of `AWAITING_CONTRACTS`.
-- #5461 Throat Chop is held until the status category gives it its status.
+- #7114 done: Throat Chop reads `same` since it lays the Throat Chop status
+  (2026-12-19, doc 83 §3.11), and it waits for its Scarlet and Violet row the
+  same way as Supercell Slam: the row, `pnpm run generate:market-items` into
+  pmd-shared and the pointer bump land together, and the name comes out of
+  `AWAITING_CONTRACTS`.
 - #5461 Alluring Voice, Burning Jealousy and Grassy Glide are held until
   their status and range category fixes land (the checks of 2026-12-13
   found the difference); each joins the list by the rule when its doc-83

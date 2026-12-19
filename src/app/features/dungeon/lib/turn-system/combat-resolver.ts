@@ -4611,6 +4611,13 @@ export class CombatResolver {
                     applied.statusApplied.push(status);
                 }
             }
+            // A state the dex lays in an `onHit` (Throat Chop's), named by the
+            // status rule file: no dex id beside it, and no pick to draw.
+            if (effect.lays && !effect.status && !effect.volatileStatus) {
+                if (context.applyStatusToEntity?.(target, effect.lays, attacker)) {
+                    applied.statusApplied.push(effect.lays);
+                }
+            }
             // One status of a list (Tri Attack, Dire Claw): one more draw,
             // made only once the chance has landed.
             if (effect.laysOneOf) {

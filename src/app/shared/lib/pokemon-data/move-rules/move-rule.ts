@@ -77,7 +77,13 @@ export interface Resolved<T> {
  * chance for it. Each is one draw per landed strike, whatever its chance.
  */
 export interface MoveEffect {
-    /** The status it lays (`mapDexStatus` of the volatile, else the status), or `null` for a stat change. */
+    /**
+     * The status it lays (`mapDexStatus` of the volatile, else the status),
+     * or `null` for a stat change. With no dex `status` or `volatileStatus`
+     * beside it, it is a state the dex lays in an `onHit` (Throat Chop's:
+     * `status-chance.ts`'s `FIXED_STATUS_EFFECTS`), and combat lays it from
+     * here.
+     */
     readonly lays: StatusType | null;
     /** The dex's major status id (`'brn'`, `'par'`), when it has one. */
     readonly status: string | null;
