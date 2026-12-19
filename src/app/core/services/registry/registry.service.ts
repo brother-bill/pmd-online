@@ -8,7 +8,6 @@ import {
     AcquisitionSlotGrantSchema,
     AttestationResponseSchema,
     DEFAULT_SAVE_SLOT,
-    PMD_REGISTRY_PUBLIC_KEY,
     RedeemAcquisitionResponseSchema,
     acquisitionDungeon,
     acquisitionEligibility,
@@ -49,7 +48,7 @@ import {
     parseAcquisitionCode,
     receiptMatchesGrant,
 } from '../../../shared/lib/registry/acquisition-grant';
-import { verifyAttestation } from '../../../shared/lib/registry/attestation';
+import { registryPublicKeyFor, verifyAttestation } from '../../../shared/lib/registry/attestation';
 import { mintSpecies, starterMintNatures } from '../../../shared/lib/registry/starter-mint';
 import type {
     PendingPrize,
@@ -80,10 +79,14 @@ interface AttestationOwner {
     saveGeneration: number;
 }
 
-/** Published contract key; injectable so regressions use ephemeral keys only. */
+/**
+ * The register's public key: `PMD_REGISTRY_PUBLIC_KEY` in a production build,
+ * and in a dev build a local api-time's key when `environment.registryPublicKey`
+ * names one (`registryPublicKeyFor`). Injectable so specs use ephemeral keys only.
+ */
 export const REGISTRY_ATTESTATION_PUBLIC_KEY = new InjectionToken<string>(
     'REGISTRY_ATTESTATION_PUBLIC_KEY',
-    { providedIn: 'root', factory: () => PMD_REGISTRY_PUBLIC_KEY },
+    { providedIn: 'root', factory: () => registryPublicKeyFor(environment) },
 );
 
 /**
