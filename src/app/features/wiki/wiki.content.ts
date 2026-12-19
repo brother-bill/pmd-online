@@ -1497,8 +1497,18 @@ export function scrollRecipeName(recipe: (typeof CRAFT_RECIPES)[number]): string
         : `${name} (from ${recipe.inputs.map(input => getItemDef(input.itemId)?.name ?? input.itemId).join(' and ')})`;
 }
 
+/**
+ * The refining basics a clear's scroll favors (`scrollPickWeight`), named as
+ * the scroll table names them. Read from BALANCE, less any that became a
+ * starter, so the page cannot name a basic the pick does not weight.
+ */
+export const BASIC_SCROLL_RECIPES: readonly string[] = SCROLL_RECIPES
+    .filter(recipe => BALANCE.crafting.haul.basicRecipes.includes(recipe.id))
+    .map(scrollRecipeName)
+    .sort((a, b) => a.localeCompare(b));
+
 export const RECIPE_SCROLL_TABLE: WikiTable = {
-    caption: 'The recipes each dungeon’s clears can teach. A clear that teaches one picks it at random from those you do not know yet.',
+    caption: `The recipes each dungeon’s clears can teach. A clear that teaches one picks it at random from those you do not know yet, the ${listAnd(BASIC_SCROLL_RECIPES)} recipes ${BALANCE.crafting.haul.basicRecipeWeight} times as often as the rest.`,
     headings: ['Dungeon', 'Kind of place', 'Recipes', 'Which recipes'],
     rows: DUNGEON_REGISTRY
         .map(def => ({ def, recipes: scrollRecipesFor(def.themeTags).map(scrollRecipeName) }))
@@ -3183,6 +3193,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Every clear has a ${percent(BALANCE.crafting.haul.scrollChance)} chance to teach you a recipe you do not know yet. The Pit teaches none.`,
                 'Which recipes a dungeon can teach depends on the kinds of place it is, the same kinds as its materials: a recipe turns up where the raw materials it is made from are found. A plank is made from wood, so a recipe that needs planks can come from a forest.',
                 'The table below lists every recipe each dungeon can teach, not the odds of each. A clear that teaches one picks it at random from that dungeon’s recipes you do not know yet, so the fewer you have left there, the likelier each one is. Once you know them all, its clears teach nothing more.',
+                `The ${listAnd(BASIC_SCROLL_RECIPES)} recipes make what most other recipes need, so while you do not know one of them, it is ${BALANCE.crafting.haul.basicRecipeWeight} times as likely to be picked as any other.`,
                 'In a party, a clear that teaches a recipe teaches one to everyone who still has one to learn there, each picked from the recipes they do not know.',
             ], more: { table: RECIPE_SCROLL_TABLE } },
         ],

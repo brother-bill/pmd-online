@@ -7459,8 +7459,23 @@ export const BALANCE = {
          * haul is worth crafting, never worth farming for the till.
          */
         haul: {
-            /** One unknown themed recipe per clear, at most (doc 53 §2.1). */
-            scrollChance: 0.04,
+            /**
+             * One unknown themed recipe per clear, at most (doc 53 §2.1).
+             * Was 0.04 until 2026-12-19: a player reported hundreds of runs
+             * without the iron ingot or cloth scroll, and the owner agreed it
+             * was very low. The wiki's crafting page prints this number.
+             */
+            scrollChance: 0.12,
+            /**
+             * The refining recipes the rest of crafting is built on (most
+             * recipes need an ingot, cloth, glass or string), so a clear that
+             * teaches a scroll picks each of these this many times as often
+             * as any other unknown recipe while it is unknown. Plank and
+             * nails are starters, so they are not here. `material-haul.spec.ts`
+             * fails on an id that is not a scroll recipe.
+             */
+            basicRecipes: ['cloth', 'glass', 'iron_ingot', 'string'] as readonly string[],
+            basicRecipeWeight: 3,
             weight: { common: 6, uncommon: 3, rare: 1 },
             rollsBase: 2,
             floorsPerExtraRoll: 5,
