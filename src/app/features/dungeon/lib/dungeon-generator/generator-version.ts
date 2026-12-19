@@ -338,7 +338,7 @@
  *     the last shipped version, 17, is refused by name: its floors may be
  *     other floors (18's Monster Houses and stairs check), its Pokémon
  *     other moves, its items other items and its deep stalls other wares.
- * 20 — two changes, one version (neither had played when the second
+ * 20 — three changes, one version (none had played when the next
  *     joined; the seeded runs play 20 from 2026-12-23, pmd-contracts'
  *     `SEEDED_GENERATOR_PINS`).
  *     Buried items lie only in walls something can open (player report
@@ -361,7 +361,14 @@
  *     floor whose roll fell below the new chance, or at or above the old
  *     one, kept every draw; only a floor whose roll fell between the two
  *     lost its house, and with it every field after. Trap density did not
- *     change.
+ *     change in that half.
+ *     One trap a floor on DL 9-11 (owner on #5508, 2026-12-06, after
+ *     generator 18's table had gone in): that band's trap density went
+ *     1 → 2. `RandRange(0, 1)` laid no trap; `RandRange(1, 2)` lays one,
+ *     which spends the trap step's shuffle and draws, so every DL 9-11 floor
+ *     (Lightning Field to Northwind Field) moves from that step on. DL 1-8
+ *     and DL 12 up draw as before. No pinned floor is at DL 9-11, so the
+ *     purity literals did not move for this half.
  *     Of the pinned floors, Surrounded Sea B1F moved in `buried` alone (its
  *     Sitrus Berry in the right-hand border at 55,12 is gone, the buried
  *     half), and Sky Tower B5F in every field (the house it rolled under

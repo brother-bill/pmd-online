@@ -7,6 +7,7 @@ import { PIT_ID } from '../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import { STORY_RUNS } from '../../../story/config/story-runs.config';
 import type { FloorPropertiesOverride } from '../../../../shared/types/floor-properties-override';
+import { MinorGenerationType } from '../../../../shared/lib/floor-generator/enums';
 import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 
 /**
@@ -17,12 +18,14 @@ import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 /**
  * The owner's table, by dungeon level, written out rather than read back from
  * BALANCE. The Monster House column was 0/5/10/15/20 until generator 20
- * (owner, Discord 2026-12-19: "swung a little too far on the later dungeons").
+ * (owner, Discord 2026-12-19: "swung a little too far on the later dungeons"),
+ * and DL 9-11's trap density was 1, which lays none, until generator 20 too
+ * (owner on #5508, 2026-12-06: density 2, one trap a floor).
  */
 const OWNER_CURVE = [
     { minDl: 1, maxDl: 5, trap: 0, house: 0 },
     { minDl: 6, maxDl: 8, trap: 0, house: 5 },
-    { minDl: 9, maxDl: 11, trap: 1, house: 8 },
+    { minDl: 9, maxDl: 11, trap: 2, house: 8 },
     { minDl: 12, maxDl: 14, trap: 3, house: 10 },
     { minDl: 15, maxDl: MAX_LEVEL, trap: 5, house: 12 },
 ] as const;
@@ -58,8 +61,31 @@ afterEach(() => {
  */
 const trapTiles = (config: Parameters<typeof DungeonGenerator.generateDungeonSync>[0]): number => {
     const steps = DungeonGenerator.generateDungeonSync({ storeAllSteps: false, ...config }).generationSteps;
-    const tiles = steps[steps.length - 1].dungeon_data.list_tiles;
-    return tiles.flat().filter(tile => tile.spawn_or_visibility_flags.f_trap && !tile.spawn_or_visibility_flags.f_special_tile).length;
+    return countTraps(steps[steps.length - 1]);
+};
+
+type GenerationStep = ReturnType<typeof DungeonGenerator.generateDungeonSync>['generationSteps'][number];
+const countTraps = (step: GenerationStep, special = false): number =>
+    step.dungeon_data.list_tiles.flat().filter(tile => tile.spawn_or_visibility_flags.f_trap && (special || !tile.spawn_or_visibility_flags.f_special_tile)).length;
+
+/**
+ * What the floor's own trap step laid (`SpawnNonEnemies`'
+ * `RandRange(floor(d / 2), d)`), read at that step: the trap tiles it added
+ * to the ones before it, a room feature's special tile included (the step
+ * may pick one). On a finished floor one may be gone again, because
+ * `ResolveInvalidSpawns` clears a trap the stairs were later put on, as
+ * Explorers of Sky does. A floor with a Monster House is reported, since the
+ * floor's trap may land on a tile the house already trapped.
+ */
+const trapStep = (config: Parameters<typeof DungeonGenerator.generateDungeonSync>[0]): { laid: number; finished: number; house: boolean } => {
+    const steps = DungeonGenerator.generateDungeonSync({ ...config, storeAllSteps: true }).generationSteps;
+    const at = steps.findIndex(step => step.generation_type === MinorGenerationType.GEN_TYPE_SPAWN_TRAPS);
+    const last = steps[steps.length - 1];
+    return {
+        laid: at <= 0 ? 0 : countTraps(steps[at], true) - countTraps(steps[at - 1], true),
+        finished: countTraps(last),
+        house: last.floor_generation_status.has_monster_house,
+    };
 };
 
 describe('the dungeon-level curve', () => {
@@ -95,6 +121,21 @@ describe('the dungeon-level curve', () => {
         expect(seeds.map(seed => trapTiles({ seed, dungeonLevel: 3 }))).toEqual(seeds.map(() => 0));
         expect(seeds.some(seed => trapTiles({ seed, dungeonLevel: 20 }) > 0)).toBe(true);
     });
+
+    it('lays exactly one trap on a DL 10 floor and none from DL 1 to 8 (owner on #5508, 2026-12-06)', () => {
+        // Density 2 is RandRange(1, 2): one trap, every floor. Density 1,
+        // which DL 9-11 had until generator 20, was RandRange(0, 1): none.
+        const seeds = Array.from({ length: 16 }, (_, i) => 3000 + i * 131);
+        const deep = seeds.map(seed => trapStep({ seed, dungeonLevel: 10 })).filter(floor => !floor.house);
+        expect(deep.length).toBeGreaterThan(10);
+        expect(deep.map(floor => floor.laid)).toEqual(deep.map(() => 1));
+        // A finished floor keeps it unless the stairs took its tile.
+        expect(deep.every(floor => floor.finished <= 1)).toBe(true);
+        expect(deep.filter(floor => floor.finished === 1).length).toBeGreaterThan(deep.length / 2);
+        for (let dl = 1; dl <= 8; dl++) {
+            expect(seeds.slice(0, 6).map(seed => trapTiles({ seed, dungeonLevel: dl })), `DL ${dl}`).toEqual([0, 0, 0, 0, 0, 0]);
+        }
+    }, 30_000); // every generation step of 16 floors is cloned (about 4 s here); 5 s is too tight on a loaded runner
 
     it('builds ordinary floors: a fixed_room_id of 1 built no Monster House anywhere until generator 18 (Discord 2026-12-11)', () => {
         // The generator's GetFloorType reads a fixed_room_id of 1 to 0x6E as

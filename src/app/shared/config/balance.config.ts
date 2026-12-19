@@ -5315,9 +5315,13 @@ export const BALANCE = {
      *
      * What a density lays is dungeon-mystery's draw, not the number itself:
      * `RandRange(floor(d / 2), d)` is `floor(d / 2)` up to `d - 1` traps, so
-     * 1 lays none, 3 lays 1-2 and 5 lays 2-4 (Wonder Tiles are drawn from
-     * the same tiles, `trapIdentityAt`). The wiki's floor-generation page
-     * states those counts from this table.
+     * 1 lays none, 2 lays exactly 1, 3 lays 1-2 and 5 lays 2-4 (Wonder Tiles
+     * are drawn from the same tiles, `trapIdentityAt`). The wiki's
+     * floor-generation page states those counts from this table.
+     *
+     * DL 9-11 was density 1 from 2026-12-04 to generator 20, so it laid
+     * none, against the owner's intent of one a floor (answered on #5508,
+     * 2026-12-06). It is 2 now: one trap a floor.
      *
      * Read through `getFloorTrapDensity` / `getMonsterHouseChance`, which
      * `floorGenerationProps` lays into every floor at a dungeon level: an
@@ -5329,7 +5333,7 @@ export const BALANCE = {
     floorHazardsByDL: [
         { maxDL: 5, trapDensity: 0, monsterHouseChance: 0 },
         { maxDL: 8, trapDensity: 0, monsterHouseChance: 5 },
-        { maxDL: 11, trapDensity: 1, monsterHouseChance: 8 },
+        { maxDL: 11, trapDensity: 2, monsterHouseChance: 8 },
         { maxDL: 14, trapDensity: 3, monsterHouseChance: 10 },
         { maxDL: 100, trapDensity: 5, monsterHouseChance: 12 },
     ],
@@ -5505,8 +5509,9 @@ export const BALANCE = {
      * Nothing in EoS guarantees one, and a floor with trap density 0 lays
      * none. Ours does the same through `trapIdentityAt` (weight 4 in
      * every band of `trap-table.ts`), so before this knob a floor at DL 1-11
-     * never had one (`floorHazardsByDL` lays no traps there) and a floor
-     * from DL 15 had about 8-9%.
+     * never had one (`floorHazardsByDL` laid no traps there) and a floor
+     * from DL 15 had about 8-9%. Since generator 20 a DL 9-11 floor lays one
+     * trap, which may be a Wonder Tile; DL 1-8 still lays none.
      *
      * This roll is the step past EoS: a seeded per-floor chance, independent
      * of trap density, of one more Wonder Tile on a plain room tile
