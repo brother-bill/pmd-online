@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import SETS from '../testing/fixtures/sprite-sets.json';
-import { altcolorLooksFrom } from '../testing/sprite-sets';
-import type { SpriteSets } from '../testing/sprite-sets';
-import { ALTCOLOR_LOOKS } from './shared/lib/pokemon-data/altcolor-looks.generated';
-import { drawnVariantId } from './shared/lib/sprites/sprite-variant';
+import SETS from '../../../../testing/fixtures/sprite-sets.json';
+import { altcolorLooksFrom } from '../../../../testing/sprite-sets';
+import type { SpriteSets } from '../../../../testing/sprite-sets';
+import { ALTCOLOR_LOOKS } from './altcolor-looks.generated';
+import { drawnVariantId } from '../sprites/sprite-variant';
 
 /**
  * The looks offered at Chansey (`ALTCOLOR_LOOKS`) are what the CDN carries:

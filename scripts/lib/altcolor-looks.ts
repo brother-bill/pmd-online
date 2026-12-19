@@ -7,7 +7,7 @@
  * (`emit:sprite-sets`, which the Mega and coverage specs read too), so this
  * forks nothing: `emit:sprite-sets` calls it after writing the fixture, and
  * `generate:altcolor-looks` re-runs it from the committed fixture with no
- * network. `src/app/altcolor-looks.spec.ts` fails when the two disagree.
+ * network. `src/app/shared/lib/pokemon-data/altcolor-looks.spec.ts` fails when the two disagree.
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
