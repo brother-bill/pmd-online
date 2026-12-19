@@ -996,7 +996,9 @@ describe('trade machine: conservation over a lossy wire', () => {
         const last = Math.min(SEEDS, first + PER_TEST - 1);
         it(`seeds ${first}–${last}: no seed creates or destroys an item, and every trade resolves`, () => {
             for (let seed = first; seed <= last; seed++) scheduled(seed);
-        });
+            // 25 lossy-wire schedules per test: over 20 s on a loaded gate
+            // runner (bump 50440538412 timed out here), so a minute each.
+        }, 60_000);
     }
 
     it('the schedules still reach every way a commit can end', () => {
