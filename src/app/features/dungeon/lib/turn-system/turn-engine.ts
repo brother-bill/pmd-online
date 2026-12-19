@@ -292,6 +292,27 @@ export interface DebugDefeatOptions {
     next?: () => Promise<void> | null;
 }
 
+/** A wild that may ask to join, as it stood when it fell (`TurnEngine.onWildRecruit`). */
+export interface WildRecruitCandidate {
+    species: string;
+    level: number;
+    moves: string[];
+    position: GridPosition;
+    /** The fallen wild wore the shiny coat — the recruit keeps it. */
+    shiny?: boolean;
+}
+
+/** `body` as a recruit offer would quote it: copies, so nothing tracks the body after it leaves. */
+function wildRecruitCandidate(body: DungeonEntity): WildRecruitCandidate {
+    return {
+        species: body.speciesName,
+        level: body.stats.level,
+        moves: [...body.moves],
+        position: { ...body.position },
+        shiny: body.isShiny === true,
+    };
+}
+
 /** A bound on `debugDefeatAllEnemies`' rounds: a fight that keeps standing someone up must still end. */
 const DEBUG_DEFEAT_MAX_ROUNDS = 16;
 
@@ -602,14 +623,7 @@ export class TurnEngine implements TurnEngineContext {
      */
     onAllyRevived?: (ally: DungeonEntity) => void;
 
-    onWildRecruit?: (recruit: {
-        species: string;
-        level: number;
-        moves: string[];
-        position: GridPosition;
-        /** The fallen wild wore the shiny coat — the recruit keeps it. */
-        shiny?: boolean;
-    }) => Promise<'party' | 'storage' | null>;
+    onWildRecruit?: (recruit: WildRecruitCandidate) => Promise<'party' | 'storage' | null>;
 
     /**
      * The team-rank recruit bonus (doc 04), set by the scene when the floor
@@ -10428,13 +10442,9 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         const recruitCandidate = {
-            species: defeated.speciesName,
-            level: defeated.stats.level,
-            moves: [...defeated.moves],
-            position: { ...defeated.position },
+            ...wildRecruitCandidate(defeated),
             isBoss: !!defeated.isBoss,
             isEnemy: wasEnemy,
-            shiny: defeated.isShiny === true,
         };
 
         // Aftermath explodes on the fallen holder before it's removed.
@@ -10477,13 +10487,38 @@ export class TurnEngine implements TurnEngineContext {
         };
     }
 
-    private async tryWildRecruit(candidate: {
-        species: string;
-        level: number;
-        moves: string[];
-        position: GridPosition;
-        shiny?: boolean;
-    }): Promise<void> {
+    /**
+     * The recruit offer for a wild our OWN leader knocked out on a floor
+     * whose strikes the floor host resolves (doc 55 §4.4): a guest's every
+     * strike, and anyone's thrown item. Our engine never defeats that body
+     * (`defeatEntity` is where the solo roll lives), the host's ordered
+     * `enemyDefeated` does, so without this a guest could never recruit
+     * anything, shinies included (Discord "Co op Recruitment", 2026-12-17).
+     *
+     * Called by the scene with the candidate it took off our copy of the
+     * body before that body left the board (`partyRecruitCandidate`), once
+     * the faint has played, as the solo roll comes after the removal. The
+     * roll itself is `tryWildRecruit`'s, unchanged: our leader, our rank,
+     * our held item, our IQ and our own roster (recruitment.ts NETCODE).
+     */
+    async rollPartyKillRecruit(candidate: WildRecruitCandidate): Promise<void> {
+        await this.tryWildRecruit(candidate);
+    }
+
+    /**
+     * What `rollPartyKillRecruit` will offer for `enemyId`, read off our own
+     * copy of the body at any HP, or null when its KO never asks: no body
+     * here (our own engine settled it already, and rolled there if it was
+     * ours to roll), a boss (the boss offer is the clear's,
+     * `bossRecruitRoll`), a decoy, or something that is not a wild.
+     */
+    partyRecruitCandidate(enemyId: string): WildRecruitCandidate | null {
+        const body = this.findEnemyBody(enemyId);
+        if (!body || body.isBoss || body.isDecoy || !isEnemy(body)) return null;
+        return wildRecruitCandidate(body);
+    }
+
+    private async tryWildRecruit(candidate: WildRecruitCandidate): Promise<void> {
         if (!this.onWildRecruit) return;
         if (!this.running) return; // annihilation victory already ended the run
 
@@ -10531,7 +10566,7 @@ export class TurnEngine implements TurnEngineContext {
             // (doc 51 §3 E), so whoever stands on that tile is somebody
             // else — only a fresh, untracked ally gets its PP set up.
             const recruit = this.entityGrid.getAt(candidate.position);
-            if (recruit?.isAlly && !this.ppTracker.getMoveSlotsForEntity(recruit.id))
+            if (recruit?.isAlly && !recruit.isRemotePeer && !this.ppTracker.getMoveSlotsForEntity(recruit.id))
                 this.ppTracker.initEntity(
                     recruit.id,
                     recruit.moves,

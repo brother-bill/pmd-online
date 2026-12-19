@@ -11461,9 +11461,27 @@ export class DungeonScene extends BaseScene {
         participants: readonly string[],
     ): void {
         this.creditSharedDefeat(enemyId, participants, this.floorSync.regularOnlyKill(enemyId));
+        // Our OWN kill, ordered back to us because the floor host resolved
+        // it (a guest's strike, anyone's throw): the recruit roll the solo
+        // faint makes in `defeatEntity`, which never runs for this body
+        // (`TurnEngine.rollPartyKillRecruit`). Taken off our copy before it
+        // leaves the board; a roster without us is a kill the team did not
+        // make (a trap, a status), which asks nobody in solo either.
+        const recruit = byPeerId === this.session.selfId && participants.includes(byPeerId)
+            ? this.turnEngine?.partyRecruitCandidate(enemyId) ?? null
+            : null;
         // An empty roster is the host saying nobody earned it (a trap, a
         // status or the weather, an Aftermath splash): it just fainted.
-        this.removeReplicatedEnemy(enemyId, byPeerId, { teamKill: participants.length > 0 });
+        this.removeReplicatedEnemy(enemyId, byPeerId, {
+            teamKill: participants.length > 0,
+            afterFaint: recruit
+                ? () => {
+                      void this.turnEngine
+                          ?.rollPartyKillRecruit(recruit)
+                          .catch(this.crashReports.reportRejection('dungeon/party-recruit'));
+                  }
+                : undefined,
+        });
     }
 
     /**
@@ -11512,7 +11530,8 @@ export class DungeonScene extends BaseScene {
     private removeReplicatedEnemy(
         enemyId: string,
         byPeerId?: string,
-        opts: { teamKill?: boolean } = {},
+        /** `afterFaint`: once its faint has played, on this screen (a recruit's offer). */
+        opts: { teamKill?: boolean; afterFaint?: () => void } = {},
     ): void {
         const engine = this.turnEngine;
         // At any HP — the KO's `enemyHpSet(0)` lands before this report, on
@@ -11542,6 +11561,7 @@ export class DungeonScene extends BaseScene {
             void Promise.resolve(enemy.playFaint?.()).finally(() => {
                 this.faintingEnemies.delete(enemyId);
                 enemy.destroy();
+                opts.afterFaint?.();
             });
         };
         if (faintInMs > 0) this.time.delayedCall(faintInMs, faint);
