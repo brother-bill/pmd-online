@@ -43,6 +43,7 @@ import {
     readPendingRestore,
     readSaveOwner,
     readSetAsideSave,
+    registeredLeftBehind,
     removeGuestSave,
     removeParkedSave,
     writeGuestOffered,
@@ -265,6 +266,13 @@ export interface ForeignSaveOffer {
      * (`ForeignSaveDialogComponent`, and `adoptForeignSave` refuses it).
      */
     readonly interrupted?: boolean;
+    /**
+     * How many registered Pokémon in the save would stay on the account they
+     * were sealed under if this account took it (`registeredLeftBehind`).
+     * Set on the offers that can be carried over; the dialog says so before
+     * the player answers. Absent or 0: none.
+     */
+    readonly registeredLeftBehind?: number;
 }
 
 /** The banner line when another account's save is put aside and this account's cloud save loaded. */
@@ -2787,7 +2795,7 @@ export class SyncService {
         if (offered) return offered;
         if (owner !== null && readSaveOwner() === null) {
             // A save from before owners were recorded: asked, as before.
-            this._foreign.set({ local, kept });
+            this._foreign.set({ local, kept, registeredLeftBehind: registeredLeftBehind(local, userId) });
             return { action: 'offer-adopt', done: false };
         }
         if (!kept) {
@@ -2813,7 +2821,9 @@ export class SyncService {
         const guest = this.guestOnOffer(local, kept);
         if (!guest) return null;
         this.guestOfferFromCopy = local === null;
-        this._foreign.set({ local: guest, kept, guest: true });
+        const userId = this.userId();
+        const leftBehind = userId === null ? 0 : registeredLeftBehind(guest, userId);
+        this._foreign.set({ local: guest, kept, guest: true, registeredLeftBehind: leftBehind });
         return { action: 'offer-adopt', done: false };
     }
 

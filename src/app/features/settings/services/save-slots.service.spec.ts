@@ -327,6 +327,20 @@ describe('SaveSlotsService', () => {
     describe('Load save file', () => {
         const file = { profile: { teamName: 'Team Ember' } } as unknown as PmdSaveBlob;
 
+        it('counts the registered Pokémon a file stamped by another account would leave there, signed in only', () => {
+            const sealed = (stampedBy?: number) =>
+                ({
+                    roster: [{ registered: true }, { registered: true }, {}],
+                    ...(stampedBy === undefined ? {} : { verifiedBase: { accountId: stampedBy } }),
+                }) as unknown as PmdSaveBlob;
+            const slots = make();
+            expect(slots.registeredLeftBehind(sealed(9)), 'a guest moves nothing onto an account').toBe(0);
+            signedIn.set(true);
+            expect(slots.registeredLeftBehind(sealed(9)), 'another account’s file').toBe(2);
+            expect(slots.registeredLeftBehind(sealed(7)), 'this account’s own file').toBe(0);
+            expect(slots.registeredLeftBehind(sealed()), 'an unstamped file may be this account’s own').toBe(0);
+        });
+
         it('backs up, lets writes land, imports the file, forgets the old save\'s notes and reloads', async () => {
             rememberParty('ABCD');
             const order: string[] = [];

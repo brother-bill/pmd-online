@@ -21803,6 +21803,11 @@
             "not_kept_guest": "Este dispositivo no pudo guardar una copia de tu partida de invitado, así que si empiezas una partida nueva aquí, la perderás.",
             "caption_guest": "Tu partida de invitado",
             "adopt_guest": "Moverla a esta cuenta"
+        },
+        "left_behind": {
+            "count_one": "1 Pokémon registrado de esta partida no vendrá contigo. Se queda en la cuenta en la que se registró.",
+            "count_other": "{{count}} Pokémon registrados de esta partida no vendrán contigo. Se quedan en la cuenta en la que se registraron.",
+            "help": "El desarrollador puede mover Pokémon registrados entre cuentas: pídelo en el foro #feedback de {{server}}, el servidor de Discord del juego."
         }
     },
     "common_units": {

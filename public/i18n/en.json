@@ -22149,6 +22149,11 @@
             "not_kept_guest": "This device could not keep a copy of your guest save, so starting a new save here loses it.",
             "caption_guest": "Your guest save",
             "adopt_guest": "Move it into this account"
+        },
+        "left_behind": {
+            "count_one": "1 registered Pokémon in this save will not come along. It stays on the account it was registered on.",
+            "count_other": "{{count}} registered Pokémon in this save will not come along. They stay on the account they were registered on.",
+            "help": "The developer can move registered Pokémon between accounts: ask in the #feedback forum on {{server}}, the game's Discord server."
         }
     },
     "common_units": {

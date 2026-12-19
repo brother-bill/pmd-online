@@ -18,6 +18,8 @@ export function saveSlotsStub(
         accountBackup: boolean;
         /** Signed in: a reset reaches the account's copy (`resetsAccountCopy`). */
         account: boolean;
+        /** Registered Pokémon a picked file would leave on another account (`registeredLeftBehind`). */
+        registeredLeftBehind: number;
     }> = {},
 ): Partial<SaveSlotsService> {
     const pointer = signal<SaveSlotPointer>(overrides.pointer ?? { active: 1, started: [1] });
@@ -29,6 +31,7 @@ export function saveSlotsStub(
         resetBlock: () => (overrides.resetBlock === undefined ? block : overrides.resetBlock),
         hasAccountBackup: () => overrides.accountBackup ?? false,
         resetsAccountCopy: () => overrides.account ?? false,
+        registeredLeftBehind: () => overrides.registeredLeftBehind ?? 0,
         started: (slot: SaveSlotId) => slot === 1 || pointer().started.includes(slot),
         refresh: () => undefined,
         switchTo: () => Promise.resolve(false),
