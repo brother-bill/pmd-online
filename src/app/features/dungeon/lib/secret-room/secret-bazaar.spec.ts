@@ -20,7 +20,7 @@ import { buildSecretRoom } from './secret-room-builder';
 import { DETOUR_WIRE_CODE, detourFromWireCode, hiddenStairsDestination } from '../../../../shared/lib/dungeon-detour/dungeon-detour';
 import { applyBazaarOffer, bazaarSheet } from '../secret-bazaar';
 import { splitCarriedSpend } from '../carried-money';
-import type { BazaarParty } from '../secret-bazaar';
+import type { BazaarParty, BazaarPartyPp } from '../secret-bazaar';
 import { DungeonStateManager } from '../dungeon-state';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { resetGameplayRng } from '../../../../shared/lib/util/rng';
@@ -42,6 +42,27 @@ import { DungeonTurnStore } from '../turn-system/dungeon-turn.store';
  */
 
 const SEED = 0x51de;
+
+interface PpSlot {
+    currentPp: number;
+    maxPp: number;
+}
+
+/**
+ * The party's move PP as the turn engine's tracker holds it, keyed by member
+ * id. A member the table does not list has every move full.
+ */
+function trackedPp(slots: Record<string, PpSlot[]> = {}): BazaarPartyPp & { slots: Record<string, PpSlot[]> } {
+    return {
+        slots,
+        missing: id => (slots[id] ?? []).some(s => s.currentPp < s.maxPp),
+        refill: id => {
+            for (const slot of slots[id] ?? []) slot.currentPp = slot.maxPp;
+        },
+    };
+}
+
+const fullPp = () => trackedPp();
 
 describe('buildSecretBazaar — the hall (doc 30 §1.3.2)', () => {
     afterEach(() => resetGameplayRng());
@@ -201,9 +222,10 @@ describe('the five counters — what is on offer', () => {
     function hurtParty(): BazaarParty {
         return {
             members: [
-                { speciesName: 'Piplup', stats: { hp: 10, maxHp: 40 } },
-                { speciesName: 'Chimchar', stats: { hp: 5, maxHp: 30 } },
+                { id: 'leader', speciesName: 'Piplup', stats: { hp: 10, maxHp: 40 } },
+                { id: 'ally', speciesName: 'Chimchar', stats: { hp: 5, maxHp: 30 } },
             ],
+            pp: fullPp(),
             belly: 40,
             maxBelly: 100,
         };
@@ -224,7 +246,8 @@ describe('the five counters — what is on offer', () => {
     it('greys a heal nobody needs and a belly that is full', () => {
         const store = makeStore();
         const full: BazaarParty = {
-            members: [{ speciesName: 'Piplup', stats: { hp: 40, maxHp: 40 } }],
+            members: [{ id: 'leader', speciesName: 'Piplup', stats: { hp: 40, maxHp: 40 } }],
+            pp: fullPp(),
             belly: 100,
             maxBelly: 100,
         };
@@ -234,6 +257,19 @@ describe('the five counters — what is on offer', () => {
         const belly = bazaarSheet('belly', 'Mime Jr.', store as never, full, SEED, DL).offers[0];
         expect(belly.disabled).toBe(true);
         expect(belly.whyKey).toBe('story.bazaar.why.full');
+    });
+
+    it('offers the heal at full HP when a move is out of PP (Kirlia restores PP too)', () => {
+        const store = makeStore();
+        const party: BazaarParty = {
+            members: [{ id: 'leader', speciesName: 'Piplup', stats: { hp: 40, maxHp: 40 } }],
+            pp: trackedPp({ leader: [{ currentPp: 0, maxPp: 20 }, { currentPp: 15, maxPp: 15 }] }),
+            belly: 100,
+            maxBelly: 100,
+        };
+        const heal = bazaarSheet('heal', 'Kirlia', store as never, party, SEED, DL).offers[0];
+        expect(heal.disabled).toBe(false);
+        expect(heal.whyKey).toBeUndefined();
     });
 
     it('greys everything a broke party cannot pay for, and says why', () => {
@@ -364,9 +400,10 @@ describe('applyBazaarOffer — buying it', () => {
         };
         const party: BazaarParty = {
             members: [
-                { speciesName: 'Piplup', stats: { hp: 10, maxHp: 40 } },
-                { speciesName: 'Chimchar', stats: { hp: 5, maxHp: 30 } },
+                { id: 'leader', speciesName: 'Piplup', stats: { hp: 10, maxHp: 40 } },
+                { id: 'ally', speciesName: 'Chimchar', stats: { hp: 5, maxHp: 30 } },
             ],
+            pp: fullPp(),
             belly: 40,
             maxBelly: 100,
         };
@@ -380,6 +417,34 @@ describe('applyBazaarOffer — buying it', () => {
         expect(result.ok).toBe(true);
         expect(party.members.map(m => m.stats.hp)).toEqual([40, 30]);
         expect(purse()).toBe(5000 - price);
+    });
+
+    it("Kirlia refills every move's PP, even for a member at full HP, and charges once", () => {
+        const { store, party, purse } = harness();
+        party.members[0].stats.hp = 40;
+        party.members[1].stats.hp = 30;
+        const pp = trackedPp({
+            leader: [{ currentPp: 0, maxPp: 20 }, { currentPp: 15, maxPp: 15 }],
+            ally: [{ currentPp: 3, maxPp: 10 }],
+        });
+        party.pp = pp;
+        const price = bazaarServicePrice('heal', DL);
+        const result = applyBazaarOffer('heal', 'heal', store as never, party, SEED, DL);
+        expect(result.ok).toBe(true);
+        expect(pp.slots['leader'].map(s => s.currentPp)).toEqual([20, 15]);
+        expect(pp.slots['ally'].map(s => s.currentPp)).toEqual([10]);
+        expect(party.members.map(m => m.stats.hp)).toEqual([40, 30]);
+        expect(purse()).toBe(5000 - price);
+    });
+
+    it('Kirlia refuses, and takes nothing, when nobody is missing HP or PP', () => {
+        const { store, party, purse } = harness();
+        party.members[0].stats.hp = 40;
+        party.members[1].stats.hp = 30;
+        const result = applyBazaarOffer('heal', 'heal', store as never, party, SEED, DL);
+        expect(result.ok).toBe(false);
+        expect(logTexts(result.messages)).toEqual(['Nobody here is missing HP or PP.']);
+        expect(purse()).toBe(5000);
     });
 
     it('Mime Jr. fills the belly to its CEILING, not by a fixed amount', () => {

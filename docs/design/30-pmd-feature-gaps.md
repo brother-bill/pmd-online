@@ -208,9 +208,9 @@ listed the bazaar as four features. Three of them are new and the fourth was
 already written:
 
 - **the stall cast, as data** — `config/secret-bazaar.config.ts`. Five rows:
-  Kirlia (heal the team), Mime Jr. (fill the Belly), Shedinja (leave the
-  dungeon keeping everything), Ursaring (a short seeded shelf), Swalot (feed
-  him an item and see what comes up). Each row carries its species and its
+  Kirlia (the team back to full HP and full PP), Mime Jr. (fill the Belly),
+  Shedinja (leave the dungeon keeping everything), Ursaring (a short seeded
+  shelf), Swalot (feed him an item and see what comes up). Each row carries its species and its
   place along the counter as a SHARE of the counter's span, so the row
   re-spaces itself if the hall is ever widened rather than stranding five
   hand-placed coordinates.

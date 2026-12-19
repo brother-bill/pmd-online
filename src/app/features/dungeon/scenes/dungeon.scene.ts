@@ -401,6 +401,7 @@ import {
 } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import type { DungeonDetour } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import { applyBazaarOffer, bazaarSheet } from '../lib/secret-bazaar';
+import type { BazaarMember, BazaarParty } from '../lib/secret-bazaar';
 import { bazaarStall } from '../config/secret-bazaar.config';
 import { chamberTreasure } from '../../../shared/lib/items/deposit-box';
 import { SecretBazaarDialogComponent } from '../ui/dialog/secret-bazaar-dialog/secret-bazaar-dialog.component';
@@ -8893,14 +8894,19 @@ export class DungeonScene extends BaseScene {
         if (!this.playerAdapter) return;
         const seed = this.detourContentsSeed();
         const dl = this.run.isActive() ? this.run.dl() : 1;
-        // Leader first, then the allies who are still standing — a paid heal
+        // Leader first, then the allies who are still standing: a paid heal
+        // (HP and every move's PP, which the turn engine's PP tracker holds)
         // must not spend itself on a fainted ally the Reviver Seed prompt
         // owns.
-        const party = {
+        const party: BazaarParty = {
             members: [
-                this.playerAdapter as { speciesName: string; stats: { hp: number; maxHp: number } },
+                this.playerAdapter as BazaarMember,
                 ...this.enemies.filter(e => e.isAlly && e.stats.hp > 0),
             ],
+            pp: {
+                missing: id => this.turnEngine?.isMissingPp(id) ?? false,
+                refill: id => this.turnEngine?.restoreAllPp(id),
+            },
             belly: this.dungeonTurnStore.belly(),
             maxBelly: this.dungeonTurnStore.maxBelly(),
         };

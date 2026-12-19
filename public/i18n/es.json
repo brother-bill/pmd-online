@@ -944,7 +944,7 @@
                 "lede": "Swalot abre la boca, expectante. Algo tintinea ahí dentro."
             },
             "offer": {
-                "heal": "Curar a todo el equipo",
+                "heal": "Restaurar los PS y PP de todo el equipo",
                 "belly": "Llenar la barriga",
                 "escape": "Salir de la mazmorra conservándolo todo",
                 "buy": "Comprar: {{item}}",
@@ -954,7 +954,7 @@
             },
             "why": {
                 "broke": "No te lo puedes permitir.",
-                "unhurt": "Aquí no hay nadie herido.",
+                "unhurt": "Aquí a nadie le faltan PS ni PP.",
                 "full": "Ya estás lleno.",
                 "soldOut": "Agotado."
             }
@@ -19824,9 +19824,9 @@
             "bazaar": {
                 "broke": "No te lo puedes permitir.",
                 "gone": "Ya no queda.",
-                "nobody-hurt": "Aquí no hay nadie herido.",
+                "nobody-hurt": "Aquí a nadie le faltan PS ni PP.",
                 "heal-lede": "Kirlia: «A ver…» Una luz cálida envuelve al equipo.",
-                "healed": "¡Todos se curaron! ({{amount}} Poké)",
+                "healed": "¡Todos recuperaron sus PS y PP! ({{amount}} Poké)",
                 "belly-full": "Estás lleno.",
                 "belly-lede": "Mime Jr.: «¡Come, come!»",
                 "belly-filled": "¡Tu barriga se llenó! ({{amount}} Poké)",

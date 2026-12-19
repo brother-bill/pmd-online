@@ -2158,7 +2158,7 @@
                 "lede": "Swalot opens his mouth expectantly. Something rattles down there."
             },
             "offer": {
-                "heal": "Heal the whole team",
+                "heal": "Restore the whole team's HP and PP",
                 "belly": "Fill your Belly",
                 "escape": "Leave the dungeon, keeping everything",
                 "buy": "Buy the {{item}}",
@@ -2168,7 +2168,7 @@
             },
             "why": {
                 "broke": "You cannot afford that.",
-                "unhurt": "Nobody here is hurt.",
+                "unhurt": "Nobody here is missing HP or PP.",
                 "full": "You are full.",
                 "soldOut": "Sold out."
             }
@@ -20336,9 +20336,9 @@
             "bazaar": {
                 "broke": "You cannot afford that.",
                 "gone": "That is gone.",
-                "nobody-hurt": "Nobody here is hurt.",
+                "nobody-hurt": "Nobody here is missing HP or PP.",
                 "heal-lede": "Kirlia: “Let me see…” A warm light settles over the team.",
-                "healed": "Everyone was healed! ({{amount}} Poké)",
+                "healed": "Everyone's HP and PP were restored! ({{amount}} Poké)",
                 "belly-full": "You are full.",
                 "belly-lede": "Mime Jr.: “Eat up, eat up!”",
                 "belly-filled": "Your Belly was filled! ({{amount}} Poké)",

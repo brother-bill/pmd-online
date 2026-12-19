@@ -1666,6 +1666,24 @@ export class TurnEngine implements TurnEngineContext {
 
     private readonly pendingPpRestore = new Map<string, number[]>();
 
+    /**
+     * True when any of a tracked entity's moves is below its max PP — what
+     * Kirlia's paid heal reads to decide whether there is anything to sell
+     * (doc 30 §1.3.2). An entity with no tracked moves is missing none.
+     */
+    isMissingPp(entityId: string): boolean {
+        return (this.ppTracker.getMoveSlotsForEntity(entityId) ?? []).some(s => s.currentPp < s.maxPp);
+    }
+
+    /**
+     * Every move of a tracked entity back to its max PP (Kirlia's paid heal).
+     * The HUD hears it through the `syncEntities` that follows every stall
+     * visit (`visitBazaarStall`).
+     */
+    restoreAllPp(entityId: string): void {
+        this.ppTracker.restoreAllPP(entityId);
+    }
+
     async run(): Promise<void> {
         if (this.halted) return;
         this.running = true;
