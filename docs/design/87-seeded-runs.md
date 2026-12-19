@@ -541,6 +541,62 @@ bag nor the purse enters it.
   (`BALANCE.seededInputLogKeepMs`). An api-time on the contract before this
   strips the unknown key, so the client needs no wait on the server.
 
+#### §5.3.3 The public weekly board, review and Report as built (SR-7, fleet job 10377, 2026-12-17)
+
+The shapes are pmd-contracts' (`seeded-public-board.ts`); the admin ones
+are `@singularity/contracts`' (`PmdAdminSeeded*`).
+
+- **The board** is `GET /pmd/seeded/board/public?mode=weekly&key=<week>`,
+  open to guests. It ranks every live account's best ended Weekly Trial
+  attempt of the week the way the friends board ranks (the deepest floor,
+  then the server's time; ties share a rank), at most 50 rows, plus the
+  caller's own row as `own` when it ranks lower. The weekly is the only
+  mode with a public board: SR-8 adds the daily behind its team check
+  (§5.3.1). A row carries the player's chosen name or pseudonym and
+  `entryId`, the attempt's id, which Report takes. It never carries an
+  account id, an `attemptKey`, a seed or a turn count.
+- **The review hold** covers the top 10 ranks (`SEEDED_PUBLIC_BOARD_LIMITS.heldRows`;
+  a tie at the cut is held as a whole). A row there reads `pending` until
+  an admin clears its attempt. A cleared attempt reads `cleared` wherever
+  it ranks afterwards, and a row below the hold that nobody reviewed reads
+  nothing. An attempt the admin removes leaves every public board, and the
+  account's next best attempt takes its place. A review can be redone, so a
+  removal can be undone by clearing. Pending rows keep their result and
+  their rank: the hold labels a result, it does not hide it.
+- **Report** is `POST /pmd/seeded/board/reports {entryId, note?}`, for
+  signed-in players only. It writes a `pmd_seeded_report` row, one per
+  reporter and attempt, and at most 10 in any rolling 24 hours
+  (`SEEDED_REPORT_LIMITS`). It changes nothing on the board. Each report
+  feeds the admin signals: the reported account raises `seeded_run_reported`
+  (`warn`, with the attempts' ids) until an admin has reviewed every
+  reported attempt, either way. The attempt also joins the review queue.
+  The refusals are keyed: `seeded.entry-unknown`, `seeded.self-report`,
+  `seeded.already-reported` and `seeded.report-limit`.
+- **The input log is kept.** The end's `log` is stored on the attempt
+  (`pmd_seeded_attempt.input_log`, a lazy column, so no report reads it). A
+  repeat end that brings a log the first end lacked fills it in.
+- **The admin review** (client-time's PMD admin, "Seeded runs") reads three
+  routes:
+  - `GET /admin/pmd/seeded/review` is a week's queue: the held attempts by
+    rank, then the reported ones by report count. `open` lists only the
+    attempts nobody has reviewed.
+  - `GET /admin/pmd/seeded/attempts/{id}` is one attempt as a reviewer
+    reads it. It has each checkpoint's server receipt against the pace
+    rule's floor (`(floor − 1) × paceMsPerFloor`) with its split, the
+    account's admin signals at the time of reading, the board reports, and
+    the input log both raw and summarized per floor
+    (`summarizeSeededInputLog`: commands, actions by type, replays after a
+    reload, and gaps).
+  - `POST /admin/pmd/seeded/attempts/{id}/review {verdict, reason}` clears
+    or removes an attempt. Reading needs `pmd:players:read` and reviewing
+    needs `pmd:players:write`, as the save review does.
+- **The game's board view** is the friends board's dialog. On the weekly
+  it offers Friends and Everyone. Everyone is the public board, readable
+  by a guest, with "Pending review" written in words, a line explaining
+  the hold, and a Report button on each row except your own.
+- **A migration is needed** for the new columns and the new table. An
+  operator generates it (`migration.create`). Nothing here hand-writes one.
+
 ### §5.4 Phase 4: replay verification (not planned)
 
 - The turn engine is deterministic for a given seed and set of commands, and
@@ -923,14 +979,6 @@ FLEET_TICKET_END
   says which one governs the weekly.
 - none (proposed as a discord-bot ticket by fleet job 9289): the `seeds`
   forum channel in `apps/discord-bot/servers/home.yaml`.
-- none (proposed by fleet job 9681 on 2026-12-14, an api-time ticket for
-  SR-7): api-time takes the input log on `POST …/end` (§5.3.2) but keeps
-  nothing of it until it moves to the pmd-contracts commit that carries
-  the log, stores it beside the attempt, and serves it to the review view.
-- none (proposed by fleet job 9681 on 2026-12-14): the superproject's
-  OpenAPI bundle (`libs/contracts/openapi/bundled.yaml`) and its
-  `libs/pmd-shared` pointer move to the pmd-shared main commit that carries
-  the input log, as they did for SR-4 and SR-5.
 - none (proposed by fleet job 9681 on 2026-12-14): a Secret Bazaar purchase
   is not in the input log, because the keeper's sheet applies it in the
   scene and the engine only awaits it (`onBazaarStall`); the log shows the
@@ -942,3 +990,6 @@ FLEET_TICKET_END
 - none (SR-8's own ticket, filed 2026-12-12, holds it): the public daily
   board's wire, attempt column and board filter (§5.3.1), after SR-7. The
   team check is built.
+- none (an operator step before api-time ships SR-7): generate the
+  migration for `pmd_seeded_attempt`'s input log and review columns and the
+  `pmd_seeded_report` table (§5.3.3) with `migration.create`.
