@@ -100,13 +100,31 @@ export async function canLearnMove(
     moveName: string,
     genNum = 9,
 ): Promise<boolean> {
+    return (await moveCompatibility(speciesName, genNum))(moveName);
+}
+
+/**
+ * `canLearnMove` for one species and MANY moves: the learnset is read once,
+ * and the predicate it returns answers each move without another read. The
+ * TM counter asks it of every species on the roster against every disc on
+ * the shelf (`features/town/lib/tm-learners.ts`), which would be thousands
+ * of dex reads one move at a time.
+ *
+ * It IS `canLearnMove`'s rule (that function is this one, asked once), so
+ * the counter's "who can learn it" and the disc's refusal cannot disagree.
+ * A failed read answers "no" to every move, as there.
+ */
+export async function moveCompatibility(
+    speciesName: string,
+    genNum = 9,
+): Promise<(moveName: string) => boolean> {
     try {
         const gen = pmdGenerations.get(genNum);
-        const learnset = await gen.learnsets.get(speciesName);
-        if (!learnset?.learnset) return false;
-        return moveId(moveName) in learnset.learnset;
+        const learnset = (await gen.learnsets.get(speciesName))?.learnset;
+        if (!learnset) return () => false;
+        return moveName => moveId(moveName) in learnset;
     } catch {
-        return false;
+        return () => false;
     }
 }
 

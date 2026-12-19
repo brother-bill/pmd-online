@@ -8848,6 +8848,16 @@
             },
             "buyback": {
                 "empty": "{{keeper}}: “You haven’t sold me anything today. I keep the last five things you sell me until the next restock, and you can buy them back here for twice what I paid.”"
+            },
+            "tm_learners": {
+                "some": "Can learn it: {{names}}",
+                "some_more": "Can learn it: {{names}} and {{count}} more",
+                "also": "Also learnable by: {{names}}",
+                "also_more": "Also learnable by: {{names}} and {{count}} more",
+                "none": "None of your Pokémon can learn it",
+                "known": "Your Pokémon that can learn it already know it",
+                "count": "{{name}} ×{{count}}",
+                "separator": ", "
             }
         },
         "dungeon": {

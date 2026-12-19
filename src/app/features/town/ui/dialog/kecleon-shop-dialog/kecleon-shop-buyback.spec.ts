@@ -33,6 +33,7 @@ describe('KecleonShopDialogComponent — Buy back', () => {
         profileChanges = () => NEVER;
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getLeader = async () => null;
+        getRoster = async () => [];
         getBag = async () => this.bag.filter(row => row.qty > 0).map(row => ({ ...row }));
         canAddToBag = async () => this.roomInBag;
         addToBag = async (itemId: string, qty: number) => {

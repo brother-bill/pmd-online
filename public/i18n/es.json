@@ -7055,6 +7055,16 @@
             },
             "buyback": {
                 "empty": "{{keeper}}: «Hoy no me has vendido nada. Guardo las cinco últimas cosas que me vendas hasta la próxima reposición, y puedes recomprarlas aquí por el doble de lo que pagué.»"
+            },
+            "tm_learners": {
+                "some": "Pueden aprenderlo: {{names}}",
+                "some_more": "Pueden aprenderlo: {{names}} y {{count}} más",
+                "also": "También pueden aprenderlo: {{names}}",
+                "also_more": "También pueden aprenderlo: {{names}} y {{count}} más",
+                "none": "Ninguno de tus Pokémon puede aprenderlo",
+                "known": "Tus Pokémon que pueden aprenderlo ya lo saben",
+                "count": "{{name}} ×{{count}}",
+                "separator": ", "
             }
         },
         "dungeon": {

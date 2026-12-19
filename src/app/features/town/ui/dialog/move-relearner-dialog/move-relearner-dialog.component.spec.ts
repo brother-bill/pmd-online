@@ -530,6 +530,54 @@ describe('the TM page (crafted materials, 2026-12-10)', () => {
         expect(moves).not.toContain('Surf');
     });
 
+    it('names who else could be given the move under the cursor (Discord 2026-12-11)', async () => {
+        const ui = await open(
+            makeSave({
+                bag: rich(),
+                roster: [
+                    member({ id: 'roster-1', species: 'Charmander', partySlot: 0 }),
+                    member({ id: 'partner', species: 'Squirtle', partySlot: 1 }),
+                    member({ id: 'stored', species: 'Vulpix', partySlot: -1, moves: ['Ember'] }),
+                ],
+            }),
+        );
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+        const root = ui.fixture.nativeElement as HTMLElement;
+        const line = () => {
+            ui.fixture.detectChanges();
+            return root.querySelector('.details .learners')?.textContent?.trim() ?? '';
+        };
+        const point = (move: string) =>
+            ui.component.activeIndex.set(ui.component.options().findIndex(option => option.value === move));
+
+        // Rest: the partner and the stored Vulpix, never Charmander itself.
+        point('Rest');
+        await vi.waitFor(() => expect(line()).toBe('Also learnable by: Squirtle, Vulpix'));
+        // Heat Wave: Vulpix only (a Squirtle cannot).
+        point('Heat Wave');
+        expect(ui.shownMove()).toBe('Heat Wave');
+        expect(line()).toBe('Also learnable by: Vulpix');
+        // Nobody else can learn Dragon Claw here: no line at all.
+        point('Dragon Claw');
+        expect(ui.shownMove()).toBe('Dragon Claw');
+        expect(line()).toBe('');
+        expect(root.querySelector('.details .learners')).toBeNull();
+    });
+
+    it('says nothing about other learners on the relearn page', async () => {
+        const ui = await open(
+            makeSave({ roster: [member(), member({ id: 'partner', species: 'Vulpix', partySlot: 1 })] }),
+        );
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        ui.component.activeIndex.set(ui.component.options().findIndex(option => option.value === 'Ember'));
+        await flushMicrotasks();
+        ui.fixture.detectChanges();
+        expect(ui.shownMove()).toBe('Ember');
+        expect((ui.fixture.nativeElement as HTMLElement).querySelector('.details .learners')).toBeNull();
+    });
+
     it('prices a move in its tier\'s materials and says what the player holds', async () => {
         const ui = await open(makeSave({ bag: [{ itemId: 'plank', qty: 7 }] }));
         await ui.pick('roster-1');

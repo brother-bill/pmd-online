@@ -16,6 +16,7 @@ export {
     movesLearnedAtLevel,
     relearnableMoves,
     canLearnMove,
+    moveCompatibility,
     eggMovesFor,
     eggMoveBaseSpecies,
     teachMoveFromTm,

@@ -125,6 +125,8 @@ import { OnlineUnavailableComponent } from '../../../../../shared/components/onl
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { SWATCH_FIT_TABLE } from '../../../../../shared/lib/home-layout/swatch-fit.token';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
+import { TM_LEARNER_MARK, loadTmLearnerIndex, tmLearnersLine } from '../../../lib/tm-learners';
+import type { TmLearnerIndex, TmLearnersAnswer } from '../../../lib/tm-learners';
 
 interface BagRow {
     itemId: string;
@@ -1107,6 +1109,8 @@ export class KecleonShopDialogComponent {
     );
 
     protected readonly kind: ShopKind = this.data?.kind ?? 'items';
+    /** The roster read against the dex, on the TM counter only (`tmLearnerAnswer`). */
+    private readonly tmLearners = signal<TmLearnerIndex | null>(null);
     /**
      * Who keeps this counter, by i18n key. The Wares are Sudowoodo's since the
      * owner gave him the shop (2026-10-13; his stall is on the base since 2026-11-21);
@@ -1676,6 +1680,13 @@ export class KecleonShopDialogComponent {
                 }
             }
         });
+        if (this.kind === 'tms') {
+            void this.save
+                .getRoster()
+                .then(roster => loadTmLearnerIndex(roster))
+                .then(index => this.tmLearners.set(index))
+                .catch(this.crashReports.reportRejection('KecleonShop.tmLearners'));
+        }
         void this.refresh();
     }
 
@@ -1923,7 +1934,21 @@ export class KecleonShopDialogComponent {
         if (row.disabled) return '✕';
         if (this.short(row)) return '⚠';
         if (row.stickyQty > 0) return '🔒';
+        if (this.tmLearnerAnswer(row)?.kind === 'learners') return TM_LEARNER_MARK;
         return '';
+    }
+
+    /**
+     * Who on the roster could be taught this disc (Discord 2026-12-11, owner
+     * 2026-12-19): the purple Kecleon's counter only, on every tab, since a
+     * disc in the bag raises the same question as one on the shelf. Null for
+     * anything that is not a TM, and until the roster has been read.
+     */
+    private tmLearnerAnswer(row: ShopRow): TmLearnersAnswer | null {
+        const index = this.tmLearners();
+        if (!index) return null;
+        const effect = getItemDef(row.key)?.effect;
+        return effect?.kind === 'teach-move' ? index.learnersOf(effect.move) : null;
     }
 
     /** Buy and Buy back only: the price is more Poké than the profile is carrying. */
@@ -1986,6 +2011,8 @@ export class KecleonShopDialogComponent {
         if (season) parts.push(season);
         const set = this.setOf(row);
         if (set) parts.push(set);
+        const learners = this.tmLearnerAnswer(row);
+        if (learners) parts.push(tmLearnersLine(learners, (key, params) => this.t(key, params)));
         const reason = this.reasonFor(row);
         if (reason) parts.push(reason);
         return parts.join(' · ');

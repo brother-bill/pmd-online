@@ -24,6 +24,8 @@ import { getItemDef } from '../../../../../shared/config/item-registry';
 import { craftCounts, ingredientSpendPlan } from '../../../../../shared/lib/craft-resolver/craft-resolver';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
 import { TM_TUTOR_MATERIALS, canPayTutor, tmTutorCost, tmTutorMoves } from '../../../lib/tm-tutor';
+import { loadTmLearnerIndex, tmLearnersLine } from '../../../lib/tm-learners';
+import type { TmLearnerIndex } from '../../../lib/tm-learners';
 
 /**
  * Which stock the counter is showing: each page is one price. `tm` is the
@@ -138,6 +140,11 @@ let nextDetailsId = 0;
                 @if (shownMove() !== null) {
                 <div class="details" aria-live="polite" aria-atomic="true">
                     <app-move-details [id]="detailsId" [move]="shownMove()" />
+                    <!-- Who else could be given this move (the TM page
+                         only): the TM counter's line, about the others. -->
+                    @if (otherLearners(); as line) {
+                    <p class="learners">{{ line }}</p>
+                    }
                 </div>
                 }
             </div>
@@ -204,6 +211,13 @@ let nextDetailsId = 0;
                 top: 0;
             }
 
+            .learners {
+                margin: 6px 0 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.2;
+                color: var(--pmd-info);
+            }
+
             .notice {
                 margin: 8px 0 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
@@ -244,6 +258,8 @@ export class MoveRelearnerDialogComponent {
     private readonly materials = signal<ReadonlyMap<string, number>>(new Map());
 
     private readonly party = signal<PmdRosterEntry[]>([]);
+    /** The whole roster read against the dex: the TM page's "who else" line. */
+    private readonly tmLearners = signal<TmLearnerIndex | null>(null);
     private readonly memberId = signal('');
     private readonly page = signal<Page>('relearn');
     /** The stock for the chosen member + page; empty while it loads. */
@@ -287,6 +303,7 @@ export class MoveRelearnerDialogComponent {
                 .filter(entry => entry.partySlot >= 0)
                 .sort((a, b) => a.partySlot - b.partySlot),
         );
+        if (BALANCE.tmSupply.tutorEnabled) this.tmLearners.set(await loadTmLearnerIndex(roster));
     }
 
     // ─── the four pages ───
@@ -339,6 +356,21 @@ export class MoveRelearnerDialogComponent {
             default:
                 return null;
         }
+    });
+
+    /**
+     * On the TM page, the other Pokémon that could be given the move under
+     * the details (Discord 2026-12-11, owner 2026-12-19): the same answer the
+     * purple Kecleon's counter gives for the disc (`tm-learners.ts`), read
+     * over the whole roster, less the Pokémon this page is for. A stored
+     * Pokémon is named too, because it can be brought along to be taught
+     * here or given the disc in town. Empty when nobody else can.
+     */
+    protected readonly otherLearners = computed(() => {
+        const move = this.shownMove();
+        const index = this.tmLearners();
+        if (this.page() !== 'tm' || !move || !index || this.step() === 'forget') return '';
+        return tmLearnersLine(index.learnersOf(move), (key, params) => this.t(key, params), this.memberId());
     });
 
     /**

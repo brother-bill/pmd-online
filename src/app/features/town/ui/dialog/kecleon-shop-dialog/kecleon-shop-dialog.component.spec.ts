@@ -1501,6 +1501,7 @@ describe("KecleonShopDialogComponent — Sudowoodo Wares on api-time's stock (#4
         profileChanges = () => NEVER;
         getProfile = async () => ({ money: this.money, rankPoints: 0 });
         getLeader = async () => null;
+        getRoster = async () => [];
         getBag = async () => this.bag;
         /**
          * The five stations the table can also make, owned, so the Workshop
