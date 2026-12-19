@@ -40,6 +40,7 @@ function fakeScene(def: DungeonDef) {
             isActive: () => true,
             runSeed: () => 1,
             dungeon: () => def,
+            floorTileset: () => def.tileset,
             peekResumeFloor: () => null,
             isJoiningInProgress: () => false,
             isPit: () => false,
@@ -48,6 +49,11 @@ function fakeScene(def: DungeonDef) {
             notePresentOnFloor: vi.fn(),
         },
         floorEntry: { begin: vi.fn() },
+        // The visit's floor-item manager, made at the head of the preload
+        // (`beginItemManagerVisit`): not the subject here.
+        injectableService: {
+            createInjectableClass: () => ({ destroy: vi.fn(), preloadItemTextures: vi.fn() }),
+        },
         nameText: (key: string) => key,
         dungeonLoader,
         crashReports,

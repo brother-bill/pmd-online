@@ -2,6 +2,9 @@ import { ANIMATION_FALLBACKS, SPRITE_STILL_ANIMATIONS } from '../../../../shared
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
 import type { AnimationMetadata, PokemonManifest } from '../../../../shared/types/sprite-manifest';
 import { drawnVariantId, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
+import { drawnDirection } from '../../../../shared/lib/pokemon-sprite/drawn-direction';
+import { pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
+import type { Direction8 } from '../../../../shared/types/grid';
 
 /**
  * One Pokémon's standing sprite for the DOM (the evolution scene): the
@@ -31,7 +34,11 @@ export interface FrameRect {
 export interface SpriteStill {
     /** The atlas image's URL. */
     readonly url: string;
-    /** Row 0 (facing down), in frame order; never empty. */
+    /**
+     * The row facing down (row 0), in frame order; never empty. A sheet
+     * without that row draws the nearest one it has, else Walk's first
+     * frame facing down, alone (`drawnDirection`).
+     */
     readonly frames: readonly FrameRect[];
     /** SpriteCollab ticks (1/60 s) per frame, one per `frames` entry. */
     readonly durations: readonly number[];
@@ -55,13 +62,16 @@ function rowAndFrame(name: string): [number, number] | null {
 }
 
 /** The sheet the still role plays: its own name, else its first fallback the species has. */
-function stillSheet(animations: Readonly<Record<string, AnimationMetadata>>): AnimationMetadata | undefined {
+function stillSheet(animations: Readonly<Record<string, AnimationMetadata>>): string | undefined {
     for (const role of SPRITE_STILL_ANIMATIONS) {
         const name = [role, ...(ANIMATION_FALLBACKS[role] ?? [])].find(n => animations[n]?.files.Anim);
-        if (name) return animations[name];
+        if (name) return name;
     }
     return undefined;
 }
+
+/** The still faces the player. */
+const STILL_FACING: Direction8 = 'down';
 
 export async function loadSpriteStill(
     options: SpriteStillOptions,
@@ -76,20 +86,34 @@ export async function loadSpriteStill(
         const variantId = drawnVariantId(manifest, variant);
         const chosen = variantId ? manifest.variants[variantId] : undefined;
         if (!chosen) return null;
-        const sheet = stillSheet(chosen.animations);
+        const animations = chosen.animations;
+        const sheetName = stillSheet(animations);
+        if (!sheetName) return null;
+        // The rows a sheet draws, as the sprite manager reads them: all
+        // eight unless the manifest lists fewer.
+        const has = (name: string) => (d: Direction8) => {
+            const listed = animations[name]?.available_directions;
+            return !listed || listed.includes(d);
+        };
+        const walkStill = sheetName !== 'Walk' && !!animations['Walk']?.files.Anim;
+        const drawn = drawnDirection(STILL_FACING, has(sheetName), { walkHas: walkStill ? has('Walk') : undefined });
+        if (drawn.kind === 'none') return null;
+        const sheet = animations[drawn.kind === 'walk-still' ? 'Walk' : sheetName];
         const files = sheet?.files.Anim;
         if (!sheet || !files) return null;
         const dir = `${base}${chosen.metadata?.path ?? variantId}/`;
         const atlas = (await fetchJson(options.resolveUrl(`${dir}${files.json}`))) as AtlasJson;
 
+        const rowIndex = pmdDirIndex(drawn.direction);
         const row: { index: number; rect: FrameRect }[] = [];
         for (const [name, entry] of Object.entries(atlas.frames ?? {})) {
             const at = rowAndFrame(name);
-            if (at && at[0] === 0) row.push({ index: at[1], rect: entry.frame });
+            if (at && at[0] === rowIndex) row.push({ index: at[1], rect: entry.frame });
         }
         if (row.length === 0) return null;
         row.sort((a, b) => a.index - b.index);
-        const frames = row.map(r => r.rect);
+        // A Walk still is its first frame alone: a body standing, not walking.
+        const frames = row.map(r => r.rect).slice(0, drawn.kind === 'walk-still' ? 1 : undefined);
         return {
             url: options.resolveUrl(`${dir}${files.image}`),
             frames,

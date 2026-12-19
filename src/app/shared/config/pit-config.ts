@@ -1,5 +1,6 @@
 import { PIT_BOSS_INTERVAL } from '@singularity/pmd-contracts';
 import { MAX_LEVEL } from '../types/pokemon';
+import { BALANCE } from './balance.config';
 import { DUNGEON_REGISTRY, dungeonName, rescaleFloorBand } from './dungeon-registry';
 import type { DungeonDef, DungeonNameTranslate } from './dungeon-registry';
 
@@ -84,6 +85,17 @@ export function pitFloorInBand(
  */
 export function pitEnemyLevel(floor: number): number {
     return Math.min(MAX_LEVEL, 2 + Math.round(floor * 0.8));
+}
+
+/**
+ * The level of a Pit trial's boss on `floor`: the floor's enemies plus
+ * `BALANCE.pitBossLevelBonus`, never past `MAX_LEVEL`. The trial's prize IS
+ * that boss, so a level over the cap here joined the roster over it (a
+ * level-105 shiny Giratina from floor 125, Discord 2026-12-12). A seeded
+ * run's last boss reads it at its ramp floor.
+ */
+export function pitBossLevel(floor: number): number {
+    return Math.min(MAX_LEVEL, pitEnemyLevel(floor) + BALANCE.pitBossLevelBonus);
 }
 
 /** Pit "dungeon level" (map size growth, AI budget, penalty scaling). */

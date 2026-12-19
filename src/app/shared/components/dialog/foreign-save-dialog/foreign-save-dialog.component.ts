@@ -3,6 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { COMMUNITY_LINKS } from '../../../config/community-links.config';
 import { FACT_ROWS, summarise, type FactText } from '../save-conflict-dialog/save-conflict-dialog.component';
 import type { ForeignSaveOffer } from '../../../../core/services/sync/sync.service';
 
@@ -38,6 +39,13 @@ export type ForeignSaveChoice = 'adopt' | 'new';
  * save a restore was cut short in: part of one save and part of another.
  * That is never carried over to an account, so it offers a new save only,
  * and shows no facts, because they would describe neither save.
+ *
+ * The two offers that can be carried over say, before the buttons, how many
+ * registered Pokémon would stay behind (`ForeignSaveOffer.registeredLeftBehind`,
+ * player report 2026-12-12, owner 2026-12-16): their seals stay on the
+ * account that registered them, and only the developer can move them, so the
+ * line names where to ask. It names the forum in words rather than linking
+ * it: a link above the buttons would take the dialog's first focus.
  */
 @Component({
     selector: 'app-foreign-save-dialog',
@@ -68,6 +76,13 @@ export type ForeignSaveChoice = 'adopt' | 'new';
                         }
                     </tbody>
                 </table>
+
+                @if (leftBehind > 0) {
+                    <p class="left-behind" data-testid="registered-left-behind">
+                        {{ leftBehindKey | translate: { count: leftBehind } }}
+                        {{ 'save_recovery.left_behind.help' | translate: { server: serverName } }}
+                    </p>
+                }
 
                 <div class="choices">
                     <button
@@ -138,6 +153,13 @@ export type ForeignSaveChoice = 'adopt' | 'new';
                     </tbody>
                 </table>
 
+                @if (leftBehind > 0) {
+                    <p class="left-behind" data-testid="registered-left-behind">
+                        {{ leftBehindKey | translate: { count: leftBehind } }}
+                        {{ 'save_recovery.left_behind.help' | translate: { server: serverName } }}
+                    </p>
+                }
+
                 <div class="choices">
                     <button
                         type="button"
@@ -207,6 +229,16 @@ export type ForeignSaveChoice = 'adopt' | 'new';
                 opacity: 0.75;
             }
 
+            /* The warning: words first, then the warn token (1.4.1). */
+            .left-behind {
+                margin: var(--ui-space-4, 8px) 0 0;
+                padding: var(--ui-space-2, 4px) var(--ui-space-3, 6px);
+                border-inline-start: calc(3px * var(--ui-chrome, 1)) solid var(--pmd-warn);
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.35;
+                color: var(--pmd-warn);
+            }
+
             .choices {
                 display: grid;
                 grid-template-columns: 1fr 1fr;
@@ -252,6 +284,12 @@ export class ForeignSaveDialogComponent {
         : this.data.interrupted
           ? 'save_recovery.foreign.label_interrupted'
           : 'save_recovery.foreign.label_other_account';
+
+    /** Registered Pokémon that would stay on the account that sealed them; 0 says nothing. */
+    protected readonly leftBehind = this.data.registeredLeftBehind ?? 0;
+    protected readonly leftBehindKey =
+        this.leftBehind === 1 ? 'save_recovery.left_behind.count_one' : 'save_recovery.left_behind.count_other';
+    protected readonly serverName = inject(COMMUNITY_LINKS).discordServerName;
 
     /** Dated by the profile's `updatedAt`, as the restore prompt's local column is. */
     protected readonly local = computed(() => summarise(this.data.local, this.data.local.profile.updatedAt, this.t));

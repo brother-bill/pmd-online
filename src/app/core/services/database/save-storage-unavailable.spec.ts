@@ -6,14 +6,15 @@ import { saveTestStorage, uniqueDbName } from './save-database.testing';
 import {
     SAVE_STORAGE_UNAVAILABLE_REPORT,
     isQuotaExceededError,
+    isStorageDiskError,
     saveStorageUnavailable,
 } from './save-storage-unavailable';
 import { CrashReportService } from '../crash-report/crash-report.service';
 
 /**
  * A browser that gives the page no storage for the save (PMD-ONLINE-9Z, -9A,
- * -9R, monitoring sweep 2026-12-08): reported as the state it is, not as an
- * error. The write half (a full storage refusing a write after the open) is
+ * -9R, monitoring sweep 2026-12-08; -G4, 2026-12-19): reported as the state
+ * it is, not as an error. The write half (a full storage refusing a write after the open) is
  * in `crash-report.service.spec.ts`.
  */
 
@@ -30,6 +31,29 @@ describe('saveStorageUnavailable', () => {
         expect(saveStorageUnavailable(Object.assign(new Error('Save database failed to open'), { cause: named('SecurityError') }))).toBe('blocked');
     });
 
+    it('disk: WebKit\'s "Unable to open database file on disk", bare or wrapped (PMD-ONLINE-G4)', () => {
+        /** The exact error Mobile Safari 27.2 on iOS 18.7 rejected with. */
+        const webkit = named('UnknownError', 'Unable to open database file on disk');
+        expect(saveStorageUnavailable(webkit)).toBe('disk');
+        expect(isStorageDiskError(webkit)).toBe(true);
+        // Dexie's OpenFailedError over it: its message carries the inner one's.
+        const dexie = Object.assign(named('OpenFailedError', 'UnknownError Unable to open database file on disk'), { inner: webkit });
+        expect(saveStorageUnavailable(dexie)).toBe('disk');
+        expect(isStorageDiskError(dexie)).toBe(true);
+        // RxDB's error over Dexie's, and the open's over that.
+        expect(saveStorageUnavailable({ code: 'SNH', parameters: { error: dexie } })).toBe('disk');
+        expect(saveStorageUnavailable(Object.assign(new Error('Save database failed to open'), { cause: webkit }))).toBe('disk');
+        // The message alone is enough, whatever name a wrapper gave it.
+        expect(isStorageDiskError(new Error('Unable to open database file on disk'))).toBe(true);
+    });
+
+    it('disk: any other UnknownError the open fails on is the browser failing inside itself too', () => {
+        expect(saveStorageUnavailable(named('UnknownError', 'Internal error opening backing store for indexedDB.open.'))).toBe('disk');
+        // But only WebKit's words are taken off the uncaught path by the message.
+        expect(isStorageDiskError(named('UnknownError', 'Internal error opening backing store for indexedDB.open.'))).toBe(false);
+        expect(isStorageDiskError(named('UnknownError', 'Database deleted by request of the user'))).toBe(false);
+    });
+
     it('is nothing else: a closed database, an abort, a premature commit, a migration, a non-error', () => {
         expect(saveStorageUnavailable(named('DatabaseClosedError', 'Database has been closed'))).toBeNull();
         expect(saveStorageUnavailable(named('AbortError'))).toBeNull();
@@ -38,6 +62,8 @@ describe('saveStorageUnavailable', () => {
         expect(saveStorageUnavailable('QuotaExceededError')).toBeNull();
         expect(saveStorageUnavailable(undefined)).toBeNull();
         expect(isQuotaExceededError(named('SecurityError'))).toBe(false);
+        expect(isStorageDiskError(named('SecurityError', 'The operation is insecure.'))).toBe(false);
+        expect(isStorageDiskError('Unable to open database file on disk')).toBe(false);
     });
 });
 
@@ -78,6 +104,7 @@ describe('DatabaseService: an open in a browser with no usable storage', () => {
         ['no-indexeddb', named('MissingAPIError', 'IndexedDB API missing. Please visit https://tinyurl.com/y2uuvskb')],
         ['blocked', named('SecurityError', 'The operation is insecure.')],
         ['quota', named('QuotaExceededError', 'The quota has been exceeded.')],
+        ['disk', named('UnknownError', 'Unable to open database file on disk')],
     ] as const) {
         it(`${state}: one degradation, not an error, and the dialog still gets the failure`, async () => {
             const { db, internals, exception, degradation } = await make();

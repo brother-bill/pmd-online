@@ -1,3 +1,4 @@
+import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { writeSaveSlotPointer } from '../save-slots/save-slot-pointer';
 import {
     GUEST_OFFERED_KEY,
@@ -15,6 +16,7 @@ import {
     readParkedSave,
     readPendingRestore,
     readSaveOwner,
+    registeredLeftBehind,
     removeParkedSave,
     writeParkedSave,
     writeRestorePending,
@@ -183,6 +185,40 @@ describe('save-owner', () => {
             clearSaveOwner();
             expect(readPendingRestore()).toBeNull();
             expect(readSaveOwner()).toBeNull();
+        });
+    });
+
+    describe('registeredLeftBehind: the seals a moved save leaves on the account that registered them (player report 2026-12-12)', () => {
+        /** A save with `sealed` registered rows and `plain` others, stamped by `stampedBy` when given. */
+        function save(sealed: number, plain: number, stampedBy?: number): PmdSaveBlob {
+            const roster = [
+                ...Array.from({ length: sealed }, (_, i) => ({ id: `s${i}`, registered: true })),
+                ...Array.from({ length: plain }, (_, i) => ({ id: `p${i}`, ...(i % 2 ? { registered: false } : {}) })),
+            ];
+            return {
+                roster,
+                ...(stampedBy === undefined ? {} : { verifiedBase: { accountId: stampedBy } }),
+            } as unknown as PmdSaveBlob;
+        }
+
+        it('counts every registered row, and only those, in a save that is not this account’s', () => {
+            expect(registeredLeftBehind(save(40, 3), 8)).toBe(40);
+            expect(registeredLeftBehind(save(2, 0, 7), 8)).toBe(2);
+        });
+
+        it('counts nothing in a save with no registered Pokémon', () => {
+            expect(registeredLeftBehind(save(0, 5), 8)).toBe(0);
+            expect(registeredLeftBehind(save(0, 0, 7), 8)).toBe(0);
+        });
+
+        it('counts nothing when the save’s own stamp names this account: its seals are already here', () => {
+            expect(registeredLeftBehind(save(4, 1, 8), 8)).toBe(0);
+            expect(registeredLeftBehind(save(4, 1, 8), 8, true)).toBe(0);
+        });
+
+        it('stampedOnly counts an unstamped save as nobody else’s, and a stamp naming another account as theirs', () => {
+            expect(registeredLeftBehind(save(4, 1), 8, true)).toBe(0);
+            expect(registeredLeftBehind(save(4, 1, 7), 8, true)).toBe(4);
         });
     });
 });

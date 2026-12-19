@@ -11,6 +11,7 @@
  */
 
 import { SLEEP_POSE_ANIMATIONS } from '../app/shared/config/sprite-animation-sets';
+import { missingDirections } from '../app/shared/lib/pokemon-sprite/drawn-direction';
 
 /**
  * The animations a sprite needs to be COMPLETE, each with the names that
@@ -35,6 +36,25 @@ export function coreGaps(animationNames: Iterable<string>): string[] {
         .map(([core]) => core);
 }
 
+/**
+ * The core animations (by manifest name: `Idle`, `Walk`, `Sleep`…) whose
+ * sheet lacks a direction, each with the directions it lacks. A sheet drawn
+ * in one direction only lacks nothing (every Sleep sheet is `down`-only);
+ * the driver draws such a gap through `drawnDirection`.
+ */
+export function coreDirectionGaps(
+    animations: Readonly<Record<string, { available_directions?: readonly string[] } | undefined>>,
+): Record<string, string[]> {
+    const gaps: Record<string, string[]> = {};
+    for (const name of new Set(Object.values(CORE_SPRITE_ANIMATIONS).flat())) {
+        const entry = animations[name];
+        if (!entry) continue;
+        const lacks = missingDirections(entry.available_directions);
+        if (lacks.length > 0) gaps[name] = lacks;
+    }
+    return gaps;
+}
+
 /** One manifest, summarized. */
 export interface SpriteSetEntry {
     /** The manifest's `default_variant`, which it may not carry. */
@@ -43,6 +63,12 @@ export interface SpriteSetEntry {
     variants: Record<string, string>;
     /** Manifest key → the core animations it lacks; absent when none does. */
     gaps?: Record<string, string[]>;
+    /**
+     * Manifest key → core animation → the directions its sheet lacks
+     * (`coreDirectionGaps`); absent when no variant lacks one. Farigiraf's
+     * Idle has no `left` or `right` (player report 2026-12-13).
+     */
+    directionGaps?: Record<string, Record<string, string[]>>;
 }
 
 export interface SpriteSets {
@@ -53,4 +79,63 @@ export interface SpriteSets {
     sprites: Record<string, SpriteSetEntry>;
     /** Dex ids with no manifest on the CDN. */
     missing: string[];
+}
+
+/**
+ * One SpriteCollab altcolor of a species' base form, as the CDN carries it
+ * (`ALTCOLOR_LOOKS`, `altcolor-looks.generated.ts`, is written from these).
+ */
+export interface AltcolorLookRow {
+    /** SpriteCollab's form number: `sprites/<dex>/<form>/`, `portraits/<dex>/<form>/`. */
+    form: string;
+    /** The plain coat (`Altcolor`) is on the CDN. */
+    plain: boolean;
+    /** Its shiny (`Altcolor_Shiny`, `<form>/0001`) is on the CDN. */
+    shiny: boolean;
+    /**
+     * Core animations (`CORE_SPRITE_ANIMATIONS`) either coat lacks. Each one is
+     * drawn from the base coat's sheet instead (`PokemonSpriteManager`'s
+     * borrowed animations); absent when it has them all.
+     */
+    lacks?: string[];
+}
+
+/** The word SpriteCollab names an alternate-color form with ('Altcolor', 'Altcolor_Shiny'). */
+const ALTCOLOR = 'altcolor';
+
+/**
+ * Every species' altcolor forms, by dex number, read off the same
+ * `sprite-sets.json` the mega and coverage specs read (`emit:sprite-sets`).
+ *
+ * A form counts when EVERY variant under it is an altcolor of the base form
+ * ('Altcolor', 'Altcolor_Shiny', 'Altcolor_Female'): an altcolor of another
+ * form ('Mega_Altcolor', 'Attack_Altcolor', 'Cutscene_Altcolor') is that
+ * form's, never the species' look. A form with neither a plain nor a shiny
+ * coat (gendered sheets only) draws nothing a look could ask for, so it is
+ * left out. Forms in SpriteCollab's number order, which is the order of
+ * the player's "alt 1, alt 2".
+ */
+export function altcolorLooksFrom(sets: SpriteSets): Record<number, AltcolorLookRow[]> {
+    const looks: Record<number, AltcolorLookRow[]> = {};
+    for (const [id, entry] of Object.entries(sets.sprites)) {
+        const forms = new Map<string, string[]>();
+        for (const [key, name] of Object.entries(entry.variants)) {
+            const form = key.split('/')[0];
+            forms.set(form, [...(forms.get(form) ?? []), name]);
+        }
+        const rows: AltcolorLookRow[] = [];
+        for (const [form, names] of [...forms.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+            if (form === '0000') continue;
+            if (!names.every(name => name.toLowerCase().split('_')[0] === ALTCOLOR)) continue;
+            const plain = form in entry.variants;
+            const shiny = `${form}/0001` in entry.variants;
+            if (!plain && !shiny) continue;
+            const lacks = [
+                ...new Set([...(entry.gaps?.[form] ?? []), ...(entry.gaps?.[`${form}/0001`] ?? [])]),
+            ].sort();
+            rows.push({ form, plain, shiny, ...(lacks.length > 0 ? { lacks } : {}) });
+        }
+        if (rows.length > 0) looks[Number(id)] = rows;
+    }
+    return looks;
 }

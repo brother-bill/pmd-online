@@ -15,6 +15,7 @@ import {
     haulGrantId,
     haulPool,
     haulRolls,
+    scrollPickWeight,
     scrollRecipesFor,
 } from './material-haul';
 
@@ -144,7 +145,7 @@ describe('biome recipe discovery', () => {
     const roll = (seed: number, known: ReadonlySet<string> = new Set(), id = 'tiny-woods') =>
         haulFor(tags, 5, seed, id, known);
 
-    it('is deterministic per dungeon, seed and known set, with rare successful rolls', () => {
+    it('is deterministic per dungeon, seed and known set, succeeding at about scrollChance', () => {
         const drops = new Set<string>();
         let misses = 0;
         let changedDungeon = false;
@@ -158,8 +159,55 @@ describe('biome recipe discovery', () => {
             if (haul.scroll !== roll(seed, new Set(), 'other-dungeon').scroll) changedDungeon = true;
         }
         expect(drops.size).toBeGreaterThan(1);
-        expect(misses).toBeGreaterThan(900);
+        // 1000 clears at the tuned chance: within a generous band of it.
+        const hits = (1000 - misses) / 1000;
+        expect(hits).toBeGreaterThan(HAUL.scrollChance * 0.6);
+        expect(hits).toBeLessThan(HAUL.scrollChance * 1.4);
         expect(changedDungeon).toBe(true);
+    });
+
+    it('stays above the 4% a player reported as hundreds of runs without a basic recipe (2026-12-13)', () => {
+        expect(HAUL.scrollChance).toBeGreaterThan(0.04);
+        expect(HAUL.scrollChance).toBeLessThanOrEqual(1);
+    });
+
+    it('names only scroll recipes as the basics, and weights them over the rest', () => {
+        expect(HAUL.basicRecipes.length).toBeGreaterThan(0);
+        expect(HAUL.basicRecipeWeight).toBeGreaterThan(1);
+        for (const id of HAUL.basicRecipes) {
+            const recipe = CRAFT_RECIPES.find(r => r.id === id);
+            expect(recipe?.learn, id).toBe('scroll');
+            expect(scrollPickWeight(recipe!), id).toBe(HAUL.basicRecipeWeight);
+        }
+        for (const recipe of CRAFT_RECIPES) {
+            if (!HAUL.basicRecipes.includes(recipe.id)) expect(scrollPickWeight(recipe), recipe.id).toBe(1);
+        }
+    });
+
+    it('picks an unknown basic more often than any other unknown recipe', () => {
+        const basics = candidates.filter(recipe => HAUL.basicRecipes.includes(recipe.id));
+        expect(basics.length).toBeGreaterThan(0);
+        const counts = new Map<string, number>();
+        let hits = 0;
+        for (let seed = 0; seed < 40_000; seed++) {
+            const scroll = roll(seed).scroll;
+            if (!scroll) continue;
+            hits++;
+            counts.set(scroll, (counts.get(scroll) ?? 0) + 1);
+        }
+        const total = candidates.reduce((sum, recipe) => sum + scrollPickWeight(recipe), 0);
+        const basicShare = basics.reduce((sum, recipe) => sum + (counts.get(recipe.id) ?? 0), 0) / hits;
+        const expectedShare = basics.length * HAUL.basicRecipeWeight / total;
+        expect(basicShare).toBeGreaterThan(expectedShare * 0.8);
+        expect(basicShare).toBeLessThan(expectedShare * 1.2);
+        expect(basicShare).toBeGreaterThan(basics.length / candidates.length);
+    });
+
+    it('still teaches the other recipes once the basics are known', () => {
+        const known = new Set<string>(HAUL.basicRecipes);
+        const drops = Array.from({ length: 2000 }, (_, seed) => roll(seed, known).scroll).filter(Boolean);
+        expect(drops.length).toBeGreaterThan(0);
+        for (const id of drops) expect(HAUL.basicRecipes.includes(id!), id).toBe(false);
     });
 
     it('never picks a known recipe, and teaches the last unknown one on a successful roll', () => {

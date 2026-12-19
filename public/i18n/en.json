@@ -2158,7 +2158,7 @@
                 "lede": "Swalot opens his mouth expectantly. Something rattles down there."
             },
             "offer": {
-                "heal": "Heal the whole team",
+                "heal": "Restore the whole team's HP and PP",
                 "belly": "Fill your Belly",
                 "escape": "Leave the dungeon, keeping everything",
                 "buy": "Buy the {{item}}",
@@ -2168,7 +2168,7 @@
             },
             "why": {
                 "broke": "You cannot afford that.",
-                "unhurt": "Nobody here is hurt.",
+                "unhurt": "Nobody here is missing HP or PP.",
                 "full": "You are full.",
                 "soldOut": "Sold out."
             }
@@ -4996,6 +4996,11 @@
                 "forme": "Switch to {{forme}}",
                 "forme_hint": "Enters dungeons in that forme. {{move}} still switches it in battle",
                 "forme_refused": "Learns {{move}} first",
+                "colors_alt": "Alternate colors",
+                "colors_alt_n": "Alternate colors {{n}}",
+                "colors_alt_hint": "Show it in its alternate colors in dungeons, in town and on its portrait. Only the look changes",
+                "colors_usual": "Usual colors",
+                "colors_usual_hint": "Show it in its usual colors again",
                 "iq": "IQ skills",
                 "iq_hint": "Switch its IQ skills on or off"
             },
@@ -5156,6 +5161,8 @@
                 "town_look_on": "In town you now look like {{name}}. Only the look changes: your leader still goes into dungeons.",
                 "town_look_off": "In town you look like your leader again.",
                 "forme": "{{name}} is in {{forme}} now and enters dungeons that way.",
+                "colors_alt": "{{name}} now shows its alternate colors. Only the look changes.",
+                "colors_usual": "{{name}} shows its usual colors again.",
                 "iq_on": "{{name}}'s {{skill}} is on again.",
                 "iq_off": "{{name}}'s {{skill}} is off. It does nothing in dungeons until you switch it back on."
             },
@@ -19900,6 +19907,7 @@
                 "gave-held": "Gave the {{item}} to {{name}}.",
                 "took-held": "Took the {{item}} back from {{name}}.",
                 "take-bag-full": "The bag is full ({{used}}/{{max}}), so the {{item}} stays with {{name}}. Give {{name}} an item from the bag to swap it out instead.",
+                "give-bag-full": "The bag is full ({{used}}/{{max}}), so {{name}} can't swap the {{held}} for the {{item}}. Make room in the bag first.",
                 "take-nothing": "{{name}} isn't holding anything.",
                 "revived": "The {{item}} activated! {{name}} was revived!",
                 "target-gone": "That Pokémon isn't here to use it on!",
@@ -20313,6 +20321,7 @@
                 "woke-on-new-floor": "You came to on the new floor. 1 HP, tread carefully!",
                 "carried-out": "{{name}} escaped and carried you out of the dungeon with them!",
                 "stranded": "Nobody on your team is left standing in the dungeon. Your team was sent back...",
+                "awaiting-return": "{{name}} lost connection. Your run waits up to {{minutes}} minutes for your team to come back...",
                 "caught-up": "You caught up with your team!",
                 "peer-defeated": "A teammate defeated {{name}}!",
                 "strike-lost": "{{name}}'s move didn't go through!",
@@ -20335,9 +20344,9 @@
             "bazaar": {
                 "broke": "You cannot afford that.",
                 "gone": "That is gone.",
-                "nobody-hurt": "Nobody here is hurt.",
+                "nobody-hurt": "Nobody here is missing HP or PP.",
                 "heal-lede": "Kirlia: “Let me see…” A warm light settles over the team.",
-                "healed": "Everyone was healed! ({{amount}} Poké)",
+                "healed": "Everyone's HP and PP were restored! ({{amount}} Poké)",
                 "belly-full": "You are full.",
                 "belly-lede": "Mime Jr.: “Eat up, eat up!”",
                 "belly-filled": "Your Belly was filled! ({{amount}} Poké)",
@@ -22190,6 +22199,11 @@
             "not_kept_guest": "This device could not keep a copy of your guest save, so starting a new save here loses it.",
             "caption_guest": "Your guest save",
             "adopt_guest": "Move it into this account"
+        },
+        "left_behind": {
+            "count_one": "1 registered Pokémon in this save will not come along. It stays on the account it was registered on.",
+            "count_other": "{{count}} registered Pokémon in this save will not come along. They stay on the account they were registered on.",
+            "help": "The developer can move registered Pokémon between accounts: ask in the #feedback forum on {{server}}, the game's Discord server."
         }
     },
     "common_units": {

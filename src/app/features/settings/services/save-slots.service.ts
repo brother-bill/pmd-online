@@ -13,7 +13,13 @@ import { StoryDevStateService } from '../../../core/services/dev-state/story-dev
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { clearLastSynced } from '../../../core/services/sync/last-synced';
-import { clearGuestOffered, clearSaveOwner, readSaveOwner, writeSaveOwner } from '../../../core/services/sync/save-owner';
+import {
+    clearGuestOffered,
+    clearSaveOwner,
+    readSaveOwner,
+    registeredLeftBehind,
+    writeSaveOwner,
+} from '../../../core/services/sync/save-owner';
 import { parkRevisionNotice } from '../../../core/services/sync/save-revision';
 import {
     activeSaveSlot,
@@ -169,6 +175,19 @@ export class SaveSlotsService {
      */
     resetsAccountCopy(): boolean {
         return this.auth.isSignedIn();
+    }
+
+    /**
+     * How many registered Pokémon in a picked file would stay behind if it
+     * were loaded now: signed in, and the save's own stamp names another
+     * account (`registeredLeftBehind`). Their seals stay on that account,
+     * so the confirm says so first. A guest loading a file moves nothing
+     * onto an account yet (the guest offer asks when it would), and a file
+     * with no stamp may be the player's own from before stamps: 0 for both.
+     */
+    registeredLeftBehind(blob: PmdSaveBlob): number {
+        const account = this.auth.isSignedIn() ? (this.auth.user()?.id ?? null) : null;
+        return account === null ? 0 : registeredLeftBehind(blob, account, true);
     }
 
     /**

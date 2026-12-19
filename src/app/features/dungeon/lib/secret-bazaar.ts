@@ -72,10 +72,31 @@ export interface BazaarSheet {
     offers: BazaarOffer[];
 }
 
+/** One party member as a keeper sees it. */
+export interface BazaarMember {
+    /** The entity id the move PP is tracked under. */
+    id: string;
+    speciesName: string;
+    stats: { hp: number; maxHp: number };
+}
+
+/**
+ * The party's move PP, which lives in the turn engine's PP tracker rather
+ * than on the member, so a keeper reads and refills it through here.
+ */
+export interface BazaarPartyPp {
+    /** Is any of this member's moves below its max PP? */
+    missing(id: string): boolean;
+    /** Every one of this member's moves back to its max PP. */
+    refill(id: string): void;
+}
+
 /** Everything a purchase needs to know about the party it acts on. */
 export interface BazaarParty {
     /** Leader first, then allies — a heal fills all of them. */
-    members: { speciesName: string; stats: { hp: number; maxHp: number } }[];
+    members: BazaarMember[];
+    /** Their move PP: Kirlia's heal refills it along with HP. */
+    pp: BazaarPartyPp;
     /** Current belly and its ceiling, for Mime Jr.'s sheet. */
     belly: number;
     maxBelly: number;
@@ -97,6 +118,11 @@ const BROKE = logLine('dungeon.log.bazaar.broke');
 const SOLD_OUT_KEY = 'story.bazaar.why.soldOut';
 /** The ware left the bag between the menu opening and the answer. */
 const GONE = logLine('dungeon.log.bazaar.gone');
+
+/** Kirlia has something to restore for this member: HP, or any move's PP. */
+function needsKirlia(member: BazaarMember, pp: BazaarPartyPp): boolean {
+    return member.stats.hp < member.stats.maxHp || pp.missing(member.id);
+}
 
 /**
  * What this keeper is offering right now.
@@ -120,7 +146,9 @@ export function bazaarSheet(
 
     switch (kind) {
         case 'heal': {
-            const hurt = party.members.some(m => m.stats.hp < m.stats.maxHp);
+            // Missing HP or missing PP: Kirlia restores both, so either one
+            // is something to sell (a Discord request, 2026-12-10).
+            const hurt = party.members.some(m => needsKirlia(m, party.pp));
             sheet.offers = [
                 {
                     id: 'heal',
@@ -240,11 +268,14 @@ export function applyBazaarOffer(
     switch (offerId) {
         case 'heal': {
             if (!afford(price)) return { ok: false, messages: [BROKE] };
-            const healed = party.members.filter(m => m.stats.hp < m.stats.maxHp);
+            const healed = party.members.filter(m => needsKirlia(m, party.pp));
             if (healed.length === 0) {
                 return { ok: false, messages: [logLine('dungeon.log.bazaar.nobody-hurt')] };
             }
-            for (const member of healed) member.stats.hp = member.stats.maxHp;
+            for (const member of healed) {
+                member.stats.hp = member.stats.maxHp;
+                party.pp.refill(member.id);
+            }
             store.spendCarriedMoney(price);
             return {
                 ok: true,

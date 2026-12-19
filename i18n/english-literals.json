@@ -75,8 +75,8 @@
             "reason": "internal 3: browser error text matched to detect a deleted database"
         },
         "src/app/core/services/database/save-storage-unavailable.ts": {
-            "count": 2,
-            "reason": "internal 2: degradation report message (CrashReportService), never rendered"
+            "count": 4,
+            "reason": "internal 4: degradation report messages (CrashReportService), never rendered, and WebKit's IndexedDB error text matched to classify a failed open"
         },
         "src/app/core/services/save-slots/save-slot-pointer.ts": {
             "count": 1,
@@ -607,7 +607,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1487,
+            "count": 1488,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -667,8 +667,8 @@
             "reason": "internal 8: catalog validator fail() message, thrown at load/spec only"
         },
         "src/app/shared/config/music-registry.ts": {
-            "count": 214,
-            "reason": "internal 212: doc field why (Dev tools Music page / docs only); dev-only 2: BOSS_*_BGM boss label, shown only on the Dev tools Music page (music-usage.ts)"
+            "count": 218,
+            "reason": "internal 216: doc field why (Dev tools Music page / docs only); dev-only 2: BOSS_*_BGM boss label, shown only on the Dev tools Music page (music-usage.ts)"
         },
         "src/app/shared/config/pit-config.ts": {
             "count": 1,

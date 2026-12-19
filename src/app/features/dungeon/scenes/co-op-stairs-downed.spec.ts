@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { PartyDropMemory } from '../lib/coop-downed-exit';
 import { DungeonScene } from './dungeon.scene';
 
 /**
@@ -47,6 +48,8 @@ function harness(options: { selfHp: number; teammates: { peerId: string; hp: num
             isDownedShared: () => false,
         },
         dungeonTurnStore: { floorNumber: () => FLOOR, addMessage: vi.fn() },
+        run: { runInstanceId: () => 'run-1' },
+        partyDrops: new PartyDropMemory(),
         playerAdapter: { stats: { hp: options.selfHp } },
         stairsVote: null,
         waitingAtStairs: false,

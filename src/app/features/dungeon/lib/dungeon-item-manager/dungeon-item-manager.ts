@@ -176,6 +176,10 @@ export class DungeonItemManager {
             config,
             count,
         };
+        // Held from the moment it exists: a throw in the art or label work
+        // below must not leave a sprite nothing can take down.
+        const key = `${x},${y}`;
+        this.items.set(key, placedItem);
 
         // A furniture piece shows its own art, as the bag does. Not loaded
         // yet (an item dropped mid-floor): the stand-in shows until it is.
@@ -188,9 +192,6 @@ export class DungeonItemManager {
                 this.requestArt(art, true);
             }
         }
-
-        const key = `${x},${y}`;
-        this.items.set(key, placedItem);
 
         if (count > 1 && config.stackable) {
             this.updateStackDisplay(placedItem);
@@ -263,11 +264,11 @@ export class DungeonItemManager {
                 strokeThickness: 3,
             },
         );
+        // Track it on the item at once — an untracked label survived the
+        // pickup (sprite vanished, the number stayed floating on the tile)
+        item.countText = countText;
         countText.setOrigin(0.5);
         countText.setDepth(item.sprite.depth + 1);
-        // Track it on the item — an untracked label survived the pickup
-        // (sprite vanished, the number stayed floating on the tile)
-        item.countText = countText;
     }
 
     removeItem(x: number, y: number) {

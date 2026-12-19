@@ -17,6 +17,7 @@ import { CrashReportService } from '../../../../../core/services/crash-report/cr
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { DEFAULT_TEAM_NAME } from '../../../../../shared/lib/team/team-name';
+import { COMMUNITY_LINKS } from '../../../../../shared/config/community-links.config';
 import {
     SaveSlotsService,
     type SaveResetOutcome,
@@ -282,6 +283,7 @@ export class SaveSlotsSectionComponent {
     private readonly save = inject(SaveService);
     private readonly files = inject(SaveFileService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly serverName = inject(COMMUNITY_LINKS).discordServerName;
     private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
 
     protected readonly slotIds = SAVE_SLOT_IDS;
@@ -415,9 +417,19 @@ export class SaveSlotsSectionComponent {
             current,
             date: Number.isNaN(exported.getTime()) ? read.exportedAt : localDay(exported),
         };
+        // Registered Pokémon whose seals stay on the account the file names
+        // (player report 2026-12-12): said in the body, before the answer.
+        const leftBehind = this.slots.registeredLeftBehind(read.blob);
+        const body = [this.t('saveSlots.file.confirm.body', params)];
+        if (leftBehind > 0) {
+            body.push(
+                this.t(leftBehind === 1 ? 'save_recovery.left_behind.count_one' : 'save_recovery.left_behind.count_other', { count: leftBehind }),
+                this.t('save_recovery.left_behind.help', { server: this.serverName }),
+            );
+        }
         const confirmed = await this.dialogs.confirm({
             title: this.t('saveSlots.file.confirm.title', params),
-            body: this.t('saveSlots.file.confirm.body', params),
+            body: body.join(' '),
             note: this.t(this.slots.resetsAccountCopy() ? 'saveSlots.file.confirm.noteAccount' : 'saveSlots.file.confirm.note', params),
             confirmLabel: this.t('saveSlots.file.confirm.load', params),
             cancelLabel: this.t('saveSlots.confirm.cancel'),

@@ -348,6 +348,20 @@ describe('chess as a MinigameDef', () => {
         );
     });
 
+    it('view(): turns the board for black only (white and spectators read it from rank 1)', () => {
+        const state: ChessState = { position: initialPosition(), moves: [], claimed: null };
+        expect(CHESS.view(state, { seat: 0 }).flipped).toBe(false);
+        expect(CHESS.view(state, { seat: null }).flipped).toBe(false);
+        expect(CHESS.view(state).flipped).toBe(false);
+        const black = CHESS.view(state, { seat: 1 });
+        expect(black.flipped).toBe(true);
+        // The cells stay in the engine's order: a turned view is drawn, not re-indexed.
+        expect(black.cells[squareFromName('d1')].labelKey).toBe('story.yard.chess.cell.gang-queen');
+        expect(black.cells[squareFromName('e1')].labelKey).toBe('story.yard.chess.cell.gang-king');
+        expect(black.cells[squareFromName('d8')].labelKey).toBe('story.yard.chess.cell.rascal-queen');
+        expect(black.cells[squareFromName('e8')].labelKey).toBe('story.yard.chess.cell.rascal-king');
+    });
+
     it('makeMove leaves the source position untouched', () => {
         const position = initialPosition();
         const snapshot = JSON.stringify(position);

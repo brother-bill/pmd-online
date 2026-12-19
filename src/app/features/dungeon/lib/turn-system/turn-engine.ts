@@ -1666,6 +1666,24 @@ export class TurnEngine implements TurnEngineContext {
 
     private readonly pendingPpRestore = new Map<string, number[]>();
 
+    /**
+     * True when any of a tracked entity's moves is below its max PP — what
+     * Kirlia's paid heal reads to decide whether there is anything to sell
+     * (doc 30 §1.3.2). An entity with no tracked moves is missing none.
+     */
+    isMissingPp(entityId: string): boolean {
+        return (this.ppTracker.getMoveSlotsForEntity(entityId) ?? []).some(s => s.currentPp < s.maxPp);
+    }
+
+    /**
+     * Every move of a tracked entity back to its max PP (Kirlia's paid heal).
+     * The HUD hears it through the `syncEntities` that follows every stall
+     * visit (`visitBazaarStall`).
+     */
+    restoreAllPp(entityId: string): void {
+        this.ppTracker.restoreAllPP(entityId);
+    }
+
     async run(): Promise<void> {
         if (this.halted) return;
         this.running = true;
@@ -2314,12 +2332,9 @@ export class TurnEngine implements TurnEngineContext {
 
             }
 
-            // Ensure all living enemies return to idle at end of enemy phase
-            for (const enemy of enemies) {
-                if (enemy.stats.hp > 0) {
-                    enemy.returnToIdle?.();
-                }
-            }
+            // Everyone who walked this round settles into idle with the
+            // leader: the foes, and the partners (`settleIdle`).
+            this.settleIdle(enemies);
 
             if (!this.running) break;
 
@@ -2439,8 +2454,10 @@ export class TurnEngine implements TurnEngineContext {
 
     /**
      * Equip a bag item as a party member's held item (doc 06 §3.5). Any
-     * item they already held swaps back into the bag — net slot change is
-     * zero, so the bag cap can't reject it.
+     * item they already held swaps back into the bag. Giving a single frees
+     * its own slot for it, but one off a stack (Apple x5) frees nothing, so
+     * a full bag refuses the swap before anything moves (Discord,
+     * 2026-12-13: the held Farsight Specs used to vanish).
      */
     private giveHeldItem(itemKey: string, targetId: string): void {
         const target = this.partyMember(targetId);
@@ -2472,6 +2489,19 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         const returned = target.heldItem ?? null;
+        // …and what comes off has to fit back in the bag once the given
+        // copy has left it. Refused before the bag is touched, like the two
+        // above: a dropped held item is not a trade the player agreed to.
+        if (returned && !this.store.hasRoomForSwap(itemKey, returned)) {
+            this.addMessage('dungeon.log.item.give-bag-full', {
+                item: def.name,
+                held: getItemDef(returned)?.name ?? returned,
+                name: who(target),
+                used: this.store.inventorySlots(),
+                max: this.store.bagCap(),
+            });
+            return;
+        }
         this.store.removeFromInventory(itemKey, 1);
         if (returned) {
             this.applyHeldStatBonuses(target, returned, -1);
@@ -3876,12 +3906,34 @@ export class TurnEngine implements TurnEngineContext {
             if (!(await this.runEnemyAttack(enemy, action))) { fought = false; break; }
         }
         if (fought && this.running) fought = await this.runLateSwings(lateAllyAttacks, lateEnemies);
-        for (const enemy of fastEnemies) {
-            if (enemy.stats.hp > 0) enemy.returnToIdle?.();
-        }
+        this.settleIdle(fastEnemies);
 
         this.store.syncEntities(this.snapshotEntities());
         return fought && this.running;
+    }
+
+    /**
+     * End of a round or a speed sub-round: every living body that may have
+     * walked goes back to idle once its walk cycle ends (`returnToIdle`),
+     * the given foes and every partner of this client. A partner's walk does
+     * not idle on landing (a trailing partner walks on with the leader), and
+     * with nothing settling it, a partner that took one step kept walking on
+     * the spot until the player acted again (Discord report 2026-12-19). A
+     * peer's mirror is its own client's to animate (FloorSync). While the
+     * leader is in a step the party walks on, so nobody idles until he stops.
+     */
+    private settleIdle(enemies: readonly DungeonEntity[]): void {
+        // His landing frame, drawn past the tile, is the one between two
+        // steps of a held direction (`landingOvershoot`).
+        const walkingOn = () =>
+            this.playerAdapter.currentStep?.() != null || this.playerAdapter.landingOvershoot?.() != null;
+        for (const enemy of enemies) {
+            if (enemy.stats.hp > 0) enemy.returnToIdle?.(walkingOn);
+        }
+        for (const ally of this.entityGrid.getAllAllies()) {
+            if (ally.isRemotePeer || ally.stats.hp <= 0) continue;
+            ally.returnToIdle?.(walkingOn);
+        }
     }
 
     /**
@@ -4519,23 +4571,37 @@ export class TurnEngine implements TurnEngineContext {
     private readonly speedBoostCounters = new Map<string, number>();
 
     /**
-     * Speed Boost ability: every N turns a party member spends on the floor,
-     * its travel speed rises one level (1→2→3→4). Owner-authoritative (only the
-     * player's own party); the seeded turn count is deterministic.
+     * Speed Boost ability: a party member's travel speed rises one level
+     * (1→2→3→4) as it arrives on a floor (`applyFloorEntryAbilities`: every
+     * floor, the first and a resumed one included), and again every N turns
+     * it spends there after that (player report 2026-12-10, owner's call: a
+     * counter that started at 0 on each floor almost never reached N).
+     * Owner-authoritative (only the player's own party); no draws.
      */
     private tickSpeedBoost(member: DungeonEntity): void {
         const interval = abilitySpeedBoostInterval(member);
         if (interval <= 0 || member.stats.hp <= 0) return;
         const progress = (this.speedBoostCounters.get(member.id) ?? 0) + 1;
         if (progress >= interval && member.stats.travelSpeed < 4) {
-            this.speedBoostCounters.set(member.id, 0);
-            // Permanent (the ability's own clock is the counter), so it goes
-            // under any timed slow rather than being wiped when that ends.
-            raiseTravelSpeedBase(member.stats, 1);
-            this.addMessage('dungeon.log.ability.speed-boost', { name: who(member) });
+            this.raiseSpeedBoost(member);
         } else {
             this.speedBoostCounters.set(member.id, progress);
         }
+    }
+
+    /** Speed Boost's arrival rise: the first level, and the clock to the next starts now. */
+    private applySpeedBoostOnArrival(member: DungeonEntity): void {
+        if (abilitySpeedBoostInterval(member) <= 0 || member.stats.hp <= 0) return;
+        if (member.stats.travelSpeed < 4) this.raiseSpeedBoost(member);
+        else this.speedBoostCounters.set(member.id, 0);
+    }
+
+    private raiseSpeedBoost(member: DungeonEntity): void {
+        this.speedBoostCounters.set(member.id, 0);
+        // Permanent (the ability's own clock is the counter), so it goes
+        // under any timed slow rather than being wiped when that ends.
+        raiseTravelSpeedBase(member.stats, 1);
+        this.addMessage('dungeon.log.ability.speed-boost', { name: who(member) });
     }
 
     private applyNaturalRegen(): void {
@@ -7445,8 +7511,9 @@ export class TurnEngine implements TurnEngineContext {
      * The abilities that act as their holder arrives on a floor (#6486, part
      * 10; pmd-ability-effects.ts, "Floor entry and travel speed"): everyone,
      * as a floor begins, or a late spawn as it lands. Slow Start lays its
-     * tagged slow, Intrepid Sword and Dauntless Shield raise a stage, and
-     * Supersweet Syrup takes a stage of evasion off each foe in its reach.
+     * tagged slow, Intrepid Sword and Dauntless Shield raise a stage, a team
+     * Speed Boost raises travel speed a level, and Supersweet Syrup takes a
+     * stage of evasion off each foe in its reach.
      *
      * Only the bodies this client owns are changed: its leader and local
      * allies, and the enemies on the floor's authority (solo, or the floor
@@ -7475,7 +7542,12 @@ export class TurnEngine implements TurnEngineContext {
             // state, `statsAfterRebuild`), so a team body takes its own form
             // back. Illusion: a team body puts its guise on again.
             this.applyAbilityStateForme(holder);
-            if (!isEnemy(holder)) holder.stats.illusion = teamIllusionGuise(holder, this.illusionTeam());
+            if (!isEnemy(holder)) {
+                holder.stats.illusion = teamIllusionGuise(holder, this.illusionTeam());
+                // Speed Boost is the team's (as its turn clock is,
+                // `tickSpeedBoost`): the first level as it walks in.
+                this.applySpeedBoostOnArrival(holder);
+            }
             for (const change of abilityFloorEntryStages(holder)) {
                 const landed = CombatResolver.applyAbilityStages(
                     this,

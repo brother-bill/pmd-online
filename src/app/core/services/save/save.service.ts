@@ -1,4 +1,5 @@
 import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
+import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
 import { Injectable, inject, isDevMode } from '@angular/core';
@@ -61,6 +62,7 @@ import {
     yardRecordsForDay,
 } from '../../../shared/lib/minigames/yard-tickets';
 import {
+    ALTCOLOR_LOOK_MAX,
     getPMDSpriteInfo,
     getPMDSpecies,
     iqGainFor,
@@ -128,6 +130,7 @@ import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 import { checkNickname, type NicknameCheck } from '../../../shared/lib/team/pokemon-nickname';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
 import { blobSuspendedRuns, mergeSuspendedRuns, suspendedRunKey } from './suspended-runs';
+import { withUniqueItemRows } from './blob-item-rows';
 import { LoggerService } from '../logger/logger.service';
 
 const PROFILE_ID = 'main';
@@ -1368,7 +1371,11 @@ export class SaveService {
                 `${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}`,
             species,
             dexNo: parseInt(getPMDSpriteInfo(species).spriteId, 10) || 0,
-            level,
+            // Never above the cap, whoever computed the level: a recruit,
+            // a trial prize or a grant over it (a level-105 Pit shiny,
+            // Discord 2026-12-12) made a row the save contract refuses, and
+            // `level-cap-repair.ts` only mends it on the next open.
+            level: Math.min(MAX_LEVEL, level),
             xp: opts.xp ?? 0,
             moves: opts.moves ?? [],
             heldItem: opts.heldItem ?? null,
@@ -1893,6 +1900,35 @@ export class SaveService {
         });
         const after = written.toJSON() as PmdRosterEntry;
         if (before.forme !== after.forme) this.rosterIdentity.publish({ before, after });
+        return true;
+    }
+
+    /**
+     * Give one of the team's Pokémon a look (schema v16): alt n of its
+     * species' alternate colors (altcolor-look.ts), or null for its usual
+     * colors, which DELETES the key so it carries nothing, as one saved
+     * before v16 does. Anything but a whole number from 1 to
+     * `ALTCOLOR_LOOK_MAX` is the usual colors too. Which looks a Pokémon may
+     * pick is the caller's check (`lookChoices`); this only stores. False
+     * when the member is not on the roster.
+     *
+     * The look is how it is drawn everywhere, so a change is announced on
+     * `RosterIdentityService`, as a forme switch is: the town walker repaints
+     * while the Register is still open.
+     */
+    async setLook(id: string, look: number | null): Promise<boolean> {
+        const collections = await this.db.collections();
+        const doc = await collections.pmdRoster.findOne(id).exec();
+        if (!doc) return false;
+        const kept = typeof look === 'number' && Number.isInteger(look) && look >= 1 && look <= ALTCOLOR_LOOK_MAX;
+        const before = doc.toJSON() as PmdRosterEntry;
+        // A modify, not a patch, for the reason `setNickname` gives.
+        const written = await doc.incrementalModify(current => {
+            const { look: _former, ...rest } = current;
+            return kept ? { ...rest, look } : rest;
+        });
+        const after = written.toJSON() as PmdRosterEntry;
+        if (before.look !== after.look) this.rosterIdentity.publish({ before, after });
         return true;
     }
 
@@ -3721,7 +3757,12 @@ export class SaveService {
     async importBlob(blob: PmdSaveBlob, options: ImportBlobOptions = {}): Promise<ImportBlobResult> {
         // Refuse malformed input BEFORE invalidating the current save/run.
         const validated = PmdSaveBlobSchema.parse(blob);
-        return this.db.replaceSave(() => this.importSaveBlob(validated, options));
+        // And one row per item id, also before anything is wiped: a second
+        // row of one item is a CONFLICT on insert, halfway through the
+        // import, with the save already gone (`withUniqueItemRows`).
+        const { blob: unique, merged } = withUniqueItemRows(validated);
+        if (merged.length) this.logger.warn('save/import-merged-duplicate-rows', merged);
+        return this.db.replaceSave(() => this.importSaveBlob(unique, options));
     }
 
     private async importSaveBlob(blob: PmdSaveBlob, options: ImportBlobOptions): Promise<ImportBlobResult> {
