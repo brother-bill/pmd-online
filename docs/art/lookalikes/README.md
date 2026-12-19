@@ -34,9 +34,10 @@ Specs) and the Plain Seed were not drawn, and keep the sprite they wear.
 
 ## How they were staged
 
-`node scripts/lookalike-art/stage-icons.mjs <folder of the posted PNGs>`
-writes the nine files; `--check` fails when a staged file differs from what
-the posted ones give. Every item sprite the game draws is 16×16 at 1×
+The posted files are committed as painnodanna posted them, unmodified, under
+`posted/`. `node scripts/lookalike-art/stage-icons.mjs docs/art/lookalikes/posted`
+writes the nine files under `cdn/`; with `--check` it fails when a staged
+file differs from what the posted ones give. Every item sprite the game draws is 16×16 at 1×
 (`BALANCE.floorItemArtPx`), and the posted sprites are about 12 px, so the
 script:
 
@@ -46,6 +47,10 @@ script:
    lies on a tile exactly where the real item does;
 3. refuses a sprite wider or taller than 16 px, or one with no transparent
    background, rather than shrink it or cut it out.
+
+Every posted sprite turned out to be exactly as big as its counterpart's
+pixels (12×12, the two pebbles 12×9, the Mix Elixir 10×16), so each sits
+pixel for pixel over the item it imitates.
 
 ## Upload and credit
 

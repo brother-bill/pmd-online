@@ -3129,6 +3129,7 @@ export const CREDITS: CreditsData = {
                 "Hideki Sakamoto",
                 "Keisuke Ito",
                 "Ken-ichi Saito",
+                "painnodanna",
                 "Yoshihiro Maeda"
             ]
         },
