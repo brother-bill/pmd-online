@@ -59,9 +59,10 @@ import { AMBIENCE_BGM } from '../../../shared/config/music-registry';
  *
  * WANTED (not generated yet, so its row says `shipped: false`):
  *
- * - **The wind on the summit** (`sound/ambience/summit-wind.mp3`): a gray
- *   blizzard high on a mountain, a steady roar with gusts rising and
- *   falling, snow hissing past, no voices, no music.
+ * - **The wind on the summit** (`sound/ambience/summit-wind.mp3`): doc
+ *   70's blizzard, a steady roar with gusts rising and falling and snow
+ *   hissing past. "a gray blizzard high on a mountain, a steady roar with
+ *   gusts rising and falling, snow hissing past, no voices, no music".
  *
  * - **Acts 3 and 4** (doc 70 §11 and §14 item 18, doc 71 §12 and §15 item
  *   18, ticket #6495): the rows below `summit-wind`, each a PURE loop (no
@@ -71,7 +72,10 @@ import { AMBIENCE_BGM } from '../../../shared/config/music-registry';
  *   format as the sea and the lake: 25-30 s, seamless, stereo 44.1 kHz,
  *   160 kbps LAME mp3 with the gapless header, mastered near -25 LUFS (the
  *   sea's), no music, no words anyone could make out. The prompt each
- *   starts from is the brief's last sentence. Doc 70's blizzard loop is
+ *   starts from is the brief's last sentence, and
+ *   `pnpm run generate:story-sound` (`scripts/audio/story-sound-briefs.ts`)
+ *   sends it word for word, with ElevenLabs' `loop`, and masters the take
+ *   to that format in `cdn-upload/`. Doc 70's blizzard loop is
  *   `summit-wind` above.
  *   - `clocks-out-of-step` (`sound/ambience/clocks-out-of-step.mp3`): the
  *     square skipping (A3-0b) and Temporal Tower (A3-1b). Many clocks

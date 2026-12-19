@@ -10,11 +10,14 @@
  * every cutscene cue (`battleSfxPath`: `sound/battle/<key>.mp3`). Until its
  * file is on the CDN it says `shipped: false`, and then it plays its
  * `standIn` (a sound already on the CDN) or nothing at all: an unshipped key
- * is never asked for, so nothing 404s. Shipping one is: encode it
- * (`pnpm run encode:mp3 -- <file> <key>`), upload it, flip `shipped`, add
- * the key to `battle-sfx-keys.ts` (`scripts/audio/list-battle-sfx-keys.ts`
- * finds it once it answers 200), and add its row to
- * `public/asset-attribution/audio.json`.
+ * is never asked for, so nothing 404s. Shipping one is: make it
+ * (`pnpm run generate:story-sound`, which generates, masters and encodes
+ * every unshipped row of this file and `ambience-registry.ts` into
+ * `cdn-upload/`; its table is `scripts/audio/story-sound-briefs.ts`),
+ * upload it, flip `shipped` (`generate:story-sound -- --status` names the
+ * rows the CDN answers for), add the key to `battle-sfx-keys.ts`
+ * (`scripts/audio/list-battle-sfx-keys.ts` finds it once it answers 200),
+ * and add its row to `public/asset-attribution/audio.json`.
  *
  * Mastering, for every row: stereo, 44.1 kHz, the head trimmed to the first
  * audible sample (the cue fires on its line), about -12 LUFS integrated and
@@ -39,7 +42,13 @@
  *   sourcing: a recording (a licensed or CC0 hand-bell take) is preferred
  *   over a generation; a generation's prompt: "single strike of a small
  *   brass hand bell, held still, clear warm ring decaying naturally, close
- *   and intimate, no reverb, no music".
+ *   and intimate, no reverb, no music". SOURCED 2026-12-19: the single
+ *   strike of a 15 cm bell from "striking a Bell (15cm large)", stephan,
+ *   PDSounds record 517, public domain, on Wikimedia Commons (the excerpt
+ *   and why that strike: `HAND_BELL` in `story-sound-briefs.ts`). 4.6 s,
+ *   -25.6 LUFS at -3.0 dBTP: a struck bell is nearly all peak, so the
+ *   ceiling holds it about 5 dB under the stand-in at the strike. Its MP3
+ *   waits in `cdn-upload/` for the owner's audition and upload.
  * - **The name returned** (`EVT_Name_Returned`; doc 71 A4-7a, doc 14 §6).
  *   "The nameplate's last ▯ goes, letter by letter, and the name rings: a
  *   small chime of the UI." A short bright two- or three-note glint, rising,
