@@ -404,12 +404,15 @@ floor", `BALANCE.wonderTileFloorChance`), and it is not what #7227 asks.
 So it is listed, not recommended.
 
 Either change moves floor layouts, so whoever builds it bumps
-`GENERATOR_VERSION` (`generator-version.ts`, 20 today) and the pinned
+`GENERATOR_VERSION` (`generator-version.ts`, 20 when this was measured) and the pinned
 version in `floor-purity.spec.ts`.
 
 ## Open items
 
-- #7227: the per-house trap cap; §5 is the recommendation, the owner picks.
+- none (built while this audit was open) #7227, the per-house trap cap:
+  generator 21 (#3123) lays at most 2 traps in a house from DL 15, 1 at
+  DL 12-14 and none below, and gives DL 9-11 one trap a floor. §5 records
+  what was measured before it.
 - #6899: stays an idea (owner); nothing here builds it.
 
 ## Sources

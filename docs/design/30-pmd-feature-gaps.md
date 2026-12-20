@@ -176,7 +176,8 @@ and the scene now queues them from the table rather than a literal list.
 #### 1.3.1 What the 2026-09-14 terrain pass did and did not do
 
 **Done.** Rivers and lakes generate again; the terrain kind is derived from
-the registry's theme tags (fire → lava, sky/space → chasm, else water) rather
+the registry's theme tags (fire → lava, sky/space → chasm, else water; since
+2026-12-19 from the tileset, `secondary-terrain.config.ts`) rather
 than a 105th registry column. Chasm joined the traversal rules as a *hole*,
 and falling is not modeled — a chasm is simply impassable to anyone who
 cannot cross it. It was airborne only until 2026-12-20; since then Ghost
