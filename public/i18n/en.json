@@ -357,6 +357,7 @@
             },
             "pit_rule": {
                 "copies": "Your team goes in as Lv {{level}} copies: levels gained inside do not come back out.",
+                "moves": "A copy keeps your moves when it could know them all by Lv {{level}}; otherwise it fights with that level's own moves.",
                 "segments": "Every {{floors}} floors the pit takes on the next dungeon's ground and Pokémon.",
                 "items": "Items are real: your bag goes in and comes out like any other run."
             },
