@@ -83,7 +83,7 @@ import {
 } from '../../../../shared/config/registry.config';
 import { RegistryService } from '../../../../core/services/registry/registry.service';
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
-import { classifyRejoinFollow } from './rejoin-follow';
+import { classifyRejoinFollow, squareRunStartWay } from './rejoin-follow';
 import { parkedRunResume } from '../../../dungeon/services/parked-resume';
 import { startPartyRun, type PartyRunResume } from './party-run-start';
 import { parkedDescentBeat } from './parked-descent';
@@ -389,7 +389,7 @@ import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../../shared/config
 import type { Mission } from '@singularity/pmd-contracts';
 import { peerFacing, townPose } from '../../../multiplayer/lib/presence-pose';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
-import { followRunIn } from '../district/town-run-follow';
+import { followRunIn, TownRunFollow } from '../district/town-run-follow';
 import { setOutIn } from './set-out-handoff';
 import { mountNoticeBoard, preloadNoticeBoard } from '../../../../core/scenes/district-kit/notice-board-prop';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
@@ -911,13 +911,52 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
-     * The square follows on the spot, as it always has: the gate is here,
-     * and this path's own dialogs (SOS, parked run, raid week) are the only
-     * questions. Every other town map asks Follow / Stay first.
+     * The square follows a fresh start on the spot, as it always has: the
+     * gate is here, and this path's own dialogs (SOS, parked run, raid week)
+     * are the only questions. Every other town map asks Follow / Stay first.
+     *
+     * A teammate's Resume of a parked run (doc 52 §6, owner 2026-12-19) goes
+     * to the party that was in it: a member holding their own copy of that
+     * run follows on the spot, and anyone else gets the Follow / Stay the
+     * other maps ask (`squareRunStartWay`), on the square's own follow path.
      */
     protected override onPartyRunStart(payload: RunStartPayload): void {
         if (this.run.isActive()) return;
-        void this.followPartyRun(payload);
+        if (payload.floor === undefined) {
+            void this.followPartyRun(payload);
+            return;
+        }
+        void this.takePartyResume(payload).catch(this.crashReports.reportRejection('hub/party-resume'));
+    }
+
+    /** The square's Follow / Stay for a resume of a run this member was not in. */
+    private resumeOffer?: TownRunFollow;
+
+    /** A teammate resumed a parked run: follow it if it is ours too, otherwise ask. */
+    private async takePartyResume(payload: RunStartPayload): Promise<void> {
+        const visit = this.hubVisitId;
+        const here = () => this.scene.isActive() && visit === this.hubVisitId;
+        const plan = classifyRejoinFollow(await this.db.listRunStates(), payload);
+        if (!here() || this.run.isActive()) return;
+        if (squareRunStartWay(plan, payload) === 'follow') {
+            await this.followPartyRun(payload);
+            return;
+        }
+        this.resumeOffer ??= new TownRunFollow({
+            dialogs: this.dialogService,
+            trans: this.trans,
+            isActive: () => this.scene.isActive(),
+            runActive: () => this.run.isActive(),
+            dungeonName: dungeonId => this.runDisplayName(dungeonId),
+            // Already in the square: the follow is taken here, not walked to.
+            leaveToFollow: arrival => {
+                void this.followPartyRun(arrival.followRun).catch(this.crashReports.reportRejection('hub/party-resume-follow'));
+            },
+        });
+        await this.resumeOffer.offer(
+            payload,
+            this.storyText('story.party.follow.resume_body', { floor: String(payload.floor ?? 1) }),
+        );
     }
 
     private tutorialPartyDeferred = false;

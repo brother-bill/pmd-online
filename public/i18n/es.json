@@ -5836,6 +5836,7 @@
             "follow": {
                 "title": "Tu equipo está entrando en {{dungeon}}",
                 "body": "¿Los sigues o te quedas aquí? Si los sigues, dejarás lo que estás haciendo ahora.",
+                "resume_body": "Vuelven a una expedición que dejaron en pausa en el S{{floor}}, en la que tú no estabas. ¿Los sigues o te quedas aquí?",
                 "follow": "Seguir",
                 "stay": "Quedarse"
             },
