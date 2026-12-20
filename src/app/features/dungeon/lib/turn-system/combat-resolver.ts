@@ -1832,11 +1832,13 @@ export class CombatResolver {
         const gained: Record<string, number> = {};
         const lost: Record<string, number> = {};
         for (const key of PSYCH_UP_STAGES) {
-            const raised = target.stats.statStages[key] - NEUTRAL_STAGE;
+            // `?? NEUTRAL_STAGE`: a partial stage record (an old mirror, a
+            // spec's body) reads a missing stage as neutral, never as NaN.
+            const raised = (target.stats.statStages[key] ?? NEUTRAL_STAGE) - NEUTRAL_STAGE;
             if (raised <= 0) continue;
             target.stats.statStages[key] = NEUTRAL_STAGE;
             lost[key] = -raised;
-            const own = attacker.stats.statStages[key];
+            const own = attacker.stats.statStages[key] ?? NEUTRAL_STAGE;
             const next = Math.min(MAX_STAGE, own + raised);
             attacker.stats.statStages[key] = next;
             if (next !== own) gained[key] = next - own;
