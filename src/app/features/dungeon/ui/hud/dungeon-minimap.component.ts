@@ -533,8 +533,8 @@ export class DungeonMinimapComponent implements OnDestroy {
     readonly size = input<MinimapSize>('large');
 
     /**
-     * What this dungeon's secondary tiles are (`secondaryTerrainFor` of the
-     * run's dungeon, the scene's own rule), from the overlay: their colour
+     * What this dungeon's secondary tiles are (`secondaryTerrainFor` of the floor's
+     * tileset, the scene's own rule), from the overlay: their color
      * on the map and their name in the cursor's line.
      */
     readonly secondaryTerrain = input<SecondaryTerrainKind>('water');

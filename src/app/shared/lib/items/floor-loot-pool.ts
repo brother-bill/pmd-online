@@ -77,9 +77,8 @@ export const LOOT_THEME_BY_TAG: Readonly<Record<ThemeTag, ThemedLootTheme>> = {
 };
 
 /**
- * The loot theme of a run's tags: its FIRST tag's. Read the way
- * `secondaryTerrainFor` reads them, so a run with no tags (a debug floor, a
- * def that carries none) is `neutral` rather than an error.
+ * The loot theme of a run's tags: its FIRST tag's. A run with no tags (a
+ * debug floor, a def that carries none) is `neutral` rather than an error.
  */
 export function lootThemeFor(themeTags: readonly ThemeTag[] | undefined): LootTheme {
     const first = themeTags?.[0];
