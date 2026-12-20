@@ -322,11 +322,13 @@ export interface EventMap {
     [AppEvents.TRAP_SPENT]: { x: number; y: number; trapType: string };
     [AppEvents.FLOOR_ITEMS_CONSUMED]: {
         tiles: { x: number; y: number; itemKey: string; count: number }[];
-        /** `pickup`: an ally's Pickup ability took them (a pickup, with its
-         *  sound). `reinforcement`: a Pokémon trap turned them into
-         *  Pokémon, and nobody picked anything up. `blast`: an explosion
-         *  destroyed them. */
-        cause: 'pickup' | 'reinforcement' | 'blast';
+        /** `pickup`: an ally's Pickup ability took them, or a wild the
+         *  leader can see picked one up (a pickup, with its sound).
+         *  `unseen-pickup`: a wild out of the leader's sight picked one up,
+         *  so it leaves the floor without a sound. `reinforcement`: a
+         *  Pokémon trap turned them into Pokémon, and nobody picked anything
+         *  up. `blast`: an explosion destroyed them. */
+        cause: 'pickup' | 'unseen-pickup' | 'reinforcement' | 'blast';
     };
     [AppEvents.FLOOR_ADVANCED]: { floor: number };
     /** Arrival on a floor: the name and depth the card announces. */

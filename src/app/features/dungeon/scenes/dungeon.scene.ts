@@ -284,6 +284,7 @@ import { AmbienceService } from '../../../core/services/ambience/ambience.servic
 import { PopulationService } from '../../multiplayer/services/population.service';
 import { PickupSfxCue } from '../lib/pickup-sfx-cue';
 import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
+import { throwSfxFor } from '../../../shared/config/throw-sfx.config';
 import { GRAYPATCH_REVEAL_SFX } from '../../../shared/config/graypatch-sfx.config';
 import { SHINY_SIGHTING_SFX } from '../config/shiny-sighting-sfx.config';
 import { ShinySightings } from '../lib/shiny-sighting';
@@ -323,7 +324,7 @@ import {
 } from '../../../shared/lib/rendering/screen-flash';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent } from '../../../shared/lib/grid/grid-util';
-import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../lib/item-throw-animation';
+import { animateItemThrow, itemThrowArcs, itemThrowFlightMs, whirlThrower } from '../lib/item-throw-animation';
 import type { ItemThrowVisual } from '../lib/item-throw-animation';
 import { animateTrapSpring } from '../lib/trap-spring-animation';
 import { itemThrowPath } from '../lib/turn-system/item-throw-path';
@@ -5440,7 +5441,15 @@ export class DungeonScene extends BaseScene {
         const thrower = opts.whirl !== false && player && this.playerAdapter
             ? { direction: this.playerAdapter.direction, face: (dir: Direction8) => player.face(dir) }
             : undefined;
-        return animateItemThrow(this, data, thrower, { reducedMotion: prefersReducedMotion() });
+        return animateItemThrow(this, data, thrower, {
+            reducedMotion: prefersReducedMotion(),
+            // The item leaves the hand: its sound, on every screen that
+            // draws the flight (our own throw, a teammate's, the host's).
+            onLaunch: () => {
+                const sound = throwSfxFor(itemThrowArcs(data));
+                void this.battleSfx.play(sound.key, { volume: sound.volume });
+            },
+        });
     }
 
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
@@ -6407,10 +6416,12 @@ export class DungeonScene extends BaseScene {
             this.objectManager?.removeObject(data.x, data.y);
         });
 
-        // Floor items an ally's Pickup took, the Pokémon trap ate or a blast destroyed:
-        // re-render, and in a party claim the tiles so the stack vanishes
-        // for everyone (doc 10 §2). Only a pickup sounds like one, here and
-        // on every teammate's screen (`consumed` rides the claim).
+        // Floor items an ally's Pickup took, a wild picked up, the Pokémon
+        // trap ate or a blast destroyed: re-render, and in a party claim the
+        // tiles so the stack vanishes for everyone (doc 10 §2). Only a
+        // pickup sounds like one, here and on every teammate's screen
+        // (`consumed` rides the claim); a wild's out of the leader's sight
+        // (`unseen-pickup`) stays quiet.
         this.onBus(AppEvents.FLOOR_ITEMS_CONSUMED, data => {
             this.redrawFloorItems();
             const consumed = data.cause !== 'pickup';

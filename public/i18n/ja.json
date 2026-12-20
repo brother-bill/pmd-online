@@ -19404,7 +19404,8 @@
                 "tunnel-nothing": "まえに {{item}}で ほれる かべが ない。",
                 "mega-not-leader": "メガシンカ できるのは リーダーだけだ。 {{stone}}を つかうには {{name}}を リーダーにしよう。",
                 "egg": "{{item}}は つかえない。 バッグに いれて ダンジョンを あるけば かえるのを てつだえる。",
-                "dropped-carried": "{{name}}は {{item}}を おとした！"
+                "dropped-carried": "{{name}}は {{item}}を おとした！",
+                "wild-picked-up": "{{name}}は {{item}}を ひろった！"
             },
             "status": {
                 "poison": {

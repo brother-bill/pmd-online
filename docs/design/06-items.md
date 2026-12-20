@@ -1192,6 +1192,61 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
   the Y-Ray Specs on deep stalls), generator v19, above.
 - #6643 The Plain Seed's own icon, art order row 16.
 
+## §3.13 Wild Pokémon pick up floor items; the throw sound (owner, 2026-12-19)
+
+Epic #85, from a player's Discord list. Two regulars objected to allies or
+foes filling the bag with litter. The owner chose option 1 of four: enemies
+pick up floor items as in Explorers of Sky, with a log line, the pickup
+sound and a drop on KO. Allies do not pick up, foes get no IQ skills for now,
+and a throw gets a sound.
+
+**The rule** (`turn-system/wild-pickup.ts`). EoS's own routine is
+`TryNonLeaderItemPickUp` (pret/pmd-sky `src/overlay_29_0230F810.c`): a body
+that is not the leader and ends a step on a floor item takes it. A wild puts
+it in its one held slot, leaves it when that slot is full, and never takes a
+mission's item or a ware still in the shop. Here:
+
+- A wild with empty hands that ends a step on a floor item holds it
+  (`TurnEngine.wildPickUp`), on the floor's authority only: solo, or the
+  floor host in a party. It runs from the queued step drain the traps
+  spring in, after the walk, and draws nothing from the seeded stream.
+- Never a boss, a shopkeeper, a decoy or a teammate. Never a stack (a hand
+  holds one item and no count), a Poké pile, a shop ware, a mission's item,
+  or a category a Pokémon does not carry: a Key, a box, an Egg, furniture,
+  materials and tools stay where they are (`WILD_PICKUP_CATEGORIES`).
+- The held item works for its holder as it does for anyone (a Power Band's
+  Attack, `applyHeldStatBonuses`), and it drops where the holder faints
+  (`dropCarriedItem`, which already returned a Magician's or Pickpocket's
+  loot). A wild never uses what it holds.
+- The log line (`dungeon.log.item.wild-picked-up`) and the pickup sound come
+  only when the leader can see the tile (`canTarget`, the Z-targeting rule).
+  Out of sight it is a silent change, as a wild's walk over a trap is. Either
+  way the tile goes out as a party claim (`FLOOR_ITEMS_CONSUMED`, cause
+  `pickup` or `unseen-pickup`), so it leaves every teammate's floor.
+
+**The throw sound** (`shared/config/throw-sfx.config.ts`). The thrower
+already whirled before a launch (§3 item 6, `item-throw-animation.ts`), but
+a throw made no sound until a hit. Now the item leaving the hand plays
+PMD's own `DUN_Throw_Arc` for an arcing flight or `DUN_Throw_Spike` for a
+straight one (`itemThrowArcs`, the same rule the tween draws by), on every
+screen that draws the flight (`animateItemThrow`'s `onLaunch`). Both MP3s
+were encoded from the rip's Ogg into `cdn-upload/` and wait on the owner's
+upload (`PENDING_UPLOAD`); until then a throw stays silent.
+
+### Open items
+
+- none (owner's call, 2026-12-19): foes using what they hold (eating a
+  healing item when hurt, throwing a held throwable) and IQ skills for wild
+  Pokémon were left out of option 1.
+- none (accepted limit, shared with an ally's Pickup and the Pokémon trap):
+  in a party the floor host claims a wild's tile through the ordinary
+  claim. If the ledger refuses it (a teammate's claim on the same tile still
+  in flight, which needs that teammate to have stood there and left within
+  the round), `onClaimRejected` treats it as the host's own lost race and
+  takes one of that item out of the host's bag. A foe's held item is not on
+  the wire either, so after a host hands over, the new host's foes hold
+  nothing.
+
 ## §4 Effect execution
 
 Refactor `item-use-handler.ts` from a switch into an executor keyed by the

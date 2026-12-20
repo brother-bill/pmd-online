@@ -19404,7 +19404,8 @@
                 "tunnel-nothing": "No hay ningún muro delante que {{item}} pueda atravesar.",
                 "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}.",
                 "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar.",
-                "dropped-carried": "¡A {{name}} se le cayó {{item}}!"
+                "dropped-carried": "¡A {{name}} se le cayó {{item}}!",
+                "wild-picked-up": "¡{{name}} recogió {{item}}!"
             },
             "status": {
                 "poison": {
