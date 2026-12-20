@@ -41,6 +41,7 @@ import {
     type SentryDutyState,
 } from '../../../lib/sentry-duty/sentry-duty';
 import { claimSentryDutyDay, sentryDutyPaidToday } from '../../../lib/sentry-duty/sentry-duty-day';
+import { loadSentryFootprint, sentryDutyFootprint } from '../../../lib/sentry-duty/sentry-duty-footprints';
 import { loadSentrySilhouette } from '../../../lib/sentry-duty/sentry-duty-silhouette';
 
 /** Where the watch is: offered, being played, or over. */
@@ -68,6 +69,23 @@ export const SENTRY_SILHOUETTES = new InjectionToken<(species: string) => Promis
         return (species: string) => loadSentrySilhouette(options, species);
     },
 });
+
+/**
+ * A visitor's footprint print: the card's CDN key → the print repainted as a
+ * data URL (`loadSentryFootprint`), or null when it cannot be had. A token
+ * for the same reason as `SENTRY_SILHOUETTES`.
+ */
+export const SENTRY_FOOTPRINTS = new InjectionToken<(key: string) => Promise<string | null>>('SENTRY_FOOTPRINTS', {
+    providedIn: 'root',
+    factory: () => {
+        const assets = inject(AssetService);
+        const options = { resolveUrl: (key: string) => assets.getAssetUrl(key) };
+        return (key: string) => loadSentryFootprint(options, key);
+    },
+});
+
+/** The footprint card beside the silhouette: a print, or the bare sand of a visitor that leaves none. */
+export type SentryFootprintCard = { readonly blank: false; readonly url: string } | { readonly blank: true };
 
 /** The make-room panel's `story.grant.from.*` suffix for the day's item. */
 export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
@@ -106,6 +124,14 @@ export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
  * SPRITE painted in one ink (`sentry-duty-silhouette.ts`), so the image
  * itself holds no color; it cannot be dragged, selected or long-pressed
  * (pointer events pass through it), and no attribute names the species.
+ *
+ * **The footprint sits beside it** (owner 2026-12-20,
+ * `sentry-duty-footprints.ts`): the print on a sand card the dialog draws,
+ * or the bare sand for a visitor that leaves no footprint, captioned so the
+ * empty card reads as a clue and not as missing art. A species with no card
+ * gets no slot at all, and a print that has not loaded shows nothing (never
+ * the bare sand, which would say the wrong thing). Like the silhouette it is
+ * decoration over the text clue, and repainted so its `src` names nothing.
  */
 @Component({
     selector: 'app-sentry-duty-dialog',
@@ -139,6 +165,18 @@ export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
                                 <ng-container [ngTemplateOutlet]="shape" />
                             }
                         </div>
+                        @if (footprint(); as card) {
+                            <div class="footprint" aria-hidden="true">
+                                <span class="sand" [class.blank]="card.blank">
+                                    @if (!card.blank) {
+                                        <img class="print" [src]="card.url" alt="" draggable="false" />
+                                    }
+                                </span>
+                                <span class="footprint-caption">
+                                    {{ t(card.blank ? 'story.sentry_duty.ui.no_footprint' : 'story.sentry_duty.ui.footprint') }}
+                                </span>
+                            </div>
+                        }
                         <ng-template #shape>
                             @if (silhouetteUrl(); as url) {
                                 <img class="silhouette" [class.walk-in]="walkIn()" [src]="url" alt="" draggable="false" />
@@ -310,6 +348,43 @@ export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
                     transform: none;
                 }
             }
+            /* The footprint card: the print on packed sand, drawn here at
+               2x the 32 px art (doc 87 section 5.3). The sand's grain edge is
+               an inset ring so the print keeps the whole 64 px box. */
+            .footprint {
+                flex: 0 0 auto;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 2px;
+                width: 64px;
+                pointer-events: none;
+                user-select: none;
+                -webkit-user-select: none;
+                -webkit-user-drag: none;
+                -webkit-touch-callout: none;
+            }
+            .sand {
+                display: block;
+                width: 64px;
+                height: 64px;
+                background: #d9bf8c;
+                box-shadow: inset 0 0 0 2px #c9ab74;
+                border-radius: 2px;
+            }
+            .print {
+                display: block;
+                width: 64px;
+                height: 64px;
+                image-rendering: pixelated;
+                pointer-events: none;
+                -webkit-user-drag: none;
+            }
+            .footprint-caption {
+                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
+                line-height: 1.3;
+                text-align: center;
+            }
             .clue-box {
                 flex: 1 1 auto;
                 min-width: 0;
@@ -383,6 +458,7 @@ export class SentryDutyDialogComponent {
     private readonly sync = inject(SyncService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly silhouettes = inject(SENTRY_SILHOUETTES);
+    private readonly footprints = inject(SENTRY_FOOTPRINTS);
     private readonly crashReports = inject(CrashReportService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -396,6 +472,10 @@ export class SentryDutyDialogComponent {
     protected readonly summary = signal<readonly string[]>([]);
     /** Each visitor species' painted silhouette (a data URL), once loaded. */
     private readonly silhouetteUrls = signal<Readonly<Record<string, string>>>({});
+    /** Each footprint card's repainted print (a data URL) by CDN key, once loaded. */
+    private readonly footprintUrls = signal<Readonly<Record<string, string>>>({});
+    /** Prints that could not be had this visit: asked for once, not on every deal. */
+    private readonly footprintMisses = new Set<string>();
 
     /** The game day the dialog opened on: the paid watch belongs to it. */
     private dayKey = '';
@@ -471,6 +551,23 @@ export class SentryDutyDialogComponent {
         return this.silhouetteUrls()[visitor.answer] ?? null;
     });
 
+    /**
+     * The visitor's footprint card, beside the silhouette and on the same
+     * clue: the bare sand for a visitor that leaves no footprint, the print
+     * once it has loaded, and nothing for a species with no card.
+     */
+    protected readonly footprint = computed((): SentryFootprintCard | null => {
+        const state = this.state();
+        const visitor = state?.visitors[state.current];
+        if (!state || !visitor) return null;
+        if (!revealedClues(state).some(clue => clue.silhouette)) return null;
+        const footprint = sentryDutyFootprint(visitor.answer);
+        if (!footprint) return null;
+        if (footprint.kind === 'blank') return { blank: true };
+        const url = this.footprintUrls()[footprint.key];
+        return url ? { blank: false, url } : null;
+    });
+
     /** Deal a watch: today's paid one if it is still to be taken, else practice. */
     protected async start(): Promise<void> {
         if (this.phase() === 'watch' || this.phase() === 'loading' || this.starting) return;
@@ -504,6 +601,7 @@ export class SentryDutyDialogComponent {
         this.outcome = undefined;
         this.phase.set('watch');
         void this.preloadSilhouettes(state);
+        void this.preloadFootprints(state);
         this.announcement.set(
             [paid ? '' : this.t('story.sentry_duty.ui.practice_start'), this.visitorLine(state)]
                 .filter(Boolean)
@@ -663,6 +761,25 @@ export class SentryDutyDialogComponent {
                 if (url) this.silhouetteUrls.update(urls => ({ ...urls, [visitor.answer]: url }));
             } catch {
                 /* no sprite: the blank shape and the text clues carry it */
+            }
+        }
+    }
+
+    /** Repaint every visitor's footprint print, in the order they come. Decoration: a miss shows no card. */
+    private async preloadFootprints(state: SentryDutyState): Promise<void> {
+        for (const visitor of state.visitors) {
+            if (this.destroyRef.destroyed) return;
+            const footprint = sentryDutyFootprint(visitor.answer);
+            if (footprint?.kind !== 'print') continue;
+            const { key } = footprint;
+            if (this.footprintUrls()[key] || this.footprintMisses.has(key)) continue;
+            try {
+                const url = await this.footprints(key);
+                if (url) this.footprintUrls.update(urls => ({ ...urls, [key]: url }));
+                else this.footprintMisses.add(key);
+            } catch {
+                /* not on the CDN yet, or a failed fetch: no card, and the text clues carry it */
+                this.footprintMisses.add(key);
             }
         }
     }

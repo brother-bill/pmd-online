@@ -729,7 +729,9 @@ items below._
       `table-sim.spec.ts`, `combat-replay.golden.spec.ts`). The same walk
       over a **lossy intent channel** (doc 39 §4 step 9) is built as well
       (`__pmdTestApi.setIntentLoss`, `scripts/mp-two-clients.mjs
-      --intent-loss`, 2026-12-14), but no workflow runs it yet (#6483).
+      --intent-loss`, 2026-12-14), and had its first run on 2026-12-19:
+      `--intent-loss 30` and `--kill-host --intent-loss 20` both passed,
+      twice each (doc 39 §9). No workflow runs it yet (#6483).
 
 A real two-browser party is in the e2e suite now: `dojo-seal.spec.ts`
 pairs two contexts over WebRTC through a loopback Nostr relay and TURN
@@ -738,9 +740,9 @@ server (CLAUDE.md), so it no longer needs the public relays.
 ## Open items
 
 - #6483 The lossy-channel scenario as a deploy-gate check (doc 39 §4 step
-  9, the Sim tests box above): both halves are built, but no workflow runs
-  them and the scenario has had no first run on a box allowed to launch two
-  browsers.
+  9, the Sim tests box above): both halves are built and had their first
+  run on 2026-12-19 (both scenarios passed, doc 39 §9), but no workflow
+  runs them yet.
 - none (owner's call, flagged in §4 with no decision) The host-migration
   rollback note: the owner's "the floor resets to last snapshot, note in
   UI" has no UI note anywhere. Either write it (a new `dungeon.log.*` key)

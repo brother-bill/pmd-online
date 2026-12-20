@@ -587,12 +587,19 @@ built in this order. Each starts only once the one before it has landed;
 This doc's status, §9's answers, §6.3's decision, this section and the
 Open items, plus doc 74's row in `README.md`. No code.
 
-### §8.2 The fold engine
+### §8.2 The fold engine (built 2026-12-20, #3152)
 
 Add the `folds` option to `openSaveDatabase`, the `FOLD_FAILED` code, the
-generic fold (§5.2–§5.5), the `retired` section in
-`generate:save-schema-fixture`, and §7.2's spec. A toy retired collection
-is enough to test it. No player-visible change.
+generic fold (§5.2–§5.5), and §7.2's spec. A toy retired collection is
+enough to test it. No player-visible change.
+
+As built: `save-fold.ts`, the `folds` / `onFoldOrphan` options of
+`openSaveDatabase`, `FOLD_FAILED_CODE` and `database.fold-recovery.spec.ts`
+over toy collections. Nothing registers a fold yet. A fold's `precedence`
+is a rank (`row => number`), and the incoming copy replaces the stored one
+only when its rank is strictly higher. The `retired` section of
+`generate:save-schema-fixture` moved to the switch (§8.4), because §7.1's
+round trip is its only reader.
 
 ### §8.3 `pmdLocal` schema and adapter
 
@@ -612,7 +619,8 @@ nobody reads.
 - the six stores and services moved onto the adapter;
 - the six registrations removed, `pmdLocal` and `saveFolds()` added;
 - `resetSave`'s kind list; `__pmdTestApi`'s trade hooks;
-- §7.1, §7.3 and §7.4;
+- §7.1, §7.3 and §7.4, with the `retired` section of
+  `generate:save-schema-fixture` that §7.1 reads;
 - doc 09 §1's table and CLAUDE.md's save-schema bullet.
 
 ### §8.5 The rxdb 17 bump
@@ -690,22 +698,29 @@ The owner answered all three on #7231 on 2026-12-20, each as recommended.
 ## §10 Open items
 
 Approved 2026-12-20; on that date `rxdb` is still `^16.21.1` and no
-`pmdLocal` collection exists. One bullet per ticket left under #7231, in
-build order (§8). Each bullet carries the parent's id, #7231: the
+`pmdLocal` collection exists, and the fold engine landed the same day
+(#3152). One bullet per ticket under #7231 after this one, in build order
+(§8). Each open bullet carries the parent's id, #7231: the
 children's own ids could not be read where this was written (the board's
 API needs an admin session, and #7231 is not a GitHub issue). Each ticket
 writes its own id over its bullet when it lands, and until then the sweep
 holds the bullets to the parent.
 
-- #7231 The fold engine (§8.2): the `folds` option, `FOLD_FAILED`, the
-  generic fold (§5.2–§5.5), the fixture's `retired` section, §7.2's spec.
+- none (built 2026-12-20, #3152) The fold engine (§8.2): `save-fold.ts`,
+  the `folds` / `onFoldOrphan` options of `openSaveDatabase`,
+  `FOLD_FAILED_CODE` and `database.fold-recovery.spec.ts` over toy
+  collections. Nothing registers a fold yet. A fold's `precedence` is a
+  rank (`row => number`), and the incoming copy replaces the stored one
+  only when its rank is strictly higher.
 - #7231 The `pmdLocal` schema and adapter (§8.3): §4.2's schema,
   `localRows`, the `FakeCollection` adapter, and proof that z-schema
   enforces each kind's nested `required` and that no row lacks its kind's
   sub-object.
 - #7231 The switch, in one PR (§8.4): the six stores onto the adapter,
   `pmdLocal` and `saveFolds()` registered, §7.1, §7.3, doc 09 §1 and
-  CLAUDE.md.
+  CLAUDE.md. It also takes the `retired` section of
+  `generate:save-schema-fixture` that the draft listed under the fold
+  engine, because §7.1's round trip is its only reader.
 - #7231 The rxdb 17 bump (§8.5), after the switch is deployed: the Dexie
   patch ported, §7.5, no return to 16 recorded in its as-built notes, this
   doc's status to "built".

@@ -8,6 +8,9 @@ import { ItemGrantService } from '../../../../core/services/grant/item-grant.ser
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { getItemDef } from '../../../../shared/config/item-registry';
+import { loadPmdDex } from '../../../../shared/lib/pokemon-data';
+import { getDefaultMoveset } from '../../../dungeon/lib/turn-system/entity-stats-factory';
+import { boardRecruitRosterId } from '../../lib/missions/board-recruit';
 import type { NewEgg } from '../../../../shared/lib/records/egg-records';
 import { EggService, type EggReceipt } from '../egg.service';
 import { rankBadgeView } from '../../../../shared/config/rank.config';
@@ -22,6 +25,24 @@ import type { StoryTextData, StoryTextResult } from '../../../story/ui/dialog/st
  */
 export type TurnInVia = PmdMissionClaim['via'];
 
+/**
+ * A daily rescue notice's "???" when it is the rescued Pokémon
+ * (`board-recruit.ts`): who joins, and at what level.
+ */
+export interface BoardRecruitOffer {
+    species: string;
+    level: number;
+}
+
+/**
+ * What became of a notice's recruit: it joined (waiting at Kangaskhan
+ * Storage), or the roster was full and it could not.
+ */
+export interface RecruitReceipt {
+    species: string;
+    joined: boolean;
+}
+
 /** What a turn-in paid, once the ledger took it. */
 export interface MissionPayment {
     /** Item names, in the order paid: the job's own, the SOS offer, a treasure. */
@@ -34,6 +55,8 @@ export interface MissionPayment {
      * when the job carried none.
      */
     egg: EggReceipt | null;
+    /** The rescued Pokémon a "???" notice brought along (`board-recruit.ts`), or null. */
+    recruit: RecruitReceipt | null;
 }
 
 /**
@@ -72,6 +95,13 @@ export class MissionPayoutService {
      * (`mission:<id>:egg`), so a reload in between keeps it and a second
      * press cannot pay twice. A player who already holds an Egg gets none.
      *
+     * `recruit` is a daily rescue notice's "???" rescued Pokémon
+     * (`board-recruit.ts`), added before the status flip under a fixed
+     * roster id (`boardRecruitRosterId`), so a reload in between keeps it and
+     * a second press adds no second one. Only while the job is still
+     * `completed`: a stale tab paying a job already claimed does not bring
+     * back one the player has since set free. A full roster takes none.
+     *
      * `flags` are a story quest's `setsFlags`, written in the same commit as
      * the money and rank points (doc 82 §6).
      *
@@ -91,6 +121,7 @@ export class MissionPayoutService {
             bonusItem: string | null;
             treasure: string | null;
             egg?: NewEgg | null;
+            recruit?: BoardRecruitOffer | null;
             pointsOnly?: boolean;
             flags?: readonly string[];
             via: TurnInVia;
@@ -103,7 +134,7 @@ export class MissionPayoutService {
             const crossed = await this.claim(doc.id, reward, claimRecord(extras, reward, [], null));
             if (!crossed) return null;
             this.sync.markDirty();
-            return { itemNames: [], crossed, egg: null };
+            return { itemNames: [], crossed, egg: null, recruit: null };
         }
         // Reward items are OWED before the mission is marked claimed
         // (2026-09-12). The status flip is the pay-once bound, so a reload
@@ -142,6 +173,7 @@ export class MissionPayoutService {
         // A daily notice's Egg (doc 91 §3.4): the egg service refuses a
         // second one, and an id it has received before.
         const egg = extras.egg ? await this.eggs.receive(extras.egg) : null;
+        const recruit = extras.recruit ? await this.recruit(doc.id, extras.recruit) : null;
         const reward = { money: mission.reward.money, rp: mission.reward.rp, flags };
         const itemIds = [mission.reward.item, extras.bonusItem, extras.treasure].filter((id): id is string => !!id);
         const crossed = await this.claim(doc.id, reward, claimRecord(extras, reward, itemIds, egg));
@@ -149,7 +181,30 @@ export class MissionPayoutService {
         // A hub checkpoint for the save snapshot
         this.sync.markDirty();
         const itemNames = itemIds.map(id => getItemDef(id)?.name ?? id);
-        return { itemNames, crossed, egg };
+        return { itemNames, crossed, egg, recruit };
+    }
+
+    /**
+     * The rescued Pokémon joins (see `pay`): to storage, at the offer's
+     * level with that level's moves, filed `unfiled` (`board-recruit.ts`).
+     * Null when the job is no longer `completed`, so nothing is said.
+     */
+    private async recruit(missionId: string, offer: BoardRecruitOffer): Promise<RecruitReceipt | null> {
+        const id = boardRecruitRosterId(missionId);
+        const [missions, roster] = await Promise.all([this.save.getMissions(), this.save.getRoster()]);
+        if (missions.find(m => m.id === missionId)?.status !== 'completed') return null;
+        // Joined before (a turn-in a reload cut short): it is still here.
+        if (roster.some(entry => entry.id === id)) return { species: offer.species, joined: true };
+        if (!(await this.save.canAddToRoster())) return { species: offer.species, joined: false };
+        await loadPmdDex();
+        const moves = await getDefaultMoveset(offer.species, offer.level);
+        await this.save.addToRoster(offer.species, offer.level, {
+            id,
+            moves,
+            toStorage: true,
+            origin: 'unfiled',
+        });
+        return { species: offer.species, joined: true };
     }
 
     /**

@@ -29,13 +29,14 @@ export const BALANCE = {
   // 2026-09-27 owner playtest: 0.8 → 0.9.
   // 2026-12-13, the measured retune after Explorers of Sky's move draw
   // (docs/audit/wild-move-variance.md §8): by the attacker's level, the
-  // first row at or above it. Up to Lv 15 (the opening dungeons) stays 0.9,
-  // and so does Lv 51 and up, pending a playtest (owner 2026-12-13, option B).
+  // first row at or above it. Up to Lv 15 (the opening dungeons) stays 0.9.
+  // Lv 51 and up stayed 0.9 at first (owner 2026-12-13, option B); the sims
+  // asked for 2, and the owner met them halfway at 1.4 (2026-12-20).
   enemyDamageScalarByLevel: [
     { maxLevel: 15, scalar: 0.9 },
     { maxLevel: 35, scalar: 1.2 },
     { maxLevel: 50, scalar: 1.5 },
-    { maxLevel: Infinity, scalar: 0.9 },
+    { maxLevel: Infinity, scalar: 1.4 },
   ],
   // Extra multiplier when the attacking move's PMD range is beyond melee
   // (front-2, front-10, front-10-piercing, room). Compounds with the scalar.

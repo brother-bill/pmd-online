@@ -173,7 +173,7 @@ describe('a quick slot opens its stack’s action list, the bag’s own', () => 
         expect(view.state()).toBe('item-action');
         expect(view.pending()).toBe('oran_berry');
         expect(view.title()).toBe('Oran Berry');
-        expect(view.labels()).toEqual(['Use', 'Give', 'Throw', 'Quick slot…']);
+        expect(view.labels()).toEqual(['Use', 'Give', 'Throw', 'Place', 'Quick slot…']);
         expect(view.focused()).toBe(view.rows()[0]);
         expect(view.rows()[0].classList).toContain('active');
         expect(view.submitAction).not.toHaveBeenCalled();
@@ -219,11 +219,21 @@ describe('a quick slot opens its stack’s action list, the bag’s own', () => 
         const view = render(store => store.addToInventory('iron_thorn', 5));
         view.menu.activateQuickSlot(0);
         await view.settle();
-        expect(view.labels()).toEqual(['Give', 'Throw', 'Quick slot…']);
+        expect(view.labels()).toEqual(['Give', 'Throw', 'Place', 'Quick slot…']);
         expect(view.focused()).toBe(view.rows()[1]);
         view.pad('dungeonGroundMenuConfirm');
         await view.settle();
         expect(view.submitAction).toHaveBeenCalledWith({ type: 'throwItem', itemKey: 'iron_thorn' });
+    });
+
+    it('Place puts the stack down underfoot as one action and closes (Discord 2026-12-17)', async () => {
+        const view = render(store => store.addToInventory('oran_berry', 2));
+        view.menu.activateQuickSlot(0);
+        await view.settle();
+        view.rows()[view.labels().indexOf('Place')].click();
+        await view.settle();
+        expect(view.submitAction).toHaveBeenCalledWith({ type: 'placeItem', itemKey: 'oran_berry' });
+        expect(view.state()).toBe('closed');
     });
 
     it('Escape closes to the floor, not the bag, and hands focus back to the slot', async () => {
@@ -428,7 +438,7 @@ describe('“Quick slot…” puts an item in one of the eight slots (#6105)', (
         await view.quick.assign(0, 'oran_berry');
         await view.quick.assign(1, 'iron_thorn');
         await openActions(view);
-        for (let i = 0; i < 3; i++) view.pad('dungeonGroundMenuDown');
+        for (let i = 0; i < 4; i++) view.pad('dungeonGroundMenuDown');
         await view.settle();
         expect(view.cursorLabel()).toBe('Quick slot…');
         view.pad('dungeonGroundMenuConfirm');

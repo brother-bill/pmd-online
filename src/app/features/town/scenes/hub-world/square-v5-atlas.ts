@@ -21,9 +21,13 @@ import { SQUARE_V5_CACHE_KEY } from './square-v5-layout';
  * is the FNV-1a 32 of the contract's bytes: an atlas cut from another
  * contract is not used, and the square loads the sheets one by one as it
  * always could (slow, never wrong). Phaser-free.
+ *
+ * On the CDN the index is published as `atlas/square-v5-atlas.<fnv>.json`
+ * and found through the manifest (`square-v5-manifest.ts`, #7222); the fixed
+ * name below is what a folder with no manifest is read by.
  */
 
-/** The atlas index, beside the contract. */
+/** The atlas index's fixed name, beside the contract. */
 export const SQUARE_V5_ATLAS_INDEX = 'atlas/square-v5-atlas.json';
 
 export interface SquareV5AtlasFrame {

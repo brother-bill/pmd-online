@@ -518,6 +518,56 @@ describe('HubWorldPlayer sprint', () => {
 });
 
 /**
+ * The spin's stop (`idle-emotes.ts`, owner 2026-12-19): a run in circles turns
+ * into a spin, and the keys still held from the circling must not walk on the
+ * next frame, or the walk would end the spin at once.
+ */
+describe('HubWorldPlayer holdUntilReleased', () => {
+    function lastSpeed(f: ReturnType<typeof mount>): number {
+        const setVelocity = (f.player.sprite.body as unknown as { setVelocity: Mock }).setVelocity;
+        const [vx, vy] = setVelocity.mock.lastCall as [number, number];
+        return Math.hypot(vx, vy);
+    }
+
+    it('stands still with the keys held, until every direction is let go; the next press walks', async () => {
+        const f = mount();
+        await initialized(f);
+        const playWalk = vi.spyOn(PMDAnimationDriver.prototype, 'playWalk');
+        f.key.isDown = true;
+        f.events.emit('update');
+        expect(f.player.isMoving).toBe(true);
+
+        f.player.holdUntilReleased();
+        playWalk.mockClear();
+        f.events.emit('update');
+        f.events.emit('update');
+        expect(lastSpeed(f)).toBe(0);
+        expect(f.player.isMoving).toBe(false);
+        expect(playWalk).not.toHaveBeenCalled();
+
+        f.key.isDown = false;
+        f.events.emit('update');
+        expect(f.player.isMoving).toBe(false);
+
+        f.key.isDown = true;
+        f.events.emit('update');
+        expect(f.player.isMoving).toBe(true);
+        expect(lastSpeed(f)).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 6);
+        expect(playWalk).toHaveBeenCalled();
+    });
+
+    it('rests the body through setIdle, which a held emote survives', async () => {
+        const f = mount();
+        await initialized(f);
+        const setIdle = vi.spyOn(PMDAnimationDriver.prototype, 'setIdle');
+        f.key.isDown = true;
+        f.player.holdUntilReleased();
+        f.events.emit('update');
+        expect(setIdle).toHaveBeenCalled();
+    });
+});
+
+/**
  * Camera-relative walking on the 3D camp (doc 77 §6, W1): the walker turns
  * its key and stick vector by `inputYaw`, its own field, before the unit
  * clamp and the facing. `walk-input-yaw.spec.ts` has the rotation's
