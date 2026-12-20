@@ -90,8 +90,15 @@ import {
     type StoragePool,
     type StorageUsage,
 } from '../../../shared/lib/items/storage-pools';
-import { rankForRp, tiersCrossed } from '../../../shared/lib/rank/rank-engine';
-import { RANK_TIERS, type RankTier } from '../../../shared/config/rank.config';
+import { rankForRp } from '../../../shared/lib/rank/rank-engine';
+import { mintId } from '../../../shared/lib/util/mint-id';
+import {
+    rankRepeatGrantId,
+    rankUpsFor,
+    unrecordedHeldTierFlags,
+    type RankUp,
+} from '../../../shared/lib/rank/rank-rewards';
+import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/crafting-records';
 import { eggRecordOf, withEggPlace } from '../../../shared/lib/records/egg-records';
@@ -124,6 +131,7 @@ import {
     staleClaimedRescueJobs,
 } from '../../../shared/lib/mission-ledger/claimed-history';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
+import { hourFormFixedFlag } from '../../../shared/config/hour-form-rule';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
@@ -1182,9 +1190,9 @@ export class SaveService {
     }
 
     /**
-     * Leader + partner, ordered by slot. Saves from before the cap dropped
-     * to leader + 1 can hold members in out-of-range slots — those are
-     * demoted to storage here (idempotent, fires once per legacy save).
+     * The leader and up to `MAX_PARTY_SLOT` more, ordered by slot. A member
+     * in a slot past the cap (a save from the leader + 3 days) is demoted to
+     * storage here (idempotent, fires once per such save).
      */
     async getParty(): Promise<PmdRosterEntry[]> {
         const roster = await this.getRoster();
@@ -1594,6 +1602,13 @@ export class SaveService {
                 // The Town look names a roster id too, and follows its row.
                 if (townLookIdOf(current) === localId) {
                     patch.settings = { ...(patch.settings ?? current.settings), [TOWN_LOOK_SETTING]: serverId };
+                }
+                // A Lycanroc's spent change of form names the row too (`hourFormFixedFlag`).
+                const oldFlag = hourFormFixedFlag(localId);
+                if (current.storyFlags[oldFlag] !== undefined) {
+                    const storyFlags = { ...current.storyFlags, [hourFormFixedFlag(serverId)]: current.storyFlags[oldFlag] };
+                    delete storyFlags[oldFlag];
+                    patch.storyFlags = storyFlags;
                 }
                 if (current.heroRosterId === localId) patch.heroRosterId = serverId;
                 if (current.partnerRosterId === localId) patch.partnerRosterId = serverId;
@@ -2139,7 +2154,7 @@ export class SaveService {
         }
     }
 
-    /** Move a storage member into the partner slot; false when the party is full. */
+    /** Move a storage member into the first open party slot; false when the party is full. */
     async moveToParty(id: string): Promise<boolean> {
         const roster = await this.getRoster();
         const target = roster.find(r => r.id === id);
@@ -3531,8 +3546,11 @@ export class SaveService {
     /**
      * Award RP and apply crossed-tier money + item rewards (doc 04). Rank-ups
      * only ever happen through here — and this is only called from hub flows.
+     * A tier's money and items pay once per save (`rankUpsFor`, owner
+     * 2026-12-19); a tier crossed again comes back with `repeat` and its
+     * small reward instead.
      */
-    async awardRp(amount: number): Promise<{ oldRp: number; newRp: number; crossed: RankTier[] }> {
+    async awardRp(amount: number): Promise<{ oldRp: number; newRp: number; crossed: RankUp[] }> {
         // RP and the tier reward are computed from the balances INSIDE the
         // lock: two awards racing (a mission claim and a run payout) would
         // otherwise both start from the same RP and the second would erase
@@ -3540,17 +3558,21 @@ export class SaveService {
         const { oldRp, newRp, crossed, storyAtGrant } = await this.mutateProfile(current => {
             const oldRp = current.rankPoints;
             const newRp = oldRp + Math.max(0, amount);
-            const crossed = tiersCrossed(oldRp, newRp);
-            const rewardMoney = crossed.reduce((sum, t) => sum + t.rewardMoney, 0);
+            const { rankUps, money, paidFlags } = rankUpsFor(oldRp, newRp, current.storyFlags);
             return {
-                patch: { rankPoints: newRp, money: current.money + rewardMoney },
+                patch: {
+                    rankPoints: newRp,
+                    money: current.money + money,
+                    ...(Object.keys(paidFlags).length > 0 ? { storyFlags: { ...current.storyFlags, ...paidFlags } } : {}),
+                },
                 // The story record as it stood INSIDE the lock, carried out so
                 // the audit rows below describe the same profile the tiers were
                 // crossed against rather than a re-read one.
-                result: { oldRp, newRp, crossed, storyAtGrant: current.story },
+                result: { oldRp, newRp, crossed: rankUps, storyAtGrant: current.story },
             };
         });
-        await this.finishRankAward(crossed, newRp, storyAtGrant);
+        // No receipt to replay here, so each award's repeat reward is its own grant.
+        await this.finishRankAward(crossed, newRp, storyAtGrant, mintId('rp'));
         return { oldRp, newRp, crossed };
     }
 
@@ -3559,22 +3581,26 @@ export class SaveService {
      * item enqueues if the process stops after that commit. Audit rows remain
      * first-claim-only advisory, like awardRp: retries must not mint new random
      * event IDs for the same unlock. */
-    async claimStoryReward(flag: string, money: number, rp: number): Promise<{ claimed: boolean; crossed: RankTier[] }> {
-        const award = await this.mutateProfile(current => {
+    async claimStoryReward(flag: string, money: number, rp: number): Promise<{ claimed: boolean; crossed: RankUp[] }> {
+        const award = await this.mutateProfile<ClaimedRankAward>(current => {
             const claimed = current.storyFlags[flag] !== true;
             const oldRp = current.rankPoints;
             const newRp = claimed ? oldRp + Math.max(0, rp) : oldRp;
-            const crossed = claimed ? tiersCrossed(oldRp, newRp) : RANK_TIERS.filter(tier => current.storyFlags[`${flag}:rank:${tier.tier}`] === true);
+            const receipt = (tier: number): string => `${flag}:rank:${tier}`;
+            if (!claimed) {
+                return { patch: {}, result: { claimed, crossed: rankUpReceipts(current.storyFlags, receipt), newRp, storyAtGrant: current.story } };
+            }
+            const ups = rankUpsFor(oldRp, newRp, current.storyFlags);
             return {
-                patch: claimed ? {
-                    money: current.money + Math.max(0, money) + crossed.reduce((sum, tier) => sum + tier.rewardMoney, 0),
+                patch: {
+                    money: current.money + Math.max(0, money) + ups.money,
                     rankPoints: newRp,
-                    storyFlags: { ...current.storyFlags, [flag]: true, ...Object.fromEntries(crossed.map(tier => [`${flag}:rank:${tier.tier}`, true])) },
-                } : {},
-                result: { claimed, crossed, newRp, storyAtGrant: current.story },
+                    storyFlags: { ...current.storyFlags, [flag]: true, ...ups.paidFlags, ...rankUpReceiptFlags(ups.rankUps, receipt) },
+                },
+                result: { claimed, crossed: ups.rankUps, newRp, storyAtGrant: current.story },
             };
         });
-        await this.finishRankAward(award.crossed, award.newRp, award.storyAtGrant, award.claimed, true);
+        await this.finishRankAward(award.crossed, award.newRp, award.storyAtGrant, flag, award.claimed, true);
         return { claimed: award.claimed, crossed: award.claimed ? award.crossed : [] };
     }
 
@@ -3601,38 +3627,41 @@ export class SaveService {
     async claimMissionReward(
         missionId: string,
         reward: { money: number; rp: number; flags?: readonly string[] },
-    ): Promise<{ claimed: boolean; crossed: RankTier[] } | null> {
+    ): Promise<{ claimed: boolean; crossed: RankUp[] } | null> {
         const award = await this.queueMissionWrite(async () => {
             const collections = await this.db.collections();
             const doc = await collections.pmdMissions.findOne(missionId).exec();
             if (doc?.status !== 'completed') return null;
             const receipt = missionClaimReceipt(missionId);
-            return this.mutateProfile(current => {
+            const tierReceipt = (tier: number): string => missionClaimRankReceipt(missionId, tier);
+            return this.mutateProfile<ClaimedRankAward>(current => {
                 const claimed = current.storyFlags[receipt] !== true;
                 const oldRp = current.rankPoints;
                 const newRp = claimed ? oldRp + Math.max(0, reward.rp) : oldRp;
-                const crossed = claimed
-                    ? tiersCrossed(oldRp, newRp)
-                    : RANK_TIERS.filter(tier => current.storyFlags[missionClaimRankReceipt(missionId, tier.tier)] === true);
+                if (!claimed) {
+                    return { patch: {}, result: { claimed, crossed: rankUpReceipts(current.storyFlags, tierReceipt), newRp, storyAtGrant: current.story } };
+                }
+                const ups = rankUpsFor(oldRp, newRp, current.storyFlags);
                 return {
-                    patch: claimed ? {
-                        money: current.money + Math.max(0, reward.money) + crossed.reduce((sum, tier) => sum + tier.rewardMoney, 0),
+                    patch: {
+                        money: current.money + Math.max(0, reward.money) + ups.money,
                         rankPoints: newRp,
                         storyFlags: {
                             ...current.storyFlags,
                             ...Object.fromEntries((reward.flags ?? []).map(flag => [flag, true])),
                             [receipt]: true,
-                            ...Object.fromEntries(crossed.map(tier => [missionClaimRankReceipt(missionId, tier.tier), true])),
+                            ...ups.paidFlags,
+                            ...rankUpReceiptFlags(ups.rankUps, tierReceipt),
                         },
-                    } : {},
-                    result: { claimed, crossed, newRp, storyAtGrant: current.story },
+                    },
+                    result: { claimed, crossed: ups.rankUps, newRp, storyAtGrant: current.story },
                 };
             });
         });
         if (!award) return null;
         // Outside the mission queue: the audit snapshot and the grant ledger
         // are other services, and nothing they do may wait on this queue.
-        await this.finishRankAward(award.crossed, award.newRp, award.storyAtGrant, award.claimed, true);
+        await this.finishRankAward(award.crossed, award.newRp, award.storyAtGrant, missionId, award.claimed, true);
         return { claimed: award.claimed, crossed: award.crossed };
     }
 
@@ -3649,14 +3678,22 @@ export class SaveService {
         });
     }
 
-    private async finishRankAward(crossed: RankTier[], newRp: number, storyAtGrant: PmdProfile['story'], audit = true, requirePersisted = false): Promise<void> {
+    private async finishRankAward(
+        crossed: readonly RankUp[],
+        newRp: number,
+        storyAtGrant: PmdProfile['story'],
+        repeatKey: string,
+        audit = true,
+        requirePersisted = false,
+    ): Promise<void> {
         // Every rank-up passes through here (see the method docblock), which is
         // what makes this the one place the unlock audit ledger has to be told
         // about a tier (owner 2026-09-21). The snapshot carries `newRp` because
         // that is the total the tier was crossed WITH — `oldRp` would describe
         // a player who had not earned it yet, and the server's check compares
         // the tier against the points in the snapshot.
-        for (const tier of audit ? crossed : []) {
+        // A repeat tier was recorded on the climb that first paid it.
+        for (const tier of audit ? crossed.filter(up => !up.repeat) : []) {
             await this.unlockLedger.record(
                 'rank-tier',
                 String(tier.tier),
@@ -3670,17 +3707,19 @@ export class SaveService {
         // ledger row is durable; ItemGrantService.drain() places it at the
         // next safe point (hub entry, board claim) and asks the player to
         // free space only if it genuinely does not fit.
+        //
+        // A repeat tier pays its prizes no second time (owner 2026-12-19):
+        // one small item instead, keyed by the award so a replayed claim
+        // queues the same row and a later climb a new one.
         for (const tier of crossed) {
-            for (const reward of tier.rewardItems) {
-                const queued = await this.grants.enqueue({
-                    id: `rank:${tier.tier}:${reward.itemId}`,
-                    itemId: reward.itemId,
-                    qty: reward.qty,
-                    source: 'rank',
-                });
+            const prizes = tier.repeat
+                ? [{ id: rankRepeatGrantId(tier.tier, repeatKey), ...BALANCE.rankRepeatReward }]
+                : tier.rewardItems.map(reward => ({ id: `rank:${tier.tier}:${reward.itemId}`, ...reward }));
+            for (const prize of prizes) {
+                const queued = await this.grants.enqueue({ id: prize.id, itemId: prize.itemId, qty: prize.qty, source: 'rank' });
                 // A failed insert may be reported as a duplicate by the store.
                 // The tutorial must remain due until that prize is really durable.
-                if (requirePersisted && queued !== 'queued' && !(await this.grants.get(`rank:${tier.tier}:${reward.itemId}`))) {
+                if (requirePersisted && queued !== 'queued' && !(await this.grants.get(prize.id))) {
                     throw new Error('Rank reward was not persisted');
                 }
             }
@@ -3692,7 +3731,9 @@ export class SaveService {
      * with a negative — that path pays tier rewards on the way up and its
      * `Math.max(0, amount)` ignores negatives outright. A penalty only ever
      * subtracts, clamps at zero, and never un-earns a tier's prizes: the
-     * guild's opinion of you drops, your badge does not get taken away.
+     * guild's opinion of you drops, and the tier it costs you is not paid
+     * again when you climb back (`rankUpsFor`). The same commit records
+     * every tier the team held as paid, for a save from before that record.
      *
      * Returns the points actually lost (0 when the team had none).
      */
@@ -3700,9 +3741,15 @@ export class SaveService {
         if (amount <= 0) return 0;
         return this.mutateProfile(current => {
             const lost = Math.min(current.rankPoints, Math.floor(amount));
-            return lost > 0
-                ? { patch: { rankPoints: current.rankPoints - lost }, result: lost }
-                : { patch: {}, result: 0 };
+            if (lost <= 0) return { patch: {}, result: 0 };
+            const held = unrecordedHeldTierFlags(current.rankPoints, current.storyFlags);
+            return {
+                patch: {
+                    rankPoints: current.rankPoints - lost,
+                    ...(Object.keys(held).length > 0 ? { storyFlags: { ...current.storyFlags, ...held } } : {}),
+                },
+                result: lost,
+            };
         });
     }
 
@@ -4349,4 +4396,30 @@ export class SaveService {
             return { patch: { yard: award.records }, result: award };
         });
     }
+}
+
+/** What a pay-once claim's profile commit hands `finishRankAward`. */
+interface ClaimedRankAward {
+    claimed: boolean;
+    crossed: RankUp[];
+    newRp: number;
+    storyAtGrant: PmdProfile['story'];
+}
+
+/**
+ * The receipt flags of a claim's rank-ups: one per tier crossed, and a
+ * `:repeat` beside it for a tier paid on an earlier climb, so a replay
+ * shows the ceremony the first claim owed.
+ */
+function rankUpReceiptFlags(rankUps: readonly RankUp[], receipt: (tier: number) => string): Record<string, true> {
+    return Object.fromEntries(
+        rankUps.flatMap(up => [[receipt(up.tier), true] as const, ...(up.repeat ? [[`${receipt(up.tier)}:repeat`, true] as const] : [])]),
+    );
+}
+
+/** The rank-ups a claim's receipts record (`rankUpReceiptFlags`), for its replay. */
+function rankUpReceipts(flags: Readonly<Record<string, boolean>>, receipt: (tier: number) => string): RankUp[] {
+    return RANK_TIERS.filter(tier => flags[receipt(tier.tier)] === true).map(tier =>
+        flags[`${receipt(tier.tier)}:repeat`] === true ? { ...tier, repeat: true as const } : tier,
+    );
 }

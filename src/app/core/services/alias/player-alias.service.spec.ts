@@ -315,4 +315,84 @@ describe('PlayerAliasService', () => {
             expect(service.alias()).toBeNull();
         });
     });
+
+    describe('nameChanged$: the byline others see moved (Zosma renews its session on it)', () => {
+        const NAME_URL = '/api/pmd/players/me/name';
+        const answer = (alias: string) => ({
+            card: { ...CARD, alias },
+            name: alias === CARD.alias ? null : alias,
+            pseudonym: CARD.alias,
+            nextChangeAt: null,
+        });
+
+        function listen(service: PlayerAliasService): { name: string; avatar: string }[] {
+            const heard: { name: string; avatar: string }[] = [];
+            service.nameChanged$.subscribe(alias => heard.push(alias));
+            return heard;
+        }
+
+        it('says so for a new name and for the pseudonym again, after the card moved', async () => {
+            const { service, http } = build(true);
+            const loaded = service.load();
+            answerPmdApi(http, 'GET', CARD_URL, { body: CARD });
+            await loaded;
+            const heard = listen(service);
+            let cardWhenHeard: string | undefined;
+            service.nameChanged$.subscribe(() => (cardWhenHeard = service.alias()?.name));
+
+            const saving = service.setName('Blaze');
+            answerPmdApi(http, 'PUT', NAME_URL, { body: answer('Blaze') });
+            await saving;
+            expect(heard).toEqual([{ name: 'Blaze', avatar: 'Charizard' }]);
+            expect(cardWhenHeard).toBe('Blaze');
+
+            const back = service.setName(null);
+            answerPmdApi(http, 'PUT', NAME_URL, { body: answer(CARD.alias) });
+            await back;
+            expect(heard.map(alias => alias.name)).toEqual(['Blaze', CARD.alias]);
+        });
+
+        it('says so when no card was read before (the byline others had is unknown)', async () => {
+            const { service, http } = build(true);
+            const heard = listen(service);
+            const saving = service.setName('Blaze');
+            answerPmdApi(http, 'PUT', NAME_URL, { body: answer('Blaze') });
+            await saving;
+            expect(heard.map(alias => alias.name)).toEqual(['Blaze']);
+        });
+
+        it('stays quiet when the answer is the byline already held (the name it already had)', async () => {
+            const { service, http } = build(true);
+            const loaded = service.load();
+            answerPmdApi(http, 'GET', CARD_URL, { body: { ...CARD, alias: 'Blaze' } });
+            await loaded;
+            const heard = listen(service);
+            const saving = service.setName('Blaze');
+            answerPmdApi(http, 'PUT', NAME_URL, { body: answer('Blaze') });
+            await saving;
+            expect(heard).toEqual([]);
+        });
+
+        it('stays quiet on a refusal, a failure, and an answer for an account no longer signed in', async () => {
+            const { service, http, user, auth } = build(true);
+            const heard = listen(service);
+            const cooldown = service.setName('Blaze');
+            answerPmdApi(http, 'PUT', NAME_URL, {
+                status: 429,
+                body: { code: 'name-cooldown', message: 'name-cooldown', nextChangeAt: '2026-12-21T09:30:00.000Z' },
+            });
+            await cooldown;
+            const down = service.setName('Blaze');
+            answerPmdApi(http, 'PUT', NAME_URL, { status: 503, body: null });
+            await down;
+
+            const moved = service.setName('Blaze');
+            const request = http.expectOne({ method: 'PUT', url: NAME_URL });
+            user.set({ id: CARD.userId + 1 });
+            auth.accountVersion += 1;
+            request.flush(answer('Blaze'));
+            await moved;
+            expect(heard).toEqual([]);
+        });
+    });
 });

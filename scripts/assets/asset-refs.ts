@@ -81,8 +81,16 @@ export const CDN_ROOTS: readonly string[] = [
  * answers 200 (the audit says which) and `--write` records it. The hideout
  * set's painting (`feature/set/hideout.png`, doc 70 §14 item 7) was the last
  * entry; it answers 200 since 2026-12-14 and left the list on 2026-12-16.
+ * The two throw sounds went on on 2026-12-20: the game plays them from the
+ * build that adds them, and until the upload a throw is silent as before
+ * (`BattleSfxService` negative-caches the 404).
  */
-export const PENDING_UPLOAD: Readonly<Record<string, string>> = {};
+export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
+    'sound/battle/DUN_Throw_Arc.mp3':
+        'the throw sound (epic #85, owner 2026-12-19); encoded from the rip\'s Ogg into cdn-upload/, 2026-12-20',
+    'sound/battle/DUN_Throw_Spike.mp3':
+        'the throw sound (epic #85, owner 2026-12-19); encoded from the rip\'s Ogg into cdn-upload/, 2026-12-20',
+};
 
 /**
  * Files whose keys are written relative to a CDN folder the code joins on

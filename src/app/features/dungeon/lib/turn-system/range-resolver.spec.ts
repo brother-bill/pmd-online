@@ -37,6 +37,11 @@ function makeContext(
         roomIndex?: (pos: { x: number; y: number }) => number;
         /** The board's bodies, for the `floor` range. */
         combatants?: boolean;
+        /**
+         * The engine's split: `getAllCombatants` leaves out a remote-peer
+         * mirror, `getFloorBodies` keeps it (turn-engine.ts).
+         */
+        floorBodies?: boolean;
         /** Answer `isWalkableFor` from each body's types (a Ghost's walls). */
         traversal?: boolean;
     } = {},
@@ -53,6 +58,12 @@ function makeContext(
         removeEntity: () => undefined,
         ...(opts.roomIndex ? { getRoomIndex: opts.roomIndex } : {}),
         ...(opts.combatants ? { getAllCombatants: () => entities.filter(e => e.stats.hp > 0) } : {}),
+        ...(opts.floorBodies
+            ? {
+                  getAllCombatants: () => entities.filter(e => e.stats.hp > 0 && !e.isRemotePeer),
+                  getFloorBodies: () => entities.filter(e => e.stats.hp > 0),
+              }
+            : {}),
         ...(opts.traversal
             ? {
                   isWalkableFor: (entity: DungeonEntity, pos: { x: number; y: number }) =>
@@ -382,6 +393,28 @@ describe('wall-embedded targets (Ghost phasing)', () => {
             'user',
             'phased',
             'open',
+        ]);
+    });
+
+    it('a floor-team move reaches the other players in co-op, and a floor-enemy move still never reaches one', () => {
+        // Morning Sun skipped every other player (Discord 2026-12-18): the
+        // floor read was `getAllCombatants`, which leaves the mirrors out.
+        const user = makeEntity('user', 5, 5, 'player');
+        const partner = makeEntity('partner', 6, 5, 'ally');
+        const peer = { ...makeEntity('peer-b', 20, 20, 'ally'), isRemotePeer: true };
+        const foe = makeEntity('foe', 7, 5, 'enemy');
+        const context = makeContext([user, partner, peer, foe], { floorBodies: true });
+        for (const move of ['Morning Sun', 'Moonlight', 'Milk Drink']) {
+            expect(RangeResolver.findTargetsInRange(user, move, context).map(t => t.id)).toEqual([
+                'user',
+                'partner',
+                'peer-b',
+            ]);
+        }
+        // A foe casting Perish Song (floor / enemy) keeps the old read.
+        expect(RangeResolver.findTargetsInRange(foe, 'Perish Song', context).map(t => t.id)).toEqual([
+            'partner',
+            'user',
         ]);
     });
 

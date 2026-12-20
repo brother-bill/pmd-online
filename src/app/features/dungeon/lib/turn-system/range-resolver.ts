@@ -297,8 +297,19 @@ export class RangeResolver {
         // everyone, being no one's foe or teammate until the shop turns.
         // Confusion is not read: it misaims a swing, and a floor move has no
         // aim to miss.
+        //
+        // A team move takes in the other players too (`getFloorBodies`, which
+        // keeps the remote-peer mirrors): Morning Sun cast in co-op healed the
+        // caster's own team and skipped every other player (Discord
+        // 2026-12-18). What lands on a mirror goes out on the strike's hits
+        // (`targetPeerId`), as a room heal's already did. A foe-facing floor
+        // move keeps `getAllCombatants`, whose foes are never a mirror.
         if (move.range === 'floor' && FLOOR_BODY_TARGETS.has(move.target)) {
-            for (const entity of context.getAllCombatants?.() ?? []) {
+            const bodies =
+                move.target === 'enemy'
+                    ? context.getAllCombatants?.()
+                    : (context.getFloorBodies?.() ?? context.getAllCombatants?.());
+            for (const entity of bodies ?? []) {
                 if (
                     entity.id !== attacker.id &&
                     entity.stats.hp > 0 &&

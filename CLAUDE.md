@@ -1316,13 +1316,24 @@ bug, because it hand-rolled its buttons and focus CSS. So:
   ticket** (#6319, 2026-12-12). Any doc under `docs/audit/` or
   `docs/design/` that leaves work undone has that section, and every bullet
   there starts with a ticket id (`#1234`, or `api-time#620`) or with
-  `none (<reason>)`, and may add `done` or `superseded by #id` after the id.
+  `none (<reason>)`, and may add `done`, `frozen` or `superseded by #id`
+  after the id. Every `docs/design/<name>.md` has the section (its README
+  and subfolders excepted), even one that leaves nothing undone:
+  `- none (nothing left undone: <why>)` (2026-12-20: the 2026-12-19
+  missed-work audit found most lost work in docs without one).
   A generated audit emits a `## Needs a decision` section (one bullet per
   candidate, its name first) and an Open items bullet naming each candidate.
   `pnpm run lint:doc-followups` (`scripts/doc-followups/check.mjs`, right
   after the spelling guard in `pnpm run lint`) holds it:
-  - It fails on an Open items bullet with neither, and on a generated
-    audit's candidate that no Open items bullet names.
+  - It fails on an Open items bullet with neither, on a generated
+    audit's candidate that no Open items bullet names, and on a design doc
+    with no Open items section (or one with no bullet). No doc is exempt.
+  - `pnpm run doc-followups:sweep -- --tickets <board.json> --now <date>`
+    (`sweep.mjs`, offline, against a saved fleet board) flags a bullet
+    whose ticket has been `done` or `merged` for over seven days while the
+    bullet is still open or `frozen`: a ticket closed with part of its work
+    unbuilt says `#id done: <what was built>`, and the rest gets its own
+    bullet.
   - It fails on a block anywhere else (a paragraph, list item, table row or
     heading, read whole) holding `phase 2`, `deferred`, `follow-up`, `TODO`,
     `not yet checked` or `open question` with no ticket id in that block.

@@ -114,3 +114,16 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
   §4 — out of 38 specs in `e2e/tests/`.) **Not multiplayer:** a two-context Trystero suite needs public relays and is flaky in CI, so floor sync is covered by `floor-sim.spec.ts` / `table-sim.spec.ts` instead (STATUS.md "known gaps")
 - [x] api-time pmd module specs
 - [x] All suites in CI
+
+## Open items
+
+- #6483 The joint-floor and host-drop half of §4's planned
+  `multiplayer.spec`. The two-browser half exists now (`dojo-seal.spec.ts`
+  pairs two contexts over loopback signaling and TURN, `zosma-party.spec.ts`
+  runs two players on a local relay), and `scripts/mp-two-clients.mjs`
+  walks a shared floor with `--kill-host` and `--intent-loss`, but no
+  workflow runs that script (doc 39 Open items, doc 10 Open items).
+- none (as built, on purpose) Golden suite 1 (§3) asserts that the
+  terrain checksum is the same across runs rather than pinning it to a
+  literal, so a deliberate generator change needs no fixture update; the
+  reason is in `dungeon-generation.golden.spec.ts`'s header.

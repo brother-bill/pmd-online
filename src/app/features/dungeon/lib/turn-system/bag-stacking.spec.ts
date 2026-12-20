@@ -203,4 +203,52 @@ describe('run bag — stacking + sticky (doc 30 §1.4)', () => {
             expect(store.addInventoryStack('reviver_seed', 1, true)).toBe(false);
         });
     });
+
+    describe('the stack picked is the stack spent (player report 2026-12-17)', () => {
+        it('spends the picked x1 of 100 Oran Berries, leaving one x99', () => {
+            store.addToInventory('oran_berry', 100);
+            expect(store.inventory().map(i => i.count)).toEqual([CAP, 1]);
+            store.chooseStack('oran_berry', 1);
+            expect(store.removeFromInventory('oran_berry')).toBe(1);
+            expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: CAP }]);
+            expect(store.inventorySlots()).toBe(1);
+        });
+
+        it('with no pick, takes the smaller stack, not the first', () => {
+            store.addToInventory('oran_berry', 100);
+            store.removeFromInventory('oran_berry');
+            expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: CAP }]);
+        });
+
+        it('a pick serves one spend of its own item, and clearing it ends it', () => {
+            store.addToInventory('power_band', 1);
+            store.addToInventory('apple', 1);
+            store.addToInventory('power_band', 1);
+            store.chooseStack('power_band', 0);
+            // Another item's spend leaves the pick alone…
+            store.removeFromInventory('apple');
+            expect(store.peekChosenStack('power_band')).toBe(0);
+            // …and the band's spend uses it up
+            store.removeFromInventory('power_band');
+            expect(store.peekChosenStack('power_band')).toBeUndefined();
+            expect(store.inventory()).toEqual([{ itemKey: 'power_band', count: 1 }]);
+
+            store.addToInventory('power_band', 1);
+            store.chooseStack('power_band', 0);
+            store.clearChosenStack();
+            expect(store.takeChosenStack('power_band')).toBeUndefined();
+        });
+
+        it('removing part of one slot merges what is left of the item', () => {
+            store.addToInventory('oran_berry', 120);
+            expect(store.removeInventorySlot(0, 1)).toEqual({ itemKey: 'oran_berry', count: 1 });
+            expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: CAP }, { itemKey: 'oran_berry', count: 20 }]);
+            store.restoreInventory([
+                { itemKey: 'oran_berry', count: 98 },
+                { itemKey: 'oran_berry', count: 2 },
+            ]);
+            store.removeInventorySlot(1, 1);
+            expect(store.inventory()).toEqual([{ itemKey: 'oran_berry', count: CAP }]);
+        });
+    });
 });

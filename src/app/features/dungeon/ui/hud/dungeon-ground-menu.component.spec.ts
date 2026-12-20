@@ -140,11 +140,13 @@ describe('ground item actions', () => {
         expect(last?.parentElement?.getAttribute('aria-posinset')).toBe('8');
 
         // Confirming the lower-list entry still opens the ordinary action
-        // submenu and Use submits that exact row's item key.
+        // submenu, and Use submits that exact row's item key AND stack: the
+        // bag holds two Oran Berry stacks, and the one picked pays (player
+        // report 2026-12-17).
         view.key('Enter');
         expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.quick']);
         view.key('Enter');
-        expect(view.submitAction).toHaveBeenCalledWith({ type: 'useItem', itemKey: 'oran_berry' });
+        expect(view.submitAction).toHaveBeenCalledWith({ type: 'useItem', itemKey: 'oran_berry', bagIndex: 7 });
     });
 
     for (const itemKey of ['gravelerock', 'iron_thorn', 'silver_spike']) {

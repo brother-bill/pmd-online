@@ -357,6 +357,7 @@
             },
             "pit_rule": {
                 "copies": "Your team goes in as Lv {{level}} copies: levels gained inside do not come back out.",
+                "moves": "A copy keeps your moves when it could know them all by Lv {{level}}; otherwise it fights with that level's own moves.",
                 "segments": "Every {{floors}} floors the pit takes on the next dungeon's ground and Pokémon.",
                 "items": "Items are real: your bag goes in and comes out like any other run."
             },
@@ -5145,7 +5146,7 @@
             "notice": {
                 "leader": "{{name}} is now the leader.",
                 "joined": "{{name}} joined the party.",
-                "party-full": "The party is full (leader + 1).",
+                "party-full": "The party is full (leader + {{count}}).",
                 "stored": "{{name}} is resting in storage.",
                 "item-gone": "That item is no longer in the bag.",
                 "swap-no-room": "No bag slot for the {{item}} it is already holding. Make room first.",
@@ -7629,6 +7630,7 @@
             "follow": {
                 "title": "Your party is entering {{dungeon}}",
                 "body": "Follow them in, or stay here? Following leaves whatever you are doing now.",
+                "resume_body": "They are going back to a run they parked on B{{floor}}F, one you were not in. Follow them in, or stay here?",
                 "follow": "Follow",
                 "stay": "Stay"
             },
@@ -7718,14 +7720,15 @@
                     "body": "Other players see this name in place of your player name and number: on your player card, in Zosma and beside your wiki comments. Your portrait stays the same.",
                     "label": "Display name",
                     "count": "{{n}} / {{max}}",
-                    "hint": "Up to {{max}} characters. Once you choose a name, you can choose another after {{days}} days.",
+                    "hint": "Up to {{max}} characters. You can choose up to {{count}} new names in any {{hours}} hours.",
+                    "pseudonymFree": "Going back to your name and number is always allowed, and it doesn't use up a change.",
                     "keyboard": "On-screen keyboard",
                     "hideKeyboard": "Hide the keyboard",
                     "save": "Save name",
                     "cancel": "Cancel",
                     "usePseudonym": "Use my name and number",
-                    "cooldown": "You chose a name recently. You can choose a new one on {{date}}.",
-                    "cooldownNoDate": "You chose a name recently. You can choose a new one {{days}} days after the last change.",
+                    "cooldown": "You've chosen {{count}} new names in the last {{hours}} hours. You can choose another on {{date}}.",
+                    "cooldownNoDate": "You've chosen {{count}} new names in the last {{hours}} hours. You can choose another once the earlier one is {{hours}} hours old.",
                     "rateLimited": "Too many tries. Wait a moment, then try again.",
                     "signedOut": "Your session has ended. Sign in again to change your name.",
                     "saveFailed": "The name couldn't be saved. Check your connection and try again.",
@@ -9606,7 +9609,7 @@
             }
         },
         "relearner": {
-            "station": "Electivire: Move Tutor",
+            "station": "Electivire: Tutor, TMs",
             "title": "Electivire's Counter",
             "purse": "Poké: {{money}}",
             "back": "Back",
@@ -9659,6 +9662,13 @@
                 "part": "{{qty}} × {{name}}",
                 "separator": ", ",
                 "have": "You have: {{list}}"
+            },
+            "sources": {
+                "line": "You still need: {{list}}. Stations and tools are on the Workshop shelf at Sudowoodo Wares.",
+                "part": "{{item}} ({{where}})",
+                "where": "{{station}}, from {{inputs}}",
+                "where-tools": "{{station}} with {{tools}}, from {{inputs}}",
+                "scroll": "{{where}}; recipe from a scroll"
             }
         },
         "moves": {
@@ -10733,11 +10743,11 @@
                 "tips": "Tips",
                 "takings": "Takings",
                 "alreadyPaid": "This day was already paid.",
-                "banked": "{{share}} Poké banked for the end of the run.",
+                "banked": "Spinda holds {{share}} Poké for you until the run ends. It is not in your wallet yet.",
                 "paid": "You earned {{money}} Poké.",
                 "capped": "{{capped}} Poké went to Spinda's daily limit. Half pay above it.",
                 "split": "Takings split between {{chefs}} chefs, with a party bonus.",
-                "bank": "Your bank this run: {{bank}} Poké.",
+                "bank": "Spinda holds {{bank}} Poké for you this run.",
                 "runPaid": "The run pays {{money}} Poké ({{banked}} banked × {{mult}}).",
                 "stale": "Your bank from an earlier run paid {{money}} Poké.",
                 "starItem": "Three stars! Spinda hands you a {{item}}.",
@@ -10749,7 +10759,9 @@
                 "plan": "Plan day {{day}}",
                 "saveLeave": "Save & leave",
                 "leave": "Leave the café",
-                "unlocked": "New at this level: {{list}}."
+                "unlocked": "New at this level: {{list}}.",
+                "whenPaid": "A run pays when you lose a day, finish day 10, or pick Close the café while planning. Save & leave keeps the run, and its pay waits with it.",
+                "lastShare": "Today's {{share}} Poké goes into the run's pay."
             },
             "tutorial": {
                 "resultsTitle": "Your first shift",
@@ -10899,7 +10911,9 @@
                 "settings": "Settings",
                 "lookAround": "Look around",
                 "badCheckpoint": "That saved run couldn't be read, so it was set aside. Start a new run instead!",
-                "juiceBar": "Juice Bar"
+                "juiceBar": "Juice Bar",
+                "held": "Spinda holds {{money}} Poké for it",
+                "walkedAwayPaid": "Spinda hands you {{money}} Poké she was holding from a run you left."
             },
             "daycard": {
                 "hint": "Press any key or tap to start.",
@@ -11760,6 +11774,7 @@
                 "only-you": "Just you for now. Only players who joined this world show up here. To play with a friend, invite them to your party.",
                 "you": "You",
                 "your-party": "Your party",
+                "display-name": "Display name: {{name}}",
                 "muted": "Muted",
                 "tag": "Party {{letter}}",
                 "away": "away ({{dungeon}})",
@@ -12161,6 +12176,12 @@
                     "offer": "We set this aside for whoever saved us: {{item}}. It is yours, with our thanks!",
                     "points-only": "Another rescuer reached us first, and our reward went to them. But you came for us too, and you've earned your rescue points!",
                     "no-points": "Another rescuer reached us first, but you came for us too. Thank you!"
+                },
+                "daily": {
+                    "1": "Thank you so much, {{player}}! I knew your team could do it. Here, this is for you!",
+                    "2": "You really came through for me! Please accept this, with my thanks.",
+                    "3": "{{player}}! I was waiting for you. Thank you, from the bottom of my heart!",
+                    "4": "That's a weight off my mind! Your team is the best. Here's your reward!"
                 }
             },
             "handout": {
@@ -12174,6 +12195,10 @@
                 "items": "A reward for your team: {{item}} x{{count}}!",
                 "money": "A reward for your team: {{amount}} Poké!",
                 "rp": "Your team earns {{amount}} rank points!"
+            },
+            "skip": {
+                "label": "Skip the thank-yous",
+                "padHint": "START: skip the thank-yous"
             }
         },
         "quest": {
@@ -17796,7 +17821,8 @@
                 "congrats": "Congratulations! Your team ranked up!",
                 "now": "You are now a {{rank}} Rank rescue team!",
                 "reward": "Tier reward: {{money}} Poké! Bag expanded to {{slots}} slots.",
-                "bag": "Bag expanded to {{slots}} slots."
+                "bag": "Bag expanded to {{slots}} slots.",
+                "repeat": "You were paid this rank's reward when you first reached it, so the guild gives you a {{item}} this time. Bag expanded to {{slots}} slots."
             },
             "mission-title": {
                 "rescue": "{{client}}: \"Please rescue {{target}}!\"",
@@ -18254,10 +18280,14 @@
             "hour-level": "Needs Lv {{level}}",
             "hour-passed": "The hour has turned: the Spring now offers a different form.",
             "evolve-hour-aria": "Evolve {{species}} into {{into}}, {{window}}",
-            "form-rule": "A Lycanroc may change to the form of the hour, free, as often as you like.",
-            "form-free": "Free",
-            "form-aria": "Change {{species}} into {{into}}, {{window}}, free",
-            "form-current": "Already {{form}}, the form of this hour. It can become {{next}} from {{time}} ({{window}})."
+            "form-rule": "A Lycanroc's form is permanent: a Rockruff keeps the form it evolves into. A Lycanroc you had before this rule may change once, free, into the form of the hour.",
+            "form-free": "Free, once",
+            "form-aria": "Change {{species}} into {{into}}, {{window}}, free, its one change of form",
+            "form-current": "Already {{form}}, the form of this hour. Its one free change could make it {{next}} from {{time}} ({{window}}).",
+            "form-confirm-title": "Change form for good?",
+            "form-confirm-body": "{{species}} will become {{into}}. This is its one free change of form: after it, its form is permanent.",
+            "form-confirm-yes": "Change form",
+            "form-confirm-no": "Not now"
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",
@@ -19916,7 +19946,8 @@
                 "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through.",
                 "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}.",
                 "egg": "The {{item}} can't be used. Carry it in your bag through dungeons to help it hatch.",
-                "dropped-carried": "{{name}} dropped {{item}}!"
+                "dropped-carried": "{{name}} dropped {{item}}!",
+                "wild-picked-up": "{{name}} picked up {{item}}!"
             },
             "status": {
                 "poison": {
@@ -20208,7 +20239,8 @@
                 "disabled": "{{name}}'s {{move}} is disabled!",
                 "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!",
                 "link-moved": "{{second}} moved to slot {{slot}}, under {{first}}, to link with it.",
-                "rank-up": "{{move}} is now Rank {{rank}}!"
+                "rank-up": "{{move}} is now Rank {{rank}}!",
+                "repeat-locked": "{{name}} can't use {{move}} twice in a row!"
             },
             "bag": {
                 "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",
@@ -20642,7 +20674,8 @@
                     "torment": "Tormented",
                     "disable": "Disabled",
                     "encore": "Encore",
-                    "healBlock": "Heal Block"
+                    "healBlock": "Heal Block",
+                    "repeatLockout": "Used last"
                 },
                 "locked_aria": {
                     "taunt": "Taunted: only damaging moves can be used",
@@ -20650,7 +20683,8 @@
                     "torment": "Tormented: it can't be used twice in a row",
                     "disable": "Disabled for now",
                     "encore": "Encore: only the encored move can be used",
-                    "healBlock": "Heal Block: healing moves can't be used"
+                    "healBlock": "Heal Block: healing moves can't be used",
+                    "repeatLockout": "Used last: it can't be used twice in a row"
                 }
             },
             "items": {
