@@ -6,7 +6,7 @@ import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { RASCAL_CHASE_ID, STORY_RUNS } from '../../../story/config/story-runs.config';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
-import { startPartyRun, type PartyRunStartDeps } from './party-run-start';
+import { saltExtras, startPartyRun, type PartyRunStartDeps } from './party-run-start';
 
 /**
  * The run's ONE first-clear cap, from the starter's side (doc 55 §4.7,
@@ -89,10 +89,26 @@ describe('startPartyRun — one first-clear cap per run', () => {
         await startPartyRun(deps(true, {}), DEF.id, { floor: 3 });
         expect(sent[1].extras.contentsSalt).toBe(run.contentsSalt());
         expect(sent[1].extras.contentsSalt).toBeGreaterThan(0);
+        expect(sent[1].extras.coatSalt).toBeUndefined();
+        // A parked run's resume keeps its coats apart (owner 2026-12-19):
+        // the start carries that salt too.
+        run.setCoatSalt(0x51a7);
+        await startPartyRun(deps(true, {}), DEF.id, { floor: 3 });
+        expect(sent[2].extras.coatSalt).toBe(0x51a7);
+        expect(sent[2].extras.contentsSalt).toBe(run.contentsSalt());
+        run.setCoatSalt(null);
         // An authored run has none, and the start says nothing.
         run.setContentsSalt(null);
         await startPartyRun(deps(true, {}), DEF.id);
-        expect(sent[2].extras.contentsSalt).toBeUndefined();
+        expect(sent[3].extras.contentsSalt).toBeUndefined();
+        expect(sent[3].extras.coatSalt).toBeUndefined();
+    });
+
+    it('saltExtras names the coat salt only when it is not the contents salt', () => {
+        expect(saltExtras({ contentsSalt: () => 5, coatSalt: () => 5 })).toEqual({ contentsSalt: 5 });
+        expect(saltExtras({ contentsSalt: () => 5, coatSalt: () => 9 })).toEqual({ contentsSalt: 5, coatSalt: 9 });
+        expect(saltExtras({ contentsSalt: () => null, coatSalt: () => null })).toEqual({});
+        expect(saltExtras({ contentsSalt: () => 5 })).toEqual({ contentsSalt: 5 });
     });
 
     it('a veteran starter with an uncleared member caps everyone, the starter included', async () => {

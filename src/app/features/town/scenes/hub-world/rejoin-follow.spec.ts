@@ -192,6 +192,13 @@ describe('ownRunResume', () => {
         expect(resume).not.toHaveProperty('shopHostile');
     });
 
+    it('keeps the shinies knocked out on its own floor only, and leaves the coat salt to the run start (owner 2026-12-19)', () => {
+        const row = parked({ coatSalt: 0x51a7, coatsTaken: [3] });
+        expect(ownRunResume(row, 2).coatsTaken).toEqual([3]);
+        expect(ownRunResume(row, 4)).not.toHaveProperty('coatsTaken');
+        expect(ownRunResume(row, 2)).not.toHaveProperty('coatSalt');
+    });
+
     it('never invents a pit party for a story run', () => {
         expect(ownRunResume(parked(), 2)).not.toHaveProperty('pitParty');
     });

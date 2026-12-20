@@ -718,6 +718,18 @@ export interface PmdRunState {
      * guest was standing; a record = the guest, as it stood.
      */
     storyGuest?: PmdRunStoryGuest | null;
+    /**
+     * The salt the run's shiny coats rolled on (v20, owner 2026-12-19, epic
+     * #85, `floor-contents.ts`): a resume rolls them on it again, so the
+     * floors keep their shinies. Absent = a row parked before v20, or a run
+     * whose contents replay; its resume rolls the visit's own.
+     */
+    coatSalt?: number;
+    /**
+     * Coat draws on the parked floor whose shiny was knocked out (v20), so
+     * the resume brings them back plain. Absent = none.
+     */
+    coatsTaken?: number[];
     updatedAt: string;
 }
 
@@ -1115,6 +1127,9 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // v19 added optional storyGuest (the story guest standing at the
             // park, bug #7010 — absent means parked before it, which the
             // scene infers)
+            // v20 added optional coatSalt + coatsTaken (a resume keeps the
+            // floors' shiny coats, owner 2026-12-19 — absent means parked
+            // before it, whose resume rolls fresh coats as it always did)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1135,6 +1150,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 17: (d: unknown) => d,
                 18: pmdRunStateSeedsMigration,
                 19: (d: unknown) => d,
+                20: (d: unknown) => d,
             },
         },
     };
@@ -1891,6 +1907,27 @@ export class DatabaseService {
         await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
             if (owned()) await this.writeRunState(state);
         });
+    }
+
+    /**
+     * A shiny on the parked floor was knocked out (`coatsTaken`, owner
+     * 2026-12-19): add its coat draw to the parked row, so a reload before
+     * the next quicksave does not stand it up again. Only the row of THIS
+     * run on THIS floor (`runSeed`, `floorNumber`): another run's row, or a
+     * row of a floor already left, is left alone. Resolves whether it wrote.
+     */
+    async noteRunCoatTaken(dungeonId: string, runSeed: number, floorNumber: number, draw: number): Promise<boolean> {
+        const wrote = await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
+            if (!owned()) return false;
+            const { pmdRunState } = await this.collections();
+            const doc = await pmdRunState.findOne(dungeonId).exec();
+            if (!doc || doc.status !== 'active' || doc.runSeed !== runSeed || doc.floorNumber !== floorNumber) return false;
+            const taken = doc.coatsTaken ?? [];
+            if (taken.includes(draw)) return true;
+            await doc.incrementalPatch({ coatsTaken: [...taken, draw].sort((a, b) => a - b) });
+            return true;
+        });
+        return wrote === true;
     }
 
     /**

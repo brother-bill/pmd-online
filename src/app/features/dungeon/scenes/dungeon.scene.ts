@@ -3938,9 +3938,15 @@ export class DungeonScene extends BaseScene {
                   movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()),
                   // Every run but an authored one rolls its own shiny coats
                   // on the seed's roster (`floor-contents.ts`, owner
-                  // 2026-12-06 and 2026-12-10).
+                  // 2026-12-06 and 2026-12-10), on the coat salt a resume
+                  // keeps, less the shinies already knocked out here
+                  // (owner 2026-12-19).
                   ...(this.run.contentsSalt() !== null
-                      ? { shinyRoll: contentsShinyRoll(this.run.floorContentsSeed(this.dungeonTurnStore.floorNumber())) }
+                      ? {
+                            shinyRoll: contentsShinyRoll(this.run.floorCoatSeed(this.dungeonTurnStore.floorNumber()), {
+                                taken: new Set(this.run.coatsTakenOn(this.dungeonTurnStore.floorNumber())),
+                            }),
+                        }
                       : {}),
               }
             : undefined;
@@ -6664,6 +6670,8 @@ export class DungeonScene extends BaseScene {
         });
 
         this.onBus(AppEvents.ENTITY_DEFEATED, data => {
+            // A shiny knocked out stays gone after a resume (owner 2026-12-19)
+            this.noteShinyKnockedOut(data.entityId);
             // Enemy lifecycle sync (doc 10 §2): our sim's KO is first-claim
             // arbitrated by the host so the enemy dies on every screen
             if (this.session.isActive() && isReplicatedEnemyId(data.entityId)) {
@@ -12436,6 +12444,30 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A wild shiny was knocked out (owner 2026-12-19, epic #85). A resume
+     * keeps the floor's coats (`floor-contents.ts`), so without this a shiny
+     * recruited, Rested and resumed, or recruited before a reload, would
+     * stand up again for a second recruit. Its coat draw is spent on the
+     * run (`noteCoatTaken`, which the next park records) and, at once, on
+     * the parked row this floor's entry save wrote, which is what a reload
+     * resumes from. A body with no draw (a boss, a plain wild, an authored
+     * floor) records nothing.
+     */
+    private noteShinyKnockedOut(entityId: string): void {
+        // The engine's list holds a reinforcement or a Monster House wave
+        // too; the body is still on it while its faint plays.
+        const foe = ((this.turnEngine?.getAllEnemies() ?? this.enemies) as EnemyEntity[]).find(enemy => enemy.id === entityId);
+        if (!foe?.isShiny || foe.coatDraw === undefined) return;
+        const floor = this.dungeonTurnStore.floorNumber();
+        this.run.noteCoatTaken(floor, foe.coatDraw);
+        const def = this.run.dungeon();
+        if (!def || this.run.isTutorial?.() || this.run.isSeeded?.()) return;
+        this.db
+            .noteRunCoatTaken(savedRunIdFor(this.run, def), this.run.runSeed(), floor, foe.coatDraw)
+            .catch(this.crashReports.reportRejection('dungeon/coat-taken'));
+    }
+
+    /**
      * Snapshot the run at a floor boundary (doc 05 §4 quicksave).
      *
      * A story run parks too (R73), under its own id (`def.id`, never a
@@ -12493,6 +12525,9 @@ export class DungeonScene extends BaseScene {
             // The story guest standing with the team (bug #7010): a resume
             // spawns it again from this. The entry save's is the resume's.
             storyGuest: entry ? entry.storyGuest : DungeonScene.storyGuestAtPark(this, def.id),
+            // The floors' shiny coats and the ones knocked out here (owner
+            // 2026-12-19), so the resume stands the same shinies up.
+            ...this.run.coatRecord?.(this.dungeonTurnStore.floorNumber()),
             // Rank points earned since the last bank (doc 87 §5), so a reload
             // loses none. An SOS freeze carries none: the run's end banked them.
             ...parkedMoveRankPoints(DungeonScene.moveRankLedger(this)),
@@ -12708,6 +12743,8 @@ export class DungeonScene extends BaseScene {
             runSeed: this.run.runSeed(),
             ...this.run.seedRecord?.(),
             floorNumber: floor,
+            // The floors' coats, as a Rest parks them (owner 2026-12-19)
+            ...this.run.coatRecord?.(floor),
             belly: this.dungeonTurnStore.belly(),
             inventory: fromBag ?? inventory,
             party: this.snapshotPartyVitals(),
@@ -12817,6 +12854,8 @@ export class DungeonScene extends BaseScene {
             runSeed: this.run.runSeed(),
             ...this.run.seedRecord?.(),
             floorNumber: floor,
+            // The floors' coats, as a Rest parks them (owner 2026-12-19)
+            ...this.run.coatRecord?.(floor),
             belly: this.dungeonTurnStore.belly(),
             inventory: this.dungeonTurnStore
                 .inventory()

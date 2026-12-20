@@ -50,7 +50,7 @@ export function classifyRejoinFollow(
  * points not banked yet, a café meal (its buff's floors counted from the
  * party's floor).
  * What belongs to the saved FLOOR (the looted tiles, its clock, a robbed
- * shop's hostility) only comes back when that is still the party's floor;
+ * shop's hostility, the shinies knocked out on it) only comes back when that is still the party's floor;
  * a different floor is new ground to us, and its state is the host's.
  */
 export function ownRunResume(parked: PmdRunState, partyFloor: number): RunResume {
@@ -83,6 +83,9 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number): RunResume
                   shopHostile: parked.shopHostile,
                   lootedTiles: parked.lootedTiles,
                   trapUses: parked.trapUses,
+                  // Its knocked-out shinies too; the coat salt is the run
+                  // start's (`RunStartPayload.coatSalt`), the party's.
+                  ...(parked.coatsTaken?.length ? { coatsTaken: parked.coatsTaken } : {}),
               }
             : {}),
     };

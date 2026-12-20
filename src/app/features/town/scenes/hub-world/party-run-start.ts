@@ -14,7 +14,7 @@ export interface PartyRunStartDeps {
     session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart' | 'supportsPartyVotes'>;
     answer: Pick<MissionPlanAnswerService, 'acceptedMissions' | 'isCleared'>;
     run: Pick<DungeonRunService, 'runSeed' | 'runInstanceId' | 'setMissionPlan' | 'setHostFirstClear' | 'setPartyVotesEnabled'> &
-        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'seedRecord'>>;
+        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'seedRecord'>>;
     /**
      * Story in a party (doc 68 §3.8): the boss beat this save plays on the
      * dungeon's boss floor, which the run start carries so every follower
@@ -85,8 +85,7 @@ export async function startPartyRun(
     if (resume) extras.floor = resume.floor;
     // Every run rolls its own contents on the seed's layout
     // (`floor-contents.ts`); the starter's salt is the party's.
-    const contentsSalt = deps.run.contentsSalt?.() ?? null;
-    if (contentsSalt !== null) extras.contentsSalt = contentsSalt;
+    Object.assign(extras, saltExtras(deps.run));
     // The run's public seed beside its layout seed (doc 87 §9.2.3): a
     // follower plays `runSeed` as it is and shares the party's seed line.
     const seeds = deps.run.seedRecord?.();
@@ -133,8 +132,7 @@ async function startPartyStoryRun(
     const extras: Omit<RunStartPayload, 'dungeonId' | 'runSeed'> = { missionPlan, runId: deps.run.runInstanceId() };
     if (partyVotesEnabled) extras.partyVoteVersion = 1;
     if (resume) extras.floor = resume.floor;
-    const contentsSalt = deps.run.contentsSalt?.() ?? null;
-    if (contentsSalt !== null) extras.contentsSalt = contentsSalt;
+    Object.assign(extras, saltExtras(deps.run));
     // No director (a spec): the run start says nothing of the story, as an
     // expedition's does not.
     if (deps.story?.dueBeat) {
@@ -144,4 +142,21 @@ async function startPartyStoryRun(
         extras.storyFloors = [];
     }
     deps.session.broadcastRunStart(runId, deps.run.runSeed(), extras);
+}
+
+/**
+ * The run start's word on the starter's salts (`floor-contents.ts`): the
+ * contents salt, and the coat salt when a resume kept one apart from it
+ * (owner 2026-12-19), so every member rolls the starter's items and coats.
+ * Nothing when the run replays its contents.
+ */
+export function saltExtras(
+    run: Partial<Pick<DungeonRunService, 'contentsSalt' | 'coatSalt'>>,
+): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt'> {
+    const contentsSalt = run.contentsSalt?.() ?? null;
+    const coatSalt = run.coatSalt?.() ?? null;
+    return {
+        ...(contentsSalt !== null ? { contentsSalt } : {}),
+        ...(coatSalt !== null && coatSalt !== contentsSalt ? { coatSalt } : {}),
+    };
 }

@@ -3247,20 +3247,22 @@ export const BALANCE = {
      * reviewed for that change and kept at 1/256, the pond's odds with it
      * (owner 2026-12-12): no cut to pay for "always joins". Owner
      * 2026-12-19 (epic #85, players: "shinies are way too common"): cut to
-     * 1/1024. An Egg's hatch reads this rate too (`hatchShiny`).
+     * 1/1024, and a story boss's 1/64 to 1/256 with it. An Egg's hatch reads
+     * this rate too (`hatchShiny`). A parked run's resume keeps the floor's
+     * coats (`floor-contents.ts`): a reroll there was the farm.
      */
     shinySpawnChance: 1 / 1024,
-    shinyBossChance: 1 / 64,
+    shinyBossChance: 1 / 256,
     /**
      * A legendary or mythical's shiny odds in a regular dungeon, wild or as a
-     * story boss (owner 2026-12-12, replacing the 2026-12-10 "never"): set
-     * rarer than any other wild shiny (half the wild 1/256), so the Pit
-     * trials and the weekly raid, whose bosses are always shiny, stay the
-     * way to count on one. Left at 1/512 when the wild rate went to 1/1024
-     * (2026-12-19), which makes it the commoner of the two until the owner
-     * retunes it (asked in that change's pull request).
+     * story boss (owner 2026-12-12, replacing the 2026-12-10 "never"). Half
+     * the wild rate until 2026-12-19, and since then the SAME 1/1024 as any
+     * other wild Pokémon (owner, epic #85), a legendary story boss included.
+     * The Pit trials and the weekly raid, whose bosses are always shiny,
+     * stay the way to count on one. Kept as its own number so the two can
+     * part again without a code change.
      */
-    legendaryShinyChance: 1 / 512,
+    legendaryShinyChance: 1 / 1024,
     /**
      * The first sight of a wild shiny on a floor (owner 2026-12-06: keep the
      * rate, make them easy to spot): the sparkle off its sprite

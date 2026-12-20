@@ -984,7 +984,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 19,
+    version: 20,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1173,6 +1173,20 @@ export const pmdRunStateSchema = {
                 moveLinks: { type: 'array', maxItems: 3, items: { type: 'boolean' } },
             },
             required: ['id', 'level', 'hp', 'maxHp', 'moves', 'pp'],
+        },
+        /** The salt the run's shiny coats rolled on (v20, owner 2026-12-19):
+         *  a resume rolls them on it again. Absent = parked before it. */
+        coatSalt: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 2147483647,
+        },
+        /** Coat draws on the parked floor whose shiny was knocked out (v20):
+         *  they come back plain on the resume. Absent = none. */
+        coatsTaken: {
+            type: 'array',
+            maxItems: 256,
+            items: { type: 'integer', minimum: 0, maximum: 100000 },
         },
         updatedAt: {
             type: 'string',

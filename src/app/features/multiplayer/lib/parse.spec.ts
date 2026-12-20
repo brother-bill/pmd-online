@@ -904,6 +904,14 @@ describe('parse gate — runStart', () => {
         }
     });
 
+    it('passes a resume\'s kept coat salt on the same rule (owner 2026-12-19)', () => {
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 5, coatSalt: 12345 })?.coatSalt).toBe(12345);
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 5 })).not.toHaveProperty('coatSalt');
+        for (const bad of [0, -5, 1.5, 0x80000000, '7', null, Number.NaN]) {
+            expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 5, coatSalt: bad })).toBeNull();
+        }
+    });
+
     it('passes an expedition’s public seed and its source as a pair (doc 87 §9.2.3)', () => {
         expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 9, publicSeed: -7, layoutSource: 'salted' })).toEqual({
             dungeonId: 'tiny-woods',

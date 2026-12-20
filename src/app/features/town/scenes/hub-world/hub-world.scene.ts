@@ -85,7 +85,7 @@ import { RegistryService } from '../../../../core/services/registry/registry.ser
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow } from './rejoin-follow';
 import { parkedRunResume } from '../../../dungeon/services/parked-resume';
-import { startPartyRun, type PartyRunResume } from './party-run-start';
+import { saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
 import { parkedDescentBeat } from './parked-descent';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
@@ -5383,8 +5383,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private launchFrozenPit(state: PmdRunState): void {
         this.run.startPitRun(state.runSeed);
         this.run.pitAdvanceTo(state.floorNumber);
-        // Fresh contents on the parked floors, as any resume (owner
-        // 2026-12-06, `launchFrozenRun`).
+        // Fresh items on the parked floors and the same coats, as any
+        // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
         this.run.setResume({ ...parkedRunResume(state, state.floorNumber), pitParty: state.pitParty });
         if (this.session.isActive()) {
@@ -5420,8 +5420,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.raid.none.1')]);
             return;
         }
-        // Fresh contents on the parked floors, as any resume (owner
-        // 2026-12-06, `launchFrozenRun`).
+        // Fresh items on the parked floors and the same coats, as any
+        // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
@@ -5435,14 +5435,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
-     * The run start's word on this visit's contents salt (`floor-contents.ts`),
-     * for the starts that do not go through `startPartyRun`, so every member
-     * rolls the starter's items and shiny coats: nothing when the run
-     * replays its contents.
+     * The run start's word on this visit's contents and coat salts
+     * (`floor-contents.ts`, `saltExtras`), for the starts that do not go
+     * through `startPartyRun`, so every member rolls the starter's items and
+     * shiny coats: nothing when the run replays its contents.
      */
-    private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt'> {
-        const salt = this.run.contentsSalt();
-        return salt === null ? {} : { contentsSalt: salt };
+    private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt'> {
+        return saltExtras(this.run);
     }
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
@@ -5454,10 +5453,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // The parked run's own seeds: its layout seed, never asked again.
         this.run.startRun(def, runSeedsOf(state));
         // The parked floors keep their layout and their Pokémon and roll
-        // fresh items and shiny coats (owner 2026-12-06): a rescued team, or
-        // one that parked beside a shiny, does not find the same box or the
-        // same shiny waiting. Looted
-        // tiles stay looted (`lootedTiles`), so nothing taken comes back.
+        // fresh items (owner 2026-12-06): a rescued team does not find the
+        // same box waiting. Looted tiles stay looted (`lootedTiles`), so
+        // nothing taken comes back. The shiny COATS stay (owner 2026-12-19,
+        // epic #85: a reroll on resume was the farm): `setResume` below puts
+        // back the parked coat salt, and a shiny already knocked out on the
+        // parked floor comes back plain (`coatsTaken`).
         this.run.rerollFloorContents();
         // A parked run resumes as what it WAS (doc 68 §3.9): the descent it
         // was parked as, never whatever beat the director has due now — a
@@ -5889,6 +5890,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // shiny coats on the seed's floors. No field (a starter that predates
         // per-run salts): the run replays them, as that starter does.
         this.run.setContentsSalt(payload.contentsSalt ?? null);
+        // …and the starter's coat salt, when a resume kept its coats apart.
+        this.run.setCoatSalt(payload.coatSalt ?? null);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
