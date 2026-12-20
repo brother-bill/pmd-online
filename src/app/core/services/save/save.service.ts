@@ -2,6 +2,7 @@ import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
+import { FREED_RECORDS_PRUNED_FLAG, dropOrphanRecords, orphanRecordKeys, withoutFreedRecords } from './freed-pokemon-records';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import { gameDayKey, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
@@ -1482,7 +1483,42 @@ export class SaveService {
             await doc.remove();
             outcome.freed.push(entry);
         }
+        // What the profile held for each of them goes too: the accessories
+        // it wore and its camp plea (`freed-pokemon-records.ts`). Kept, they
+        // grew both records with every Pokémon ever had, toward the
+        // contract's key limit.
+        const freedIds = outcome.freed.map(entry => entry.id);
+        if (freedIds.length > 0) {
+            await this.mutateProfile(current => ({ patch: withoutFreedRecords(current, freedIds) ?? {}, result: null }));
+        }
         return outcome;
+    }
+
+    /**
+     * Drop the per-Pokémon profile keys a save already holds for Pokémon no
+     * longer on its roster (`freed-pokemon-records.ts`): the ones
+     * `removeFromRoster` left behind before it cleaned up after itself. Once
+     * per save, stamped with `FREED_RECORDS_PRUNED_FLAG`; called on hub
+     * entry. A save with no roster yet (before the quiz) is left unstamped.
+     *
+     * The profile is read before the roster on purpose (`orphanRecordKeys`).
+     * Returns how many keys it dropped.
+     */
+    async pruneFreedPokemonRecords(): Promise<number> {
+        const profile = await this.getProfile();
+        if (profile.storyFlags[FREED_RECORDS_PRUNED_FLAG]) return 0;
+        const roster = await this.getRoster();
+        if (roster.length === 0) return 0;
+        const keys = orphanRecordKeys(profile, new Set(roster.map(entry => entry.id)));
+        return this.mutateProfile(current => {
+            if (current.storyFlags[FREED_RECORDS_PRUNED_FLAG]) return { patch: {}, result: 0 };
+            const dropped = dropOrphanRecords(current, keys);
+            const count =
+                keys.settings.filter(key => key in (current.settings ?? {})).length +
+                keys.storyFlags.filter(key => key in current.storyFlags).length;
+            const storyFlags = { ...(dropped?.storyFlags ?? current.storyFlags), [FREED_RECORDS_PRUNED_FLAG]: true };
+            return { patch: { ...(dropped?.settings ? { settings: dropped.settings } : {}), storyFlags }, result: count };
+        });
     }
 
     /**
