@@ -255,8 +255,23 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
   version the shipped client carries at the day's start, and in phase 2 the
   version the server recorded when it released the seed.
 - A client whose generator differs does not play other floors under the
-  same name. It says "This build plays a different version of today's run.
-  Reload for the update", which is the rescue code's refusal reworded.
+  same name. What it says depends on the direction (#7345,
+  `seededGeneratorFit` in `seeded-run.ts`):
+  - A build OLDER than the run says "This build plays a different version
+    of today's run. Reload for the update", which is the rescue code's
+    refusal reworded.
+  - A build NEWER than the run (a deploy ahead of its pin: 2026-12-19 to
+    12-23 for the daily, to 12-28 for the weekly) never says reload, since a
+    reload loads it again. It says the run is still played on the previous
+    floors and names the date this build's floors start: the first pin
+    row's `fromDay` for its version, and for the weekly the first Monday on
+    or after it.
+  - The gate's rows, its event panel and the board's Daily Descent notice
+    say the same in place of "Today's attempt is open" or "No attempt
+    finished this week". The row stays pressable, and the press speaks the
+    full line. The hub checks the pin on the device before it opens an
+    attempt on the server, and words api-time's `seeded.generator-mismatch`
+    by the same rule.
 - **Deploy rule:** a generator bump plays from the next game day. Today's
   run keeps the old version for anyone still on that build.
 - **A client plays only its own version**, so a pin row must name the

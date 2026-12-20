@@ -684,7 +684,11 @@
                 "in_progress": "Attempt in progress: B{{floor}}F",
                 "played": "Played today: B{{floor}}F · {{time}}",
                 "weekly_best": "Best this week: B{{floor}}F · {{time}}",
-                "weekly_none": "No attempt finished this week"
+                "weekly_none": "No attempt finished this week",
+                "older": "This build is out of date for this run. Reload for the update",
+                "newer_daily": "Today's run uses the previous floors. This build plays from {{date}}",
+                "newer_weekly": "This week's run uses the previous floors. This build plays from the week of {{date}}",
+                "newer_undated": "This run uses the previous floors. This build's floors have no date yet"
             },
             "panel": {
                 "heading_daily": "About the Daily Descent",
@@ -20964,6 +20968,9 @@
             "refuse": {
                 "daily-generator": "This build plays a different version of today's Daily Descent (gen {{build}}; today's run is gen {{run}}), so its floors would come out different. Reload for the update.",
                 "weekly-generator": "This build plays a different version of this week's Weekly Trial (gen {{build}}; this week's run is gen {{run}}), so its floors would come out different. Reload for the update.",
+                "daily-generator-newer": "Today's Daily Descent is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play today's run. Its floors start with the Daily Descent of {{date}}.",
+                "weekly-generator-newer": "This week's Weekly Trial is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play this week's run. Its floors start with the Weekly Trial of the week of {{date}}.",
+                "newer-undated": "This run is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play it. No run on this build's floors has a date yet.",
                 "unknown-dungeon": "This build doesn't know one of the run's dungeons ({{dungeon}}), so it can't lay its floors. Reload for the update."
             },
             "give-up": {

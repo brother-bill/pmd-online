@@ -20558,6 +20558,9 @@
             "refuse": {
                 "daily-generator": "Esta versión juega otra edición del Descenso diario de hoy (gen {{build}}; la de hoy es gen {{run}}), así que sus pisos saldrían distintos. Recarga para actualizar.",
                 "weekly-generator": "Esta versión juega otra edición de la Prueba semanal de esta semana (gen {{build}}; la de esta semana es gen {{run}}), así que sus pisos saldrían distintos. Recarga para actualizar.",
+                "daily-generator-newer": "El Descenso diario de hoy todavía se juega con los pisos anteriores (gen {{run}}), y esta versión crea pisos nuevos (gen {{build}}), así que no puede jugar la partida de hoy. Sus pisos empiezan con el Descenso diario del {{date}}.",
+                "weekly-generator-newer": "La Prueba semanal de esta semana todavía se juega con los pisos anteriores (gen {{run}}), y esta versión crea pisos nuevos (gen {{build}}), así que no puede jugar la de esta semana. Sus pisos empiezan con la Prueba semanal de la semana del {{date}}.",
+                "newer-undated": "Esta partida todavía se juega con los pisos anteriores (gen {{run}}), y esta versión crea pisos nuevos (gen {{build}}), así que no puede jugarla. Ninguna partida con los pisos de esta versión tiene fecha todavía.",
                 "unknown-dungeon": "Esta versión no conoce una de las mazmorras de la partida ({{dungeon}}), así que no puede crear sus pisos. Recarga para actualizar."
             },
             "give-up": {
@@ -21386,7 +21389,11 @@
                 "in_progress": "Intento en curso: S{{floor}}",
                 "played": "Jugado hoy: S{{floor}} · {{time}}",
                 "weekly_best": "Mejor de la semana: S{{floor}} · {{time}}",
-                "weekly_none": "Ningún intento terminado esta semana"
+                "weekly_none": "Ningún intento terminado esta semana",
+                "older": "Esta versión está desactualizada para esta partida. Recarga para actualizar",
+                "newer_daily": "La partida de hoy usa los pisos anteriores. Esta versión juega desde el {{date}}",
+                "newer_weekly": "La partida de esta semana usa los pisos anteriores. Esta versión juega desde la semana del {{date}}",
+                "newer_undated": "Esta partida usa los pisos anteriores. Los pisos de esta versión aún no tienen fecha"
             },
             "panel": {
                 "heading_daily": "Sobre el Descenso diario",
