@@ -18,6 +18,15 @@ function leafValues(tree: KeyTree): string[] {
         typeof value === 'string' ? [value] : leafValues(value));
 }
 
+/** The tree without the Partner's garnish: a `<key>_species_<slug>` row is its plain row's (doc 60 §7 R9). */
+function withoutGarnish(tree: KeyTree): KeyTree {
+    return Object.fromEntries(
+        Object.entries(tree)
+            .filter(([key]) => !/_species_[a-z0-9-]+$/.test(key))
+            .map(([key, value]) => [key, typeof value === 'string' ? value : withoutGarnish(value)]),
+    );
+}
+
 function resolve(pack: KeyTree, key: string): KeyTree | string | undefined {
     let value: KeyTree | string | undefined = pack;
     for (const part of key.split('.')) {
@@ -40,7 +49,7 @@ describe('tutorial rescue dialogue', () => {
             // Every tutorial row is exposed to the scenes or the coach.
             const tutorial = resolve(pack, 'story.act1.tutorial');
             expect(typeof tutorial).toBe('object');
-            const values = leafValues(tutorial as KeyTree);
+            const values = leafValues(withoutGarnish(tutorial as KeyTree));
             expect(keys).toHaveLength(new Set(keys).size);
             expect(keys).toHaveLength(values.length);
         });
