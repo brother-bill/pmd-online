@@ -461,22 +461,18 @@ else.
 
 ## §6 Phases
 
-The owner's answer on #7144 split step 2 into tickets under it. The
-contract's id is #7263. The others' ids could not be read where this was
-written (the board's API needs an admin session, and #7144 is not a GitHub
-issue), so their rows carry the parent's id, as doc 74 did for its children;
-each ticket writes its own id over its row, and over its Open items bullet,
-when it lands.
+The owner's answer on #7144 split step 2 into tickets under it: the
+contract #7263, then one ticket per row below.
 
 | Step | Ticket | What | Needs |
 |---|---|---|---|
 | **1** | #2275 (pull request) | Team / Town toggle, every line tagged (§3) | Built and merged |
 | 2 (wire) | #7263 | pmd-shared: the `friends`, `dm`, `dmRe` and `friendsOnline` frames, `report`'s `from`, the friends token's claims and route, the block routes and `BLOCK_LIMITS` | Built as pmd-shared pull request #117; it merges together with 2a, since api-time's route parity spec refuses a route it does not serve |
-| 2a | #7144 (two children: the block relation, and the friends token) | api-time: `pmd_player_block` and its four routes (block, block a world stranger, unblock, list), the silent drop, and `POST /pmd/world/friends-token` | #7263. Built in one api-time change for both, not merged yet; its migration needs the owner before it deploys |
-| 2b | #7144 (child: the relay half) | pmd-world: the `friends` frame and the held sets, `friendsOnline`, cross-world `dm` with its bucket and recipient cap, `dmRe`, DM reports, the `pInvite` block, `WORLD_DM`, `mint-dev-ticket.mjs --friends/--blocked` | #7263 |
-| 2c | #7144 (child: the ngx-ui toggle) | ngx-ui: a game look and a `tabindex` input for `lib-button-toggle-group` (§4.3) | Nothing |
-| 2d | #7144 (child: the game's Friends channel) | pmd-online: the setting, the token fetch and `friends` frame, the Friends channel and picker, local history (§4.4), Block in the player card and the friends list | 2a, 2b, 2c |
-| docs | #7144 (child: this record) | This document: the owner's answer and the decided design | Nothing |
+| 2a | #7266 (the block relation), #7267 (the friends token) | api-time: `pmd_player_block` and its four routes (block, block a world stranger, unblock, list), the silent drop, and `POST /pmd/world/friends-token` | #7263. Built in one api-time change for both, not merged yet; its migration needs the owner before it deploys |
+| 2b | #7268 | pmd-world: the `friends` frame and the held sets, `friendsOnline`, cross-world `dm` with its bucket and recipient cap, `dmRe`, DM reports, the `pInvite` block, `WORLD_DM`, `mint-dev-ticket.mjs --friends/--blocked` | #7263 |
+| 2c | #7265 | ngx-ui: a game look and a `tabindex` input for `lib-button-toggle-group` (§4.3) | Nothing |
+| 2d | #7269 (the service and transport), #7270 (the channel and picker), #7271 (block, online, Message) | pmd-online: the setting, the token fetch and `friends` frame, the Friends channel and picker, local history (§4.4), Block in the player card and the friends list | 2a, 2b, 2c |
+| docs | #7264 | This document: the owner's answer and the decided design | Nothing |
 
 ## §7 Tests
 
@@ -518,9 +514,6 @@ when it lands.
 
 ## §9 Open items
 
-The ids are #7263 and the parent #7144, as §6 explains: each child of #7144
-writes its own id over its bullet when it lands.
-
 - none (proposed as a fleet ticket by job 10667) the known limit of step 1
   (§3.2): a player who holds a world but stands in none of its rooms (a
   dungeon, home) still sees the Team / Town toggle, and a Town line there
@@ -529,18 +522,18 @@ writes its own id over its bullet when it lands.
   choice and the tag.
 - #7263 The wire (§6, "2 (wire)"): pmd-shared pull request #117, built,
   merging together with api-time's half (2a).
-- #7144 api-time, the block relation (§4.2, §6 2a): `pmd_player_block`, the
+- #7266 api-time, the block relation (§4.2, §6 2a): `pmd_player_block`, the
   four block routes, unfriend on block and the silent drop of a blocked
   player's request. Built with the friends token in one api-time change,
   waiting on #7263's merge and the owner's go for its migration.
-- #7144 api-time, the friends token (§4.1, §6 2a):
+- #7267 api-time, the friends token (§4.1, §6 2a):
   `POST /pmd/world/friends-token`, HS256 under `aud: 'pmd-world-friends'`,
   15 minutes. Built in the same api-time change.
-- #7144 pmd-world, the relay half (§4.1, §4.2, §6 2b): the `friends` frame,
+- #7268 pmd-world, the relay half (§4.1, §4.2, §6 2b): the `friends` frame,
   `friendsOnline`, cross-world `dm`, `dmRe`, the `dm` bucket and recipient
   cap, DM reports, the `pInvite` block and the `WORLD_DM` kill switch.
-- #7144 ngx-ui, the toggle group's game look and `tabindex` input (§4.3,
+- #7265 ngx-ui, the toggle group's game look and `tabindex` input (§4.3,
   §6 2c).
-- #7144 pmd-online, the Friends channel (§4.3, §4.4, §6 2d): the setting
+- #7270 pmd-online, the Friends channel (§4.3, §4.4, §6 2d): the setting
   and its warning, the token fetch, the channel and picker, local history
   with Clear, and Block in the player card and the friends list.
