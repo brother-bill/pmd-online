@@ -2859,9 +2859,10 @@ export const BALANCE = {
      * about 10 to 20 of 20). Up to Lv 15, the opening dungeons, stays 0.9:
      * the draw barely moved them. Lv 16-50, the rows are the median of
      * what each sampled dungeon needed to reach its own pre-draw floor in
-     * `pnpm sim:wild-moves`. Lv 51 and up also stays 0.9 for now (owner
-     * 2026-12-13, option B): the sims asked for ×2 there, which waits on
-     * a playtest. A row keys on the attacker's level rather
+     * `pnpm sim:wild-moves`. Lv 51 and up stayed 0.9 at first (owner
+     * 2026-12-13, option B), while the sims asked for ×2; on 2026-12-20 the
+     * owner met them halfway at 1.4 rather than wait for a playtest.
+     * A row keys on the attacker's level rather
      * than the dungeon's so the damage calculator, which has no dungeon,
      * works a hit out the same way; a floor's level runs from its DL to
      * DL + 4, so a row's level is roughly a dungeon level.
@@ -2870,7 +2871,7 @@ export const BALANCE = {
         { maxLevel: 15, scalar: 0.9 },
         { maxLevel: 35, scalar: 1.2 },
         { maxLevel: 50, scalar: 1.5 },
-        { maxLevel: Infinity, scalar: 0.9 },
+        { maxLevel: Infinity, scalar: 1.4 },
     ] as readonly { readonly maxLevel: number; readonly scalar: number }[],
     /**
      * Extra multiplier when the attacking move's PMD range is beyond melee
