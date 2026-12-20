@@ -17,7 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **752** moves; **435** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **559** are in an enemy, boss or dojo kit; **108** reach a starter or partner by level 20.
 - **226** carry a risk flag: 79 can chain-disable, 128 can one-shot, 34 reach past walls.
-- **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **11** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
+- **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **10** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 

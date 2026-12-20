@@ -323,7 +323,7 @@ let nextDetailsId = 0;
                name, on one line, at the row's own color (it is read, so no
                dimming beyond what a greyed row already gets). */
             .price {
-                font-size: 0.86em;
+                font-size: max(var(--ui-text-floor, 0px), 0.86em);
                 white-space: nowrap;
             }
         `,

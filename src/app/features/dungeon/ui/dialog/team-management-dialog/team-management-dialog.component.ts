@@ -1533,7 +1533,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 display: flex;
                 justify-content: flex-start;
                 width: 100%;
-                padding: var(--ui-space-1) var(--ui-space-2);
+                padding: var(--ui-space-3);
                 text-align: start;
             }
 
