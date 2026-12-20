@@ -1058,6 +1058,7 @@
         },
         "hub": {
             "party_missions": {
+                "gathering": "Reuniendo al grupo…",
                 "story_choice": "Tu grupo lleva distintas misiones secundarias aquí. ¿De quién es la misión secundaria que debe avanzar esta expedición?"
             },
             "raid": {
