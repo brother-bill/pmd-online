@@ -116,7 +116,7 @@ const PROBE_HP = [1, 0.2] as const;
 /** A neutral body on both sides: it holds Synchronize, which no hit reads. */
 const PROBE_BODY = 'Mew';
 
-interface ProbeHit {
+export interface ProbeHit {
     side: 'attacker' | 'defender';
     move: string;
     weather?: string;
@@ -259,7 +259,8 @@ function names(bodies: readonly Holder[], limit = 12): string {
     return list.length > limit ? `${list.slice(0, limit).join(', ')} and ${list.length - limit} more` : list.join(', ');
 }
 
-function probeText(probe: ProbeHit): string {
+/** Where the damage probe first saw an ability, as the report's Probe column says it. */
+export function probeText(probe: ProbeHit): string {
     const where = probe.weather ? ` in ${probe.weather}` : '';
     const hp = probe.hp < 1 ? ` at ${Math.round(probe.hp * 100)}% HP` : '';
     return `${probe.side === 'attacker' ? 'its' : 'into it:'} ${probe.move}${where}${hp} ×${probe.ratio.toFixed(2)}`;
