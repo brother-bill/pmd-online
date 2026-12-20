@@ -86,13 +86,14 @@ function maxHpRecoil(dex: Move | undefined): readonly number[] | null {
 function todaysValues(name: string) {
     const dex: Move | undefined = pmdGenerations.get(9).moves.get(name);
     const adapted = getPMDMove(name);
-    const multihit = dex?.multihit;
     const id = dex?.id ?? '';
+    // Fury Cutter is one strike in the dex and twice in Explorers (EOS_HITS).
+    const multihit = id === 'furycutter' ? 2 : dex?.multihit;
     const eosEffect = EOS_STAT_STAGES[id]?.effect;
     const isEos = Object.hasOwn(PMD_MOVE_DATA, dex?.id ?? '');
     // The multi-hit ticket's rule (doc 83 §3.1, §4.4): Sky's counts are the
-    // dex's, with Triple Kick rising; a non-EoS count is held to the cap,
-    // and Triple Axel rises too.
+    // dex's but Fury Cutter's, with Triple Kick rising; a non-EoS count is
+    // held to the cap, and Triple Axel rises too.
     const cap = isEos ? Infinity : BALANCE.moveRules.hitCap;
     const rising = dex?.id === 'triplekick' || dex?.id === 'tripleaxel' ? { rising: true } : {};
     return {

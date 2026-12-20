@@ -9,6 +9,8 @@ vi.mock('phaser', async () =>
 import { CombatResolver } from './combat-resolver';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { getMoveMechanics } from '../../../../shared/lib/pokemon-data/pmd-move-mechanics';
+import { moveDetails } from '../../../../shared/lib/pokemon-data/pmd-move-adapter';
+import { explainPMDDamage } from '../../../../shared/lib/pokemon-data/pmd-damage';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
@@ -96,6 +98,24 @@ describe('multi-hit moves: Explorers of Sky counts and the hit cap', () => {
         const { damage, draws } = use('Hitmonlee', 'Double Kick');
         expect(damage).toHaveLength(2);
         expect(draws).toBe(2 * 3);
+    });
+
+    it('strikes Fury Cutter twice at 20 power a strike, the text it carries (Discord 2026-12-10)', () => {
+        const mechanics = getMoveMechanics('Fury Cutter');
+        expect(mechanics.hits).toEqual({ min: 2, max: 2 });
+        expect(mechanics.sources.hits).toBe('eos');
+        const details = moveDetails('Fury Cutter');
+        expect(details.basePower).toBe(20);
+        expect(details.description).toBe('Strikes the target twice in one turn.');
+        // The calc strikes with that 20, not the dex's 40.
+        expect(explainPMDDamage('Scyther', 'Snorlax', 'Fury Cutter', { hitsOverride: 1 }).trace.power).toBe(20);
+        const { damage, draws, messages, target } = use('Scyther', 'Fury Cutter');
+        expect(damage).toHaveLength(2);
+        expect(new Set(damage).size).toBe(1);
+        expect(damage[0]).toBeGreaterThan(0);
+        expect(target.stats.hp).toBe(10_000 - 2 * damage[0]);
+        expect(draws).toBe(2 * 3);
+        expect(messages.join(' ')).toContain('Hit 2 times!');
     });
 
     it('caps Population Bomb, a move Sky never had, at five strikes with its power unchanged', () => {
