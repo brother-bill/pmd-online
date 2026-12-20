@@ -8852,6 +8852,17 @@
             },
             "buyback": {
                 "empty": "{{keeper}}: “You haven’t sold me anything today. I keep the last five things you sell me until the next restock, and you can buy them back here for twice what I paid.”"
+            },
+            "tm-learners": {
+                "checking": "Checking which of your Pokémon can learn it…",
+                "can": "Can learn it: {{names}}.",
+                "knows": "Already knows it: {{names}}.",
+                "none": "None of your Pokémon can learn it.",
+                "none-other": "None of your other Pokémon can learn it.",
+                "separator": ", ",
+                "and-more": "{{names}} and {{more}} more",
+                "cell": "{{count}} of your Pokémon can learn it",
+                "cell-none": "none of your Pokémon can learn it"
             }
         },
         "dungeon": {
@@ -9670,7 +9681,8 @@
                 "where": "{{station}}, from {{inputs}}",
                 "where-tools": "{{station}} with {{tools}}, from {{inputs}}",
                 "scroll": "{{where}}; recipe from a scroll"
-            }
+            },
+            "tm-others": "Your other Pokémon that can learn it: {{names}}."
         },
         "moves": {
             "link": {
