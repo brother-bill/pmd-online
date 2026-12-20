@@ -115,9 +115,17 @@ const BOX_ORDER = roster()
     .reverse()
     .map(r => r.id);
 
-/** The party, in slot order: the first cells of every page. */
+/** The party, in slot order: the first filled cells of every page. */
 const PARTY = ['mon-0001', 'mon-0002'];
-const PARTY_CELLS = PARTY.length;
+/**
+ * The party's cells at the head of every page: the leader and each party
+ * slot, filled or open (`MAX_PARTY_SLOT`). The two above, then `OPEN_SLOTS`
+ * open ones (P2 since the team of three, owner 2026-12-19).
+ */
+const PARTY_CELLS = MAX_PARTY_SLOT + 1;
+const OPEN_SLOTS = PARTY_CELLS - PARTY.length;
+/** The party cells' member ids: the party, then an open slot's `undefined`. */
+const PARTY_IDS: (string | undefined)[] = [...PARTY, ...Array.from({ length: OPEN_SLOTS }, () => undefined)];
 
 /** Pages of storage behind a measured window of `window` cells. */
 function pagesFor(window: number): number {
@@ -571,8 +579,8 @@ describe('team & guild register — the party as the first cells of one box of i
     // ─── the layout: the party's cells, then storage, in one grid ───
 
     it('puts the party in the box’s first cells — leader first — and everyone else after', () => {
-        expect(boxCells().map(c => c.dataset['memberId'])).toEqual([...PARTY, ...BOX_ORDER]);
-        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY);
+        expect(boxCells().map(c => c.dataset['memberId'])).toEqual([...PARTY_IDS, ...BOX_ORDER]);
+        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY_IDS);
         // Chips in words on the face, not a coloured border.
         expect(partyCells()[0].querySelector('.slot')!.textContent).toContain('LEAD');
         expect(partyCells()[1].querySelector('.slot')!.textContent).toContain('P1');
@@ -594,7 +602,8 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('draws every cell as a portrait with a level badge, chunked into rows', () => {
         expect(boxRows().length).toBe(Math.ceil((PARTY_CELLS + BOX_ORDER.length) / COLS));
-        for (const c of boxCells()) {
+        // Every Pokémon's cell; an open party slot has no portrait to draw.
+        for (const c of boxCells().filter(icon => icon.dataset['memberId'])) {
             expect(c.querySelector('app-pokemon-icon')).not.toBeNull();
             expect(c.querySelector('.level')!.textContent).toMatch(/^Lv\d+$/);
         }
@@ -696,7 +705,7 @@ describe('team & guild register — the party as the first cells of one box of i
         await windowOf(COLS);
         await turnPageDown();
         expect(counter()).toBe(`Page 2 / ${pagesFor(COLS)}`);
-        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY);
+        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY_IDS);
         expect(storageCells().map(c => c.dataset['memberId'])).toEqual(
             BOX_ORDER.slice(COLS - PARTY_CELLS, 2 * (COLS - PARTY_CELLS)),
         );
@@ -1208,7 +1217,8 @@ describe('team & guild register — the party as the first cells of one box of i
     });
 
     it('drops the hover card when its Pokémon is paged off the screen', async () => {
-        await windowOf(COLS);
+        // Two rows: the party's cells and room for Psyduck, second in storage.
+        await windowOf(2 * COLS);
         // A resting MOUSE on the cell, and a chevron press: focus is on the
         // chevron, so nothing follows the turn into the new page.
         const hover = new Event('pointerenter');
