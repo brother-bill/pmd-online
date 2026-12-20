@@ -3,6 +3,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
+import { floorMoveReach } from '../../lib/turn-system/floor-conditions';
 import {
     moveDetails,
     moveRangeShortKey,
@@ -39,6 +40,22 @@ import {
 
 /** The card's short range word, by range (the long one is the details panel's). */
 export const MOVE_CARD_RANGE_KEYS = MOVE_RANGE_SHORT_KEYS;
+
+/**
+ * A card's move facts with the range this floor gives the leader's use
+ * (`floorMoveReach`, doc 83 §3.13): Expanding Force reads Room on Psychic
+ * Terrain and Grassy Glide reads 2 tiles on Grassy Terrain, under a grounded
+ * leader, so the card says what the press will do.
+ */
+export function liveDetails(
+    moveName: string,
+    leader: Parameters<typeof floorMoveReach>[1] | undefined,
+    conditions: Parameters<typeof floorMoveReach>[2],
+): MoveDetails {
+    const details = moveDetails(moveName);
+    const reach = leader && conditions.length > 0 ? floorMoveReach(moveName, leader, conditions) : undefined;
+    return reach ? { ...details, range: reach.range, target: reach.target } : details;
+}
 
 /** How many pips a card's PP row draws: a share of the bar, not one per PP. */
 export const MOVE_CARD_PIPS = 10;
@@ -536,11 +553,13 @@ export class DungeonMoveCardsComponent {
     }
 
     protected readonly cards = computed((): MoveCard[] => {
-        const slots = this.store.playerEntity()?.moveSlots ?? [];
+        const player = this.store.playerEntity();
+        const slots = player?.moveSlots ?? [];
+        const conditions = this.store.floorConditions().map(condition => condition.type);
         return [0, 1, 2, 3].map(index => {
             const slot = slots[index] ?? null;
             const filled = slot ? ppPips(slot.currentPp, slot.maxPp) : 0;
-            const details = slot ? moveDetails(slot.name) : null;
+            const details = slot ? liveDetails(slot.name, player, conditions) : null;
             return {
                 index,
                 slot,
