@@ -17101,7 +17101,6 @@
         },
         "sentry_duty": {
             "clue": {
-                "footprint": "門に足あとが残っている。",
                 "type_one": "{{type}}タイプだ。",
                 "type_two": "{{type}}と{{type2}}タイプだ。",
                 "weight": {
@@ -17133,6 +17132,8 @@
                 "start": "みはりを引き受ける",
                 "not_now": "いまは いい",
                 "clues": "ヒント",
+                "footprint": "足跡",
+                "no_footprint": "足跡なし",
                 "choose": "門に いるのは だれ？",
                 "ruled_out": "除外",
                 "leave": "みはりを やめる",

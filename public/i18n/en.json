@@ -18409,7 +18409,6 @@
         },
         "sentry_duty": {
             "clue": {
-                "footprint": "Its footprint is at the gate.",
                 "type_one": "It is a {{type}} type.",
                 "type_two": "It is a {{type}} and {{type2}} type.",
                 "weight": {
@@ -18441,6 +18440,8 @@
                 "start": "Take the watch",
                 "not_now": "Not now",
                 "clues": "Clues",
+                "footprint": "Footprint",
+                "no_footprint": "No footprint",
                 "choose": "Who is at the gate?",
                 "ruled_out": "Ruled out",
                 "leave": "Leave the watch",
