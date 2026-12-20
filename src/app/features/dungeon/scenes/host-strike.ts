@@ -87,6 +87,9 @@ export function resolveHostedStrike(
     if (!mirror) return 'sheet';
 
     const fold = applyCombatSheet(mirror, sheet, world.runCap);
+    // A raise on the owner's game this turn (doc 83 §3.11): the stages came
+    // with the sheet, and the record of when goes on the host's engine.
+    if (sheet.statsRose) world.engine.noteStatsRose?.(mirror);
     if (fold.clamped) {
         world.note(
             `strike #${seq} from ${sid(peerId)}: Lv ${fold.sentLevel} resolved at the cap, Lv ${fold.level}`,
@@ -140,6 +143,7 @@ interface HeldBody {
     travelSpeedChanges: EntityStats['travelSpeedChanges'];
     travelSpeedBase: EntityStats['travelSpeedBase'];
     lastDamageTaken: EntityStats['lastDamageTaken'];
+    hitsTaken: EntityStats['hitsTaken'];
     entity: DungeonEntity;
     statuses: EntityStatus[] | undefined;
 }
@@ -158,6 +162,7 @@ function holdBodies(bodies: readonly DungeonEntity[]): () => void {
         lastDamageTaken: entity.stats.lastDamageTaken
             ? { ...entity.stats.lastDamageTaken }
             : undefined,
+        hitsTaken: entity.stats.hitsTaken,
         statuses: entity.statuses?.map(status => ({ ...status })),
     }));
     return () => {
@@ -169,6 +174,7 @@ function holdBodies(bodies: readonly DungeonEntity[]): () => void {
             body.stats.travelSpeedChanges = body.travelSpeedChanges;
             body.stats.travelSpeedBase = body.travelSpeedBase;
             body.stats.lastDamageTaken = body.lastDamageTaken;
+            body.stats.hitsTaken = body.hitsTaken;
             body.entity.statuses = body.statuses;
         }
     };

@@ -128,6 +128,11 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // powerful it will be"); Power Trip is the same move in Dark.
     storedpower: { damageRule: 'raised-user' },
     powertrip: { damageRule: 'raised-user' },
+    // +50 power for each hit its user has taken, at most 350 after six (the
+    // main series'). "During the battle" is the floor (doc 83 §3.2, by §4.2's
+    // conversion of a battle rule into a floor rule). No Mystery Dungeon game
+    // has it.
+    ragefist: { damageRule: 'hits-taken' },
     // The user's primary type (main series; no Mystery Dungeon game has it).
     revelationdance: { damageRule: 'user-type' },
     // Fixed damage (pmd-move-power.ts `FIXED_DAMAGE`), read off the real
@@ -826,6 +831,15 @@ export const PMD_VARIABLE_DAMAGE = {
      */
     raisedUserPowerPerStep: 20,
     raisedUserMaxStepsPerStat: 6,
+    /**
+     * Rage Fist, which no Mystery Dungeon game has: the main series' +50
+     * power for each time a damaging move hit the user, on the dex's 50, up
+     * to 350 after six hits. The hits are the floor's
+     * (`EntityStats.hitsTaken`), the dungeon's reading of "during the
+     * battle" (doc 83 §3.2).
+     */
+    hitsTakenPowerPerHit: 50,
+    hitsTakenMaxHits: 6,
     /**
      * Heavy Slam and Heat Crash, which EoS never had: the Mystery Dungeon
      * games that have them read both weights (Bulbapedia: "the lighter the

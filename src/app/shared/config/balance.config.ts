@@ -4213,6 +4213,15 @@ export const BALANCE = {
      */
     magnetRiseTurns: 10,
     /**
+     * Grounded (Smack Down, Thousand Arrows, doc 83 §3.11): how long a flier
+     * or a floater is held on the ground. The main series holds it until it
+     * switches out, which a dungeon has no word for; here it is Magnet
+     * Rise's own ten turns, so the state that knocks a floater down lasts as
+     * long as the one that lifts it. A boss takes it halved, as it takes
+     * any timed affliction.
+     */
+    groundedTurns: 10,
+    /**
      * The self and team states of dungeon moves 1/2, at their Explorers of
      * Sky numbers (Bulbapedia, "Pokémon Mystery Dungeon series"). A range is
      * EoS's own spread, rolled on application like sleep's.
@@ -4245,6 +4254,18 @@ export const BALANCE = {
     setDamageAmount: 30,
     luckyChantTurns: { min: 8, max: 15 },
     followMeTurns: { min: 21, max: 50 },
+    /**
+     * Wide Open (Glaive Rush, doc 83 §3.11), a move no Mystery Dungeon game
+     * has. The main series leaves the user open "until its next turn": every
+     * move against it hits and deals double damage. The state ends as the
+     * holder's own next turn starts (`STATUS_META.endsAtOwnTurn`), and these
+     * turns of the floor's clock only bound it for a holder that never gets
+     * one. Two, because the clock ticks at the end of the round that laid it
+     * (one turn would end a foe's state before the player's next move).
+     */
+    wideOpenTurns: 2,
+    /** What a strike on a Wide Open body deals, times the damage (the main series' 2). */
+    wideOpenDamageScalar: 2,
     /**
      * The foe-facing states of dungeon moves 2/2, at their Explorers of Sky
      * numbers (Bulbapedia, "Pokémon Mystery Dungeon series"):

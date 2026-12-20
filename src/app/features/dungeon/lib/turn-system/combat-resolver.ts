@@ -38,6 +38,7 @@ import type {
     MoveHpCost,
     MoveTrap,
     PMDBeamShape,
+    StageSteps,
     DamageFraction,
     PMDDamageResult,
     PMDMove,
@@ -72,6 +73,7 @@ import {
     isCharged,
     isEnduring,
     isHealBlocked,
+    isHeldDown,
     guardAgainst,
     isPoisoned,
     isRooted,
@@ -82,6 +84,7 @@ import {
     STATUS_META,
     statusNameLine,
     statusUnaffectedMessage,
+    wideOpenScalarFor,
 } from './status-engine';
 import { DEFEAT_SOURCE } from './defeat-report';
 import {
@@ -155,7 +158,7 @@ import { chance, gameplayRng, pick, randInt } from '../../../../shared/lib/util/
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver, liveMoveReach } from './range-resolver';
 import { addTimedTravelSpeed } from './travel-speed';
-import { floorConditionDamageScale, isGrounded } from './floor-conditions';
+import { floorConditionDamageScale, isAloft, isGrounded } from './floor-conditions';
 import {
     ACUPRESSURE_MOVE,
     ACUPRESSURE_STAGES,
@@ -209,6 +212,7 @@ import {
 import { who, whoAsItIs } from './log-ref';
 import { smashFacedWall } from './wall-dig';
 import { blastFloor, explosionStopped } from './explosion-blast';
+import { noteStageRaises } from './stats-rose';
 
 
 /**
@@ -289,6 +293,14 @@ export { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 
 /** A stat stage with nothing on it, on the PMD 0–20 scale. */
 const NEUTRAL_STAGE = 10;
+
+/** The top of the PMD 0–20 stage scale. */
+const MAX_STAGE = 20;
+
+/** A wild body, whose own stage changes the floor host reports to its party (`reportEnemyBoosts`). */
+function isFoeBody(body: DungeonEntity): boolean {
+    return isEnemy(body) && !body.isRemotePeer;
+}
 
 /**
  * The VFX fields every CombatResult carries off its move, in one place —
@@ -433,7 +445,8 @@ function collectInto(lines: LogLine[]): AddMessage {
 /**
  * Record a landed hit in the target's damage memory (`lastDamageTaken`):
  * the per-category payback Comeuppance reads, and — while the target is
- * biding — Bide's store. The one writer, so a host-resolved hit and a
+ * biding — Bide's store. It also counts the hit (`hitsTaken`, Rage Fist's
+ * power), flat hits included. The one writer, so a host-resolved hit and a
  * replicated one remember the same thing.
  */
 function noteDamageTaken(
@@ -442,6 +455,7 @@ function noteDamageTaken(
     damage: number,
 ): void {
     if (damage <= 0) return;
+    target.stats.hitsTaken = (target.stats.hitsTaken ?? 0) + 1;
     const memory = { ...target.stats.lastDamageTaken };
     if (category === 'Physical') memory.physical = damage;
     if (category === 'Special') memory.special = damage;
@@ -583,6 +597,7 @@ export class CombatResolver {
         }
         if (landed > 0) context.addMessage('dungeon.log.combat.multihit', { count: landed });
         this.applyUseSelfBoosts(attacker, action.moveName!, landed > 0, context);
+        this.applyUseSelfStatus(attacker, action.moveName!, landed > 0, context);
     }
 
     /**
@@ -667,6 +682,10 @@ export class CombatResolver {
         // §3.14), so it is read before this cast overwrites it.
         const previousMove = attacker.stats.lastMoveUsed;
         if (!isRegularAttack) attacker.stats.lastMoveUsed = moveName;
+        // Core Enforcer's "already moved this turn" (doc 83 §3.11): this body
+        // has used a move or the regular attack in this round, whatever came
+        // of it. The turn engine keeps the record until the world phase.
+        context.noteActed?.(attacker);
 
         // Look up move data for logging & messages
         let moveData: PMDMove | null = null;
@@ -1023,7 +1042,9 @@ export class CombatResolver {
         // Meteor, Hammer Arm), once per use. A multi-hit move pays it once
         // after its last strike instead (`strikes`).
         if (moveData && moveData.category !== 'Status' && !mechanics.hits) {
-            this.applyUseSelfBoosts(attacker, moveName, results.some(r => r.hit && r.damage > 0), context);
+            const landed = results.some(r => r.hit && r.damage > 0);
+            this.applyUseSelfBoosts(attacker, moveName, landed, context);
+            this.applyUseSelfStatus(attacker, moveName, landed, context);
         }
 
         // Hyper Beam / Giga Impact: a landed hit costs next turn (consumed
@@ -1800,6 +1821,77 @@ export class CombatResolver {
     }
 
     /**
+     * `body`'s six stages back to neutral, with the arrows: Haze's reset of
+     * each body it reaches, and Clear Smog's of a target its hit leaves
+     * standing. Speed is a travel level, never a stage, so it stays. Returns
+     * what moved, for the result to carry to every copy. No draw.
+     */
+    private static neutralizeStages(body: DungeonEntity, context: TurnEngineContext): Record<string, number> {
+        const boostDeltas: Record<string, number> = {};
+        for (const key of PSYCH_UP_STAGES) {
+            const stage = body.stats.statStages[key];
+            if (stage === undefined || stage === NEUTRAL_STAGE) continue;
+            boostDeltas[key] = NEUTRAL_STAGE - stage;
+            body.stats.statStages[key] = NEUTRAL_STAGE;
+        }
+        showStageArrows(context, body, boostDeltas);
+        return boostDeltas;
+    }
+
+    /**
+     * Spectral Thief (`stageRider` `steal-raised`, move-rules/stat-stages.ts):
+     * the user takes every stage `target` has above neutral, held to the top
+     * of the scale, and the target's go back to neutral. The stages change
+     * hands rather than being raised or lowered, as Psych Up's are copied,
+     * so Clear Body, Mist, Simple and Contrary have no say. What the target
+     * lost goes into `taken`, for its result to carry to every copy; a foe
+     * user's gain is reported as a move's effect on a foe is. No draw.
+     */
+    private static stealRaisedStages(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+        taken: Record<string, number>,
+    ): void {
+        if (attacker === target) return;
+        const gained: Record<string, number> = {};
+        const lost: Record<string, number> = {};
+        for (const key of PSYCH_UP_STAGES) {
+            // `?? NEUTRAL_STAGE`: a partial stage record (an old mirror, a
+            // spec's body) reads a missing stage as neutral, never as NaN.
+            const raised = (target.stats.statStages[key] ?? NEUTRAL_STAGE) - NEUTRAL_STAGE;
+            if (raised <= 0) continue;
+            target.stats.statStages[key] = NEUTRAL_STAGE;
+            lost[key] = -raised;
+            const own = attacker.stats.statStages[key] ?? NEUTRAL_STAGE;
+            const next = Math.min(MAX_STAGE, own + raised);
+            attacker.stats.statStages[key] = next;
+            if (next !== own) gained[key] = next - own;
+        }
+        if (Object.keys(lost).length === 0) return;
+        addDeltas(taken, lost);
+        showStageArrows(context, target, lost);
+        showStageArrows(context, attacker, gained);
+        context.addMessage('dungeon.log.combat.stages-stolen', { name: who(attacker), target: who(target) });
+        if (isFoeBody(attacker) && Object.keys(gained).length > 0) context.reportEnemyBoosts?.(attacker.id, gained);
+    }
+
+    /**
+     * Fell Stinger (`stageRider` `knockout-boost`, move-rules/stat-stages.ts):
+     * the hit knocked its target out, so the user's stages rise, through the
+     * move stage path (Simple and Contrary have their say). A foe user's
+     * rise is reported as Moxie's is (`creditKnockout`); a party member's
+     * mirror carries it back to its owner in its strike's `self`. No draw.
+     */
+    private static knockoutRise(attacker: DungeonEntity, steps: StageSteps, context: TurnEngineContext): void {
+        if (attacker.stats.hp <= 0) return;
+        const lines: LogLine[] = [];
+        const landed = this.applyStageSteps(context, attacker, steps, lines, attacker);
+        for (const line of lines) context.addMessage(line);
+        if (isFoeBody(attacker) && Object.keys(landed).length > 0) context.reportEnemyBoosts?.(attacker.id, landed);
+    }
+
+    /**
      * Haze (EoS): every Pokémon in the room, the user included, back to
      * neutral stages. One result per body, carrying what moved, so every
      * copy on a shared floor resets the same stages.
@@ -1816,14 +1908,7 @@ export class CombatResolver {
             ...RangeResolver.findTargetsInRange(attacker, HAZE_MOVE, context, action.confused),
         ];
         return bodies.map(body => {
-            const boostDeltas: Record<string, number> = {};
-            for (const key of PSYCH_UP_STAGES) {
-                const stage = body.stats.statStages[key];
-                if (stage === undefined || stage === NEUTRAL_STAGE) continue;
-                boostDeltas[key] = NEUTRAL_STAGE - stage;
-                body.stats.statStages[key] = NEUTRAL_STAGE;
-            }
-            showStageArrows(context, body, boostDeltas);
+            const boostDeltas = this.neutralizeStages(body, context);
             const line = logLine('dungeon.log.combat.stats-reset', { name: who(body) });
             context.addMessage(line);
             return {
@@ -2430,6 +2515,7 @@ export class CombatResolver {
         // made it when `context` plays one (doc 55 §4.5).
         if (context) showStageArrows(context, target, applied);
         else if (Object.keys(applied).length > 0) target.showStatStageChange?.(applied);
+        noteStageRaises(context, target, applied);
         return applied;
     }
 
@@ -2570,6 +2656,9 @@ export class CombatResolver {
         const floorScalar = flat
             ? 1
             : floorConditionDamageScale(conditions, effectType, moveName, attacker, target) * (use.damageScale ?? 1);
+        // Wide Open (Glaive Rush, doc 83 §3.11): a strike on the holder
+        // deals double. A fixed number is the effect, so it stays as it is.
+        const wideOpenScalar = flat ? 1 : wideOpenScalarFor(target);
 
         // The layers themselves are `landedDamage` (landed-damage.ts), the
         // arithmetic the wiki's damage calculator runs too.
@@ -2591,6 +2680,7 @@ export class CombatResolver {
                 : null,
             screenScalar,
             floorScalar,
+            wideOpenScalar,
         });
         return { ...landed, screenScalar };
     }
@@ -2688,12 +2778,21 @@ export class CombatResolver {
         // (absorbs, Sturdy, Wonder Guard, Soundproof, the on-hit reactions, a
         // status immunity), and back on the moment it returns.
         const hpBefore = target.stats.hp;
+        // What Spectral Thief took off the target (`stealRaisedStages`). It
+        // goes on whichever result the strike ends in, here rather than at
+        // each of the strike's returns, so a hit a shield or an absorber
+        // turns away after the theft still carries it to every copy.
+        const stolen: Record<string, number> = {};
         const result = withAbilitiesSuppressed(
             attacker,
             target,
-            () => this.resolveSingleTargetUnbroken(attacker, target, moveName, context, typeless, accuracyScale, use),
+            () => this.resolveSingleTargetUnbroken(attacker, target, moveName, context, typeless, accuracyScale, use, stolen),
             typeless ? undefined : moveName,
         );
+        if (Object.keys(stolen).length > 0) {
+            result.boostDeltas ??= {};
+            addDeltas(result.boostDeltas, stolen);
+        }
         // Emergency Exit / Wimp Out: read once the strike is over, outside
         // the suppression, because Mold Breaker does not stop them in the
         // main series either.
@@ -2794,6 +2893,8 @@ export class CombatResolver {
         typeless: boolean,
         accuracyScale: number,
         use: StrikeUse,
+        /** Filled with the stages Spectral Thief takes off the target. */
+        stolen: Record<string, number>,
     ): CombatResult {
         const messages: LogLine[] = [];
 
@@ -3057,6 +3158,14 @@ export class CombatResolver {
             return this.resolveGiftHeal(attacker, target, move, context, PMD_VARIABLE_DAMAGE.presentHealFraction);
         }
 
+        const mechanics = getMoveMechanics(moveName);
+
+        // Spectral Thief: the target's raised stages are the user's before
+        // the damage is worked out, so what it took counts in this hit.
+        if (!typeless && mechanics.stageRider?.kind === 'steal-raised') {
+            this.stealRaisedStages(attacker, target, context, stolen);
+        }
+
         // What Hidden Power / Natural Gift are this use, and the floor's
         // retype (Ion Deluge): the type every type-keyed reaction downstream
         // reads. The damage context works it out the same way
@@ -3102,8 +3211,6 @@ export class CombatResolver {
             (typeless || move?.category === 'Physical') &&
             abilityRollsPower(attacker) &&
             chance(BALANCE.abilities.hugePowerChance);
-
-        const mechanics = getMoveMechanics(moveName);
 
         // Calculate damage using the pokemon-data layer. A `'resolver'` move
         // is branched by name in `resolveStrike` and never gets here; one that
@@ -3256,6 +3363,7 @@ export class CombatResolver {
             if (absorb.boostSpeed) {
                 const landed = this.stepTravelSpeed(target, 1, messages);
                 if (landed !== 0) boostDeltas['speed'] = landed;
+                noteStageRaises(context, target, { speed: landed });
             }
             for (const msg of messages) context.addMessage(msg);
             return {
@@ -3568,6 +3676,7 @@ export class CombatResolver {
                     stages.atk = 20;
                     stages.spAtk = 20;
                     showStageArrows(context, target, deltas);
+                    noteStageRaises(context, target, deltas);
                     context.addMessage('dungeon.log.ability.anger-point', {
                         name: who(target),
                         ability: abilityNamed(target, 'critMaxOffense'),
@@ -3588,6 +3697,15 @@ export class CombatResolver {
             const roll = this.applySecondaryEffects(attacker, target, moveName, context);
             secondaries.statusApplied.push(...roll.statusApplied);
             Object.assign(secondaries.boostDeltas, roll.boostDeltas);
+            // Clear Smog: the survivor's stages back to neutral, after the
+            // move's other effects, as Haze resets each body it reaches.
+            if (!typeless && mechanics.stageRider?.kind === 'reset-target') {
+                const reset = this.neutralizeStages(target, context);
+                if (Object.keys(reset).length > 0) {
+                    addDeltas(secondaries.boostDeltas, reset);
+                    context.addMessage('dungeon.log.combat.stats-reset', { name: who(target) });
+                }
+            }
             // TOP-LEVEL volatileStatus — on every landed hit, never inside
             // `secondaries` so the loop above can't see it. Skip when a
             // secondary already landed the same status this resolve (no
@@ -3597,13 +3715,34 @@ export class CombatResolver {
             const topVolatile = mechanics.volatileStatus
                 ? mapDexStatus(mechanics.volatileStatus)
                 : null;
+            // Smack Down's and Thousand Arrows' Grounded (doc 83 §3.11) on a
+            // body that is already on the ground is no news: the main series
+            // says nothing, so the status engine is not asked to refuse it
+            // out loud on every hit.
+            const nothingToGround = topVolatile === 'grounded' && (isHeldDown(target) || !isAloft(target));
             if (
                 topVolatile &&
                 topVolatile !== 'immobilized' &&
+                !nothingToGround &&
                 !secondaries.statusApplied.includes(topVolatile) &&
                 this.applyVolatile(attacker, target, topVolatile, m => context.addMessage(m), context)
             ) {
                 secondaries.statusApplied.push(topVolatile);
+            }
+            // Core Enforcer (doc 83 §3.11): a target that has already used a
+            // move this turn (`hasActedThisTurn`) has its abilities
+            // suppressed, the profile's `movedTargetStatus`. One that has not
+            // moved yet, or is suppressed already, is left as it is, in
+            // silence. No draw but the state's own length.
+            const movedStatus = mechanics.movedTargetStatus;
+            if (
+                movedStatus &&
+                attacker.id !== target.id &&
+                !hasStatus(target, movedStatus) &&
+                context.hasActedThisTurn?.(target) === true &&
+                this.applyVolatile(attacker, target, movedStatus, m => context.addMessage(m), context)
+            ) {
+                secondaries.statusApplied.push(movedStatus);
             }
             if (
                 mechanics.trap &&
@@ -3724,6 +3863,9 @@ export class CombatResolver {
             // that carry a self boost roll, so a knockout by any other move
             // draws exactly what it always drew.
             this.applySelfSecondaries(attacker, moveName, context);
+            // Fell Stinger: the knockout itself raises the user's stages.
+            const rider = typeless ? null : mechanics.stageRider;
+            if (rider?.kind === 'knockout-boost') this.knockoutRise(attacker, rider.selfBoosts, context);
         }
 
         return {
@@ -4455,6 +4597,7 @@ export class CombatResolver {
         if (before !== 20) {
             boostDeltas['atk'] = (boostDeltas['atk'] ?? 0) + (20 - before);
             showStageArrows(context, target, { atk: 20 - before });
+            noteStageRaises(context, target, { atk: 20 - before });
         }
         messages.push(logLine('dungeon.log.combat.attack-maxed', { name: who(target), stat: statLabel('atk') }));
     }
@@ -4599,6 +4742,11 @@ export class CombatResolver {
             // effect, whatever the chance.
             const chance = Math.min(1, effect.chance * chanceScalar);
             if (gameplayRng() >= chance) continue;
+            // Alluring Voice, Burning Jealousy (doc 83 §3.11): the roll above
+            // is drawn on every landed hit, and the status is laid only on a
+            // target whose stats rose this turn. Ahead of Shield Dust, which
+            // has nothing to refuse on a target that did not rise.
+            if (effect.whenStatsRose && context.statsRoseThisTurn?.(target) !== true) continue;
 
             if (targetImmune) {
                 // The attacker's own boost is not an effect "on this
@@ -4714,6 +4862,26 @@ export class CombatResolver {
         const messages: LogLine[] = [];
         this.applyStageSteps(context, attacker, selfBoosts, messages, attacker);
         for (const msg of messages) context.addMessage(msg);
+    }
+
+    /**
+     * The state the move lays on its own user (`selfStatus`, doc 83 §3.11):
+     * Glaive Rush leaves it Wide Open. Once per use, after its hits, when
+     * one of them landed damage and the user still stands, as the main
+     * series lays it only when the move succeeds. Through
+     * `applyStatusToEntity`, so a party member's mirror reports it to its
+     * owner (`self.status`). The duration's draw is the only one, and only
+     * a move with a self status makes it.
+     */
+    private static applyUseSelfStatus(
+        attacker: DungeonEntity,
+        moveName: string,
+        landed: boolean,
+        context: TurnEngineContext,
+    ): void {
+        const { selfStatus } = getMoveMechanics(moveName);
+        if (!selfStatus || !landed || attacker.stats.hp <= 0) return;
+        context.applyStatusToEntity?.(attacker, selfStatus);
     }
 
     /**
@@ -4876,6 +5044,7 @@ export class CombatResolver {
         // clamped "won't go higher!" cases are in `messages`, not in `applied`,
         // so they say so without drawing anything.
         showStageArrows(context, target, applied);
+        noteStageRaises(context, target, applied);
         this.answerStageChanges(context, target, applied, messages, source, copied);
         return applied;
     }
@@ -5411,7 +5580,7 @@ export class CombatResolver {
         moveId: string | undefined,
         context: TurnEngineContext,
     ): boolean {
-        if (strikeIsSureHit(moveAccuracy, attacker)) return true;
+        if (strikeIsSureHit(moveAccuracy, attacker, target)) return true;
         // Victory Star moves the threshold of the one draw, never the draws.
         const star = abilityTeamAccuracyScalar(attacker, context.getFloorBodies?.() ?? []);
         return chance(strikeHitChance(moveAccuracy, attacker, target, weather, moveId, star));

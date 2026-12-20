@@ -10025,7 +10025,9 @@
                 "dropeye": "Sees {{tiles}} tiles around itself, even in a room (on a dark floor, that floor's own distance). The map still works.",
                 "slip": "Walks on water. Lava and chasms stay closed.",
                 "charged": "Its next Electric-type move deals x{{scalar}} damage.",
-                "throatChop": "Can't use sound-based moves."
+                "throatChop": "Can't use sound-based moves.",
+                "wideOpen": "Until its next turn, every move against it hits and deals x{{scalar}} damage.",
+                "grounded": "Held on the ground: Ground-type moves hit it."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -10122,7 +10124,7 @@
                 "reset": "Back to a new player's first floor",
                 "result": "Result",
                 "steps": "Step by step",
-                "not-counted": "Not counted here: IQ skills, low HP, conditions other than a burn, and floor effects. A move that misses does nothing.",
+                "not-counted": "Not counted here: IQ skills, low HP, conditions other than a burn, Wide Open or being grounded, and floor effects. A move that misses does nothing.",
                 "error": "This matchup could not be worked out. Try another move.",
                 "summary": {
                     "matchup": "Level {{attackerLevel}} {{attacker}} ({{attackerTypes}}) uses {{move}} ({{moveType}}) on level {{defenderLevel}} {{defender}} ({{defenderTypes}}).",
@@ -10208,7 +10210,8 @@
                         "no-effect": "{{move}} does not affect {{defender}}, so the hit does nothing.",
                         "absorbed": "{{defender}}'s {{ability}} absorbs {{move}}, so the hit does nothing.",
                         "wonder-guard": "{{defender}}'s Wonder Guard stops every hit that is not super effective, so this one does nothing."
-                    }
+                    },
+                    "wide-open": "{{defender}} is Wide Open: ×{{factor}}, rounded down: {{min}} to {{max}}."
                 },
                 "type": {
                     "normal": "Normal",
@@ -10231,7 +10234,9 @@
                     "fairy": "Fairy",
                     "stellar": "Stellar",
                     "unknown": "???"
-                }
+                },
+                "wide-open": "The defender is Wide Open (it used Glaive Rush)",
+                "grounded": "The defender is grounded (Smack Down hit it)"
             },
             "floorGeneration": {
                 "intro": "Every floor is built fresh from its seed when you arrive. This table is read from the game's own floor generator, so it changes when the game does. A dungeon's level is its recommended level.",
@@ -19933,6 +19938,7 @@
                 "switched-places": "{{name}} switched places with {{target}}!",
                 "stages-swapped": "{{name}} switched stat changes with {{target}}!",
                 "psyched-up": "{{name}} copied {{target}}'s stat changes!",
+                "stages-stolen": "{{name}} stole {{target}}'s raised stats!",
                 "stages-inverted": "{{name}}'s stat changes were turned over!",
                 "defogged": "{{name}}'s protection was blown away!",
                 "screens-broken": "{{move}} shattered {{name}}'s barrier!",
@@ -20316,6 +20322,14 @@
                 "throatChop": {
                     "applied": "{{name}} can't use sound-based moves!",
                     "expired": "{{name}}'s throat is free again."
+                },
+                "wideOpen": {
+                    "applied": "{{name}} is left wide open!",
+                    "expired": "{{name}} is no longer wide open."
+                },
+                "grounded": {
+                    "applied": "{{name}} was knocked to the ground!",
+                    "expired": "{{name}} can take to the air again."
                 }
             },
             "move": {
@@ -21008,7 +21022,9 @@
                 "dropeye": "Dropeye",
                 "slip": "Slip",
                 "charged": "Charged",
-                "throatChop": "Throat Chop"
+                "throatChop": "Throat Chop",
+                "wideOpen": "Wide Open",
+                "grounded": "Grounded"
             }
         },
         "pit": {

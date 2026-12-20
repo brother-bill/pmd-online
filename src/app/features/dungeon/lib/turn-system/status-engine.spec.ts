@@ -401,6 +401,11 @@ describe('StatusEngine', () => {
                 'dropeye',
                 // Throat Chop's (doc 83 §3.11, #7114): timed, 2 turns.
                 'throatChop',
+                // Glaive Rush's Wide Open (doc 83 §3.11): a price its user
+                // pays, timed, so a tile takes it off as it takes a recharge.
+                'wideOpen',
+                // Smack Down's Grounded (doc 83 §3.11): a foe's doing, timed.
+                'grounded',
             ]);
         });
 

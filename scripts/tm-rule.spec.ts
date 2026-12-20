@@ -51,11 +51,14 @@ const KEPT_BY_THE_RULE: readonly string[] = ['Agility', 'Air Slash', 'Bug Buzz']
  * Power on 2026-12-13, and they went on sale with theirs. Crash damage on a
  * miss (#6485) cleared Supercell Slam on 2026-12-14, and it went on sale with
  * its own on 2026-12-19. The screen break (#7114) cleared Psychic Fangs on
- * 2026-12-19, and Throat Chop's status and the floor's reach (Expanding Force
- * and Grassy Glide; both #7114) cleared theirs the same day; each waits for
- * its own.
+ * 2026-12-19, and Throat Chop's status, the floor's reach (Expanding Force
+ * and Grassy Glide) and the status on a target whose stats rose this turn
+ * (Alluring Voice and Burning Jealousy; all #7114) cleared theirs the same
+ * day; each waits for its own.
  */
-const AWAITING_CONTRACTS: readonly string[] = ['Psychic Fangs', 'Throat Chop', 'Expanding Force', 'Grassy Glide'];
+const AWAITING_CONTRACTS: readonly string[] = [
+    'Psychic Fangs', 'Throat Chop', 'Expanding Force', 'Grassy Glide', 'Alluring Voice', 'Burning Jealousy',
+];
 
 /** The price Sky gives every TM past TM50, which a Scarlet and Violet disc takes. */
 const SCARLET_VIOLET_PRICE = 6500;
@@ -140,8 +143,6 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
     // Held for doc 83: a check that found a difference, or no check yet
     // (doc 06 section 3.11's Open items).
     const held: Record<string, 'differs'> = {
-        'Alluring Voice': 'differs',
-        'Burning Jealousy': 'differs',
         Poltergeist: 'differs',
     };
     const checks = checkIfReached(Object.keys(held));
@@ -164,8 +165,8 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
         assert.ok(rows.has(move), move);
     }
     // Those still waiting on the regeneration (#7114's Psychic Fangs, Throat
-    // Chop, Expanding Force and Grassy Glide) read `same` too
-    // (`AWAITING_CONTRACTS`).
+    // Chop, Expanding Force, Grassy Glide, Alluring Voice and Burning
+    // Jealousy) read `same` too (`AWAITING_CONTRACTS`).
     const waiting = checkIfReached([...AWAITING_CONTRACTS]);
     for (const move of AWAITING_CONTRACTS) assert.equal(waiting.get(move), 'same', move);
 });

@@ -305,6 +305,8 @@ export const STATUS_TABLE: WikiTable = {
                 : 'Minor (stacks)',
         meta.duration === null
             ? 'Until cured, or the floor ends'
+            : meta.endsAtOwnTurn
+                ? `Until its next turn, ${meta.duration[1]} turns at most`
             : meta.duration[0] === meta.duration[1]
                 ? `${meta.duration[0]} turn${meta.duration[0] === 1 ? '' : 's'}`
                 : `${meta.duration[0]}–${meta.duration[1]} turns`,
@@ -313,6 +315,8 @@ export const STATUS_TABLE: WikiTable = {
             ? meta.bossFullDuration
                 ? 'Resisted as a rule, full length if it lands'
                 : 'Never lands'
+            : meta.bossFullDuration
+                ? 'Full length'
             : meta.bossMaxTurns !== undefined
                 ? `Halved, at most ${meta.bossMaxTurns} turn${meta.bossMaxTurns === 1 ? '' : 's'}`
                 : 'Halved',
