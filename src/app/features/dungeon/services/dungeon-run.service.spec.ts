@@ -73,7 +73,7 @@ describe('DungeonRunService', () => {
         }
     });
 
-    it("pays the run's dungeon's EXP share, and the main quest's in the tutorial and the Pit (owner 2026-12-09)", () => {
+    it("pays the run's dungeon's EXP share, the main quest's in the tutorial, and the Pit's own in the Pit (owner 2026-12-09, 2026-12-19)", () => {
         expect(service.expLadderScale()).toBe(BALANCE.eosExpLadderScale);
         for (const index of [1, 5, 7, 12]) {
             const def = getDungeonByIndex(index)!;
@@ -84,8 +84,13 @@ describe('DungeonRunService', () => {
         expect(service.expLadderScale()).toBe(1);
         service.startTutorialRun(42);
         expect(service.expLadderScale()).toBe(BALANCE.eosExpLadderScale);
+        expect(service.expCatchUp()).toBeUndefined();
         service.startPitRun(7);
-        expect(service.expLadderScale()).toBe(BALANCE.eosExpLadderScale);
+        expect(service.expLadderScale()).toBe(BALANCE.pitExp.scale);
+        expect(service.expLadderScale()).toBeGreaterThanOrEqual(2 * BALANCE.eosExpLadderScale);
+        expect(service.expCatchUp()).toBe(BALANCE.pitExp.catchUp);
+        service.startRun(getDungeonByIndex(12)!);
+        expect(service.expCatchUp()).toBeUndefined();
     });
 
     it("routes the last regular floor's stairs to the boss floor", () => {

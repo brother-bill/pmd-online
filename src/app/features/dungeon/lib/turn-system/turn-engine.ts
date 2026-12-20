@@ -140,6 +140,7 @@ import {
     applyLevelUps,
     applyLevelUpsWithSummary,
     chainForMove,
+    experienceCatchUp,
     joinMoves,
     levelForXp,
     linkAccuracyScale,
@@ -157,7 +158,7 @@ import {
     bankedLevel,
     isLevelCapped,
 } from '../progression';
-import type { RecruitModifiers } from '../progression';
+import type { ExperienceCatchUp, RecruitModifiers } from '../progression';
 import { breaksIntoTile, burnsOnTile, canEnterTile, traversalOf, isLavaTile } from './terrain-traversal';
 import {
     iqXpMultiplier,
@@ -6957,6 +6958,24 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.experienceLadderScale = scale;
     }
+
+    /**
+     * The catch-up this floor's kills pay a member below the foe's level
+     * (`BALANCE.pitExp.catchUp`, through `DungeonRunService.expCatchUp`):
+     * the Pit's alone. Unset pays the award as it stands.
+     */
+    private experienceCatchUpRule?: ExperienceCatchUp;
+
+    setExperienceCatchUp(rule: ExperienceCatchUp | undefined): void {
+        if (
+            rule !== undefined &&
+            (!Number.isFinite(rule.levelsPerDoubling) || rule.levelsPerDoubling <= 0 ||
+                !Number.isFinite(rule.maxMultiplier) || rule.maxMultiplier < 1)
+        ) {
+            throw new Error('Experience catch-up needs a positive doubling step and a multiplier cap of at least 1');
+        }
+        this.experienceCatchUpRule = rule;
+    }
     /** No-belly mode (the Marowak Dojo). Off by default. */
     private bellyDisabled = false;
 
@@ -10756,11 +10775,21 @@ export class TurnEngine implements TurnEngineContext {
             // converted at the member's own REAL total (a capped body's
             // banked one), so a kill moves each as far through its level as
             // it would in EoS.
+            const foeLevel = this.experienceYieldLevel ?? defeated.level;
+            const levelBefore = bankedLevel(member.stats);
+            // The Pit's catch-up (`BALANCE.pitExp`): a member below the
+            // foe's level, by its REAL level, is paid more the further it
+            // trails, so a level-5 entrant keeps near the floor's ramp. It
+            // scales EoS's award, as the ladder share does, before the
+            // conversion onto this game's curve.
+            const catchUp = this.experienceCatchUpRule
+                ? experienceCatchUp(foeLevel, levelBefore, this.experienceCatchUpRule)
+                : 1;
             const total = xpYield(
                 defeated.speciesName,
-                this.experienceYieldLevel ?? defeated.level,
+                foeLevel,
                 member.stats.xp ?? xpForLevel(member.stats.level),
-                this.experienceLadderScale,
+                (this.experienceLadderScale ?? BALANCE.eosExpLadderScale) * catchUp,
             );
             // Exp. Elite is the one IQ skill that boosts the yield, ×1.1
             // (`iqXpMultiplier`); Exp. Go-Getter only steers ally targeting.
@@ -10771,7 +10800,6 @@ export class TurnEngine implements TurnEngineContext {
                 : iqXpMultiplier(member);
             const gained = Math.max(1, Math.round((total * xpMult * scale) / shares));
 
-            const levelBefore = bankedLevel(member.stats);
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
             // Every party member's share lands in the log, not just the
             // leader's — an ally's share was invisible before — with
