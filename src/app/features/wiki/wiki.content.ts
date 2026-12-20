@@ -83,7 +83,8 @@ import {
 import { FRIEND_AREAS_SECTION, FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
 import { EGG_BOARD_CHANCE, EGG_HATCH_SLACK_MINUTES } from '@singularity/pmd-contracts';
 import { EOS_EXCLUSIVE_ITEMS } from '../../shared/config/exclusive-items/eos-exclusive-items.generated';
-import { SHOPS_SECTION, SHOPS_SECTION_ID } from './wiki-shops.content';
+import { SHOPS_SECTION, SHOPS_SECTION_ID, TM_TUTOR_PRICE_WORDS } from './wiki-shops.content';
+import { tmShortfall } from '../town/lib/tm-tutor';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
 
 // Most tables below are built from the registries the game runs on, so they
@@ -1395,6 +1396,25 @@ export const CRAFT_STATION_NAMES: Readonly<Record<CraftStationId, string>> = {
     sewing: 'Sewing Machine',
     potter: 'Potter’s Wheel',
 };
+
+/**
+ * How each material Electivire's TM page asks for is made, read off
+ * `CRAFT_RECIPES` through the page's own shortfall walk (an empty purse is
+ * short of everything), so a crafted input such as the Nails' Iron Ingot is
+ * named too. Raw finds (Wood, Iron Ore) have no recipe and end the walk.
+ */
+const TM_MATERIAL_SOURCES = tmShortfall(Object.values(BALANCE.tmSupply.tutorCost), new Map());
+export const TM_MATERIAL_ROUTE: readonly string[] = TM_MATERIAL_SOURCES.map(source =>
+    `${itemName(source.itemId)} from ${listAnd(source.inputs.map(input => itemName(input.itemId)))} at the ${CRAFT_STATION_NAMES[source.station]}`);
+/** The materials whose recipe a scroll teaches first. */
+export const TM_SCROLL_MATERIALS: readonly string[] = TM_MATERIAL_SOURCES
+    .filter(source => source.learn === 'scroll')
+    .map(source => itemName(source.itemId));
+
+/** The "Relearning and linking moves" paragraph on the TM page, or none while the page is off. */
+export const TM_TUTOR_PARAGRAPHS: readonly string[] = BALANCE.tmSupply.tutorEnabled
+    ? [`Electivire’s TM page teaches any move a TM teaches, if the Pokémon can learn it, with no disc. He takes crafted materials, never Poké, by the disc’s tier: ${TM_TUTOR_PRICE_WORDS}. They are made at the crafting stations: ${listAnd(TM_MATERIAL_ROUTE)}. A recipe scroll teaches the ${listAnd(TM_SCROLL_MATERIALS)} recipes first. When you are short, the page names what is missing and where it is made.`]
+    : [];
 
 /** The wardrobe pieces a recipe makes, as en.json names them (`story.wardrobe.*`); the spec checks every one. */
 export const CRAFT_WEARABLE_NAMES: Readonly<Record<string, string>> = {
@@ -2822,10 +2842,15 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Relearning and linking moves', paragraphs: [
                 `Electivire on the Guild Grounds teaches forgotten level-up moves back for ${commas(BALANCE.relearnCost)} Poké each, and egg moves for ${commas(BALANCE.eggMoveCost)} Poké each to higher-ranked teams.`,
                 'Each Pokémon learns its level-up moves from the newest main-series game it appears in, at the levels that game gives. Electivire offers every level-up move on that list at or below the Pokémon’s level, whether or not it ever knew the move.',
+                ...TM_TUTOR_PARAGRAPHS,
                 `You can link up to ${BALANCE.maxLinkedMoves} moves so they fire in one turn, top to bottom. On the Link Moves page, pick a move, then the move to link it with: if the two are apart, the second moves to sit right under the first. Each link in a dungeon costs a Link Box, so a ${BALANCE.maxLinkedMoves}-move chain costs ${BALANCE.maxLinkedMoves - 1}.`,
             ], more: { paragraphs: [
                 `Each linked move pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. In a dungeon the leader's chain also costs Belly on top of the turn's, as in Explorers of Sky: ${LINKED_CHAIN_BELLY_WORDS}. No slow-down makes it cheaper. Breaking a link gives nothing back and costs nothing.`,
-            ] }, difference: 'Explorers of Sky teaches its own level-up lists. Here a Pokémon learns the newest main-series list instead, so a Gardevoir learns Moonblast, for example. Moves a Pokémon already knows are kept. Explorers of Sky never teaches an egg move back once it is forgotten, and its relearner is free. Linking costs a Link Box, as in Rescue Team.' },
+            ] }, difference: 'Explorers of Sky teaches its own level-up lists. Here a Pokémon learns the newest main-series list instead, so a Gardevoir learns Moonblast, for example. Moves a Pokémon already knows are kept. Explorers of Sky never teaches an egg move back once it is forgotten, and its relearner is free. Linking costs a Link Box, as in Rescue Team.',
+            links: [
+                section(SHOPS_SECTION_ID, 'Money & shops: where TMs are sold'),
+                section('crafting', 'Crafting: stations and recipe scrolls'),
+            ] },
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
                 'A usual form becomes a regional form, like Alolan Raichu, only at the Luminous Spring in that form’s region: Saltlight, Skyreach Steps or Harrowfield. A regional form evolves along its own line at any Spring, so an Alolan Vulpix becomes an Alolan Ninetales in town.',
