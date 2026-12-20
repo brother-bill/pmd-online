@@ -863,7 +863,16 @@ visitors come down the new stairs (§3), which is the same picture.
   next clue and takes the wrong choice away. No timer.
 - **Clues the game already has:**
   1. The **silhouette** of the visitor's SpriteCollab sprite (a flat tint),
-     beside the first text clue; it never scores on its own (§5.4).
+     beside the first text clue; it never scores on its own (§5.4). It is
+     the in-game sprite (the Idle row facing down, else Walk), never the
+     portrait: a portrait is an opaque square, and blacking it out drew a
+     black box (owner, 2026-12-19). The ink is painted INTO the picture on
+     a canvas and cropped to the body
+     (`features/town/lib/sentry-duty/sentry-duty-silhouette.ts`), so the
+     image holds no color and its data URL names nothing. It cannot be
+     dragged, selected or long-pressed, since a drag of the old filtered
+     portrait showed the answer. A species with no sprite gets the blank
+     shape.
   2. Its **type or types** and its **weight** (`@pkmn/data`: `types`,
      `weightkg`), in five words from "very light" to "very heavy". The
      pinned `@pkmn/data` carries no height.
