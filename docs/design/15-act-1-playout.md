@@ -1,6 +1,6 @@
 # 15 — Act 1 Playout: "Wake Up" (dungeons 1–10)
 
-<!-- doc-followups-baseline: 3 -->
+<!-- doc-followups-baseline: 2 -->
 
 _Provenance: **written by the owner** (2026-07-11, `9c757a0`). Automated jobs have since edited it in place as each part shipped._
 
@@ -567,7 +567,7 @@ _All ten rows shipped 2026-07-12. Implementation notes inline._
 | 8 | ✅ `guild-induction` scene; interior = the hosted Explorers guild hall painting (see A1-4 note) | A1-4 | — |
 | 9 | ✅ `vignette-bell` scene + evening tint; bell prop is a glyph placeholder until the 16px sprite exists | A1-6 | §5 Tier 1 |
 | 10 | ✅ `lugia` scene (whole-arena tint fallback; graypatch held across intro → fight → outro, healed over 3s in the aftermath) | A1-9 | — |
-| — | *Deferred to Sprint B (P1)*: mood templates (A1-7 upgrade), notices (A1-8), room injection + graypatch treatment (A1-5, Lugia arena the proper way), Team Log | | §2 P1 |
+| — | *Deferred to Sprint B (P1)*: mood templates (A1-7 upgrade), notices (A1-8), room injection + graypatch treatment (A1-5, Lugia arena the proper way), Team Log. All built since (checked 2026-12-20): `KeeperMood` (`keeper-scene.ts`), `BOARD_NOTICES`, `graypatch-room.ts` with the `GraypatchWash` grayscale filter, which the Lugia arena uses too (`DungeonScene.setGraypatch`), and the Team Log's Vow page (#6487, doc 71) | | §2 P1 |
 
 Sprint A ships a complete, playable Act 1 even if every deferred row slips:
 A1-5 and A1-8 are the only scenes gated on P1, and the act's cadence
@@ -607,3 +607,11 @@ reset scope. NPC choices capture the visit, body, account version and save gener
 using the actual save mutation barrier and rechecking ownership inside the
 queued profile mutation. Ordinary
 line-only townsfolk, points of interest, services and emotes keep their behavior.
+
+## Open items
+
+- none (nothing left undone: checked 2026-12-20, every scene in the Act 1
+  index is built, the Sprint B rows §2 put off have shipped, the bell prop
+  has its art, `feature/story/hand-bell.png`, and doc 61 §5 item 2's stale
+  "Retain the template" comment and story-state-free spec are fixed; §3's
+  Act 2 plan is doc 68's)

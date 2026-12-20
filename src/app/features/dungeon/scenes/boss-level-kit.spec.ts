@@ -70,6 +70,8 @@ function spawn(def: DungeonDef, where: { raid?: boolean; pit?: boolean; level?: 
         },
         dungeonTurnStore: { floorNumber: () => FROSTY.floors + 1 },
         session: { isActive: () => false },
+        // A Pit or raid boss is shiny, and warms the shiny cue's sound
+        battleSfx: { preload: vi.fn() },
         pokemonLoader: { loadPokemon: where.loadPokemon ?? vi.fn(async () => ({ getCurrentVariantId: () => '0000' })) },
     });
     return (scene as unknown as { bossFloor: BossFloor }).bossFloor.spawnBosses();

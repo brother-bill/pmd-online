@@ -148,7 +148,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
                 { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
                 { provide: StoryStateService, useValue: { hasBeat: async () => false, markBeat: async () => undefined } },
                 { provide: ProgressService, useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isCleared: () => false } },
-                { provide: RewardSceneService, useValue: { play: vi.fn() } },
+                { provide: RewardSceneService, useValue: { play: vi.fn(async () => ({ granted: true, accepted: [] })) } },
                 { provide: TownRecordsService, useValue: { seeded: async () => ({}) } },
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
                 {

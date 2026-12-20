@@ -7,6 +7,7 @@ import {
     handoutLine,
     playRewardScene,
     rewardSceneAnimations,
+    rewardSceneSkip,
     thankerMarks,
 } from './reward-scene';
 import type {
@@ -182,6 +183,52 @@ describe('playRewardScene', () => {
             (beat): beat is { sparkle: number } => typeof beat === 'object' && 'sparkle' in beat,
         );
         expect(sparkles.map(s => s.sparkle)).toEqual([6, 6, 12]);
+    });
+
+    it("Skip during the thanks ends the scene there: no handout, no flourish, the thankers leave, and a grant is still made", async () => {
+        const { beats, ctx } = harness();
+        const skip = rewardSceneSkip();
+        const grant = vi.fn(async () => void beats.push('grant'));
+        ctx.say = async lines => {
+            beats.push({ say: lines });
+            skip.skip();
+            return {};
+        };
+        const outcome = await playRewardScene(ctx, { ...SPEC, grant, skip });
+
+        expect(said(beats)).toHaveLength(1);
+        expect(grant).toHaveBeenCalledTimes(1);
+        expect(beats).not.toContain('flash');
+        expect(beats.filter(beat => typeof beat === 'object' && 'chime' in beat)).toEqual([]);
+        expect(beats.filter(beat => beat === 'remove')).toHaveLength(2);
+        expect(outcome).toEqual({ granted: true, accepted: [] });
+    });
+
+    it('Skip mid-handout stops at the reward on screen: it is not counted as taken, and nothing more is offered', async () => {
+        const { beats, ctx } = harness();
+        const skip = rewardSceneSkip();
+        let lines = 0;
+        ctx.say = async batch => {
+            beats.push({ say: batch });
+            // The opening, then the first reward taken; Skip on the second.
+            if (++lines === 3) skip.skip();
+            return {};
+        };
+        const outcome = await playRewardScene(ctx, { ...SPEC, skip });
+
+        expect(said(beats)).toHaveLength(3);
+        expect(outcome.accepted).toEqual([SPEC.rewards[0]]);
+        expect(beats.filter(beat => typeof beat === 'object' && 'chime' in beat)).toEqual([{ chime: false }]);
+        expect(beats).not.toContain('flash');
+    });
+
+    it('a scene of a batch already skipped reads nothing', async () => {
+        const { beats, ctx } = harness();
+        const skip = rewardSceneSkip();
+        skip.skip();
+        const outcome = await playRewardScene(ctx, { ...SPEC, skip });
+        expect(said(beats)).toEqual([]);
+        expect(outcome.accepted).toEqual([]);
     });
 
     it('makes a handed-over grant exactly once, after the thanks and before the first offer', async () => {

@@ -307,8 +307,8 @@ chose its option D, both halves:
 - **EoS's full EXP pace in dungeons 1-5** (`BALANCE.openingExpPace`): ×1.0
   through dungeon 5, sliding linearly to the main quest's ×0.4 at dungeon 10
   (0.88, 0.76, 0.64, 0.52 between). Read through `dungeonExpLadderScale`,
-  which the run hands the engine every floor. The tutorial, the Pit, raids
-  and story descents keep ×0.4. Tiny Woods now pays a Lv 5 10-69 EXP a kill
+  which the run hands the engine every floor. The tutorial, raids
+  and story descents keep ×0.4 (the Pit has its own since 2026-12-19, below). Tiny Woods now pays a Lv 5 10-69 EXP a kill
   (it was 4-28), three kills a level: its species carry derived base EXP
   about three times Beach Cave's, now unscaled.
 - **Moltres and Mewtwo eased as Articuno is**: two levels off (Lv 11 → 9,
@@ -343,6 +343,40 @@ same start both times (the change alone):
 | Mt. Thunder, from Lv 8 | +0.4 | +1.0 |
 | Mt. Blaze, from Lv 9 | +0.6 | +1.4 |
 | Western Cave, from Lv 10 | +0.4 | +1.1 |
+
+### The Pit's EXP (owner 2026-12-19)
+
+A player reached floor 50 of the Pit of 104 Trials at level 13 against a
+level-47 boss (Discord 2026-12-11), and asked for at least double the EXP.
+The Pit's foes climb 0.8 levels a floor (`pitEnemyLevel`), ten times the
+main quest's ladder, from a level-5 entry, and it paid the main quest's
+×0.4. A kill's EoS award grows linearly with the foe's level while the curve
+grows cubically, so no flat share keeps up: in the sim (four kills a floor,
+each the floor's spawn-table average, no seeds) ×0.4 reached level 14 on
+floor 49 among level-41 foes, and ×0.8 only 17. The owner kept the ramp and
+raised the Pit's EXP (`BALANCE.pitExp`):
+
+- **EoS's whole award, ×1.0**, as the opening pays.
+- **A catch-up** for a member below the foe's level, by its real level: the
+  award doubles for every two levels it trails, up to ×64
+  (`experienceCatchUp`, set on the engine through
+  `DungeonRunService.expCatchUp`). At or above the foe's level it pays ×1.0
+  alone, so the early floors, where an entrant leads the ramp, stay as they
+  were.
+
+| four kills a floor | floor 10 | floor 30 | floor 49 | floor 99 | floor 124 |
+|---|---|---|---|---|---|
+| foes | 10 | 26 | 41 | 81 | 100 |
+| before (×0.4) | 9 | 12 | 14 | 22 | 26 |
+| ×0.8, no catch-up | 10 | 14 | 17 | 28 | 33 |
+| after | 11 | 22 | 35 | 75 | 96 |
+
+Two kills a floor or six move the after row by a level or two either way.
+`pit-exp.spec.ts` holds the entrant within eight levels of the floor's foes
+from floor 30 down, never more than four above them, and a team that fights
+more never lower. Seeded runs (doc 87) climb the same ramp and still pay
+×0.4: their boards rank one day's runs against each other, so a change there
+is its own decision (#TBD).
 
 What stays hard: a solo team that skipped the tutorial (no bag) clears Mt.
 Thunder 10% of the time and Mt. Blaze 19%. Zapdos is the least eased of the

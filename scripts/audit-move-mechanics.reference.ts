@@ -198,11 +198,11 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Astral_Barrage_(move)`,
     },
     bloodmoon: {
-        explorers: 'No Mystery Dungeon game. Main series: damage, and the user cannot select it twice in a row unless it failed.',
-        differs: true,
-        gap: 'plain damage: usable every turn, where the main series forbids it twice running, recharge\'s family in §3.8',
-        owner: 'deferred',
-        file: 'src/app/features/dungeon/lib/turn-system/turn-engine.ts',
+        explorers: 'No Mystery Dungeon game. Main series: damage, and the user cannot select it twice in a row unless it failed. Here: the slot is shut while it is the user\'s last move and that use did not fail (the dex\'s `cantusetwice`, rule `repeatLockout`).',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/deferred.ts',
         source: `${BP}Blood_Moon_(move)`,
     },
     boltbeak: {
@@ -254,11 +254,11 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Fishious_Rend_(move)`,
     },
     gigatonhammer: {
-        explorers: 'No Mystery Dungeon game. Main series: damage, and the user cannot select it twice in a row unless it failed.',
-        differs: true,
-        gap: 'plain damage: usable every turn, where the main series forbids it twice running, recharge\'s family in §3.8',
-        owner: 'deferred',
-        file: 'src/app/features/dungeon/lib/turn-system/turn-engine.ts',
+        explorers: 'No Mystery Dungeon game. Main series: damage, and the user cannot select it twice in a row unless it failed. Here: the slot is shut while it is the user\'s last move and that use did not fail (the dex\'s `cantusetwice`, rule `repeatLockout`).',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/deferred.ts',
         source: `${BP}Gigaton_Hammer_(move)`,
     },
     glaciallance: {

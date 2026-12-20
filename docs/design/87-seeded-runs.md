@@ -939,6 +939,11 @@ FLEET_TICKET_END
   its final message, ids not yet assigned): the server-held salt of §9.2,
   as pin-drift, salt-contracts, salt-api and salt-client (§9.2.6). SR-4's
   filed ticket also needs salt-api added to its dependencies (§8).
-- none (SR-8's own ticket, filed 2026-12-12, holds it): the public daily
-  board's wire, attempt column and board filter (§5.3.1), after SR-7. The
-  team check is built.
+- #6434 done SR-8's team check, `seededTeamCheck` (§5.3.1, fleet job
+  10088, 2026-12-15). The ticket closed with that piece only.
+- none (proposed as a fleet ticket by job 10667) SR-8's rest, after SR-7:
+  the attempt open naming the slot, revision and blob hash it brought (a
+  pmd-contracts wire change and a client change), the attempt's verdict
+  column (a migration sequenced after SR-7's), and the public board leaving
+  out a daily row whose team was not held (§5.3.1, "What SR-8 still
+  needs").

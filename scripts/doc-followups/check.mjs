@@ -6,9 +6,13 @@
  * docs/design/README.md): a doc under docs/audit or docs/design that leaves
  * work undone has an Open items section. Every bullet there starts with a
  * ticket id (`#1234`, or `repo#1234`) or with `none (<reason>)`, and may add
- * `done` or `superseded by #id` after its id. A generated audit emits a
- * Needs a decision section (one bullet per candidate, its name first) and an
- * Open items section covering every candidate.
+ * `done`, `frozen` or `superseded by #id` after its id. A generated audit
+ * emits a Needs a decision section (one bullet per candidate, its name first)
+ * and an Open items section covering every candidate. Every design doc
+ * (`docs/design/*.md`, the folder's README excepted) has the section, even
+ * one that leaves nothing undone, which says so in a `none (<reason>)` bullet
+ * (the missed-work audit of 2026-12-19: a doc without one was where approved
+ * work went missing, since nothing but this check reads a closed doc).
  *
  *   pnpm run lint:doc-followups             # report, exit 1 on a finding
  *   pnpm run lint:doc-followups -- <path>   # only these files or directories
@@ -22,7 +26,9 @@
  *       ticket id in the same block and no entry in `allowlist.mjs` matching
  *       it. Code spans, link targets and fences are not read;
  *   (c) in a generated doc, a Needs a decision candidate that no Open items
- *       bullet names.
+ *       bullet names;
+ *   (d) a design doc (`requiresOpenItems`) with no Open items section, or
+ *       one with no bullet in it.
  *
  * BLOCKS are the superproject's `scripts/docs-drift.mjs` blocks, so a
  * sentence wrapped over two lines is read whole: a paragraph (non-blank lines
@@ -40,6 +46,7 @@
  * the count (or delete the comment at 0), so a fix never leaves headroom for
  * a new untracked follow-up. The counts only shrink, like
  * `eslint-rules/lib-allowlist.mjs`; the backfill tickets of #6319 remove them.
+ * The baseline excuses rule (b) only: no doc is excused from (a), (c) or (d).
  *
  * `readOpenItems(file)` is the parser the rest of #6319's sweep reuses
  * (`sweep.mjs` holds the bullets against the fleet board).
@@ -162,6 +169,7 @@ function headingName(text) {
 }
 
 const isSection = (name) => (block) => block.headings.some((h) => headingName(h.text) === name);
+const isOpenItemsHeading = (block) => block.kind === 'heading' && block.level >= 2 && headingName(block.headings[block.headings.length - 1].text) === 'open items';
 const inOpenItems = isSection('open items');
 const inNeedsDecision = isSection('needs a decision');
 
@@ -257,7 +265,7 @@ function parenthesized(text) {
 
 /**
  * @typedef {{
- *   line: number, ids: string[], status: 'open' | 'done' | 'superseded' | 'none',
+ *   line: number, ids: string[], status: 'open' | 'done' | 'frozen' | 'superseded' | 'none',
  *   reason: string, supersededBy?: string,
  * }} OpenItem
  */
@@ -267,7 +275,8 @@ function parenthesized(text) {
  * `none (…)`, and for a bullet that breaks the convention, whose status is
  * then `open`). `reason` is the words inside `none (…)`, otherwise what
  * follows the ids and the status word. `supersededBy` is the id after
- * `superseded by`.
+ * `superseded by`. `frozen` is work the owner parked in the Freezer: still
+ * undone, and nothing picks it up until it is thawed.
  *
  * @param {{ line: number, text: string }} bullet
  * @returns {OpenItem}
@@ -295,6 +304,8 @@ export function parseBullet({ line, text }) {
     }
     const done = /^done\b\)?/i.exec(after);
     if (done) return { line, ids, status: 'done', reason: tidy(after.slice(done[0].length)) };
+    const frozen = /^frozen\b\)?/i.exec(after);
+    if (frozen) return { line, ids, status: 'frozen', reason: tidy(after.slice(frozen[0].length)) };
     return { line, ids, status: 'open', reason: tidy(rest) };
 }
 
@@ -334,8 +345,21 @@ export function candidateName(text) {
 
 /**
  * @typedef {{ pattern: string | RegExp, reason: string, files?: readonly string[] }} AllowEntry
- * @typedef {{ line: number, rule: 'a' | 'b' | 'c' | 'baseline', message: string }} Finding
+ * @typedef {{ line: number, rule: 'a' | 'b' | 'c' | 'd' | 'baseline', message: string }} Finding
  */
+
+/**
+ * Whether the doc at `path` (app-relative) must carry an Open items section
+ * (rule d): every design doc, `docs/design/<name>.md`. Not the folder's
+ * README (the index of the docs, not a design), and not a file in a
+ * subfolder (`cafe-art/`, a doc's attachments: their leftovers are the
+ * parent doc's Open items).
+ *
+ * @param {string} path
+ */
+export function requiresOpenItems(path) {
+    return /^docs\/design\/[^/]+\.md$/.test(path) && path !== 'docs/design/README.md';
+}
 
 /** Whether an allowlist entry excuses `block` in the doc at `path`. */
 function allows(entry, path, block) {
@@ -424,6 +448,27 @@ export function checkDoc(path, text, { allowlist = DOC_FOLLOWUPS_ALLOWLIST } = {
         });
     }
 
+    // (d) every design doc keeps its leftovers in one place, even when it has none
+    if (requiresOpenItems(path)) {
+        const heading = blocks.find(isOpenItemsHeading);
+        if (!heading) {
+            findings.push({
+                line: 1,
+                rule: 'd',
+                message:
+                    'design doc with no ## Open items section: add one listing what the doc leaves undone, each bullet ' +
+                    'opening with its ticket (#1234) or none (<reason>); a doc that leaves nothing undone says so, ' +
+                    '- none (nothing left undone: <why>)',
+            });
+        } else if (bullets.length === 0) {
+            findings.push({
+                line: heading.line,
+                rule: 'd',
+                message: 'the ## Open items section has no bullet: list each leftover, or write - none (nothing left undone: <why>)',
+            });
+        }
+    }
+
     // (c) a generated doc's every decision candidate is an Open item
     if (generatedRegions(blocks).length > 0) {
         const named = bullets.map((b) => b.text.toLowerCase());
@@ -485,7 +530,8 @@ export function formatReport(findings) {
         ...findings.map((f) => `${f.path}:${f.line}  (${f.rule}) ${f.message}`),
         '',
         `doc-followups: ${findings.length} finding(s) in ${files.length} doc(s): ${files.join(', ')}.`,
-        'Work a doc leaves undone goes under its ## Open items, each bullet opening with its ticket (#1234) or none (<reason>);',
+        'Work a doc leaves undone goes under its ## Open items, each bullet opening with its ticket (#1234) or none (<reason>),',
+        'and every design doc has that section, a doc that leaves nothing undone with - none (nothing left undone: <why>);',
         'a marker word that names something rather than undone work goes in scripts/doc-followups/allowlist.mjs with a reason.',
         `Re-run: ${COMMAND}`,
     ].join('\n');

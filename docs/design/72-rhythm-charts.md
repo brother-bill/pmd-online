@@ -224,3 +224,10 @@ shaken, 3 s per cheer and 1.2 s across both; every sender is held to 3
 played nudges per 5 s on arrival whatever its own client says, and only a
 dancer with a live row in the run we are dancing in is heard. Nudges are
 cosmetic: nothing reads them for scoring.
+
+## 7. Open items
+
+- none (not approved: §2 calls each a later UI change, with no owner
+  request) A difficulty picker (runs play `normal`), a song picker for the
+  charts' `preview` excerpts, and holds that play as holds rather than as a
+  tap on their head.

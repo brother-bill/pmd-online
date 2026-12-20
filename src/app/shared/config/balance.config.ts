@@ -1322,9 +1322,42 @@ export const BALANCE = {
      * This is the main quest's share. The first dungeons pay more
      * (`openingExpPace`), and the share a run pays is
      * `dungeonExpLadderScale` of its dungeon, never this field read bare.
-     * The tutorial, the Pit, raids and story descents pay this.
+     * The tutorial, raids, seeded runs and story descents pay this; the
+     * Pit pays its own (`pitExp`).
      */
     eosExpLadderScale: 0.4,
+    /**
+     * The Pit of 104 Trials' EXP (Discord 2026-12-11, megaw4tt: level 13
+     * against a level-47 boss on floor 50, "the xp gain rate in the dungeon
+     * should be at least doubled"; owner 2026-12-19: raise the Pit's EXP,
+     * leave `pitEnemyLevel`'s ramp). Its foes climb 0.8 levels a floor,
+     * against 0.08 for the main quest's ladder, and an entrant starts at
+     * level 5, so at the main quest's 0.4 a team that fought four foes a
+     * floor stood at level 14 on floor 49, among level-41 foes. Doubling
+     * alone only reached level 17 there: a kill's EoS award grows with the
+     * foe's level linearly, the curve cubically, so no flat share keeps up.
+     * Two parts, applied only in the Pit (`DungeonRunService.expLadderScale`
+     * and `expCatchUp`):
+     *
+     * - `scale`: EoS's whole award, as the opening pays
+     *   (`openingExpPace`), 2.5 times the main quest's.
+     * - `catchUp`: a receiver below the foe's level is paid more, doubling
+     *   for every `levelsPerDoubling` levels it trails, up to
+     *   `maxMultiplier` (`experienceCatchUp`, xp-engine.ts). At the foe's
+     *   level or above it is paid `scale` alone, so the early floors, where
+     *   an entrant outpaces the ramp, are not sped up past it.
+     *
+     * At four kills a floor that holds the entrant about six levels under
+     * the floor's foes from floor 30 on (level 35 among level-41 foes on
+     * floor 49, 96 among 100 on floor 124), and two kills a floor or six
+     * moves it by a level or two either side (`pit-exp.spec.ts`). Nothing
+     * the Pit pays persists (its party are copies), so the save's EXP
+     * bounds do not read it.
+     */
+    pitExp: {
+        scale: 1,
+        catchUp: { levelsPerDoubling: 2, maxMultiplier: 64 },
+    },
     /**
      * The opening's EXP pace (owner 2026-12-09, docs/audit/early-xp.md):
      * dungeons 1 to `fullThroughIndex` (registry `index`) pay EoS's award at
@@ -5044,6 +5077,13 @@ export const BALANCE = {
      */
     kecleonTheftRpPenaltyPer100: 2,
     kecleonTheftRpPenaltyCap: 60,
+    /**
+     * A rank tier's money and items are paid once per save (owner
+     * 2026-12-19, Discord #bugs 12-18: steal, drop a tier, climb back, and
+     * the tier paid again). Climbing back into a tier already paid gives
+     * this instead, about an Escape Orb's worth (`rankUpsFor`).
+     */
+    rankRepeatReward: { itemId: 'escape_orb', qty: 1 },
 
     /**
      * White impact flashes: each preset is the NOMINAL length in ms that

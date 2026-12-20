@@ -28,6 +28,8 @@ import type { DrawnDirection } from './drawn-direction';
 import type { Direction8 } from '../../types/grid';
 import { portraitCoatOf } from '../portraits/portrait-face';
 import type { PortraitCoat } from '../portraits/portrait-face';
+import { TINT_MODE } from '../rendering/canvas-tint';
+import { ENTITY_SHADOW_TINT, type ShadowTone } from '../../config/entity-shadow.config';
 
 const outdoorTints = new WeakMap<GameObjects.Sprite, LightingRegistration>();
 
@@ -132,6 +134,13 @@ export interface IDungeonAnimationDriver {
      * test double does not need it; absent, a body reads as its center.
      */
     frameOffsets?(animName: string, textureKey: string): OffsetData | undefined;
+    /**
+     * Draw the shadow in a side's color (`entity-shadow.config.ts`): `team`
+     * for the leader's side, `plain` (black, the default) for everyone else.
+     * Kept across `initSprites`. Optional because a test double does not
+     * need it.
+     */
+    setShadowTone?(tone: ShadowTone): void;
     /** The 4-digit sprite id, for the portrait reaction's fetch. */
     readonly spriteId?: string;
     /** The coat the body is drawn in, as a portrait coat: the portrait reaction's face. */
@@ -214,6 +223,10 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private readonly intendedManager: PokemonSpriteManager | undefined;
     private readonly intendedFaults = new Set<SpriteFaultReason>();
     private releaseLighting?: () => void;
+    /** The shadow's side color (`setShadowTone`). */
+    private shadowTone: ShadowTone = 'plain';
+    /** The shadow's outdoor-lighting registration, for a tone set after `initSprites`. */
+    private shadowLighting?: LightingRegistration;
     /** Stops this body's y-sort (`dungeon-depth.ts`); set only in a sorted scene. */
     private releaseDepthSort?: () => void;
     /** A caller placed the body at a depth of its own (`pinDepth`): the sort keeps off. */
@@ -289,13 +302,18 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         const body = this.sprite;
         const bodyLighting = registerOutdoorPokemon(this.scene, body);
         const shadowLighting = registerOutdoorPokemon(this.scene, this.shadow);
-        shadowLighting.setBaseTint(0x000000);
+        this.shadowLighting = shadowLighting;
+        // The shadow itself is painted by its first play (`playShadow`); it
+        // stays hidden until then.
+        const shadowPaint = this.shadowPaint();
+        shadowLighting.setBaseTint(shadowPaint.color, shadowPaint.mode);
         outdoorTints.set(body, bodyLighting);
         let released = false;
         const release = () => {
             if (released) return;
             released = true;
             bodyLighting.destroy(); shadowLighting.destroy();
+            if (this.shadowLighting === shadowLighting) this.shadowLighting = undefined;
             outdoorTints.delete(body);
             body.off?.('destroy', release);
         };
@@ -1023,12 +1041,46 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
                 return;
             }
         }
-        // Shadow atlases contain RGB masks, not coloured artwork. Black
-        // multiply tint keeps their alpha/geometry without tinting the body.
-        this.shadow.setTint(0x000000);
+        // Shadow atlases contain RGB masks, not colored artwork: the tone's
+        // tint keeps their alpha/geometry without tinting the body.
+        this.paintShadowTone();
         if (this.shadowHidden) {
             this.shadowHidden = false;
             this.setShadowVisible(true);
+        }
+    }
+
+    /**
+     * The shadow's side color (`entity-shadow.config.ts`): `team` paints it
+     * yellow for the leader's side, `plain` keeps it black. Applies at once
+     * to a shadow already drawn, and to every shadow `initSprites` builds
+     * after.
+     */
+    setShadowTone(tone: ShadowTone): void {
+        if (tone === this.shadowTone) return;
+        this.shadowTone = tone;
+        const { color, mode } = this.shadowPaint();
+        this.shadowLighting?.setBaseTint(color, mode);
+        if (this.shadow?.scene) this.paintShadowTone();
+    }
+
+    /**
+     * Black stays the multiply it always was; a team color is a FILL, since
+     * the sheet's blue, red and green size rings would multiply to black,
+     * red and green (`entity-shadow.config.ts`).
+     */
+    private shadowPaint(): { color: number; mode: number } {
+        const color = ENTITY_SHADOW_TINT[this.shadowTone];
+        return { color, mode: this.shadowTone === 'plain' ? TINT_MODE.MULTIPLY : TINT_MODE.FILL };
+    }
+
+    private paintShadowTone(): void {
+        const { color, mode } = this.shadowPaint();
+        this.shadow.setTint(color);
+        // Only a shadow that ever left multiply is told its mode: a plain one
+        // is drawn exactly as before this existed.
+        if (mode !== TINT_MODE.MULTIPLY || (this.shadow.tintMode ?? TINT_MODE.MULTIPLY) !== TINT_MODE.MULTIPLY) {
+            this.shadow.setTintMode(mode);
         }
     }
 

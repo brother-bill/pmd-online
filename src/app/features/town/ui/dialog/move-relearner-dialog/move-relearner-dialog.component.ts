@@ -23,7 +23,14 @@ import type { CraftIngredient } from '../../../../../shared/config/craft-recipes
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { craftCounts, ingredientSpendPlan } from '../../../../../shared/lib/craft-resolver/craft-resolver';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
-import { TM_TUTOR_MATERIALS, canPayTutor, tmTutorCost, tmTutorMoves } from '../../../lib/tm-tutor';
+import {
+    TM_TUTOR_MATERIALS,
+    canPayTutor,
+    tmShortfall,
+    tmTutorCost,
+    tmTutorMoves,
+    type TmMaterialSource,
+} from '../../../lib/tm-tutor';
 
 /**
  * Which stock the counter is showing: each page is one price. `tm` is the
@@ -66,7 +73,13 @@ let nextDetailsId = 0;
  * CRAFTED materials from the bag and storage, never Poké
  * (`features/town/lib/tm-tutor.ts`, `BALANCE.tmSupply.tutorCost`): the
  * price follows the disc's tier, and the materials a page needs are listed
- * under it with how many the player holds, so a greyed row says why.
+ * under it with how many the player holds, so a greyed row says why. When
+ * a move on the page cannot be paid for, the hint adds what is missing and
+ * where each piece is made (station, tools, inputs, and whether its recipe
+ * comes from a scroll), derived from `CRAFT_RECIPES` by `tmShortfall`, and
+ * that stations and tools are on the Workshop shelf at Sudowoodo Wares: a
+ * new player holds none of it, and every row greyed with no reason taught
+ * nothing (2026-12-19, parent #6397).
  *
  * Any page can be turned off (`moveRelearnerEnabled`, `eggMovesEnabled`,
  * `tmSupply.tutorEnabled`). With all three off the station does not stand
@@ -453,7 +466,7 @@ export class MoveRelearnerDialogComponent {
                 });
             }
             case 'move':
-                if (this.page() === 'tm') return this.t('story.relearner.hint.tm');
+                if (this.page() === 'tm') return this.tmHint();
                 return this.page() === 'egg'
                     ? this.t('story.relearner.hint.egg', {
                           base: eggMoveBaseSpecies(this.member()?.species ?? ''),
@@ -477,6 +490,41 @@ export class MoveRelearnerDialogComponent {
             case 'forget':
                 return this.t('story.relearner.hint.forget', { move: this.pending() });
         }
+    }
+
+    /**
+     * The TM stock's hint. While any move on it the member does not know is
+     * beyond the materials held, it goes on to say what is missing and where
+     * each piece is made (`tmShortfall`, read off the recipes).
+     */
+    private tmHint(): string {
+        const hint = this.t('story.relearner.hint.tm');
+        const known = new Set(this.member()?.moves ?? []);
+        const held = this.materials();
+        const unpaid = this.stock()
+            .filter(move => !known.has(move))
+            .map(move => tmTutorCost(move))
+            .filter(cost => !canPayTutor(cost, held));
+        const short = tmShortfall(unpaid, held);
+        if (short.length === 0) return hint;
+        const list = short.map(source => this.sourceLabel(source)).join(this.t('story.relearner.materials.separator'));
+        return `${hint} ${this.t('story.relearner.sources.line', { list })}`;
+    }
+
+    /**
+     * One missing material and where it is made:
+     * "Iron Ingot (Anvil with Tongs, from 3 × Iron Ore; recipe from a scroll)".
+     */
+    private sourceLabel(source: TmMaterialSource): string {
+        const name = (itemId: string): string => getItemDef(itemId)?.name ?? itemId;
+        const params = {
+            station: this.t(`story.crafting.station.${source.station}`),
+            tools: source.tools.map(name).join(this.t('story.relearner.materials.separator')),
+            inputs: this.ingredientsLabel(source.inputs),
+        };
+        const made = this.t(source.tools.length ? 'story.relearner.sources.where-tools' : 'story.relearner.sources.where', params);
+        const where = source.learn === 'scroll' ? this.t('story.relearner.sources.scroll', { where: made }) : made;
+        return this.t('story.relearner.sources.part', { item: name(source.itemId), where });
     }
 
     /** What a Poké page charges (the TM page's price is per move: `tmTutorCost`). */

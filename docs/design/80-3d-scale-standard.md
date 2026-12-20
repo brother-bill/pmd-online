@@ -138,3 +138,11 @@ review's exceptions table:
 - the yard Tent, 0.87 L (its 3 × 2 footprint);
 - the Market Stall, 0.64 L (its 2 × 1 footprint);
 - the Canyon's nine leafless trees, 1.07–1.28 L (their one-cell map boxes).
+
+## 5. Open items
+
+- none (each cure is a choice nobody has made yet: a bigger footprint or a
+  re-export) the models still out of their band, listed with their cures in
+  `MODEL_SCALE_EXCEPTIONS` (§4): the yard Tent, the Market Stall and the
+  Canyon's nine leafless trees. The spec fails an exception as stale once
+  its model comes back into its band (§3 rule 4).

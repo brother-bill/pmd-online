@@ -476,6 +476,8 @@ export class PartyPresence {
                 return;
             }
             const driver = new PMDAnimationDriver(stage, manager);
+            // A co-op teammate stands on the team's shadow (entity-shadow.config.ts).
+            driver.setShadowTone('team');
             const sprites = driver.initSprites(tileToWorld(latest.x), tileToWorld(latest.y));
             driver.ensureAnimations();
             driver.setIdle('down');

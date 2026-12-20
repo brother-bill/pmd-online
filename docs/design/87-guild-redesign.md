@@ -1038,9 +1038,10 @@ before G-3 the hall would have no way in.
 
 - #6763 done: the entrance's design, approved 2026-12-15 (H2, natural
   earth, §3.5).
-- #6236 G-3: the code is built and the square's art is live (§3.6). Left:
-  the hall's foot (§3.5.4), an overlay drawn from the H2 stair that needs its
-  own upload.
+- #6236 done G-3: the code is built and the square's art is live (§3.6).
+  The ticket closed with the hall's foot left.
+- none (proposed as a fleet ticket by job 10667) The hall's foot
+  (§3.5.4): an overlay drawn from the H2 stair, with its own upload.
 - #6944 done: the v5 export carrying the H2 stairwell and the banner, built
   by `scripts/guild-entrance/tile_concepts.py ship` over the live export,
   uploaded after the pmd-online deploy carrying G-3 and live since

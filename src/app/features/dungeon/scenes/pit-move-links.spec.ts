@@ -8,7 +8,7 @@ import type { PmdPitPartyMember, PmdRosterEntry } from '../../../core/services/d
 
 /**
  * The Pit's copies and the roster's move links, through the scene's own
- * methods (owner 2026-12-04): a Pit copy starts unlinked, a link made in the
+ * methods (owner 2026-12-04): a rebuilt Pit copy starts unlinked, a link made in the
  * Pit is parked with the run and resumed from it, and none of it is ever
  * written to the roster, so the roster's links are there again after the run.
  */
@@ -44,6 +44,18 @@ describe('the Pit and the roster move links', () => {
         expect(copy.level).toBe(PIT_ENTRY_LEVEL);
         expect(copy.moves).not.toEqual(ROSTER_MOVES);
         expect(copy.moveLinks?.every(linked => !linked)).toBe(true);
+    });
+
+    it('keeps the player moves and their links when all are learnable by the entry level', async () => {
+        // Owner 2026-12-19: Scratch, Growl and Ember are Charmander's by
+        // level 4, so the copy fights with the player's own pick, in its
+        // slots, rather than the level's last four rows.
+        const roster: PmdRosterEntry = { ...rosterLeader(), moves: ['Ember', 'Scratch', 'Growl'], moveLinks: [true, false] };
+        const copy = await pitCopyOf.call({ pitResumeParty: null } as unknown as DungeonScene, roster);
+
+        expect(copy.level).toBe(PIT_ENTRY_LEVEL);
+        expect(copy.moves).toEqual(['Ember', 'Scratch', 'Growl']);
+        expect(copy.moveLinks).toEqual([true, false]);
     });
 
     it('parks the links made in the Pit with the run, and resumes them from there', async () => {

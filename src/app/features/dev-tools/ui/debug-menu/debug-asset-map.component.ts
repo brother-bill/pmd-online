@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 import { AssetService } from '../../../../core/services/asset.service';
+import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { AssetGalleryService } from '../../services/gallery/asset-gallery.service';
 import { ITEM_REGISTRY, describeItem } from '../../../../shared/config/item-registry';
 import { STATUS_META } from '../../../dungeon/lib/turn-system/status-engine';
@@ -16,12 +17,29 @@ import {
     THEME_BGM,
 } from '../../../../shared/config/music-registry';
 import { LibGameButtonDirective, copyText } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import { buildItemManifest } from '../../lib/item-manifest/item-manifest';
+import type { ManifestEntry } from '../../lib/item-manifest/item-manifest';
+import {
+    CATALOG_FILTER_ALL,
+    CATALOG_KINDS,
+    CATALOG_SOURCES,
+    filterCatalog,
+} from '../../lib/item-manifest/catalog-filter';
+import type { CatalogFilter } from '../../lib/item-manifest/catalog-filter';
 
 /**
  * F3 → Asset map (user request): the ground-truth table of every name↔asset
  * mapping — item sprites (rendered from the live CDN, so a mis-mapped or
  * missing texture is visible at a glance), status glyphs and trap/object
  * sprites. Export dumps the whole thing as JSON for LLM-assisted curation.
+ *
+ * Its Catalog tab is the item manifest (doc 43 §2, ticket M1): every
+ * obtainable item, furniture piece, swatch, wardrobe piece and emote, with
+ * every place it comes from, filterable by kind and source ("no source" is
+ * the list nothing hands out), read off the game's own tables at the moment
+ * it opens (`buildItemManifest`). Its art column judges `objects/` sheets
+ * against the LIVE manifest, like the gallery's Placeholders tab.
  *
  * Its Music tab is a way to the Dev tools Music page (owner R19), which
  * lists every track with where it plays and the owner's notes. The per-track
@@ -37,24 +55,24 @@ import { LibGameButtonDirective, copyText } from '@singularity/ngx-ui';
         <div class="map-panel" role="dialog" aria-label="Asset map">
             <div class="map-head">
                 <span class="map-title">ASSET MAP</span>
-                <button type="button" class="tab" [class.active]="tab() === 'items'" (click)="tab.set('items')">
+                <button type="button" libGameBtn variant="secondary" class="tab" [attr.aria-pressed]="tab() === 'items'" (click)="tab.set('items')">
                     Items ({{ items.length }})
                 </button>
-                <button type="button"
-                    class="tab"
-                    [class.active]="tab() === 'statuses'"
-                    (click)="tab.set('statuses')">
+                <button type="button" libGameBtn variant="secondary" class="tab" [attr.aria-pressed]="tab() === 'catalog'" (click)="tab.set('catalog')">
+                    Catalog
+                </button>
+                <button type="button" libGameBtn variant="secondary" class="tab" [attr.aria-pressed]="tab() === 'statuses'" (click)="tab.set('statuses')">
                     Statuses ({{ statuses.length }})
                 </button>
-                <button type="button" class="tab" [class.active]="tab() === 'traps'" (click)="tab.set('traps')">
+                <button type="button" libGameBtn variant="secondary" class="tab" [attr.aria-pressed]="tab() === 'traps'" (click)="tab.set('traps')">
                     Traps/Objects ({{ objects.length }})
                 </button>
-                <button type="button" class="tab" [class.active]="tab() === 'music'" (click)="tab.set('music')">
+                <button type="button" libGameBtn variant="secondary" class="tab" [attr.aria-pressed]="tab() === 'music'" (click)="tab.set('music')">
                     Music
                 </button>
                 <span class="spacer"></span>
-                <button type="button" class="tab export" (click)="exportJson()">Export JSON</button>
-                <button type="button" class="tab" (click)="closed.emit()">✕</button>
+                <button type="button" libGameBtn variant="secondary" class="tab export" (click)="exportJson()">Export JSON</button>
+                <button type="button" libGameBtn variant="secondary" class="tab" aria-label="Close the asset map" (click)="closed.emit()">✕</button>
             </div>
             @if (status(); as s) {
                 <div class="map-status">{{ s }}</div>
@@ -83,6 +101,57 @@ import { LibGameButtonDirective, copyText } from '@singularity/ngx-ui';
                             <td>{{ item.category }}</td>
                             <td class="mono">{{ item.texture }}</td>
                             <td class="desc">{{ item.description }}</td>
+                        </tr>
+                        }
+                    </tbody>
+                </table>
+                } @case ('catalog') {
+                <div class="catalog-controls" role="group" aria-label="Catalog filter">
+                    <label>
+                        search
+                        <input type="search" [value]="catalogFilter().query" (input)="setCatalogQuery($event)" />
+                    </label>
+                    <label>
+                        kind
+                        <select (change)="setCatalogKind($event)">
+                            <option value="all" [selected]="catalogFilter().kind === 'all'">all</option>
+                            @for (kind of catalogKinds; track kind) {
+                            <option [value]="kind" [selected]="catalogFilter().kind === kind">{{ kind }}</option>
+                            }
+                        </select>
+                    </label>
+                    <label>
+                        source
+                        <select (change)="setCatalogSource($event)">
+                            <option value="all" [selected]="catalogFilter().source === 'all'">all</option>
+                            <option value="none" [selected]="catalogFilter().source === 'none'">no source</option>
+                            <option value="missing-art" [selected]="catalogFilter().source === 'missing-art'">missing art</option>
+                            @for (source of catalogSources; track source) {
+                            <option [value]="source" [selected]="catalogFilter().source === source">{{ source }}</option>
+                            }
+                        </select>
+                    </label>
+                    <span class="catalog-count" role="status">{{ catalogRows().length }} of {{ catalog().length }}</span>
+                </div>
+                <table data-testid="asset-map-catalog">
+                    <thead>
+                        <tr><th>key</th><th>name</th><th>group</th><th>art</th><th>owned as</th><th>where it comes from</th></tr>
+                    </thead>
+                    <tbody>
+                        @for (entry of catalogRows(); track entry.key) {
+                        <tr [class.broken]="entry.sources.length === 0 || entry.placeholder !== 'none'">
+                            <td class="mono">{{ entry.key }}</td>
+                            <td>{{ entry.name }}</td>
+                            <td>{{ entry.group }}</td>
+                            <td class="mono">{{ entry.placeholder === 'none' ? 'ok' : entry.placeholder }}</td>
+                            <td>{{ entry.ownership }}</td>
+                            <td class="desc">
+                                @for (source of entry.sources; track $index) {
+                                <div><span class="mono">{{ source.kind }}</span> {{ source.via }}</div>
+                                } @empty {
+                                <div>nothing hands this out</div>
+                                }
+                            </td>
                         </tr>
                         }
                     </tbody>
@@ -179,22 +248,30 @@ import { LibGameButtonDirective, copyText } from '@singularity/ngx-ui';
             }
 
             .tab {
-                background: #1c2438;
-                border: 1px solid #3a4a6a;
-                border-radius: 4px;
-                color: inherit;
                 font: inherit;
                 padding: 4px 8px;
-                cursor: pointer;
             }
 
-            .tab.active {
-                background: #2c3c62;
-                border-color: #ffd76a;
+            .catalog-controls {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px;
+                align-items: center;
+                padding: 6px 4px;
             }
 
-            .tab.export {
-                color: #9fe8a8;
+            .catalog-controls input,
+            .catalog-controls select {
+                font: inherit;
+                background: #1c2438;
+                color: inherit;
+                border: 1px solid #3a4a6a;
+                border-radius: 4px;
+                padding: 2px 6px;
+            }
+
+            .catalog-count {
+                color: #8892a8;
             }
 
             .map-status {
@@ -269,12 +346,14 @@ import { LibGameButtonDirective, copyText } from '@singularity/ngx-ui';
 export class DebugAssetMapComponent {
     private readonly assets = inject(AssetService);
     private readonly gallery = inject(AssetGalleryService);
+    private readonly sheets = inject(SheetLoaderService);
+    private readonly translation = inject(TranslationService);
 
     readonly closed = output<void>();
     /** The Music tab's button: the hub opens the Music page. */
     readonly openMusic = output<void>();
 
-    protected readonly tab = signal<'items' | 'statuses' | 'traps' | 'music'>('items');
+    protected readonly tab = signal<'items' | 'catalog' | 'statuses' | 'traps' | 'music'>('items');
     protected readonly status = signal<string | null>(null);
     /** Texture keys whose <img> failed to load — visibly broken + exported. */
     protected readonly missing = signal<ReadonlySet<string>>(new Set());
@@ -296,6 +375,50 @@ export class DebugAssetMapComponent {
         name: cfg.name,
         texture: cfg.baseTexture,
     }));
+
+    protected readonly catalogKinds = CATALOG_KINDS;
+    protected readonly catalogSources = CATALOG_SOURCES;
+    protected readonly catalogFilter = signal<CatalogFilter>(CATALOG_FILTER_ALL);
+
+    /**
+     * The item manifest, built the first time the Catalog tab (or Export)
+     * asks for it: every table it reads is fixed once loaded, so once is
+     * enough for the panel's life.
+     */
+    private manifest: ManifestEntry[] | null = null;
+
+    protected readonly catalog = computed(() => (this.tab() === 'catalog' ? this.catalogEntries() : []));
+    protected readonly catalogRows = computed(() => filterCatalog(this.catalog(), this.catalogFilter()));
+
+    private catalogEntries(): ManifestEntry[] {
+        if (!this.manifest) {
+            const live = this.sheets.list('objects');
+            this.manifest = buildItemManifest({
+                // Before the objects manifest has loaded nothing can be judged missing.
+                objectSheets: live.length > 0 ? new Set(live.map(sheet => sheet.key)) : undefined,
+                english: key => {
+                    const text: unknown = this.translation.instant(key);
+                    return typeof text === 'string' && text !== key ? text : undefined;
+                },
+            });
+        }
+        return this.manifest;
+    }
+
+    protected setCatalogQuery(event: Event): void {
+        const query = (event.target as HTMLInputElement).value;
+        this.catalogFilter.update(filter => ({ ...filter, query }));
+    }
+
+    protected setCatalogKind(event: Event): void {
+        const kind = (event.target as HTMLSelectElement).value as CatalogFilter['kind'];
+        this.catalogFilter.update(filter => ({ ...filter, kind }));
+    }
+
+    protected setCatalogSource(event: Event): void {
+        const source = (event.target as HTMLSelectElement).value as CatalogFilter['source'];
+        this.catalogFilter.update(filter => ({ ...filter, source }));
+    }
 
     protected itemUrl(texture: string): string {
         return this.assets.getAssetUrl(`item/${texture}.png`);
@@ -320,6 +443,12 @@ export class DebugAssetMapComponent {
                 imageMissing: this.missing().has(item.texture),
                 verdict: this.gallery.verdictOf('items', item.texture),
             })),
+            /**
+             * The item manifest (doc 43 §2): every obtainable thing and where
+             * it comes from, as the Catalog tab shows it. The same shape as
+             * the checked-in `item-manifest.generated.json`'s entries.
+             */
+            catalog: this.catalogEntries(),
             statuses: this.statuses,
             trapsAndObjects: this.objects.map(o => ({
                 ...o,
