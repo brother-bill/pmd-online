@@ -2237,8 +2237,16 @@ export const FISHING_PRIZE_TABLE: WikiTable = {
 
 // ─── Shiny Pokémon ───
 
-/** `1 in 256`: a chance said the way players count shiny odds. */
+/** `1 in 1,024`: a chance said the way players count shiny odds. */
 export { oneIn };
+
+/**
+ * A legendary's shiny odds as a clause: "the same 1 in 1,024" while they are
+ * the wild rate (owner 2026-12-19, epic #85), the bare odds when they part.
+ */
+const LEGENDARY_SHINY_ODDS = BALANCE.legendaryShinyChance === BALANCE.shinySpawnChance
+    ? `the same ${oneIn(BALANCE.legendaryShinyChance)}`
+    : oneIn(BALANCE.legendaryShinyChance);
 
 /** The Colosseum's per-bout shiny shares, first bout to the Final. */
 const COLOSSEUM_SHINY = { first: COLOSSEUM.shinyChance[0] ?? 0, final: COLOSSEUM.shinyChance[FINAL_BOUT] ?? 0 };
@@ -2489,7 +2497,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Anything you take without paying is stolen, even once Kecleon has turned on you or been beaten, and costs rank points when the run ends.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
-                `Shiny Pokémon: about 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild Pokémon and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} bosses, but only 1 in ${Math.round(1 / BALANCE.legendaryShinyChance)} legendaries. A recruited shiny stays shiny.`,
+                `Shiny Pokémon: about ${oneIn(BALANCE.shinySpawnChance)} wild Pokémon and ${oneIn(BALANCE.shinyBossChance)} bosses. A legendary rolls ${LEGENDARY_SHINY_ODDS}, wild or as a boss. A recruited shiny stays shiny.`,
             ], figure: { kind: 'capture', media: 'dungeon-shop',
                 caption: 'A Kecleon shop on a floor: the wares lie on the carpet, and Kecleon waits by the way out.' },
             more: { table: SECRET_BAZAAR_TABLE },
@@ -3040,9 +3048,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Shiny odds', paragraphs: [
-                `A wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}. A legendary or mythical Pokémon rolls ${oneIn(BALANCE.legendaryShinyChance)}, wild or as a dungeon’s boss. Only a trial of the ${PIT_NAME} and the weekly raid always hold a shiny legendary.`,
+                `A wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}. A legendary or mythical Pokémon rolls ${LEGENDARY_SHINY_ODDS}, wild or as a dungeon’s boss. Only a trial of the ${PIT_NAME} and the weekly raid always hold a shiny legendary.`,
                 'A shiny only looks different. Its stats and moves are the same as any other of its species. Knock one out with your leader and it always asks to join. In a party, everyone sees the same coat.',
-                'A shared seed cannot promise a shiny. Every run rolls its own coats, so two runs from the same expedition code, rescue or resumed run meet the same Pokémon on the same floors, but not the same shinies.',
+                'A shared seed cannot promise a shiny. Every run rolls its own coats, so two runs from the same expedition code or rescue meet the same Pokémon on the same floors, but not the same shinies.',
+                'A run you rest and resume is still the same run, and keeps its shinies. The floor you come back to has the shinies it had when you left, and no new ones. A shiny you already knocked out on it does not come back.',
                 'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },
             { title: 'Getting a shiny', bullets: [

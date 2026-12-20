@@ -2342,7 +2342,8 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
  * it (a host on an older build) parses exactly as it always did.
  * `contentsSalt` is a positive int32 when present (`freshContentsSalt`);
  * anything else refuses the run start, because a follower that rolled
- * other contents than the party's would play a different floor.
+ * other contents than the party's would play a different floor. So is
+ * `coatSalt` (a resume's kept coats), on the same rule.
  *
  * `publicSeed` (an int32) and `layoutSource` (`LAYOUT_SOURCES`) travel as a
  * pair (doc 87 §9.2.3): one without the other, or an `'offline'` word whose
@@ -2357,6 +2358,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const partyVoteVersion = optional(raw['partyVoteVersion'], v => int(v, 0, 255));
     const floor = optional(raw['floor'], v => int(v, 1, Number.MAX_SAFE_INTEGER));
     const contentsSalt = optional(raw['contentsSalt'], v => int(v, 1, 0x7fffffff));
+    const coatSalt = optional(raw['coatSalt'], v => int(v, 1, 0x7fffffff));
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
@@ -2368,13 +2370,14 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(coatSalt) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
     if (partyVoteVersion !== undefined) payload.partyVoteVersion = partyVoteVersion;
     if (floor !== undefined) payload.floor = floor;
     if (contentsSalt !== undefined) payload.contentsSalt = contentsSalt;
+    if (coatSalt !== undefined) payload.coatSalt = coatSalt;
     if (publicSeed !== undefined && layoutSource !== undefined) {
         payload.publicSeed = publicSeed;
         payload.layoutSource = layoutSource;
