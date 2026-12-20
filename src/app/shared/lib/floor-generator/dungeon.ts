@@ -4952,6 +4952,11 @@ function SpawnNonEnemies(floor_props: FloorProperties, is_empty_monster_house: b
             num_items = generationConstants.max_number_monster_house_item_spawns;
         }
 
+        //PMD Online (generator 21): at most this many of the picks become traps.
+        //A small room still makes 6-7 picks, and about half came up traps.
+        const house_trap_max = floor_props.monster_house_trap_max ?? Infinity;
+        let house_traps = 0;
+
         //Randomly select among the valid item spawn spots
         ShuffleSpawnPositions(valid_spawns_x, valid_spawns_y);
         let cur_index = dungeonRand.RandInt(valid_spawns_x.length);
@@ -4968,16 +4973,23 @@ function SpawnNonEnemies(floor_props: FloorProperties, is_empty_monster_house: b
                 cur_index = 0;
             }
 
-            //50/50 chance of spawning an item or a trap
+            //50/50 chance of spawning an item or a trap. The draw is spent on
+            //every pick, so the cap below leaves the stream aligned: a later
+            //step draws as often as before (the player's start picks among
+            //the tiles with no trap, so it may land elsewhere).
             if (dungeonRand.RandInt(2) === 1) {
                 //Spawn an item
                 dungeonData.list_tiles[pos_x][pos_y].spawn_or_visibility_flags.f_item = true;
             } else if (
-                dungeonData.nonstory_flag ||
-                dungeonData.id >= generationConstants.first_dungeon_id_allow_monster_house_traps
+                (dungeonData.nonstory_flag ||
+                    dungeonData.id >= generationConstants.first_dungeon_id_allow_monster_house_traps) &&
+                house_traps < house_trap_max
             ) {
                 dungeonData.list_tiles[pos_x][pos_y].spawn_or_visibility_flags.f_trap = true;
+                house_traps++;
             }
+            //A trap pick past the cap lays nothing: not an item either, so the
+            //house's loot stays what it was.
         }
 
         OnCompleteGenerationStep(

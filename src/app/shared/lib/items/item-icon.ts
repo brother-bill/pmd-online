@@ -57,6 +57,10 @@ export function itemIconChain(itemId: string): readonly ItemIcon[] {
  * five stages, not sway frames, and its petals are a second sheet, so no one
  * frame of it is the plant. Its seed icon (`itemTexture`) is the picture.
  *
+ * A lookalike with a contributed sprite (`ItemDef.lookalike.icon`, doc 06
+ * §3.12): that near copy of its counterpart's sprite, with the counterpart's
+ * own sprite, the registry's `texture`, behind it.
+ *
  * Swatches: a SHEET swatch's strip is an `objects/` PNG like any prop's, so
  * frame 0 of it is a fair crop of the fill. An ATLAS swatch has no picture
  * of its own short of the dungeon's whole tileset atlas (~230 KB of PNG plus
@@ -65,6 +69,8 @@ export function itemIconChain(itemId: string): readonly ItemIcon[] {
  * not carry yet; those 404 once and fall back, the way their rooms do.
  */
 function ownArt(itemId: string): ItemIcon | undefined {
+    const lookalikeIcon = getItemDef(itemId)?.lookalike?.icon;
+    if (lookalikeIcon) return { path: lookalikeIcon, strip: false };
     const furniture = getFurnitureDef(itemId);
     if (furniture) {
         if (furniture.placeholder || !furniture.baseTexture) return undefined;

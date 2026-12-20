@@ -3903,8 +3903,8 @@ export const BALANCE = {
      * not to the total afterwards, so the log line, the HP that leaves the
      * ally and the HP a Leech Seed hands its seeder are all the same number.
      * The product is rounded to a whole HP, so a value between 0 and 1 only
-     * changes a DoT it can actually move: 0.5 halves the 2-HP curse bleed
-     * and poison beat but leaves the 1-HP Leech Seed drain at 1. `0` is the
+     * changes a DoT it can actually move: 0.5 halves the 2-HP poison beat
+     * but leaves the 1-HP Leech Seed drain at 1. `0` is the
      * explicit off switch — no tick damage on allies at all, while durations
      * still count down and statuses still expire on schedule.
      *
@@ -3988,14 +3988,40 @@ export const BALANCE = {
     leechSeedDamage: 1,
     leechSeedEveryTurns: 4,
     /**
-     * Ghost Curse: the cursed bleeds `curseDamage` every `curseEveryTurns`
-     * ticks for `curseTurns`. Its user's price is EoS's own, half its current
-     * HP (`move-rules/self-ko.ts`), which keeps it out of the AI's spam pile:
-     * a Gengar that curses twice has spent its floor.
+     * Ghost Curse: the cursed bleeds a share of its OWN max HP every
+     * `curseEveryTurns` ticks for `curseTurns`, each beat
+     * `max(curseMinDamage, floor(maxHp * curseMaxHpFraction))` (owner,
+     * 2026-12-20, #7048 (b): the flat 2 HP it used to be meant nothing past
+     * the early game). Its user's price is EoS's own, half its current HP
+     * (`move-rules/self-ko.ts`), which keeps it out of the AI's spam pile: a
+     * Gengar that curses twice has spent its floor.
+     *
+     * All four numbers are Explorers of Sky's, read from the ROM like the
+     * poisons (#5509). pret/pmd-sky's `ActivateEndOfTurnEffects`
+     * (`src/overlay_29_02311010.c` L525-L545) counts `curse_damage_countdown`
+     * down each turn, and on zero deals `(max_hp_stat + max_hp_boost) / 4`
+     * (capped at `MAX_HP_LIMIT`, 999), at least 1, and re-arms the countdown
+     * to `CURSE_DAMAGE_COOLDOWN` 3 (pmdsky-debug `symbols/overlay10.yml`, NA
+     * 0x22C44BC; pret `asm/overlay_10_022C4394.s` L173-L175). The length is
+     * `CURSE_TURN_RANGE` [3, 9) (NA 0x22C4784), so 3 to 8 turns, read the
+     * way `move-rules/trapping.ts` reads EoS's ranges: one beat or two,
+     * a quarter or a half of max HP. EoS's 999 cap is left out: nothing but a
+     * boss stands above it here, and a boss has `curseBossMaxHpFraction`.
      */
-    curseDamage: 2,
-    curseEveryTurns: 2,
-    curseTurns: 10,
+    curseMaxHpFraction: 1 / 4,
+    curseMinDamage: 1,
+    curseEveryTurns: 3,
+    curseTurns: { min: 3, max: 8 },
+    /**
+     * The most one Curse beat takes from a BOSS, as a share of the boss's
+     * own max HP. This game's addition: a raid boss carries
+     * `raidBossHpMultiplier` (8, plus 4 a teammate) times a body's HP, so
+     * EoS's quarter would be a quarter of a raid's whole fight for one move.
+     * A boss also halves the length (doc 03 §1), and its curse is held to
+     * `curseEveryTurns` turns, so it takes one beat at most: none when the
+     * halved roll is shorter than the cadence.
+     */
+    curseBossMaxHpFraction: 1 / 16,
     /** Taunt: only damaging moves for this many turns (EoS runs it short). */
     tauntTurns: 5,
     /** Encore: the target repeats its last move for this many turns. */
@@ -4019,12 +4045,26 @@ export const BALANCE = {
      */
     decoyHp: 20,
     /**
-     * Bind / Wrap constriction (doc 30 §1.1 "partial"): the bound takes this
-     * much every `bindEveryTurns` ticks while its BINDER is still adjacent.
-     * The binder walking away frees it immediately — that is the half of the
-     * mechanic the generic `immobilized` state never had.
+     * Bind / Wrap constriction (doc 30 §1.1 "partial"): the bound takes
+     * `max(bindMinDamage, floor(maxHp * bindMaxHpFraction))` every
+     * `bindEveryTurns` ticks while its BINDER is still adjacent. The binder
+     * walking away frees it immediately — that is the half of the mechanic
+     * the generic `immobilized` state never had.
+     *
+     * The share of max HP is THIS GAME'S DEPARTURE (owner, 2026-12-20, #7048
+     * (b): a flat 2 meant nothing past the early game). Explorers of Sky's
+     * squeeze is flat. pret/pmd-sky's `ActivateEndOfTurnEffects`
+     * (`src/overlay_29_02311010.c` L476-L505) deals `CONSTRICTION_DAMAGE` 5
+     * every `ov10_022C4454` 2 turns to a Constriction (Bind, Clamp, Fire
+     * Spin, Whirlpool, Sand Tomb, Magma Storm), and `WRAP_DAMAGE` 6 every
+     * `WRAP_DAMAGE_COOLDOWN` 2 to Wrap's Wrapped (pmdsky-debug
+     * `symbols/overlay10.yml`, NA 0x22C446C, 0x22C4454, 0x22C45D0,
+     * 0x22C45F0; pret `asm/overlay_10_022C4394.s` L95-L115 and
+     * `asm/overlay_10_rodata_022C4584.s` L62-L88). The 2 HP floor is the
+     * old flat beat, so nothing squeezes for less than it did.
      */
-    bindDamage: 2,
+    bindMaxHpFraction: 1 / 16,
+    bindMinDamage: 2,
     bindEveryTurns: 1,
 
     // ─── The dex-described four (status-engine, doc 30 §1.1 G4c) ───
@@ -4177,6 +4217,15 @@ export const BALANCE = {
     healBlockTurns: { min: 5, max: 7 },
     gastroAcidTurns: { min: 6, max: 8 },
     destinyBondTurns: 11,
+    /**
+     * Throat Chop (doc 83 §3.11, #7114): how long its target cannot use a
+     * sound-based move. No Explorers game has the move, and Rescue Team DX's
+     * row names no length, so this is the main series' 2 turns taken one to
+     * one, as §4.9 takes a stage for a move EoS never had. The clock runs at
+     * the end of each round, so a target struck before it acts loses its
+     * sound moves for that action and its next, as in the main series.
+     */
+    throatChopTurns: 2,
     /**
      * Roar and Whirlwind (EoS), and Circle Throw and Dragon Tail after a
      * landed hit (Gates to Infinity, Super Mystery Dungeon): the target is
@@ -4955,7 +5004,8 @@ export const BALANCE = {
     /**
      * Share of a floor's enemies placed ON its secondary terrain rather than
      * on plain ground, when the terrain can hold anyone at all (water: Water
-     * dwellers and fliers; lava: Fire types; chasm: fliers). A quarter is
+     * dwellers, fliers and Ghosts; lava: Fire types; chasm: fliers and
+     * Ghosts). A quarter is
      * enough that the river reads as inhabited without the floor's roster
      * collapsing into whatever happens to swim.
      */
@@ -5351,14 +5401,27 @@ export const BALANCE = {
      * more in its first eight floors. They are 5/8/10/12 now. Every dungeon of a band
      * gets the same chance: no registry row or override moves it, and
      * `floor-generation-profile.spec.ts` measures each band's rate on real
-     * floors. A house also lays traps among its items where the floor lays
-     * traps (about 3.5 a house), on top of the counts below.
+     * floors.
      *
      * What a density lays is dungeon-mystery's draw, not the number itself:
      * `RandRange(floor(d / 2), d)` is `floor(d / 2)` up to `d - 1` traps, so
-     * 1 lays none, 3 lays 1-2 and 5 lays 2-4 (Wonder Tiles are drawn from
-     * the same tiles, `trapIdentityAt`). The wiki's floor-generation page
-     * states those counts from this table.
+     * 1 lays none, 2 lays exactly 1, 3 lays 1-2 and 5 lays 2-4 (Wonder Tiles
+     * are drawn from the same tiles, `trapIdentityAt`). The wiki's
+     * floor-generation page states those counts from this table.
+     *
+     * DL 9-11 was density 1 from 2026-12-04 to generator 21, so it laid
+     * none, against the owner's intent of one a floor (answered on #5508,
+     * 2026-12-06). It is 2 now: one trap a floor.
+     *
+     * `houseTrapMax` is how many traps a Monster House lays among its items
+     * (`monster_house_trap_max`, generator 21; player report 2026-12-19: six
+     * traps in one small room on a DL 15+ floor). The house picks 6-7 of its
+     * tiles and makes each a trap on a coin flip, Explorers of Sky's rule, so
+     * a house laid about 3.5 traps (up to 7) on top of the floor's own. Now a
+     * pick past the cap lays nothing: neither a trap nor an item, so the
+     * house's loot does not grow. The cap is half the floor's own density,
+     * rounded down (2 at DL 15+, 1 at DL 12-14), and 0 below DL 12, where a
+     * floor's own one trap is the band's whole share.
      *
      * Read through `getFloorTrapDensity` / `getMonsterHouseChance`, which
      * `floorGenerationProps` lays into every floor at a dungeon level: an
@@ -5368,11 +5431,11 @@ export const BALANCE = {
      * stays flat (4) on purpose.
      */
     floorHazardsByDL: [
-        { maxDL: 5, trapDensity: 0, monsterHouseChance: 0 },
-        { maxDL: 8, trapDensity: 0, monsterHouseChance: 5 },
-        { maxDL: 11, trapDensity: 1, monsterHouseChance: 8 },
-        { maxDL: 14, trapDensity: 3, monsterHouseChance: 10 },
-        { maxDL: 100, trapDensity: 5, monsterHouseChance: 12 },
+        { maxDL: 5, trapDensity: 0, monsterHouseChance: 0, houseTrapMax: 0 },
+        { maxDL: 8, trapDensity: 0, monsterHouseChance: 5, houseTrapMax: 0 },
+        { maxDL: 11, trapDensity: 2, monsterHouseChance: 8, houseTrapMax: 0 },
+        { maxDL: 14, trapDensity: 3, monsterHouseChance: 10, houseTrapMax: 1 },
+        { maxDL: 100, trapDensity: 5, monsterHouseChance: 12, houseTrapMax: 2 },
     ],
     /**
      * Per-dungeon (or per-mode) floor settings laid OVER the dungeon-level
@@ -5546,8 +5609,9 @@ export const BALANCE = {
      * Nothing in EoS guarantees one, and a floor with trap density 0 lays
      * none. Ours does the same through `trapIdentityAt` (weight 4 in
      * every band of `trap-table.ts`), so before this knob a floor at DL 1-11
-     * never had one (`floorHazardsByDL` lays no traps there) and a floor
-     * from DL 15 had about 8-9%.
+     * never had one (`floorHazardsByDL` laid no traps there) and a floor
+     * from DL 15 had about 8-9%. Since generator 21 a DL 9-11 floor lays one
+     * trap, which may be a Wonder Tile; DL 1-8 still lays none.
      *
      * This roll is the step past EoS: a seeded per-floor chance, independent
      * of trap density, of one more Wonder Tile on a plain room tile
@@ -10283,6 +10347,11 @@ export function getFloorTrapDensity(dungeonLevel: number): number {
 /** Generator monster_house_chance (percent) for a dungeon level (see floorHazardsByDL). */
 export function getMonsterHouseChance(dungeonLevel: number): number {
     return floorHazardsFor(dungeonLevel).monsterHouseChance;
+}
+
+/** Generator monster_house_trap_max: the traps a Monster House may lay at a dungeon level (see floorHazardsByDL). */
+export function getMonsterHouseTrapMax(dungeonLevel: number): number {
+    return floorHazardsFor(dungeonLevel).houseTrapMax;
 }
 
 /** Generator secondary_terrain_density for a DL (see secondaryTerrainDensityByDL). */

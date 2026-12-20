@@ -13795,6 +13795,132 @@
       ],
       "provenance": "The hatch dialog's Egg, a 256x40 strip of eight 32x40 frames: the wobble, the crack and the cracked still (docs/design/91-eggs.md §4, EG-8, #6574). Made for this project on 2026-12-16 for the project's operator (fleet job 10174): drawn by scripts/egg-art/draw-eggs.mjs, which the repository keeps with the files it writes (docs/art/eggs/cdn/) and docs/art/eggs/README.md, from the silhouette of PixelLab create_image_pro job 449eea48-b04a-440a-b188-62cefe533348, candidate 0 of 64; flat and unlit, nine colors, with the hand clean-up kept in the script's PATCHES. PixelLab's terms (2025-11-23) give the output to the maker.",
       "sha256": "4b8b60f5bcff6f16c313fa51ecdea24b8f269245d6508bd2a7227e26f3c8b7aa"
+    },
+    {
+      "path": "item/Berry_Oren.None.png",
+      "kind": "art",
+      "contributors": [
+        {
+          "role": "artist",
+          "credit": "painnodanna"
+        }
+      ],
+      "missingRoles": [],
+      "provenance": "The Oren Berry's icon, a lookalike of the Oran Berry (doc 06 §3.12). Drawn by painnodanna, a player, as a subtly different copy of the Oran Berry's item sprite, and posted to the game's Discord on 2026-12-16 (oren.png, committed unmodified as docs/art/lookalikes/posted/oren.png) for use in this game; no license beyond that use was stated. Staged at 16x16 with no resampling by scripts/lookalike-art/stage-icons.mjs (docs/art/lookalikes/README.md). Whatever it takes from the Oran Berry's sprite keeps that sprite's terms (THIRD_PARTY_NOTICES.md, the PMDO row).",
+      "sha256": "62701272190738889cdcc8195a620fccf5eb8496a56d5c6c98767d96a11ad7d8",
+      "sourceUrl": "https://discord.com/channels/1093804400914481183/1581020726146633899/1582904248515956736"
+    },
+    {
+      "path": "item/Gummi_Wander.None.png",
+      "kind": "art",
+      "contributors": [
+        {
+          "role": "artist",
+          "credit": "painnodanna"
+        }
+      ],
+      "missingRoles": [],
+      "provenance": "The Wander Gummi's icon, a lookalike of the Wonder Gummi (doc 06 §3.12). Drawn by painnodanna, a player, as a subtly different copy of the Wonder Gummi's item sprite, and posted to the game's Discord on 2026-12-16 (Wonder.png, committed unmodified as docs/art/lookalikes/posted/Wonder.png) for use in this game; no license beyond that use was stated. Staged at 16x16 with no resampling by scripts/lookalike-art/stage-icons.mjs (docs/art/lookalikes/README.md). Whatever it takes from the Wonder Gummi's sprite keeps that sprite's terms (THIRD_PARTY_NOTICES.md, the PMDO row).",
+      "sha256": "f7caca750750bd8d097e638e05e8f59800f6b5705bbdfd5c9cc5dc250717c9b5",
+      "sourceUrl": "https://discord.com/channels/1093804400914481183/1581020726146633899/1582904248515956736"
+    },
+    {
+      "path": "item/Medicine_Mix.None.png",
+      "kind": "art",
+      "contributors": [
+        {
+          "role": "artist",
+          "credit": "painnodanna"
+        }
+      ],
+      "missingRoles": [],
+      "provenance": "The Mix Elixir's icon, a lookalike of the Max Elixir (doc 06 §3.12). Drawn by painnodanna, a player, as a subtly different copy of the Max Elixir's item sprite, and posted to the game's Discord on 2026-12-16 (Mix.png, committed unmodified as docs/art/lookalikes/posted/Mix.png) for use in this game; no license beyond that use was stated. Staged at 16x16 with no resampling by scripts/lookalike-art/stage-icons.mjs (docs/art/lookalikes/README.md). Whatever it takes from the Max Elixir's sprite keeps that sprite's terms (THIRD_PARTY_NOTICES.md, the PMDO row).",
+      "sha256": "7938ad69358ac3a10c0a085e7cf0d9c263ba07da65ef97d07092e4dea5d35310",
+      "sourceUrl": "https://discord.com/channels/1093804400914481183/1581020726146633899/1582904248515956736"
+    },
+    {
+      "path": "item/Rock_Gone.None.png",
+      "kind": "art",
+      "contributors": [
+        {
+          "role": "artist",
+          "credit": "painnodanna"
+        }
+      ],
+      "missingRoles": [],
+      "provenance": "The Gone Pebble's icon, a lookalike of the Geo Pebble (doc 06 §3.12). Drawn by painnodanna, a player, as a subtly different copy of the Geo Pebble's item sprite, and posted to the game's Discord on 2026-12-16 (Gone.png, committed unmodified as docs/art/lookalikes/posted/Gone.png) for use in this game; no license beyond that use was stated. Staged at 16x16 with no resampling by scripts/lookalike-art/stage-icons.mjs (docs/art/lookalikes/README.md). Whatever it takes from the Geo Pebble's sprite keeps that sprite's terms (THIRD_PARTY_NOTICES.md, the PMDO row).",
+      "sha256": "d7705a598265f314a46784230c589f13cf91dd6213f803a3ed77d2c97e800c4f",
+      "sourceUrl": "https://discord.com/channels/1093804400914481183/1581020726146633899/1582904248515956736"
+    },
+    {
+      "path": "item/Rock_Gravely.None.png",
+      "kind": "art",
+      "contributors": [
+        {
+          "role": "artist",
+          "credit": "painnodanna"
+        }
+      ],
+      "missingRoles": [],
+      "provenance": "The Gravelyrock's icon, a lookalike of the Gravelerock (doc 06 §3.12). Drawn by painnodanna, a player, as a subtly different copy of the Gravelerock's item sprite, and posted to the game's Discord on 2026-12-16 (Gravely.png, committed unmodified as docs/art/lookalikes/posted/Gravely.png) for use in this game; no license beyond that use was stated. Staged at 16x16 with no resampling by scripts/lookalike-art/stage-icons.mjs (docs/art/lookalikes/README.md). Whatever it takes from the Gravelerock's sprite keeps that sprite's terms (THIRD_PARTY_NOTICES.md, the PMDO row).",
+      "sha256": "e0f8707e796bfc602af22bf1900743397364fe2ad9126951739fe42ef1767d06",
+      "sourceUrl": "https://discord.com/channels/1093804400914481183/1581020726146633899/1582904248515956736"
+    },
+    {
+      "path": "item/Seed_Dough.None.png",
+      "kind": "art",
+      "contributors": [
+        {
+          "role": "artist",
+          "credit": "painnodanna"
+        }
+      ],
+      "missingRoles": [],
+      "provenance": "The Dough Seed's icon, a lookalike of the Doom Seed (doc 06 §3.12). Drawn by painnodanna, a player, as a subtly different copy of the Doom Seed's item sprite, and posted to the game's Discord on 2026-12-16 (Dough.png, committed unmodified as docs/art/lookalikes/posted/Dough.png) for use in this game; no license beyond that use was stated. Staged at 16x16 with no resampling by scripts/lookalike-art/stage-icons.mjs (docs/art/lookalikes/README.md). Whatever it takes from the Doom Seed's sprite keeps that sprite's terms (THIRD_PARTY_NOTICES.md, the PMDO row).",
+      "sha256": "628b9e9498fc3fcb75f1bd2a432535fcdb2198af1f7c36a1db6029a24a0121f3",
+      "sourceUrl": "https://discord.com/channels/1093804400914481183/1581020726146633899/1582904248515956736"
+    },
+    {
+      "path": "item/Seed_Reviser.None.png",
+      "kind": "art",
+      "contributors": [
+        {
+          "role": "artist",
+          "credit": "painnodanna"
+        }
+      ],
+      "missingRoles": [],
+      "provenance": "The Reviser Seed's icon, a lookalike of the Reviver Seed (doc 06 §3.12). Drawn by painnodanna, a player, as a subtly different copy of the Reviver Seed's item sprite, and posted to the game's Discord on 2026-12-16 (Reviser.png, committed unmodified as docs/art/lookalikes/posted/Reviser.png) for use in this game; no license beyond that use was stated. Staged at 16x16 with no resampling by scripts/lookalike-art/stage-icons.mjs (docs/art/lookalikes/README.md). Whatever it takes from the Reviver Seed's sprite keeps that sprite's terms (THIRD_PARTY_NOTICES.md, the PMDO row).",
+      "sha256": "199648bebd9067c4d97a78713a411f3638ccb8fb81353693896393f7d19d80aa",
+      "sourceUrl": "https://discord.com/channels/1093804400914481183/1581020726146633899/1582904248515956736"
+    },
+    {
+      "path": "item/Seed_Slip.None.png",
+      "kind": "art",
+      "contributors": [
+        {
+          "role": "artist",
+          "credit": "painnodanna"
+        }
+      ],
+      "missingRoles": [],
+      "provenance": "The Slip Seed's icon, a lookalike of the Sleep Seed (doc 06 §3.12). Drawn by painnodanna, a player, as a subtly different copy of the Sleep Seed's item sprite, and posted to the game's Discord on 2026-12-16 (Slip.png, committed unmodified as docs/art/lookalikes/posted/Slip.png) for use in this game; no license beyond that use was stated. Staged at 16x16 with no resampling by scripts/lookalike-art/stage-icons.mjs (docs/art/lookalikes/README.md). Whatever it takes from the Sleep Seed's sprite keeps that sprite's terms (THIRD_PARTY_NOTICES.md, the PMDO row).",
+      "sha256": "d895300a32d162b2c30c5b877c4a25c9a51082e6345ca232caec87e3c9aec60b",
+      "sourceUrl": "https://discord.com/channels/1093804400914481183/1581020726146633899/1582904248515956736"
+    },
+    {
+      "path": "item/Seed_Via.None.png",
+      "kind": "art",
+      "contributors": [
+        {
+          "role": "artist",
+          "credit": "painnodanna"
+        }
+      ],
+      "missingRoles": [],
+      "provenance": "The Via Seed's icon, a lookalike of the Vile Seed (doc 06 §3.12). Drawn by painnodanna, a player, as a subtly different copy of the Vile Seed's item sprite, and posted to the game's Discord on 2026-12-16 (Via.png, committed unmodified as docs/art/lookalikes/posted/Via.png) for use in this game; no license beyond that use was stated. Staged at 16x16 with no resampling by scripts/lookalike-art/stage-icons.mjs (docs/art/lookalikes/README.md). Whatever it takes from the Vile Seed's sprite keeps that sprite's terms (THIRD_PARTY_NOTICES.md, the PMDO row).",
+      "sha256": "f82e14cebd695a428681d34ce07a0d4046a106d09beb4373f215e221f6060744",
+      "sourceUrl": "https://discord.com/channels/1093804400914481183/1581020726146633899/1582904248515956736"
     }
   ]
 }

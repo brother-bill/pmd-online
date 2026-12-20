@@ -2,10 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import type { Mission } from '@singularity/pmd-contracts';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import type { MissionOfferCollection } from '../../../multiplayer/services/party-session.service';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { RASCAL_CHASE_ID, STORY_RUNS } from '../../../story/config/story-runs.config';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
+import { GatheringLineService } from '../../services/gathering-line.service';
 import { startPartyRun, type PartyRunStartDeps } from './party-run-start';
 
 /**
@@ -173,6 +175,66 @@ describe('startPartyRun — one first-clear cap per run', () => {
         // Freed mid-run: a rejoiner is no longer told to stage it.
         run.settleFloorBeat('act3.corsola-bound');
         expect(run.describeForParty(12)?.storyFloors).toEqual([]);
+    });
+});
+
+// The square's "Gathering the party…" line (doc 66 §4): held over the
+// members' offers, which can take `partyMissionPlanWaitMs`, and down before
+// anything after them (the story choice, the run start) happens.
+describe('startPartyRun — the gathering line', () => {
+    let run: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        run = TestBed.inject(DungeonRunService);
+        run.startRun(DEF, 4242);
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    function deps(gathering: GatheringLineService, collect: Promise<MissionOfferCollection>, seen: string[]): PartyRunStartDeps {
+        return {
+            session: {
+                supportsPartyVotes: () => true,
+                collectMissionOffers: () => collect,
+                broadcastRunStart: () => {
+                    seen.push(`broadcast, line ${gathering.visible() ? 'up' : 'down'}`);
+                },
+            },
+            answer: { acceptedMissions: async () => [], isCleared: async () => true },
+            run,
+            gathering,
+            chooseStory: async () => undefined,
+        };
+    }
+
+    it('is held while the offers are collected, and down before the run start goes out', async () => {
+        vi.useFakeTimers();
+        try {
+            const gathering = TestBed.inject(GatheringLineService);
+            const during = vi.spyOn(gathering, 'during');
+            let answer!: (collection: MissionOfferCollection) => void;
+            const collect = new Promise<MissionOfferCollection>(resolve => (answer = resolve));
+            const seen: string[] = [];
+            const started = startPartyRun(deps(gathering, collect, seen), DEF.id);
+
+            await vi.advanceTimersByTimeAsync(BALANCE.partyMissionPlanWaitMs - 1);
+            expect(during).toHaveBeenCalledWith(collect);
+            expect(gathering.visible()).toBe(true);
+
+            answer({ offers: [{ peerId: 'me', missions: [] }], membersCleared: true });
+            await started;
+            expect(seen).toEqual(['broadcast, line down']);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('is never raised for a story run, which asks no member for offers', async () => {
+        const gathering = TestBed.inject(GatheringLineService);
+        const during = vi.spyOn(gathering, 'during');
+        await startPartyRun(deps(gathering, new Promise(() => undefined), []), RASCAL_CHASE_ID);
+        expect(during).not.toHaveBeenCalled();
     });
 });
 

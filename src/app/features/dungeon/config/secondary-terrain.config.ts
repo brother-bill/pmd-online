@@ -11,7 +11,8 @@
  * - `fire`  → **lava**. Magma Cavern, Deep Dark Crater, Steam Cave. Fire
  *   types walk it; everyone else who can cross it gets burned.
  * - `sky` / `space` → **chasm**. There is no floor to flood on a tower or
- *   a rift — the gap in the walkway is a drop, and only fliers cross it.
+ *   a rift — the gap in the walkway is a drop, and only fliers and Ghost
+ *   types cross it.
  * - everything else → **water**, the PMD default. Caves have underground
  *   rivers, forests have streams; a Water-type leader gets shortcuts.
  *
@@ -47,7 +48,8 @@ export function secondaryTerrainFor(
  * there is not, so a spawn tile additionally requires that standing on it
  * is harmless. That collapses to the PMD rule set the feature asks for:
  * water holds Water/airborne/Ghost, lava holds Fire and nothing else
- * (every other crosser burns), and a chasm holds whatever flies over it.
+ * (every other crosser burns), and a chasm holds whatever flies over it
+ * and every Ghost type (owner 2026-12-20, #7048 (c)).
  */
 export function canSpawnOnSecondary(
     traversal: TerrainTraversal,
