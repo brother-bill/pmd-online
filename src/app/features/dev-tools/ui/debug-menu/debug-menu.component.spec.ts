@@ -424,6 +424,24 @@ describe('the Dev tools hub: keys inside it', () => {
         expect(el.querySelector('app-debug-asset-map input.mood')).toBeNull();
     });
 
+    it('the asset map\'s Catalog tab lists the item manifest, and nothing in it lacks a source (doc 43 M1)', async () => {
+        const { fixture, el, button } = await openMenu(true);
+        button('devTools.assets.map')!.click();
+        fixture.detectChanges();
+        const tab = [...el.querySelectorAll<HTMLButtonElement>('app-debug-asset-map .tab')].find(b => b.textContent?.trim() === 'Catalog');
+        expect(tab?.hasAttribute('libgamebtn')).toBe(true);
+        tab!.click();
+        fixture.detectChanges();
+        expect(tab!.getAttribute('aria-pressed')).toBe('true');
+        const rows = () => el.querySelectorAll('[data-testid="asset-map-catalog"] tbody tr');
+        expect(rows().length).toBeGreaterThan(1000);
+        const source = el.querySelectorAll<HTMLSelectElement>('app-debug-asset-map .catalog-controls select')[1];
+        source.value = 'none';
+        source.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        expect(rows().length).toBe(0);
+    });
+
     it('carries the Model viewer entry under Home and garden, a game button with its hint', async () => {
         const { el } = await openMenu(true);
         const entry = el.querySelector<HTMLButtonElement>('section[aria-labelledby="dev-sec-home"] [data-testid="open-model-viewer"]');

@@ -102,6 +102,14 @@
             "count": 1,
             "reason": "internal 1: CSS grid template"
         },
+        "src/app/features/dev-tools/lib/item-manifest/grant-tables.ts": {
+            "count": 21,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/lib/item-manifest/item-manifest.ts": {
+            "count": 22,
+            "reason": "dev-only: developer tools"
+        },
         "src/app/features/dev-tools/lib/music-page/music-usage.ts": {
             "count": 57,
             "reason": "dev-only: developer tools"
@@ -617,6 +625,10 @@
         "src/app/shared/config/cafe/recipes.config.ts": {
             "count": 1,
             "reason": "data-known 1: kitchen-only ingredient name; ingredientName() treats it exactly as a registry item name (HUD ticket steps,…"
+        },
+        "src/app/shared/config/catalog/releases.ts": {
+            "count": 1,
+            "reason": "dev-only: the item manifest's hand-declared grant sites, shown only in the Dev tools asset map"
         },
         "src/app/shared/config/deposit-box.config.ts": {
             "count": 8,
