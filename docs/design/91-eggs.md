@@ -440,11 +440,18 @@ has both. A species with one gender, or none, keeps its own.
   hatched, so an Egg the hatch refuses is shown whole (decided: the drawn
   stand-in cracked every Egg). Under reduced motion it holds frame 7, the
   cracked still, and a refusal shows frame 0.
-- **Fallbacks**, so the code ships before the files: the item icon is first
-  in `itemIconChain` with PMDO's `Egg.None` behind it, the Eggs tab falls
-  back to the item icon, and the dialog to its drawn Egg. The Eggs tab's
+- **Fallbacks**, so the code shipped before the files: the item icon was
+  first in `itemIconChain` with PMDO's `Egg.None` behind it, the Eggs tab
+  falls back to the item icon, and the dialog to its drawn Egg. The Eggs tab's
   item icon had no size of its own (its host is a size container), so the
   tab drew no Egg at all before this; it now fills the 48 px box.
+- **Published** (2026-12-16, the CDN's bytes match `docs/art/eggs/cdn/`):
+  the three files have their attribution rows (`manual.json`,
+  `owned-art.json`), and the Egg's registry `texture` is `Egg_Spotted.None`
+  (2026-12-20). A dungeon floor reads `texture`, not the icon chain, so it
+  drew PMDO's Egg until then; now the floor and the bag draw the same Egg,
+  `itemIconChain` is that one link, and `ownArt` has no Egg line
+  (`floor-item-art.spec.ts`, `item-icon.spec.ts`).
 
 ## §5 Egg moves
 
@@ -794,10 +801,10 @@ children of EX-8 (#6449), keyed EG-1 to EG-9, as #6567 to #6575.
   after EX-4, five after EX-6). Waits on EX-1 (doc 88).
 - #6574 done EG-8, the art: drawn and wired with its fallbacks (§4, "As
   built (EG-8)").
-- none (proposed as a fleet ticket by job 10667) EG-8's rest, the
-  operator's upload step: publish the three files at their keys, add their
-  attribution rows, and switch the registry `texture` to `Egg_Spotted` for
-  the dungeon floor (`docs/art/eggs/README.md`, Open items).
+- #6574 done EG-8's rest, the publish step (§4, "Published"): the three
+  files are on the CDN at their keys with their attribution rows, and the
+  registry `texture` is `Egg_Spotted.None`, so the dungeon floor draws the
+  Egg's own art (missed-work audit 2026-12-19).
 - #6575 done Q1, a carried Egg on a team collapse (§2.4, §12): the owner
   answered B on 2026-12-14, and EG-9 built it.
 - #6449 EoS's chance for an egg item, the notices EoS lets carry "???", and

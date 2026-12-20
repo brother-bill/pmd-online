@@ -2,7 +2,8 @@ import type { Scene } from 'phaser';
 import MANIFEST from '../../../../../testing/fixtures/objects-manifest.json';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
-import { ITEM_REGISTRY, getItemDef } from '../../../../shared/config/item-registry';
+import { EGG_ART } from '../../../../shared/config/egg-art.config';
+import { EGG_ITEM_ID, ITEM_REGISTRY, getItemDef } from '../../../../shared/config/item-registry';
 import { itemIconChain } from '../../../../shared/lib/items/item-icon';
 import { FLOOR_ART_STRIP_FRAME, floorArtFit, floorItemArt, floorItemImage } from './floor-item-art';
 
@@ -101,6 +102,17 @@ describe('floorItemImage', () => {
         const texture = getItemDef('crate')!.texture;
         expect(floorItemImage(sceneWith({ [texture]: { width: 16, height: 16 } }).scene, 'crate')).toEqual({ key: texture, scale: 1 });
         expect(floorItemImage(sceneWith({}).scene, 'crate')).toBeNull();
+    });
+
+    it("draws the Egg from EG-8's own art, the picture its bag icon is (#6574)", () => {
+        // The floor reads the registry's `texture`, not the chain: before
+        // the switch it drew PMDO's `Egg.None` while the bag drew Egg_Spotted.
+        expect(floorItemArt(EGG_ITEM_ID)).toBeUndefined();
+        const loaded = sceneWith({ 'Egg_Spotted.None': { width: 16, height: 16 } }).scene;
+        expect(floorItemImage(loaded, EGG_ITEM_ID)).toEqual({ key: 'Egg_Spotted.None', scale: 1 });
+        expect(floorItemImage(sceneWith({ 'Egg.None': { width: 16, height: 16 } }).scene, EGG_ITEM_ID)).toBeNull();
+        expect(`item/${getItemDef(EGG_ITEM_ID)!.texture}.png`).toBe(EGG_ART.icon);
+        expect(itemIconChain(EGG_ITEM_ID).map(link => link.path)).toEqual([EGG_ART.icon]);
     });
 
     it('crops a strip to its first square once, however often it is drawn', () => {

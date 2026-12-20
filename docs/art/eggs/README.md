@@ -7,7 +7,7 @@ original art, unlit, hand-cleaned, no soft glow, previewed in the game._
 
 ## What it adds
 
-Three files, one Egg drawn at three sizes, staged here under `cdn/` in the
+Three files, one Egg drawn at three sizes, kept here under `cdn/` in the
 CDN's own layout. The keys are `EGG_ART` in
 `src/app/shared/config/egg-art.config.ts`.
 
@@ -83,19 +83,21 @@ not what the script draws.
 Unlit: no gradient, no dither, no glow. The crack is a dark line, and the
 split shell shows its inside in shadow, never light from within.
 
-## Until it is published
+## Published
 
-Nothing here is on the CDN yet, and the game ships safely without it: the
-item icon falls back to PMDO's `Egg.None` behind it in `itemIconChain`, the
-Eggs tab to that item icon, and the hatch dialog to its drawn stand-in Egg
-(`egg-hatch-dialog.component.ts`). The specs hold each fallback.
+All three files are on the CDN at their keys (2026-12-16), byte for byte
+the ones under `cdn/`, with their attribution rows in
+`public/asset-attribution/manual.json` and `owned-art.json`. The Egg's
+registry `texture` is `Egg_Spotted.None` (2026-12-20), so the bag and a
+dungeon floor draw the same Egg, and `itemIconChain` is that one link. If a
+file ever fails to load, the Eggs tab falls back to the item icon and the
+hatch dialog to its drawn stand-in Egg (`egg-hatch-dialog.component.ts`).
+The specs hold each fallback.
 
 ## Open items
 
-- #6574 Publish the three files at their keys (the operator's upload step,
-  [asset-cdn.md](../../asset-cdn.md)), then add their attribution rows
-  (`public/asset-attribution/manual.json` and `pnpm run emit:owned-art`,
-  license CC BY-NC-SA 4.0 as all owned art, provenance "PixelLab shape,
-  drawn by `draw-eggs.mjs`"). Then set the Egg's registry `texture` to
-  `Egg_Spotted`, so the dungeon floor (which reads `texture`, not the chain)
-  draws it too, and drop the Egg's line from `ownArt` in `item-icon.ts`.
+- #6574 done: the three files are published, their attribution rows are
+  in `manual.json` and `owned-art.json` (provenance: PixelLab's shape, drawn
+  by `draw-eggs.mjs`, CC BY-NC-SA 4.0), the Egg's registry `texture` is
+  `Egg_Spotted.None` so the dungeon floor draws it too, and `ownArt` in
+  `item-icon.ts` has no Egg line.

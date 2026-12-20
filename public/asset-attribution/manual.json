@@ -13762,6 +13762,39 @@
       ],
       "provenance": "Golett's footprint (#0622), the main series' footprint art from Generation IV and V's games, as its Bulbagarden Archives file page holds it. Recolored to one brown (#5c3e24) on a transparent 32×32 PNG for Sentry Duty's footprint card (owner 2026-12-20, doc 87 §5.3). © Nintendo / Creatures Inc. / GAME FREAK inc. The original games' rights holders; no individual credit. No sha256 yet: the file was staged for cdn.upload job 10702 and was not on the CDN when this row was written.",
       "sourceUrl": "https://bulbapedia.bulbagarden.net/wiki/File:F0622.png"
+    },
+    {
+      "path": "item/Egg_Spotted.None.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "editor"
+      ],
+      "provenance": "The Egg item icon, 16x16, one of the three sizes of the Egg made for this project on 2026-12-16 (EG-8, #6574; docs/art/eggs/README.md). Its silhouette is candidate 0 of PixelLab create_image_pro run 449eea48-b04a-440a-b188-62cefe533348; every pixel is drawn by pmd-online scripts/egg-art/draw-eggs.mjs from that silhouette in the project palette, with the hand clean-up kept in the script. PixelLab terms (2025-11-23) give the output to the maker.",
+      "sha256": "f1fdb5ff2defa46d62370ac9ce505e34314ffa5177869e134189c470109060a1"
+    },
+    {
+      "path": "feature/eggs/v1/egg.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "editor"
+      ],
+      "provenance": "The Eggs tab Egg, 24x24, one of the three sizes of the Egg made for this project on 2026-12-16 (EG-8, #6574; docs/art/eggs/README.md). Its silhouette is candidate 0 of PixelLab create_image_pro run 449eea48-b04a-440a-b188-62cefe533348; every pixel is drawn by pmd-online scripts/egg-art/draw-eggs.mjs from that silhouette in the project palette, with the hand clean-up kept in the script. PixelLab terms (2025-11-23) give the output to the maker.",
+      "sha256": "f6ba598e24155b9e5e881a4760b35181ceac95018addba5c2d1af6bb2f6ad853"
+    },
+    {
+      "path": "feature/eggs/v1/hatch.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "editor"
+      ],
+      "provenance": "The Egg hatch strip, eight 32x40 frames (wobble, crack, still), one of the three sizes of the Egg made for this project on 2026-12-16 (EG-8, #6574; docs/art/eggs/README.md). Its silhouette is candidate 0 of PixelLab create_image_pro run 449eea48-b04a-440a-b188-62cefe533348; every pixel is drawn by pmd-online scripts/egg-art/draw-eggs.mjs from that silhouette in the project palette, with the hand clean-up kept in the script. PixelLab terms (2025-11-23) give the output to the maker.",
+      "sha256": "4b8b60f5bcff6f16c313fa51ecdea24b8f269245d6508bd2a7227e26f3c8b7aa"
     }
   ]
 }

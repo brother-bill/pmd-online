@@ -58,11 +58,11 @@ describe('itemIconChain', () => {
         ]);
     });
 
-    it("draws the Egg from its own icon, with the registry's sprite behind it until that is published", () => {
-        expect(itemIconChain(EGG_ITEM_ID)).toEqual([
-            { path: EGG_ART.icon, strip: false },
-            { path: `item/${getItemDef(EGG_ITEM_ID)!.texture}.png`, strip: false },
-        ]);
+    it("draws the Egg from its own icon (EG-8), which is the registry's texture now it is published", () => {
+        expect(EGG_ART.icon).toBe('item/Egg_Spotted.None.png');
+        expect(getItemDef(EGG_ITEM_ID)!.texture).toBe('Egg_Spotted.None');
+        // One link: no PMDO `Egg.None` behind it, and no `ownArt` line ahead of it.
+        expect(itemIconChain(EGG_ITEM_ID)).toEqual([{ path: EGG_ART.icon, strip: false }]);
     });
 
     it('has nothing for an id the registry does not know', () => {
