@@ -86,8 +86,10 @@ describe('terrain-traversal', () => {
         expect(createEntityStats('Gastly', 5).traversal?.walls).toBe(true);
         expect(createEntityStats('Pidgey', 5).traversal?.water).toBe(true); // flying
         expect(createEntityStats('Bidoof', 5).traversal?.water).toBe(false);
-        // Levitate in a non-primary slot still counts
+        // Gengar is Cursed Body now (#7033), not Levitate: it keeps walls
+        // as a Ghost, and loses the chasm Levitate gave it.
         expect(createEntityStats('Gengar', 5).traversal?.walls).toBe(true);
+        expect(createEntityStats('Gengar', 5).traversal?.chasm).toBe(false);
         // Chasm rides the same derivation: flight only
         expect(createEntityStats('Pidgey', 5).traversal?.chasm).toBe(true);
         expect(createEntityStats('Bronzor', 5).traversal?.chasm).toBe(true); // Levitate
