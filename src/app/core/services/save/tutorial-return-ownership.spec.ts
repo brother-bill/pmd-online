@@ -6,6 +6,7 @@ import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
 import { validatedSaveStorage } from '../database/save-validation';
 import { SaveService } from './save.service';
 import { DatabaseService, saveCollections } from '../database/database.service';
+import { localRows } from '../database/local-rows';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing/fake-auth-session';
 import { startPmdAuth } from '../auth/pmd-auth.providers';
@@ -144,17 +145,17 @@ describe('ordinary tutorial return writer ownership', () => {
         const work = h.save.returnLootToBag([{ itemId: 'oran_berry', qty: 2 }], 'owned-run', () => true);
         await gate.entered; await h.refresh(); gate.release(); await work;
         expect((await h.save.getStorage())[0].qty).toBe(1);
-        expect(await h.collections.pmdPendingGrants.find().exec()).toHaveLength(0);
+        expect(await localRows(h.collections.pmdLocal, 'grant').find()).toHaveLength(0);
     });
 
     it('does not enqueue an overflow grant from a captured owner retired during the real ledger read', async () => {
         const h = await harness();
         vi.spyOn(h.save, 'getBagCap').mockResolvedValue(0);
         vi.spyOn(h.save, 'getStorageCaps').mockResolvedValue({ kangaskhan: 0, home: 0, materials: 0 });
-        const gate = holdRead(h.collections.pmdPendingGrants);
+        const gate = holdRead(h.collections.pmdLocal);
         const work = h.save.returnLootToBag([{ itemId: 'oran_berry', qty: 2 }], 'owned-run', () => true);
         await gate.entered; await h.refresh(); gate.release(); await work;
-        expect(await h.collections.pmdPendingGrants.find().exec()).toHaveLength(0);
+        expect(await localRows(h.collections.pmdLocal, 'grant').find()).toHaveLength(0);
     });
 
     it('keeps a healthy ordinary same-account refresh from discarding a held return', async () => {
