@@ -16,6 +16,9 @@ import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
+import { contrastRatio, TYPE_COLOURS, typeTint } from '../../../../shared/config/type-colours.config';
+import { DHUD_PANEL_BG, PMD_GOLD, PMD_INFO } from '../../../../shared/config/ui-colours.config';
+import { MOVE_RANK_POINTS_CAP } from '../../../../shared/lib/pokemon-data';
 
 /**
  * The bottom bar's move cards (doc 69 §3 [H], ticket H3): four cards in one
@@ -325,5 +328,49 @@ describe('the move cards keep their sections aligned (owner 2026-11-03)', () => 
         for (const row of ['.head', '.pp']) expect(card.querySelector(row), row).not.toBeNull();
         const style = getComputedStyle(card);
         expect(style.display).toBe('grid');
+    });
+});
+
+describe('the move cards show each move’s rank (doc 87 §7; player request 2026-12-18)', () => {
+    it('draws the move lists’ chip and bar, compact, after the type and range, and says it after the PP', () => {
+        const view = render([{ ...TACKLE, rankPoints: 32 }]);
+        const meter = view.card(1).querySelector('.sub app-move-rank-meter')!;
+        expect(meter).not.toBeNull();
+        expect(meter.classList).toContain('compact');
+        expect(meter.querySelector('.chip')?.textContent?.trim()).toBe('R2');
+        expect((meter.querySelector('.fill') as HTMLElement).style.width).toBe('48.6%');
+        expect(view.card(1).getAttribute('aria-label')).toContain('12 of 35 PP, Rank 2 of 5, 32 of 50 points');
+    });
+
+    it('at rank 5 the bar is full and the chip says R5, with "Max" in the name rather than on the card', () => {
+        const view = render([{ ...TACKLE, rankPoints: MOVE_RANK_POINTS_CAP }]);
+        const meter = view.card(1).querySelector('app-move-rank-meter')!;
+        expect(meter.querySelector('.chip')?.textContent?.trim()).toBe('R5');
+        expect((meter.querySelector('.fill') as HTMLElement).style.width).toBe('100%');
+        expect(meter.querySelector('.max-word')).toBeNull();
+        expect(view.card(1).getAttribute('aria-label')).toContain('Rank 5 of 5, Max');
+    });
+
+    it('keeps the rank ahead of a dry card’s state words', () => {
+        const view = render([{ ...TACKLE, currentPp: 0, rankPoints: 32 }]);
+        expect(view.card(1).getAttribute('aria-label')).toContain('Rank 2 of 5, 32 of 50 points, No PP');
+    });
+
+    it('shows no rank for a slot without the team’s points (a guest, a spar), nor for a move that does not rank', () => {
+        const view = render([TACKLE, { name: 'Growl', currentPp: 40, maxPp: 40, rankPoints: 40 }]);
+        for (const slot of [1, 2]) {
+            expect(view.card(slot).querySelector('app-move-rank-meter')).toBeNull();
+            expect(view.card(slot).getAttribute('aria-label')).not.toContain('Rank');
+        }
+    });
+
+    it('holds the chip at 4.5:1 and the bar at 3:1 on every type’s card, lit, flat and hovered (WCAG 1.4.3, 1.4.11)', () => {
+        for (const type of [...Object.keys(TYPE_COLOURS), '???']) {
+            const tint = typeTint(type, DHUD_PANEL_BG);
+            for (const ground of [tint.top, tint.body, tint.hover]) {
+                expect(contrastRatio(PMD_GOLD, ground), `${type} chip and fill on ${ground}`).toBeGreaterThanOrEqual(4.5);
+                expect(contrastRatio(PMD_INFO, ground), `${type} bar edge on ${ground}`).toBeGreaterThanOrEqual(3);
+            }
+        }
     });
 });
