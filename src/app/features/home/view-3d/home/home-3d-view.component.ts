@@ -93,6 +93,7 @@ import type { Home3dRoomArt, Home3dYardArt } from './home-3d-room';
 import { home3dModelRegistry } from './home-3d-models';
 import { Home3dScene, type Home3dSceneResident } from './home-3d-scene';
 import { Home3dStageCamera } from './home-3d-stage-camera';
+import { Home3dCameraCarry } from './home-3d-camera-carry';
 import { LibGameButtonDirective, type LibIconName } from '@singularity/ngx-ui';
 import { VIEW_3D_ZOOM_GROUP_KEY, View3dCameraToolsComponent, type View3dCameraTool } from '../../ui/view-3d-hint/view-3d-camera-tools.component';
 import { PANEL_DECORATE, PANEL_RESIDENTS, PANEL_TO_2D, view3dHudTools } from '../../ui/view-3d-hint/view-3d-hud-tools';
@@ -365,6 +366,8 @@ export class Home3dViewComponent {
     private readonly prefetch = inject(ModelPrefetchService);
     private readonly walkHost = inject(Home3dWalkService);
     private readonly handover = inject(View3dHandoverService);
+    /** The camera a Decorate swap hands from one view to the next. */
+    private readonly cameraCarry = inject(Home3dCameraCarry);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly pageOwners = inject(PageOwnerService);
     /**
@@ -600,6 +603,7 @@ export class Home3dViewComponent {
         let observer: ResizeObserver | null = null;
         let uninstallProbe = (): void => undefined;
         let unregisterPicture = (): void => undefined;
+        let detachCamera = (): void => undefined;
         const unpage = this.pageOwners.register(this.cameraPages);
         // This view draws the piece toolbar, so Enter and A open it here (#4474).
         const undraw = this.toolbar.attachView();
@@ -658,6 +662,8 @@ export class Home3dViewComponent {
             // Its picture, for a Decorate swap to hold while the next view
             // builds (`View3dHandoverService`): rendered and read on demand.
             unregisterPicture = this.handover.registerView(canvas, () => this.scene?.redraw());
+            // Its camera, for the view a swap brings up next to carry on from.
+            detachCamera = this.cameraCarry.attach(() => ({ room: this.cameraRoomKey(this.room()), state: this.camera.state }));
             // The surface took focus first so its name was read; the room
             // is where a keyboard player starts from — its keys are the
             // editor's, and they work from here.
@@ -679,6 +685,7 @@ export class Home3dViewComponent {
             observer?.disconnect();
             uninstallProbe();
             unregisterPicture();
+            detachCamera();
             this.scene?.dispose();
             this.scene = null;
             this.toolbar.setAnchor(null);
@@ -798,9 +805,19 @@ export class Home3dViewComponent {
             this.scene.setHighlight(this.highlighted());
             // The room keeps simulating so the frame reports live resident movement.
             this.fit(canvas);
-            // Walking in from 2D swings down from the 2D view's overhead angle
-            // to the stage (a snap under reduced motion). The editor opens on it.
-            if (walk) this.camera.enter();
+            // A Decorate swap (walk mode to the docked editor, or back) is
+            // the same room on the same stage: the first frame is the last
+            // view's, and the camera eases from there to this view's fit.
+            // From 2D the camera stands on its fit and leader at once, and
+            // walking in swings down from the 2D view's overhead angle to
+            // the stage (a snap under reduced motion); the editor opens on it.
+            const carried = this.cameraCarry.take(this.cameraRoomKey(room));
+            if (carried && this.handover.holding()) {
+                this.camera.resume(carried);
+            } else {
+                this.camera.settle();
+                if (walk) this.camera.enter();
+            }
             this.scene.start();
         } catch (error) {
             console.error('[Home3D] renderer could not start', error);
@@ -933,6 +950,11 @@ export class Home3dViewComponent {
 
     private releasePhaser(): void {
         this.park.wake();
+    }
+
+    /** Which room a camera frames, for `Home3dCameraCarry`: a swap hands the camera on only within one room. */
+    private cameraRoomKey(room: RoomLayout | undefined | null): string {
+        return room ? `${room.id}:${room.w}x${room.h}` : '';
     }
 
     /** Keys, buttons and gestures for this mode's camera; walk mode's pointer means nothing to the editor. */
