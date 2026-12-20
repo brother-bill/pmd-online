@@ -100,6 +100,17 @@ const gen = pmdGenerations.get(9);
 /** A link to another section of this page. */
 const section = wikiSection;
 
+/**
+ * The public page listing every move and ability the game does not yet play
+ * the way Mystery Dungeon does (`scripts/site-pages/pages/open-moves/`,
+ * #7235), generated from the audits at build time. Absolute on the game's
+ * origin, because a `WikiLink` is a `/wiki#id` section or an https page; the
+ * static `/wiki/moves/` and `/wiki/abilities/` pages render it too, and the
+ * site check resolves it there.
+ */
+export const OPEN_MOVES_URL = 'https://pmd-online.com/wiki/open-moves/';
+const OPEN_MOVES_LINK: WikiLink = { label: 'Moves and abilities still open', href: OPEN_MOVES_URL };
+
 // ─── Battle ───
 
 /** Built with the same chart converter combat uses; unlisted pairings are ×1. */
@@ -2637,7 +2648,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Withheld moves', paragraphs: [
                 `Of the ${MOVE_SUPPORT.total} generation-9 moves, the game performs ${MOVE_SUPPORT.implemented}. The other ${MOVE_SUPPORT.total - MOVE_SUPPORT.implemented} are never learned, never used by wild Pokémon and never given to a boss.`,
                 `The gap is all status moves: ${MOVE_SUPPORT.statusImplemented} of ${MOVE_SUPPORT.statusTotal} work. Every damaging move works.`,
-            ], table: BLOCKED_MOVES },
+            ], table: BLOCKED_MOVES, links: [OPEN_MOVES_LINK] },
             { title: 'Range', paragraphs: [
                 `Each move has a reach on the grid: the tile in front, the three tiles in front, up to ${MOVE_RANGE_TILES['front-2']} tiles ahead, a fan ${MOVE_RANGE_TILES['front-area']} rows deep, a line of up to ${MOVE_RANGE_TILES['front-10']} tiles, a piercing line of up to ${MOVE_RANGE_TILES['front-10-piercing']} tiles, a line that runs to the wall, the eight tiles around you, everything within ${MOVE_RANGE_TILES['around-2']} tiles, the whole room, yourself, or the whole floor.`,
                 'A line stops at the first body in the way, your partner included. An area hits everything in it.',
@@ -2706,7 +2717,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A Pokémon has both of its abilities at once, as in Explorers of Sky: an Eevee is Run Away and Adaptability together, and a Miltank is Thick Fat and Scrappy. Every Pokémon has the first two abilities the main series lists for it today. Hidden abilities never come into it. A Mega Evolved leader has its Mega’s one ability.',
                 `${ABILITY_COUNTS.total} abilities have a description written from this game's rules, and the game shows that one. ${abilityGapSentence()}`,
             ], table: ABILITY_TABLE,
-            difference: 'Some abilities follow the Mystery Dungeon version. Intimidate cuts incoming physical damage to ×0.8 for as long as you have it. Arena Trap, Shadow Tag and Magnet Pull hold a foe in place for a few turns.' },
+            difference: 'Some abilities follow the Mystery Dungeon version. Intimidate cuts incoming physical damage to ×0.8 for as long as you have it. Arena Trap, Shadow Tag and Magnet Pull hold a foe in place for a few turns.',
+            links: [OPEN_MOVES_LINK] },
             // Only while some ability is left to build: #6486 built the last
             // ones, and a page saying "0 more abilities" over an empty table
             // tells a player nothing.
