@@ -10725,8 +10725,9 @@ export class DungeonScene extends BaseScene {
      * resolved on our engine against our copies (`resolveHostedStrike`),
      * then the parts of a KO the resolver leaves to the engine's own defeat
      * pipeline, which a teammate's kill never runs here: the escort lost,
-     * and Aftermath. `FloorHost` orders the rest (the EXP roster, the shop,
-     * the outlaw) from the outcome.
+     * Aftermath, and a Pay Day pile (`payDay`, laid on our board and carried
+     * out as `outcome.drops`). `FloorHost` orders the rest (the EXP roster,
+     * the shop, the outlaw, the drops) from the outcome.
      */
     private resolveTeammateStrike(
         fromPeerId: string,
@@ -10750,6 +10751,13 @@ export class DungeonScene extends BaseScene {
                     ...[...this.peerMirrors].filter(([id]) => id !== peerId).map(([, mirror]) => mirror),
                 ],
                 note: message => mplog('host', message),
+                // A teammate's Pay Day KO: the pile lands on our board here
+                // and goes to the party as our own `itemDropped`.
+                payDay: {
+                    body: enemyId => engine.findEnemyBody(enemyId),
+                    rollPile: () => this.dungeonState.rollMoneyPile(gameplayRng),
+                    lay: (itemKey, at, count) => engine.layHostedItem(itemKey, at, count),
+                },
             },
             fromPeerId,
             seq,
