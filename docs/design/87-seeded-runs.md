@@ -232,7 +232,8 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
   the lack of one is a large part of the result, so depth is less
   comparable between players than layout alone suggests. The weekly's fixed
   kit carries most of what matters. Q6 decided that the weekly pins its
-  contents, and §10 weighs that against repeat attempts and rewards.
+  contents, and §11 weighs that against repeat attempts and rewards
+  (decided 2026-12-19: one rewarded attempt a week, contents pinned).
 
 ### §4.2 Where the seed comes from
 
@@ -913,17 +914,23 @@ pmd-online doc 87 §9.2.3 and §9.2.4. A LayoutSeedService in features/dungeon/s
 FLEET_TICKET_END
 ```
 
-## §10 Repeat Weekly Trial attempts and rewards (fleet job 10661, 2026-12-20, #7234)
+## §11 Repeat Weekly Trial attempts (decided: d) (fleet job 10661, 2026-12-20, #7234)
 
 _Provenance: the owner asked on 2026-12-19 (decision page #7145): "can
 someone do a weekly run more than once? we'd be risking having some items be
 duplicated by running weeklies very often. maybe we just reroll rarer items
 but keep some items the same?" This section is analysis only. No code
-changed. The rules in §10.1 were read in this app at `8294cab8c`, in
+changed. The rules in §11.1 were read in this app at `8294cab8c`, in
 `libs/pmd-shared/pmd-contracts` as pinned there, and in api-time's main
-checkout at `72f7a747` (2026-12-17). Every count in §10.2 comes from a probe
-written for this section and not committed (§10.2.1). The owner's pick is
-asked for in §10.5._
+checkout at `72f7a747` (2026-12-17). Every count in §11.2 comes from a probe
+written for this section and not committed (§11.2.1). The owner picked
+option (d) on 2026-12-19 (§11.5). What the rewarded attempt pays, and how
+it is marked, is §10 (#7262, pmd-online PR #3133), which this section does not design._
+
+**Decided (owner, 2026-12-19, decision page round 3): option (d).** One
+attempt a week is rewarded, and the server enforces that the way it enforces
+the daily's one attempt. Every other attempt is practice and pays nothing.
+The weekly's contents stay pinned. The reward itself is §10's (#7262).
 
 **In one line: today there is no duplication risk, because nothing found in
 a Weekly Trial leaves it.** Yes, a weekly can be run any number of times,
@@ -931,7 +938,7 @@ and every attempt meets the same items. But the run keeps none of them. So
 the question is really whether the weekly should reward anything, and if it
 does, how that reward is bounded.
 
-### §10.1 Today's rules, read from the code
+### §11.1 Today's rules, read from the code
 
 | | Daily Descent | Weekly Trial |
 |---|---|---|
@@ -965,9 +972,9 @@ Three things do count:
 - **Egg steps:** the scene flushes `eggWalk` before `finishSeededRun`,
   because every dungeon counts toward an Egg (doc 91 §2.2).
 
-### §10.2 How many items a weekly would duplicate, if its finds were kept
+### §11.2 How many items a weekly would duplicate, if its finds were kept
 
-#### §10.2.1 How it was measured
+#### §11.2.1 How it was measured
 
 The numbers come from a vitest probe (uncommitted, run with
 `pnpm run test:dir`). For each of the 20 game weeks `2027-W01` to
@@ -1008,7 +1015,7 @@ The cut for "rare" is **a sell price of 150 Poké or more**
 
 A second run at a cut of 400 is given beside it.
 
-#### §10.2.2 One 99-floor attempt
+#### §11.2.2 One 99-floor attempt
 
 The mean of the 20 weeks:
 
@@ -1036,7 +1043,7 @@ Whatever comes out is still bounded by the bag: the rank tier's
 `bagSlots`, 16 to 56 (`rank.config.ts`), which the scene applies to a
 seeded run too (`setBagCap`).
 
-#### §10.2.3 How many attempts a week
+#### §11.2.3 How many attempts a week
 
 There is no measured weekly clear time yet. Phase 1 keeps times in the
 client's save only, and `seeded-attempt.ts` says no such data existed
@@ -1059,7 +1066,7 @@ when SR-4 was built. So there are three bounds:
   - **At the ordinary pace** the same loop is ~16 minutes, ~3.7 an hour. A
     player who knows the route walks faster than that.
 
-#### §10.2.4 Copies of one rare item a week, against normal play
+#### §11.2.4 Copies of one rare item a week, against normal play
 
 - **Pinned contents (today):** an attempt meets the same items every time,
   and the player knows the floor and the tile. If finds were kept, a known
@@ -1086,7 +1093,7 @@ when SR-4 was built. So there are three bounds:
   tile before the run starts, and §9's always-rerolled rule exists to stop
   exactly that. Today it is harmless only because the weekly keeps nothing.
 
-### §10.3 The options
+### §11.3 The options
 
 What each column means:
 
@@ -1121,7 +1128,7 @@ What each column means:
 | **(d) One rewarded attempt a week, enforced by the server like the daily; the rest are practice** | One a week per account | Unchanged, and everyone can scout the floors in practice first | As (a2) when the server rolls the reward. The one-a-week rule is the daily's, already enforced | pmd-contracts (`weeklyRewardedAttemptsPerWeek: 1`, a `rewarded` flag on the open, a `seeded.weekly-reward-spent` refusal); api-time (a column and a unique index on account and week for rewarded rows: a migration, queued behind SR-7's and SR-8's, since one may be pending at a time, §5.3.1); pmd-online (the gate asks "rewarded or practice?" before entering). No bump |
 | **(e) Status quo: no item rewards; at most a reward that is not an item** | Zero items | Unchanged | A record or a badge is worth nothing to trade, so forging one is like forging a Discord result line (§5.1) | Nothing, or a badge: pmd-online alone for one kept in `townRecords` (shown on the weekly row and the result screen), or api-time too for one shown to friends from the recorded end. No bump |
 
-### §10.4 Recommendation
+### §11.4 Recommendation (made before the decision)
 
 - **(e), and keep the weekly's contents pinned.** Pinned contents are what
   make the weekly fair: one preset team, one bag, one set of floors and
@@ -1137,24 +1144,44 @@ What each column means:
   rare items and every buried one pinned, so the farm loop survives. Salted
   item by item (b2), it puts luck into the rank, the Reviver Seed's above
   all. (a1) and (c) with finds share the first objection.
+- **The owner picked (d)** (§11.5). The recommendation is kept as written
+  for the record; (d) was its fallback for an item reward.
 
-### §10.5 For the owner
+### §11.5 Owner decision (2026-12-19)
 
-The question is asked once, in the final message of fleet job 10661, which
-cites this file: which option governs the Weekly Trial, (a) to (e) above.
-The recommendation is (e) with pinned contents, and (d) with a reward the
-server rolls if an item reward is wanted. No implementation ticket is filed
-until the answer comes.
+> **Owner (decision page round 3, 2026-12-19):** option (d), one rewarded
+> attempt a week, enforced by the server; the rest are practice, and the
+> contents stay pinned.
+
+What that settles, from §11.3's row for (d):
+
+- **Duplication bound:** one reward a week per account. Practice attempts
+  carry nothing home, as every weekly attempt does today (§11.1), so the
+  farm loop of §11.2.4 has nothing to farm.
+- **Board fairness:** the contents stay pinned, so every player's rewarded
+  attempt meets the same floors and finds, and anyone can scout them in
+  practice first.
+- **Cheat surface:** the reward is the server's own to roll, never the
+  run's finds (§11.3, "a reward the server rolls itself"), bounded by its
+  table and the one-a-week rule.
+- **No floor moves:** no `GENERATOR_VERSION` bump and no
+  `SEEDED_GENERATOR_PINS` row.
+- **Not settled here:** what the attempt pays, how a player chooses or is
+  shown the rewarded attempt, and what the weekly board ranks. Those are
+  §10 (#7262), which goes back to the owner for approval. The build tickets
+  are filed from that answer.
+
 
 ## Open items
 
 - #7234: §7 Q6 pins the weekly's contents (built that way: SR-2's
   `contents: 'pinned'`), while the 2026-12-12 rule in §9 says items are
-  always rolled again on the same seed. §10 resolves the conflict. §9's rule
+  always rolled again on the same seed. §11 resolves the conflict. §9's rule
   is about shared expedition seeds, where a known item could be farmed. The
-  weekly keeps nothing (§7 Q3), so pinning is safe while that holds. If the
-  weekly is to reward anything, the option the owner picks in §10.5 governs
-  its contents, and its tickets are filed after that answer.
+  owner decided on 2026-12-19 (§11.5) that the weekly keeps its contents
+  pinned, with one rewarded attempt a week whose reward the server rolls, so
+  Q6 governs the weekly and §9 governs expedition seeds. The reward's design
+  is #7262 (§10), and the item closes when that is approved.
 - none (proposed as a discord-bot ticket by fleet job 9289): the `seeds`
   forum channel in `apps/discord-bot/servers/home.yaml`.
 - none (proposed by fleet job 9681 on 2026-12-14, an api-time ticket for
