@@ -9928,7 +9928,7 @@
                 "safeguard": "No new major status can land.",
                 "mist": "Foes cannot lower its stat stages.",
                 "leechSeed": "{{damage}} HP to the seeder every {{turns}} turns while it stays close.",
-                "curse": "{{damage}} HP every {{turns}} turns.",
+                "curse": "Loses {{percent}}% of max HP every {{turns}} turns.",
                 "taunt": "Damaging moves only: every status move is refused.",
                 "encore": "Locked into {{move}}.",
                 "infatuation": "{{percent}}% chance to skip the turn.",
