@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRxDatabase, type RxCollection, type RxDatabase, type RxJsonSchema } from 'rxdb';
-import { pmdLocalSchema, pmdPendingGrantSchema, type PmdLocalKind } from './database.schema';
+import { pmdLocalSchema, type PmdLocalKind } from './database.schema';
 import type { PmdPendingGrant } from './database.service';
 import { FakeCollection, fakeDatabaseService } from './database.testing';
 import { localKey, localRows, type PmdLocalCollection, type PmdLocalRow, type PmdLocalRowOf } from './local-rows';
 import { saveTestStorage, uniqueDbName } from './save-database.testing';
+import { RETIRED_SAVE_SCHEMAS } from './save-schema.fixture';
+import { storedDocOnConflict } from './stored-doc-on-conflict';
 
 /**
  * `localRows(collection, kind)` (doc 74 §4.3) against a real RxDB on
@@ -220,6 +222,19 @@ describe('localRows over a real RxDB: the parts the double does not model', () =
         expect((error as { code?: string }).code).toBe('CONFLICT');
     });
 
+    it('a CONFLICT names the stored ROW, so a singleton\'s find-or-insert reads the winner as before (PMD-ONLINE-4J)', async () => {
+        // InstallIdService mints `main` once; a second tab's insert loses and
+        // reads the first tab's id off the conflict (`storedDocOnConflict`).
+        const { collection } = await realBackend();
+        const install = localRows(collection, 'install');
+        await install.insert(ROWS.install);
+        const error: unknown = await install.insert({ ...ROWS.install, installId: 'another' }).catch((e: unknown) => e);
+        expect((error as { code?: string }).code).toBe('CONFLICT');
+        expect(storedDocOnConflict(error, 'main')).toEqual(ROWS.install);
+        // Another kind's stored row under the same ref is never mistaken for it.
+        expect(storedDocOnConflict(error, 'other')).toBeNull();
+    });
+
     it('a row its kind\'s sub-schema rejects is refused by the save\'s validator', async () => {
         const { collection } = await realBackend();
         const { status: _status, ...withoutStatus } = ROWS.grant;
@@ -232,7 +247,8 @@ describe('localRows over a real RxDB: the parts the double does not model', () =
     it('incrementalPatch leaves the same row as RxDB\'s own incrementalPatch on pmdPendingGrants', async () => {
         const { collection } = await realBackend();
         const grants = localRows(collection, 'grant');
-        const reference = await openDatabase<PmdPendingGrant>('local-rows-ref', 'pmdPendingGrants', pmdPendingGrantSchema);
+        // The retired collection as a pre-merge save last stored it.
+        const reference = await openDatabase<PmdPendingGrant>('local-rows-ref', 'pmdPendingGrants', structuredClone(RETIRED_SAVE_SCHEMAS['pmdPendingGrants'].schema));
         const start = grant('a', 'delivering', { outcome: 'storage', expectQty: 5 });
         await grants.insert(start);
         await reference.insert(start);

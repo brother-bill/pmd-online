@@ -339,8 +339,10 @@
  *     other floors (18's Monster Houses and stairs check), its Pokémon
  *     other moves, its items other items and its deep stalls other wares.
  * 20 — two changes, one version (neither had played when the second
- *     joined; the seeded runs play 20 from 2026-12-23, pmd-contracts'
- *     `SEEDED_GENERATOR_PINS`).
+ *     joined). Shipped in build 2026.12.19+579d11c, but no seeded run ever
+ *     played it: its `SEEDED_GENERATOR_PINS` row said 2026-12-23, so every
+ *     live client refused the days still pinned to 19 (#7345), and the row
+ *     was dropped before its day, as 18 has none; 21 took the day.
  *     Buried items lie only in walls something can open (player report
  *     2026-12-10, owner 2026-12-16: X-Ray Specs showed loot in the floor's
  *     border, which nothing can break). The generator flags `f_item` on any
@@ -368,5 +370,52 @@
  *     20%, the Monster House half). Tiny Woods did not move. A v19 code's
  *     floor may promise a buried item or a Monster House a v20 floor does
  *     not have, so it is refused by name.
+ * 21 — fewer traps in a Monster House, one trap a floor on DL 9-11, and
+ *     Ghost types over chasms (the seeded runs play 21 from 2026-12-23,
+ *     operator 2026-12-20, or 2026-12-21 if its deploy beats that day,
+ *     pmd-contracts' `SEEDED_GENERATOR_PINS`; it was first pinned from
+ *     2026-12-24, the day after 20's, before 20's row was dropped). 20
+ *     shipped on 2026-12-19, so these take a version of their own.
+ *     A Monster House lays at most `BALANCE.floorHazardsByDL`'s
+ *     `houseTrapMax` traps (player report 2026-12-19: six traps in one small
+ *     room on floor 8 of an 18-floor dungeon). The house picks 6-7 of its
+ *     tiles (at least 6, so a small room gets as many as a big one) and
+ *     makes each a trap on a coin flip, Explorers of Sky's rule, which laid
+ *     about 3.5 traps a house on top of the floor's own. Now 2 from DL 15,
+ *     1 at DL 12-14 and none below (`monster_house_trap_max` in the floor
+ *     profile). Every pick still spends its coin flip, so the generator's
+ *     stream stays aligned, and a trap pick past the cap lays nothing (no
+ *     item either: the house's loot is what it was). A floor whose house
+ *     flipped more traps than its cap lost the extra traps, and the
+ *     player's start, which avoids trap tiles, may stand elsewhere.
+ *     DL 9-11's trap density went 1 → 2 (owner on #5508, 2026-12-06,
+ *     written for 20 as #3108 and folded in here once 20 had shipped).
+ *     `RandRange(0, 1)` laid no trap; `RandRange(1, 2)` lays one, which
+ *     spends the trap step's shuffle and draws, so every DL 9-11 floor
+ *     (Lightning Field to Northwind Field) moves from that step on.
+ *     None of the three pinned floors moved (Tiny Woods lays no traps,
+ *     Surrounded Sea B1F and Sky Tower B5F build no house), so
+ *     `floor-purity.spec.ts` gained two that do: Sky Tower B3F seed 26 (its
+ *     house laid four traps and lays two) and Lightning Field B2F (no trap,
+ *     now one).
+ *     Ghost types cross chasms (owner 2026-12-20, #7048 (c), as Explorers of
+ *     Sky's intangible mobility does; `terrain-traversal.ts` cites the ROM;
+ *     written for 20 as #3163 and folded in here). `traversalFor` sets
+ *     `chasm` for a Ghost, so `livesOnSecondary` (`enemy-spawner.ts`) admits
+ *     Ghosts to a chasm tile's pool on every dungeon whose theme tags give a
+ *     chasm (`secondaryTerrainFor`: sky or space, no fire). In the registry
+ *     that is 17 of them: Pitfall Valley, Northern Range, Sky Tower, Meteor
+ *     Cave, Temporal Tower, Spacial Rift, The Nightmare, Sky Peak Summit,
+ *     Hidden Land, Sky Peak Pass, Wyvern Hill, Sky Peak 7th Pass, Spacial
+ *     Cliffs, Solar Cave, Moonlit Courtyard, Hidden Highland and Future
+ *     Temporal Tower. A chasm tile whose pool held a Ghost now draws one
+ *     (or draws over a longer list), and a pool that was empty, which
+ *     spawned nothing and drew nothing, now draws, so those floors' wild
+ *     Pokémon and every gameplay draw after the first such tile can differ.
+ *     Tiles, floor items, traps, buried items and spawn tiles are untouched
+ *     by that half, so no floor-purity fingerprint moved for it: none of
+ *     them picks a species.
+ *     A v20 code's floor may hold traps or wild Pokémon a v21 floor lacks,
+ *     so it is refused by name.
  */
-export const GENERATOR_VERSION = 20;
+export const GENERATOR_VERSION = 21;
