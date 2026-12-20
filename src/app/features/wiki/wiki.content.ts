@@ -1,7 +1,7 @@
 import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
-    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, MissionSchema, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
+    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, MARKET_CONFIG, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
     RESCUE_THANKS_POKE_CAP, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
@@ -1140,8 +1140,13 @@ const BOARD_STARS = Object.keys(BOARD_REWARD_TUNING.base).map(Number).sort((a, b
 const JITTER_LOW = Math.min(...BOARD_REWARD_TUNING.jitterSteps);
 const JITTER_HIGH = Math.max(...BOARD_REWARD_TUNING.jitterSteps);
 
-/** The deepest floor a notice can point at: the mission schema's own cap. */
-const BOARD_MAX_FLOOR = MissionSchema.shape.targetFloor.maxValue ?? 1;
+/**
+ * The deepest floor a daily board notice can point at: the board's own roll
+ * (`BOARD_MAX_TARGET_FLOOR`), never the mission schema's cap, which is a
+ * whole dungeon deep for a player rescue (pmd-contracts #103) and would put
+ * a floor-99 pay the board never rolls into every star's range.
+ */
+const BOARD_MAX_FLOOR = BOARD_MAX_TARGET_FLOOR;
 
 /**
  * The RP a board notice of `star` can pay, low to high: `rollBoardReward`
