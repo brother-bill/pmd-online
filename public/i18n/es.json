@@ -19828,6 +19828,7 @@
                 "raid-all-claimed": "{{name}} hace una reverencia al equipo, pero aquí todos se han ganado ya su confianza esta semana.",
                 "raid-peer-won": "✨ ¡{{name}} eligió a un compañero que aún no se lo había ganado!",
                 "boss-declined": "{{name}} te vio marchar...",
+                "boss-owned-party": "{{name}} quería unirse, pero ya tienes uno. En un grupo, un jefe solo se une a quienes no lo tienen.",
                 "trial-prize": "✨ ¡Prueba {{trial}} superada! ¡{{name}} variocolor fue enviado al almacén!"
             },
             "party": {

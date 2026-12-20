@@ -113,6 +113,7 @@ export const LOG_TONE_OVERRIDES: Readonly<Record<string, LogTone>> = {
     'mission.item-found': 'info',
     'recruit.declined': 'info',
     'recruit.boss-declined': 'info',
+    'recruit.boss-owned-party': 'info',
     'recruit.stored': 'info',
     // A rare coat the register granted, revealed as the recruit joins: the
     // offer never showed it, so this line is how it is told in words.

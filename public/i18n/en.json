@@ -20340,6 +20340,7 @@
                 "raid-all-claimed": "{{name}} bows to the team, but everyone here has already earned its trust this week.",
                 "raid-peer-won": "✨ {{name}} chose a teammate who had not yet earned it!",
                 "boss-declined": "{{name}} watched you go...",
+                "boss-owned-party": "{{name}} wanted to join, but you already have one. In a party, a boss joins only those who don't.",
                 "trial-prize": "✨ Trial {{trial}} conquered! The shiny {{name}} was sent to storage!"
             },
             "party": {
