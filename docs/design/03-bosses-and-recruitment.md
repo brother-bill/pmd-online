@@ -114,13 +114,27 @@ bossRecruitChance = 20%                        // base, per user spec
   beaten on a revisit it always asks to join, and joins shiny (owner,
   2026-12-06, #5810: a boss cannot be rescued, so a failed roll lost the
   shiny for good). The coat is a hash of the shared run seed, so the whole
-  party is asked. The first-clear rule, the one-per-species rule and the
+  party is asked. The first-clear rule, the ownership rule below and the
   roster cap still hold.
 
-- One boss of each species can ever be recruited (they're unique). A
-  recruited boss joins at `bossLevel`, usable like any roster member.
-  Registry marks recruited bosses so the boss floor still runs (fight a
-  "wild echo") but never re-rolls recruitment for an owned species.
+- Owning one already (owner, 2026-12-20, #7036). This covers every
+  single-boss guardian, legendary or not, and changes no reward.
+  - **Solo**, a revisit boss asks even if you already have one of its
+    species, in either coat.
+  - **In a party** (an active session with another entrant in the run,
+    `entrantPeers`, the list the raid pick and the boss HP scaling read), a
+    member who already has one from a boss is not asked, and the log says
+    why (`dungeon.log.recruit.boss-owned-party`). Members without one are
+    asked as before.
+  - "Has one" is `SaveService.hasBossRecruit`: any roster or storage entry of
+    the species marked `isBossRecruit`, raid and Pit prizes included.
+  - The check comes after the shared roll, so the party line only appears
+    when the boss would otherwise have asked; the roll itself stays the
+    shared `bossRecruitRoll`, and only who is asked differs per client
+    (`bossOfferOpen` in `recruitment.ts`). The roster-cap refusal and the
+    confirm come after it.
+- A recruited boss joins at `bossLevel`, usable like any roster member, and
+  is marked `isBossRecruit`. The boss floor still runs on every revisit.
 
 ## §3 Wild recruitment (regular floors)
 

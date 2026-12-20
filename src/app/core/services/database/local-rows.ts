@@ -1,0 +1,164 @@
+import type { PmdLocalKind } from './database.schema';
+import type {
+    PmdFurnitureTransfer,
+    PmdInstall,
+    PmdPendingGrant,
+    PmdTrade,
+    PmdUnlockLedgerRow,
+    QuizAnswer,
+} from './database.service';
+
+/**
+ * `pmdLocal`'s rows read as the collections they replace (doc 74 §4.3).
+ *
+ * `localRows(collection, 'grant')` answers what `pmdPendingGrants` answered
+ * — `findOne(id)`, `find(selector)`, `insert(row)`, `upsert(row)` and, on each
+ * doc, `toJSON`, `incrementalPatch`, `incrementalModify` and `remove` — over
+ * the rows of one kind, so a store moved onto `pmdLocal` changes only where it
+ * gets its collection. The same code runs over the real RxDB collection and
+ * over `FakeCollection` (`database.testing.ts`), so a store's spec proves the
+ * adapter the store runs on.
+ *
+ * NOT used by the game yet: `pmdLocal` is unregistered until the switch (doc
+ * 74 §8, ticket 2).
+ */
+
+/** The row each kind stores, verbatim: exactly what its collection held. */
+export interface PmdLocalRowOf {
+    grant: PmdPendingGrant;
+    unlock: PmdUnlockLedgerRow;
+    transfer: PmdFurnitureTransfer;
+    trade: PmdTrade;
+    install: PmdInstall;
+    quiz: QuizAnswer;
+}
+
+/** The fields every `pmdLocal` document carries. */
+export interface PmdLocalKeyFields {
+    key: string;
+    kind: PmdLocalKind | 'orphan';
+    ref: string;
+    /** A retired row the fold could not file under its kind (doc 74 §5.4). */
+    orphan?: Record<string, unknown>;
+}
+
+/**
+ * A stored `pmdLocal` document (`pmdLocalSchema`): the key fields, and the row
+ * under its kind. Built from mapped types rather than declared as an
+ * interface so it reads as a plain record, which `FakeCollection` holds.
+ */
+export type PmdLocalRow = Pick<PmdLocalKeyFields, keyof PmdLocalKeyFields> & Partial<PmdLocalRowOf>;
+
+/** What the adapter needs of a stored document: an RxDocument, or `FakeCollection`'s. */
+export interface PmdLocalStoredDoc {
+    toJSON(): unknown;
+    incrementalModify(modify: (current: PmdLocalRow) => PmdLocalRow): Promise<PmdLocalStoredDoc>;
+    remove(): Promise<unknown>;
+}
+
+/** What the adapter needs of the collection: `RxCollection<PmdLocalRow>`, or `FakeCollection`. */
+export interface PmdLocalCollection {
+    findOne(key: string): { exec(): Promise<PmdLocalStoredDoc | null> };
+    find(query: { selector: Record<string, unknown>; limit?: number }): { exec(): Promise<PmdLocalStoredDoc[]> };
+    insert(row: PmdLocalRow): Promise<unknown>;
+    upsert(row: PmdLocalRow): Promise<unknown>;
+}
+
+/**
+ * One row of a kind, as its collection's RxDocument read: the row's fields,
+ * plus the document methods the stores call.
+ */
+export type LocalRowDoc<K extends PmdLocalKind> = Readonly<PmdLocalRowOf[K]> & {
+    /** The row verbatim, a fresh copy. */
+    toJSON(): PmdLocalRowOf[K];
+    /**
+     * RxDB's `incrementalPatch` on the row: every key of `patch` is assigned,
+     * an `undefined`-valued one included (`PendingGrantStore` resets a claim
+     * with `{ outcome: undefined, expectQty: undefined }`).
+     */
+    incrementalPatch(patch: Partial<PmdLocalRowOf[K]>): Promise<LocalRowDoc<K>>;
+    /** RxDB's `incrementalModify` on the row: what `modify` returns is stored, whole. */
+    incrementalModify(modify: (current: PmdLocalRowOf[K]) => PmdLocalRowOf[K]): Promise<LocalRowDoc<K>>;
+    remove(): Promise<void>;
+};
+
+/** One kind of `pmdLocal`, read as its own collection. */
+export interface LocalRows<K extends PmdLocalKind> {
+    findOne(ref: string): Promise<LocalRowDoc<K> | null>;
+    /**
+     * The rows matching `selector`, whose fields are the ROW's
+     * (`{ status: 'queued' }`); the adapter rewrites it to
+     * `{ kind, '<kind>.status': 'queued' }`.
+     */
+    find(selector?: Record<string, unknown>, options?: { limit?: number }): Promise<LocalRowDoc<K>[]>;
+    /** Rejects when the row's id is already there, as RxDB's insert does (CONFLICT). */
+    insert(row: PmdLocalRowOf[K]): Promise<void>;
+    upsert(row: PmdLocalRowOf[K]): Promise<void>;
+}
+
+/** The composite primary key `pmdLocalSchema` derives from `kind` and `ref`. */
+export function localKey(kind: PmdLocalKind | 'orphan', ref: string): string {
+    return `${kind}|${ref}`;
+}
+
+/** The stored document for `row` of `kind`: the row verbatim under its kind, `ref` its id. */
+export function toLocalRow<K extends PmdLocalKind>(kind: K, row: PmdLocalRowOf[K]): PmdLocalRow {
+    return { key: localKey(kind, row.id), kind, ref: row.id, [kind]: row };
+}
+
+/**
+ * A row selector rewritten onto `kind`'s sub-object. Only field conditions:
+ * a top-level `$and` / `$or` would need rewriting inside, and no store uses
+ * one, so it throws rather than matching the wrong rows.
+ */
+export function localSelector(kind: PmdLocalKind, selector: Record<string, unknown> = {}): Record<string, unknown> {
+    const out: Record<string, unknown> = { kind };
+    for (const [field, condition] of Object.entries(selector)) {
+        if (field.startsWith('$')) throw new Error(`localRows(${kind}): top-level ${field} is not supported`);
+        out[`${kind}.${field}`] = condition;
+    }
+    return out;
+}
+
+export function localRows<K extends PmdLocalKind>(collection: PmdLocalCollection, kind: K): LocalRows<K> {
+    const rowOf = (stored: PmdLocalStoredDoc): PmdLocalRowOf[K] => {
+        const row = (stored.toJSON() as PmdLocalRow)[kind];
+        if (!row) throw new Error(`localRows(${kind}): a ${kind} document carries no ${kind} row`);
+        return row as PmdLocalRowOf[K];
+    };
+    const modifyRow = (current: PmdLocalRow, modify: (row: PmdLocalRowOf[K]) => PmdLocalRowOf[K]): PmdLocalRow => {
+        const row = current[kind] as PmdLocalRowOf[K] | undefined;
+        if (!row) throw new Error(`localRows(${kind}): a ${kind} document carries no ${kind} row`);
+        return { ...current, [kind]: modify({ ...row }) };
+    };
+    const wrap = (stored: PmdLocalStoredDoc): LocalRowDoc<K> => {
+        const row = rowOf(stored);
+        const doc: LocalRowDoc<K> = {
+            ...row,
+            toJSON: () => ({ ...row }),
+            incrementalModify: async modify => wrap(await stored.incrementalModify(current => modifyRow(current, modify))),
+            incrementalPatch: async patch =>
+                wrap(await stored.incrementalModify(current => modifyRow(current, next => Object.assign(next, patch)))),
+            remove: async () => {
+                await stored.remove();
+            },
+        };
+        return doc;
+    };
+    return {
+        async findOne(ref) {
+            const stored = await collection.findOne(localKey(kind, ref)).exec();
+            return stored ? wrap(stored) : null;
+        },
+        async find(selector, options = {}) {
+            const query = { selector: localSelector(kind, selector), ...(options.limit === undefined ? {} : { limit: options.limit }) };
+            return (await collection.find(query).exec()).map(wrap);
+        },
+        async insert(row) {
+            await collection.insert(toLocalRow(kind, row));
+        },
+        async upsert(row) {
+            await collection.upsert(toLocalRow(kind, row));
+        },
+    };
+}

@@ -5441,7 +5441,8 @@
                             "gamepad": "Mantén {{strike}} para subir la franja; suéltalo para bajarla.",
                             "touch": "Mantén pulsado el botón (o cualquier punto del lago) para subir la franja; suelta para bajarla."
                         }
-                    }
+                    },
+                    "hideResult": "Ocultar este mensaje"
                 },
                 "button": {
                     "log": "Registro",
@@ -5742,7 +5743,6 @@
                 "aria": "Movimientos que puede usar {{name}}",
                 "on": "Activado",
                 "off": "Desactivado",
-                "row_aria": "{{move}}, {{state}}",
                 "hint": "{{name}} nunca usa un movimiento desactivado. Con todos desactivados, usa un ataque normal.",
                 "set_off": "{{name}} ya no usará {{move}}.",
                 "set_on": "{{name}} vuelve a poder usar {{move}}."
@@ -7060,6 +7060,17 @@
             },
             "buyback": {
                 "empty": "{{keeper}}: «Hoy no me has vendido nada. Guardo las cinco últimas cosas que me vendas hasta la próxima reposición, y puedes recomprarlas aquí por el doble de lo que pagué.»"
+            },
+            "tm-learners": {
+                "checking": "Comprobando cuáles de tus Pokémon pueden aprenderlo…",
+                "can": "Pueden aprenderlo: {{names}}.",
+                "knows": "Ya lo conocen: {{names}}.",
+                "none": "Ninguno de tus Pokémon puede aprenderlo.",
+                "none-other": "Ninguno de tus otros Pokémon puede aprenderlo.",
+                "separator": ", ",
+                "and-more": "{{names}} y {{more}} más",
+                "cell": "{{count}} de tus Pokémon pueden aprenderlo",
+                "cell-none": "ninguno de tus Pokémon puede aprenderlo"
             }
         },
         "dungeon": {
@@ -7868,7 +7879,8 @@
                 "where": "{{station}}, a partir de {{inputs}}",
                 "where-tools": "{{station}} con {{tools}}, a partir de {{inputs}}",
                 "scroll": "{{where}}; receta de un pergamino"
-            }
+            },
+            "tm-others": "Tus otros Pokémon que pueden aprenderlo: {{names}}."
         },
         "moves": {
             "link": {
@@ -19342,6 +19354,7 @@
                 "switched-places": "¡{{name}} cambió de sitio con {{target}}!",
                 "called-move": "¡El movimiento de {{name}} se convirtió en {{move}}!",
                 "defogged": "¡La protección de {{name}} se disipó!",
+                "screens-broken": "¡{{move}} rompió la barrera de {{name}}!",
                 "grudge": "¡{{name}} guarda rencor!",
                 "healing-wish-cost": "¡{{name}} entregó sus propias fuerzas por su equipo!",
                 "left-at-one-hp": "¡A {{name}} solo le queda 1 PS!",
@@ -19830,6 +19843,7 @@
                 "raid-all-claimed": "{{name}} hace una reverencia al equipo, pero aquí todos se han ganado ya su confianza esta semana.",
                 "raid-peer-won": "✨ ¡{{name}} eligió a un compañero que aún no se lo había ganado!",
                 "boss-declined": "{{name}} te vio marchar...",
+                "boss-owned-party": "{{name}} quería unirse, pero ya tienes uno. En un grupo, un jefe solo se une a quienes no lo tienen.",
                 "trial-prize": "✨ ¡Prueba {{trial}} superada! ¡{{name}} variocolor fue enviado al almacén!"
             },
             "party": {
@@ -20078,7 +20092,6 @@
                 "place": "Dejar",
                 "give_to": "Dar a…",
                 "unstuck": "Desatascar",
-                "hits-allies": " · alcanza a aliados",
                 "coop": "Conexión",
                 "options": "Opciones",
                 "rest": "Descansar (guardar y salir)",
@@ -20233,7 +20246,12 @@
                     "room": "Sala",
                     "self": "Uno mismo"
                 },
-                "sealed": "Sellado"
+                "sealed": "Sellado",
+                "row": {
+                    "power_aria": "potencia {{power}}",
+                    "linked_next": "enlazado con el siguiente movimiento",
+                    "linked_previous": "enlazado con el movimiento anterior"
+                }
             },
             "party": {
                 "online": "En línea",

@@ -15,6 +15,13 @@
  *   `database.migration-round-trip.spec.ts` writes a document with it and
  *   opens it with today's `saveCollections()`.
  *
+ * And per collection RETIRED from the save (`RETIRED_SAVE_COLLECTIONS` in
+ * `database.schema.ts`, doc 74 §4.4), the last committed schema of its export,
+ * whole: what a returning player's save still holds when the fold (doc 74 §5)
+ * first opens it, which `database.fold-round-trip.spec.ts` builds a pre-merge
+ * save from (doc 74 §7.1). While the export still exists that is today's
+ * schema; once the switch stops exporting it, git's last copy.
+ *
  * So bumping a version and regenerating puts the new migration under test
  * with no further work, and the fixture stays one schema per collection
  * rather than a museum of every one ever shipped (owner 2026-09-28: there are
@@ -57,6 +64,9 @@ const COLLECTION_OF_EXPORT: Record<string, string> = {
 };
 
 type Schema = { version: number } & Record<string, unknown>;
+
+/** What the script reads of `RETIRED_SAVE_COLLECTIONS`. */
+type Retired = { name: string; kind: string };
 
 function git(...args: string[]): string {
     return execFileSync('git', args, { cwd: APP_ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -103,23 +113,30 @@ async function main(): Promise<void> {
     const load = async (label: string, source: string) => {
         const file = join(dir, `${label}.ts`);
         writeFileSync(file, source);
-        return (await import(pathToFileURL(file).href)) as Record<string, Schema | undefined>;
+        return (await import(pathToFileURL(file).href)) as Record<string, unknown>;
+    };
+    const schemaIn = (mod: Record<string, unknown>, exportName: string): Schema | undefined => {
+        const schema = mod[exportName] as Schema | undefined;
+        return schema && typeof schema.version === 'number' ? schema : undefined;
     };
     // collection → every distinct committed shape, oldest first
     const history = new Map<string, Shape[]>();
-    let today: Record<string, Schema | undefined>;
+    // collection → its schema in the newest commit that exported it
+    const lastCommitted = new Map<string, Schema>();
+    let today: Record<string, unknown>;
     try {
         for (const [index, [commit, path]] of revisions().entries()) {
             const mod = await load(`rev-${index}`, git('show', `${commit}:${path}`));
             for (const [exportName, collection] of Object.entries(COLLECTION_OF_EXPORT)) {
-                const schema = mod[exportName];
-                if (!schema || typeof schema.version !== 'number') continue;
+                const schema = schemaIn(mod, exportName);
+                if (!schema) continue;
                 const shapes = history.get(collection) ?? [];
                 history.set(collection, shapes);
                 const json = JSON.stringify(schema);
                 if (!shapes.some(s => JSON.stringify(s.schema) === json)) {
                     shapes.push({ schema: JSON.parse(json) as Schema, commit: commit.slice(0, 8) });
                 }
+                lastCommitted.set(collection, JSON.parse(json) as Schema);
             }
         }
         today = await load('today', readFileSync(join(APP_ROOT, SCHEMA_PATH), 'utf8'));
@@ -128,11 +145,17 @@ async function main(): Promise<void> {
     }
 
     const problems: string[] = [];
+    const retired = (today['RETIRED_SAVE_COLLECTIONS'] as Retired[] | undefined) ?? [];
+    if (retired.length === 0) problems.push(`RETIRED_SAVE_COLLECTIONS is not exported by ${SCHEMA_PATH}`);
+    const isRetired = (collection: string) => retired.some(r => r.name === collection);
+
     const fixture: Record<string, unknown> = {};
     for (const [exportName, collection] of Object.entries(COLLECTION_OF_EXPORT)) {
-        const current = today[exportName];
+        const current = schemaIn(today, exportName);
         if (!current) {
-            problems.push(`${exportName} is not exported by ${SCHEMA_PATH}`);
+            // A retired collection's export goes with the switch (doc 74 §8);
+            // its schema lives on in the retired section below.
+            if (!isRetired(collection)) problems.push(`${exportName} is not exported by ${SCHEMA_PATH}`);
             continue;
         }
         const shapes = history.get(collection) ?? [];
@@ -158,6 +181,25 @@ async function main(): Promise<void> {
             previous: previous
                 ? { version: previous.schema.version, commit: previous.commit, schema: withoutDescriptions(previous.schema) }
                 : null,
+        };
+    }
+
+    // The retired section: the last committed schema of each retired export,
+    // whole (doc 74 §7.1). Today's export, while there is one, so an edit to a
+    // retired schema that kept its version is refused above like any other.
+    const retiredFixture: Record<string, unknown> = {};
+    for (const { name, kind } of retired) {
+        const exportName = Object.keys(COLLECTION_OF_EXPORT).find(key => COLLECTION_OF_EXPORT[key] === name);
+        const schema = exportName ? (schemaIn(today, exportName) ?? lastCommitted.get(name)) : undefined;
+        if (!schema) {
+            problems.push(`retired ${name} has no schema export in COLLECTION_OF_EXPORT, today or in git`);
+            continue;
+        }
+        const json = JSON.stringify(schema);
+        retiredFixture[name] = {
+            kind,
+            commit: (history.get(name) ?? []).find(s => JSON.stringify(s.schema) === json)?.commit ?? null,
+            schema: JSON.parse(json) as Schema,
         };
     }
 
@@ -193,10 +235,30 @@ async function main(): Promise<void> {
             '',
             `export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = ${JSON.stringify(fixture, null, 4)};`,
             '',
+            '/** A collection retired from the save (doc 74 §4.4), as a pre-merge save last stored it. */',
+            'export interface RetiredSaveSchemaEntry {',
+            "    /** Its `pmdLocal` kind. */",
+            '    kind: string;',
+            '    /** The first commit that held this exact schema; null if it was never committed. */',
+            '    commit: string | null;',
+            '    /** The last committed schema of its export, whole. */',
+            '    schema: Record<string, unknown> & {',
+            '        version: number;',
+            '        primaryKey: string;',
+            '        properties: Record<string, unknown>;',
+            '    };',
+            '}',
+            '',
+            '/** The retired section (doc 74 §7.1): keyed by collection name, in fold order. */',
+            `export const RETIRED_SAVE_SCHEMAS: Record<string, RetiredSaveSchemaEntry> = ${JSON.stringify(retiredFixture, null, 4)};`,
+            '',
         ].join('\n'),
     );
     for (const [collection, entry] of Object.entries(fixture) as [string, { version: number; previous: { version: number } | null }][]) {
         console.info(`${collection.padEnd(22)} v${entry.version}  previous: ${entry.previous ? `v${entry.previous.version}` : '—'}`);
+    }
+    for (const [collection, entry] of Object.entries(retiredFixture) as [string, { kind: string; schema: Schema; commit: string | null }][]) {
+        console.info(`${collection.padEnd(22)} retired → pmdLocal ${entry.kind}, v${entry.schema.version} (${entry.commit ?? 'uncommitted'})`);
     }
 }
 
