@@ -47,6 +47,18 @@ describe('world roster rows', () => {
         expect(row('home', { presenceOf }).name).toBe(HOMEBODY.alias);
     });
 
+    it("puts a party-mate's world name (their display name) under their team name, and nobody else's", () => {
+        const presenceOf = (id: string) =>
+            ({ me: { name: 'Team Dawn' }, mate: { name: 'Eternal Dawn' }, x: { name: 'Team Stranger' } })[id];
+        expect(row('mate', { presenceOf }).displayName).toBe(MATE.alias);
+        // The row already shows it: ourselves and strangers by it, a mate without a team name by it.
+        expect(row('me', { presenceOf }).displayName).toBeNull();
+        expect(row('x', { presenceOf }).displayName).toBeNull();
+        expect(row('mate').displayName).toBeNull();
+        // A team name that reads the same as the display name says it once.
+        expect(row('mate', { presenceOf: () => ({ name: MATE.alias }) }).displayName).toBeNull();
+    });
+
     it('falls back to the pseudonym while a party-mate has no team name in hand', () => {
         expect(row('mate').name).toBe(MATE.alias);
         expect(row('mate', { presenceOf: () => ({ name: '   ' }) }).name).toBe(MATE.alias);
