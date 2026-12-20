@@ -144,7 +144,9 @@ table is a pmd-shared PR plus the pointer bumps that mount it.
 They change nothing and exit non-zero on a problem. `pnpm run
 validate:content` runs the content set together (the dungeon registry, item
 textures, story keys, the translation-state manifest, the market-item and
-evolution-edge `--check`s, and the boot's CDN files).
+evolution-edge `--check`s, the boot's CDN files, and the move-mechanics and
+ability-coverage audits' `--check`s, which hold doc 83a and
+`docs/audit/ability-coverage.md` to the code).
 Several of them HEAD-check the live CDN (or the tree `ASSET_BASE_URL` names,
 above), so they need the network or a served folder.
 
@@ -154,6 +156,8 @@ above), so they need the network or a served folder.
 | [`validate-boot-assets.ts`](validate-boot-assets.ts) | `validate:boot-assets`, `validate:content` | Every CDN file the first load asks for before the main menu (the boot wordmark at 1x and 2x, the menus' frame, UI blips, menu paintings, the title films and songs), HEAD-checked: each has an in-app fallback, so a missing one is otherwise silent (doc 40 §1.1) |
 | [`validate-story-keys.ts`](validate-story-keys.ts) | `validate:story-keys`, `validate:content` | Every `story.*`, `dungeon.log.*` and `transfer.*` key used in code exists in `en.json` |
 | [`i18n-state.ts`](i18n-state.ts) `--check` | `i18n:state -- --check`, `validate:content` | `i18n/translation-state.json` is reconciled with the three packs and each pack round-trips through `serializePack`; `src/app/i18n-keys.spec.ts` asserts the same in the unit suite. Stale translations are reported (`--report`), never failed |
+| [`audit-move-mechanics.ts`](audit-move-mechanics.ts) `--check` | `audit:move-mechanics -- --check`, `validate:content` | [Doc 83a](../docs/design/83-move-balance-audit.md) is what `--write` would write today, offline; stale means a move, kit, spawn table or `audit-move-mechanics.reference.ts` changed without a regenerate (Audits, below) |
+| [`audit-ability-coverage.ts`](audit-ability-coverage.ts) `--check` | `audit:abilities -- --check`, `validate:content` | [`docs/audit/ability-coverage.md`](../docs/audit/ability-coverage.md) is what `--write` would write today, offline (Audits, below) |
 | [`verify-spritecollab-bytes.ts`](verify-spritecollab-bytes.ts) | `verify:spritecollab-bytes` | The served sprites and portraits, byte for byte, against SpriteCollab |
 | [`american-spelling/check.mjs`](american-spelling/check.mjs) | `lint:spelling`, `lint`; `fix:spelling` rewrites | American English (the owner's rule, 2026-11-01): no British spelling from [`british-words.mjs`](american-spelling/british-words.mjs) in `en.json`'s values, a template's text, the wiki's prose, the Story Dev reader's script, `public/asset-attribution/manual.json`'s values or a hand-written Markdown file. Code names, code spans and fences are left alone. Spec: [`check.test.mjs`](american-spelling/check.test.mjs) |
 | [`doc-followups/check.mjs`](doc-followups/check.mjs) | `lint:doc-followups`, `lint` | Work a doc under `docs/audit/` or `docs/design/` leaves undone is under its `## Open items`, each bullet opening with a ticket id or `none (<reason>)` (#6319). Fails on such a bullet without either, on a block elsewhere holding a marker word with no ticket id in it (allowlist: [`allowlist.mjs`](doc-followups/allowlist.mjs); counted, shrinking `<!-- doc-followups-baseline: N -->` per doc), and on a generated audit's `## Needs a decision` candidate no Open items bullet names. Exports `readOpenItems(file)`. Spec: [`check.test.mjs`](doc-followups/check.test.mjs) |
@@ -177,6 +181,8 @@ to act on.
 | [`audit-placeholder-art.ts`](audit-placeholder-art.ts) | `audit:placeholders` | Furniture with placeholder art, by shelf (doc 31 §7) |
 | [`audit-furniture-projection.ts`](audit-furniture-projection.ts) | `audit:furniture-projection` | Every furniture row against the home projection rules (doc 56 §1) |
 | [`audit-move-vfx.ts`](audit-move-vfx.ts) | `audit:move-vfx` | Which visual-effect tier each Explorers of Sky move lands in (doc 30 §1.7) |
+| [`audit-move-mechanics.ts`](audit-move-mechanics.ts) `--write` / `--check` | `audit:move-mechanics` (`--check` also in `validate:content`) | Every move the game can use, its categories, who uses it, its risk flags and where it differs from Bulbapedia's Mystery Dungeon data; `--write` regenerates [doc 83a](../docs/design/83-move-balance-audit.md), `--check` fails when a move, kit or spawn table has left it stale. Verdicts: [`audit-move-mechanics.reference.ts`](audit-move-mechanics.reference.ts) |
+| [`audit-ability-coverage.ts`](audit-ability-coverage.ts) `--write` / `--check` | `audit:abilities` (`--check` also in `validate:content`) | Every ability and whether the engine does anything with it; `--write` regenerates [`docs/audit/ability-coverage.md`](../docs/audit/ability-coverage.md), `--check` fails when it is stale |
 | [`score-redraw-candidates.ts`](score-redraw-candidates.ts) | `score:redraw-candidates` | Scores a furniture redraw batch's candidates before the pick |
 | [`survey-home-surfaces.ts`](survey-home-surfaces.ts) | `survey:home-surfaces` (`--from <dir>`, `--out <dir>`, `--cut a,b`) | Every tileset's atlas (live CDN or a local copy) for the wall and floor tiles a 3D room surface could use: tile size, solid-middle variants, the straight edges, which animate (`home-3d-surface-frames.ts`), into [`docs/art/home-surfaces/`](../docs/art/home-surfaces/survey.md), with a cut of indices 0 and 7 as evidence of which is the solid middle (#4727) |
 

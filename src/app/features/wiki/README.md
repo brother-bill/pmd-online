@@ -163,7 +163,8 @@ statuses, traps, abilities, IQ skills, withheld moves, the item catalog,
 the rank ladder, the town places, crafting, furniture sets and trade rules.
 The abilities section has two tables: the abilities this game describes
 (`PMD_ABILITY_EFFECTS`), and every other ability a Pokémon or a Mega has,
-first or second (a Pokémon has both at once, as in Explorers of Sky:
+first or second (a Pokémon has both at once, as in Explorers of Sky, and
+they are the first two the main series lists today, never a hidden one:
 `eosAbilities`), titled "not implemented yet" and naming the Explorers of
 Sky ones apart (#5647). The second prints the
 main-series summary, which is what the game shows for those, and is built

@@ -38,6 +38,7 @@ import {
 import {
     eosStatusMoveAccuracy,
     randomStatusChoices,
+    fixedStatusEffect,
     randomStatusEffectChance,
     resolveStatus,
     resolveVolatileStatus,
@@ -154,13 +155,15 @@ function effectOf(input: MoveRuleInput, secondary: SecondaryEffect): MoveEffect 
         return effectOf(input, { chance: secondary.chance, boosts: volatileStages } as SecondaryEffect);
     }
     const lays = secondary.volatileStatus ?? secondary.status;
-    const laid = lays ? mapDexStatus(String(lays)) : null;
     const dexChance = secondary.chance ?? 100;
     // A secondary with nothing to lay but a chance is the dex's `onHit`
-    // picking a status (Tri Attack, Dire Claw), which combat never runs; the
-    // status rule file names the list it picks from.
+    // laying a status (Throat Chop) or picking one (Tri Attack, Dire Claw),
+    // which combat never runs; the status rule file names the state, or the
+    // list it picks from.
     const bare = !lays && !secondary.boosts && !secondary.self?.boosts;
-    const laysOneOf = bare ? randomStatusChoices(input.id) : null;
+    const fixed = bare ? fixedStatusEffect(input.id) : null;
+    const laid = fixed ?? (lays ? mapDexStatus(String(lays)) : null);
+    const laysOneOf = bare && !fixed ? randomStatusChoices(input.id) : null;
     let resolved: Resolved<number>;
     if (laysOneOf) resolved = randomStatusEffectChance(input, laysOneOf, dexChance);
     else if (laid === 'cringe') resolved = flinchChance(input, dexChance);

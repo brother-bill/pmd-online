@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/lib/mission-ledger/run-missions';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import type { StoryDirectorService } from '../../../story/services/story-director.service';
+import type { GatheringLineService } from '../../services/gathering-line.service';
 import { storyRun } from '../../../story/config/story-runs.config';
 
 export interface PartyRunStartDeps {
@@ -28,6 +29,12 @@ export interface PartyRunStartDeps {
      * none, or undefined when there was nothing to choose.
      */
     chooseStory: (stories: Mission[]) => Promise<string | undefined>;
+    /**
+     * The square's "Gathering the party…" line (doc 66 §4), held while the
+     * members' offers are collected, and down before the story choice is
+     * asked. Absent (a spec): nothing is shown.
+     */
+    gathering?: Pick<GatheringLineService, 'during'>;
 }
 
 /**
@@ -70,7 +77,8 @@ export async function startPartyRun(
         return;
     }
     const mine = await deps.answer.acceptedMissions(dungeonId);
-    const { offers, membersCleared } = await deps.session.collectMissionOffers(dungeonId, mine);
+    const collecting = deps.session.collectMissionOffers(dungeonId, mine);
+    const { offers, membersCleared } = await (deps.gathering ? deps.gathering.during(collecting) : collecting);
     const stories = conflictingStoryMissions(offers);
     const selected = stories.length > 1 ? await deps.chooseStory(stories) : undefined;
     const missionPlan = buildDungeonMissionPlan(dungeonId, offers, selected);

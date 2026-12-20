@@ -6,6 +6,7 @@ import {
     getFloorItemDensity,
     getFloorTrapDensity,
     getMonsterHouseChance,
+    getMonsterHouseTrapMax,
     getSecondaryTerrainDensity,
     getSecondaryTerrainRiverAttempts,
 } from '../../../../shared/config/balance.config';
@@ -47,11 +48,14 @@ export function floorGenerationProps(
     // the old flat values by DL 15 (BALANCE.floorHazardsByDL).
     const trap_density = getFloorTrapDensity(dl);
     const monster_house_chance = getMonsterHouseChance(dl);
+    // A house's own traps, capped by band (generator 21, player report 2026-12-19).
+    const monster_house_trap_max = getMonsterHouseTrapMax(dl);
     const byDl = {
         item_density,
         buried_item_density,
         trap_density,
         monster_house_chance,
+        monster_house_trap_max,
         secondary_terrain_density,
         secondary_terrain_river_attempts,
     };
@@ -110,6 +114,8 @@ function defaultFloorProperties(): FloorProperties {
         num_extra_hallways: 10,
         kecleon_shop_chance: 20,
         monster_house_chance: 20,
+        // The deepest band's cap, the band whose trap density (5) this is.
+        monster_house_trap_max: BALANCE.floorHazardsByDL[BALANCE.floorHazardsByDL.length - 1].houseTrapMax,
         itemless_monster_house_chance: 0,
         maze_room_chance: 0,
         allow_dead_ends: false,

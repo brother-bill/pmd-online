@@ -49,6 +49,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { AppEvents } from '../../../../shared/events';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { EggHatchService } from '../../services/egg-hatch.service';
+import { GatheringLineService } from '../../services/gathering-line.service';
 import { PartyRejoinService } from '../../../multiplayer/services/party-rejoin.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
@@ -525,6 +526,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly db = inject(DatabaseService);
     private readonly rescue = inject(RescueService);
+    /** "Gathering the party…" while the gate waits on the square (doc 66 §4). */
+    private readonly gatheringLine = inject(GatheringLineService);
     private readonly rescueThanks = inject(RescueThanksService);
     private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly rescueTurnIn = inject(RescueTurnInService);
@@ -6095,6 +6098,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 answer: this.missionPlanAnswer,
                 run: this.run,
                 story: this.storyDirector,
+                gathering: this.gatheringLine,
                 chooseStory: async stories => {
                     const result = await this.sayStory([
                         {
@@ -6187,13 +6191,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
         const carried = new Set(carriedMissions.keys());
         if (carried.size === 0) return null;
-        const mine = await this.rescue.listMine();
+        // Both reads are HTTP on the live square: the gathering line says
+        // so if they take a while (doc 66 §4).
+        const mine = await this.gatheringLine.during(this.rescue.listMine());
         // A claim past its 6 hours drops out of `mine` (api-time clears the
         // claimer as it reopens the job), but the job is usually still on the
         // board, and its seed is the fallen run's all the same. Reaching the
         // marker then offers the claim again (`offerRescueReclaim`).
         const claimed = mine.find(j => j.status === 'claimed' && j.dungeonId === dungeonId);
-        const job = claimed ?? (await this.rescue.listOpen()).find(j => carried.has(j.id));
+        const job = claimed ?? (await this.gatheringLine.during(this.rescue.listOpen())).find(j => carried.has(j.id));
         if (!job) return null;
         const seed = Number(job.seed);
         if (!Number.isFinite(seed)) return null;
@@ -6219,6 +6225,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     async changeScene(): Promise<void> {
         const visit = this.hubVisitId;
         this.departing = true;
+        this.gatheringLine.clear();
         const player = this.player;
         const locked = !!player && !player.inputLocked;
         if (locked) player.inputLocked = true;
@@ -6234,6 +6241,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     protected override onShutdown(): void {
         this.hubVisitId++;
+        this.gatheringLine.clear();
         this.cancelSquareStutter();
         this.rescueConfirmed?.unsubscribe();
         this.rescueConfirmed = undefined;
