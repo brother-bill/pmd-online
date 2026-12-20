@@ -60,7 +60,7 @@ import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-ch
 import { RunStateEvents } from './run-state-events';
 import { SAVE_INDEXED_DB } from './save-indexed-db';
 
-interface QuizAnswer {
+export interface QuizAnswer {
     id: string;
     questionId: string;
     selectedOption: number;

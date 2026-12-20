@@ -179,6 +179,21 @@ describe('the explanation', () => {
         });
     });
 
+    it('shows a screen breaker unscreened: Brick Break takes the screen off before its hit (doc 83 §3.14)', () => {
+        const matchup = (move: string, screen: boolean) => calculateMatchup(variant(c => {
+            c.attacker = { species: 'Machop', level: 20, ability: 'Guts', item: '', stage: 0 };
+            c.defender = { species: 'Rattata', level: 20, ability: 'Run Away', item: '', stage: 0 };
+            c.move = move;
+            c.screen = screen;
+        }));
+        const screenStep = (move: string) => damageSteps(matchup(move, true)).map(step => step.key).includes('story.wiki.calculator.step.reflect');
+        expect(matchup('Karate Chop', true).layers.screenScalar).toBeLessThan(1);
+        expect(screenStep('Karate Chop')).toBe(true);
+        expect(matchup('Brick Break', true).layers.screenScalar).toBe(1);
+        expect(matchup('Brick Break', true).rolls).toEqual(matchup('Brick Break', false).rolls);
+        expect(screenStep('Brick Break')).toBe(false);
+    });
+
     it('shows a stat stage on the EoS tables the status panel shows: +10 is ×1.85, not the main series\' ×4', () => {
         const top = 473 / 256;
         const neutral = calculateMatchup(defaultInputs());

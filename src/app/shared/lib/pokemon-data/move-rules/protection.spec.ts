@@ -6,7 +6,9 @@ import {
     PROTECTION_MOVE_IDS,
     PROTECTION_STATES_BY_NAME,
     protectionRule,
+    resolveBreaksScreens,
     resolveGuard,
+    SCREEN_STATES,
     type GuardedAttack,
 } from './protection';
 
@@ -27,6 +29,9 @@ describe('move rules: protection', () => {
             'Mist',
             'Substitute',
             'Shed Tail',
+            'Brick Break',
+            'Psychic Fangs',
+            'Raging Bull',
         ]) {
             const input = moveRuleInput(name);
             expect(protectionRule.matches(input, mechanicsOf(input)), name).toBe(true);
@@ -45,6 +50,28 @@ describe('move rules: protection', () => {
         for (const name of Object.keys(PROTECTION_STATES_BY_NAME)) {
             expect(moveRuleInput(name).dex?.name, name).toBe(name);
         }
+    });
+
+    it('breaks screens with Brick Break (EoS), and Psychic Fangs and Raging Bull by its rule', () => {
+        expect(getMoveMechanics('Brick Break').breaksScreens).toBe(true);
+        expect(getMoveMechanics('Brick Break').sources.breaksScreens).toBe('eos');
+        for (const name of ['Psychic Fangs', 'Raging Bull']) {
+            expect(getMoveMechanics(name).breaksScreens, name).toBe(true);
+            expect(getMoveMechanics(name).sources.breaksScreens, name).toBe('rule');
+        }
+        for (const name of ['Tackle', 'Defog', 'Crunch', 'Reflect']) {
+            expect(getMoveMechanics(name).breaksScreens, name).toBe(false);
+            expect(getMoveMechanics(name).sources.breaksScreens, name).toBe('dex');
+        }
+        expect(SCREEN_STATES).toEqual(['reflect', 'lightScreen']);
+    });
+
+    it('lets an override row take the screen break away', () => {
+        const input = moveRuleInput('Brick Break');
+        expect(resolveBreaksScreens({ ...input, mechanics: { breaksScreens: false } })).toEqual({
+            value: false,
+            source: 'override',
+        });
     });
 
     it('takes Protect, Detect and Endure from Explorers of Sky: one chain, the user only', () => {

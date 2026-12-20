@@ -7234,7 +7234,8 @@
                             "gamepad": "Hold {{strike}} to lift the band, let go to drop it.",
                             "touch": "Hold the button (or anywhere on the lake) to lift the band, let go to drop it."
                         }
-                    }
+                    },
+                    "hideResult": "Hide this message"
                 },
                 "button": {
                     "log": "Log",
@@ -7535,7 +7536,6 @@
                 "aria": "Moves {{name}} may use",
                 "on": "On",
                 "off": "Off",
-                "row_aria": "{{move}}, {{state}}",
                 "hint": "{{name}} never uses a move you switch off. With every move off, it uses a plain attack.",
                 "set_off": "{{name}} will not use {{move}}.",
                 "set_on": "{{name}} may use {{move}} again."
@@ -8852,6 +8852,17 @@
             },
             "buyback": {
                 "empty": "{{keeper}}: “You haven’t sold me anything today. I keep the last five things you sell me until the next restock, and you can buy them back here for twice what I paid.”"
+            },
+            "tm-learners": {
+                "checking": "Checking which of your Pokémon can learn it…",
+                "can": "Can learn it: {{names}}.",
+                "knows": "Already knows it: {{names}}.",
+                "none": "None of your Pokémon can learn it.",
+                "none-other": "None of your other Pokémon can learn it.",
+                "separator": ", ",
+                "and-more": "{{names}} and {{more}} more",
+                "cell": "{{count}} of your Pokémon can learn it",
+                "cell-none": "none of your Pokémon can learn it"
             }
         },
         "dungeon": {
@@ -9670,7 +9681,8 @@
                 "where": "{{station}}, from {{inputs}}",
                 "where-tools": "{{station}} with {{tools}}, from {{inputs}}",
                 "scroll": "{{where}}; recipe from a scroll"
-            }
+            },
+            "tm-others": "Your other Pokémon that can learn it: {{names}}."
         },
         "moves": {
             "link": {
@@ -19864,6 +19876,7 @@
                 "psyched-up": "{{name}} copied {{target}}'s stat changes!",
                 "stages-inverted": "{{name}}'s stat changes were turned over!",
                 "defogged": "{{name}}'s protection was blown away!",
+                "screens-broken": "{{move}} shattered {{name}}'s barrier!",
                 "pain-split": "{{name}} and {{target}} shared their pain!",
                 "spite": "{{name}}'s {{move}} lost all its PP!",
                 "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone.",
@@ -20590,7 +20603,6 @@
                 "give_to": "Give to…",
                 "unstuck": "Unstuck",
                 "coop": "Connection",
-                "hits-allies": " · hits allies",
                 "options": "Options",
                 "rest": "Rest (save & leave)",
                 "use": "Use",
@@ -20702,6 +20714,11 @@
                     "encore": "Encore: only the encored move can be used",
                     "healBlock": "Heal Block: healing moves can't be used",
                     "repeatLockout": "Used last: it can't be used twice in a row"
+                },
+                "row": {
+                    "power_aria": "power {{power}}",
+                    "linked_next": "linked to the next move",
+                    "linked_previous": "linked to the move before"
                 }
             },
             "items": {
