@@ -774,7 +774,8 @@ export class MpEventLogService {
     private readonly signalingClock = new SignalingClock(detail => this.push({ room: 'party', dir: 'sys', kind: 'signal', detail }));
     /** An ICE restart's steps (`peer-link-upkeep.ts`), logged like the connection's other reports. */
     readonly linkUpkeepSink: LinkUpkeepSink = {
-        report: (pc, detail, route) => this.notePeerConnection(pc, route ? { kind: 'ice-restart', detail, route } : { kind: 'ice-restart', detail }),
+        report: (pc, detail, route, relayProtocol) =>
+            this.notePeerConnection(pc, route ? { kind: 'ice-restart', detail, route, relayProtocol } : { kind: 'ice-restart', detail }),
     };
     private readonly pcSink: PeerConnectionSink = {
         observing: pc => this.watched.has(pc),
@@ -1193,9 +1194,15 @@ export class MpEventLogService {
             this.pcLabels.set(pc, peer);
         }
         if (report.route) this.routes.set(peer, report.route);
-        if (report.route) {
-            if (report.route === 'relayed' && report.relayProtocol) this.relayProtocols.set(peer, report.relayProtocol);
-            else this.relayProtocols.delete(peer);
+        // A relayed report that names no protocol (an ICE restart's step, or a
+        // read that missed the local candidate) keeps the one already known:
+        // the link still reaches the same TURN server, and dropping it here
+        // left the Co-op hint's "firewall or VPN" line unable to fire after a
+        // restart (#5342). Only a route that is not relayed clears it.
+        if (report.route === 'relayed') {
+            if (report.relayProtocol) this.relayProtocols.set(peer, report.relayProtocol);
+        } else if (report.route) {
+            this.relayProtocols.delete(peer);
         }
         this.push({ room: 'party', dir: 'sys', kind: report.kind, peer, detail: report.detail });
         if (report.route) this.flushPaired(peer);
