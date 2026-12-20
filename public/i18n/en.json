@@ -19877,6 +19877,7 @@
                 "psyched-up": "{{name}} copied {{target}}'s stat changes!",
                 "stages-inverted": "{{name}}'s stat changes were turned over!",
                 "defogged": "{{name}}'s protection was blown away!",
+                "screens-broken": "{{move}} shattered {{name}}'s barrier!",
                 "pain-split": "{{name}} and {{target}} shared their pain!",
                 "spite": "{{name}}'s {{move}} lost all its PP!",
                 "mega-failed": "{{name}} can’t Mega Evolve now: it isn’t holding its own Mega Stone.",

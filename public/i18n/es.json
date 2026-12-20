@@ -19354,6 +19354,7 @@
                 "switched-places": "¡{{name}} cambió de sitio con {{target}}!",
                 "called-move": "¡El movimiento de {{name}} se convirtió en {{move}}!",
                 "defogged": "¡La protección de {{name}} se disipó!",
+                "screens-broken": "¡{{move}} rompió la barrera de {{name}}!",
                 "grudge": "¡{{name}} guarda rencor!",
                 "healing-wish-cost": "¡{{name}} entregó sus propias fuerzas por su equipo!",
                 "left-at-one-hp": "¡A {{name}} solo le queda 1 PS!",

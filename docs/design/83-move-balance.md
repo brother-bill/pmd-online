@@ -230,12 +230,12 @@ The audit's unchecked count is 0.
 - **Recorded as differences**, each owned by a category under #5461: Core
   Enforcer (no Gastro Acid),
   Double Shock (keeps its Electric type), Expanding Force (no spread on
-  Psychic Terrain), Glaive Rush (no Wide Open state), Psychic Fangs (does not
-  break screens), Raging Fury (one strike, no confusion), Shell Trap (no trap)
-  and Spectral Thief (steals no stages).
+  Psychic Terrain), Glaive Rush (no Wide Open state), Raging Fury (one strike,
+  no confusion), Shell Trap (no trap) and Spectral Thief (steals no stages).
 - **Fixed since** (#7114, 2026-12-19): Blood Moon and Gigaton Hammer, once
   usable every turn, now shut themselves the turn after a use that did not
-  fail (§3.8, "Repeat lockout").
+  fail (§3.8, "Repeat lockout"). Psychic Fangs, which did not break screens,
+  now takes Brick Break's rule (§3.14).
 
 The check also found two EoS moves that play plain damage against their
 Explorers rows, which the audit cannot flag because their names appear in
@@ -857,6 +857,47 @@ Screen, Safeguard and Mist) plus §3.15's reactive rows.
   the shared chain, the chain broken by another move) and the non-EoS
   shields and team guards through the real `CombatResolver`.
 
+**As built (the screen breakers, #7114, 2026-12-19).** Brick Break
+shatters the target's Reflect and Light Screen, as its Explorers row says,
+and Psychic Fangs and Raging Bull take its rule (the main series gives
+both Brick Break's effect; the dungeon has no Aurora Veil). It is a
+profile field, `getMoveMechanics(move).breaksScreens`, resolved in
+`move-rules/protection.ts` with the usual layers: an override, then EoS's
+`brickbreak`, then doc 83's rule for `psychicfangs` and `ragingbull`. The
+resolver dispatches on the field, never on a name
+(`move-branch-budget.spec.ts` is unchanged).
+
+- **When.** In `resolveSingleTargetUnbroken`, after the accuracy roll and
+  the damage roll, before `landOn` reads the screens, so the breaker's own
+  hit lands unscreened. The screens come off through
+  `cureStatusOnEntity`, as Defog's do, and the hit's `cured` carries them
+  to every copy (`ReplicatedHit.cured`, no protocol change). No draw, so
+  the seeded stream is unchanged.
+- **Behavior (decided): only a hit that reaches the target breaks
+  anything.** A miss, a guard (Protect and the team guards, which return
+  before the roll), an absorbing ability, Magnet Rise's float and Wonder
+  Guard each turn the move away and leave the screens standing (mainline:
+  a move that cannot affect its target breaks nothing). A Disguise or Ice
+  Face that takes the hit still loses its screens, because the move landed.
+- **Behavior (decided): a Ghost loses its screens.** Mainline's Brick Break
+  breaks nothing on a Ghost, because Fighting cannot touch it. Here types
+  grant no immunity (owner 2026-12-10), so the halved hit lands and breaks
+  them. Only a 0× match-up (`typeEffectiveness === 0`) would count as an
+  immunity, and none of the three moves can have one.
+- **Behavior (decided): one log line for the break,**
+  `dungeon.log.combat.screens-broken` ("Brick Break shattered Rattata's
+  barrier!"), whether one screen was up or both. Each screen's own
+  "faded" line follows it, as after Defog, and names which screens went.
+  Nothing up, nothing said.
+- **Estimates.** The partner's move scoring (`ally-move-scoring.ts`) and
+  the wiki's damage calculator read a breaker's hit as unscreened (screen
+  factor 1).
+- **Tests.** `protection.spec.ts` pins the three rows and their layers.
+  `defensive-statuses.spec.ts` drives the break through the real
+  `CombatResolver`: both screens off and the hit unscreened, a lone
+  Reflect, Psychic Fangs and Raging Bull, nothing on a miss, through a
+  Protect or against Wonder Guard, and a Ghost that loses its screens.
+
 ### 3.15 Counters (path)
 
 - **Members:** Counter, Mirror Coat and Metal Burst (reactive states in
@@ -1362,11 +1403,12 @@ unbuilt is listed here, and (2026-12-13) the two EoS gaps the unchecked-moves
 check found.
 
 - #5461 done: the parent of this plan's children (§7). It closed with the
-  two gaps below unbuilt, so they are proposed as tickets of their own.
-- none (proposed as a fleet ticket by job 10667) **Brick Break's screen
-  break** (§3.14). EoS's Explorers row: it shatters the target's Reflect or
-  Light Screen. Here it is plain damage, and Psychic Fangs (doc 83a) takes
-  the same rule once it lands.
+  two gaps below unbuilt. Brick Break's has since been built under #7114,
+  and Outrage's is proposed as a ticket of its own.
+- #7114 done **Brick Break's screen break** (§3.14). EoS's Explorers row: it
+  shatters the target's Reflect or Light Screen. Brick Break does since
+  2026-12-19 (`breaksScreens`), and Psychic Fangs and Raging Bull (doc 83a)
+  take the same rule.
 - none (proposed as a fleet ticket by job 10667) **Outrage, Thrash and
   Petal Dance** (§3.1). EoS's rows: 2 to 5 strikes in one use, then the user
   is confused. Here each is one plain strike, and Raging Fury (doc 83a)
