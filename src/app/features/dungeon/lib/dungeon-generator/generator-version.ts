@@ -73,6 +73,14 @@
  * fails while the newest row is not this version, so a forgotten row goes
  * red, as v16's did (2026-12-12, its row added 2026-12-13).
  *
+ * The row's date is held too: `pnpm run build`, the production build,
+ * runs `scripts/check-seeded-pin.ts` after `ng build`, and it fails when
+ * neither today's nor tomorrow's game day plays this version (#7345: a
+ * generator-20 build shipped while its row said a day four days off, and
+ * every live client refused the seeded runs). Its fix is to move the row's
+ * `fromDay` to tomorrow's game day in pmd-shared, never onto a day api-time
+ * has already released. The e2e build does not run it.
+ *
  * Bumping invalidates every outstanding code, which is the point: a player
  * who types a stale one is told it is from an older version of the game
  * rather than being dropped onto the wrong floor.
