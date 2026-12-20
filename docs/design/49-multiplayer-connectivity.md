@@ -379,6 +379,34 @@ pmd-online at `fa44aa44`, and Trystero's are `@trystero-p2p/core` 0.25.2's
    renegotiating the same connection. The refreshed TURN set that
    `setConfiguration` installs for an ICE restart (doc 52 §2.4) has no
    restart to serve.
+   _Update 2026-12-20 (the ticket §7.6.4 (c) filed; § Open items): built.
+   A link whose ICE reads `disconnected` is restarted at once over the
+   link itself (`peer-link-upkeep.ts`): the side that offered the
+   connection offers, and the other side asks it to with `ice-ask`, so two
+   restarts never cross. Neither page trickles, so the exchange cannot fit
+   in Trystero's 5 s: while it runs, the one state handler Trystero
+   installs is kept from the `disconnected` (every other listener hears it),
+   for at most `partyIceDropRestartHoldMs` (8 s), and the answer gets
+   `partyIceDropRestartTimeoutMs` (6 s). A truly dead link therefore closes
+   up to 13 s after the drop instead of 5 s. A `failed` is never held. A
+   link the restart cannot reach is re-paired over signaling after Trystero
+   closes it, and that pairing may take a relay: `PartyRejoinService`
+   confirms the room's TURN set (`TurnCredentialsService.ensureFresh`) on
+   every lost link, since a page the browser froze in the background
+   refreshes its set only after it thaws, which is when its links are
+   re-paired. Telemetry for the next read: a link the restart held never
+   becomes a drop, so it is reported on its own, `Party link held:
+   ice-restart`, on the drops' sampling budget, with `down_ms` and
+   `past_close` (down for 5 s or more, Trystero's close). Every drop
+   report gains `restart` (`tried` or `none`) and `page` (`hidden` or
+   `visible`), and `recovered` and `recover_ms` keep their meaning. So
+   (c)'s rate compares like with like as (recovered `ice-*` drops + held
+   links with `past_close:yes`) over (`ice-*` drops + held links with
+   `past_close:yes`). A held link down less than 5 s is one the last read
+   would never have seen. Not verified here: the `@network` rows need
+   unprivileged user namespaces, which this agent's container refuses
+   (`unshare -rUn`: "Operation not permitted"), so the link-drop row
+   still has to go green in the nightly._
 6. **Election waits on `onPeerLeave`.** The floor host is the lowest id
    among the peers on the floor (`floor-sync.service.ts:2460-2489`).
    `peersOnFloor()` reads `peers()` (`party-session.service.ts:2433-2437`),
@@ -748,12 +776,15 @@ login; the board numbers them, and the number replaces the `none` here.
 - #1633 superseded by #5847: guests get TURN since 2026-12-06 (owner
   decision; api-time's `@Public()` route and the client, doc 52 §2.4),
   built without waiting for #1632's numbers. §7.6.4 (a) is therefore moot.
-- none (proposed 2026-12-19, number pending): **ICE restart / re-pair a
-  dropped party link inside the rejoin window**, before Trystero's 5 s
-  close on `disconnected` (§7.2 item 5; doc 52 §7 added a restart over the
-  link for relayed and silent links, not this one, and #2162 and #5342 keep
-  a relayed link's restart on its TURN transport). (c): 46 of 63 `ice-*`
-  drops recovered, 73 % against an 80 % bar.
+- none (proposed 2026-12-19; built 2026-12-20 by fleet job 10834, and the
+  board's number for that ticket replaces this `none`): **ICE restart /
+  re-pair a dropped party link inside the rejoin window**, before
+  Trystero's 5 s close on `disconnected` (§7.2 item 5 and its update; doc
+  52 §7 added a restart over the link for relayed and silent links, not
+  this one, and #2162 and #5342 keep a relayed link's restart on its TURN
+  transport). (c): 46 of 63 `ice-*` drops recovered, 73 % against an 80 %
+  bar. Left to check: the `@network` link-drop row in the nightly, and the
+  next read's comparison as §7.2 item 5 sets it out.
 - none ((c) found 2 of 10 host drops slow or unmigrated, not above its
   20 % bar, so no ticket; the next read checks it again) The floor election
   that drops a host on stale presence instead of waiting for
