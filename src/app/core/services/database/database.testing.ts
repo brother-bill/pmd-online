@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { Subject, concat, defer, map, of } from 'rxjs';
 import { DatabaseService } from './database.service';
+import type { PmdLocalKind } from './database.schema';
+import { localKey, toLocalRow, type PmdLocalRow, type PmdLocalRowOf, type PmdLocalStoredDoc } from './local-rows';
 /**
  * In-memory stand-in for the RxDB collections SaveService talks to.
  *
@@ -45,10 +47,23 @@ function matchesOperator(value: unknown, operator: string, operand: unknown): bo
     }
 }
 
-export function matchesSelector(row: object, selector: Row = {}): boolean {
+/**
+ * A field's value, `a.b` read as a path the way RxDB's queries read it (the
+ * `localRows` adapter queries `grant.status`). A key that holds the dot
+ * itself is read first.
+ */
+function readField(row: object, field: string): unknown {
     const fields = row as Row;
+    if (field in fields || !field.includes('.')) return fields[field];
+    return field.split('.').reduce<unknown>(
+        (at, step) => (at !== null && typeof at === 'object' ? (at as Row)[step] : undefined),
+        row,
+    );
+}
+
+export function matchesSelector(row: object, selector: Row = {}): boolean {
     return Object.entries(selector).every(([field, condition]) => {
-        const value = fields[field];
+        const value = readField(row, field);
         if (condition !== null && typeof condition === 'object' && !Array.isArray(condition)) {
             return Object.entries(condition as Row).every(([op, operand]) =>
                 matchesOperator(value, op, operand),
@@ -63,8 +78,8 @@ function compareBy(sort: Record<string, 'asc' | 'desc'>[]): (a: Row, b: Row) => 
     return (a, b) => {
         for (const part of sort) {
             const [field, direction] = Object.entries(part)[0];
-            const av = a[field];
-            const bv = b[field];
+            const av = readField(a, field);
+            const bv = readField(b, field);
             if (av === bv) continue;
             const rank = (v: unknown) => (v === undefined || v === null ? 0 : v === false ? 1 : v === true ? 2 : 3);
             let cmp: number;
@@ -183,6 +198,109 @@ export class FakeCollection<T extends Row> {
     }
 }
 
+/**
+ * The fake `pmdLocal` (doc 74 §4.2): a view over the six local-only fake
+ * collections, one per kind, so `localRows(fake.collections.pmdLocal, kind)`
+ * and `fake.collections.pmdPendingGrants` (and its siblings) are the same
+ * rows.
+ *
+ * The rows live in the per-kind collections, not here, because that is what
+ * the store specs hold: about 20 of them keep `fake.collections.<name>.rows`
+ * (the live array, and the live row objects in it) across the writes they
+ * assert on, and some spy on a collection's `insert` or `findOne`. A store
+ * moved onto `localRows(pmdLocal, kind)` by the switch (doc 74 §8, ticket 2)
+ * still writes through those collections, so none of those specs needs an
+ * edit. The adapter is the one the game runs on (`local-rows.ts`);
+ * `local-rows.spec.ts` holds it to a real RxDB over a plain `FakeCollection`.
+ *
+ * It answers the adapter's own calls: a key `kind|ref`, and a selector
+ * carrying `kind` plus `<kind>.<field>` conditions. Anything else throws.
+ * There are no orphan rows here: the fold that writes them runs on real
+ * storage.
+ */
+export class FakeLocalCollection {
+    constructor(private readonly byKind: Readonly<Record<PmdLocalKind, FakeCollection<Row>>>) {}
+
+    /** Every kind's rows as `pmdLocal` documents, fresh copies. */
+    get rows(): PmdLocalRow[] {
+        return (Object.keys(this.byKind) as PmdLocalKind[]).flatMap(kind =>
+            this.byKind[kind].rows.map(row => toLocalRow(kind, { ...row } as unknown as PmdLocalRowOf[typeof kind])));
+    }
+
+    private kindOf(row: PmdLocalRow): PmdLocalKind {
+        this.collectionOf(row.kind);
+        return row.kind as PmdLocalKind;
+    }
+
+    private collectionOf(kind: unknown): FakeCollection<Row> {
+        if (typeof kind !== 'string' || !Object.hasOwn(this.byKind, kind)) {
+            throw new Error(`FakeLocalCollection: no ${String(kind)} rows in the fake`);
+        }
+        return this.byKind[kind as PmdLocalKind];
+    }
+
+    /** A per-kind document, read as the `pmdLocal` document holding it. */
+    private stored(kind: PmdLocalKind, doc: FakeDoc<Row>): PmdLocalStoredDoc {
+        const asLocal = (row: Row): PmdLocalRow => toLocalRow(kind, row as unknown as PmdLocalRowOf[typeof kind]);
+        return {
+            toJSON: () => asLocal(doc.toJSON()),
+            incrementalModify: async modify => this.stored(kind, await doc.incrementalModify(row => {
+                const next = modify(asLocal(row));
+                if (next.kind !== kind || next.ref !== row['id']) {
+                    throw new Error(`FakeLocalCollection: a modify moved ${kind}|${String(row['id'])} to ${next.kind}|${next.ref}`);
+                }
+                return { ...(next[kind] as unknown as Row) };
+            })),
+            remove: () => doc.remove(),
+        };
+    }
+
+    findOne(key: string): { exec(): Promise<PmdLocalStoredDoc | null> } {
+        const bar = key.indexOf('|');
+        const kind = key.slice(0, bar) as PmdLocalKind;
+        const collection = this.collectionOf(bar < 0 ? undefined : kind);
+        return {
+            exec: async () => {
+                const doc = await collection.findOne(key.slice(bar + 1)).exec();
+                return doc ? this.stored(kind, doc) : null;
+            },
+        };
+    }
+
+    find(query: { selector: Row; limit?: number }): { exec(): Promise<PmdLocalStoredDoc[]> } {
+        const { kind, ...fields } = query.selector;
+        const collection = this.collectionOf(kind);
+        const selector: Row = {};
+        for (const [field, condition] of Object.entries(fields)) {
+            const prefix = `${String(kind)}.`;
+            if (!field.startsWith(prefix)) throw new Error(`FakeLocalCollection: ${field} is not a field of a ${String(kind)} row`);
+            selector[field.slice(prefix.length)] = condition;
+        }
+        return {
+            exec: async () => {
+                const docs = await collection.find({ selector, ...(query.limit === undefined ? {} : { limit: query.limit }) }).exec();
+                return docs.map(doc => this.stored(kind as PmdLocalKind, doc));
+            },
+        };
+    }
+
+    private rowOf(row: PmdLocalRow): Row {
+        const sub = row[this.kindOf(row)] as unknown as Row | undefined;
+        if (!sub || sub['id'] !== row.ref || row.key !== localKey(row.kind, row.ref)) {
+            throw new Error(`FakeLocalCollection: ${row.key} is not a ${row.kind} row keyed by its id`);
+        }
+        return sub;
+    }
+
+    async insert(row: PmdLocalRow): Promise<void> {
+        await this.collectionOf(row.kind).insert(this.rowOf(row));
+    }
+
+    async upsert(row: PmdLocalRow): Promise<void> {
+        await this.collectionOf(row.kind).upsert(this.rowOf(row));
+    }
+}
+
 /** A DatabaseService stand-in carrying the collections SaveService uses. */
 export function fakeDatabaseService(seed: {
     roster?: Row[];
@@ -198,9 +316,20 @@ export function fakeDatabaseService(seed: {
     trades?: Row[];
     install?: Row[];
     unlockLedger?: Row[];
+    quizAnswers?: Row[];
     /** What `DatabaseService.getProgress()` answers; absent = a fresh save. */
     progress?: Row;
 } = {}) {
+    // The six local-only collections, which the fake's pmdLocal reads as one
+    // (doc 74 §4.2).
+    const localOnly = {
+        pmdPendingGrants: new FakeCollection('id', seed.pendingGrants ?? []),
+        pmdUnlockLedger: new FakeCollection('id', seed.unlockLedger ?? []),
+        pmdFurnitureTransfers: new FakeCollection('id', seed.furnitureTransfers ?? []),
+        pmdTrades: new FakeCollection('id', seed.trades ?? []),
+        pmdInstall: new FakeCollection('id', seed.install ?? []),
+        quizAnswers: new FakeCollection('id', seed.quizAnswers ?? []),
+    };
     const collections = {
         pmdRoster: new FakeCollection('id', seed.roster ?? []),
         pmdProfile: new FakeCollection('id', seed.profile ?? []),
@@ -209,12 +338,16 @@ export function fakeDatabaseService(seed: {
         pmdStorage: new FakeCollection('itemId', seed.storage ?? []),
         pmdMissions: new FakeCollection('id', seed.missions ?? []),
         pmdTownRecords: new FakeCollection('id', seed.townRecords ?? []),
-        pmdPendingGrants: new FakeCollection('id', seed.pendingGrants ?? []),
         pmdHome: new FakeCollection('id', seed.home ?? []),
-        pmdFurnitureTransfers: new FakeCollection('id', seed.furnitureTransfers ?? []),
-        pmdTrades: new FakeCollection('id', seed.trades ?? []),
-        pmdInstall: new FakeCollection('id', seed.install ?? []),
-        pmdUnlockLedger: new FakeCollection('id', seed.unlockLedger ?? []),
+        ...localOnly,
+        pmdLocal: new FakeLocalCollection({
+            grant: localOnly.pmdPendingGrants,
+            unlock: localOnly.pmdUnlockLedger,
+            transfer: localOnly.pmdFurnitureTransfers,
+            trade: localOnly.pmdTrades,
+            install: localOnly.pmdInstall,
+            quiz: localOnly.quizAnswers,
+        }),
     };
     return {
         collections,
