@@ -3133,7 +3133,7 @@
             },
             "acquisition": {
                 "protocol-unsupported": "El Registro del Gremio ya no tramita reclutas de esta versión del juego. Recarga para actualizar; hasta entonces, los reclutas se unen a tu equipo sin sello.",
-                "catalog-mismatch": "Los archivos de mazmorras del Registro del Gremio han cambiado desde que se cargó el juego. Recarga para actualizar; hasta entonces, los reclutas se unen a tu equipo sin sello.",
+                "catalog-mismatch": "Los archivos de mazmorras del Registro del Gremio no coinciden con esta versión del juego. Por ahora, los reclutas se unen a tu equipo sin sello. Si el juego ofrece una actualización, acéptala.",
                 "dungeon-unknown": "El Registro del Gremio no tramita reclutas de esta mazmorra. Los reclutas de aquí se unen a tu equipo sin sello.",
                 "run-day-cap": "El Registro del Gremio ya ha abierto hoy todos los expedientes de expedición que puede para ti. Los reclutas se unen a tu equipo sin sello hasta mañana.",
                 "run-unknown": "El Registro del Gremio no tiene expediente para esta expedición. Este recluta se une a tu equipo sin sello.",
@@ -17107,7 +17107,6 @@
         },
         "sentry_duty": {
             "clue": {
-                "footprint": "Su huella está en la puerta.",
                 "type_one": "Es de tipo {{type}}.",
                 "type_two": "Es de tipo {{type}} y {{type2}}.",
                 "weight": {
@@ -17139,6 +17138,8 @@
                 "start": "Hacer la guardia",
                 "not_now": "Ahora no",
                 "clues": "Pistas",
+                "footprint": "Huella",
+                "no_footprint": "Sin huella",
                 "choose": "¿Quién está en la puerta?",
                 "ruled_out": "Descartado",
                 "leave": "Dejar la guardia",
