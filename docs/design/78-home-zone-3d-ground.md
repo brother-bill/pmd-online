@@ -350,3 +350,12 @@ ZG-2 also carries the `shore` style's outer sea, because that is a
   plot.
 - Ground pickups on zones (`CAMP_PICKUPS` has no zone rows, which is fine).
 - Re-offering zones at Change of Ground (§0; the owner's call).
+
+## §10 Open items
+
+- none (declined by the owner on 2026-11-20, never filed) ZG-1 to ZG-13,
+  the 3D ground for the 51 home zones (§6, §8). Nothing in this plan is to
+  be built.
+- none (outside this plan, not approved here) the lost-context and
+  no-WebGL fallback to 2D on the camps, the other half of the parity
+  audit's gap 1 (§0, §9).

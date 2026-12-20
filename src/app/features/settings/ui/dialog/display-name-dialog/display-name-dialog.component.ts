@@ -91,9 +91,18 @@ export function isChosenName(alias: string): boolean {
  *   than the dialog.
  * - **Touch:** an ordinary input, so the device's own keyboard comes up.
  * - **Going back:** with a chosen name, "Use my name and number" sends
- *   `null` (always allowed by api-time, and it does not reset the window).
- *   An empty field is a refusal, not a way back: choosing is rate-limited,
- *   so the way back is its own button.
+ *   `null` (always allowed by api-time; it spends none of the
+ *   `changesPerWindow` and does not reset the window). The dialog says so
+ *   in a note tied to that button (`pseudonymFree`): a player once pressed
+ *   it believing it would cost a change, and under the old weekly rule it
+ *   did not, but nothing said so. An empty field is a refusal, not a way
+ *   back: choosing is rate-limited, so the way back is its own button.
+ * - **The limit** is said from `PLAYER_NAME_LIMITS` (`changesPerWindow` in
+ *   any `changeWindowHours`), and a 429 names the time from its
+ *   `nextChangeAt`.
+ * - **Other players** see the new name without a restart:
+ *   `PlayerAliasService.nameChanged$` has Zosma's session renewed
+ *   (`PartySessionService.renewWorldName`).
  *
  * Screen space (a CDK pane): real px, an explicit line-height on body text;
  * the heading's comes from styles.scss.
@@ -126,7 +135,7 @@ export function isChosenName(alias: string): boolean {
                     (click)="onFieldClick()" />
                 <p class="note" id="pmd-display-name-hint">
                     {{ t('story.settings.account.name.count', { n: count(), max: max }) }}
-                    · {{ t('story.settings.account.name.hint', { max: max, days: days }) }}
+                    · {{ t('story.settings.account.name.hint', { max: max, count: changesPerWindow, hours: windowHours }) }}
                 </p>
                 <p class="error" id="pmd-display-name-error" aria-live="polite">
                     @if (shownError(); as why) {
@@ -154,12 +163,19 @@ export function isChosenName(alias: string): boolean {
                 <!-- Inside the form rather than in the frame's footer slot:
                      projection reaches only the frame's direct children, and
                      Save has to be this form's submit button. -->
+                <!-- Said before the button that does it, and tied to it: the
+                     player who reached for it feared it would cost a change. -->
+                <p class="note" id="pmd-display-name-free">{{ t('story.settings.account.name.pseudonymFree') }}</p>
                 <div class="actions">
                     <button type="submit" libGameBtn variant="secondary" class="save" [attr.aria-busy]="saving() || null">
                         {{ t('story.settings.account.name.save') }}
                     </button>
                     @if (chosen) {
-                    <button type="button" libGameBtn variant="secondary" class="use-pseudonym" (click)="usePseudonym()">
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="use-pseudonym"
+                        aria-describedby="pmd-display-name-free"
+                        (click)="usePseudonym()">
                         {{ t('story.settings.account.name.usePseudonym') }}
                     </button>
                     }
@@ -256,7 +272,9 @@ export class DisplayNameDialogComponent {
     private readonly data = inject<DisplayNameDialogData>(DIALOG_DATA);
 
     protected readonly max = PLAYER_NAME_LIMITS.maxUnits;
-    protected readonly days = PLAYER_NAME_LIMITS.changeCooldownDays;
+    /** How many new names api-time accepts in any rolling `windowHours` (owner 2026-12-19: twice a day). */
+    protected readonly changesPerWindow = PLAYER_NAME_LIMITS.changesPerWindow;
+    protected readonly windowHours = PLAYER_NAME_LIMITS.changeWindowHours;
     /** The chosen name shown now; null when other players see the pseudonym. */
     protected readonly chosen = isChosenName(this.data.current) ? this.data.current : null;
 
@@ -372,9 +390,10 @@ export class DisplayNameDialogComponent {
         switch (outcome.reason) {
             case 'cooldown': {
                 const date = this.formatDate(outcome.nextChangeAt);
+                const limit = { count: this.changesPerWindow, hours: this.windowHours };
                 return date
-                    ? this.t('story.settings.account.name.cooldown', { date })
-                    : this.t('story.settings.account.name.cooldownNoDate', { days: this.days });
+                    ? this.t('story.settings.account.name.cooldown', { ...limit, date })
+                    : this.t('story.settings.account.name.cooldownNoDate', limit);
             }
             case 'invalid':
                 return outcome.problem

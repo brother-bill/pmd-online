@@ -11,7 +11,8 @@ import type { PickupSfx } from '../../../shared/config/pickup-sfx.config';
  * - `ITEM_PICKED_UP`: the leader's own (a floor item, a Poké pile, a shop
  *   ware, a full-bag swap, a caught throw);
  * - `FLOOR_ITEMS_CONSUMED` with `cause: 'pickup'`: an ally's Pickup ability
- *   on floor entry, one sound for the whole batch;
+ *   on floor entry, one sound for the whole batch, or a wild the leader can
+ *   see picking an item up (`TurnEngine.wildPickUp`);
  * - `FloorSyncService.onPeerPickedUp`: a teammate's, once per fresh host
  *   verdict, so every screen in a party hears it.
  *

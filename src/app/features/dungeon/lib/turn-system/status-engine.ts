@@ -3,6 +3,7 @@ import type { TypeName } from '@pkmn/data';
 import { heldBonuses } from './held-item-gate';
 import { gameplayRng } from '../../../../shared/lib/util/rng';
 import { REACTIVE_STATE_RULES } from '../../../../shared/lib/pokemon-data/move-rules/counter';
+import { getMoveMechanics } from '../../../../shared/lib/pokemon-data';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { isAdjacent } from '../../../../shared/lib/grid/grid-util';
 import {
@@ -1496,7 +1497,18 @@ export function isPoisoned(entity: DungeonEntity): boolean {
  * statused, don't bother" for the AI.
  */
 export function hasAfflictingStatus(entity: DungeonEntity): boolean {
-    return getStatuses(entity).some(s => !STATUS_META[s.type].beneficial);
+    return getStatuses(entity).some(s => isAffliction(s.type));
+}
+
+/**
+ * The one read of "is this status a harm, not a boon?", per type. What every
+ * whole-body cure takes off: the team cures (`cureAfflictions`) and the two
+ * items whose list is `'all'`, the Heal Seed and the Lum Berry (owner,
+ * 2026-12-19, doc 06 §3.12: cures remove only bad statuses, so Slip,
+ * Invisible, the screens and the rest of the eater's own boons stay).
+ */
+export function isAffliction(type: StatusType): boolean {
+    return !STATUS_META[type].beneficial;
 }
 
 /**
@@ -1586,6 +1598,26 @@ export function encoredMove(entity: DungeonEntity): string | null {
  */
 export function tormentBlocksMove(entity: DungeonEntity, moveName: string): boolean {
     return hasStatus(entity, 'torment') && entity.stats.lastMoveUsed === moveName;
+}
+
+/**
+ * Blood Moon and Gigaton Hammer (doc 83 §3.8, `repeatLockout`): the user
+ * may not use the move twice running, unless that last use failed. No
+ * status holds it: it is read off the user's own record, the way Torment's
+ * is, so it binds every body with no state of its own.
+ *
+ * "Running" is `lastMoveUsed`'s sense of it: the regular attack is not a
+ * move and leaves the lock where it was, and so does a turn spent walking,
+ * waiting or using an item. Another move frees it, and so do the stairs
+ * (`clearFloorScopedPartyState`). A called move (Metronome's) records the
+ * caller, so a Gigaton Hammer that Metronome picked shuts nothing.
+ */
+export function repeatLockoutBlocksMove(entity: DungeonEntity, moveName: string): boolean {
+    return (
+        entity.stats.lastMoveUsed === moveName &&
+        entity.stats.lastMoveFailed !== true &&
+        getMoveMechanics(moveName).repeatLockout
+    );
 }
 
 /** The single move a Disable has sealed on this entity, or null. */
@@ -2641,7 +2673,7 @@ export class StatusEngine {
     cureAfflictions(entity: DungeonEntity, addMessage?: AddMessage): StatusType[] {
         const cured = getStatuses(entity)
             .map(s => s.type)
-            .filter(type => !STATUS_META[type].beneficial);
+            .filter(isAffliction);
         if (cured.length === 0) return [];
         for (const type of cured) {
             this.remove(entity, type);

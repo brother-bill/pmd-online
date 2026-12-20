@@ -1,7 +1,5 @@
 # 35 — Campaigns, and the story that comes to you
 
-<!-- doc-followups-baseline: 1 -->
-
 _Provenance: **written by the owner** (2026-09-20, `6d415c6`). Automated jobs have since edited it in place as each part shipped._
 
 **Status (2026-11-03): current, with a historical diagnosis.** The push model
@@ -465,3 +463,7 @@ square. That entry runs the existing hub flow and story moment; Guild Grounds
 continues to raise its own district entry. `spawn` chooses a cold-start location,
 not a beat's home or its delivery rules: station/district summons still use
 their existing scene handlers and are never marked by choosing a spawn.
+
+## §11 Open items
+
+- none (owned by doc 68: Act 2 is the next campaign, after its playout is approved) The first campaign after the main story (§9). This doc writes no story content, and the director, the registry and the scene wiring it describes all shipped.

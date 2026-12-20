@@ -700,6 +700,13 @@ export class DungeonGroundMenuComponent {
     protected readonly selectedIndex = signal(0);
     /** The bag item whose Use/Give/Throw submenu is open. */
     protected readonly pendingItemKey = signal('');
+    /**
+     * The bag stack that submenu was opened on, by index: the stack the
+     * action spends from (player report 2026-12-17, `spendStacks`). Every
+     * item action this menu submits carries it as `bagIndex` when the item
+     * has another stack to tell it from (`pickedStack`).
+     */
+    private pendingBagIndex: number | undefined;
     protected readonly itemActions = computed(() => {
         const item = getItemDef(this.pendingItemKey());
         const actions: ItemAction[] =
@@ -1729,7 +1736,7 @@ export class DungeonGroundMenuComponent {
         this.quickReturn = null;
         if (!this.uiSettings.quickSlotsInstant()) {
             this.holdPadConfirmThisPress();
-            this.openItemActions(item.itemKey, 'slot');
+            this.openItemActions(item.itemKey, 'slot', bagIndex);
             this.quickReturn = returnFocus ?? null;
             return;
         }
@@ -3054,7 +3061,7 @@ export class DungeonGroundMenuComponent {
             this.store.addMessage(this.stickyRefusal(item.itemKey));
             return;
         }
-        this.openItemActions(item.itemKey, 'bag');
+        this.openItemActions(item.itemKey, 'bag', index);
     }
 
     /**
@@ -3065,8 +3072,9 @@ export class DungeonGroundMenuComponent {
      * action, Use, or Throw for throw-only ammunition, which has no Use, so
      * the quick path is two presses.
      */
-    private openItemActions(itemKey: string, from: 'bag' | 'slot'): void {
+    private openItemActions(itemKey: string, from: 'bag' | 'slot', bagIndex: number): void {
         this.pendingItemKey.set(itemKey);
+        this.pendingBagIndex = bagIndex;
         if (from === 'bag') {
             this.pushMenu('item-action');
             return;
@@ -3180,7 +3188,7 @@ export class DungeonGroundMenuComponent {
         // and a solo run is exactly where the old automatic pick spent the
         // drink on whatever slot happened to be first.
         if (this.openRestoreMove(null)) return;
-        this.actionService.submitAction({ type: 'useItem', itemKey: this.pendingItemKey() });
+        this.actionService.submitAction({ type: 'useItem', itemKey: this.pendingItemKey(), ...this.pickedStack() });
         this.closeMenu();
     }
 
@@ -3242,6 +3250,7 @@ export class DungeonGroundMenuComponent {
         this.actionService.submitAction({
             type: 'useItem',
             itemKey: this.pendingItemKey(),
+            ...this.pickedStack(),
             ...(row.peerId ? { targetPeerId: row.peerId } : { targetId }),
         });
         this.closeMenu();
@@ -3290,6 +3299,7 @@ export class DungeonGroundMenuComponent {
         this.actionService.submitAction({
             type: 'useItem',
             itemKey: this.pendingItemKey(),
+            ...this.pickedStack(),
             ...(targetId ? { targetId } : {}),
             targetMove: moveName,
         });
@@ -3312,6 +3322,7 @@ export class DungeonGroundMenuComponent {
         this.actionService.submitAction({
             type: 'giveItem',
             itemKey: this.pendingItemKey(),
+            ...this.pickedStack(),
             targetId,
         });
         this.closeMenu();
@@ -3324,7 +3335,7 @@ export class DungeonGroundMenuComponent {
 
     protected sellSelectedItem(): void {
         if (!this.canSell()) return;
-        this.actionService.submitAction({ type: 'sellItem', itemKey: this.pendingItemKey() });
+        this.actionService.submitAction({ type: 'sellItem', itemKey: this.pendingItemKey(), ...this.pickedStack() });
         this.closeMenu();
     }
 
@@ -3337,7 +3348,8 @@ export class DungeonGroundMenuComponent {
      * The Items page's Sort (doc 85 §9 Q1, owner 2026-12-06): the run bag by
      * category, then registry order, in one store write
      * (`DungeonTurnStore.sortInventory`). Free: no turn, and nothing on the
-     * wire, since every item action names an `itemKey`, never a slot. The
+     * wire, since every item action names an `itemKey` (its `bagIndex` is
+     * local, and checked against the item when it is spent). The
      * cursor stays on the stack it was on, wherever that lands, and keeps
      * DOM focus in the list; a bag already in order says so instead.
      */
@@ -3362,17 +3374,39 @@ export class DungeonGroundMenuComponent {
             this.store.addMessage(this.stickyRefusal(item.itemKey));
             return;
         }
-        this.throwItem(item.itemKey);
+        this.throwItem(item.itemKey, this.stackChoice(item.itemKey, index));
     }
 
     /** Throw whatever the item-action submenu is open on. */
     protected throwPending(): void {
-        this.throwItem(this.pendingItemKey());
+        this.throwItem(this.pendingItemKey(), this.stackChoice(this.pendingItemKey(), this.pendingBagIndex));
     }
 
-    private throwItem(itemKey: string): void {
-        this.actionService.submitAction({ type: 'throwItem', itemKey });
+    private throwItem(itemKey: string, bagIndex: number | undefined): void {
+        this.actionService.submitAction({
+            type: 'throwItem',
+            itemKey,
+            ...(bagIndex === undefined ? {} : { bagIndex }),
+        });
         this.closeMenu();
+    }
+
+    /** The picked stack for the item-action submenu's action, when it is a choice. */
+    private pickedStack(): { bagIndex?: number } {
+        const bagIndex = this.stackChoice(this.pendingItemKey(), this.pendingBagIndex);
+        return bagIndex === undefined ? {} : { bagIndex };
+    }
+
+    /**
+     * `index` when it names one of SEVERAL stacks of the item, else
+     * undefined: with one stack there is nothing to choose between, and the
+     * action stays the plain item action it always was.
+     */
+    private stackChoice(itemKey: string, index: number | undefined): number | undefined {
+        if (index === undefined) return undefined;
+        const bag = this.inventoryItems();
+        if (bag[index]?.itemKey !== itemKey) return undefined;
+        return bag.filter(stack => stack.itemKey === itemKey).length > 1 ? index : undefined;
     }
 
     /**

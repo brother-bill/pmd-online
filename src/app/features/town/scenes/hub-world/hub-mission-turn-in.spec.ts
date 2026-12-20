@@ -21,6 +21,7 @@ import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import type { RankTier } from '../../../../shared/config/rank.config';
 import { DUNGEON_SPAWN_TABLES } from '../../../dungeon/config/dungeon-spawn-tables.generated';
 import { DungeonSpawnTablesService, type DungeonSpawnTables } from '../../../dungeon/services/dungeon-spawn-tables.service';
+import { claimRewardScene, dailyThanksKey } from '../../../dungeon/lib/missions/claim-reward-scene';
 import type { RewardSceneSpec } from '../../../story/lib/reward-scene';
 import { getStoryQuest, storyQuestToMission } from '../../../story/config/story-quests';
 import { RewardSceneService } from '../../../story/services/reward-scene.service';
@@ -177,7 +178,10 @@ interface Pending {
 describe('ArrivalTurnInService: the turn-in on arrival', () => {
     afterEach(() => TestBed.resetTestingModule());
 
-    function arrival(rows: PmdMissionDoc[], options: { holdServer?: boolean; tables?: () => Promise<DungeonSpawnTables>; crossed?: RankTier[] } = {}) {
+    function arrival(
+        rows: PmdMissionDoc[],
+        options: { holdServer?: boolean; tables?: () => Promise<DungeonSpawnTables>; crossed?: RankTier[]; skipInScene?: number } = {},
+    ) {
         const order: string[] = [];
         const pending: Pending[] = [];
         const paidIds: string[] = [];
@@ -233,6 +237,8 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
                         play: vi.fn(async (spec: RewardSceneSpec) => {
                             order.push('scene');
                             scenes.push(spec);
+                            // The player presses the box's Skip in this scene (1-based).
+                            if (scenes.length === options.skipInScene) spec.skip?.skip();
                             // A story scene hands the walker back when it ends.
                             walker.held = false;
                         }),
@@ -354,17 +360,62 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         expect(h.crashReports.wheres()).toEqual(['board/egg-tables']);
     });
 
-    it("a story quest plays its scene with the outro and no handout, then the ONE summary, then every tier's rank-up", async () => {
+    it("a story quest's scene reads its outro and hands over its rewards; the ONE summary follows, then every tier's rank-up", async () => {
         const quest = getStoryQuest('whismur-lost-sibling')!;
         const story = questDoc('whismur-lost-sibling', '2026-11-09T00:00:00.000Z');
         const job = dailyDoc(TODAY, 1);
         const h = arrival([job, story], { crossed: [RANK_TIERS[1]] });
         await h.run();
-        expect(h.order).toEqual([`pay:${story.id}`, `pay:${job.id}`, 'scene', 'summary:walker-held=true', 'rank-ups:2']);
-        expect(h.scenes).toHaveLength(1);
+        expect(h.order).toEqual([`pay:${story.id}`, `pay:${job.id}`, 'scene', 'scene', 'summary:walker-held=true', 'rank-ups:2']);
         expect(h.scenes[0].narration).toEqual(quest.outro);
-        expect(h.scenes[0].rewards).toEqual([]);
+        expect(h.scenes[0].rewards).toEqual(claimRewardScene(storyQuestToMission(quest)).rewards);
+        expect(h.scenes[0].rewards.length).toBeGreaterThan(0);
         expect(h.showRankUps).toHaveBeenCalledExactlyOnceWith([RANK_TIERS[1], RANK_TIERS[1]]);
+        expect(h.walker.held).toBe(false);
+    });
+
+    it('two daily jobs and a story quest: three scenes, oldest first, each its own client and rewards, then the summary (owner 2026-12-19)', async () => {
+        const story = questDoc('whismur-lost-sibling', '2026-11-09T00:00:00.000Z');
+        const first = dailyDoc(TODAY, 1);
+        const second = dailyDoc(TODAY, 2);
+        const h = arrival([second, story, first]);
+        await h.run();
+        expect(h.order).toEqual([
+            `pay:${story.id}`, `pay:${first.id}`, `pay:${second.id}`,
+            'scene', 'scene', 'scene',
+            'summary:walker-held=true',
+            'rank-ups:0',
+        ]);
+        const missions = [story, first, second].map(doc => doc.missionJson as unknown as Mission);
+        for (const [i, mission] of missions.entries()) {
+            const expected = claimRewardScene(mission, i === 0 ? getStoryQuest('whismur-lost-sibling')!.outro : undefined);
+            expect(h.scenes[i].thankers).toEqual(expected.thankers);
+            expect(h.scenes[i].rewards).toEqual(expected.rewards);
+        }
+        expect(h.scenes[1].thankers[0].lines).toEqual([{ key: dailyThanksKey(first.id) }]);
+        expect(h.scenes[2].thankers[0].lines).toEqual([{ key: dailyThanksKey(second.id) }]);
+        // Presentation only: no scene is handed a grant; every job was paid before the first.
+        expect(h.scenes.every(scene => scene.grant === undefined)).toBe(true);
+        expect(h.pay).toHaveBeenCalledTimes(3);
+        // One Skip for the whole batch.
+        expect(new Set(h.scenes.map(scene => scene.skip)).size).toBe(1);
+        expect(h.summaries[0].rows.map(row => row.paid)).toEqual([true, true, true]);
+    });
+
+    it('Skip in the first scene plays no more scenes, and the summary and rank-ups still follow', async () => {
+        const story = questDoc('whismur-lost-sibling', '2026-11-09T00:00:00.000Z');
+        const first = dailyDoc(TODAY, 1);
+        const second = dailyDoc(TODAY, 2);
+        const h = arrival([story, first, second], { skipInScene: 1, crossed: [RANK_TIERS[1]] });
+        await h.run();
+        expect(h.order).toEqual([
+            `pay:${story.id}`, `pay:${first.id}`, `pay:${second.id}`,
+            'scene',
+            'summary:walker-held=true',
+            'rank-ups:3',
+        ]);
+        expect(h.paidIds).toEqual([story.id, first.id, second.id]);
+        expect(h.summaries[0].rows).toHaveLength(3);
         expect(h.walker.held).toBe(false);
     });
 

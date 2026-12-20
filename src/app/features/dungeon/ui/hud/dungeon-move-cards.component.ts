@@ -6,10 +6,14 @@ import type { MoveSlotSnapshot } from '../../lib/turn-system';
 import {
     moveDetails,
     moveRangeShortKey,
+    moveRankAria,
+    moveRankProgressFor,
     MOVE_RANGE_SHORT_KEYS,
     type MoveDetails,
+    type MoveRankProgress,
     type PMDMoveRange,
 } from '../../../../shared/lib/pokemon-data';
+import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -62,6 +66,8 @@ interface MoveCard {
     readonly pips: readonly boolean[];
     /** The card's colours from its move's type (null for an empty slot). */
     readonly tint: TypeTint | null;
+    /** The move's rank chip and bar (doc 87 §7), or null where none shows. */
+    readonly rank: MoveRankProgress | null;
 }
 
 /**
@@ -69,6 +75,10 @@ interface MoveCard {
  * ticket H3): slot key and name, type chip and range, category and power,
  * PP and its pips, and the states a card can be in, each said in words as
  * well as drawn (sealed, shut by a status, no PP, allies in range, linked).
+ * After its type and range, the move's rank: the move lists' chip and exp bar
+ * (`MoveRankMeterComponent`, compact; player request 2026-12-18, owner
+ * 2026-12-19), drawn only where the slot carries the team's rank points and
+ * the move ranks, and said in the card's name after its PP.
  *
  * Click, tap or the slot's key (1-4 by default, `dhud.move-*`, handled by
  * the overlay) casts it through `castMoveSlot`, the one guard the move
@@ -82,7 +92,7 @@ interface MoveCard {
  *
  * Each card is a `libGameBtn` in a `libRovingToolbar` named "Moves"; its
  * accessible name is the whole card in order ("1, Tackle, Normal, Front,
- * Physical · 35, 35 of 35 PP"). A refused card stays focusable and says why
+ * Physical · 35, 35 of 35 PP, Rank 2 of 5, 32 of 50 points"). A refused card stays focusable and says why
  * in its name, `aria-disabled`, so a screen reader can still read it. A dry
  * card is not disabled, because pressing it does something: its state word
  * stays "No PP", and its name adds "press to restore". A
@@ -93,7 +103,14 @@ interface MoveCard {
     selector: 'app-dungeon-move-cards',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective, TypeIconComponent, HudIconComponent],
+    imports: [
+        LibGameButtonDirective,
+        LibRovingToolbarDirective,
+        LibRovingToolbarItemDirective,
+        TypeIconComponent,
+        HudIconComponent,
+        MoveRankMeterComponent,
+    ],
     template: `
         <div class="cards" data-hud-obstacle libRovingToolbar [attr.aria-label]="t('dungeon.hud.moves.aria')">
             @for (card of shownCards(); track card.index) {
@@ -123,7 +140,9 @@ interface MoveCard {
                      all fit on the same row"): key, name and the type's
                      badge; the type and range words with any state; then
                      category, power and PP together. The pips run along the
-                     foot. A wider card buys the bar its lost height. -->
+                     foot. A wider card buys the bar its lost height. The
+                     move's rank closes the second row, its words in the
+                     card's name: the first row's name has no room to give. -->
                 <span class="row head">
                     <span class="key" aria-hidden="true">{{ slotKey(card.index) }}</span>
                     <span class="name" lang="en">{{ card.slot.name }}</span>
@@ -131,6 +150,9 @@ interface MoveCard {
                 </span>
                 <span class="row sub" aria-hidden="true">
                     <span class="words"><span class="type-word">{{ details.type }}</span> · {{ t(rangeKey(details.range)) }}</span>
+                    @if (card.rank; as rank) {
+                    <app-move-rank-meter class="rank" compact [progress]="rank" />
+                    }
                     @if (card.refusal === 'sealed') {
                     <span class="state">{{ t('dungeon.hud.moves.sealed') }}</span>
                     } @else if (card.refusal === 'locked' && card.slot.lockedBy) {
@@ -261,6 +283,7 @@ interface MoveCard {
             }
 
             .key,
+            .rank,
             .type-badge,
             .power,
             .pp,
@@ -303,6 +326,12 @@ interface MoveCard {
 
             .words {
                 flex: 0 1 auto;
+            }
+
+            /* The rank keeps the row's right end, before any state word,
+               and the type and range words give way to it. */
+            .rank {
+                margin-left: auto;
             }
 
             .type-word {
@@ -520,6 +549,7 @@ export class DungeonMoveCardsComponent {
                 alliesInBlast: slot?.alliesInBlast ?? 0,
                 pips: Array.from({ length: MOVE_CARD_PIPS }, (_, i) => i < filled),
                 tint: details ? typeTint(details.type, DHUD_PANEL_BG) : null,
+                rank: slot ? moveRankProgressFor(slot.name, slot.rankPoints) : null,
             };
         });
     });
@@ -558,6 +588,10 @@ export class DungeonMoveCardsComponent {
             this.powerText(details),
             this.t('dungeon.hud.moves.pp_aria', { current: slot.currentPp, max: slot.maxPp }),
         ];
+        if (card.rank) {
+            const { key, params } = moveRankAria(card.rank);
+            parts.push(this.t(key, params));
+        }
         if (card.refusal === 'sealed') parts.push(this.t('dungeon.hud.moves.sealed'));
         else if (card.refusal === 'locked' && slot.lockedBy) parts.push(this.t(MOVE_LOCK_REASON_KEYS[slot.lockedBy]));
         else if (card.refusal === 'no-pp') parts.push(this.t('dungeon.hud.moves.no_pp'), this.t('dungeon.hud.moves.restore_aria'));

@@ -399,3 +399,11 @@ The existing handbook remains an English edition. Journal chrome and the
 Co-op turns subsection are translated into en/es/ja. The subsection cites
 doc 10 §2.1: danger-scoped rounds, five tiles, a per-player 25-second clock,
 and exempt cutscene readers. No server authority or new co-op rule is added.
+
+## Open items
+
+- none (nothing left undone: all seven §3 decisions and §4's doc edits
+  landed by 2026-10-13, and the "Not in scope" findings have since been
+  answered in code: the Post Office and Guild Grounds read
+  `isRemembered('post')` and `isRemembered('yard')`, and the four dialogs
+  load portraits through the shared `PortraitLoaderService`)

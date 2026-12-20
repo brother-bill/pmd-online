@@ -532,7 +532,8 @@ export const EVOLUTION_SECTION: WikiSection = {
         { title: 'Rockruff and the hour', paragraphs: [
             `Rockruff evolves into the Lycanroc of the hour on the town clock, the clock the sky in town follows: ${listAnd(ROCKRUFF_EVOLUTIONS.map(evo => `${evo.species} ${evo.condition}`))}.`,
             'The Luminous Spring lists all three forms with their hours written out in your own time, and says what time it is on the town clock. Only the form whose hours it is now can be picked, so to get Lycanroc-Midnight, bring a Rockruff of the right level to the Spring at night on the town clock.',
-            'A Lycanroc can change into the form of the hour at the Luminous Spring, free and as often as you like: bring it at night on the town clock and it may become Lycanroc-Midnight. Its level, moves, IQ, held item and nickname stay the same.',
+            'A Lycanroc\'s form is permanent: the form a Rockruff evolves into is the one it keeps, so choose the hour before you evolve it.',
+            'A Lycanroc you already had before this rule came in may change once, free, into the form of the hour at the Luminous Spring: bring it at night on the town clock and it may become Lycanroc-Midnight. Its level, moves, IQ, held item and nickname stay the same, and after that one change its form is permanent too.',
         ], difference: 'In the main series only a Rockruff with Own Tempo becomes Dusk Form, in one evening hour. Here any Rockruff can, for the whole dusk.',
         figure: ROCKRUFF_CHART },
         { title: 'Evolution items', paragraphs: [
