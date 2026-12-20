@@ -33,7 +33,7 @@ import { enemySpringsTrap, trapUseLimit } from '../../shared/config/trap-rules';
 import { TOWN_FEATURES, type TownFeatureId } from '../../shared/config/town/town-features';
 import { STATUS_META, wonderTileCureLists } from '../dungeon/lib/turn-system/status-engine';
 import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
-import { bossRecruitChance, recruitLevelBand } from '../dungeon/lib/progression/recruitment';
+import { RECRUIT_KNOCKOUTS, bossRecruitChance, recruitLevelBand, type RecruitKnockout } from '../dungeon/lib/progression/recruitment';
 import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
 import { evolutionTargets } from '../dungeon/lib/progression/evolution';
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
@@ -705,6 +705,28 @@ export const RECRUIT_FLAT = Object.entries(PMD_RECRUIT_DATA)
     .filter(([, data]) => !data.fixed && !data.boostable)
     .map(([id, data]) => ({ species: speciesNameOf(id), rate: data.baseRate }))
     .sort((a, b) => a.species.localeCompare(b.species));
+
+/** How each knockout in `RECRUIT_KNOCKOUTS` is named on the page. */
+const RECRUIT_KNOCKOUT_WORDS: Record<RecruitKnockout, string> = {
+    'leader-move': 'a move',
+    'leader-thrown-item': 'a thrown item',
+    'leader-regular-attacks-only': 'regular attacks alone',
+    partner: 'your partner',
+    status: 'a status such as poison',
+    trap: 'a trap',
+};
+
+/**
+ * The Recruiting topic's rule line, written from `RECRUIT_KNOCKOUTS`, the
+ * table `recruit-knockouts.spec.ts` plays through the engine.
+ */
+export const RECRUIT_KNOCKOUT_LINE =
+    `Your leader’s knockout can recruit, whatever landed it: ${listOr(RECRUIT_KNOCKOUTS.filter(row => row.recruits).map(row => RECRUIT_KNOCKOUT_WORDS[row.blow]))}. ` +
+    `A Pokémon that falls to ${listOr(RECRUIT_KNOCKOUTS.filter(row => !row.recruits).map(row => RECRUIT_KNOCKOUT_WORDS[row.blow]))} never asks to join. ` +
+    'Explorers of Sky has no regular-attack rule for recruiting either: there too, regular attacks alone change only the experience a foe pays.';
+
+/** Where the Recruiting line's Explorers of Sky rule is written down. */
+export const RECRUIT_EOS_SOURCE = { label: 'Recruitment in Explorers of Sky (Bulbapedia)', href: 'https://bulbapedia.bulbagarden.net/wiki/Recruitment' };
 
 /** Everything that moves a wild Pokémon's recruit chance, and whose counts (`wildRecruitChance`, `leaderRecruitMods`). */
 export const RECRUIT_FACTOR_TABLE: WikiTable = {
@@ -2856,12 +2878,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Five things set the chance, and they add up: the species, your leader’s level, your team rank, a Friend Bow on your leader and your leader’s Fast Friend skill. Nothing else moves it.',
                 `IQ alone does not help. Gummis raise IQ, and IQ counts only once it brings your leader Fast Friend, at IQ ${FAST_FRIEND?.iqvReq ?? ''} for IQ groups ${FAST_FRIEND ? listAnd(FAST_FRIEND.groups.split('')) : ''}. See Gummis and IQ below.`,
             ], bullets: [
-                'Only your leader’s knockout can recruit. A Pokémon your partner knocks out never asks to join.',
+                RECRUIT_KNOCKOUT_LINE,
                 'Only your leader’s held item counts. A Friend Bow on your partner does nothing for recruiting.',
                 `${listAnd([...RECRUIT_ALWAYS])} always join.`,
                 ...RECRUIT_FLAT.length > 0 ? [`${listAnd(RECRUIT_FLAT.map(row => row.species))} join at a flat ${listOr([...new Set(RECRUIT_FLAT.map(row => percent(row.rate)))])} that no bonus changes.`] : [],
                 `No Pokémon asks to join in the ${PIT_NAME}, the dojo or the tutorial, or while your roster holds ${commas(BALANCE.rosterCap)} Pokémon.`,
-            ], table: RECRUIT_FACTOR_TABLE },
+            ], table: RECRUIT_FACTOR_TABLE, links: [RECRUIT_EOS_SOURCE] },
             { title: 'Gummis and IQ', paragraphs: [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
