@@ -1,3 +1,4 @@
+import { isRecord } from '../../../shared/lib/util/is-record';
 import type { PmdLocalKind } from './database.schema';
 import type {
     PmdFurnitureTransfer,
@@ -19,8 +20,9 @@ import type {
  * over `FakeCollection` (`database.testing.ts`), so a store's spec proves the
  * adapter the store runs on.
  *
- * NOT used by the game yet: `pmdLocal` is unregistered until the switch (doc
- * 74 §8, ticket 2).
+ * Every reader and writer of `pmdLocal` goes through here (doc 74 §4.4): the
+ * schema does not tie a row's `kind` to its sub-object, so the adapter is
+ * what guarantees each row carries its kind's (`local-rows.spec.ts`).
  */
 
 /** The row each kind stores, verbatim: exactly what its collection held. */
@@ -91,7 +93,12 @@ export interface LocalRows<K extends PmdLocalKind> {
      * `{ kind, '<kind>.status': 'queued' }`.
      */
     find(selector?: Record<string, unknown>, options?: { limit?: number }): Promise<LocalRowDoc<K>[]>;
-    /** Rejects when the row's id is already there, as RxDB's insert does (CONFLICT). */
+    /**
+     * Rejects when the row's id is already there, as RxDB's insert does
+     * (CONFLICT), with the conflict's stored document read as the ROW
+     * (`rowConflict`), so `storedDocOnConflict(error, id)` answers as it did
+     * on the collection this kind replaced.
+     */
     insert(row: PmdLocalRowOf[K]): Promise<void>;
     upsert(row: PmdLocalRowOf[K]): Promise<void>;
 }
@@ -118,6 +125,28 @@ export function localSelector(kind: PmdLocalKind, selector: Record<string, unkno
         out[`${kind}.${field}`] = condition;
     }
     return out;
+}
+
+/**
+ * RxDB's CONFLICT on a `pmdLocal` insert, with its stored document
+ * (`parameters.writeError.documentInDb`) replaced by the row it holds under
+ * `kind`, storage fields kept: the error the kind's own collection raised.
+ * A singleton's find-or-insert reads the winner from it
+ * (`storedDocOnConflict`, the install row, PMD-ONLINE-4J). Any other error,
+ * or a stored document of another kind, is returned as it came.
+ */
+export function rowConflict(error: unknown, kind: PmdLocalKind): unknown {
+    if (!isRecord(error) || error['code'] !== 'CONFLICT' || !isRecord(error['parameters'])) return error;
+    const writeError = error['parameters']['writeError'];
+    const stored = isRecord(writeError) ? writeError['documentInDb'] : undefined;
+    const row = isRecord(stored) && stored['kind'] === kind ? stored[kind] : undefined;
+    if (!isRecord(writeError) || !isRecord(stored) || !isRecord(row)) return error;
+    const storageFields = Object.fromEntries(Object.entries(stored).filter(([field]) => field.startsWith('_')));
+    error['parameters'] = {
+        ...error['parameters'],
+        writeError: { ...writeError, documentInDb: { ...row, ...storageFields } },
+    };
+    return error;
 }
 
 export function localRows<K extends PmdLocalKind>(collection: PmdLocalCollection, kind: K): LocalRows<K> {
@@ -155,7 +184,11 @@ export function localRows<K extends PmdLocalKind>(collection: PmdLocalCollection
             return (await collection.find(query).exec()).map(wrap);
         },
         async insert(row) {
-            await collection.insert(toLocalRow(kind, row));
+            try {
+                await collection.insert(toLocalRow(kind, row));
+            } catch (error) {
+                throw rowConflict(error, kind);
+            }
         },
         async upsert(row) {
             await collection.upsert(toLocalRow(kind, row));

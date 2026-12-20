@@ -5,7 +5,8 @@ import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'r
 import { addRxPlugin, removeRxDatabase } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { validatedSaveStorage } from './save-validation';
-import { pmdBagMigrations, pmdBagSchema, pmdRunStateSeedsMigration, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionMigrations, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdTradeSchema, pmdInstallSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
+import { RETIRED_SAVE_COLLECTIONS, foldRank, pmdBagMigrations, pmdBagSchema, pmdRunStateSeedsMigration, pmdHomeSchema, pmdLocalSchema, pmdMissionMigrations, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema } from './database.schema';
+import { localRows, type PmdLocalRow } from './local-rows';
 import type {
     PendingPrize,
     QueuedAcquisition,
@@ -53,7 +54,7 @@ import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watch
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
 import { SAVE_STORAGE_UNAVAILABLE_REPORT, saveStorageUnavailable, type SaveStorageUnavailable } from './save-storage-unavailable';
-import type { FoldOrphan } from './save-fold';
+import type { FoldOrphan, SaveFold } from './save-fold';
 import { storedDocOnConflict } from './stored-doc-on-conflict';
 import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
@@ -891,18 +892,17 @@ export interface PmdHome {
 }
 
 export interface DatabaseCollections {
-    quizAnswers: RxCollection<QuizAnswer>;
     pmdProgress: RxCollection<PmdProgress>;
     pmdProfile: RxCollection<PmdProfile>;
     pmdRoster: RxCollection<PmdRosterEntry>;
     pmdBag: RxCollection<PmdBagEntry>;
     pmdStorage: RxCollection<PmdBagEntry>;
     pmdMissions: RxCollection<PmdMissionDoc>;
-    pmdPendingGrants: RxCollection<PmdPendingGrant>;
-    pmdUnlockLedger: RxCollection<PmdUnlockLedgerRow>;
-    pmdFurnitureTransfers: RxCollection<PmdFurnitureTransfer>;
-    pmdTrades: RxCollection<PmdTrade>;
-    pmdInstall: RxCollection<PmdInstall>;
+    /**
+     * The local-only rows, one kind per collection it replaced (doc 74):
+     * read and written through `localRows(pmdLocal, kind)`, never directly.
+     */
+    pmdLocal: RxCollection<PmdLocalRow>;
     pmdRunState: RxCollection<PmdRunState>;
     pmdHome: RxCollection<PmdHome>;
     pmdTownRecords: RxCollection<PmdTownRecords>;
@@ -923,21 +923,16 @@ export type OpaqueCollection = RxCollection<Record<string, unknown>>;
  * enforces only at runtime, on a player's machine: a schema at version N needs a
  * strategy for every version 1..N. v6 of pmdTownRecords shipped without one on
  * 2026-09-28 and no existing save could open (RxDB DM4).
+ *
+ * At most 13 of them (`save-collection-cap.spec.ts`): rxdb 17's free tier
+ * opens no more (doc 74 §1). A local-only record is a `pmdLocal` kind, and a
+ * name in `RETIRED_SAVE_COLLECTIONS` is never registered again.
+ *
+ * The logger went unused when `quizAnswers`, whose strategy logged, became a
+ * `pmdLocal` kind (doc 74); the parameter stays for its callers.
  */
-export function saveCollections(logger: Pick<LoggerService, 'info'>) {
+export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
     return {
-        quizAnswers: {
-            schema: quizAnswerSchema,
-            migrationStrategies: {
-                // Add strategies when you increment schema version
-                1: (oldDoc: unknown) => {
-                    logger.info('Migrating document from v0 to v1:', oldDoc);
-                    return oldDoc;
-                },
-            },
-            // Set to false to handle migrations manually
-            autoMigrate: false,
-        },
         pmdProgress: {
             schema: pmdProgressSchema,
             // v1 added optional firstClearedAt; v2 added optional
@@ -1040,34 +1035,14 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // its `items` to `rewardItemIds`; see `pmdMissionMigrations`.
             migrationStrategies: pmdMissionMigrations,
         },
-        // New collection, version 0 — nothing to migrate. A save
-        // that predates it simply arrives with no owed grants,
-        // which is exactly what it had.
-        pmdPendingGrants: {
-            schema: pmdPendingGrantSchema,
-        },
-        // New at version 0 too. A save that predates the unlock audit
-        // ledger arrives with an empty outbox, which is exactly right:
-        // what it already unlocked is what the one-time `baseline`
-        // event states, not a backlog to invent rows for.
-        pmdUnlockLedger: {
-            schema: pmdUnlockLedgerSchema,
-        },
-        // Also new at version 0: a save that predates it arrives with
-        // no in-flight transfers, which is what it had.
-        pmdFurnitureTransfers: {
-            schema: pmdFurnitureTransferSchema,
-        },
-        // New at version 0 as well (doc 54 §4.1): a save that predates
-        // player trade arrives with no trades in flight, which is what
-        // it had.
-        pmdTrades: {
-            schema: pmdTradeSchema,
-        },
-        // New at version 0 (#3524): a save that predates it mints its
-        // install id on its next boot.
-        pmdInstall: {
-            schema: pmdInstallSchema,
+        // New at version 0 (doc 74): the six local-only collections'
+        // rows, one kind each, so the save opens within rxdb 17's cap
+        // of 13. A save that predates it has its six collections folded
+        // in on its first open (`saveFolds()`); a new save starts empty.
+        // A new local-only record is a new kind here, never a new
+        // collection (doc 74 §4.4).
+        pmdLocal: {
+            schema: pmdLocalSchema,
         },
         pmdHome: {
             schema: pmdHomeSchema,
@@ -1138,6 +1113,44 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 19: (d: unknown) => d,
             },
         },
+    };
+}
+
+/**
+ * The folds that move a pre-merge save's six local-only collections into
+ * `pmdLocal` (doc 74 §5), in `RETIRED_SAVE_COLLECTIONS`' order: quiz,
+ * install, unlock, transfer, trade, grant. Grants go last, so a fold that
+ * fails partway leaves the owed items in their own collection longest.
+ *
+ * Run by `openSaveDatabase` on every open, after the collections are open
+ * and migrated and before `ready`; on a save already folded each one costs
+ * one read of the internal store. They stay in the code for good (§5.6): a
+ * save last opened before the switch can come back months later.
+ */
+export function saveFolds(): SaveFold[] {
+    return RETIRED_SAVE_COLLECTIONS.map(retired => ({
+        from: retired.name,
+        into: 'pmdLocal',
+        kind: retired.kind,
+        ref: row => row['id'] as string,
+        precedence: foldRank(retired.precedence),
+    }));
+}
+
+/**
+ * The schema version of each collection the storage serves, for
+ * `retireMigratedStorage`: this build's collections at their versions, and
+ * every retired collection above any version it was ever stored at. So the
+ * fold's removal of a retired collection (doc 74 §5.2 step 4) deletes its
+ * IndexedDB databases too, as a migration's removal of an old version does,
+ * and a tab still on the pre-merge build is told its save moved (the
+ * "save closed, reload" prompt) rather than left on a collection RxDB took
+ * away under it (doc 74 §5.5).
+ */
+export function saveStorageVersions(creators: Readonly<Record<string, RxCollectionCreator>>): Record<string, number> {
+    return {
+        ...Object.fromEntries(RETIRED_SAVE_COLLECTIONS.map(retired => [retired.name, Number.POSITIVE_INFINITY])),
+        ...Object.fromEntries(Object.entries(creators).map(([name, creator]) => [name, creator.schema.version])),
     };
 }
 
@@ -1255,7 +1268,7 @@ export class DatabaseService {
                     },
                 }),
             ) as RxStorage<unknown, unknown>,
-            Object.fromEntries(Object.entries(this.collectionCreators).map(([name, creator]) => [name, creator.schema.version])),
+            saveStorageVersions(this.collectionCreators),
             name => this.retireDatabase(name),
         ),
         () => this.closedSave.writable(),
@@ -1334,6 +1347,7 @@ export class DatabaseService {
                     name: this.DB_NAME,
                     storage: this.storage,
                     collections: this.collectionCreators,
+                    folds: saveFolds(),
                     onMigrationReset: reset => this.reportMigrationReset(reset),
                     onFoldOrphan: orphan => this.reportFoldOrphan(orphan),
                 }),
@@ -2050,7 +2064,7 @@ export class DatabaseService {
     /** Within full-save replacement: these goods belong to the old local intent. */
     async clearTutorialSkipGrants(): Promise<void> {
         const collections = await this.collections();
-        const docs = await collections.pmdPendingGrants.find().exec();
+        const docs = await localRows(collections.pmdLocal, 'grant').find();
         for (const doc of docs) if (tutorialSkipGrantOwner(doc.id) !== null) await doc.remove();
     }
 
@@ -2113,9 +2127,9 @@ export class DatabaseService {
         // Waits for the open save, like every other read and write: before
         // the first open or during a recreate this was a thrown "Database not
         // initialized".
-        const { quizAnswers } = await this.collections();
+        const { pmdLocal } = await this.collections();
         try {
-            await quizAnswers.insert({
+            await localRows(pmdLocal, 'quiz').insert({
                 id: `${questionId}_${Date.now()}`,
                 questionId,
                 selectedOption,

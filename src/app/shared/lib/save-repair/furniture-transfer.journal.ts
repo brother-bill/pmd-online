@@ -5,10 +5,11 @@ import {
     type PmdFurnitureTransferDirection,
     type PmdFurnitureTransferOutcome,
 } from '../../../core/services/database/database.service';
+import { localRows } from '../../../core/services/database/local-rows';
 
 /**
- * The in-flight furniture transfer ledger (pmdFurnitureTransfers) and
- * nothing else — the same split as PendingGrantStore, and for the same
+ * The in-flight furniture transfer ledger (`pmdLocal` kind `transfer`, the
+ * `pmdFurnitureTransfers` collection until doc 74's switch) and nothing else — the same split as PendingGrantStore, and for the same
  * reason: SaveService writes rows here, so this half may touch the database
  * and nothing more. The repair that reads the rows lives in
  * FurnitureTransferRecovery, which injects SaveService back.
@@ -57,7 +58,7 @@ export class FurnitureTransferJournal {
             status: 'open',
             createdAt: new Date().toISOString(),
         };
-        await collections.pmdFurnitureTransfers.upsert(row);
+        await localRows(collections.pmdLocal, 'transfer').upsert(row);
         return id;
     }
 
@@ -69,7 +70,7 @@ export class FurnitureTransferJournal {
     async settle(id: string, outcome: PmdFurnitureTransferOutcome): Promise<void> {
         try {
             const collections = await this.db.collections();
-            const doc = await collections.pmdFurnitureTransfers.findOne(id).exec();
+            const doc = await localRows(collections.pmdLocal, 'transfer').findOne(id);
             if (!doc || doc.status !== 'open') return;
             await doc.incrementalPatch({
                 status: 'settled',
@@ -86,9 +87,7 @@ export class FurnitureTransferJournal {
     /** Every unfinished transfer, oldest first — repair order is arrival order. */
     async pending(): Promise<PmdFurnitureTransfer[]> {
         const collections = await this.db.collections();
-        const docs = await collections.pmdFurnitureTransfers
-            .find({ selector: { status: 'open' } })
-            .exec();
+        const docs = await localRows(collections.pmdLocal, 'transfer').find({ status: 'open' });
         return docs
             .map(d => d.toJSON() as PmdFurnitureTransfer)
             .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
@@ -102,16 +101,14 @@ export class FurnitureTransferJournal {
      */
     async clear(): Promise<void> {
         const collections = await this.db.collections();
-        for (const doc of await collections.pmdFurnitureTransfers.find().exec()) {
+        for (const doc of await localRows(collections.pmdLocal, 'transfer').find()) {
             await doc.remove();
         }
     }
 
     private async prune(keep = FurnitureTransferJournal.TOMBSTONE_LIMIT): Promise<void> {
         const collections = await this.db.collections();
-        const docs = await collections.pmdFurnitureTransfers
-            .find({ selector: { status: 'settled' } })
-            .exec();
+        const docs = await localRows(collections.pmdLocal, 'transfer').find({ status: 'settled' });
         if (docs.length <= keep) return;
         const stale = docs
             .map(doc => ({ doc, at: (doc.toJSON() as PmdFurnitureTransfer).settledAt ?? '' }))

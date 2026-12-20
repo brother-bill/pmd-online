@@ -22,7 +22,7 @@ import { SaveService } from '../../../core/services/save/save.service';
 import { DatabaseService, type PmdRunState } from '../../../core/services/database/database.service';
 import {
     pmdBagSchema,
-    pmdPendingGrantSchema,
+    pmdLocalSchema,
     pmdProfileSchema,
     pmdRunStateSchema,
     pmdStorageSchema,
@@ -63,7 +63,7 @@ async function harness() {
         pmdBag: { schema: pmdBagSchema, migrationStrategies: identity(pmdBagSchema.version) },
         pmdStorage: { schema: pmdStorageSchema, migrationStrategies: identity(pmdStorageSchema.version) },
         pmdRunState: { schema: pmdRunStateSchema, migrationStrategies: identity(pmdRunStateSchema.version) },
-        pmdPendingGrants: { schema: pmdPendingGrantSchema, migrationStrategies: identity(pmdPendingGrantSchema.version) },
+        pmdLocal: { schema: pmdLocalSchema, migrationStrategies: identity(pmdLocalSchema.version) },
     });
     const db = Object.assign(Object.create(DatabaseService.prototype), {
         database: opened,
