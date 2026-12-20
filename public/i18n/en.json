@@ -2272,6 +2272,7 @@
         },
         "hub": {
             "party_missions": {
+                "gathering": "Gathering the party…",
                 "story_choice": "Your party carries different side quests here. Whose side quest should this expedition advance?"
             },
             "raid": {
