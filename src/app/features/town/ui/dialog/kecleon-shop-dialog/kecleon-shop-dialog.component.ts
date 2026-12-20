@@ -7,8 +7,10 @@ import {
     Injector,
     afterNextRender,
     computed,
+    effect,
     inject,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import type { Provider } from '@angular/core';
@@ -125,6 +127,14 @@ import { OnlineUnavailableComponent } from '../../../../../shared/components/onl
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { SWATCH_FIT_TABLE } from '../../../../../shared/lib/home-layout/swatch-fit.token';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
+import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import {
+    tmLearners,
+    tmLearnersCellPhrase,
+    tmLearnersLine,
+    tmMoveOf,
+    type TmLearners,
+} from '../../../lib/tm-learners';
 
 interface BagRow {
     itemId: string;
@@ -630,6 +640,7 @@ const WARES_KEEPER_SPECIES = 'sudowoodo';
                                 [detail]="t('story.shop.grid.price', { price: item.price })"
                                 detailTone="price"
                                 [mark]="markFor(item)"
+                                [flag]="flagFor(item)"
                                 [tone]="item.disabled ? 'blocked' : 'plain'"
                                 [active]="slot.active"
                                 ngGridCellWidget
@@ -1298,6 +1309,20 @@ export class KecleonShopDialogComponent {
     /** The one icon grid: what it points at is what the Buy panel shows. */
     private readonly grid = viewChild<PmdIconGridDirective<ShopRow>>('grid');
 
+    /**
+     * Who of the player's Pokémon can learn each TM on show, by move
+     * (`tm-learners.ts`; Discord 12-11, owner-approved 2026-12-19): the
+     * tile's ✓, the label's words and the Buy panel's list of names. A move
+     * not in the map yet is still being read, and says so.
+     */
+    protected readonly tmLearners = signal<ReadonlyMap<string, TmLearners>>(new Map());
+    /** The roster, read once, on the first TM row: nothing a counter sells changes it. */
+    private tmRoster: Promise<readonly PmdRosterEntry[] | null> | null = null;
+    /** Species answers already read, so a refreshed shelf reads nothing twice. */
+    private readonly learnsetCache = new Map<string, Promise<boolean>>();
+    /** Moves whose learners are being read or have been. */
+    private readonly tmLearnersAsked = new Set<string>();
+
     protected t(key: string, params?: Record<string, string | number>): string {
         return this.trans.instant(key, params) as string;
     }
@@ -1633,6 +1658,7 @@ export class KecleonShopDialogComponent {
             sub: this.cellDetail(row),
             description: this.describe(row.key),
             kind: this.t(wareKindKey(row.key)),
+            note: this.learnerNote(row.key),
         };
     });
 
@@ -1647,6 +1673,11 @@ export class KecleonShopDialogComponent {
     });
 
     constructor() {
+        // Whichever tab is showing, a TM on it gets its learners read.
+        effect(() => {
+            const moves = this.rows().flatMap(row => tmMoveOf(row.key) ?? []);
+            untracked(() => this.readTmLearners(moves));
+        });
         if (this.kind === 'wares') {
             // api-time's day stock: no rank term, one list for everyone.
             void this.reloadWares();
@@ -2023,7 +2054,56 @@ export class KecleonShopDialogComponent {
 
     /** The whole cell in words — what a screen reader hears on focus. */
     protected cellLabel(row: ShopRow): string {
-        return `${row.name}, ${this.cellDetail(row)}`;
+        const learners = this.learnerPhrase(row);
+        return `${row.name}, ${this.cellDetail(row)}${learners ? `, ${learners}` : ''}`;
+    }
+
+    /** A TM's "2 of your Pokémon can learn it" for its cell's label; empty otherwise. */
+    private learnerPhrase(row: ShopRow): string {
+        const move = tmMoveOf(row.key);
+        return move ? tmLearnersCellPhrase(this.tmLearners().get(move), (k, p) => this.t(k, p)) : '';
+    }
+
+    /** The tile's ✓: a TM one of your Pokémon can learn and does not know yet. */
+    protected flagFor(row: ShopRow): string {
+        const move = tmMoveOf(row.key);
+        return move && (this.tmLearners().get(move)?.can.length ?? 0) > 0 ? '✓' : '';
+    }
+
+    /** The Buy panel's line naming who can learn a TM; undefined for anything else. */
+    private learnerNote(key: string): string | undefined {
+        const move = tmMoveOf(key);
+        return move ? tmLearnersLine(this.tmLearners().get(move), (k, p) => this.t(k, p)) : undefined;
+    }
+
+    /**
+     * Read who can learn each of `moves` not read yet. The roster is read
+     * once; a save that cannot answer leaves the moves "checking" rather
+     * than claiming nobody can learn them.
+     */
+    private readTmLearners(moves: readonly string[]): void {
+        const fresh = moves.filter(move => !this.tmLearnersAsked.has(move));
+        if (fresh.length === 0) return;
+        for (const move of fresh) this.tmLearnersAsked.add(move);
+        this.tmRoster ??= this.loadRoster();
+        void this.tmRoster.then(async roster => {
+            if (!roster) return;
+            const answers = await Promise.all(
+                fresh.map(async move => [move, await tmLearners(move, roster, undefined, this.learnsetCache)] as const),
+            );
+            const next = new Map(this.tmLearners());
+            for (const [move, learners] of answers) next.set(move, learners);
+            this.tmLearners.set(next);
+        });
+    }
+
+    private async loadRoster(): Promise<readonly PmdRosterEntry[] | null> {
+        try {
+            return await this.save.getRoster();
+        } catch (error) {
+            this.crashReports.reportRejection('KecleonShop.tmLearners')(error);
+            return null;
+        }
     }
 
     protected panelLabel(row: ShopRow): string {
