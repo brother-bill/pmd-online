@@ -691,7 +691,11 @@ The owner answered all three on #7231 on 2026-12-20, each as recommended.
 
 Approved 2026-12-20; on that date `rxdb` is still `^16.21.1` and no
 `pmdLocal` collection exists. One bullet per ticket left under #7231, in
-build order (§8).
+build order (§8). Each bullet carries the parent's id, #7231: the
+children's own ids could not be read where this was written (the board's
+API needs an admin session, and #7231 is not a GitHub issue). Each ticket
+writes its own id over its bullet when it lands, and until then the sweep
+holds the bullets to the parent.
 
 - #7231 The fold engine (§8.2): the `folds` option, `FOLD_FAILED`, the
   generic fold (§5.2–§5.5), the fixture's `retired` section, §7.2's spec.
