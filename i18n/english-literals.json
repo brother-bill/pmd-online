@@ -78,6 +78,10 @@
             "count": 3,
             "reason": "internal 3: orphan reasons and fold error text: sent to the crash reporter, and shown only as the failure dialog's technical detail, as RxDB's own messages are"
         },
+        "src/app/core/services/database/save-samples.testing.ts": {
+            "count": 3,
+            "reason": "internal 3: test-only sample save rows (a team name, two IQ skill names) the save-migration specs write and read back, never rendered"
+        },
         "src/app/core/services/database/save-storage-unavailable.ts": {
             "count": 4,
             "reason": "internal 4: degradation report messages (CrashReportService), never rendered, and WebKit's IndexedDB error text matched to classify a failed open"

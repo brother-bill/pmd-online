@@ -7,7 +7,7 @@ import type {
     PmdTrade,
     PmdUnlockLedgerRow,
     QuizAnswer,
-} from './database.service';
+} from './local-row-types';
 
 /**
  * `pmdLocal`'s rows read as the collections they replace (doc 74 §4.3).
