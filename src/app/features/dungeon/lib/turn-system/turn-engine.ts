@@ -1,5 +1,6 @@
 import { bellyDrainScale, floorMaxBelly, linkedChainBellyCost } from './max-belly';
 import { rollFaintSong } from './faint-song';
+import { isPayDay, payDayPile } from './pay-day';
 import type { WallBreakOptions } from '../wall-break/wall-break';
 import {
     cafeMealBellyDrainSteps,
@@ -209,7 +210,7 @@ import {
     type RegularOnlyMark,
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem } from '../../../../shared/config/item-registry';
+import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem } from '../../../../shared/config/item-registry';
 import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
 import type { CombatResult } from './combat-resolver';
@@ -1490,8 +1491,10 @@ export class TurnEngine implements TurnEngineContext {
      * tile around was taken. `fromBag` marks a drop that left OUR bag (the
      * leader's Trip-trap fall, the debug drop) for a co-op refund (#6482);
      * the Collector's box and an ally's or a foe's fall leave it off.
+     * `count` is the stack laid down (a Pay Day pile's Poké); the event
+     * carries it only above 1, where an absent count reads as 1.
      */
-    private scatterItem(itemKey: string, from: GridPosition, fromBag = false): boolean {
+    private scatterItem(itemKey: string, from: GridPosition, fromBag = false, count = 1): boolean {
         const candidates: GridPosition[] = [from, ...ALL_OFFSETS.map(o => ({
             x: from.x + o.x,
             y: from.y + o.y,
@@ -1499,11 +1502,12 @@ export class TurnEngine implements TurnEngineContext {
         for (const pos of candidates) {
             if (pos !== from && !this.isWalkable(pos)) continue;
             if (tileRefusesFloorItem(this.dungeonState.getTileStateAt(pos.x, pos.y))) continue;
-            this.dungeonState.setItemAt(pos.x, pos.y, itemKey, 1);
+            this.dungeonState.setItemAt(pos.x, pos.y, itemKey, count);
             EventBus.emit(AppEvents.ITEM_DROPPED, {
                 x: pos.x,
                 y: pos.y,
                 itemKey,
+                ...(count > 1 ? { count } : {}),
                 ...(fromBag ? { fromBag: true as const } : {}),
             });
             return true;
@@ -2785,6 +2789,32 @@ export class TurnEngine implements TurnEngineContext {
         defeated.heldItem = null;
         if (!this.scatterItem(itemKey, at)) return;
         this.addMessage('dungeon.log.item.dropped-carried', { name: who(defeated), item: indefiniteItem(itemKey) });
+    }
+
+    /**
+     * Pay Day (#7339): a wild it knocks out drops one of the floor's Poké
+     * piles where it fell, through the one scatter path, whose
+     * `ITEM_DROPPED` carries the amount to the party. Only a cast Pay Day
+     * strike by our own side counts (the regular attack, a thrown item, a
+     * trap never do), and only on a wild that is not a boss: a boss pays at
+     * the clear, as with Collector. A teammate's KO arrives here with
+     * their mirror as the killer and drops nothing on this screen (the
+     * party's own drop is the next ticket's). A foe's Pay Day that fells
+     * one of our team drops nothing ("a foe" in the move's description).
+     * Never on a puppet, like `dropCarriedItem`. One gameplay draw, and
+     * only on a Pay Day KO, so every other faint draws what it always did.
+     */
+    private dropPayDayMoney(
+        defeated: DungeonEntity,
+        killer: DungeonEntity | undefined,
+        killingMove: string | undefined,
+        candidate: { position: GridPosition; isEnemy: boolean; isBoss: boolean },
+    ): void {
+        if (!isPayDay(killingMove) || !candidate.isEnemy || candidate.isBoss) return;
+        if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly) || this.isPuppet()) return;
+        const amount = payDayPile(() => this.dungeonState.rollMoneyPile(gameplayRng));
+        if (!this.scatterItem(POKE_MONEY_ITEM_ID, candidate.position, false, amount)) return;
+        this.addMessage('dungeon.log.item.pay-day-dropped', { name: who(defeated), amount });
     }
 
     /**
@@ -10746,6 +10776,9 @@ export class TurnEngine implements TurnEngineContext {
         this.removeEntity(defeated);
         // What a thief took comes back down where it fell (#6486, part 13).
         this.dropCarriedItem(defeated, recruitCandidate.position);
+        // Pay Day's pile, before the recruit roll so a recruit that takes
+        // the fallen tile leaves the pile next door, not under itself.
+        if (byStrike) this.dropPayDayMoney(defeated, killer, killingMove, recruitCandidate);
         // What the blast felled goes down now, before the recruit roll: a
         // solo leader who fell to it has ended the run, and the roll asks
         // nothing of a run that is over.
