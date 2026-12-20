@@ -1,3 +1,4 @@
+import type { Move } from '@pkmn/data';
 import {
     resolveLayers,
     type MoveCategoryRule,
@@ -25,6 +26,11 @@ export { doublesOnHiddenPlace, hiddenPlaceOf, reachesHiddenPlace } from './hidde
  *  - **Recharge** (Hyper Beam, Giga Impact, Roar of Time…): a landed hit
  *    costs the user its next turn (EoS's Paused for one turn, this engine's
  *    `recharging`).
+ *  - **Repeat lockout** (Blood Moon, Gigaton Hammer, no Mystery Dungeon
+ *    game): the user may not use the move twice running, unless the first
+ *    use failed. Recharge's family, paid in choice instead of a turn: the
+ *    turn engine refuses the cast and the menus gray the slot
+ *    (`MoveLockReason` `'repeatLockout'`).
  *  - **Future Sight and Doom Desire** are NOT delayed hits in Explorers of
  *    Sky. They are status moves that give the user Set Damage for a few
  *    turns, and while it holds every attack the user lands deals a set 30
@@ -60,6 +66,25 @@ export function resolveRecharge(input: MoveRuleInput): Resolved<boolean> {
 }
 
 /**
+ * The dex's move flags with the one `@pkmn/dex-types`' `MoveFlags` does not
+ * list: the data carries `cantusetwice` (Blood Moon and Gigaton Hammer,
+ * nothing else, checked against `@pkmn/dex` 0.10.10).
+ */
+type DexFlags = Move['flags'] & { readonly cantusetwice?: 1 | 0 };
+
+/**
+ * The user may not use it twice running (doc 83 §3.8): override, then the
+ * dex's `cantusetwice` flag.
+ */
+export function resolveRepeatLockout(input: MoveRuleInput): Resolved<boolean> {
+    const flags: DexFlags | undefined = input.dex?.flags;
+    return resolveLayers({
+        override: input.mechanics?.repeatLockout,
+        dex: !!flags?.cantusetwice,
+    });
+}
+
+/**
  * The weather that fires a two-turn move at once, with no charge turn. Solar
  * Beam in sunshine is EoS's (and every game's). Solar Blade is the same rule
  * in the mainline, and Electro Shot fires at once in rain there. Doc 83 §2
@@ -78,5 +103,6 @@ export function weatherSkipsCharge(moveName: string, weather: string | null | un
 
 export const deferredRule: MoveCategoryRule = {
     category: 'deferred',
-    matches: (input, fields) => fields.charge || fields.recharge || !!input.dex?.flags.futuremove,
+    matches: (input, fields) =>
+        fields.charge || fields.recharge || fields.repeatLockout || !!input.dex?.flags.futuremove,
 };

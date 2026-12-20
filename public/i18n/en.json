@@ -20208,7 +20208,8 @@
                 "disabled": "{{name}}'s {{move}} is disabled!",
                 "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!",
                 "link-moved": "{{second}} moved to slot {{slot}}, under {{first}}, to link with it.",
-                "rank-up": "{{move}} is now Rank {{rank}}!"
+                "rank-up": "{{move}} is now Rank {{rank}}!",
+                "repeat-locked": "{{name}} can't use {{move}} twice in a row!"
             },
             "bag": {
                 "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",
@@ -20642,7 +20643,8 @@
                     "torment": "Tormented",
                     "disable": "Disabled",
                     "encore": "Encore",
-                    "healBlock": "Heal Block"
+                    "healBlock": "Heal Block",
+                    "repeatLockout": "Used last"
                 },
                 "locked_aria": {
                     "taunt": "Taunted: only damaging moves can be used",
@@ -20650,7 +20652,8 @@
                     "torment": "Tormented: it can't be used twice in a row",
                     "disable": "Disabled for now",
                     "encore": "Encore: only the encored move can be used",
-                    "healBlock": "Heal Block: healing moves can't be used"
+                    "healBlock": "Heal Block: healing moves can't be used",
+                    "repeatLockout": "Used last: it can't be used twice in a row"
                 }
             },
             "items": {
