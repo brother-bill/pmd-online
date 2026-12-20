@@ -32,8 +32,22 @@ const FAINT_DURATION_MS = 250;
 
 export class EnemyEntity implements DungeonEntity {
     readonly isPlayer = false;
-    /** Recruited allies are EnemyEntity instances flipped to the player's side. */
-    isAlly = false;
+    /**
+     * Recruited allies are EnemyEntity instances flipped to the player's side.
+     * The flip also paints the body's shadow in the team's color
+     * (`entity-shadow.config.ts`), and `swapVisual` carries it to a new body.
+     */
+    get isAlly(): boolean {
+        return this.ally;
+    }
+    set isAlly(ally: boolean) {
+        this.ally = ally;
+        // Undefined only on a body built without its constructor (a spec's
+        // `Object.create`), which has no shadow to paint.
+        const driver = this.animationDriver as IDungeonAnimationDriver | undefined;
+        driver?.setShadowTone?.(ally ? 'team' : 'plain');
+    }
+    private ally = false;
     direction: Direction8 = 'down';
     stats: EntityStats;
     moves: string[];
@@ -833,6 +847,7 @@ export class EnemyEntity implements DungeonEntity {
         if (!old?.scene) return;
         this.clearPendingIdle();
         driver.setAccessories?.(this.animationDriver.getAccessories?.() ?? []);
+        driver.setShadowTone?.(this.ally ? 'team' : 'plain');
         const { sprite, shadow } = driver.initSprites(old.x, old.y);
         this.animationDriver = driver;
         this.sprite = sprite;

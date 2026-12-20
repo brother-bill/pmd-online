@@ -244,3 +244,14 @@ assert draw counts and independent crit/miss outcomes. Enemy strikes carry
 individual authoritative hit payloads; puppets never re-roll them. Player
 visual intents preserve all strike offsets, which are cosmetic wall-clock
 measurements and never feed the seeded combat stream.
+
+## Open items
+
+- none (proposed as a fleet ticket by job 10667) The mission-type taxonomy
+  for the bulletin board (§SOS / Wondermail, Tier 3): bodyguard, treasure
+  hunt and the arrest family (pursue, thief, monster house, impostor) beside
+  today's five `MissionTypeSchema` types. Doc 30 §1.5 hands it here.
+- none (opt-in, not approved: Tier 3 adopts it only by choice, and nobody
+  has chosen it) The PMD-native stat and damage system from
+  `level-up-stats.txt` (§Level-up stats), which would invalidate every
+  `BALANCE` scalar and the combat golden.

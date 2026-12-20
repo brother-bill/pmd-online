@@ -21,7 +21,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
-import { hasAfflictingStatus, isEmbargoed, isHealBlocked, isMuzzled, statusBeamKey } from './status-engine';
+import { hasAfflictingStatus, isAffliction, isEmbargoed, isHealBlocked, isMuzzled, statusBeamKey } from './status-engine';
 import { magicRoomActive } from './floor-conditions';
 import { heldBonuses, heldItemSilenced } from './held-item-gate';
 import { raiseTimedTravelSpeedTo } from './travel-speed';
@@ -1452,9 +1452,13 @@ export class ItemUseHandler {
             case 'cure-status': {
                 if (!this.statusEngine) return false;
                 const present = target.statuses ?? [];
+                // 'all' (the Heal Seed, the Lum Berry) is every AFFLICTION:
+                // the target's own boons stay, Slip and Invisible among them
+                // (owner, 2026-12-19, doc 06 §3.12). A Slip walker standing on
+                // water keeps its way off it.
                 const toCure =
                     effect.statuses === 'all'
-                        ? present.map(s => s.type)
+                        ? present.map(s => s.type).filter(isAffliction)
                         : effect.statuses.filter(s => present.some(p => p.type === s));
                 if (toCure.length === 0) {
                     context.addMessage('dungeon.log.item.ate-nothing', {

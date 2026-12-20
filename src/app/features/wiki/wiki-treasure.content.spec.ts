@@ -137,10 +137,11 @@ describe('wiki: evolution (player report 2026-12-03)', () => {
         });
     });
 
-    it('says a Lycanroc may change into the form of the hour, free, and no longer that it keeps its form (#6651)', () => {
+    it('says a Lycanroc keeps its form, and one from before the rule may change once (owner 2026-12-19)', () => {
         const words = topicText(topic('Rockruff and the hour'));
-        expect(words).toContain('A Lycanroc can change into the form of the hour at the Luminous Spring, free and as often as you like');
-        expect(words).not.toContain('keeps its form');
+        expect(words).toContain("A Lycanroc's form is permanent: the form a Rockruff evolves into is the one it keeps");
+        expect(words).toContain('A Lycanroc you already had before this rule came in may change once, free, into the form of the hour at the Luminous Spring');
+        expect(words).not.toContain('as often as you like');
     });
 
     it('states the daily notice treasure from BALANCE', () => {

@@ -155,3 +155,11 @@ No unchanged JavaScript was rebuilt for that authored-data correction.
 A CDN skip remains incomplete acceptance. No CDN upload, new paid art or
 production deployment occurred. The shared native home-wire contract remains
 a separate release dependency; local validation used its recorded candidate.
+
+## Open items
+
+- none (nothing left undone: both sidecars passed local acceptance on
+  2026-10-15 and ship in `public/zone-ambience/`, with their night moods and
+  lamps since 2026-11-22 (doc 61's "The water Friend Areas at night"); the
+  native home-wire dependency §4 names stopped applying when bases were
+  limited to the seven camps on 2026-11-05)

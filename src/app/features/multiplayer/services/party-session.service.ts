@@ -31,6 +31,7 @@ import { TRADE_ACTIONS } from '../lib/trade-protocol';
 import type { TradeMessage } from '../lib/trade-protocol';
 import { connectTimeMs, joinFailureCategory } from '../lib/connection-diagnostics';
 import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
+import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
 import { ONLINE_PLAY_GATE } from '../../../core/services/online/online-play-gate';
 import { clockSettled } from './nostr-clock';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
@@ -38,7 +39,7 @@ import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, isDev
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '../../../../environments/environment';
 import { distinctUntilChanged, map } from 'rxjs';
-import { WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
+import { CAFE_ROOM, WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
 import type {
     Mission,
     TurnCredentials,
@@ -965,10 +966,23 @@ export interface TestIceServers {
     iceTransportPolicy?: 'all' | 'relay';
 }
 
+/**
+ * A room opening beside the held world room (`worldMovePending`): a
+ * `moveWorld` to `to`, or with `renew` a fresh session on the world already
+ * held (`renewWorldName`).
+ */
+interface WorldMovePending {
+    room: WorldRoom;
+    to: string;
+    renew?: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PartySessionService {
     private readonly save = inject(SaveService);
     private readonly helperBadge = inject(HelperBadgeService);
+    /** The account's own card: a new display name renews the Zosma session (`renewWorldName`). */
+    private readonly aliases = inject(PlayerAliasService);
     private readonly rosterIdentity = inject(RosterIdentityService);
     /** See `JOIN_ROOM`: the real `joinRoom` in production, a fake under test. */
     private diagnosticRoomId: string | null = null;
@@ -1141,6 +1155,10 @@ export class PartySessionService {
         this.rosterIdentity.changes.subscribe(({ after }) => {
             if (after.partySlot === 0) void this.reannounceIdentity();
         });
+        // The display name other players see in Zosma is the world ticket's
+        // `alias`, fixed for the session the ticket opened: a new one is
+        // live only on a session opened after it (`renewWorldName`).
+        this.aliases.nameChanged$.pipe(takeUntilDestroyed(destroyRef)).subscribe(() => this.renewWorldName());
         // The Helper badge (#5812) is identity too, granted by the owner and
         // learned from the account's own card (`HelperBadgeService`), which
         // answers some time after the join: a change (the card arriving, a
@@ -1313,7 +1331,14 @@ export class PartySessionService {
      * (then it becomes `worldRoom`) or fails (then it is closed, and the held
      * world never knew). Its only listener is `worldMoveStatus`.
      */
-    private worldMovePending: { room: WorldRoom; to: string } | null = null;
+    private worldMovePending: WorldMovePending | null = null;
+    /**
+     * The display name changed while a world was held, and the session that
+     * carries it (its ticket's `alias`) is not renewed yet: set by
+     * `renewWorldName`, cleared when a room opens whose ticket is asked for
+     * after the change (a join, a move, the renewal itself).
+     */
+    private worldNameStale = false;
     private readonly _worldMove = signal<WorldMove | null>(null);
     /** Keeps `pmd.world.rejoin` fresh while the world is held (the party heartbeat's `touchParty`). */
     private worldTouch?: ReturnType<typeof setInterval>;
@@ -2717,6 +2742,8 @@ export class PartySessionService {
         }
         this.endWorldMove(null);
         this.closeWorld();
+        // This room's ticket is asked for from here on, so it carries the name as it is now.
+        this.worldNameStale = false;
         this._worldRequested.set(world);
         // The attempts are this room's; the last close code is kept until a new one is heard.
         this._worldLinkFacts.update(facts => ({ ...facts, attempts: 0 }));
@@ -2766,6 +2793,7 @@ export class PartySessionService {
         }
         const move = { room, to: world };
         this.worldMovePending = move;
+        this.worldNameStale = false;
         this._worldMove.set({ to: world, state: 'moving' });
         this.eventLog.system('world', 'move', { detail: world });
         room.onStatus = status => {
@@ -2778,7 +2806,7 @@ export class PartySessionService {
     }
 
     /** The pending move's room spoke. Only `welcome` lands it; anything but connecting gives it up. */
-    private worldMoveStatus(move: { room: WorldRoom; to: string }, status: WorldRoomStatus): void {
+    private worldMoveStatus(move: WorldMovePending, status: WorldRoomStatus): void {
         this.eventLog.system('world', 'moveStatus', {
             detail: status.state === 'closed' ? `closed ${status.reason}` : status.state,
         });
@@ -2789,13 +2817,31 @@ export class PartySessionService {
                 this.landWorldMove(move);
                 return;
             case 'closed':
-                this.endWorldMove({ to: move.to, state: status.reason === 'full' ? 'full' : 'failed' });
+                this.giveUpWorldMove(move, status.reason === 'full' ? 'full' : 'failed');
                 return;
             default:
                 // Lost before `welcome` (reconnecting, restarting, parked):
                 // the held seat is worth more than waiting on its retries.
-                this.endWorldMove({ to: move.to, state: 'failed' });
+                this.giveUpWorldMove(move, 'failed');
         }
+    }
+
+    /**
+     * A pending move that will not land. A renewal (`renewWorldName`) says
+     * nothing about it: the player asked for no move, and the held world,
+     * old name and all, is exactly as it was. The new name shows from the
+     * next session a ticket opens (a rejoin, a move). It is not tried again
+     * here, so a relay that refuses it is not asked in a loop.
+     */
+    private giveUpWorldMove(move: WorldMovePending, state: 'full' | 'failed'): void {
+        if (move.renew) {
+            this.eventLog.system('world', 'renewFailed', { detail: state });
+            this.endWorldMove(this._worldMove());
+            return;
+        }
+        this.endWorldMove({ to: move.to, state });
+        // A name changed while this move was out waited for it.
+        this.renewWorldNameIfSafe();
     }
 
     /**
@@ -2803,7 +2849,7 @@ export class PartySessionService {
      * is detached first, so its `bye{moved}` (on its way, if the relay's
      * answer to the new hello was not ahead of it) is never heard.
      */
-    private landWorldMove(move: { room: WorldRoom; to: string }): void {
+    private landWorldMove(move: WorldMovePending): void {
         this.worldMovePending = null;
         move.room.onStatus = null;
         this.closeWorld();
@@ -2812,8 +2858,9 @@ export class PartySessionService {
     }
 
     /** Hold a moving room as the world, as `joinWorld` would, without a `connecting` in between. */
-    private takeMovedRoom(move: { room: WorldRoom; to: string }): void {
-        this._worldRequested.set(move.to);
+    private takeMovedRoom(move: WorldMovePending): void {
+        // A renewal is the world already held: what the player asked for stands.
+        if (!move.renew) this._worldRequested.set(move.to);
         this._worldLinkFacts.update(facts => ({ ...facts, attempts: 0 }));
         this.holdWorldRoom(move.room, move.to);
     }
@@ -2992,6 +3039,76 @@ export class PartySessionService {
     }
 
     /**
+     * The display name changed (`PlayerAliasService.nameChanged$`): open a
+     * new session on the world we are in, so everyone in Zosma sees it.
+     *
+     * The name others see (the roster, chat, a ghost's nameplate) is the
+     * relay's: it writes the world ticket's `alias` claim over every presence
+     * record a session sends, and a reconnect's `resume` token carries the
+     * same claim on, so it is fixed for the session. Only a session opened on
+     * a NEW ticket, minted after the change, carries the new name. Until
+     * this, nothing opened one, and everyone (friends included) kept seeing
+     * the old name until the player happened to rejoin (Discord, 2026-12-19).
+     *
+     * The renewal is a world move to the world we are in (`moveWorld`'s
+     * machinery, no pmd-world change): a second room opens beside the held
+     * one and asks for its own ticket. The relay seats the account's newer
+     * connection and ends the older one with `bye{moved}` (a full world
+     * counts us once), and the new room takes the held one's place through
+     * the path a move lands by. `worldState` stays `in` throughout, the
+     * party is never touched, and the chat log is the service's, not the
+     * room's. Others see our old peer id leave and the new one arrive under
+     * the new name; the relay replays the room's recent chat to the new
+     * session as it does on any join. `worldMove()` never shows it.
+     *
+     * Only at a safe point (`worldRenewSafe`): in a public town room, not
+     * away in a dungeon, at home, on the Stadium floor (a rhythm session
+     * rides the world room) or in the café (whose state the relay keys on
+     * the room). Anywhere else, or while the world is connecting or a move
+     * is out, it waits, and goes as soon as we stand somewhere safe. No
+     * world held: nothing to do, since the next join asks for a new ticket.
+     */
+    renewWorldName(): void {
+        if (!this.worldRoom) return;
+        this.worldNameStale = true;
+        this.renewWorldNameIfSafe();
+    }
+
+    /** `renewWorldName`'s renewal, if one is owed and this is a safe point; otherwise it keeps waiting. */
+    private renewWorldNameIfSafe(): void {
+        if (!this.worldNameStale) return;
+        const world = this._worldId();
+        if (!this.worldRoom || world === null || this.worldMovePending) return;
+        if (this._worldState().state !== 'in' || !this.worldRenewSafe()) return;
+        if (this.onlineGate.blocked()) return;
+        let room: WorldRoom;
+        try {
+            room = this.openWorldRoom(world);
+        } catch {
+            this.worldNameStale = false;
+            return;
+        }
+        this.worldNameStale = false;
+        const move: WorldMovePending = { room, to: world, renew: true };
+        this.worldMovePending = move;
+        this.eventLog.system('world', 'renew', { detail: world });
+        room.onStatus = status => {
+            if (this.worldMovePending === move) this.worldMoveStatus(move, status);
+        };
+        this.pointWorldRoom(room);
+    }
+
+    /**
+     * Where a renewal may swap the world room: a public room we stand in,
+     * other than the Stadium floor and the café, whose sessions ride it.
+     */
+    private worldRenewSafe(): boolean {
+        if (!this.inTownRoom()) return false;
+        const key = worldRoomKeyFor(this.localStatus.location, this.localStatus.zoneId);
+        return key !== 'club' && key !== CAFE_ROOM;
+    }
+
+    /**
      * The people to draw in one town location (§7.2): the party's `peersIn`,
      * plus every world peer there whose id is no party member's `wid`, minus
      * ourselves. The party copy wins — it is P2P, so it arrives sooner, and it
@@ -3157,6 +3274,8 @@ export class PartySessionService {
                 }
                 this.setWorldState({ state: 'in' });
                 this.setWorldInPresence(room.selfId ?? '', world?.id ?? '');
+                // A name changed while connecting, or while a move was out.
+                this.renewWorldNameIfSafe();
                 return;
             }
             case 'connecting':
@@ -3186,6 +3305,8 @@ export class PartySessionService {
                 // The held world is gone for another reason: the move goes with it.
                 const moving = this._worldMove();
                 if (moving?.state === 'moving') this.endWorldMove({ to: moving.to, state: 'failed' });
+                // So does a renewal: there is no session left to renew.
+                else if (this.worldMovePending?.renew) this.endWorldMove(moving);
                 // The player declined the online-play notice: they chose to
                 // stay offline, so the world is left and forgotten, as Leave
                 // does, rather than shown as a failure.
@@ -3309,6 +3430,8 @@ export class PartySessionService {
         if (this.worldRoom) this.pointWorldRoom(this.worldRoom);
         // A move still connecting stands where we stand, so its `welcome` puts us there.
         if (this.worldMovePending) this.pointWorldRoom(this.worldMovePending.room);
+        // A name changed away from town (a dungeon, home, the Stadium) waited for here.
+        this.renewWorldNameIfSafe();
     }
 
     /** `syncWorldRoom` for one room: the held one, or a move's. */

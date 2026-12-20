@@ -508,12 +508,19 @@ witnessed clear, rod or cast to check a pond grant against. So the pond
 (`origin: 'pond'`, `resolvePokemon`, `:553`), unsealed and playable, and no
 grant, queue entry or request is made for it.
 
-Ticket 8 owns a pond protocol, and it must start from server-owned
-eligibility. Two rules bind it now. It never accepts a client boolean or
+Any future pond protocol must start from server-owned eligibility, and
+[doc 63](63-pond-eligibility-evidence.md)'s verdict below is that none can
+be built today. Two rules bind it. It never accepts a client boolean or
 flag (`isKeeperFreed`, a rod id, `hasLinesBeat`, a catch count) as
 eligibility. And it never treats a raid clear as freeing a Keeper: a raid
 run wears its SOURCE dungeon's id (`raid-config.ts`), which is why the
 client already skips `recordClear` for raids (`dungeon.scene.ts:5475`).
+
+[Doc 63](63-pond-eligibility-evidence.md) (2026-10-16) is the evidence check
+that ticket 8 asked for. No server-owned producer of rod or Keeper eligibility
+can be built today, and no existing server table or route witnesses either
+fact. So the pond stays fail-closed as this section says, and doc 63
+recommends that no pond implementation ticket be filed.
 
 #### 3.1.14 Out of scope
 
@@ -587,7 +594,8 @@ with the dex number from the shared table. The edges are
 fails when the two disagree. A registered Pokémon may also change between
 the forms of one `REGISTER_FORM_SWAPS` group (Lycanroc's three, owner
 2026-12-15, #6651): the Spring turns a Lycanroc into the form of the current
-hour (`hourFormSwapFor`), and the register accepts any change inside the
+hour (`hourFormSwapFor`; once, and only for a Lycanroc from before the hour
+rule, since owner 2026-12-19: doc 12), and the register accepts any change inside the
 group through `registerSpeciesChange`, with the coat and gender kept as for
 an evolution. The hour is the Spring's to enforce, since the server has no
 clock to check it against. The groups are the client's `HOUR_EVOLUTIONS`
@@ -841,3 +849,12 @@ tickets, declared paths and decisions are in
 `records/handoffs/wild-recruit-acquisition-protocol.md`.
 
 Acceptance for both follows the house format (lint, both api-time tsconfigs + unit + integration on the server; lint, `tsc -p tsconfig.app.json`, `pnpm run test`, `validate:story-keys` on the client; skip Playwright; `git status --porcelain`).
+
+## Open items
+
+- #2278 done: the §3.1 acquisition protocol architecture. The client half has since shipped (the slot asked for after the player accepts, #6029; the run grant carrying the bag, #6247). The §3 table row and the §3.1 and §9 status lines that still say "not built" are stale.
+- none (split into the wild-recruit handoff's own tickets, `records/handoffs/wild-recruit-acquisition-protocol.md`, whose ids this doc does not carry) What remains of the §3.1 protocol on the server side (api-time). That repository is not checked out here, so this doc cannot say which of those tickets are open.
+- none (doc 63 recommends filing no pond ticket: no server-owned rod or Keeper evidence exists) A pond acquisition protocol, ticket 8 of §3.1.13. Pond catches stay unsealed and fail closed.
+- none (withdrawn in §3.1.12: a filing path needs its own server-side evidence and its own review before any ticket) A way to seal an existing local Pokémon, the owner's "later add a way for users to verify their client side pokemon".
+- none (idea, not approved) The `event` origin's festival drops (§3). Eggs, the other example, are minted through `/pmd/registry/egg` (doc 91).
+- none (not needed as a browser test: the queues are unit-tested in `registry-queue.spec.ts` and `registry.service.spec.ts`, and the app's e2e rule keeps out a test that needs no browser) The airplane-mode e2e for the offline registration and release queues in the Definition of done. The queues themselves are built (`pendingRegistrations`, `pendingAcquisitions`, `pendingReleases`).

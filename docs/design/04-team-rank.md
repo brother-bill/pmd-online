@@ -106,3 +106,9 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
       emoji until the commissioned art lands, see §Badges)
 - [x] Persistence: RP in profile doc (RxDB) + snapshot sync (doc 09)
 - [x] Unit tests: tier thresholds, RP award table, cap lookups
+
+## Open items
+
+- none (nothing left undone: every Definition of done box shipped, and all
+  ten tier badges have commissioned art since 2026-11-18, which settles the
+  "10 icons or 6" question under §Badges)

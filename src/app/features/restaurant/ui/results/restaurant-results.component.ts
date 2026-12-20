@@ -206,7 +206,9 @@ export class RestaurantResultsComponent {
         const lines: string[] = [];
         if (!pay.fresh) {
             lines.push(this.t('story.restaurant.results.alreadyPaid'));
-        } else if (pay.bank !== null || pay.run) {
+        } else if (pay.run) {
+            lines.push(this.t('story.restaurant.results.lastShare', { share: pay.share }));
+        } else if (pay.bank !== null) {
             lines.push(this.t('story.restaurant.results.banked', { share: pay.share }));
         } else {
             lines.push(this.t('story.restaurant.results.paid', { money: pay.share }));
@@ -215,7 +217,12 @@ export class RestaurantResultsComponent {
         if (this.s.chefs > 1 && pay.fresh) {
             lines.push(this.t('story.restaurant.results.split', { chefs: this.s.chefs }));
         }
-        if (pay.bank !== null) lines.push(this.t('story.restaurant.results.bank', { bank: pay.bank }));
+        if (pay.bank !== null) {
+            lines.push(this.t('story.restaurant.results.bank', { bank: pay.bank }));
+            // The run goes on: say what pays the bank, or a player who keeps
+            // saving and leaving waits for Poké that never comes (#bugs 2026-12-18).
+            lines.push(this.t('story.restaurant.results.whenPaid'));
+        }
         if (pay.run) {
             lines.push(
                 this.t('story.restaurant.results.runPaid', {

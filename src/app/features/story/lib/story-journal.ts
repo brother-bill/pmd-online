@@ -96,7 +96,8 @@ export function storyJournalRows(
  * (the highest priority, then the act's own order); then a required scene
  * that only its clock holds; then any other scene due now, since an
  * optional one can be what a required one waits on (Act 3's briefing
- * follows the square's skipping day); then the act's own clears
+ * follows the square's skipping day), or held by its clock (Act 4's walk
+ * before the Chasm, doc 68 §3.7); then the act's own clears
  * (`completionRequires`). Undefined when none of those is true, so the row
  * says nothing rather than guess.
  */
@@ -116,6 +117,10 @@ export function nextStep(campaign: StoryCampaign, snapshot: StorySnapshot): Stor
         .filter(beat => beat.required === false && waiting(beat) && gateOpen(beat) && clockAllows(beat, snapshot))
         .sort(byPriority);
     if (required.length > 0 && other.length > 0) return whereBeatWaits(other[0], snapshot);
+    // An optional scene only its clock holds, while the act still has
+    // required ones (Act 4's walk: trimmable, but the Chasm waits on it).
+    const otherHeld = campaign.beats.find(beat => beat.required === false && beat.clock !== undefined && waiting(beat) && gateOpen(beat));
+    if (required.length > 0 && otherHeld) return clockWait(otherHeld);
     if (required.length === 0 && campaign.completionRequires && !evaluateGate(campaign.completionRequires, snapshot)) {
         return { key: 'story.square.log.story.next.clears' };
     }

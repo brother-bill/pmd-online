@@ -5,6 +5,7 @@ import type { StatusBadgeRig } from '../lib/badges/status-badge-rig';
 import { getPMDMove } from '../../../shared/lib/pokemon-data';
 import { speciesFormVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { DungeonScene } from './dungeon.scene';
+import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import {
     PRESENCE_TICK_MS,
     PartyPresence,
@@ -238,6 +239,31 @@ describe('reconciling ghosts with the teammates on this floor', () => {
         await new Promise(resolve => setTimeout(resolve, 0));
         expect(manager.destroy).not.toHaveBeenCalled();
         expect(presence.ghosts.size).toBe(0);
+    });
+
+    // Team shadows (owner 2026-12-19): a co-op teammate is on our side, so
+    // their ghost stands on the team's yellow shadow, still at the ghost's 0.3.
+    it("stands a teammate's ghost on the team shadow, set before its sprites mount", async () => {
+        const { host, loadPokemon } = makeHost();
+        loadPokemon.mockResolvedValue({});
+        const sprite = fakeSprite();
+        const shadow = fakeSprite();
+        const tone = vi.spyOn(PMDAnimationDriver.prototype, 'setShadowTone').mockImplementation(() => undefined);
+        const init = vi.spyOn(PMDAnimationDriver.prototype, 'initSprites')
+            .mockReturnValue({ sprite, shadow } as unknown as ReturnType<PMDAnimationDriver['initSprites']>);
+        vi.spyOn(PMDAnimationDriver.prototype, 'ensureAnimations').mockImplementation(() => undefined);
+        vi.spyOn(PMDAnimationDriver.prototype, 'setIdle').mockImplementation(() => undefined);
+        try {
+            const presence = new PartyPresence(host);
+            presence.reconcile([peer()]);
+            await new Promise(resolve => setTimeout(resolve, 0));
+            expect(presence.ghosts.size).toBe(1);
+            expect(tone).toHaveBeenCalledExactlyOnceWith('team');
+            expect(tone.mock.invocationCallOrder[0]).toBeLessThan(init.mock.invocationCallOrder[0]);
+            expect(shadow.alpha).toBe(0.3);
+        } finally {
+            vi.restoreAllMocks();
+        }
     });
 
     it("rebuilds a ghost in its forme's art when a move changes its forme, and back", () => {

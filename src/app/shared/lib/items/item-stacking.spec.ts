@@ -2,8 +2,10 @@ import {
     addStacked,
     collapseStacks,
     isStackable,
+    mergeLooseStacks,
     slotsForQty,
     slotsUsed,
+    spendStacks,
     splitIntoStacks,
     stackCapFor,
 } from './item-stacking';
@@ -134,5 +136,110 @@ describe('item stacking (doc 30 §1.4)', () => {
                 { itemKey: 'oran_berry', count: 5 },
             ]);
         });
+    });
+});
+
+/**
+ * Which stack pays (player report 2026-12-17, owner 2026-12-19): with Oran
+ * Berries at x99 and x1, eating from the x1 took one off the x99 and left
+ * both stacks standing, and a drop did the same.
+ */
+describe('spendStacks — the picked stack, then the smallest, then a merge', () => {
+    const CAP = BALANCE.itemStackCap;
+    const oran = (count: number, sticky = false) =>
+        sticky ? { itemKey: 'oran_berry', count, sticky } : { itemKey: 'oran_berry', count };
+
+    it('spends the picked x1 of x99 + x1, leaving one full stack', () => {
+        const spent = spendStacks([oran(CAP), oran(1)], 'oran_berry', 1, 1);
+        expect(spent).toEqual({ stacks: [oran(CAP)], removed: 1 });
+    });
+
+    it('takes from the smallest stack when nothing was picked', () => {
+        const apple = { itemKey: 'apple', count: 2 };
+        expect(spendStacks([oran(CAP), apple, oran(1)], 'oran_berry', 1).stacks).toEqual([
+            oran(CAP),
+            apple,
+        ]);
+        // Smallest first, the overflow on a tie, so the earlier stack stays put
+        expect(spendStacks([oran(40), oran(30), oran(30)], 'oran_berry', 30).stacks).toEqual([
+            oran(70),
+        ]);
+    });
+
+    it('merges split partials after a spend off the big stack: x99 + x1 picked at the x99 is x99', () => {
+        expect(spendStacks([oran(CAP), oran(1)], 'oran_berry', 1, 0).stacks).toEqual([oran(CAP)]);
+        // …and one that cannot become one stack fills the first and keeps the rest
+        expect(spendStacks([oran(CAP), oran(50)], 'oran_berry', 1, 1).stacks).toEqual([
+            oran(CAP),
+            oran(49),
+        ]);
+    });
+
+    it('carries what the picked stack cannot pay to the smallest others', () => {
+        const spent = spendStacks([oran(CAP), oran(3), oran(10)], 'oran_berry', 5, 1);
+        expect(spent.removed).toBe(5);
+        // 3 off the picked x3, 2 off the x10, then poured together
+        expect(spent.stacks).toEqual([oran(CAP), oran(8)]);
+    });
+
+    it('ignores a stale index: another item, a sticky pile, or past the end', () => {
+        const apple = { itemKey: 'apple', count: 2 };
+        const bag = [apple, oran(5), oran(2)];
+        expect(spendStacks(bag, 'oran_berry', 1, 0).stacks).toEqual([apple, oran(6)]);
+        expect(spendStacks(bag, 'oran_berry', 1, 9).stacks).toEqual([apple, oran(6)]);
+        expect(spendStacks([oran(4, true), oran(3)], 'oran_berry', 1, 0)).toEqual({
+            stacks: [oran(4, true), oran(2)],
+            removed: 1,
+        });
+    });
+
+    it('never spends a sticky pile, and says how many it could take', () => {
+        const spent = spendStacks([oran(4, true), oran(1)], 'oran_berry', 3);
+        expect(spent).toEqual({ stacks: [oran(4, true)], removed: 1 });
+    });
+
+    it('takes the picked copy of an item that does not stack, the others staying in place', () => {
+        const band = { itemKey: 'power_band', count: 1 };
+        const apple = { itemKey: 'apple', count: 1 };
+        expect(spendStacks([band, apple, band], 'power_band', 1, 0).stacks).toEqual([apple, band]);
+        expect(spendStacks([band, apple, band], 'power_band', 1, 2).stacks).toEqual([band, apple]);
+    });
+
+    it('does not touch the stacks it was handed', () => {
+        const bag = [oran(CAP), oran(1)];
+        spendStacks(bag, 'oran_berry', 1, 1);
+        expect(bag).toEqual([oran(CAP), oran(1)]);
+    });
+});
+
+describe('mergeLooseStacks', () => {
+    const CAP = BALANCE.itemStackCap;
+
+    it('pours clean partials of one item into the earlier stack, freeing a slot', () => {
+        const stacks = [
+            { itemKey: 'oran_berry', count: 98 },
+            { itemKey: 'apple', count: 1 },
+            { itemKey: 'oran_berry', count: 1 },
+        ];
+        const merged = mergeLooseStacks(stacks, 'oran_berry');
+        expect(merged).toEqual([
+            { itemKey: 'oran_berry', count: CAP },
+            { itemKey: 'apple', count: 1 },
+        ]);
+        expect(slotsUsed(merged)).toBe(slotsUsed(stacks) - 1);
+    });
+
+    it('leaves sticky piles and other items alone', () => {
+        const stacks = [
+            { itemKey: 'oran_berry', count: 3, sticky: true },
+            { itemKey: 'oran_berry', count: 2 },
+            { itemKey: 'pecha_berry', count: 1 },
+            { itemKey: 'oran_berry', count: 2 },
+        ];
+        expect(mergeLooseStacks(stacks, 'oran_berry')).toEqual([
+            { itemKey: 'oran_berry', count: 3, sticky: true },
+            { itemKey: 'oran_berry', count: 4 },
+            { itemKey: 'pecha_berry', count: 1 },
+        ]);
     });
 });

@@ -14,7 +14,8 @@ import type { StorySnapshot } from './campaign';
 import { isCampaignActive, isCampaignComplete } from './campaign';
 import { ACT1_CAMPAIGN } from './campaigns/act1.campaign';
 import { ACT2_CAMPAIGN, ACT2_MOVEMENTS } from './campaigns/act2.campaign';
-import { ACT3_CAMPAIGN } from './campaigns/act3.campaign';
+import { ACT3_BEATS, ACT3_CAMPAIGN } from './campaigns/act3.campaign';
+import { ACT4_BEATS, ACT4_CAMPAIGN } from './campaigns/act4.campaign';
 import { ACT3_EPILOGUE_CAMPAIGN, CHARIZARD_LETTER_BEAT } from './campaigns/act3-epilogue.campaign';
 import { jirachiDayBeat } from './jirachi-week';
 import { nextStep, storyJournalRows } from './story-journal';
@@ -146,5 +147,55 @@ describe('Story page: what opens Act 3, and what Act 2 waits for', () => {
         const act2 = storyJournalRows(CAMPAIGNS, snap, { preview: false }).find(row => row.id === 'act2')!;
         expect(act2.status).toBe('locked');
         expect(act2.unlock).toEqual({ key: 'story.square.log.story.unlock.after', campaignNameKey: ACT1_CAMPAIGN.nameKey });
+    });
+});
+
+/**
+ * The real-time waits of Acts 3 and 4 (doc 68 §3.7), kept by the owner on
+ * 2026-12-19 (#5072) on the condition that the Team Log says when the next
+ * scene opens. Each act's beats up to the wait are taken as played, the
+ * anchor on today's evening (Act 3) or game day (Act 4).
+ */
+describe('Story page: the real-time waits of Acts 3 and 4 say when the story picks up', () => {
+    function playedBefore(campaign: typeof ACT3_CAMPAIGN, beatId: string): string[] {
+        const ids = campaign.beats.map(beat => beat.id);
+        return ids.slice(0, ids.indexOf(beatId));
+    }
+
+    it('the Long Walk held by its dusk: "at dusk", then the square once the dusk has come', () => {
+        const before = ['act2.complete', ...playedBefore(ACT3_CAMPAIGN, ACT3_BEATS.longWalk)];
+        const held = snapshot(before, [], {
+            today: '2026-12-19',
+            dusk: '2026-12-18',
+            source: 'server',
+            playedOn: { [ACT3_BEATS.offer]: '2026-12-18' },
+        });
+        expect(nextStep(ACT3_CAMPAIGN, held)).toEqual({ key: 'story.square.log.story.next.dusk' });
+
+        const due = snapshot(before, [], {
+            today: '2026-12-19',
+            dusk: '2026-12-19',
+            source: 'server',
+            playedOn: { [ACT3_BEATS.offer]: '2026-12-18' },
+        });
+        expect(nextStep(ACT3_CAMPAIGN, due)).toEqual({ key: 'story.square.log.story.next.square' });
+    });
+
+    it('the walk to the Chasm held to the game day after the festival: "the next game day", then the square', () => {
+        // The walk is trimmable (not required), but the Chasm's scenes all wait on it.
+        const before = ['act2.complete', 'act3.complete', ...playedBefore(ACT4_CAMPAIGN, ACT4_BEATS.walk)];
+        const held = snapshot(before, [], {
+            today: '2026-12-19',
+            source: 'server',
+            playedOn: { [ACT4_BEATS.festival]: '2026-12-19' },
+        });
+        expect(nextStep(ACT4_CAMPAIGN, held)).toEqual({ key: 'story.square.log.story.next.tomorrow' });
+
+        const due = snapshot(before, [], {
+            today: '2026-12-20',
+            source: 'server',
+            playedOn: { [ACT4_BEATS.festival]: '2026-12-19' },
+        });
+        expect(nextStep(ACT4_CAMPAIGN, due)).toEqual({ key: 'story.square.log.story.next.square' });
     });
 });

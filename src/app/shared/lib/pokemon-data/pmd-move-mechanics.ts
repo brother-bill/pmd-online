@@ -5,7 +5,7 @@ import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { pmdGenerations } from './pmd-generations';
 import type { PMDMoveRange } from './pmd-types';
 import { counterRule } from './move-rules/counter';
-import { deferredRule, resolveCharge, resolveRecharge } from './move-rules/deferred';
+import { deferredRule, resolveCharge, resolveRecharge, resolveRepeatLockout } from './move-rules/deferred';
 import { resolveSwapsBehind } from './move-rules/teammate-swap';
 import { resolveAllyHeal } from './move-rules/ally-heal';
 import { mapDexStatus } from './move-rules/dex-status';
@@ -226,6 +226,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolveHpCost(input),
         charge: resolveCharge(input),
         recharge: resolveRecharge(input),
+        repeatLockout: resolveRepeatLockout(input),
         trap: resolveTrap(input),
         guard: resolveGuard(input),
         swapsBehind: resolveSwapsBehind(input),
@@ -250,6 +251,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolved.hpCost.value,
         charge: resolved.charge.value,
         recharge: resolved.recharge.value,
+        repeatLockout: resolved.repeatLockout.value,
         trap: resolved.trap.value,
         guard: resolved.guard.value,
         swapsBehind: resolved.swapsBehind.value,
@@ -273,6 +275,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolved.hpCost.source,
         charge: resolved.charge.source,
         recharge: resolved.recharge.source,
+        repeatLockout: resolved.repeatLockout.source,
         trap: resolved.trap.source,
         guard: resolved.guard.source,
         swapsBehind: resolved.swapsBehind.source,

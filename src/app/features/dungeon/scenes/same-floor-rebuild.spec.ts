@@ -179,7 +179,7 @@ function expeditionFloor() {
             dungeon: () => undefined,
             dojoBout: () => null,
             enemyLevelFor: () => 5,
-            restedBellyBonus: () => 0, expLadderScale: () => 0.4,
+            restedBellyBonus: () => 0, expLadderScale: () => 0.4, expCatchUp: () => undefined,
             cafeMealOn: () => null,
             isTutorial: () => false,
             isPit: () => false,

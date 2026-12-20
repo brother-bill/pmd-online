@@ -101,3 +101,9 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] Bulletin board overlay (missions land in M6; board shell + dailies read in M4)
 - [x] Quiz tent + conditional quiz-on-first-run flow
 - [x] All overlays keyboard-navigable + screen-reader labeled (repo a11y bar)
+
+## Open items
+
+- none (nothing left undone: every station and Definition of done box
+  shipped by 2026-09-21; where each station stands is doc 32 §3's, and the
+  in-dungeon Kecleon shop's thief mode is built in `kecleon-shop.ts`)

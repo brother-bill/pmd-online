@@ -145,7 +145,7 @@ trigger and face button already means something in town and in the 3D camp.
 | Netcode log (switch; `window.__mpDebug` in the console overrides it) | Dev tools → Network and assets | — |
 | Sprite load meter (read-out; on at boot in a dev build or with the flag) | Dev tools → Network and assets | — |
 | Asset base and the `?assets=<url>` staging override (stated at the top while one is in force) | Dev tools → Network and assets | — |
-| Asset map (its Music tab opens the Music page), asset gallery, render graph (to the console and clipboard) | Dev tools → Network and assets | — |
+| Asset map (its **Catalog** tab is the item manifest, doc 43 M1: every obtainable item, furniture piece, swatch, wardrobe piece and emote with every place it comes from, filtered by kind, by source, "no source" or "missing art", and in its Export JSON; its Music tab opens the Music page), asset gallery, render graph (to the console and clipboard) | Dev tools → Network and assets | — |
 | Reload, wipe save | Dev tools → Session | — |
 | `?square-v5-base=<url>` (a local square v5 export) | URL, behind the gate | — |
 | Colosseum preview (Marowak's Colosseum before it opens to players) | open behind the gate | — |

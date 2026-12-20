@@ -73,9 +73,10 @@ Big Apple and Huge Apple), **3.10 from Gummis**, 0.12 from Grimy Food.
 - Item tiles per floor: the generator takes `max(RandRange(d−2, d+2), 1) + 1`
   (`floor-generator/dungeon.ts:4825-4842`, top exclusive) from
   `floorItemDensityByDL` (DL ≤ 5: 2, ≤ 14: 3, ≤ 30: 4, beyond: 5), so 2.75,
-  3.5, 4.5 and 5.5 a floor. Add a Monster House (0% to 20% of floors by DL,
-  `floorHazardsByDL`; up to 7 spawns, half items) and the generator's own
-  sample of 60 floors each gave **2.93, 4.18, 4.93 and 6.18** item tiles.
+  3.5, 4.5 and 5.5 a floor. Add a Monster House (0% to 12% of floors by DL
+  since generator 20, `floorHazardsByDL`; up to 7 spawns, half items) and
+  the generator's own sample of 60 floors each, taken at the earlier 0% to
+  20%, gave **2.93, 4.18, 4.93 and 6.18** item tiles.
 - Rarer extras, all drawn from the same pool: the treasure room (8 items,
   `hiddenStairsChance` 0.05 × the half that is not the Bazaar, about 2.5% of
   floors) and the sealed chamber (3 loose items, `sealedChamberChance` 0.12,

@@ -473,6 +473,16 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
             'Hits the first Pokémon in a line from range. A teammate it reaches is healed by half its max HP instead of hurt.',
     },
 
+    // The drains EoS never had heal half the damage dealt, not the mainline
+    // three quarters (doc 83 §4.8, `drainRuleShare`), so the shortDesc's
+    // "75%" promised a heal combat never pays (heal-lines.spec.ts).
+    drainingkiss: {
+        pmdDescription: 'Hits the target and heals the user by half the damage dealt.',
+    },
+    oblivionwing: {
+        pmdDescription: 'Fires down a straight line, through every foe in its path, and heals the user by half the damage dealt.',
+    },
+
     // ─── What a move EoS never had costs its user (doc 83 §3.16, §4.5) ───
     // The mainline shortDesc says these faint or cost the user outright;
     // the dungeon never takes a price below 1 HP (`move-rules/self-ko.ts`).

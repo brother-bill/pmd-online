@@ -1,5 +1,5 @@
 /**
- * The doc-followups check: each of its three rules, the allowlist, what it
+ * The doc-followups check: each of its four rules, the allowlist, what it
  * does not read (code spans, fences, link targets), generated regions, the
  * baseline in both directions, and the Open items parser #6319's sweep reuses.
  * Run with `node --test` (chained in `pnpm run lint`).
@@ -20,11 +20,14 @@ import {
     main,
     openItemsOf,
     readOpenItems,
+    requiresOpenItems,
     scanBlocks,
     untrackedFollowups,
 } from './check.mjs';
 
-const PATH = 'docs/design/99-test.md';
+// An audit doc: rule (d) holds only design docs, and has its own tests below.
+const PATH = 'docs/audit/99-test.md';
+const DESIGN = 'docs/design/99-test.md';
 const doc = (...lines) => lines.join('\n');
 const findings = (text, options) => checkDoc(PATH, text, options);
 const rules = (text, options) => findings(text, options).map((f) => `${f.line}:${f.rule}`);
@@ -147,11 +150,11 @@ test('(b) the allowlist: a string anywhere in the block, a RegExp, and an entry 
     const allowlist = [
         { pattern: 'mechanic:deferred', reason: 'a category' },
         { pattern: /\bdeferred focus\b/i, reason: 'a mechanism' },
-        { pattern: 'phase 2 of the fight', reason: 'a boss phase', files: ['docs/design/71-act-4-playout.md'] },
+        { pattern: 'phase 2 of the fight', reason: 'a boss phase', files: ['docs/audit/71-act-4.md'] },
     ];
     const text = doc('# T', '', 'Its MECHANIC:DEFERRED row.', '', 'Opening uses Deferred Focus.', '', 'In phase 2 of the fight the chains come.');
     assert.deepEqual(rules(text, { allowlist }), ['7:b']);
-    assert.deepEqual(checkDoc('docs/design/71-act-4-playout.md', text, { allowlist }), []);
+    assert.deepEqual(checkDoc('docs/audit/71-act-4.md', text, { allowlist }), []);
 });
 
 test('the shipped allowlist: every entry carries a reason, and its category entry excuses its category', () => {
@@ -251,12 +254,44 @@ test('the baseline: below N it fails once on the comment, asking for the lower c
     assert.equal(baselineOf('# T'), null);
 });
 
+test('(d) every design doc has an Open items section with a bullet, even one that leaves nothing undone', () => {
+    const missing = checkDoc(DESIGN, doc('# Title', '', 'Everything here shipped.'));
+    assert.deepEqual(missing.map((f) => `${f.line}:${f.rule}`), ['1:d']);
+    assert.match(missing[0].message, /design doc with no ## Open items section/);
+    assert.match(missing[0].message, /none \(nothing left undone: <why>\)/);
+
+    const empty = checkDoc(DESIGN, doc('# Title', '', '## 7. Open items', '', 'Nothing left.', '', '## After', '', '- #1 not an Open item'));
+    assert.deepEqual(empty.map((f) => `${f.line}:${f.rule}`), ['3:d']);
+    assert.match(empty[0].message, /has no bullet/);
+
+    assert.deepEqual(checkDoc(DESIGN, doc('# Title', '', '## §9 Open items', '', '- none (nothing left undone: shipped 2026-12)')), []);
+    assert.deepEqual(checkDoc(DESIGN, doc('# Title', '', '### Open items', '', '- #12 frozen: parked')), []);
+    assert.deepEqual(checkDoc(DESIGN, doc('# Title', '', '# Open items', '', '- #12 the gate')).map((f) => f.rule), ['d'], 'an H1 is the title, not the section');
+});
+
+test('(d) holds docs/design/<name>.md only: not the README, a subfolder, or an audit', () => {
+    assert.equal(requiresOpenItems('docs/design/69-dungeon-hud-and-gate.md'), true);
+    assert.equal(requiresOpenItems('docs/design/music-catalog.md'), true);
+    assert.equal(requiresOpenItems('docs/design/README.md'), false);
+    assert.equal(requiresOpenItems('docs/design/cafe-art/inventory.md'), false);
+    assert.equal(requiresOpenItems('docs/audit/belly-costs.md'), false);
+    assert.deepEqual(checkDoc('docs/design/README.md', doc('# Index', '', 'The docs.')), []);
+    assert.deepEqual(checkDoc('docs/design/cafe-art/inventory.md', doc('# Inventory', '', 'Rows.')), []);
+});
+
+test('the baseline does not excuse (a), (c) or (d)', () => {
+    assert.deepEqual(
+        checkDoc(DESIGN, doc('# T', '', '<!-- doc-followups-baseline: 1 -->', '', 'TODO.')).map((f) => `${f.line}:${f.rule}`),
+        ['1:d'],
+    );
+});
+
 test('the baseline does not excuse (a) or (c)', () => {
     const text = doc('# T', '', '<!-- doc-followups-baseline: 1 -->', '', 'TODO.', '', '## Open items', '', '- the board');
     assert.deepEqual(rules(text), ['9:a']);
 });
 
-test('the parser: id, ids, done, superseded, none and a broken bullet', () => {
+test('the parser: id, ids, done, superseded, frozen, none and a broken bullet', () => {
     const text = doc(
         '# T',
         '',
@@ -270,6 +305,7 @@ test('the parser: id, ids, done, superseded, none and a broken bullet', () => {
         '- **#56** (done)',
         '- [#57](https://example.test/57) superseded by #99: folded into the raid',
         '- #58 — superseded by pmd-world#7',
+        '- #59 frozen: the Daily Card, parked by the owner',
         '- none (the owner parked it (2026-12-01))',
         '- the sea sound',
         '  - with a nested note',
@@ -285,8 +321,9 @@ test('the parser: id, ids, done, superseded, none and a broken bullet', () => {
         { line: 10, ids: ['#56'], status: 'done', reason: '' },
         { line: 11, ids: ['#57'], status: 'superseded', supersededBy: '#99', reason: 'folded into the raid' },
         { line: 12, ids: ['#58'], status: 'superseded', supersededBy: 'pmd-world#7', reason: '' },
-        { line: 13, ids: [], status: 'none', reason: 'the owner parked it (2026-12-01)' },
-        { line: 14, ids: [], status: 'open', reason: 'the sea sound - with a nested note' },
+        { line: 13, ids: ['#59'], status: 'frozen', reason: 'the Daily Card, parked by the owner' },
+        { line: 14, ids: [], status: 'none', reason: 'the owner parked it (2026-12-01)' },
+        { line: 15, ids: [], status: 'open', reason: 'the sea sound - with a nested note' },
     ]);
 });
 
@@ -326,6 +363,15 @@ test('main: scans docs/audit and docs/design only, exits 1 with a summary, 0 whe
         writeFileSync(join(root, 'docs/design/sub/bad.md'), '# Bad\n\n<!-- doc-followups-baseline: 1 -->\n\nA follow-up.\n');
         assert.equal(main([], io), 0);
         assert.match(out.at(-1), /2 doc\(s\) clean \(1 baselined follow-up\(s\) left to ticket\)/);
+
+        writeFileSync(join(root, 'docs/design/README.md'), '# Index\n\nThe docs.\n');
+        writeFileSync(join(root, 'docs/design/12-gate.md'), '# Gate\n\nShipped.\n');
+        err.length = 0;
+        assert.equal(main([], io), 1, 'a design doc with no Open items fails; the README and a subfolder file do not');
+        assert.match(err.join('\n'), /^docs\/design\/12-gate\.md:1 {2}\(d\) design doc with no ## Open items section/);
+        assert.match(err.join('\n'), /1 finding\(s\) in 1 doc\(s\): docs\/design\/12-gate\.md\./);
+        writeFileSync(join(root, 'docs/design/12-gate.md'), '# Gate\n\n## Open items\n\n- none (nothing left undone: shipped)\n');
+        assert.equal(main([], io), 0);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
@@ -334,6 +380,6 @@ test('main: scans docs/audit and docs/design only, exits 1 with a summary, 0 whe
 test('formatReport: nothing to report is empty; otherwise the summary comes last', () => {
     assert.equal(formatReport([]), '');
     const report = formatReport([{ path: PATH, line: 3, rule: 'a', message: 'm' }]);
-    assert.match(report, /^docs\/design\/99-test\.md:3 {2}\(a\) m\n/);
+    assert.match(report, /^docs\/audit\/99-test\.md:3 {2}\(a\) m\n/);
     assert.match(report.split('\n').at(-1), /pnpm run lint:doc-followups/);
 });

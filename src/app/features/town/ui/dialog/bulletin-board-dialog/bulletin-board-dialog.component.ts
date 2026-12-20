@@ -2313,25 +2313,24 @@ export class BulletinBoardDialogComponent {
         await this.grants.drain({ interactive: true });
         await this.refresh();
 
-        // The reward scene (owner brief 2026-10-13): the client steps up,
-        // thanks the team and hands over what was paid above — a story
-        // quest's outro is read inside it. Everything is already paid, so
-        // the scene grants nothing. The board closes first, because the
-        // scene is staged on the map behind it.
+        // The reward scene (owner briefs 2026-10-13 and 2026-12-19): the
+        // client steps up, thanks the team and hands over what was paid
+        // above — a story quest's outro is read inside it, and a daily job
+        // plays one too, as the square's arrival does. Everything is
+        // already paid, so the scene grants nothing. The board closes first,
+        // because the scene is staged on the map behind it.
         // `{{nib}}` and the cast's names, which A3-4b's outros say.
         const outro = quest ? this.storyQuestService.lines(quest.outro, await this.storyQuestService.lineParams()) : undefined;
         const scene = claimRewardScene(
             { ...paid.mission, reward: { ...paid.mission.reward, bonusItem: paid.bonusItem ?? undefined } },
             outro,
             itemId => this.itemLabel(itemId),
-            { pointsOnly, rpWithheld },
+            { pointsOnly, rpWithheld, treasure: paid.treasure },
         );
-        if (scene) {
-            this.dialogRef.close();
-            await this.rewardScene
-                .play(scene)
-                .catch(this.crashReports.reportRejection('board/reward-scene'));
-        }
+        this.dialogRef.close();
+        await this.rewardScene
+            .play(scene)
+            .catch(this.crashReports.reportRejection('board/reward-scene'));
 
         void this.payout.showRankUps(crossed).catch(this.crashReports.reportRejection('board/rank-up'));
     }
