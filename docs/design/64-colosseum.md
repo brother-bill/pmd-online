@@ -2294,7 +2294,19 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `1d763771` today (2026-12-14). No type grants an immunity (owner
+- It is `0dc84b44` today (2026-12-20). A non-piercing line and a 2-tile
+  move (front-1, front-2, front-10, front-endlessly) now stop at the first
+  body in the way, as in Explorers of Sky: they hit that body only if it is
+  a valid target, so a teammate standing in front of a foe shields it and
+  the move hits nothing. That moved it from `1d763771`. The bank was
+  regenerated with `pnpm sim:colosseum bank --shards 3`: "simVersion
+  0dc84b44: 116 rows, 90032 sims, 328 candidates"; exhibition cards 99.5%
+  repeat-free (never more than one repeat), army cards 100%. The branch
+  was then rebased over 26 later merges on `main`, and the fingerprint
+  stayed `0dc84b44`, so the bank stands. `bank.v1d763771.json` is gone; a
+  live army run whose card no longer re-deals the same is called off on its
+  next entry, as below. §9.5's curve was not re-measured on it.
+- It was `1d763771` before that (2026-12-14). No type grants an immunity (owner
   2026-12-10, epic #84) and moved it from `22a6528e`: Ghost into a Normal
   type and Electric into a Ground type are half damage ("It had little
   effect") where they did nothing, Levitate turns a Ground move away (it
