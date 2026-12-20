@@ -1046,9 +1046,9 @@ reads `foesTargetFirst` through `heldBonuses()`:
 - A decoy (a Substitute body, Follow Me) still wins over a holder.
 - An Invisible holder is walked past like any Invisible body.
 - Klutz turns it off, as it does every passive held item.
-- On the floor host a party peer's mirror counts from the first strike
-  that peer makes there: its held item arrives in the `CombatSheet`, and
-  presence does not carry one.
+- On the floor host a party peer's mirror counts from the first presence
+  tick: presence carries the held item's id (`hi`, 2026-12-19), and each
+  `CombatSheet` re-states it.
 
 ### Reviser Seed, No-Slip Cap and Y-Ray Specs (2026-12-15)
 
@@ -1206,9 +1206,12 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
   and the Reviser Seed held by an Item Master ally.
 - #6643 The No-Slip Cap's real Explorers of Sky rate, to replace the
   assumed `BALANCE.noSlipCapStickyChancePerTurn`.
-- #6643 A party peer's held item on presence, so the floor host's mirror
-  draws attacks with Gaggle Specs before that peer's first strike.
-  Today the mirror learns the item only from a `CombatSheet`.
+- #6643 done: a party peer's held item on presence, so the floor host's
+  mirror draws attacks with Gaggle Specs before that peer's first strike.
+  Presence `hi` carries the item's id ('' for none; an id this build does
+  not know reads as none), `applyPeerPresenceToMirror` gives it to the
+  mirror, and each `CombatSheet` still re-states it. A sealed Dojo seat's
+  presence may name only its declared item or none (`sealPresence`).
 - #6643 done: the lookalike-statuses block, the Dropeye Seed and the Slip
   Seed with their statuses.
 - #6643 done: a Heal Seed or a Lum Berry leaves Slip and the eater's other
