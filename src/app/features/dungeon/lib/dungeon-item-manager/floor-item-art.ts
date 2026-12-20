@@ -15,6 +15,11 @@ import { itemIconChain } from '../../../../shared/lib/items/item-icon';
  * Cushion a pink band. This reads the SAME chain, so the floor and the bag
  * show one picture: the chain's `objects/` head when there is one, and the
  * item sprite otherwise (a dungeon item, an atlas swatch, a flower bed).
+ *
+ * A lookalike's contributed sprite (`ItemDef.lookalike.icon`, doc 06 §3.12)
+ * is an `item/` PNG, not an `objects/` sheet, but it is the item's own
+ * picture all the same, so the floor draws it too, with the counterpart's
+ * sprite (`texture`) showing until it loads, and for good if it fails.
  */
 export interface FloorItemArt {
     /** Texture key, its own namespace: an `objects/` and an `item/` PNG may share a name. */
@@ -28,10 +33,12 @@ export interface FloorItemArt {
 /** The frame a strip's texture gets for its first square. */
 export const FLOOR_ART_STRIP_FRAME = 'floor-art-frame-0';
 
-/** The item's own `objects/` art, or undefined when its item sprite is the picture. */
+/** The item's own art (`objects/`, or a lookalike's `icon`), or undefined when its item sprite is the picture. */
 export function floorItemArt(itemKey: string): FloorItemArt | undefined {
     const [head] = itemIconChain(itemKey);
-    if (!head?.path.startsWith('objects/')) return undefined;
+    if (!head) return undefined;
+    const ownLookalikeIcon = head.path === getItemDef(itemKey)?.lookalike?.icon;
+    if (!head.path.startsWith('objects/') && !ownLookalikeIcon) return undefined;
     return { key: `floor-art:${head.path}`, path: head.path, strip: head.strip };
 }
 

@@ -2565,6 +2565,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: 'Its pulse moves, such as Dark Pulse and Aura Sphere, deal 1.5 times their damage.',
         mechanic: { kind: 'smogonDamage' },
     },
+    // Gallade's second ability since #7033 (today's pair for Gen 1-4).
+    Sharpness: {
+        name: 'Sharpness',
+        description: 'Its slicing moves, such as Leaf Blade and Night Slash, deal 1.5 times their damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
     'Sheer Force': {
         name: 'Sheer Force',
         description: 'Its moves never cause their extra effects, such as a burn or a stat drop, and a move that has one deals 1.3 times its damage instead.',

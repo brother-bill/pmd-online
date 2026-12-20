@@ -12,7 +12,8 @@ import type { PmdRosterEntry } from '../../../../../core/services/database/datab
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { linkBoxRequiredAt } from '../../../../dungeon/lib/progression';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
-import { EN_PACK, enText } from '../../../../../../testing/en-pack';
+import { moveRowAriaLabel, moveRowFacts } from '../../../../../shared/components/move-row/move-row-label';
+import { EN_PACK, enInstant, enText } from '../../../../../../testing/en-pack';
 
 /**
  * Electivire's counter (doc 30 §1.5), end to end at the component level:
@@ -492,6 +493,90 @@ describe('what a move does, before it is paid for (Discord pass dec7)', () => {
         expect(ui.shownMove()).toBe('Scratch');
         ui.component.activeIndex.set(1);
         expect(ui.shownMove()).toBe('Growl');
+    });
+});
+
+describe('each move is its row (doc 85 §3, §10)', () => {
+    /** The menu's rows as a player and a screen reader meet them. */
+    function rows(ui: Awaited<ReturnType<typeof open>>) {
+        ui.fixture.detectChanges();
+        const root = ui.fixture.nativeElement as HTMLElement;
+        return [...root.querySelectorAll<HTMLButtonElement>('lib-game-menu .lib-game-menu-item')].map(item => ({
+            item,
+            row: item.querySelector('app-move-row'),
+            text: item.textContent!.replace(/\s+/g, ' ').trim(),
+            aria: item.getAttribute('aria-label'),
+        }));
+    }
+
+    const fullPp = (move: string) => ({ now: getPMDMove(move).pp, max: getPMDMove(move).pp });
+
+    it('keeps the member and page lists as plain labels', async () => {
+        const ui = await open(makeSave());
+        expect(rows(ui).every(row => row.row === null)).toBe(true);
+        expect(rows(ui)[0].text).toContain('Charmander');
+        await ui.pick('roster-1');
+        expect(rows(ui).every(row => row.row === null)).toBe(true);
+        expect(rows(ui)[0].text).toBe(enInstant('story.relearner.page.relearn-row', { cost: BALANCE.relearnCost }));
+    });
+
+    it('draws a stock move as its row, its price after the name, and says all of it in words', async () => {
+        const ui = await open(makeSave());
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+
+        const ember = rows(ui).find(row => row.row?.getAttribute('data-move') === 'Ember')!;
+        const price = enInstant('common_units.poke', { amount: BALANCE.relearnCost });
+        expect(ember.row!.getAttribute('data-type')).toBe('Fire');
+        expect(ember.row!.querySelector('.price')!.textContent!.trim()).toBe(price);
+        expect(ember.row!.querySelector('.pp')!.textContent!.trim()).toBe(`${fullPp('Ember').now}/${fullPp('Ember').max}`);
+        expect(ember.aria).toBe(
+            moveRowAriaLabel({ name: 'Ember', ...moveRowFacts('Ember'), pp: fullPp('Ember'), states: [price] }, enInstant),
+        );
+        // The option's label is still typeahead's words.
+        const option = ui.component.options().find(row => row.value === 'Ember')!;
+        expect(option.label).toBe(enInstant('story.relearner.move.row', { move: 'Ember', cost: BALANCE.relearnCost }));
+    });
+
+    it('says "already knows it" on a known move\'s row, and no price', async () => {
+        const ui = await open(makeSave({ roster: [member({ moves: ['Scratch', 'Ember'] })] }));
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+
+        const ember = rows(ui).find(row => row.row?.getAttribute('data-move') === 'Ember')!;
+        expect(ember.row!.querySelector('.state')!.textContent!.trim()).toBe('already knows it');
+        expect(ember.row!.querySelector('.price')).toBeNull();
+        expect(ember.aria).toContain('already knows it');
+        expect(ember.item.getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('prices a TM row in its materials', async () => {
+        const ui = await open(makeSave({ bag: [{ itemId: 'plank', qty: 7 }] }));
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+
+        const rest = rows(ui).find(row => row.row?.getAttribute('data-move') === 'Rest')!;
+        expect(rest.row!.querySelector('.price')!.textContent!.trim()).toBe('5 × Plank, 5 × Nails');
+        expect(rest.row!.querySelector('app-move-category-icon')!.getAttribute('data-category')).toBe('Status');
+        expect(rest.aria).toContain('5 × Plank, 5 × Nails');
+    });
+
+    it('keeps the confirm page plain, and draws the keep-4 page\'s moves as rows with no price', async () => {
+        const moves = ['Scratch', 'Growl', 'Smokescreen', 'Dragon Rage'];
+        const ui = await open(makeSave({ roster: [member({ moves })] }));
+        await ui.pick('roster-1');
+        await ui.pick('relearn');
+        await ui.pick('Ember');
+        expect(rows(ui).every(row => row.row === null)).toBe(true);
+
+        await ui.pick('teach');
+        expect(ui.component.step()).toBe('forget');
+        const forget = rows(ui);
+        expect(forget.map(row => row.row?.getAttribute('data-move'))).toEqual(moves);
+        expect(forget.every(row => row.row!.querySelector('.price') === null)).toBe(true);
+        expect(forget[0].aria).toBe(
+            moveRowAriaLabel({ name: 'Scratch', ...moveRowFacts('Scratch'), pp: fullPp('Scratch') }, enInstant),
+        );
     });
 });
 

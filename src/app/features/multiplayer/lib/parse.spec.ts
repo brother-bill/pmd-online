@@ -26,6 +26,7 @@ import { parsePresenceStatuses } from './party-status';
 import { TEAM_NAME_MAX_LENGTH } from '../../../shared/lib/team/team-name';
 import type { FloorEventBody, FloorIntent } from './protocol';
 import { MOVE_VIA_MAX } from './protocol';
+import { MISSION_MAX_TARGET_FLOOR } from '@singularity/pmd-contracts';
 import type { TableEvent, TableIntentEnvelope, TableSnapshot } from './seq-table';
 import { initialTableState } from './seq-table';
 import { DOJO_DEFAULT_RULESET } from './dojo-ruleset';
@@ -958,10 +959,17 @@ describe('parse gate — runStart', () => {
         })).toBeNull();
     });
 
+    it('passes a mission as deep as the schema allows (a rescue from a deep floor)', () => {
+        const deep = { ...mission, targetFloor: MISSION_MAX_TARGET_FLOOR };
+        expect(MISSION_MAX_TARGET_FLOOR).toBe(99);
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, missions: [deep] })?.missions).toEqual([deep]);
+    });
+
     it('refuses a mission list that is not a list of missions', () => {
         for (const missions of [
             'all of them',
-            [{ ...mission, targetFloor: 99 }],
+            [{ ...mission, targetFloor: MISSION_MAX_TARGET_FLOOR + 1 }],
+            [{ ...mission, targetFloor: 0 }],
             [{ ...mission, type: 'mint-me-an-item' }],
             [{ ...mission, reward: { money: -1, rp: 0 } }],
             [null],

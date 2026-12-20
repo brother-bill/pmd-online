@@ -2272,6 +2272,7 @@
         },
         "hub": {
             "party_missions": {
+                "gathering": "Gathering the party…",
                 "story_choice": "Your party carries different side quests here. Whose side quest should this expedition advance?"
             },
             "raid": {
@@ -9934,7 +9935,7 @@
                 "safeguard": "No new major status can land.",
                 "mist": "Foes cannot lower its stat stages.",
                 "leechSeed": "{{damage}} HP to the seeder every {{turns}} turns while it stays close.",
-                "curse": "{{damage}} HP every {{turns}} turns.",
+                "curse": "Loses {{percent}}% of max HP every {{turns}} turns.",
                 "taunt": "Damaging moves only: every status move is refused.",
                 "encore": "Locked into {{move}}.",
                 "infatuation": "{{percent}}% chance to skip the turn.",
@@ -9956,6 +9957,7 @@
                 "counter": "Physical moves that hit it come back at their user.",
                 "mirrorCoat": "Special moves from an adjacent foe come back at it.",
                 "metalBurst": "Half of any hit from an adjacent foe goes back at it.",
+                "shellTrap": "Until its next turn, a physical hit from a foe next to it sets off its Shell Trap at every foe around it.",
                 "enduring": "A hit that would knock it out leaves it at 1 HP.",
                 "focusEnergy": "Every move it lands is a critical hit.",
                 "aquaRing": "Heals {{heal}} HP every {{turns}} turns.",
@@ -9974,7 +9976,8 @@
                 "matBlock": "Damaging moves from other Pokémon are turned away.",
                 "dropeye": "Sees {{tiles}} tiles around itself, even in a room (on a dark floor, that floor's own distance). The map still works.",
                 "slip": "Walks on water. Lava and chasms stay closed.",
-                "charged": "Its next Electric-type move deals x{{scalar}} damage."
+                "charged": "Its next Electric-type move deals x{{scalar}} damage.",
+                "throatChop": "Can't use sound-based moves."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -10190,7 +10193,7 @@
                 "notesHeading": "Good to know",
                 "note": {
                     "ranges": "A range means each floor rolls its own number inside it.",
-                    "shopFirst": "A floor rolls for a Kecleon Shop first, and a floor with a shop never has a Monster House. A Monster House is one room holding items of its own on top of the counts above, and traps too where the floor lays traps, so a room strewn with items is the tell. Step into it and its Pokémon drop in from above.",
+                    "shopFirst": "A floor rolls for a Kecleon Shop first, and a floor with a shop never has a Monster House. A Monster House is one room holding items of its own on top of the counts above, and a few traps of its own where its row says so, so a room strewn with items is the tell. Step into it and its Pokémon drop in from above.",
                     "money": "About {{percent}}% of the things lying on the ground are piles of Poké.",
                     "terrain": "Lakes and rivers are the dungeon's own water, lava or chasm. They only ever replace rock, so they never flood a room or the way to the stairs.",
                     "hiddenStairs": "Hidden stairs are never on the floor before a boss.",
@@ -10218,6 +10221,7 @@
                     "traps": "Traps and Wonder Tiles",
                     "wonderTile": "Extra Wonder Tile",
                     "monsterHouse": "Monster House",
+                    "houseTraps": "Traps in a Monster House",
                     "shop": "Kecleon Shop",
                     "items": "Items and Poké on the ground",
                     "buried": "Items buried in walls",
@@ -18584,7 +18588,8 @@
                 "loading": "Reading the Guild's card…",
                 "founded": "Founded {{date}}",
                 "facts": "Records",
-                "rescues": "Confirmed rescues",
+                "rescues": "Rescues",
+                "rescues-note": "Rescues: every SOS from the board a member was paid for, even from before they joined. Rescue codes are not counted.",
                 "raids": "Raid rewards claimed",
                 "roster": "Members",
                 "team": "Team {{team}}",
@@ -19980,6 +19985,7 @@
                 "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}.",
                 "egg": "The {{item}} can't be used. Carry it in your bag through dungeons to help it hatch.",
                 "dropped-carried": "{{name}} dropped {{item}}!",
+                "pay-day-dropped": "{{name}} dropped {{amount}} Poké!",
                 "wild-picked-up": "{{name}} picked up {{item}}!"
             },
             "status": {
@@ -20173,6 +20179,11 @@
                     "expired": "{{name}}'s Metal Burst wore off.",
                     "reflected": "{{source}}'s Metal Burst struck back! {{name}} took {{amount}} damage!"
                 },
+                "shellTrap": {
+                    "applied": "{{name}} set a shell trap!",
+                    "expired": "{{name}}'s shell trap was never set off.",
+                    "sprung": "{{name}}'s shell trap went off!"
+                },
                 "enduring": {
                     "applied": "{{name}} braced itself!",
                     "expired": "{{name}} is no longer enduring.",
@@ -20253,6 +20264,10 @@
                 "charged": {
                     "applied": "{{name}} is charged with power!",
                     "expired": "{{name}} unleashes its stored charge!"
+                },
+                "throatChop": {
+                    "applied": "{{name}} can't use sound-based moves!",
+                    "expired": "{{name}}'s throat is free again."
                 }
             },
             "move": {
@@ -20273,6 +20288,7 @@
                 "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!",
                 "link-moved": "{{second}} moved to slot {{slot}}, under {{first}}, to link with it.",
                 "rank-up": "{{move}} is now Rank {{rank}}!",
+                "throat-chopped": "{{name}}'s throat was chopped! It can't use {{move}}!",
                 "repeat-locked": "{{name}} can't use {{move}} twice in a row!"
             },
             "bag": {
@@ -20710,6 +20726,7 @@
                     "disable": "Disabled",
                     "encore": "Encore",
                     "healBlock": "Heal Block",
+                    "throatChop": "Throat Chop",
                     "repeatLockout": "Used last"
                 },
                 "locked_aria": {
@@ -20719,6 +20736,7 @@
                     "disable": "Disabled for now",
                     "encore": "Encore: only the encored move can be used",
                     "healBlock": "Heal Block: healing moves can't be used",
+                    "throatChop": "Throat Chop: sound-based moves can't be used",
                     "repeatLockout": "Used last: it can't be used twice in a row"
                 },
                 "row": {
@@ -20918,6 +20936,7 @@
                 "counter": "Counter",
                 "mirrorCoat": "Mirror Coat",
                 "metalBurst": "Metal Burst",
+                "shellTrap": "Shell Trap",
                 "enduring": "Enduring",
                 "focusEnergy": "Focus Energy",
                 "aquaRing": "Aqua Ring",
@@ -20936,7 +20955,8 @@
                 "matBlock": "Mat Block",
                 "dropeye": "Dropeye",
                 "slip": "Slip",
-                "charged": "Charged"
+                "charged": "Charged",
+                "throatChop": "Throat Chop"
             }
         },
         "pit": {

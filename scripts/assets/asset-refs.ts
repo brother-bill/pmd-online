@@ -70,6 +70,10 @@ export const CDN_ROOTS: readonly string[] = [
     'video',
 ];
 
+/** Why the lookalike icons wait (`ItemDef.lookalike.icon`). */
+const LOOKALIKE_ICONS =
+    "painnodanna's lookalike item icons (doc 06 §3.12), staged under docs/art/lookalikes/cdn/; the bag and the floor show the counterpart's sprite until the upload";
+
 /**
  * Keys the client asks for that the CDN does not carry yet, each waiting on
  * an upload only the owner can run (a production write). Emptied on
@@ -83,11 +87,14 @@ export const CDN_ROOTS: readonly string[] = [
  * until the upload a throw is silent as before (`BattleSfxService`
  * negative-caches the 404). So did Sentry Duty's 42 footprint prints the
  * same day; they answer 200 since that day and left the list with it.
+ * The nine lookalike icons (painnodanna's, doc 06 §3.12) went on on
+ * 2026-12-19, staged under `docs/art/lookalikes/cdn/` in the CDN's layout
+ * for the owner to upload.
  *
  * A key goes on this list for one of two reasons, and the reason says which:
- * the file is made and staged, waiting on the upload (the throw sounds); or
- * it is art the owner is sourcing, named here so the code that asks for it
- * can land first (the exclusive items' icons, `exclusive-item-art.config.ts`,
+ * the file is made and staged, waiting on the upload (the throw sounds, the
+ * lookalike icons); or it is art the owner is sourcing, named here so the
+ * code that asks for it can land first (the exclusive items' icons, `exclusive-item-art.config.ts`,
  * "owner procuring, #7097"; the files are listed in
  * `docs/art/exclusive-items/README.md`). Never add a key for convenience, to
  * make a red check green. Remove a key once it answers 200 (the audit says
@@ -96,6 +103,7 @@ export const CDN_ROOTS: readonly string[] = [
 export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Belt_Purple.None.png': 'owner procuring, #7097',
     'item/Belt_Red.None.png': 'owner procuring, #7097',
+    'item/Berry_Oren.None.png': LOOKALIKE_ICONS,
     'item/Bottle_Blue.None.png': 'owner procuring, #7097',
     'item/Brooch_Gold.None.png': 'owner procuring, #7097',
     'item/Cape_White.None.png': 'owner procuring, #7097',
@@ -104,6 +112,7 @@ export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Charm_Yellow.None.png': 'owner procuring, #7097',
     'item/Crystal_Pink.None.png': 'owner procuring, #7097',
     'item/Fang_Gray.None.png': 'owner procuring, #7097',
+    'item/Gummi_Wander.None.png': LOOKALIKE_ICONS,
     'item/Hair_Brown.None.png': 'owner procuring, #7097',
     'item/Hat_Blue.None.png': 'owner procuring, #7097',
     'item/Hat_Gold.None.png': 'owner procuring, #7097',
@@ -115,6 +124,7 @@ export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Key_LightBlue.None.png': 'owner procuring, #7097',
     'item/Leaf_Green.None.png': 'owner procuring, #7097',
     'item/Medal_Gray.None.png': 'owner procuring, #7097',
+    'item/Medicine_Mix.None.png': LOOKALIKE_ICONS,
     'item/Orb_LightPurple.None.png': 'owner procuring, #7097',
     'item/Rock_2_Blue.None.png': 'owner procuring, #7097',
     'item/Rock_2_Gold.None.png': 'owner procuring, #7097',
@@ -122,8 +132,14 @@ export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Rock_2_Red.None.png': 'owner procuring, #7097',
     'item/Rock_2_White.None.png': 'owner procuring, #7097',
     'item/Rock_2_Yellow.None.png': 'owner procuring, #7097',
+    'item/Rock_Gone.None.png': LOOKALIKE_ICONS,
+    'item/Rock_Gravely.None.png': LOOKALIKE_ICONS,
     'item/Scarf_2_Blue.None.png': 'owner procuring, #7097',
+    'item/Seed_Dough.None.png': LOOKALIKE_ICONS,
     'item/Seed_Pink.None.png': 'owner procuring, #7097',
+    'item/Seed_Reviser.None.png': LOOKALIKE_ICONS,
+    'item/Seed_Slip.None.png': LOOKALIKE_ICONS,
+    'item/Seed_Via.None.png': LOOKALIKE_ICONS,
     'item/Silk_Clear.None.png': 'owner procuring, #7097',
     'item/Silk_Magenta.None.png': 'owner procuring, #7097',
     'item/Silk_Violet.None.png': 'owner procuring, #7097',

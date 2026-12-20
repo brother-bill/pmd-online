@@ -1,7 +1,13 @@
 import type { EntityStats, EntityStatus } from './entity-types';
 import { permanentTravelSpeed } from './iq-skills';
 import type { Direction8, GridPosition } from '../../../../shared/types/grid';
-import { DEFAULT_PMD_STAT_STAGES, entryFormeSpecies, isBattleFormeOf } from '../../../../shared/lib/pokemon-data';
+import {
+    DEFAULT_PMD_STAT_STAGES,
+    entryFormeSpecies,
+    isBattleFormeOf,
+    megaFormeByName,
+} from '../../../../shared/lib/pokemon-data';
+import type { MegaForme } from '../../../../shared/lib/pokemon-data';
 
 /**
  * Mid-dungeon leader switch (doc 30 §1.5) — the ONE place the dungeon knows
@@ -45,9 +51,11 @@ export interface PartyCarry {
     moveLinks?: boolean[];
     /**
      * The Mega forme `stats` were built in ('Mega-X'), absent for the base
-     * forme. Only the leader's carry can hold one: a leader switch hands it
-     * to the old leader as an ally, which never stays Mega (owner,
-     * 2026-12-04), so its stats are re-formed to the base species.
+     * forme. A Mega stays on its member for the whole expedition (owner,
+     * 2026-12-20, replacing 2026-12-04's "only the leader is ever Mega"):
+     * across the stairs, and through a leader switch either way, so the
+     * old leader comes back as a Mega ally and a Mega ally leads as a Mega.
+     * `carriedMega` is the one read of it; `stats` are already in it.
      */
     megaForme?: string;
     /**
@@ -120,6 +128,23 @@ export function carriedForme(
     // Its base forme is no forme at all (`DungeonEntity.formeSpecies` absent).
     const id = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]/g, '');
     return id(forme) === id(member.species) ? undefined : forme;
+}
+
+/**
+ * The Mega forme a carried member is rebuilt in (`PartyCarry.megaForme`):
+ * the carried one while it is still its own species' forme (matched the
+ * dex's loose way, as the leader's `resolveLeaderMega` does), else
+ * undefined, the base forme. Its carried stats are already in it, so a
+ * body rebuilt from the carry keeps its Mega numbers, types and ability,
+ * and is drawn in the Mega coat. A carry that names another species' forme
+ * (a debug swap) never makes a body Mega.
+ */
+export function carriedMega(
+    member: { species: string },
+    carry: Pick<PartyCarry, 'megaForme'>,
+): MegaForme | undefined {
+    const forme = carry.megaForme;
+    return forme ? megaFormeByName(member.species, forme) : undefined;
 }
 
 /**
