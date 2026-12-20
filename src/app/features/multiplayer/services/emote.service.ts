@@ -205,6 +205,19 @@ export class EmoteService {
         return this.chat.sendEmote(emoteId);
     }
 
+    /**
+     * An emote the body does by itself (`idle-emotes.ts`: a run in circles
+     * spins, a player gone quiet naps; owner 2026-12-19). The wheel's send,
+     * so the party and the world see it, under the same chat gate and
+     * throttle, but with no ownership check: it plays "naturally", bought or
+     * not, and nothing is added to what is owned or to the wheel.
+     */
+    playNatural(emoteId: string): boolean {
+        if (!this.enabled()) return false;
+        if (!getEmoteDef(emoteId)) return false;
+        return this.chat.sendEmote(emoteId);
+    }
+
     /** Slot count, so the component never spells the number itself. */
     readonly slotCount = EMOTE_SLOT_COUNT;
 

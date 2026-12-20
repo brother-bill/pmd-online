@@ -64,10 +64,6 @@ export const LIB_ALLOWLIST = {
             count: 7,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
         },
-        'src/app/features/dev-tools/ui/debug-menu/debug-asset-map.component.ts': {
-            count: 6,
-            reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',
-        },
         'src/app/features/dev-tools/ui/debug-menu/debug-zone-browser.component.ts': {
             count: 6,
             reason: 'Debug-only tooling (F3 menu / story dev); migrate when next touched.',

@@ -147,6 +147,10 @@ const EFFECTS: readonly EffectRow[] = [
     // Its teammate heal's description (move-rules/ally-heal.ts): the sheet
     // named after it, as the adapter infers it.
     ['Pollen Puff', 'projectile', 'Pollen_Puff'],
+    // Their drain's description (doc 83 §4.8, half the damage dealt): the
+    // sheet named after each, as the adapter infers it.
+    ['Draining Kiss', 'projectile', 'Draining_Kiss'],
+    ['Oblivion Wing', 'projectile', 'Oblivion_Wing'],
     ['Chloroblast', 'projectile', 'Chloroblast'],
     ['Clangorous Soul', 'status', 'Clangorous_Soul'],
     ['Fillet Away', 'status', 'Fillet_Away'],

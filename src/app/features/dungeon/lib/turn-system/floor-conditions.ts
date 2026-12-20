@@ -12,14 +12,16 @@ import {
     TERRAINS,
     type FloorConditionType,
 } from './floor-condition-type';
+import { abilitiesNeutralized, type NeutralizingGasCloud } from './held-abilities';
 
 /**
  * The slice of a body these rules read. Structural rather than
  * `DungeonEntity` so this file stays a leaf of the import graph.
  */
 interface FloorBody {
-    stats: { types: readonly string[]; ability?: string | null; secondAbility?: string | null };
+    stats: { types: readonly string[]; hp?: number; ability?: string | null; secondAbility?: string | null };
     statuses?: readonly { type: StatusType }[];
+    neutralizingGas?: NeutralizingGasCloud;
 }
 
 const holds = (body: FloorBody, type: StatusType) => body.statuses?.some(s => s.type === type) === true;
@@ -40,12 +42,14 @@ const DROWSY: readonly StatusType[] = ['sleep', 'napping', 'nightmare', 'yawn'];
 /**
  * Is this Pokémon on the ground? Not a Flying type, not Levitate, not
  * floating on Magnet Rise — unless Gravity is on the floor, which grounds
- * every one of them (EoS). Levitate under Gastro Acid is no Levitate.
+ * every one of them (EoS). Levitate under Gastro Acid, or beside another
+ * body's Neutralizing Gas (`abilitiesNeutralized`), is no Levitate.
  */
 export function isGrounded(entity: FloorBody, conditions: readonly FloorConditionType[]): boolean {
     if (conditions.includes('gravity')) return true;
     if (entity.stats.types.includes('Flying')) return false;
-    if ((entity.stats.ability === 'Levitate' || entity.stats.secondAbility === 'Levitate') && !holds(entity, 'gastroAcid')) return false;
+    const levitates = entity.stats.ability === 'Levitate' || entity.stats.secondAbility === 'Levitate';
+    if (levitates && !holds(entity, 'gastroAcid') && !abilitiesNeutralized(entity)) return false;
     return !holds(entity, 'magnetRise');
 }
 

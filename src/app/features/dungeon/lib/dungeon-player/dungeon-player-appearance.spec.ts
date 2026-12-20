@@ -9,6 +9,7 @@ describe('DungeonPlayer appearance on visual replacement', () => {
         const sprite = { on: vi.fn() };
         const driver = {
             setAccessories: vi.fn(),
+            setShadowTone: vi.fn(),
             initSprites: vi.fn(() => ({ sprite, shadow: {} })),
             ensureAnimations: vi.fn(), setIdle: vi.fn(),
         };
@@ -24,6 +25,9 @@ describe('DungeonPlayer appearance on visual replacement', () => {
         expect(driver.setAccessories).toHaveBeenCalledExactlyOnceWith(['ribbon-hat', 'gold-pendant']);
         expect(driver.setAccessories.mock.invocationCallOrder[0]).toBeLessThan(driver.initSprites.mock.invocationCallOrder[0]);
         expect(driver.initSprites).toHaveBeenCalledExactlyOnceWith(120, 80);
+        // The leader's new body stands on the team's yellow shadow too.
+        expect(driver.setShadowTone).toHaveBeenCalledExactlyOnceWith('team');
+        expect(driver.setShadowTone.mock.invocationCallOrder[0]).toBeLessThan(driver.initSprites.mock.invocationCallOrder[0]);
         expect(driver.setIdle).toHaveBeenCalledExactlyOnceWith('up-left');
         expect(old.destroy).toHaveBeenCalledOnce();
         expect(shadow.destroy).toHaveBeenCalledOnce();

@@ -378,3 +378,11 @@ camera — the Guild Grounds are 912×696 behind a ~533×300 viewport, so the
 marquee is out of shot for most of a walk round the map — and when the
 reduced-motion opt-out is on, where it is drawn once and parked. What still
 runs on a skipped frame is one comparison: is the walker behind the arch.
+
+## 8. Open items
+
+The six tickets of §6 (H1-H4, W1, W2) all shipped; what is left was parked by
+the owner.
+
+- none (parked by the owner in §6) The Luminous Spring as its own map, the canyon riverside and cliff picnic maps off the Landing's east and west exits, and a guild-hall interior from `InsideHut`.
+- none (operator-side, on request) The `luminous_spring`, `canyon_camp`, `cliff_camp` and `rest_stop` uploads for a generated-versus-painted arena comparison (§6, "Operator").

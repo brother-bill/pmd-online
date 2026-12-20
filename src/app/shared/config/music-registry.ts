@@ -548,7 +548,10 @@ export const DUNGEON_BGM: Readonly<Record<string, DungeonBgm>> = {
     'deep-dusk-forest': { track: 'explorers_of_sky/1-53-deep-dusk-forest', why: 'its own theme: mysterious, eerie, tense' },
     'ice-maze': { track: 'explorers_of_sky/1-135-vast-ice-mountain-peak', why: 'adventurous, mysterious, tense: an icy maze for Chien-Pao' },
     'desert-region': { track: 'blue_rescue_team/1-30-great-canyon', why: 'a favorite: hopeful, dramatic, bittersweet, a canyon across the desert' },
-    'golden-chamber': { track: 'rescue_team_dx/1-39-the-mountain-of-fire-1', why: "lava and fire ambience: tense, mysterious, Chi-Yu's burning hall" },
+    'golden-chamber': {
+        track: 'rescue_team_dx/1-42-mt-blaze-peak',
+        why: "Mt. Blaze's peak (the owner's pick 2026-12-20, #7045): adventurous, mysterious, lonely, eerie, a fire mountain's summit for Chi-Yu's burning hall",
+    },
     // The World's Edge (97–104)
     'deep-limestone-cavern': { track: 'explorers_of_sky/1-124-deep-limestone-cavern', why: 'its own theme: mysterious, eerie' },
     'future-temporal-tower': { track: 'explorers_of_sky/1-65-temporal-spire', why: "Temporal Tower's spire: mysterious, eerie, tense" },

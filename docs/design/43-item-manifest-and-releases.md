@@ -18,7 +18,57 @@ stall) · [doc 30](30-pmd-feature-gaps.md) (§3 the CDN manifests) ·
 generated art ledger) · [doc 42](42-art-backlog.md) (the D6 work order: a
 prompt per stand-in, §9 landing order, §10 the next ten accessories).
 
+> **Owner decision, 2026-12-19 (missed-work audit):** build **M1**, the
+> generated item manifest, as recommended; it also answers the Dev tools
+> "asset map" question. The calendar and event decisions (O-1, O-2, R-1,
+> W-1, C-1..C-6) stay open. M1 landed on 2026-12-20; "M1 as built" below
+> says where each piece went and how it differs from §2. The rest of this
+> doc is still a proposal.
+
 ---
+
+## M1 as built (2026-12-20)
+
+- **The builder** is `buildItemManifest()` in
+  `src/app/features/dev-tools/lib/item-manifest/item-manifest.ts`, not under
+  `shared/config/catalog/` as §2.1 drew it: the prize walls, the café's
+  tables and the story quests it reads are features' own, and only the last
+  feature in `FEATURE_ORDER` may import them all. Its long tail of grant
+  tables (yard, pond, café, rank-ups, first clears and boss drops, the dojo,
+  buried loot, the coin flip, sentry duty, story quests, the tutorial, the
+  garden, camp pickups, the board's "???" rewards) is `grant-tables.ts`
+  beside it. Each source is read off the table the game draws from, through
+  the game's own helper (`itemSources`, `dailyShopCandidates`,
+  `isWaresRollCandidate`, `BOSS_DROP_POOLS`, ...), never copied.
+- **The sidecar** is `src/app/shared/config/catalog/releases.ts`, as
+  drawn (the folder spelled the American way): sparse, keyed `<kind>:<id>`, carrying hand-declared grant sites
+  (the Plain Seed, which only a Reviser Seed leaves behind) and `retiredIn`.
+- **The JSON** is `item-manifest.generated.json` beside the builder,
+  written by `pnpm run generate:item-manifest` and checked by its `--check`
+  in `validate:content`: 1,258 entries (517 items, 402 furniture, 216
+  swatches, 75 wardrobe pieces, 48 emotes) on the day it landed, one entry
+  per line. Poké is left out (it is the wallet, never a bag item).
+- **The scope is every id** (O-2's option b, the shape M1 needs to answer
+  "every obtainable item"). O-1 stays open in name; the sidecar plus a
+  generated join is what was built, and another shape would be a change to
+  this module, not a save migration.
+- **The source kinds** are §2.2's with three more the game grew after it was
+  written (`stall` for a dungeon Kecleon, `craft` for a recipe, `reward`
+  for a deed's thank-you) and `authored` for a `releases.ts` row. `event`
+  waits for the calendar (M3), so every entry's availability is `always`.
+  Each source also carries `via`, the place in English words.
+- **No `introducedIn` yet**: it is M2's, and R-1 is open.
+- **The validators** are `item-manifest.spec.ts` (§2.3's table, less the
+  two calendar rules): one entry per registry row, a source for every entry
+  that is not retired, none for one that is, no source naming a thing the
+  registries lack, the placeholder column equal to the art ledger's, and the
+  JSON equal to the builder's output. It found one id nothing offered on
+  the day it landed, the Plain Seed, whose grant is code, so it is declared
+  in `releases.ts`.
+- **The F3 view** is the asset map's **Catalog** tab, not the gallery's
+  Placeholders tab: one row per entry with its art state, how it is owned
+  and every source, filtered by kind, by source kind, "no source" or
+  "missing art". The asset map's Export JSON carries it too.
 
 ## Owner summary (one page)
 
@@ -184,7 +234,7 @@ obtainable**. So the proposal is three layers:
  what it IS                      how/when you GET it            the one view
  ─────────────                   ───────────────────           ──────────────
  furniture-registry.ts ─┐
- swatch-registry.ts     │        catalogue/releases.ts          ITEM_MANIFEST
+ swatch-registry.ts     │        catalog/releases.ts          ITEM_MANIFEST
  accessories.config.ts  ├──join──  (authored, sparse)  ──────▶  (runtime, pure)
  emote-registry.ts      │        calendar (contracts, §3)            │
  item-registry.ts      ─┘        release ledger (§2.5)               ▼
@@ -193,10 +243,10 @@ obtainable**. So the proposal is three layers:
                                                       read by scripts + api-time)
 ```
 
-- **`shared/config/catalogue/releases.ts`** (new, authored): one row per id
+- **`shared/config/catalog/releases.ts`** (new, authored): one row per id
   that is **not** the default, carrying `availability`, `retiredIn`,
   `unlock` overrides and any extra `sources`. Most ids never appear in it.
-- **`shared/config/catalogue/item-manifest.ts`** (new): `buildItemManifest()`
+- **`shared/config/catalog/item-manifest.ts`** (new): `buildItemManifest()`
   — a pure function that walks the five registries, normalizes each row's
   existing obtainability fields into the common shape (§2.2), applies
   `releases.ts` over it, and attaches `introducedIn` from the ledger (§2.5).
@@ -800,7 +850,7 @@ machine (`~/pokemon-assets`); no automated job can run it.
 
 | Ticket | Owner of the work | Size | Depends on | Scope |
 | --- | --- | --- | --- | --- |
-| **M1 — Item manifest** | code (pmd-online) | M | O-1, O-2 | `catalogue/releases.ts` (empty of events), `buildItemManifest()`, `item-manifest.generated.json` + `generate:item-manifest` (`--check` in `validate:content`), `item-manifest.spec.ts` (§2.3), F3 gallery columns + Catalog filter. **No behavior change.** §1.3's nine rows are awarded already, so it needs no allowlist for them |
+| **M1 — Item manifest** | code (pmd-online) | M | O-1, O-2 | **Done (2026-12-20)**, see "M1 as built". `catalog/releases.ts` (empty of events), `buildItemManifest()`, `item-manifest.generated.json` + `generate:item-manifest` (`--check` in `validate:content`), `item-manifest.spec.ts` (§2.3), F3 gallery columns + Catalog filter. **No behavior change.** §1.3's nine rows are awarded already, so it needs no allowlist for them |
 | **M1b — The nine prize rows** | content | S | O-3 | **Done** (2026-11-18): each is wired into a prize table (§1.3) |
 | **M2 — `introducedIn` + release notes** | code (pmd-online + singularity tagger) | S–M | M1, R-1 | `generate:item-releases` over tags → `item-releases.generated.json`; runtime `ledger[id] ?? build version`; `pmd-release.mjs` appends **New items** to the draft from the manifest diff |
 | **M3 — Calendar + endpoint** | api-time + contracts + client | M | C-1, C-2, C-3 | `calendar.ts` (`OCCASIONS`, `activeOccasions`, `isAvailable`) + response schema in contracts; `GET /pmd/calendar` `@Public()`, cached; client `CalendarService` on `DailyCycleService`'s pattern (server first, local compute, per-day cache). Declares no events yet |
@@ -829,3 +879,34 @@ soon as O-1/O-2 are answered.
   prompt. §4 here is the index over it, plus the items doc 42 does not
   cover (flower colors, the crops, the pipeline gaps, and where the nine
   once-unobtainable rows are awarded).
+
+## 7. Open items
+
+This doc is still a proposal: none of M1–M4, E1, A7 or A8 was approved or
+built (no item manifest, `releases.ts`, calendar or `GET /pmd/calendar`
+exists on 2026-12-20). What did happen: M1b and O-3 (the nine prize rows,
+2026-11-18, §1.3), and A1–A5 through doc 42 (doc 31 §7 counts 0 furniture
+placeholders).
+
+- none (owned by doc 42 §14, proposed there as a fleet ticket) A6 and O1:
+  §4.1's B6, the five animated fill strips, still absent, behind D5's
+  fill-strip exporter (§4.5).
+- none (proposal, not approved: O-1, O-2 and R-1 are open) M1 and M2, the
+  item manifest with its validators, and `introducedIn` with a New items
+  section in the release draft (§2, §5).
+- none (proposal, not approved: C-1 to C-6 are open) M3, M4 and E1, the
+  season/event calendar, availability on Wares, prizes and the Import
+  stall, and the Lantern Festival (§3, §5). Doc 92 lists E1 as waiting on
+  this decision.
+- none (proposal, not approved: W-1 is open) A7, doc 42 §10.2's ten
+  accessories (§4.2).
+- none (proposal, not approved) A8, the 19 flower color strips replacing
+  the runtime petal tint (§4.3).
+- none (operator tooling, proposal, not approved) O2: `crop-decor.py
+  --batch` and the three uncleaned crops `Painting_Hut`, `Window_Round`,
+  `Garland_White` (§4.4, §4.5). `painting_small` got art another way.
+- none (built in another shape, no ticket) O3: every asset script, the
+  manifest emitter included, reads `ASSET_BASE_URL`
+  (`scripts/assets/asset-base.ts`), so the fixture can be emitted from a
+  staging server (§4.5).
+

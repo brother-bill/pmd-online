@@ -1,4 +1,4 @@
-import { classifyRejoinFollow, ownRunResume } from './rejoin-follow';
+import { classifyRejoinFollow, ownRunResume, squareRunStartWay } from './rejoin-follow';
 import { PIT_ID } from '../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
@@ -216,5 +216,40 @@ describe('ownRunResume', () => {
         expect(ownRunResume(parked({ moveRankPoints: points }), 2).moveRankPoints).toEqual(points);
         expect(ownRunResume(parked({ moveRankPoints: points }), 5).moveRankPoints).toEqual(points);
         expect(ownRunResume(parked(), 2)).not.toHaveProperty('moveRankPoints');
+    });
+});
+
+/**
+ * Doc 52 §6, owner 2026-12-19: a teammate's Resume of a parked run goes to
+ * the party that was in it (they hold their own copy, `own`); anyone else is
+ * invited (Follow / Stay) rather than pulled in on the spot.
+ */
+describe('squareRunStartWay', () => {
+    it('follows a fresh start on the spot, whatever is parked', () => {
+        const fresh = partyRun({ floor: undefined });
+        expect(squareRunStartWay(classifyRejoinFollow([], fresh), fresh)).toBe('follow');
+        expect(squareRunStartWay(classifyRejoinFollow([parked({ runSeed: 7 })], fresh), fresh)).toBe('follow');
+    });
+
+    it('follows the resume of a run we were in: our own copy of it is parked', () => {
+        const resume = partyRun({ floor: 5 });
+        expect(squareRunStartWay(classifyRejoinFollow([parked()], resume), resume)).toBe('follow');
+    });
+
+    it('asks before joining the resume of a run we were not in', () => {
+        const resume = partyRun({ floor: 5 });
+        expect(squareRunStartWay(classifyRejoinFollow([], resume), resume)).toBe('ask');
+        const elsewhere = parked({ id: 'mt-steel', dungeonId: 'mt-steel' });
+        expect(squareRunStartWay(classifyRejoinFollow([elsewhere], resume), resume)).toBe('ask');
+    });
+
+    it('asks even at floor 1: a resume is told by its floor field, not its depth', () => {
+        const resume = partyRun({ floor: 1 });
+        expect(squareRunStartWay(classifyRejoinFollow([], resume), resume)).toBe('ask');
+    });
+
+    it('leaves a different parked run there to the follow’s own question, never asking twice', () => {
+        const resume = partyRun({ floor: 5 });
+        expect(squareRunStartWay(classifyRejoinFollow([parked({ runSeed: 7 })], resume), resume)).toBe('follow');
     });
 });

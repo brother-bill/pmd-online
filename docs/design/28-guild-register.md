@@ -199,7 +199,8 @@ a timestamp, a seed or a coat, and the server would not read one.
 Asked once per run instance, in the background, when a signed-in player's
 run in a supported dungeon begins: on floor 1, on joining a party run that
 is already under way, or on resuming a parked run that has no `runKey`.
-Refused when the protocol or catalog version is not the server's, the
+Refused when the protocol version is not the server's or the catalog
+version is neither the server's nor the one before it (#7062), the
 dungeon is not in the catalog, or the account has spent its run grants for
 the game day (60, a design value whose only job is to bound rows). `partyRunId` is `RunStartPayload.runId` (`protocol.ts:86`). It is
 stored for the audit trail and is never evidence of anything.
@@ -229,7 +230,7 @@ and writes nothing:
 
 | # | Check | Code on failure |
 |---|---|---|
-| 1 | `protocolVersion` supported, `catalogVersion` equals the server's | `acquisition.protocol-unsupported` / `acquisition.catalog-mismatch` |
+| 1 | `protocolVersion` supported, `catalogVersion` is the server's catalog or the one before it (#7062, option A; the slot is checked against the catalog its run was opened under) | `acquisition.protocol-unsupported` / `acquisition.catalog-mismatch`, whose body also names the server's `catalogVersion` |
 | 2 | the run is this account's | `acquisition.run-unknown` |
 | 3 | received before `slotsUntil` (run grant + 12 h) | `acquisition.run-expired` |
 | 4 | `1 ≤ floor ≤` the dungeon's catalog depth | `acquisition.floor-out-of-range` |
@@ -265,6 +266,39 @@ from the grant row, never from the request. In order:
 
 The catalog is not rechecked at redemption: the grant already passed it, and
 a deploy between the two must not void an honest recruit.
+
+**A catalog refusal, end to end** (#7062). The run grant echoes the catalog
+it was opened under, and the client drops a grant whose `catalogVersion` is
+not its own (`RegistryService.requestRunGrant`), so a server that accepts
+the previous catalog answers with that catalog, never its newer one. A
+`catalog-mismatch` refusal's body is
+`{ statusCode, code: 'acquisition.catalog-mismatch', message, catalogVersion }`,
+`catalogVersion` being the server's current catalog. The client reads it
+with `AcquisitionCatalogVersionSchema` (`parseAcquisitionCatalogVersion`) and
+takes null when the body names none (an api-time from before #7062) or
+names something malformed. On every run or slot refusal with that code,
+`RegistryService.acquisitionWrite` hands the server's catalog to
+`AcquisitionCatalogMismatchService`, without holding up the answer. It
+does two things, at most once per pair of catalogs per tab:
+
+1. **Reports the pair once per device**: a Sentry warning
+   (`CrashReportService.reportCatalogMismatch`, fingerprint
+   `acquisition / acquisition catalog mismatch / <verdict>`), tagged with
+   both catalogs (12 hex each), the running and served builds, and the
+   verdict from comparing them: `stale-client`, `same-build` or `unknown`.
+   The pairs already sent live in localStorage
+   (`pmd-acquisition-catalog-mismatch-reported`).
+2. **Takes the stale-build path** (`AppUpdateService.staleBuildSuspected`,
+   the generalized #6246 chunk-miss path, under the same once-per-build
+   guard): when the server serves another build, the tab saves and reloads
+   once, or puts the update prompt up while a dungeon floor is held, which
+   is where a run's refusal lands. The same build served does nothing,
+   since a reload would bring back the same catalog.
+
+The dungeon log line (`story.register.acquisition.catalog-mismatch`) no
+longer promises that a reload fixes it. It says the records do not match
+this version, that recruits join without a seal for now, and to take the
+update if the game offers one.
 
 #### 3.1.6 Caps, atomically
 
@@ -348,10 +382,22 @@ generate:acquisition-catalog`, with a `--check` in `validate:content`):
 
 A client spec (`shared/config/acquisition-catalog.spec.ts`, modeled on
 `evolution.spec.ts`) compares the catalog with the registry and the spawn
-tables in both directions. The server supports exactly the catalog
-it was built with. A client on an older bundle gets `catalog-mismatch` and
-plays on with unsealed recruits until it reloads. That fails closed, and it
-is the honest cost of a deploy.
+tables in both directions. The server supports the catalog it was built
+with and the one before it (#7062, option A, owner 2026-12-20), so a tab
+left open across one content deploy keeps its sealed recruits. Before
+that, the server supported exactly its own catalog, and every open tab lost
+its seals at each deploy until it reloaded, even when the reloaded bundle
+carried the same catalog. A client the server still refuses gets
+`catalog-mismatch` and plays on with unsealed recruits (§3.1.5, "A catalog
+refusal, end to end"). That fails closed. Two cases remain where it does:
+
+- **Frontend ahead of the server.** A site deployed before api-time carries
+  a catalog the server has never seen. A reload cannot help, since it is the
+  server that is behind; the report says so (`same-build`, the server's
+  catalog named), and the seals come back when api-time deploys.
+- **Two catalogs behind.** A tab open across two content deploys carries a
+  catalog older than the previous one. It is refused, and the stale-build
+  path reloads it onto the served build.
 
 #### 3.1.9 The online slot, end to end (solo)
 
@@ -480,6 +526,11 @@ with no `runKey`, or in a slot the server refused, stays **unsealed and
 fully playable** — party, storage, dungeons, home, evolution, everything
 but trading and sparring, as today (§2).
 
+A catalog mismatch is one such missed slot, and since #7062 a rarer one:
+the server accepts the previous catalog too, and what it still refuses is
+reported once per device and sent down the stale-build reload path
+(§3.1.5, §3.1.8).
+
 **No route seals an existing local Pokémon by assertion.** Redemption names
 a server grant by its keys, and the grant was written before the roster
 entry existed. There is no request that says "this Pokémon of mine". None of the
@@ -508,12 +559,19 @@ witnessed clear, rod or cast to check a pond grant against. So the pond
 (`origin: 'pond'`, `resolvePokemon`, `:553`), unsealed and playable, and no
 grant, queue entry or request is made for it.
 
-Ticket 8 owns a pond protocol, and it must start from server-owned
-eligibility. Two rules bind it now. It never accepts a client boolean or
+Any future pond protocol must start from server-owned eligibility, and
+[doc 63](63-pond-eligibility-evidence.md)'s verdict below is that none can
+be built today. Two rules bind it. It never accepts a client boolean or
 flag (`isKeeperFreed`, a rod id, `hasLinesBeat`, a catch count) as
 eligibility. And it never treats a raid clear as freeing a Keeper: a raid
 run wears its SOURCE dungeon's id (`raid-config.ts`), which is why the
 client already skips `recordClear` for raids (`dungeon.scene.ts:5475`).
+
+[Doc 63](63-pond-eligibility-evidence.md) (2026-10-16) is the evidence check
+that ticket 8 asked for. No server-owned producer of rod or Keeper eligibility
+can be built today, and no existing server table or route witnesses either
+fact. So the pond stays fail-closed as this section says, and doc 63
+recommends that no pond implementation ticket be filed.
 
 #### 3.1.14 Out of scope
 
@@ -538,6 +596,14 @@ change, which moves `ACQUISITION_CATALOG_VERSION` by itself. A server
 refuses versions it does not speak with `protocol-unsupported`, which the
 client treats as a missed slot. A server keeps redeeming grants of every
 version it issued until their `redeemBy`.
+
+The catalog has a window of two (#7062, option A): a server accepts run and
+slot asks under its own `ACQUISITION_CATALOG_VERSION` and under the one it
+replaced, and names its own in a `catalog-mismatch` body. The client
+reports a refused pair once per device and reloads only when the server
+serves a newer build than the tab runs (§3.1.5, "A catalog refusal, end to
+end"). The limits of that window, a site ahead of api-time and a tab two
+catalogs behind, are in §3.1.8.
 
 ---
 
@@ -587,7 +653,8 @@ with the dex number from the shared table. The edges are
 fails when the two disagree. A registered Pokémon may also change between
 the forms of one `REGISTER_FORM_SWAPS` group (Lycanroc's three, owner
 2026-12-15, #6651): the Spring turns a Lycanroc into the form of the current
-hour (`hourFormSwapFor`), and the register accepts any change inside the
+hour (`hourFormSwapFor`; once, and only for a Lycanroc from before the hour
+rule, since owner 2026-12-19: doc 12), and the register accepts any change inside the
 group through `registerSpeciesChange`, with the coat and gender kept as for
 an evolution. The hour is the Spring's to enforce, since the server has no
 clock to check it against. The groups are the client's `HOUR_EVOLUTIONS`
@@ -841,3 +908,13 @@ tickets, declared paths and decisions are in
 `records/handoffs/wild-recruit-acquisition-protocol.md`.
 
 Acceptance for both follows the house format (lint, both api-time tsconfigs + unit + integration on the server; lint, `tsc -p tsconfig.app.json`, `pnpm run test`, `validate:story-keys` on the client; skip Playwright; `git status --porcelain`).
+
+## Open items
+
+- #2278 done: the §3.1 acquisition protocol architecture. The client half has since shipped (the slot asked for after the player accepts, #6029; the run grant carrying the bag, #6247). The §3 table row and the §3.1 and §9 status lines that still say "not built" are stale.
+- none (split into the wild-recruit handoff's own tickets, `records/handoffs/wild-recruit-acquisition-protocol.md`, whose ids this doc does not carry) What remains of the §3.1 protocol on the server side (api-time). That repository is not checked out here, so this doc cannot say which of those tickets are open.
+- none (doc 63 recommends filing no pond ticket: no server-owned rod or Keeper evidence exists) A pond acquisition protocol, ticket 8 of §3.1.13. Pond catches stay unsealed and fail closed.
+- #7062 The api-time half of option A (block 2): accept the previous catalog beside the current one, echo the run's catalog in its grant, and name the server's `catalogVersion` in the `catalog-mismatch` refusal body. The client half is built: it reads that version (null until api-time sends it), reports each pair once per device, takes the stale-build reload path and no longer promises a reload in the log line.
+- none (withdrawn in §3.1.12: a filing path needs its own server-side evidence and its own review before any ticket) A way to seal an existing local Pokémon, the owner's "later add a way for users to verify their client side pokemon".
+- none (idea, not approved) The `event` origin's festival drops (§3). Eggs, the other example, are minted through `/pmd/registry/egg` (doc 91).
+- none (not needed as a browser test: the queues are unit-tested in `registry-queue.spec.ts` and `registry.service.spec.ts`, and the app's e2e rule keeps out a test that needs no browser) The airplane-mode e2e for the offline registration and release queues in the Definition of done. The queues themselves are built (`pendingRegistrations`, `pendingAcquisitions`, `pendingReleases`).

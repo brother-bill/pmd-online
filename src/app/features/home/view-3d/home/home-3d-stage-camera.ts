@@ -11,6 +11,16 @@ export interface Home3dStageCameraOptions {
 }
 
 /**
+ * The camera as the screen shows it: the pose the last `step` drew and the
+ * follow's x. What one view hands the next across a Decorate swap
+ * (`Home3dCameraCarry`, `resume`).
+ */
+export interface Home3dStageCameraState {
+    readonly pose: Readonly<OrbitPose>;
+    readonly followX: number;
+}
+
+/**
  * The home's 3D camera, Paper Mario's stage (owner, 2026-10-12): a fixed
  * yaw, a fixed pitch, and a follow along x. No three.js and no DOM — like
  * `PmdOrbitCamera` and `StageSetCamera`, it is plain numbers, and `step`
@@ -29,6 +39,18 @@ export interface Home3dStageCameraOptions {
  * and nobody steers it: from the 2D view's overhead angle down to the
  * stage, over `enter.sec`. Reduced motion snaps both, as `PmdOrbitCamera`
  * does.
+ *
+ * ## A new view's first frame
+ *
+ * Walk mode and the docked editor are two views, each with its own camera,
+ * and a Decorate swap mounts the other one. A fresh camera stood at the
+ * config's distance and the room's center, and walk mode's replayed
+ * `enter()` from overhead, so the first frame after a swap was somewhere
+ * else and the camera then turned and slid back to the view the player was
+ * already on (owner 2026-12-19). Now a view either `resume`s the camera it
+ * swapped from (that pose is its first frame, then it eases to its own
+ * goal) or, opened from 2D, `settle`s on its fit and leader before its
+ * first frame.
  */
 export class Home3dStageCamera {
     private readonly config: Home3dStageConfig;
@@ -41,6 +63,12 @@ export class Home3dStageCamera {
     /** Seconds into `enter()`, or null when no entry is playing. */
     private entering: number | null = null;
     private follow = 0;
+    /** `resume` was just called: the next `step` draws the carried pose unmoved. */
+    private holdNext = false;
+    /** This frame draws the carried pose: neither the zoom nor the follow moves. */
+    private frameHeld = false;
+    /** `settle` was just called: the next `track` lands on its leader at once. */
+    private landNextTrack = false;
 
     constructor(options: Home3dStageCameraOptions) {
         this.config = options.config ?? HOME_3D_STAGE;
@@ -69,6 +97,11 @@ export class Home3dStageCamera {
     /** The follow's x, as the last `track` left it (0 before any). */
     get followX(): number {
         return this.follow;
+    }
+
+    /** The pose the last `step` drew and the follow's x, copied. */
+    get state(): Home3dStageCameraState {
+        return { pose: { ...this.pose }, followX: this.follow };
     }
 
     /** Back to the start distance. */
@@ -114,10 +147,14 @@ export class Home3dStageCamera {
      */
     track(targetX: number, roomHalfWidth: number, visibleHalfWidth: number, dtSec: number,
         reducedMotion: boolean, deadZone: number = this.config.trackDeadZone): number {
+        // The carried frame draws the follow where the last view left it.
+        if (this.frameHeld) return this.follow;
+        const land = reducedMotion || this.landNextTrack;
+        this.landNextTrack = false;
         const off = targetX - this.follow;
         const zone = Math.max(0, deadZone);
         const leader = Math.abs(off) <= zone ? this.follow : targetX - Math.sign(off) * zone;
-        this.follow = home3dWalkFollowX(this.follow, leader, roomHalfWidth, visibleHalfWidth, dtSec, reducedMotion);
+        this.follow = home3dWalkFollowX(this.follow, leader, roomHalfWidth, visibleHalfWidth, dtSec, land);
         return this.follow;
     }
 
@@ -137,6 +174,7 @@ export class Home3dStageCamera {
      * zoom, which the entry lands on. Reduced motion lands at once.
      */
     enter(): void {
+        this.holdNext = false;
         if (this.reducedMotion) {
             this.entering = null;
             this.snap();
@@ -146,10 +184,48 @@ export class Home3dStageCamera {
         Object.assign(this.pose, this.overhead());
     }
 
+    // ─── a new view's first frame ───
+
+    /**
+     * Carry on from another view's camera (a Decorate swap): the pose and
+     * the follow stand where `state` left them, the next `step` draws
+     * exactly that, and the frames after it ease to this camera's goal (its
+     * own fit, the zoom it is steered to). No entry plays. A state that is
+     * not finite is refused.
+     */
+    resume(state: Home3dStageCameraState): void {
+        const { pose, followX } = state;
+        if (![pose.az, pose.polar, pose.dist, followX].every(Number.isFinite)) return;
+        this.entering = null;
+        this.pose.az = pose.az;
+        this.pose.polar = pose.polar;
+        this.pose.dist = this.clampDistance(pose.dist);
+        this.follow = followX;
+        this.holdNext = true;
+        this.landNextTrack = false;
+    }
+
+    /**
+     * A view opened from 2D: the pose stands on the goal (the fit) now, and
+     * the next `track` lands on its leader at once, so the first frame is
+     * already the view's rather than the config's distance and the room's
+     * center easing out to it. `enter()` after it still turns down from
+     * overhead.
+     */
+    settle(): void {
+        this.entering = null;
+        this.holdNext = false;
+        this.snap();
+        this.landNextTrack = true;
+    }
+
     // ─── every frame ───
 
     /** Advance `dtSec`, moving the pose towards the goal. Returns the pose to draw. */
     step(dtSec: number): Readonly<OrbitPose> {
+        this.frameHeld = this.holdNext;
+        this.holdNext = false;
+        if (this.frameHeld) return this.pose;
         if (this.entering !== null) {
             this.entering += dtSec;
             const { sec } = this.config.enter;
@@ -167,6 +243,8 @@ export class Home3dStageCamera {
 
         const k = this.reducedMotion ? 1 : 1 - Math.exp(-this.config.damping * dtSec);
         this.pose.dist += (this.goalPose.dist - this.pose.dist) * k;
+        // Only a carried pose taken mid-entry stands off the stage pitch; it eases on.
+        this.pose.polar += (this.goalPose.polar - this.pose.polar) * k;
         return this.pose;
     }
 

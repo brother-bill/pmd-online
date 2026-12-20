@@ -24,6 +24,8 @@ import { home3dCursorRect, home3dPiece, home3dPieceCorners, home3dPieceTop } fro
 import { Home3dScene } from './home-3d-scene';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
+import { View3dHandoverService } from '../../services/view-3d-handover.service';
+import type { Home3dStageCameraState } from './home-3d-stage-camera';
 import { placeOrbitCamera } from '../../../../shared/lib/three/orbit-placement';
 import { home3dFrameDistance } from './home-3d-frame';
 import { home3dShell, home3dYardShell } from './home-3d-layout';
@@ -717,6 +719,64 @@ describe('Home3dViewComponent mount notification', () => {
         await render(fixture);
         expect(offerHint).not.toHaveBeenCalled(); expect(leave).toHaveBeenCalledOnce();
         expect(game.canvas.style.visibility).toBe('visible'); fixture.destroy();
+    });
+
+    it("a Decorate swap's first frame is the pose and follow the last view drew; from 2D it is the view's own (owner 2026-12-19)", async () => {
+        // The swap's hold, as `View3dHandoverService` raises it around the two views.
+        const holding = signal(false);
+        TestBed.overrideProvider(View3dHandoverService, { useValue: { holding, addHost: () => undefined, registerView: () => () => undefined } });
+        room.set({ id: 'main', w: 30, h: 6, placed: [] });
+        interface CameraView {
+            camera: { readonly state: Home3dStageCameraState; zoom(delta: number): void };
+            cameraFrame(dt: number, frame: Home3dRoomFrame | null): { az: number; polar: number; dist: number };
+        }
+        const leader = { species: 'Pikachu', variant: {}, x: 440, y: 48, dir: 'down' as const, moving: false, running: false, sitting: false };
+        const walkFrame: Home3dRoomFrame = { roomId: 'main', leader, residents: [], ghosts: [], prompt: null };
+
+        // Walk mode, some way into a visit: zoomed in, the camera following
+        // the leader towards the right wall.
+        const walking = view(true);
+        await render(walking.fixture);
+        const before = walking.fixture.componentInstance as unknown as CameraView;
+        before.camera.zoom(-1.5);
+        for (let i = 0; i < 90; i++) before.cameraFrame(1 / 60, walkFrame);
+        const last = before.camera.state;
+        expect(last.followX).toBeGreaterThan(1);
+        expect(last.pose.polar).toBe(HOME_3D_STAGE.pitch);
+        expect(last.pose.dist).toBeLessThan(HOME_3D_STAGE.startDistance);
+
+        // Decorate: the hold goes up, walk mode goes, the docked editor's view mounts.
+        holding.set(true);
+        walking.fixture.destroy();
+        const editing = view(false);
+        await render(editing.fixture);
+        const after = editing.fixture.componentInstance as unknown as CameraView;
+        const first = { ...after.cameraFrame(0.1, null) };
+        expect(first).toEqual(last.pose);
+        expect(after.camera.state.followX).toBe(last.followX);
+        // Then it eases on to its own framing from there.
+        const next = after.cameraFrame(1 / 60, null);
+        expect(next.dist).toBeGreaterThan(last.pose.dist);
+        expect(next.polar).toBe(HOME_3D_STAGE.pitch);
+
+        // Done: back to walk mode the same way, with no swing from overhead.
+        const edited = after.camera.state;
+        editing.fixture.destroy();
+        const back = view(true);
+        await render(back.fixture);
+        const walkingAgain = back.fixture.componentInstance as unknown as CameraView;
+        expect({ ...walkingAgain.cameraFrame(0.1, walkFrame) }).toEqual(edited.pose);
+        expect(walkingAgain.camera.state.followX).toBe(edited.followX);
+        back.fixture.destroy();
+
+        // From 2D (no hold) a view is never handed an old swap's camera: it
+        // stands on its own fit, at the room's center until its leader is read.
+        holding.set(false);
+        const fresh = view(false);
+        await render(fresh.fixture);
+        const opened = fresh.fixture.componentInstance as unknown as CameraView;
+        expect({ ...opened.cameraFrame(0.1, null) }).toEqual({ az: 0, polar: HOME_3D_STAGE.pitch, dist: HOME_3D_STAGE.startDistance });
+        fresh.fixture.destroy();
     });
 
 });
