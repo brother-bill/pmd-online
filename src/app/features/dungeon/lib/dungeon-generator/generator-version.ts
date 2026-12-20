@@ -338,5 +338,35 @@
  *     the last shipped version, 17, is refused by name: its floors may be
  *     other floors (18's Monster Houses and stairs check), its Pokémon
  *     other moves, its items other items and its deep stalls other wares.
+ * 20 — two changes, one version (neither had played when the second
+ *     joined; the seeded runs play 20 from 2026-12-23, pmd-contracts'
+ *     `SEEDED_GENERATOR_PINS`).
+ *     Buried items lie only in walls something can open (player report
+ *     2026-12-10, owner 2026-12-16: X-Ray Specs showed loot in the floor's
+ *     border, which nothing can break). The generator flags `f_item` on any
+ *     wall, the outer border and other impassable rock included (221 of
+ *     1,916 flagged walls over 400 floors of four dungeons, on 156 of
+ *     them). `buryItems` now buries only in a wall `canBreakWall` passes,
+ *     the one rule Rock Smash, a Tunnel Wand, an Absolute Mover and a
+ *     Ghost's phasing read. A flagged wall it passes over still spends its
+ *     draws on the buried stream, so every item in a wall that can be
+ *     opened is the one 19 put there, and a floor holds fewer buried items
+ *     only by the ones nobody could reach. Tiles, floor items, traps, spawn
+ *     tiles, wild movesets and both streams are 19's for that half.
+ *     Fewer Monster Houses on the later dungeons (owner, Discord
+ *     2026-12-19: "swung a little too far on the later dungeons", after a
+ *     player met four in eight floors). `BALANCE.floorHazardsByDL`'s
+ *     Monster House chances from DL 9 went 10/15/20 → 8/10/12 (DL 6-8 stays
+ *     at 5). `GenerateMonsterHouse` draws its roll whatever the chance, so a
+ *     floor whose roll fell below the new chance, or at or above the old
+ *     one, kept every draw; only a floor whose roll fell between the two
+ *     lost its house, and with it every field after. Trap density did not
+ *     change.
+ *     Of the pinned floors, Surrounded Sea B1F moved in `buried` alone (its
+ *     Sitrus Berry in the right-hand border at 55,12 is gone, the buried
+ *     half), and Sky Tower B5F in every field (the house it rolled under
+ *     20%, the Monster House half). Tiny Woods did not move. A v19 code's
+ *     floor may promise a buried item or a Monster House a v20 floor does
+ *     not have, so it is refused by name.
  */
-export const GENERATOR_VERSION = 19;
+export const GENERATOR_VERSION = 20;
