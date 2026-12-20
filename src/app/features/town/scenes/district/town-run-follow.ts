@@ -14,6 +14,10 @@ import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
  * (`HubWorldScene.followPartyRun`), which is where the SOS, parked-run and
  * raid-week refusals live. Stay does nothing at all.
  *
+ * The square asks too in one case: a teammate's Resume of a parked run this
+ * member was not in (doc 52 §6, owner 2026-12-19, `squareRunStartWay`). The
+ * party that was in the run follows on the spot; everyone else is invited.
+ *
  * `session.onRunStart` is one slot and only one town scene is standing at a
  * time, so each scene takes the slot when it is ready and gives it back on
  * shutdown — through `claimRunStartSlot`, whose disposer is identity-checked
@@ -73,7 +77,12 @@ export class TownRunFollow {
 
     constructor(private readonly host: TownRunFollowHost) {}
 
-    async offer(payload: RunStartPayload): Promise<TownRunFollowOutcome> {
+    /**
+     * `body`: the prompt's line when the caller has a truer one than "leaves
+     * whatever you are doing" (the square's, for a resume of a run the member
+     * was not in). Absent: the town's own line.
+     */
+    async offer(payload: RunStartPayload, body?: string): Promise<TownRunFollowOutcome> {
         // A second start while the first is still being answered is the same
         // party setting off again — one question, not a stack of them.
         if (this.prompting || !this.host.isActive() || this.host.runActive()) return 'ignored';
@@ -84,7 +93,7 @@ export class TownRunFollow {
                 title: this.host.trans.instant('story.party.follow.title', {
                     dungeon: this.host.dungeonName(payload.dungeonId),
                 }),
-                body: this.host.trans.instant('story.party.follow.body'),
+                body: body ?? this.host.trans.instant('story.party.follow.body'),
                 confirmLabel: this.host.trans.instant('story.party.follow.follow'),
                 cancelLabel: this.host.trans.instant('story.party.follow.stay'),
                 // Following ends whatever the member was doing, and the

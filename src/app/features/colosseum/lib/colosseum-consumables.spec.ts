@@ -400,8 +400,10 @@ describe('determinism', () => {
         // them, and at 22a6528e (2026-12-09: strike accuracy and weather
         // rules split out, Meloetta's Relic Song, wild move draws), and at
         // 1d763771 (2026-12-10: no type immunities, Levitate a real one,
-        // Erratic Player neutral on a near-neutral composite): all combat
-        // changes, not token ones.
+        // Erratic Player neutral on a near-neutral composite), and at
+        // 0dc84b44 (2026-12-20: a line and a 2-tile move stop at the first
+        // body in the way, as in Explorers of Sky): all combat changes, not
+        // token ones.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {
@@ -410,7 +412,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('29fabef3');
+        expect(h.toString(16).padStart(8, '0')).toBe('be9ab21f');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {

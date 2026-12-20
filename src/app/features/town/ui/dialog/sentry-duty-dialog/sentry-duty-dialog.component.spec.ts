@@ -13,7 +13,6 @@ import { ItemGrantService } from '../../../../../core/services/grant/item-grant.
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
-import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { enInstant, enText } from '../../../../../../testing/en-pack';
@@ -26,8 +25,11 @@ import {
     sentryDutySeed,
     type SentryDutyState,
 } from '../../../lib/sentry-duty/sentry-duty';
+import { SENTRY_DUTY_FOOTPRINT_PRINTS } from '../../../lib/sentry-duty/sentry-duty-footprints';
 import {
     SENTRY_DUTY_GRANT_SOURCE,
+    SENTRY_FOOTPRINTS,
+    SENTRY_SILHOUETTES,
     SentryDutyDialogComponent,
     type SentryDutyOutcome,
 } from './sentry-duty-dialog.component';
@@ -45,6 +47,12 @@ import {
 const DAY = '2026-12-13';
 const HERO = 'hero-roster-id';
 const ROSTER = ['Pikachu', 'Eevee', 'Bulbasaur', 'Charmander', 'Squirtle', 'Machop', 'Geodude', 'Psyduck'];
+
+/** What the stand-in painter hands back: an inked PNG that names nobody. */
+const INKED = 'data:image/png;base64,iVBORw0KGgo=';
+
+/** What the stand-in footprint repaint hands back: a print that names nobody. */
+const PRINTED = 'data:image/png;base64,UFJJTlQ=';
 
 /** jsdom has no layout: give every element an offset parent so the roving nav sees the controls. */
 function makeElementsVisible(): () => void {
@@ -85,6 +93,10 @@ describe('Sentry Duty dialog', () => {
     let instance: SentryDutyDialogComponent;
     let restoreVisibility: () => void;
     let reduceMotion: ReturnType<typeof signal<boolean>>;
+    /** The canvas painter stood in (jsdom has no canvas): species → its inked shape, or null for none. */
+    let silhouettes: ReturnType<typeof vi.fn<(species: string) => Promise<string | null>>>;
+    /** The footprint repaint stood in: CDN key → the repainted print, or null when it cannot be had. */
+    let footprints: ReturnType<typeof vi.fn<(key: string) => Promise<string | null>>>;
     const save = {
         getProfile: vi.fn(async () => ({ id: 'main', heroRosterId: HERO })),
         getRoster: vi.fn(async () => ROSTER.map((species, index) => ({ id: `r${index}`, species }))),
@@ -181,6 +193,8 @@ describe('Sentry Duty dialog', () => {
     beforeEach(() => {
         town = townWith({ dojo: { day: DAY, earned: 2 } });
         reduceMotion = signal(false);
+        silhouettes = vi.fn(async () => INKED);
+        footprints = vi.fn(async () => PRINTED);
         for (const fn of [...Object.values(save), ...Object.values(grants), sync.markDirty]) fn.mockClear();
         TestBed.configureTestingModule({
             providers: [
@@ -192,14 +206,8 @@ describe('Sentry Duty dialog', () => {
                 { provide: SyncService, useValue: sync },
                 { provide: UiSettingsService, useValue: { reduceMotion } },
                 { provide: CrashReportService, useValue: fakeCrashReports() },
-                {
-                    provide: PortraitLoaderService,
-                    useValue: {
-                        getManifest: async () => null,
-                        preloadTraits: async () => undefined,
-                        buildImageUrl: () => '',
-                    },
-                },
+                { provide: SENTRY_SILHOUETTES, useValue: (species: string) => silhouettes(species) },
+                { provide: SENTRY_FOOTPRINTS, useValue: (key: string) => footprints(key) },
             ],
         });
         service = TestBed.inject(DialogService);
@@ -440,6 +448,147 @@ describe('Sentry Duty dialog', () => {
             const state = (instance as unknown as { state: () => SentryDutyState }).state();
             expect(revealedClues(state).some(clue => clue.silhouette)).toBe(true);
             expect(pane().querySelector('.visitor')?.getAttribute('aria-hidden')).toBe('true');
+        });
+    });
+
+    describe('the silhouette (owner 2026-12-19: a black square, and a drag showed the portrait)', () => {
+        /** Every attribute value under the gate's visitor box. */
+        function visitorAttributes(): string[] {
+            const box = pane().querySelector('.visitor')!;
+            return [box, ...box.querySelectorAll('*')].flatMap(node => [...node.attributes].map(attr => `${attr.name}=${attr.value}`));
+        }
+
+        it("draws each visitor's painted sprite shape, asked for by species, in the order they come", async () => {
+            await open();
+            await startWatch();
+            const deal = todaysDeal();
+            expect(silhouettes.mock.calls.map(([species]) => species)).toEqual([...new Set(deal.visitors.map(v => v.answer))]);
+            const shape = pane().querySelector<HTMLImageElement>('.visitor img.silhouette');
+            expect(shape).not.toBeNull();
+            expect(shape!.getAttribute('src')).toBe(INKED);
+            expect(pane().querySelector('.visitor .silhouette-blank')).toBeNull();
+        });
+
+        it('cannot be dragged, and no attribute names the species', async () => {
+            await open();
+            await startWatch();
+            const shape = pane().querySelector<HTMLImageElement>('.visitor img.silhouette')!;
+            expect(shape.getAttribute('draggable')).toBe('false');
+            expect(shape.getAttribute('alt')).toBe('');
+            expect(shape.hasAttribute('title')).toBe(false);
+            // The whole pool, not just the answer: a choice named there would be a hint too.
+            expect(visitorAttributes().length).toBeGreaterThan(0);
+            for (const attribute of visitorAttributes()) {
+                for (const species of ROSTER) expect(attribute.toLowerCase()).not.toContain(species.toLowerCase());
+            }
+        });
+
+        it('keeps the blank shape for a visitor with no sprite', async () => {
+            silhouettes = vi.fn(async () => null);
+            await open();
+            await startWatch();
+            expect(pane().querySelector('.visitor .silhouette-blank')).not.toBeNull();
+            expect(pane().querySelector('.visitor img')).toBeNull();
+        });
+
+        it('keeps the blank shape when the painter fails', async () => {
+            silhouettes = vi.fn(async () => {
+                throw new Error('atlas failed');
+            });
+            await open();
+            await startWatch();
+            expect(pane().querySelector('.visitor .silhouette-blank')).not.toBeNull();
+        });
+    });
+
+    describe('the footprint (owner 2026-12-20: beside the silhouette, blanks for a visitor that leaves none)', () => {
+        function currentState(): SentryDutyState {
+            return (instance as unknown as { state: () => SentryDutyState }).state();
+        }
+
+        /** Name every visitor right until `species` is at the gate. */
+        async function walkTo(species: string): Promise<void> {
+            for (let i = 0; i < BALANCE.sentryDutyVisitors; i++) {
+                const state = (instance as unknown as { state: () => SentryDutyState }).state();
+                const answer = state.visitors[state.current].answer;
+                if (answer === species) break;
+                card(answer).click();
+                tick();
+            }
+            await settle();
+            const state = (instance as unknown as { state: () => SentryDutyState }).state();
+            expect(state.visitors[state.current].answer).toBe(species);
+        }
+
+        it('draws the print on its sand card beside the silhouette, on the first clue', async () => {
+            await open();
+            await startWatch();
+            await walkTo('Pikachu');
+            const box = pane().querySelector('.footprint');
+            expect(box).not.toBeNull();
+            expect(box!.getAttribute('aria-hidden')).toBe('true');
+            expect(box!.previousElementSibling?.classList.contains('visitor')).toBe(true);
+            expect(pane().querySelectorAll('.clue')).toHaveLength(1);
+            const print = box!.querySelector<HTMLImageElement>('.sand img.print');
+            expect(print?.getAttribute('src')).toBe(PRINTED);
+            expect(print?.getAttribute('alt')).toBe('');
+            expect(print?.getAttribute('draggable')).toBe('false');
+            expect(box!.querySelector('.sand.blank')).toBeNull();
+            expect(text('.footprint-caption')).toBe(enText('story.sentry_duty.ui.footprint'));
+        });
+
+        it('asks for each visitor print once, by its CDN key, and never names the species or its number', async () => {
+            await open();
+            await startWatch();
+            const deal = todaysDeal();
+            const keys = deal.visitors.map(v => SENTRY_DUTY_FOOTPRINT_PRINTS[v.answer]).filter(Boolean);
+            expect(footprints.mock.calls.map(([key]) => key)).toEqual(keys);
+            await walkTo('Pikachu');
+            const box = pane().querySelector('.footprint')!;
+            const attributes = [box, ...box.querySelectorAll('*')].flatMap(node =>
+                [...node.attributes].map(attr => `${attr.name}=${attr.value}`.toLowerCase()),
+            );
+            for (const attribute of attributes) {
+                expect(attribute).not.toContain('0025');
+                for (const species of ROSTER) expect(attribute).not.toContain(species.toLowerCase());
+            }
+        });
+
+        it('shows the bare sand, captioned, for a visitor that leaves no footprint', async () => {
+            await open();
+            await startWatch();
+            await walkTo('Geodude');
+            expect(pane().querySelector('.footprint .sand.blank')).not.toBeNull();
+            expect(pane().querySelector('.footprint img')).toBeNull();
+            expect(text('.footprint-caption')).toBe(enText('story.sentry_duty.ui.no_footprint'));
+        });
+
+        it('gives a species with no card no slot at all', async () => {
+            await open();
+            await startWatch();
+            await walkTo('Meowth');
+            expect(pane().querySelector('.visitor img.silhouette')).not.toBeNull();
+            expect(pane().querySelector('.footprint')).toBeNull();
+        });
+
+        it('shows no card, never the bare sand, while a print cannot be had', async () => {
+            footprints = vi.fn(async () => null);
+            await open();
+            await startWatch();
+            await walkTo('Pikachu');
+            expect(pane().querySelector('.footprint')).toBeNull();
+            // A miss is asked for once a visit, not on every deal.
+            const asked = footprints.mock.calls.length;
+            for (let state = currentState(); state.current < state.visitors.length; state = currentState()) {
+                card(state.visitors[state.current].answer).click();
+                tick();
+            }
+            await settle();
+            button('[data-sentry-again]').click();
+            await settle();
+            const first = new Set(footprints.mock.calls.slice(0, asked).map(([key]) => key));
+            expect(first.size).toBeGreaterThan(0);
+            for (const [key] of footprints.mock.calls.slice(asked)) expect(first.has(key), key).toBe(false);
         });
     });
 });

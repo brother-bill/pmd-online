@@ -230,6 +230,12 @@ export interface MoveMechanicFields {
     readonly charge: boolean;
     /** `deferred.ts`: a landed hit costs the user its next turn. */
     readonly recharge: boolean;
+    /**
+     * `deferred.ts`: the user may not use it twice running (Blood Moon,
+     * Gigaton Hammer): shut while it is the user's last move and that use
+     * did not fail (`moveLockReason`'s `'repeatLockout'`).
+     */
+    readonly repeatLockout: boolean;
     /** `trapping.ts`: the hold the move lays, its chance and its length. `null` for none. */
     readonly trap: MoveTrap | null;
     /** `protection.ts`: the guard the move puts up, `null` for none. */

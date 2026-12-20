@@ -5,21 +5,41 @@ import { AssetService } from '../../../core/services/asset.service';
 import { SQUARE_V5_BASE_KEY, SquarePaintingService, readV5Base } from './square-painting.service';
 import { squareV5ContractJson } from '../../../../testing/square-v5-contract.fixture';
 import { contractFingerprint } from '../scenes/hub-world/square-v5-atlas';
+import { squareV5ManifestPath } from '../scenes/hub-world/square-v5-manifest';
+import { BALANCE } from '../../../shared/config/balance.config';
 
-const CONTRACT_URL = 'https://cdn.test/feature/hub-world/square-v5/square-v5.json';
-const ATLAS_URL = 'https://cdn.test/feature/hub-world/square-v5/atlas/square-v5-atlas.json';
+const PREFIX = 'https://cdn.test/feature/hub-world/square-v5';
+const CONTRACT_URL = `${PREFIX}/square-v5.json`;
+const ATLAS_URL = `${PREFIX}/atlas/square-v5-atlas.json`;
+const MANIFEST_URL = `${PREFIX}/manifest.json`;
+/** The manifest as asked for, with its minute's query (`BALANCE.squareV5ManifestFreshMs`). */
+const MANIFEST_ASKED = /^https:\/\/cdn\.test\/feature\/hub-world\/square-v5\/manifest\.json\?v=\d+$/;
 
-/** The URLs a fetch mock was asked for, in order. */
+/** The URLs a fetch mock was asked for, in order, the manifest's query cut off. */
 function asked(fetchMock: { mock: { calls: unknown[][] } }): string[] {
-    return fetchMock.mock.calls.map(call => String(call[0]));
+    return fetchMock.mock.calls.map(call => String(call[0]).replace(/\?v=\d+$/, ''));
 }
 
-/** A CDN answering the contract (as these exact bytes) and, when given, the atlas index. */
+/** A CDN with no manifest, answering the contract (as these exact bytes) and, when given, the atlas index. */
 function cdn(contractText: string, atlasIndex?: unknown) {
     return vi.fn(async (url: string) => {
         if (url === CONTRACT_URL) return new Response(contractText, { status: 200 });
         if (url === ATLAS_URL && atlasIndex !== undefined) return new Response(JSON.stringify(atlasIndex), { status: 200 });
         return new Response(null, { status: 404 });
+    });
+}
+
+/** A CDN answering this body for the contract and a 404 for everything else, the manifest included. */
+function contractOnly(body: string) {
+    return vi.fn(async (url: string) => (url === CONTRACT_URL ? new Response(body, { status: 200 }) : new Response(null, { status: 404 })));
+}
+
+/** A CDN publishing hashed names (`square-v5-manifest.ts`): `files` maps each path under the prefix to its body. */
+function hashedCdn(files: Record<string, string>) {
+    return vi.fn(async (url: string) => {
+        const path = url.startsWith(`${PREFIX}/`) ? url.slice(PREFIX.length + 1).replace(/\?v=\d+$/, '') : '';
+        const body = files[path];
+        return body === undefined ? new Response(null, { status: 404 }) : new Response(body, { status: 200 });
     });
 }
 
@@ -87,9 +107,9 @@ describe('v5 for everyone', () => {
     });
 
     it('one that loaded it marks it available', async () => {
-        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(squareV5ContractJson()), { status: 200 })));
+        vi.stubGlobal('fetch', contractOnly(JSON.stringify(squareV5ContractJson())));
         const service = make();
-        await service.v5Contract();
+        await expect(service.v5Contract()).resolves.not.toBeNull();
         service.markAvailability(true);
         expect(service.availability()).toBe('available');
         expect(service.wanted()).toBe(true);
@@ -106,7 +126,19 @@ describe('v5 for everyone', () => {
         expect(service.availability()).toBe('unknown');
         expect(service.wanted()).toBe(true);
         await expect(service.v5Contract()).resolves.toBeNull();
-        expect(asked(fetchMock).filter(url => url === CONTRACT_URL)).toHaveLength(2);
+        expect(asked(fetchMock).filter(url => url === MANIFEST_URL)).toHaveLength(2);
+    });
+
+    it('no answer for the contract after the manifest proves nothing either', async () => {
+        const fetchMock = vi.fn(async (url: string) => {
+            if (MANIFEST_ASKED.test(url)) return new Response(null, { status: 404 });
+            throw new TypeError('Failed to fetch');
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        const service = make();
+        await expect(service.v5Contract()).resolves.toBeNull();
+        service.markAvailability(false);
+        expect(service.availability()).toBe('unknown');
     });
 });
 
@@ -133,14 +165,16 @@ describe('its files and its contract', () => {
     });
 
     it('the contract is fetched once, read as v5, and shared by every entry of the session', async () => {
-        const fetchMock = vi.fn(async () => new Response(JSON.stringify(squareV5ContractJson()), { status: 200 }));
+        const fetchMock = contractOnly(JSON.stringify(squareV5ContractJson()));
         vi.stubGlobal('fetch', fetchMock);
         const service = make();
         const [a, b] = await Promise.all([service.v5Contract(), service.v5Contract()]);
         expect(a?.objects.map(object => object.id)).toEqual(['storage-body', 'storage-counter', 'house-teal']);
         expect(b).toBe(a);
-        // The contract once, and its atlas index beside it in the same breath.
-        expect(asked(fetchMock)).toEqual([CONTRACT_URL, ATLAS_URL]);
+        // The manifest (none here: the fixed names), then the contract once and
+        // its atlas index beside it in the same breath.
+        expect(asked(fetchMock)).toEqual([MANIFEST_URL, CONTRACT_URL, ATLAS_URL]);
+        expect(String(fetchMock.mock.calls[0][0])).toMatch(MANIFEST_ASKED);
     });
 
     it('its atlas is asked for alongside the contract, and used only if cut from those exact bytes', async () => {
@@ -154,7 +188,7 @@ describe('its files and its contract', () => {
             frames: { 'objects/storage-body.png': { frame: { x: 2, y: 2, w: 10, h: 8 } } },
         });
         await service.v5Atlas();
-        expect(asked(fetchMock)).toEqual([CONTRACT_URL, ATLAS_URL]);
+        expect(asked(fetchMock)).toEqual([MANIFEST_URL, CONTRACT_URL, ATLAS_URL]);
     });
 
     it('an atlas cut from another contract, one naming a stray image, or none: null, and every sheet loads on its own', async () => {
@@ -181,12 +215,87 @@ describe('its files and its contract', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const broken = squareV5ContractJson();
         delete (broken['stations'] as Record<string, unknown>)['gate'];
-        for (const response of [new Response(null, { status: 404 }), new Response('{not json', { status: 200 }), new Response(JSON.stringify(broken), { status: 200 })]) {
-            vi.stubGlobal('fetch', vi.fn(async () => response));
+        for (const body of [null, '{not json', JSON.stringify(broken)]) {
+            vi.stubGlobal('fetch', body === null ? vi.fn(async () => new Response(null, { status: 404 })) : contractOnly(body));
             await expect(make().v5Contract()).resolves.toBeNull();
         }
         expect(warn).toHaveBeenCalledTimes(2);
         warn.mockRestore();
+    });
+});
+
+describe('hashed names from the manifest (#7222)', () => {
+    const text = JSON.stringify(squareV5ContractJson());
+    const hash = contractFingerprint(text);
+    const contractName = `square-v5.${hash}.json`;
+    const atlasName = 'atlas/square-v5-atlas.89abcdef.json';
+
+    it('reads the contract and atlas index the manifest names, asked for with this minute\'s query', async () => {
+        vi.spyOn(Date, 'now').mockReturnValue(BALANCE.squareV5ManifestFreshMs * 1234 + 5);
+        const fetchMock = hashedCdn({
+            'manifest.json': JSON.stringify({ contract: contractName, atlas: atlasName }),
+            [contractName]: text,
+            [atlasName]: JSON.stringify(atlasIndexFor(text)),
+            // The frozen fixed names hold an older square, never read again.
+            'square-v5.json': '{"old":true}',
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        const service = make();
+        const [contract, atlas] = await Promise.all([service.v5Contract(), service.v5Atlas()]);
+        expect(contract?.objects.map(object => object.id)).toEqual(['storage-body', 'storage-counter', 'house-teal']);
+        expect(atlas?.image).toBe('atlas/square-v5-atlas-0123abcd.png');
+        expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual([
+            `${MANIFEST_URL}?v=1234`,
+            `${PREFIX}/${contractName}`,
+            `${PREFIX}/${atlasName}`,
+        ]);
+        vi.restoreAllMocks();
+    });
+
+    it('the query moves on each window, so neither the edge nor the browser keeps a manifest longer', () => {
+        const fresh = BALANCE.squareV5ManifestFreshMs;
+        expect(squareV5ManifestPath(fresh * 7, fresh)).toBe('manifest.json?v=7');
+        expect(squareV5ManifestPath(fresh * 8 - 1, fresh)).toBe('manifest.json?v=7');
+        expect(squareV5ManifestPath(fresh * 8, fresh)).toBe('manifest.json?v=8');
+    });
+
+    it('a manifest with no atlas reads the contract alone', async () => {
+        const fetchMock = hashedCdn({ 'manifest.json': JSON.stringify({ contract: contractName, atlas: null }), [contractName]: text });
+        vi.stubGlobal('fetch', fetchMock);
+        const service = make();
+        await expect(service.v5Contract()).resolves.not.toBeNull();
+        await expect(service.v5Atlas()).resolves.toBeNull();
+        expect(asked(fetchMock)).toEqual([MANIFEST_URL, `${PREFIX}/${contractName}`]);
+    });
+
+    it('a manifest that is junk, or names a file outside the folder, falls back to the fixed names', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        for (const manifest of ['{nope', JSON.stringify({ contract: '../../sprites/x.json' }), JSON.stringify({ contract: contractName, atlas: 'https://evil.test/a.json' })]) {
+            const fetchMock = hashedCdn({ 'manifest.json': manifest, 'square-v5.json': text });
+            vi.stubGlobal('fetch', fetchMock);
+            await expect(make().v5Contract()).resolves.not.toBeNull();
+            expect(asked(fetchMock).slice(0, 2)).toEqual([MANIFEST_URL, CONTRACT_URL]);
+        }
+        expect(warn).toHaveBeenCalledTimes(3);
+        warn.mockRestore();
+    });
+
+    it('a hashed contract whose bytes are not its name is said, and still used', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.stubGlobal('fetch', hashedCdn({ 'manifest.json': JSON.stringify({ contract: 'square-v5.00000000.json' }), 'square-v5.00000000.json': text }));
+        await expect(make().v5Contract()).resolves.not.toBeNull();
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('not the 00000000 its name promises'));
+        warn.mockRestore();
+    });
+
+    it('a local export folder is read by the fixed names, with no manifest asked for', async () => {
+        const fetchMock = vi.fn(async (url: string) =>
+            url === 'http://localhost:8793/square-v5.json' ? new Response(text, { status: 200 }) : new Response(null, { status: 404 }));
+        vi.stubGlobal('fetch', fetchMock);
+        const service = make();
+        service.useTestSquare('v5', 'http://localhost:8793');
+        await expect(service.v5Contract()).resolves.not.toBeNull();
+        expect(asked(fetchMock)).toEqual(['http://localhost:8793/square-v5.json', 'http://localhost:8793/atlas/square-v5-atlas.json']);
     });
 });
 

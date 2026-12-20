@@ -14,6 +14,7 @@ import { DungeonSpawnTablesService, type DungeonSpawnTables } from '../../../dun
 import { getStoryQuest, storyQuestToMission } from '../../../story/config/story-quests';
 import { StoryQuestService } from '../../../story/services/story-quest.service';
 import { noticeEgg } from '../../lib/eggs/board-egg';
+import { boardRecruit, boardRecruitLevel } from '../../lib/missions/board-recruit';
 import { MissionPayoutService, type MissionPayment } from './mission-payout.service';
 import { MissionTurnInService, postCreditPoke, type ConfirmedRescue } from './mission-turn-in.service';
 
@@ -79,7 +80,7 @@ describe('MissionTurnInService', () => {
 
     beforeEach(() => {
         completion = { kind: 'recorded', credited: false };
-        payment = { itemNames: ['Max Elixir'], crossed: [RANK_TIERS[1]], egg: null };
+        payment = { itemNames: ['Max Elixir'], crossed: [RANK_TIERS[1]], egg: null, recruit: null };
         loadTables = async () => DUNGEON_SPAWN_TABLES;
         for (const spy of [completeBoardMission, abandonMission, pay, recordClaim, reported]) spy.mockClear();
     });
@@ -153,6 +154,7 @@ describe('MissionTurnInService', () => {
                 bonusItem: null,
                 treasure: boardTreasure(mission),
                 egg: noticeEgg(mission, DUNGEON_SPAWN_TABLES),
+                recruit: null,
                 pointsOnly: false,
                 flags: undefined,
                 via: 'board',
@@ -172,6 +174,20 @@ describe('MissionTurnInService', () => {
                 rpWithheld: false,
             });
             expect(recordClaim).not.toHaveBeenCalled();
+        });
+
+        it("a daily rescue notice whose \"???\" is the rescued Pokémon: hands the payout who joins, at its floor's level", async () => {
+            completion = { kind: 'recorded', credited: false };
+            const base: Mission = { ...generateDailyBoard(TODAY)[0], type: 'rescue', target: 'Togepi', dungeonId: 'mt-thunder', targetFloor: 3 };
+            let mission = base;
+            for (let i = 0; boardRecruit(mission) === null; i++) mission = { ...base, id: `daily-${TODAY}-r${i}` };
+            const target = docOf(mission, TODAY);
+
+            await service().turnIn(target, { via: 'board' });
+
+            expect(pay).toHaveBeenCalledExactlyOnceWith(target, mission, expect.objectContaining({
+                recruit: { species: 'Togepi', level: boardRecruitLevel(mission) },
+            }));
         });
 
         it('a daily job whose completion was a replay, refused or never sent is paid without the vault line', async () => {

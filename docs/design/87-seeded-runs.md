@@ -231,8 +231,9 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
   coats differ. This rule has a cost: in a 99-floor run a Reviver Seed or
   the lack of one is a large part of the result, so depth is less
   comparable between players than layout alone suggests. The weekly's fixed
-  kit carries most of what matters. Q6 asks whether the weekly should also
-  pin its contents.
+  kit carries most of what matters. Q6 decided that the weekly pins its
+  contents, and §11 weighs that against repeat attempts and rewards
+  (decided 2026-12-19: one rewarded attempt a week, contents pinned).
 
 ### §4.2 Where the seed comes from
 
@@ -913,14 +914,274 @@ pmd-online doc 87 §9.2.3 and §9.2.4. A LayoutSeedService in features/dungeon/s
 FLEET_TICKET_END
 ```
 
+## §11 Repeat Weekly Trial attempts (decided: d) (fleet job 10661, 2026-12-20, #7234)
+
+_Provenance: the owner asked on 2026-12-19 (decision page #7145): "can
+someone do a weekly run more than once? we'd be risking having some items be
+duplicated by running weeklies very often. maybe we just reroll rarer items
+but keep some items the same?" This section is analysis only. No code
+changed. The rules in §11.1 were read in this app at `8294cab8c`, in
+`libs/pmd-shared/pmd-contracts` as pinned there, and in api-time's main
+checkout at `72f7a747` (2026-12-17). Every count in §11.2 comes from a probe
+written for this section and not committed (§11.2.1). The owner picked
+option (d) on 2026-12-19 (§11.5). What the rewarded attempt pays, and how
+it is marked, is §10 (#7262, pmd-online PR #3133), which this section does not design._
+
+**Decided (owner, 2026-12-19, decision page round 3): option (d).** One
+attempt a week is rewarded, and the server enforces that the way it enforces
+the daily's one attempt. Every other attempt is practice and pays nothing.
+The weekly's contents stay pinned. The reward itself is §10's (#7262).
+
+**In one line: today there is no duplication risk, because nothing found in
+a Weekly Trial leaves it.** Yes, a weekly can be run any number of times,
+and every attempt meets the same items. But the run keeps none of them. So
+the question is really whether the weekly should reward anything, and if it
+does, how that reward is bounded.
+
+### §11.1 Today's rules, read from the code
+
+| | Daily Descent | Weekly Trial |
+|---|---|---|
+| Floors | 50 (`SEEDED_RUN_FLOORS_BY_MODE`, pmd-contracts `seeded-gen.ts`) | 99, the same table |
+| Team and bag | Your own team as copies at level 5, the fixed `SEEDED_DAILY_KIT` (`features/dungeon/lib/seeded-run.ts`) | The week's preset team and bag (`SEEDED_WEEKLY_SCHEDULE`, `seeded-gen.ts`: eight rows, three level 10 members each, the base kit of three Oran Berries, a Reviver Seed and two Big Apples, plus two themed stacks) |
+| Attempts, in the save | One per game day, finished or not (`beginSeededAttempt` refuses unless `seededStatus` is `open`, `shared/lib/records/seeded-records.ts`) | Unlimited. `seededStatus` never says `done` for a weekly. An attempt in play is resumed on entry, never doubled, so a fresh one starts once the last one ended (a clear, a faint, or Rest, which gives it up) |
+| Attempts, on the server | One per account and game day (`SEEDED_ATTEMPT_CONFIG.dailyAttemptsPerDay` and `seeded.daily-spent`, pmd-contracts `seeded-attempt.ts`; api-time `SeededService.open` counts `dailyKey` rows, with a unique index behind it) | No cap. `SeededService.open` checks the generator, then counts only when `mode === 'daily'`. The one limit is the throttle: `seeded-attempt` allows 30 opens an hour per account and `seeded-report` 300 checkpoints and ends an hour (api-time `app/throttlers.ts`, whose comment calls 300 "about three clears back to back"). A guest or offline attempt never reaches the server and has no limit at all |
+| Contents | `contents: 'rerolled'` (`seededRunFor`): a fresh contents salt each attempt | `contents: 'pinned'` (`seededWeekFor`): `DungeonRunService.startSeededRun` passes `'replayed'` to `seedForNewRun`, so there is no contents salt. Every attempt, and every player, meets the same floor items, buried items, Kecleon wares, chamber boxes and shiny coats |
+
+**What a repeat weekly attempt gives:** the same floors, the same wild
+Pokémon and the same items, and another chance to beat your own best of the
+week.
+
+**What counts from an attempt.** Nothing comes home:
+
+- `DungeonRunService.keepsNothing()` is true for a seeded run, and the
+  scene's roster and item writes ask it (`dungeon-run.service.ts`).
+- The run carries no wallet: `carried-wallet.provider.ts` builds a
+  `SaveCarriedWallet` gated on `keepsNothing`, so Kecleon sells against the
+  run's own Poké.
+- The run grant skips it (`run-grant-entry.ts`, skip `'seeded'`).
+- §5.1.1 lists the rest, and §7 Q3 decided it: no items, money, recruits,
+  levels, first clear, move rank points or missions.
+
+Three things do count:
+
+- **The record:** `townRecords.daily.seeded`, which keeps the best attempt
+  of the week (`betterSeededResult`: deeper, then a clear, then faster).
+- **The friends board:** api-time ranks each account's best ended attempt
+  of the week (`seeded-board.service.ts`).
+- **Egg steps:** the scene flushes `eggWalk` before `finishSeededRun`,
+  because every dungeon counts toward an Egg (doc 91 §2.2).
+
+### §11.2 How many items a weekly would duplicate, if its finds were kept
+
+#### §11.2.1 How it was measured
+
+The numbers come from a vitest probe (uncommitted, run with
+`pnpm run test:dir`). For each of the 20 game weeks `2027-W01` to
+`2027-W20`, it took `seededWeekFor(week)` and built floors 1 to 99 the way
+the seeded branch of `DungeonScene.buildDungeon` does, on
+`GENERATOR_VERSION` 20:
+
+- **The floor:** the segment's registry dungeon (`seededSegmentDef`), the
+  dungeon level `pitDungeonLevel(floor)` (a weekly's `seededRampFloor` is
+  the floor itself), the floor profile `SEEDED_RUN_ID` and
+  `DungeonGenerator.generateReachableFloor`.
+- **What lies on it:** `processGenerationResult` under the
+  `runFloorLootKey` inputs, `buryItems` on the unsalted contents seed,
+  `layBonusWonderTile`, `layShopWares`, `floorHasSealedStairs` with
+  `sealedStairsSite`, and `hiddenStairsDestination`.
+
+Two limits on the probe:
+
+- **It plays the public phase 1 seed.** A recorded attempt plays the
+  server-held seed (§9.2.4), which lays other floors from the same tables.
+  That changes which items lie where, not how many.
+- **It moves no traps** (`trapBlocksWay` always false). That pass moves a
+  trap off the way to the stairs, and it touches no item.
+
+The cut for "rare" is **a sell price of 150 Poké or more**
+(`ITEM_REGISTRY[id].sellPrice`). Why that cut:
+
+- **It starts at the Reviver Seed (150).** §4.1 names that item as the one
+  that most decides a run.
+- **Above it are only items that cannot be bought cheaply:** the four
+  vitamins (400), the Wonder Gummi (150), Joy, Life and Golden Seeds (500,
+  700 and 1,200), the Stamina Band (450), the floor deposit boxes (200 to
+  400), the Golden Apple (750), TM Dig (650) and the Tunnel Wand (180).
+- **Each of them is under 1% of a weekly's floor items** (the most common,
+  the Nifty Box, is 2.35 of 424).
+- **The Key (60) falls under the cut** but matters as the way into a sealed
+  chamber, so it is counted on its own.
+
+A second run at a cut of 400 is given beside it.
+
+#### §11.2.2 One 99-floor attempt
+
+The mean of the 20 weeks:
+
+| What | Per attempt | Source |
+|---|---|---|
+| Item tiles on the floors | 543 (518 to 585 by week) | probe |
+| … of them Poké piles | 120 (31,000 Poké in all) | probe |
+| … of them items | 424 | probe |
+| … of them rare (sell ≥ 150) | 24.1 (18 to 31 by week) | probe |
+| … rare at a cut of 400 | 14.8 (9 to 24) | probe, `PROBE_CUT=400` |
+| Buried items (only a leader that phases through walls, or a broken wall, reaches them: `tile-interaction-handler.ts`'s `pickUpBuriedItem`) | 240, of them 116 Poké piles and 41.0 rare | probe |
+| Kecleon stalls, and their wares (bought with the run's own Poké) | 21 stalls, 125 wares, 12.9 rare | probe |
+| Sealed staircases, each a chamber with one deposit box | 9.95 | probe |
+| Keys on the floors, so the chambers one attempt can open | 1.75 | probe |
+| Hidden staircases | 4.85: 1.90 Secret Bazaars, 2.95 treasure rooms of `BALANCE.secretRoomItems` (8) items each | probe, `balance.config.ts` |
+| Golden Seeds on the floors | 1.20. The shallowest was on B54F; in 5 of the 20 weeks none lay on any floor | probe |
+| Reviver Seeds on the floors | 0 to 5 by week | probe |
+| Rare items on B1F to B10F, and by B25F | 1.55 and 4.45 (0.85 and 2.45 at the 400 cut) | probe |
+| The shallowest rare item of the week | B1F to B16F, median between B7F and B8F | probe |
+
+Some lines come from the preset rather than the tables. `after-dark`'s
+leader is Gastly, a Ghost, so that week's leader can step into walls and
+reach the 41 buried rare items an attempt (`traversalOf(stats).walls`).
+Whatever comes out is still bounded by the bag: the rank tier's
+`bagSlots`, 16 to 56 (`rank.config.ts`), which the scene applies to a
+seeded run too (`setBagCap`).
+
+#### §11.2.3 How many attempts a week
+
+There is no measured weekly clear time yet. Phase 1 keeps times in the
+client's save only, and `seeded-attempt.ts` says no such data existed
+when SR-4 was built. So there are three bounds:
+
+- **The fastest the server allows:** the pace rule's 15 s a floor
+  (`SEEDED_ATTEMPT_CONFIG.paceMsPerFloor`), so a 99-floor clear in 24.5
+  minutes or more. That is at most ~2.4 clears an hour on a recorded
+  attempt. An attempt that is not recorded has no bound at all.
+- **The ordinary pace:** 2.5 minutes a floor (the `dungeonMoneyWarnThreshold`
+  comment in `balance.config.ts`: eight floors in 20 minutes). A clear then
+  takes about 4 hours 8 minutes, so a player with 2 hours a day finishes
+  about 3.4 clears a week.
+- **Quick resets:** an attempt can end on any floor (Rest gives it up), and
+  the next starts at once. With pinned contents the farm loop is: dive to
+  the week's shallowest rare item, pick it up, give up, start again.
+  - **The fastest loop:** at B7F–B8F (the median) at 15 s a floor, a loop
+    is about 1.6 minutes, ~37 an hour. A recorded loop is capped at 30 opens
+    an hour by `seeded-attempt`.
+  - **At the ordinary pace** the same loop is ~16 minutes, ~3.7 an hour. A
+    player who knows the route walks faster than that.
+
+#### §11.2.4 Copies of one rare item a week, against normal play
+
+- **Pinned contents (today):** an attempt meets the same items every time,
+  and the player knows the floor and the tile. If finds were kept, a known
+  rare item on B7F would give a copy every loop: **~4 to ~37 copies an
+  hour**, 30 an hour on recorded attempts, and as many hours a week as the
+  player plays. The item is the same one every time, chosen by the player.
+- **Rerolled contents (the daily's rule):** a loop meets the floor's tiles
+  with fresh items. B1F to B10F lay 1.55 rare items an attempt, ~0.16 a
+  floor. So a loop over seven floors finds ~1.1 rare items, of whatever kind
+  comes up. That is the same rate as playing the same floors anywhere else.
+- **An ordinary expedition at the ordinary pace** is 24 floors an hour. A
+  floor at dungeon level 31 and up lays the same 5.5 item tiles a seeded
+  floor does (`floorItemDensityByDL`, density 5, and the probe's 543 in 99
+  floors). Using the weekly's own mix (424 items and 24.1 rare in 99 floors)
+  that is ~103 items and ~5.8 rare items an hour. Any one rare kind is a few
+  tenths of that: an Iron is 1.8 of 424 items, ~0.44 an hour. An expedition
+  code can be replayed too, but §9's rule rerolls its items on every run,
+  so the player cannot pick an item in advance.
+- **So "duplicated" means this:** a weekly whose pinned finds were kept
+  would give a chosen rare item **about 9 to 85 times** as fast as an
+  ordinary expedition gives that item (~4 to ~37 an hour against ~0.44). A
+  weekly with rerolled finds would give rare items at the ordinary rate. The
+  pinned weekly is the one place in the game where a player knows an item's
+  tile before the run starts, and §9's always-rerolled rule exists to stop
+  exactly that. Today it is harmless only because the weekly keeps nothing.
+
+### §11.3 The options
+
+What each column means:
+
+- **Duplication bound:** the most copies of a reward one account can take a
+  week. Second accounts are outside every bound below, as they are for the
+  daily (§3).
+- **Board fairness:** with pinned items, depth compares the same floors and
+  the same finds (§4.1). Rerolled items put luck into the rank, and since
+  the best attempt counts and attempts are unlimited, more attempts means
+  more draws at luck.
+- **Cheat surface:** a reward is only as safe as the run it comes from, and
+  the server cannot verify a run's depth or bag (§3). It can verify the
+  account, the week, the pace of the reports and the one-attempt rule where
+  there is one. §6 put board rewards after phase 4 (§5.4) for this reason.
+  Two kinds of reward are very different here:
+  - **The run's finds:** the client says what is in the bag, and nothing on
+    the server can check it. #5940's plausibility flags read the save later
+    and never refuse.
+  - **A reward the server rolls itself:** like the raid claim and the daily
+    board today (§2.4), which give one reward per account per week or day
+    with no proof that a run happened. A cheat gains at most the reward
+    table, under the per-account limit.
+- **Build:** which of pmd-contracts, api-time and pmd-online change, and
+  whether floors move (a `GENERATOR_VERSION` bump and a
+  `SEEDED_GENERATOR_PINS` row).
+
+| Option | Duplication bound | Board fairness | Cheat surface | Build |
+|---|---|---|---|---|
+| **(a) Pinned contents, rewards on the first clear only** | One reward a week per account | Unchanged: contents stay pinned | (a1) Keep the run's finds on the first clear: the client names the items, and a modified client "clears" every week at the pace rule's 24.5 minutes with any bag it likes. (a2) A fixed reward the server rolls on the first `cleared` end of the week: bounded by the table | pmd-contracts (the reward table, a field on the end's answer); api-time (a once-a-week claim on a recorded `cleared` end, a migration); pmd-online (the result screen's line; under a1 also lifting `keepsNothing` for the bag on that one clear). No bump, no pin row |
+| **(b) The owner's hybrid: layout and common items pinned, rare items rerolled** | It depends on the cut. (b1) **Salting whole pools:** the seed already fixes each tile's pool (§9.1: money, treasure, lookalike, floor). Salting the treasure and lookalike pools rerolls the Key and the floor deposit boxes: the boxes are 7.5 of the 24.1 floor rare items an attempt. The vitamins, seeds and Reviver Seeds stay pinned in the theme × band pool, and so do all 41 buried rare items, so the farm loop still works. (b2) **Salting rare items one by one:** each tile whose pinned roll is a rare item rolls again from its whole pool on the attempt's salt, so usually comes up common. The farm loop then finds a rare item at the floor's ordinary rate | Worse. The rare items include the Reviver Seed, so the rank turns on luck that more attempts buy more of | Unchanged from what it is attached to. (b) is a rule about contents, not a reward. It bounds duplication only if the finds are kept, which is the worst cheat surface | pmd-contracts (a third `SeededContents` value, switched on from a stated week key, so no week changes halfway, the pin table's rule); pmd-online (a seeded-only pass after the floor is built, on its own stream as `rerollFloorItems` is, over floor items, buried items, wares and the chamber box). No bump, because no floor's gameplay stream moves and `floor-purity.spec.ts`'s unsalted hashes stay. A split made inside `rollFloorItem` instead (a recorded `rare` pool) would move every expedition floor: a bump, a pin row, and every outstanding code retired (§9.2.4) |
+| **(c) Rewards that shrink with each attempt** | Halving each attempt, the week pays at most twice the first attempt's reward | Unchanged | As (a): finds are client-named; a server reward scaled by the week's attempt count is bounded. Only recorded attempts can be counted, so offline and guest attempts pay nothing | pmd-contracts (the decay rule, the multiplier on the end's answer); api-time (count the week's `PmdSeededAttempt` rows at the end; they exist already); pmd-online (say the share before entering and on the result screen). No bump. The player has to understand a reward that changes with every try |
+| **(d) One rewarded attempt a week, enforced by the server like the daily; the rest are practice** | One a week per account | Unchanged, and everyone can scout the floors in practice first | As (a2) when the server rolls the reward. The one-a-week rule is the daily's, already enforced | pmd-contracts (`weeklyRewardedAttemptsPerWeek: 1`, a `rewarded` flag on the open, a `seeded.weekly-reward-spent` refusal); api-time (a column and a unique index on account and week for rewarded rows: a migration, queued behind SR-7's and SR-8's, since one may be pending at a time, §5.3.1); pmd-online (the gate asks "rewarded or practice?" before entering). No bump |
+| **(e) Status quo: no item rewards; at most a reward that is not an item** | Zero items | Unchanged | A record or a badge is worth nothing to trade, so forging one is like forging a Discord result line (§5.1) | Nothing, or a badge: pmd-online alone for one kept in `townRecords` (shown on the weekly row and the result screen), or api-time too for one shown to friends from the recorded end. No bump |
+
+### §11.4 Recommendation (made before the decision)
+
+- **(e), and keep the weekly's contents pinned.** Pinned contents are what
+  make the weekly fair: one preset team, one bag, one set of floors and
+  finds. They are safe for the reason §7 Q3 gave: nothing comes home. A
+  badge for clearing the week (or for passing set depths) gives players a
+  reason to come back without giving anyone a reason to cheat.
+- **If the owner wants an item reward, (d) with a reward the server rolls,
+  never the run's finds.** Size it against the weekly raid claim, which
+  already pays once a week with the same trust, and offer it to recorded
+  attempts only. It changes no floor and needs no generator bump.
+- **Not (b).** It only matters if finds are kept, and kept finds are
+  exactly what the server cannot check. Salted by pool (b1), it leaves most
+  rare items and every buried one pinned, so the farm loop survives. Salted
+  item by item (b2), it puts luck into the rank, the Reviver Seed's above
+  all. (a1) and (c) with finds share the first objection.
+- **The owner picked (d)** (§11.5). The recommendation is kept as written
+  for the record; (d) was its fallback for an item reward.
+
+### §11.5 Owner decision (2026-12-19)
+
+> **Owner (decision page round 3, 2026-12-19):** option (d), one rewarded
+> attempt a week, enforced by the server; the rest are practice, and the
+> contents stay pinned.
+
+What that settles, from §11.3's row for (d):
+
+- **Duplication bound:** one reward a week per account. Practice attempts
+  carry nothing home, as every weekly attempt does today (§11.1), so the
+  farm loop of §11.2.4 has nothing to farm.
+- **Board fairness:** the contents stay pinned, so every player's rewarded
+  attempt meets the same floors and finds, and anyone can scout them in
+  practice first.
+- **Cheat surface:** the reward is the server's own to roll, never the
+  run's finds (§11.3, "a reward the server rolls itself"), bounded by its
+  table and the one-a-week rule.
+- **No floor moves:** no `GENERATOR_VERSION` bump and no
+  `SEEDED_GENERATOR_PINS` row.
+- **Not settled here:** what the attempt pays, how a player chooses or is
+  shown the rewarded attempt, and what the weekly board ranks. Those are
+  §10 (#7262), which goes back to the owner for approval. The build tickets
+  are filed from that answer.
+
+
 ## Open items
 
-- none (owner's answer needed before SR-2 is built): §7 Q6 pins the
-  weekly's contents, so a preset team meets the same items, while the
-  2026-12-12 rule in §9 says items are always rolled again on the same seed.
-  The weekly brings nothing home (§7 Q3), so pinning cannot be used to farm,
-  but the two read as a conflict. SR-2 should not be built until the owner
-  says which one governs the weekly.
+- #7234: §7 Q6 pins the weekly's contents (built that way: SR-2's
+  `contents: 'pinned'`), while the 2026-12-12 rule in §9 says items are
+  always rolled again on the same seed. §11 resolves the conflict. §9's rule
+  is about shared expedition seeds, where a known item could be farmed. The
+  owner decided on 2026-12-19 (§11.5) that the weekly keeps its contents
+  pinned, with one rewarded attempt a week whose reward the server rolls, so
+  Q6 governs the weekly and §9 governs expedition seeds. The reward's design
+  is #7262 (§10), and the item closes when that is approved.
 - none (proposed as a discord-bot ticket by fleet job 9289): the `seeds`
   forum channel in `apps/discord-bot/servers/home.yaml`.
 - none (proposed by fleet job 9681 on 2026-12-14, an api-time ticket for
@@ -939,6 +1200,11 @@ FLEET_TICKET_END
   its final message, ids not yet assigned): the server-held salt of §9.2,
   as pin-drift, salt-contracts, salt-api and salt-client (§9.2.6). SR-4's
   filed ticket also needs salt-api added to its dependencies (§8).
-- none (SR-8's own ticket, filed 2026-12-12, holds it): the public daily
-  board's wire, attempt column and board filter (§5.3.1), after SR-7. The
-  team check is built.
+- #6434 done SR-8's team check, `seededTeamCheck` (§5.3.1, fleet job
+  10088, 2026-12-15). The ticket closed with that piece only.
+- none (proposed as a fleet ticket by job 10667) SR-8's rest, after SR-7:
+  the attempt open naming the slot, revision and blob hash it brought (a
+  pmd-contracts wire change and a client change), the attempt's verdict
+  column (a migration sequenced after SR-7's), and the public board leaving
+  out a daily row whose team was not held (§5.3.1, "What SR-8 still
+  needs").

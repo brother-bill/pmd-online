@@ -194,6 +194,22 @@ Their release treatment remains the owner's recorded decision under ticket
 How the files were normalized (letterbox trims, palette expansion, nothing else) is in
 [`reference/zone-paintings/README.md`](reference/zone-paintings/README.md).
 
+### Sentry Duty footprint cards (`feature/sentry-duty/footprints/`)
+
+The 42 footprint prints Sentry Duty shows beside a visitor's silhouette
+(doc 87 §5.3) are **the main series' footprint art**, © Nintendo /
+Creatures Inc. / GAME FREAK inc.: 36 from Brilliant Diamond / Shining
+Pearl, 6 from the Generation V games, each taken from its Bulbagarden
+Archives file page and recolored to one brown (`#5c3e24`) on a transparent
+32×32 canvas. The owner decided on 2026-12-20 to ship them with credits.
+Each file's `manual.json` row names the species, the games and the file
+page; no individual artist, ripper or editor is recorded, and the rows
+carry no sha256 yet, because the files were staged for an upload (job
+10702) and were not on the CDN when the rows were written. No reuse
+license is established for them; the credit records where they came from.
+The seven blank cards (species that leave no print) are transparent files
+the game never fetches, so they have no row.
+
 ### The guild stairwell on square v5 (`feature/hub-world/square-v5/`)
 
 The Lampkeepers' Guild's stairwell, east of Ampharos's shop, and its banner

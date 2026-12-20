@@ -202,3 +202,8 @@ the option.
   invisible.
 - **The garden layer ignores the toggle.** Flowers and crops always snap
   (§5 H1).
+
+## §7 Open items
+
+- none (nothing left undone: every phase of §5 landed on 2026-11-06, A with
+  this doc, then P in PR #1311, H1 in #1313, H3 in #1314 and H2 in #1316)

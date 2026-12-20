@@ -111,6 +111,12 @@ export type EntityActionType =
     | 'throwItem'
     | 'giveItem'
     /**
+     * Put a bag item down on the leader's own tile (`place-item.ts`), the
+     * whole first loose stack of `itemKey`. One turn; refused for free on
+     * the stairs or a tile that already holds an item.
+     */
+    | 'placeItem'
+    /**
      * Take a party member's held item back into the bag (ticket #3111), the
      * mirror of giveItem. `targetId` is the holder; the engine reads its live
      * `heldItem`, so `itemKey` is never what gets taken (a menu may set it to
@@ -171,6 +177,16 @@ export interface EntityAction {
      * one picker, and a row is one flavour or the other.
      */
     targetPeerId?: string;
+    /**
+     * useItem / throwItem / giveItem / sellItem / placeItem: the bag stack the player
+     * picked, by index (player report 2026-12-17). The item is still named by
+     * `itemKey`; this only says which of its stacks pays, and the store's
+     * `spendStacks` ignores it when it no longer names a loose stack of that
+     * item (the bag was sorted or spent while the action waited). Local
+     * only: bag order is nobody else's business, so it never goes on the
+     * party wire or into the input log.
+     */
+    bagIndex?: number;
     /**
      * MP world tick (doc 10 §3): an engine-injected wait that runs the
      * enemy/world phases for a completed round — never mirrored as an
@@ -1173,7 +1189,15 @@ export interface DamageTrace {
 }
 
 /** Why a status shuts one move slot (`MoveSlotSnapshot.lockedBy`). */
-export type MoveLockReason = 'taunt' | 'terrified' | 'torment' | 'disable' | 'encore' | 'healBlock';
+export type MoveLockReason =
+    | 'taunt'
+    | 'terrified'
+    | 'torment'
+    | 'disable'
+    | 'encore'
+    | 'healBlock'
+    /** Blood Moon, Gigaton Hammer: used last, and that use did not fail (doc 83 §3.8). */
+    | 'repeatLockout';
 
 export interface MoveSlotSnapshot {
     name: string;
@@ -1196,9 +1220,11 @@ export interface MoveSlotSnapshot {
      * Shut by a status on the leader, and which one: Taunt and Terrified
      * judge the move's category, Torment the move last used, Disable one
      * named move, Heal Block a heal move, and Encore every move but the one
-     * it locked. The menus gray the slot and say this reason in words; the
-     * engine refuses the same casts (`TurnEngine.moveLockReason`), so the
-     * player learns it before casting, not from the log after.
+     * it locked. Not a status: Blood Moon and Gigaton Hammer shut themselves
+     * the turn after a use that did not fail (`repeatLockout`). The menus
+     * gray the slot and say this reason in words; the engine refuses the
+     * same casts (`TurnEngine.moveLockReason`), so the player learns it
+     * before casting, not from the log after.
      */
     lockedBy?: MoveLockReason;
     /**

@@ -76,7 +76,10 @@ export class RemotePeerEntity implements DungeonEntity {
     formeSpecies?: string;
     /** Owner mid-step right now (presence `mv`) — solid, not swappable. */
     midStep = false;
-    /** The owner's held item, from its `CombatSheet` (target-side hooks read it). */
+    /**
+     * The owner's held item (target-side hooks read it): presence `hi` keeps
+     * it from the first tick, and each `CombatSheet` re-states it.
+     */
     heldItem?: string | null;
     /** The owner's move-link flags (doc 30 §1.6), from its `CombatSheet`. */
     moveLinks: boolean[] = [];
@@ -142,6 +145,8 @@ export interface PeerMirrorPresence {
     il?: string;
     /** An ability swap's ability for the floor ('' = its own; `PeerPresence.ab`). */
     ab?: string;
+    /** The held item's id ('' = none; `PeerPresence.hi`). */
+    hi?: string;
     /** Comma-joined StatusType names ('' = none). */
     st?: string;
     /** Non-neutral stat stages, 'key:value' comma-joined ('' = none). */
@@ -238,6 +243,11 @@ export function applyPeerPresenceToMirror(
         if (peer.ab) mirror.stats.abilityOverride = peer.ab;
         else delete mirror.stats.abilityOverride;
     }
+    // The held item (doc 06 §3.12): '' is nothing held. The enemy AI reads
+    // it before the owner's first strike sends a combat sheet (Gaggle
+    // Specs). Absent (an older peer) keeps the mirror's, as every field here
+    // does.
+    if (peer.hi !== undefined) mirror.heldItem = peer.hi || null;
     // Mid-step makes the mirror solid for the leader's step (see the flag on
     // DungeonEntity). Absent (an older peer build) reads as standing, which
     // is the old swap-always behaviour, not a teammate nobody can pass.

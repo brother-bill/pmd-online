@@ -190,3 +190,93 @@ export function rowsFit(
     const needsNew = Math.max(0, qty - roomInPartial);
     return rowSlotsUsed(rows) + Math.ceil(needsNew / stackCap) <= cap;
 }
+
+/** What `spendStacks` did: the layout after, and how many actually came off. */
+export interface StackSpendResult {
+    stacks: ItemStack[];
+    /** Less than asked for when the loose piles ran out. */
+    removed: number;
+}
+
+/**
+ * Take `count` of an item off a slot layout: the ONE rule for which stack a
+ * use, throw, give, sale or drop spends (player report 2026-12-17, owner
+ * 2026-12-19). Before it, removal walked the stacks in bag order, so with
+ * Oran Berries at ×99 and ×1, eating from the ×1 you had picked took one off
+ * the ×99 and left both stacks standing.
+ *
+ * 1. The stack the player PICKED (`fromIndex`) pays first, when it still is
+ *    a loose stack of this item. A stale index (the bag was sorted, or the
+ *    stack spent, while the action waited) names nothing and falls through.
+ * 2. Then the SMALLEST loose stacks, so the odd ×1 goes before a full ×99.
+ *    A tie goes to the later stack, the overflow, which keeps the earlier
+ *    layout where it was.
+ * 3. Then the partial clean stacks of the item merge (`mergeLooseStacks`).
+ *
+ * Sticky piles are never spent: they cannot be used, thrown or given, so a
+ * Reviver Seed stuck to your paws must not quietly pay for the one you meant
+ * to spend. A stack emptied frees its slot.
+ *
+ * Pure, so a check can run it on a copy (`hasRoomForSwap`) and agree with
+ * the real spend.
+ */
+export function spendStacks(
+    stacks: readonly ItemStack[],
+    itemKey: string,
+    count: number,
+    fromIndex?: number,
+): StackSpendResult {
+    const next = stacks.map(s => ({ ...s }));
+    let left = Math.max(0, Math.floor(count));
+    let removed = 0;
+    const loose = (index: number): boolean => {
+        const stack = next[index];
+        return !!stack && stack.itemKey === itemKey && !stack.sticky && stack.count > 0;
+    };
+    const take = (index: number): void => {
+        const stack = next[index];
+        const n = Math.min(stack.count, left);
+        stack.count -= n;
+        left -= n;
+        removed += n;
+    };
+    if (fromIndex !== undefined && Number.isInteger(fromIndex) && loose(fromIndex)) {
+        take(fromIndex);
+    }
+    const order = next
+        .map((_, index) => index)
+        .filter(loose)
+        .sort((a, b) => next[a].count - next[b].count || b - a);
+    for (const index of order) {
+        if (left <= 0) break;
+        take(index);
+    }
+    return { stacks: mergeLooseStacks(next.filter(s => s.count > 0), itemKey), removed };
+}
+
+/**
+ * Pour the clean stacks of one item together, in bag order, so split
+ * partials become one (×98 and ×1 → ×99) and a stack left empty frees its
+ * slot. The stacks keep their places: the first one fills to the cap, the
+ * next takes the rest. Merging only ever frees slots, so it needs no room.
+ * Sticky piles stay apart (see the header), and an item that does not stack
+ * has nothing to merge.
+ */
+export function mergeLooseStacks(stacks: readonly ItemStack[], itemKey: string): ItemStack[] {
+    const cap = stackCapFor(itemKey);
+    const isLoose = (s: ItemStack) => s.itemKey === itemKey && !s.sticky;
+    if (cap <= 1) return stacks.map(s => ({ ...s }));
+    let total = stacks.reduce((sum, s) => (isLoose(s) ? sum + Math.max(0, s.count) : sum), 0);
+    const merged: ItemStack[] = [];
+    for (const stack of stacks) {
+        if (!isLoose(stack)) {
+            merged.push({ ...stack });
+            continue;
+        }
+        if (total <= 0) continue;
+        const count = Math.min(cap, total);
+        total -= count;
+        merged.push({ ...stack, count });
+    }
+    return merged;
+}

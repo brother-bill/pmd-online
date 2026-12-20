@@ -6,6 +6,7 @@ import { DatabaseService } from '../database/database.service';
 import type { PmdMissionDoc } from '../database/database.service';
 import { fakeDatabaseService } from '../database/database.testing';
 import { missionForPickup } from '../../../shared/lib/mission-ledger/mission-status';
+import { BOARD } from '../../../shared/config/balance.config';
 
 /**
  * The accepted-mission ledger through SaveService (owner, 2026-09-23): two
@@ -64,6 +65,45 @@ describe('mission ledger — accepting', () => {
         expect((await save.getMissions()).map(m => [m.id, m.status])).toEqual([
             ['daily-2026-09-23-1', 'accepted'],
         ]);
+    });
+});
+
+describe('mission ledger — the rescue cap (BOARD.maxAcceptedRescues)', () => {
+    const rescue = (id: string) => mission(id, { kind: 'player-rescue', type: 'rescue', reward: { money: 0, rp: 30 } });
+
+    it('holds player rescues, board and code alike, to the rescue cap', async () => {
+        const { save } = harness();
+        const ids = Array.from({ length: BOARD.maxAcceptedRescues }, (_, i) =>
+            i % 2 === 0 ? `player-rescue-${i}` : `player-rescue-code-CODE${i}`,
+        );
+        for (const id of ids) expect(await save.acceptMission(rescue(id))).toBe('accepted');
+        expect(await save.acceptMission(rescue('player-rescue-99'))).toBe('rescues-full');
+        expect(await save.acceptMission(rescue('player-rescue-code-NEXT'))).toBe('rescues-full');
+        expect((await save.getMissions()).length).toBe(BOARD.maxAcceptedRescues);
+    });
+
+    it('still takes daily jobs, a daily rescue notice included, up to the job cap', async () => {
+        const { save } = harness();
+        for (let i = 0; i < BOARD.maxAcceptedRescues; i++) await save.acceptMission(rescue(`player-rescue-${i}`));
+        const room = BOARD.maxAcceptedMissions - BOARD.maxAcceptedRescues;
+        for (let i = 0; i < room; i++) {
+            expect(await save.acceptMission(mission(`daily-2026-12-19-${i}`, { type: 'rescue', target: 'Pichu' }))).toBe('accepted');
+        }
+        expect(await save.acceptMission(mission('daily-2026-12-19-11'))).toBe('full');
+    });
+
+    it('frees a rescue slot when one is claimed', async () => {
+        const claimed = Array.from({ length: BOARD.maxAcceptedRescues }, (_, i) =>
+            missionDoc(`player-rescue-${i}`, { boardDate: '', status: i === 0 ? 'claimed' : 'accepted' }),
+        );
+        const { save } = harness(claimed);
+        expect(await save.acceptMission(rescue('player-rescue-99'))).toBe('accepted');
+        expect(await save.acceptMission(rescue('player-rescue-100'))).toBe('rescues-full');
+    });
+
+    it('is the smaller cap: four rescues a run, inside the eight jobs', () => {
+        expect(BOARD.maxAcceptedRescues).toBe(4);
+        expect(BOARD.maxAcceptedRescues).toBeLessThan(BOARD.maxAcceptedMissions);
     });
 });
 

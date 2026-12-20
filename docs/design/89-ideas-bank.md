@@ -63,3 +63,15 @@ When an idea is ticketed, built or rejected, change its status line here; never 
 - **Open questions and risks:** any scaling touches the multiplayer determinism guard (`combat-replay.golden.spec.ts`); read doc 18 §1 and §2 before proposing a knob.
 - **Where it could fit:** raids.
 - **Status:** Parked. No ticket.
+
+## Open items
+
+Every entry above is an idea, not a decision to build. When one is
+ticketed, its bullet here takes the ticket id.
+
+- none (idea, not approved: parked, the owner wants several players'
+  opinions first) Perish Song on death, as a raid or event dungeon modifier.
+- none (idea, not approved: parked in doc 22 §6.2 and doc 58 §5, needs a
+  design first) the home visitor guestbook.
+- none (idea, not approved: the owner's "not now, stability first",
+  2026-09-28) raid difficulty for mixed-level parties.
