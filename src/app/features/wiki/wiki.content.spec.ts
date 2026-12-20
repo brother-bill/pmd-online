@@ -17,7 +17,7 @@ import {
     BASIC_SCROLL_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
-    ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
+    ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_EOS_SOURCE, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT, RECRUIT_KNOCKOUT_LINE,
     REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_REGISTER_PENDING, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
     REGIONAL_WILD_COUNT, REGISTER_SECTION_ID, SEAL_TABLE,
     FIRST_CLEAR_RP, RP_SOURCE_TABLE, SIDE_QUEST_RP, boardRpRange,
@@ -1464,6 +1464,17 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
         expect(RECRUIT_ALWAYS.length).toBeGreaterThan(0);
         expect(RECRUIT_FLAT.every(row => row.rate === 0.5)).toBe(true);
         expect(prose('recruitment')).toContain('IQ alone does not help');
+    });
+
+    it('writes which knockouts recruit from RECRUIT_KNOCKOUTS, the table recruit-knockouts.spec.ts plays through the engine', () => {
+        const topic = section('recruitment').topics.find(t => t.title === 'What raises the recruit chance')!;
+        expect(topic.bullets).toContain(RECRUIT_KNOCKOUT_LINE);
+        expect(RECRUIT_KNOCKOUT_LINE).toBe(
+            'Your leader’s knockout can recruit, whatever landed it: a move, a thrown item or regular attacks alone. ' +
+            'A Pokémon that falls to your partner, a status such as poison or a trap never asks to join. ' +
+            'Explorers of Sky has no regular-attack rule for recruiting either: there too, regular attacks alone change only the experience a foe pays.',
+        );
+        expect(topic.links).toContain(RECRUIT_EOS_SOURCE);
     });
 
     it('states the Trade Post price band as the Import stall’s own prices', () => {
