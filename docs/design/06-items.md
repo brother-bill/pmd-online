@@ -396,6 +396,20 @@ the attacks, 3 for the finishers. It was read off the counter price
 - *Electivire's counter* (doc 30 §1.5): any TM's move, without the disc,
   for crafted materials.
 
+**Reopened 2026-12-19** (parent #6397). Every TM the thread asked for
+already ships (`tm-tutor.spec.ts` pins Return, Work Up, Rest, Rain Dance,
+Agility, Heat Wave and Thunder Punch), and Ogerpon without Agility is still
+its learnset, not a missing disc. What was missing was being told so:
+Electivire's station read "Move Tutor", and his TM page grayed every row for
+a new player, who holds none of the crafted materials, without saying why.
+The station now names TMs ("Electivire: Tutor, TMs"), and while the page
+has a move the bag and storage cannot pay for, its hint lists each missing
+material with its station, tools and inputs and whether its recipe comes
+from a scroll, following Nails to the Iron Ingot they are made from, and
+says that stations and tools are on the Workshop shelf at Sudowoodo Wares
+(`tmShortfall` in `features/town/lib/tm-tutor.ts`, read off
+`CRAFT_RECIPES`). The tutor's prices are unchanged.
+
 ### The later games' tables (2026-12-12)
 
 The owner pasted the Explorers of Sky wiki's TM/HM table and the Super

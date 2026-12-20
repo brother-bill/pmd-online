@@ -7803,7 +7803,7 @@
             }
         },
         "relearner": {
-            "station": "エレキブル：わざおしえ",
+            "station": "エレキブル：わざマシン",
             "title": "エレキブルの カウンター",
             "purse": "おかね：{{money}}ポケ",
             "back": "もどる",
@@ -7856,6 +7856,13 @@
                 "part": "{{name}}×{{qty}}",
                 "separator": "、",
                 "have": "もっている ざいりょう：{{list}}"
+            },
+            "sources": {
+                "line": "まだ たりないぞ：{{list}}。 せつびと どうぐは ウソッキーの ざっかの こうぼうの たなに ある。",
+                "part": "{{item}}（{{where}}）",
+                "where": "{{station}}で {{inputs}}から",
+                "where-tools": "{{station}}で {{tools}}を つかって {{inputs}}から",
+                "scroll": "{{where}}。レシピは まきものから"
             }
         },
         "moves": {

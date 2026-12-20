@@ -9606,7 +9606,7 @@
             }
         },
         "relearner": {
-            "station": "Electivire: Move Tutor",
+            "station": "Electivire: Tutor, TMs",
             "title": "Electivire's Counter",
             "purse": "Poké: {{money}}",
             "back": "Back",
@@ -9659,6 +9659,13 @@
                 "part": "{{qty}} × {{name}}",
                 "separator": ", ",
                 "have": "You have: {{list}}"
+            },
+            "sources": {
+                "line": "You still need: {{list}}. Stations and tools are on the Workshop shelf at Sudowoodo Wares.",
+                "part": "{{item}} ({{where}})",
+                "where": "{{station}}, from {{inputs}}",
+                "where-tools": "{{station}} with {{tools}}, from {{inputs}}",
+                "scroll": "{{where}}; recipe from a scroll"
             }
         },
         "moves": {

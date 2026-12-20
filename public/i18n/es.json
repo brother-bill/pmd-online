@@ -7803,7 +7803,7 @@
             }
         },
         "relearner": {
-            "station": "Electivire: tutor de movimientos",
+            "station": "Electivire: tutor y MT",
             "title": "Mostrador de Electivire",
             "purse": "Dinero: {{money}} Poké",
             "back": "Atrás",
@@ -7856,6 +7856,13 @@
                 "part": "{{qty}} × {{name}}",
                 "separator": ", ",
                 "have": "Tienes: {{list}}"
+            },
+            "sources": {
+                "line": "Aún te falta: {{list}}. Las estaciones y las herramientas están en el estante Taller del Bazar de Sudowoodo.",
+                "part": "{{item}} ({{where}})",
+                "where": "{{station}}, a partir de {{inputs}}",
+                "where-tools": "{{station}} con {{tools}}, a partir de {{inputs}}",
+                "scroll": "{{where}}; receta de un pergamino"
             }
         },
         "moves": {
