@@ -1596,13 +1596,13 @@ gate reads a server-only source.
 
 ### §15.3 The real-time wait
 
-Proposed (doc 68 §3.7, wait 2; owner decides after playing Act 2): **The
+Kept (doc 68 §3.7, wait 2; owner, 2026-12-19, #5072): **The
 Long Walk plays at the next dusk** on the game's day/night cycle, server
 clock with the local fallback (the same `ServerClock` and `source: 'local'`
 as Jirachi's Week). At most a few hours. The Dungeon Gate's banner meanwhile
 says "{{partner}} wants to walk at sunset." Movements 5 and the free-play
-dungeons stay open, so nobody waits with nothing to do. If dropped: the
-scene plays on the next hub entry with the grade forced to dusk.
+dungeons stay open, so nobody waits with nothing to do. The Team Log's
+Story page says "Next: the story picks up at dusk." while the wait holds.
 
 ---
 
@@ -2378,8 +2378,8 @@ holds it (`after.2b`); the Partner says it out loud, as Darkrai told them
 
 Checked against the code on 2026-12-12; the #6493 rows on 2026-12-16.
 Act 3 is built (§19); §14.1 lists what the build approximated, and this is
-what is still undone. The Long Walk's real-time wait (§15.3) is built; whether to keep it is the owner's
-question in doc 68's Open items (#5072).
+what is still undone. The Long Walk's real-time wait (§15.3) is built, and
+the owner kept it on 2026-12-19 (doc 68's Open items, #5072).
 
 - #6487 done **The Vow UI** (item 13): Vow 2 is asked on the Vow page
   (`story-vow-page.ts`, beside the story box), as Vow 1 is; the screen is

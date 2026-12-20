@@ -1695,13 +1695,14 @@ server-only source; the wait below uses the clock's local source.
 
 ### §16.3 The real-time wait
 
-Proposed (doc 68 §3.7, wait 3; the owner decides after playing Act 2): the
+Kept (doc 68 §3.7, wait 3; owner, 2026-12-19, #5072): the
 Silent Chasm's story descent opens **the game day after the second Lantern
 Festival** (server day at 02:00 New York, or the device's day offline), so
 the town's last night together is a real night. The Dungeon Gate's banner
 says "The Chasm, tomorrow." Every other dungeon stays open, and the
-walk-to-the-gate scene plays on the first square visit of the new day. If
-dropped, the descent opens as soon as A4-4a ends.
+walk-to-the-gate scene plays on the first square visit of the new day. The
+Team Log's Story page says the story picks up on the next game day while the
+wait holds.
 
 ---
 
@@ -2876,8 +2877,8 @@ A4-7c's closing line, "Evensong stays on the map as a visitable district
 Checked against the code on 2026-12-12; the #6496, #6493 and lantern wall
 rows on 2026-12-16. Act 4 is built and released;
 §15 item 20 lists what the build approximated, and this is what is still
-undone. The Chasm's real-time wait (§16.3, `ACT4_WALK_CLOCK`) is built;
-whether to keep it is the owner's question in doc 68's Open items (#5072).
+undone. The Chasm's real-time wait (§16.3, `ACT4_WALK_CLOCK`) is built, and
+the owner kept it on 2026-12-19 (doc 68's Open items, #5072).
 
 - #6487 done **The Vow UI and the Team Log's last page** (item 12): Vow 3,
   Pecharunt's outro choice (each player's own, `local`), and "Keep it."
