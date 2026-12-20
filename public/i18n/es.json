@@ -3223,7 +3223,8 @@
                 "pond": "Pesca del estanque",
                 "vault": "Del Trade Post",
                 "gift": "Regalo del staff",
-                "minecraft": "De Minecraft"
+                "minecraft": "De Minecraft",
+                "egg": "Nacido de un Huevo"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",
