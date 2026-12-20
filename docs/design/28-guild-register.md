@@ -587,7 +587,8 @@ with the dex number from the shared table. The edges are
 fails when the two disagree. A registered Pokémon may also change between
 the forms of one `REGISTER_FORM_SWAPS` group (Lycanroc's three, owner
 2026-12-15, #6651): the Spring turns a Lycanroc into the form of the current
-hour (`hourFormSwapFor`), and the register accepts any change inside the
+hour (`hourFormSwapFor`; once, and only for a Lycanroc from before the hour
+rule, since owner 2026-12-19: doc 12), and the register accepts any change inside the
 group through `registerSpeciesChange`, with the coat and gender kept as for
 an evolution. The hour is the Spring's to enforce, since the server has no
 clock to check it against. The groups are the client's `HOUR_EVOLUTIONS`

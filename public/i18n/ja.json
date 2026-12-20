@@ -16719,10 +16719,14 @@
             "hour-level": "レベル{{level}}が必要",
             "hour-passed": "時間帯が変わったので、いずみがしめす姿も変わりました。",
             "evolve-hour-aria": "{{species}}を{{into}}に進化させる（{{window}}）",
-            "form-rule": "ルガルガンは、いまの時間帯のすがたに、むりょうで何度でもかえられます。",
-            "form-free": "むりょう",
-            "form-aria": "{{species}}を{{into}}にすがたがえする（{{window}}、むりょう）",
-            "form-current": "いまの時間帯のすがた（{{form}}）です。{{time}}から（{{window}}）は{{next}}になれます。"
+            "form-rule": "ルガルガンのすがたはかわりません。イワンコは進化したときのすがたのままです。このルールより前からいるルガルガンは、いまの時間帯のすがたに一度だけ、むりょうでかえられます。",
+            "form-free": "むりょう・一度だけ",
+            "form-aria": "{{species}}を{{into}}にすがたがえする（{{window}}、むりょう、一度だけ）",
+            "form-current": "いまの時間帯のすがた（{{form}}）です。一度だけのすがたがえで、{{time}}から（{{window}}）は{{next}}になれます。",
+            "form-confirm-title": "すがたをかえますか？",
+            "form-confirm-body": "{{species}}は{{into}}になります。むりょうのすがたがえは一度だけで、このあとはすがたをかえられません。",
+            "form-confirm-yes": "すがたをかえる",
+            "form-confirm-no": "やめる"
         },
         "quest-title": {
             "whismur-lost-sibling": "ちいさなもりからの さけび",

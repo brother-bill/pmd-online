@@ -16719,10 +16719,14 @@
             "hour-level": "Necesita Nv {{level}}",
             "hour-passed": "Ha cambiado la hora: el Manantial ofrece ahora otra forma.",
             "evolve-hour-aria": "Evolucionar a {{species}} en {{into}}, {{window}}",
-            "form-rule": "Un Lycanroc puede cambiar a la forma de la hora, gratis, tantas veces como quieras.",
-            "form-free": "Gratis",
-            "form-aria": "Cambiar a {{species}} en {{into}}, {{window}}, gratis",
-            "form-current": "Ya es {{form}}, la forma de esta hora. Puede pasar a {{next}} desde las {{time}} ({{window}})."
+            "form-rule": "La forma de un Lycanroc es permanente: un Rockruff conserva la forma en la que evoluciona. Un Lycanroc que ya tenías antes de esta regla puede cambiar una vez, gratis, a la forma de la hora.",
+            "form-free": "Gratis, una vez",
+            "form-aria": "Cambiar a {{species}} en {{into}}, {{window}}, gratis, su único cambio de forma",
+            "form-current": "Ya es {{form}}, la forma de esta hora. Su único cambio gratis podría convertirlo en {{next}} desde las {{time}} ({{window}}).",
+            "form-confirm-title": "¿Cambiar de forma para siempre?",
+            "form-confirm-body": "{{species}} pasará a ser {{into}}. Es su único cambio de forma gratis: después, su forma será permanente.",
+            "form-confirm-yes": "Cambiar de forma",
+            "form-confirm-no": "Ahora no"
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",

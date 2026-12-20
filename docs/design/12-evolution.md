@@ -53,19 +53,46 @@ night. The Spring lists all three forms with each window written out in
 the player's own time, and only the form of the current hour can be
 picked.
 
-Owner 2026-12-15 (#6651): a Lycanroc may change into the form of the
-current hour at the Spring, free and as often as wanted, and only when it
-is not already that form (`hourFormSwapFor`). The Spring offers it as a
-button on the Lycanroc's row ("Free"); a Lycanroc already in the hour's
-form gets a quiet line naming its form and when the next window opens, and
-one hint line states the rule. The change is saved as an evolution is
-(`SaveService.applyEvolution`: id, level, moves, IQ, held item and nickname
-kept), needs no Ribbon and no save-schema change, and plays the evolution
-scene worded as a change of form (`kind: 'form'`). Any Lycanroc may take
-it, not only one evolved before the hour rule, because the save does not
-record which ones did. A registered Lycanroc is offered only a change the
-Guild Register accepts (`registerSpeciesChange`, whose
-`REGISTER_FORM_SWAPS` must hold the same groups as `hourFormGroups`).
+Owner 2026-12-15 (#6651) let a Lycanroc change into the form of the
+current hour at the Spring, free and as often as wanted. Owner 2026-12-19
+(decision page, option B) replaced that: **a Lycanroc's form is
+permanent.** A Lycanroc from before the hour rule gets ONE free change into
+the form of the hour, and then its form is fixed too.
+
+- **Before the rule** is the roster entry's `recruitedAt` earlier than
+  `HOUR_RULE_SINCE` (`shared/config/hour-form-rule.ts`: midnight New York
+  time on 2026-12-18, the first release that carried the rule). The save
+  never recorded when a Rockruff evolved, so the arrival stamp is the
+  nearest fact it holds: anything that joined later became a Lycanroc
+  under the rule. A Rockruff that joined before and evolved after is the
+  one case it cannot tell, and it gets the change too (since #6651 it
+  could change form freely anyway). The boundary is the release, not the
+  merge (2026-12-14), on purpose: a change given wrongly costs nothing a
+  player did not already have, and one refused wrongly is the player
+  option B is for.
+- **Spent** is the profile story flag `hour-form-fixed:<roster id>`
+  (`hourFormFixedFlag`), set when the one change is made and when a
+  Rockruff evolves into a Lycanroc at the Spring. It rides `storyFlags`,
+  as a raid claim does, because that map is already in the save contract:
+  the mark survives a cloud round trip with no new `PmdRosterEntrySchema`
+  field and no api-time redeploy. `SaveService.adoptRegisteredId` moves it
+  with the row when the Guild Register re-keys it.
+- The Spring offers the change only while it is open
+  (`hourFormChangeOpen`) and the Lycanroc is not already the hour's form
+  (`hourFormSwapFor`): a button on its row ("Free, once") behind a confirm
+  that says the change is its only one, which opens on Not now. Already in
+  the hour's form, it gets a quiet line naming its form and when its one
+  change could bring the next. A Lycanroc whose form is fixed has no row.
+  One hint line states the rule wherever a row depends on the hour, a
+  Rockruff's included.
+- The change is saved as an evolution is (`SaveService.applyEvolution`:
+  id, level, moves, IQ, held item and nickname kept), needs no Ribbon and
+  no save-schema change, and plays the evolution scene worded as a change
+  of form (`kind: 'form'`). A registered Lycanroc is offered only a change
+  the Guild Register accepts (`registerSpeciesChange`, whose
+  `REGISTER_FORM_SWAPS` must hold the same groups as `hourFormGroups`).
+  The register does not count changes: the one-change rule is the
+  client's, as the hour is.
 
 ## Where evolution items come from
 
