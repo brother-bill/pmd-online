@@ -355,6 +355,7 @@
             },
             "pit_rule": {
                 "copies": "Tu equipo entra como copias de Nv {{level}}: los niveles ganados dentro no salen contigo.",
+                "moves": "Una copia conserva tus movimientos si podría conocerlos todos a Nv {{level}}; si no, lucha con los movimientos propios de ese nivel.",
                 "segments": "Cada {{floors}} pisos el pozo adopta el terreno y los Pokémon de la siguiente mazmorra.",
                 "items": "Los objetos son reales: tu bolsa entra y sale como en cualquier expedición."
             },
@@ -3132,7 +3133,7 @@
             },
             "acquisition": {
                 "protocol-unsupported": "El Registro del Gremio ya no tramita reclutas de esta versión del juego. Recarga para actualizar; hasta entonces, los reclutas se unen a tu equipo sin sello.",
-                "catalog-mismatch": "Los archivos de mazmorras del Registro del Gremio han cambiado desde que se cargó el juego. Recarga para actualizar; hasta entonces, los reclutas se unen a tu equipo sin sello.",
+                "catalog-mismatch": "Los archivos de mazmorras del Registro del Gremio no coinciden con esta versión del juego. Por ahora, los reclutas se unen a tu equipo sin sello. Si el juego ofrece una actualización, acéptala.",
                 "dungeon-unknown": "El Registro del Gremio no tramita reclutas de esta mazmorra. Los reclutas de aquí se unen a tu equipo sin sello.",
                 "run-day-cap": "El Registro del Gremio ya ha abierto hoy todos los expedientes de expedición que puede para ti. Los reclutas se unen a tu equipo sin sello hasta mañana.",
                 "run-unknown": "El Registro del Gremio no tiene expediente para esta expedición. Este recluta se une a tu equipo sin sello.",
@@ -3222,7 +3223,8 @@
                 "pond": "Pesca del estanque",
                 "vault": "Del Trade Post",
                 "gift": "Regalo del staff",
-                "minecraft": "De Minecraft"
+                "minecraft": "De Minecraft",
+                "egg": "Nacido de un Huevo"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",
@@ -3352,7 +3354,7 @@
             "notice": {
                 "leader": "{{name}} es ahora el líder.",
                 "joined": "{{name}} se unió al equipo.",
-                "party-full": "El equipo está lleno (líder + 1).",
+                "party-full": "El equipo está lleno (líder + {{count}}).",
                 "stored": "{{name}} descansa en el almacén.",
                 "item-gone": "Ese objeto ya no está en la mochila.",
                 "swap-no-room": "No hay hueco en la mochila para {{item}}, que ya lleva. Haz sitio primero.",
@@ -5836,6 +5838,7 @@
             "follow": {
                 "title": "Tu equipo está entrando en {{dungeon}}",
                 "body": "¿Los sigues o te quedas aquí? Si los sigues, dejarás lo que estás haciendo ahora.",
+                "resume_body": "Vuelven a una expedición que dejaron en pausa en el S{{floor}}, en la que tú no estabas. ¿Los sigues o te quedas aquí?",
                 "follow": "Seguir",
                 "stay": "Quedarse"
             },
@@ -5925,14 +5928,15 @@
                     "body": "Los demás jugadores ven este nombre en lugar de tu nombre y número de jugador: en tu tarjeta de jugador, en Zosma y junto a tus comentarios de la wiki. Tu retrato no cambia.",
                     "label": "Nombre visible",
                     "count": "{{n}} / {{max}}",
-                    "hint": "Hasta {{max}} caracteres. Cuando elijas un nombre, podrás elegir otro pasados {{days}} días.",
+                    "hint": "Hasta {{max}} caracteres. Puedes elegir hasta {{count}} nombres nuevos en cualquier periodo de {{hours}} horas.",
+                    "pseudonymFree": "Volver a tu nombre y número siempre está permitido y no gasta ningún cambio.",
                     "keyboard": "Teclado en pantalla",
                     "hideKeyboard": "Ocultar el teclado",
                     "save": "Guardar nombre",
                     "cancel": "Cancelar",
                     "usePseudonym": "Usar mi nombre y número",
-                    "cooldown": "Elegiste un nombre hace poco. Podrás elegir uno nuevo el {{date}}.",
-                    "cooldownNoDate": "Elegiste un nombre hace poco. Podrás elegir uno nuevo {{days}} días después del último cambio.",
+                    "cooldown": "Ya elegiste {{count}} nombres nuevos en las últimas {{hours}} horas. Podrás elegir otro el {{date}}.",
+                    "cooldownNoDate": "Ya elegiste {{count}} nombres nuevos en las últimas {{hours}} horas. Podrás elegir otro cuando el más antiguo cumpla {{hours}} horas.",
                     "rateLimited": "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
                     "signedOut": "Tu sesión ha terminado. Vuelve a iniciar sesión para cambiar tu nombre.",
                     "saveFailed": "No se pudo guardar el nombre. Revisa tu conexión y vuelve a intentarlo.",
@@ -7803,7 +7807,7 @@
             }
         },
         "relearner": {
-            "station": "Electivire: tutor de movimientos",
+            "station": "Electivire: tutor y MT",
             "title": "Mostrador de Electivire",
             "purse": "Dinero: {{money}} Poké",
             "back": "Atrás",
@@ -7856,6 +7860,13 @@
                 "part": "{{qty}} × {{name}}",
                 "separator": ", ",
                 "have": "Tienes: {{list}}"
+            },
+            "sources": {
+                "line": "Aún te falta: {{list}}. Las estaciones y las herramientas están en el estante Taller del Bazar de Sudowoodo.",
+                "part": "{{item}} ({{where}})",
+                "where": "{{station}}, a partir de {{inputs}}",
+                "where-tools": "{{station}} con {{tools}}, a partir de {{inputs}}",
+                "scroll": "{{where}}; receta de un pergamino"
             }
         },
         "moves": {
@@ -8930,11 +8941,11 @@
                 "tips": "Propinas",
                 "takings": "Caja",
                 "alreadyPaid": "Este día ya se pagó.",
-                "banked": "{{share}} Poké ahorrados para el final de la racha.",
+                "banked": "Spinda te guarda {{share}} Poké hasta el final de la racha. Aún no están en tu cartera.",
                 "paid": "Has ganado {{money}} Poké.",
                 "capped": "{{capped}} Poké se quedaron en el límite diario de Spinda. Por encima, se cobra la mitad.",
                 "split": "Caja repartida entre {{chefs}} cocineros, con bonificación de grupo.",
-                "bank": "Tus ahorros en esta racha: {{bank}} Poké.",
+                "bank": "Spinda te guarda {{bank}} Poké en esta racha.",
                 "runPaid": "La racha paga {{money}} Poké ({{banked}} ahorrados × {{mult}}).",
                 "stale": "Tus ahorros de una racha anterior pagaron {{money}} Poké.",
                 "starItem": "¡Tres estrellas! Spinda te da {{item}}.",
@@ -8946,7 +8957,9 @@
                 "plan": "Planear el día {{day}}",
                 "saveLeave": "Guardar y salir",
                 "leave": "Salir del café",
-                "unlocked": "Nuevo en este nivel: {{list}}."
+                "unlocked": "Nuevo en este nivel: {{list}}.",
+                "whenPaid": "La racha paga al perder un día, al terminar el día 10 o al elegir Cerrar la cafetería al planificar. Guardar y salir conserva la racha, y su paga espera con ella.",
+                "lastShare": "Los {{share}} Poké de hoy se suman a la paga de la racha."
             },
             "tutorial": {
                 "resultsTitle": "Tu primer turno",
@@ -9096,7 +9109,9 @@
                 "settings": "Ajustes",
                 "lookAround": "Echar un vistazo",
                 "badCheckpoint": "No se pudo leer esa partida guardada y se ha descartado. ¡Empieza una nueva!",
-                "juiceBar": "Bar de zumos"
+                "juiceBar": "Bar de zumos",
+                "held": "Spinda te guarda {{money}} Poké",
+                "walkedAwayPaid": "Spinda te da {{money}} Poké que te guardaba de una racha que dejaste."
             },
             "daycard": {
                 "hint": "Pulsa cualquier tecla o toca para empezar.",
@@ -9531,6 +9546,7 @@
                 "duplicate": "Ya habías aceptado ese rescate.",
                 "expedition": "Tienes una expedición pendiente. Termínala o abandónala antes de aceptar trabajos nuevos.",
                 "full": "Tu lista de trabajos está llena. Termina o abandona uno primero.",
+                "rescues_full": "Ya llevas {{count}} rescates, los que caben en una expedición. Termina uno o renuncia a él primero.",
                 "locked": "Aún no has llegado a esa mazmorra, así que no puedes partir hacia ella.",
                 "own_run": "Ese es el código de tu propio equipo. Tiene que venir otra persona a buscarte.",
                 "wrong_kind": "Ese código no es una petición de ayuda."
@@ -9950,6 +9966,7 @@
                 "only-you": "Por ahora solo estás tú. Aquí solo aparecen quienes entraron en este mundo. Para jugar con un amigo, invítalo a tu equipo.",
                 "you": "Tú",
                 "your-party": "Tu equipo",
+                "display-name": "Nombre visible: {{name}}",
                 "muted": "Silenciado",
                 "tag": "Equipo {{letter}}",
                 "away": "fuera ({{dungeon}})",
@@ -10332,6 +10349,12 @@
                     "offer": "Guardamos esto para quien nos salvara: {{item}}. ¡Es tuyo, con nuestro agradecimiento!",
                     "points-only": "Otro rescatador nos encontró primero y nuestra recompensa fue para él. Pero tú también viniste a por nosotros, ¡y te has ganado tus puntos de rescate!",
                     "no-points": "Otro rescatador nos encontró primero, pero tú también viniste a por nosotros. ¡Gracias!"
+                },
+                "daily": {
+                    "1": "¡Muchísimas gracias, {{player}}! Sabía que tu equipo lo lograría. ¡Toma, esto es para ti!",
+                    "2": "¡De verdad que no me fallaste! Por favor, acepta esto con mi agradecimiento.",
+                    "3": "¡{{player}}! Te estaba esperando. ¡Gracias de todo corazón!",
+                    "4": "¡Me quitas un gran peso de encima! Tu equipo es el mejor. ¡Aquí tienes tu recompensa!"
                 }
             },
             "handout": {
@@ -10345,6 +10368,10 @@
                 "items": "Una recompensa para tu equipo: ¡{{item}} x{{count}}!",
                 "money": "Una recompensa para tu equipo: ¡{{amount}} Poké!",
                 "rp": "¡Tu equipo gana {{amount}} puntos de rango!"
+            },
+            "skip": {
+                "label": "Saltar los agradecimientos",
+                "padHint": "START: saltar los agradecimientos"
             }
         },
         "quest": {
@@ -11462,6 +11489,7 @@
                 "claimed-items": "¡Has reclamado {{money}}P + {{rp}} RP + {{items}}!",
                 "expedition": "Tienes una expedición pendiente. Termínala o abandónala antes de aceptar trabajos nuevos.",
                 "full": "Ya llevas {{count}} misiones. Termina o abandona una primero.",
+                "rescues-full": "Ya llevas {{count}} rescates, los que caben en una expedición. Termina uno o renuncia a él primero.",
                 "rescue-claimed": "¡Rescate reclamado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
                 "rescue-revived": "Tu equipo está a salvo. Reanuda la expedición en {{dungeon}} desde la pestaña Expediciones.",
                 "rescue-taken": "¡Rescate aceptado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
@@ -11475,7 +11503,8 @@
                 "bag": "La bolsa tiene ahora {{slots}} espacios.",
                 "congrats": "¡Enhorabuena! ¡Vuestro equipo ha subido de rango!",
                 "now": "¡Ahora sois un equipo de rescate de rango {{rank}}!",
-                "reward": "¡Recompensa de rango: {{money}} Poké! La bolsa tiene ahora {{slots}} espacios."
+                "reward": "¡Recompensa de rango: {{money}} Poké! La bolsa tiene ahora {{slots}} espacios.",
+                "repeat": "La recompensa de este rango ya se os pagó la primera vez que lo alcanzasteis, así que esta vez el gremio os da un objeto: {{item}}. La bolsa tiene ahora {{slots}} espacios."
             },
             "rescue-job": {
                 "detail": "Cayó en {{dungeon}} · S{{floor}} · misma semilla · {{rp}} RP",
@@ -11519,6 +11548,10 @@
                 "received-storage": "¡Has recibido un Huevo! Tu bolsa está llena, así que te espera en la pestaña Huevos del almacén de Kangaskhan. Llévalo por una mazmorra para ayudarlo a eclosionar.",
                 "not-received": "Solo puedes llevar un Huevo, así que este trabajo no te ha dado ninguno.",
                 "unreadable": "Ahora mismo no se ha podido revisar el Huevo de este trabajo. Comprueba tu conexión y vuelve a entregarlo."
+            },
+            "recruit": {
+                "joined": "¡{{species}} estaba tan agradecido por el rescate que se ha unido a tu equipo! Te espera en el almacén de Kangaskhan.",
+                "roster-full": "{{species}} quería unirse a tu equipo, pero tu plantel está lleno ({{cap}} Pokémon)."
             }
         },
         "turn-in-summary": {
@@ -16719,10 +16752,14 @@
             "hour-level": "Necesita Nv {{level}}",
             "hour-passed": "Ha cambiado la hora: el Manantial ofrece ahora otra forma.",
             "evolve-hour-aria": "Evolucionar a {{species}} en {{into}}, {{window}}",
-            "form-rule": "Un Lycanroc puede cambiar a la forma de la hora, gratis, tantas veces como quieras.",
-            "form-free": "Gratis",
-            "form-aria": "Cambiar a {{species}} en {{into}}, {{window}}, gratis",
-            "form-current": "Ya es {{form}}, la forma de esta hora. Puede pasar a {{next}} desde las {{time}} ({{window}})."
+            "form-rule": "La forma de un Lycanroc es permanente: un Rockruff conserva la forma en la que evoluciona. Un Lycanroc que ya tenías antes de esta regla puede cambiar una vez, gratis, a la forma de la hora.",
+            "form-free": "Gratis, una vez",
+            "form-aria": "Cambiar a {{species}} en {{into}}, {{window}}, gratis, su único cambio de forma",
+            "form-current": "Ya es {{form}}, la forma de esta hora. Su único cambio gratis podría convertirlo en {{next}} desde las {{time}} ({{window}}).",
+            "form-confirm-title": "¿Cambiar de forma para siempre?",
+            "form-confirm-body": "{{species}} pasará a ser {{into}}. Es su único cambio de forma gratis: después, su forma será permanente.",
+            "form-confirm-yes": "Cambiar de forma",
+            "form-confirm-no": "Ahora no"
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",
@@ -17071,7 +17108,6 @@
         },
         "sentry_duty": {
             "clue": {
-                "footprint": "Su huella está en la puerta.",
                 "type_one": "Es de tipo {{type}}.",
                 "type_two": "Es de tipo {{type}} y {{type2}}.",
                 "weight": {
@@ -17103,6 +17139,8 @@
                 "start": "Hacer la guardia",
                 "not_now": "Ahora no",
                 "clues": "Pistas",
+                "footprint": "Huella",
+                "no_footprint": "Sin huella",
                 "choose": "¿Quién está en la puerta?",
                 "ruled_out": "Descartado",
                 "leave": "Dejar la guardia",
@@ -19165,7 +19203,8 @@
                 "ability-given": "¡{{ability}} de {{name}} pasó a {{target}}!",
                 "ability-swapped": "¡{{ability}} de {{name}} intercambió habilidades con {{target}}! Ahora {{name}} tiene {{copied}}.",
                 "received": "¡{{ability}} de {{name}} tomó {{copied}} de {{source}}!",
-                "traced": "¡{{ability}} de {{name}} copió {{copied}} de {{target}}!"
+                "traced": "¡{{ability}} de {{name}} copió {{copied}} de {{target}}!",
+                "neutralizing-gas": "¡{{ability}} de {{name}} llenó el piso! ¡Las habilidades de los demás Pokémon dejaron de funcionar!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",
@@ -19344,6 +19383,11 @@
                 "threw": "¡{{name}} lanzó {{item}}!",
                 "throw-landed": "{{item}} cayó al suelo.",
                 "throw-vanished": "Salió volando por los aires y desapareció.",
+                "placed": "Dejaste {{item}} a tus pies.",
+                "placed-many": "Dejaste {{count}} × {{item}} a tus pies.",
+                "place-stairs": "No se puede dejar nada en la escalera. Sal de ella para dejar {{item}}.",
+                "place-occupied": "Ya hay algo aquí. Ve a un sitio vacío para dejar {{item}}.",
+                "place-missing": "No queda {{item}} en la bolsa para dejar.",
                 "throw-hit": "¡{{item}} golpeó a {{name}}!",
                 "throw-bounced": "{{item}} rebotó en {{name}}...",
                 "throw-caught": "¡{{name}} atrapó {{item}}!",
@@ -19404,7 +19448,8 @@
                 "tunnel-nothing": "No hay ningún muro delante que {{item}} pueda atravesar.",
                 "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}.",
                 "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar.",
-                "dropped-carried": "¡A {{name}} se le cayó {{item}}!"
+                "dropped-carried": "¡A {{name}} se le cayó {{item}}!",
+                "wild-picked-up": "¡{{name}} recogió {{item}}!"
             },
             "status": {
                 "poison": {
@@ -19696,7 +19741,8 @@
                 "heal-blocked": "¡{{name}} está bajo Anticura! ¡No puede usar {{move}}!",
                 "tormented": "¡{{name}} sufre Tormento! ¡No puede usar {{move}} dos veces seguidas!",
                 "link-moved": "{{second}} pasa a la casilla {{slot}}, debajo de {{first}}, para enlazarse con él.",
-                "rank-up": "¡{{move}} ha subido al Rango {{rank}}!"
+                "rank-up": "¡{{move}} ha subido al Rango {{rank}}!",
+                "repeat-locked": "¡{{name}} no puede usar {{move}} dos veces seguidas!"
             },
             "bag": {
                 "full-stepped-over": "¡Tu bolsa está llena ({{used}}/{{max}})! Pasaste por encima de {{item}}.",
@@ -20027,6 +20073,7 @@
                 "moves": "Movimientos",
                 "items": "Objetos",
                 "throw": "Lanzar",
+                "place": "Dejar",
                 "give_to": "Dar a…",
                 "unstuck": "Desatascar",
                 "hits-allies": " · alcanza a aliados",
@@ -20063,6 +20110,7 @@
                     "use": "Usar {{item}}",
                     "throw": "Lanzar {{item}}",
                     "give": "Dar {{item}}",
+                    "place": "Dejar {{item}}",
                     "take": "Quitar {{item}}",
                     "sell": "Vender {{item}}",
                     "wait": "Esperar",
@@ -20151,7 +20199,8 @@
                     "healBlock": "Anticura",
                     "taunt": "Mofa",
                     "terrified": "Aterrorizado",
-                    "torment": "Tormento"
+                    "torment": "Tormento",
+                    "repeatLockout": "Recién usado"
                 },
                 "locked_aria": {
                     "disable": "Anulado por ahora",
@@ -20159,7 +20208,8 @@
                     "healBlock": "Anticura: no se pueden usar movimientos curativos",
                     "taunt": "Mofa: solo se pueden usar movimientos de daño",
                     "terrified": "Aterrorizado: solo se pueden usar movimientos de estado",
-                    "torment": "Tormento: no se puede usar dos veces seguidas"
+                    "torment": "Tormento: no se puede usar dos veces seguidas",
+                    "repeatLockout": "Recién usado: no se puede usar dos veces seguidas"
                 },
                 "more": "Más",
                 "more_aria": "Más movimientos: abrir la rueda de movimientos",

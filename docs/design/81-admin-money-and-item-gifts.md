@@ -244,3 +244,11 @@ round as the vault wallet.
 Children 3 and 5 can run side by side once 2 lands, and 6 once 1 lands:
 their files do not overlap. 4 waits for 3 because both edit the facts query
 the gift columns feed.
+
+## 10. Open items
+
+- none (nothing left undone: all ten children of §9 are built. Checked on
+  2026-12-20: `PlayerGift.money` and `items` in pmd-contracts, the admin
+  contract, api-time's `money` and `items` columns and the wealth signals'
+  `giftedMoney`, client-time's Poké money and Items kinds, and the game's
+  `creditMoney` and `grantItems` in `gift.service.ts`.)

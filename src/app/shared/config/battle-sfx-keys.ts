@@ -1,6 +1,7 @@
 /**
  * Every `sound/battle` key the game can ask the CDN for: 307 of them on
- * 2026-12-02, each one MP3 (`battleSfxPath`, `sound/battle/<key>.mp3`).
+ * 2026-12-02 and 309 with the two throw sounds (2026-12-20,
+ * `throw-sfx.config.ts`), each one MP3 (`battleSfxPath`, `sound/battle/<key>.mp3`).
  * `scripts/audio/list-battle-sfx-keys.ts` derived the list and says how; run
  * it again when a move sound or a cue key is added, and encode the new key's
  * MP3 with `scripts/audio/encode-mp3.ts`.
@@ -287,6 +288,8 @@ export const BATTLE_SFX_KEYS: readonly string[] = [
     'DUN_Taunt',
     'DUN_Teeter_Dance',
     'DUN_Thief',
+    'DUN_Throw_Arc',
+    'DUN_Throw_Spike',
     'DUN_Thunder_Fang',
     'DUN_Thunder_Shock',
     'DUN_Tickle',

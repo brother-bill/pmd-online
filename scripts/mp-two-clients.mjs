@@ -23,7 +23,10 @@
  *    what turns "sometimes an enemy is there for me and not for him" into a
  *    timestamped record with a floor number on it.
  *
- * Usage (dev server must be up: `ng serve --port 4201`):
+ * Usage (dev server must be up: `ng serve --port 4201`, or the e2e build
+ * served on the same port: `pnpm run e2e:build`, then `pnpm run e2e:serve`.
+ * Its `environment.debugHooks` opens every hook used here, and it is how the
+ * lossy-channel scenarios first ran, doc 39 §9):
  *
  *   node scripts/mp-two-clients.mjs                 # headed, pair, then leave both open
  *   node scripts/mp-two-clients.mjs --watch         # + desync watcher
@@ -211,6 +214,9 @@ async function until(page, fn, { timeout = 60_000, label = 'condition' } = {}) {
     }
 }
 
+/** `e2e/helpers/boot.ts`'s `HUB_ENTRY_BEATS`: what a save needs for Play to land in the square. */
+const HUB_ENTRY_BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial', 'square.chat-intro'];
+
 async function openClient(browser, tag, starter) {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
@@ -249,6 +255,14 @@ async function openClient(browser, tag, starter) {
         window.__mpDebug = true;
     });
     await page.evaluate(s => window.__pmdTestApi.completeQuiz('Docile', s), starter);
+    // A save with only the quiz done plays into the quiz's result and the
+    // beach, not the square (2026-12-19: every scenario timed out on "A hub"
+    // until this). Spend the beats the e2e boot spends, `HUB_ENTRY_BEATS` in
+    // `e2e/helpers/boot.ts` (a TS file this script cannot import; keep the
+    // two lists equal).
+    for (const beat of HUB_ENTRY_BEATS) {
+        await page.evaluate(name => window.__pmdTestApi.markStoryBeat(name), beat);
+    }
     await page.getByRole('option', { name: /^play$/i }).click();
     await until(page, () => window.__pmdTestApi.currentScene() === 'HubWorldScene', {
         label: `${tag} hub`,

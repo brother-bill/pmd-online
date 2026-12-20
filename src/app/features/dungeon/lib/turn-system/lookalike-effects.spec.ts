@@ -15,7 +15,6 @@ import { createEntityStats } from './entity-stats-factory';
 import { DungeonTurnStore } from './dungeon-turn.store';
 import { EntityGrid } from './entity-grid';
 import { TurnEngine } from './turn-engine';
-import { GRAVELYROCK_BELLY } from './lookalike-effects';
 import { who } from './log-ref';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
@@ -301,8 +300,33 @@ describe('Mix Elixir: a Linoone\'s', () => {
 });
 
 describe('Gravelyrock: food for anyone, IQ for a Sudowoodo or a Bonsly', () => {
-    it('fills Explorers of Sky\'s 11 (Fullness +11), not the registry\'s 10', () => {
+    const def = getItemDef('gravelyrock')!;
+    const effect = def.effect;
+    if (effect.kind !== 'lookalike' || effect.variant !== 'species-iq') throw new Error('not species-iq');
+    const GRAVELYROCK_BELLY = effect.belly;
+
+    it('fills Explorers of Sky\'s 11 (Fullness +11), and its truth says the row\'s own numbers', () => {
         expect(GRAVELYROCK_BELLY).toBe(11);
+        const truth = def.lookalike!.truth;
+        expect(truth).toContain(`restores ${effect.belly} belly`);
+        expect(truth).toContain(`max Belly by ${effect.maxBellyRaise}`);
+        expect(truth).toContain(`${effect.iq} IQ`);
+        // Any eater gets the belly: the words never say another eats it for nothing.
+        expect(truth).toMatch(/^Any Pokémon can eat it/);
+        expect(truth).not.toMatch(/for nothing|Only a/);
+    });
+
+    it('a non-Sudowoodo gets exactly what its truth says: the belly, the max-belly raise when full, no IQ', async () => {
+        const seen = iqEvents();
+        const h = harness(['gravelyrock'], { belly: 30, maxBelly: 100 });
+        await h.handler.useItem('gravelyrock', body('player', 'Machop'), h.context);
+        expect(h.belly.now).toBe(30 + effect.belly);
+        expect(h.belly.max).toBe(100);
+        expect(seen).toEqual([]);
+        const full = harness(['gravelyrock'], { belly: 100, maxBelly: 100 });
+        await full.handler.useItem('gravelyrock', body('player', 'Machop'), full.context);
+        expect(full.belly.max).toBe(100 + effect.maxBellyRaise);
+        expect(speciesIqGain(effect, 'Machop')).toBe(0);
     });
 
     it.each(['Sudowoodo', 'Bonsly'])('a %s eats it: +11 belly and its IQ raised through the save', async species => {
@@ -342,8 +366,6 @@ describe('Gravelyrock: food for anyone, IQ for a Sudowoodo or a Bonsly', () => {
     });
 
     it('the save grants 10 IQ to its species and 0 to anyone else (`speciesIqGain`, the gate `gummiGainFor` asks)', () => {
-        const effect = getItemDef('gravelyrock')!.effect;
-        if (effect.kind !== 'lookalike' || effect.variant !== 'species-iq') throw new Error('not species-iq');
         expect(speciesIqGain(effect, 'Sudowoodo')).toBe(10);
         expect(speciesIqGain(effect, 'Bonsly')).toBe(10);
         expect(speciesIqGain(effect, 'Geodude')).toBe(0);

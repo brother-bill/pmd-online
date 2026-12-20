@@ -34,7 +34,12 @@ export const DOC_FOLLOWUPS_ALLOWLIST = [
     },
     {
         pattern: /\bPhase 2\b/,
-        reason: "The finale's second phase (doc 71 §8, A4-5c): Pecharunt's scripted room after the fight, and its `phase2.*` keys, not work left undone.",
-        files: ['docs/design/71-act-4-playout.md'],
+        reason: "The finale's second phase (doc 71 §8, A4-5c; doc 13 §9, which designed it): Pecharunt's scripted room after the fight, and its `phase2.*` keys, not work left undone.",
+        files: ['docs/design/71-act-4-playout.md', 'docs/design/13-story-and-narrative.md'],
+    },
+    {
+        pattern: /\bdeferred it past\b/i,
+        reason: 'A player who put a story beat off past `MAX_BEAT_DEFERRALS` (doc 35 §3): a push rule, not work left undone.',
+        files: ['docs/design/35-story-campaigns-and-push.md'],
     },
 ];

@@ -300,13 +300,34 @@ row's verdict:
    page scroll the log"). Whether the thin game scrollbar is enough of a
    sign of more (§2.5) stays the owner's call, unchanged; Open items, below.
 
-## Open items
+## §7 Open items
 
-- none (proposed to the fleet board on 2026-12-19 by job 10536, ngx-ui's
-  lane; no id yet): `LibRovingToolbarDirective` keeps the focused item as
-  the stop across a re-render, drops a disabled item from the order, and
-  gains a grid mode (Up / Down a row) and paging (§4, §6 row 6). When it
-  lands, `settleSystemStop` and the quick strip's capture listener go.
-- none (the owner's judgment, asked on 2026-12-19): is the battle log's
-  thin scrollbar enough sign of more (§2.5), or does it get arrows or a
-  count like the requests card (§6 row 7)?
+The surfaces in §6 were still as described on 2026-12-20 on `main`, when
+job 10667 proposed a fleet ticket for each. Rows 1 to 5 were built on this
+branch by job 10536 (§6 says how), so those five proposals are done here and
+can be closed; rows 6 and 7 stay open.
+
+- none (proposed as a fleet ticket by job 10667; built by job 10536, §6
+  row 1) the party panel (`party-sidebar`, HUD group `party`) as one Tab
+  stop for its Status, Co-op, mute and collapse controls (§2.1).
+- none (proposed as a fleet ticket by job 10667; built by job 10536, §6
+  row 2) Bag and Menu (HUD group `system`) as one two-button roving toolbar
+  (§2.1).
+- none (proposed as a fleet ticket by job 10667; built by job 10536, §6
+  row 3) the minimap's walk-to cursor behind an Enter / A opt-in (§2.3).
+- none (proposed as a fleet ticket by job 10667; built by job 10536, §6
+  row 4) the requests tracker: a sign of more and a keyboard and pad way to
+  scroll its list (§2.5, §2.6).
+- none (proposed as a fleet ticket by job 10667; built by job 10536, §6
+  row 5) one pull, one meaning: neither wheel opens on an LT or RT pull
+  while a page owner (a quick slot, the requests card, the log) has focus
+  (§2.4).
+- none (proposed as fleet tickets by jobs 10667 and 10536, ngx-ui's lane; no
+  id yet) `LibRovingToolbarDirective` gains a grid mode (Up / Down a row)
+  and paging, so the quick item strip can drop its capture listener (§4,
+  §6 row 6), keeps the focused item as the stop across a re-render, and
+  drops a disabled item from the order. When it lands, `settleSystemStop`
+  goes too. A `libs/kit` change.
+- none (the owner's judgment, not a clear breach; asked on 2026-12-19)
+  whether the battle log's thin scrollbar is enough of a sign of more, or
+  it gets arrows or a count like the requests card (§6 row 7, §2.5).

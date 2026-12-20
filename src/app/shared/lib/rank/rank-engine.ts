@@ -63,8 +63,10 @@ export function firstClearItem(dungeonLevel: number, dungeonIndex: number): { it
 }
 
 /** DL-tiered boss drop pools (doc 03 §1): consumables only — repeatable
- *  clears must never out-earn the one-shot first-clear reward. */
-const BOSS_DROP_POOLS: { maxDl: number; pool: { itemId: string; qty: number }[] }[] = [
+ *  clears must never out-earn the one-shot first-clear reward. Exported for
+ *  the item manifest (doc 43, the Dev tools' "where it comes from"); only
+ *  `bossDropItem` draws from it. */
+export const BOSS_DROP_POOLS: readonly { maxDl: number; pool: readonly { itemId: string; qty: number }[] }[] = [
     {
         maxDl: 25,
         pool: [

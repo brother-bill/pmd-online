@@ -1,7 +1,5 @@
 # 02 — Dungeon Progression: The 104-Dungeon Main Quest
 
-<!-- doc-followups-baseline: 1 -->
-
 _Provenance: **written by the owner** (2026-07-05, `ade57a0`). Automated jobs have since edited it in place as each part shipped._
 
 **Status (2026-11-03): partly stale.** The mapping, spawn rules, terrain,
@@ -390,8 +388,10 @@ unit-tested) and enforced for the player, enemies, and allies alike:
   `fire` → lava, everything else → water (`setSecondaryTerrain`).
 - Warps land on open tiles the warped entity can stand on; reinforcement
   spawns stick to plain floor so grounded species never strand.
-- Deferred: all-terrain IQ skills (All-Terrain Hiker), extra belly drain
-  while wall-phasing, Sableye/Froslass wall exceptions.
+- Built since: the All-Terrain Hiker IQ skill (water and lava, never walls;
+  `iq-skills.ts`) and the extra belly drain while wall-phasing
+  (`BALANCE.inWallBellyPerTurn`, #5595, EoS's 5 since #6317). Not built:
+  the Sableye/Froslass wall exceptions (Open items).
 
 ## §6 Bonus pool (unused tilesets)
 
@@ -466,3 +466,15 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] ~~Linear unlock chain~~ read from save data; dungeon-select lists unlocked dungeons with recommended level — shipped, then **superseded**: unlocking is `Gate` predicates and the screen is region-grouped (doc 21, #213). The "recommended level" chip was deliberately removed in favor of the level range itself (see the 2026-09-14 note above)
 - [x] Spawn-table generation script + coverage assertion
 - [x] Registry/CDN/sprite validation script in CI
+
+## Open items
+
+- none (proposed as a fleet ticket by job 10667) The Sableye/Froslass wall
+  exceptions §5.5 lists beside the shipped Ghost wall-phasing rule: neither
+  is modeled in `terrain-traversal.ts`.
+- none (owned by doc 21 §7 row M-C) The authored `tier`: level curves still
+  read `index` (`dungeonLevel` in `dungeon-registry.ts`), as the status note
+  at the top says.
+- none (idea, not approved) The bonus pool's reserved uses (§6):
+  mission-only dungeons on spare tilesets and post-game challenge dungeons
+  (Zero Isle, a deep Purity Forest run).

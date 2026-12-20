@@ -144,6 +144,103 @@ describe('Home3dStageCamera — enter()', () => {
     });
 });
 
+describe('Home3dStageCamera — a view switch starts where the last view stood (owner 2026-12-19)', () => {
+    const ROOM = 3;
+    const VISIBLE = 1.5;
+    const DT = 1 / 60;
+
+    /** A walk-mode camera some way into a visit: zoomed, following a leader by the right wall. */
+    function walked(): Home3dStageCamera {
+        const cam = camera(false);
+        cam.fitTo(6);
+        cam.enter();
+        for (let i = 0; i < 120; i++) {
+            cam.step(DT);
+            cam.track(2.4, ROOM, VISIBLE, DT, false);
+        }
+        cam.zoom(1.5);
+        for (let i = 0; i < 10; i++) cam.step(DT);
+        return cam;
+    }
+
+    it('the first frame after a switch equals the pose before it, and the follow with it', () => {
+        const before = walked();
+        const last = before.state;
+        expect(last.followX).toBeGreaterThan(1);
+        expect(last.pose.dist).not.toBeCloseTo(7.5, 3);
+
+        // The incoming view: its own camera and fit (the docked editor's is farther).
+        const after = camera(false);
+        after.fitTo(8);
+        after.resume(last);
+        // A first frame's dt is however long the swap took (ThreeStage caps it at 0.1 s).
+        const first = { ...after.step(0.1) };
+        const x = after.track(-2, ROOM, VISIBLE, 0.1, false, VISIBLE - S.cursorMargin);
+        expect(first).toEqual(last.pose);
+        expect(x).toBe(last.followX);
+        expect(after.isEntering).toBe(false);
+    });
+
+    it('then eases from that pose to its own goal, never by way of overhead or the room center', () => {
+        const last = walked().state;
+        const after = camera(false);
+        after.fitTo(8);
+        after.resume(last);
+        after.step(DT);
+        let prevDist = last.pose.dist;
+        for (let i = 0; i < 600; i++) {
+            const pose = after.step(DT);
+            expect(pose.polar).toBe(STAGE);
+            expect(pose.az).toBe(0);
+            // Monotonic towards the fit: no jump elsewhere first.
+            expect(pose.dist).toBeGreaterThanOrEqual(prevDist - 1e-12);
+            expect(pose.dist).toBeLessThanOrEqual(8);
+            prevDist = pose.dist;
+        }
+        expect(after.step(DT).dist).toBeCloseTo(8, 6);
+    });
+
+    it('a pose carried mid-entry stands as it was, then eases on down to the stage pitch', () => {
+        const before = camera(false);
+        before.enter();
+        before.step(S.enter.sec / 3);
+        const last = before.state;
+        expect(last.pose.polar).toBeLessThan(STAGE);
+        const after = camera(false);
+        after.resume(last);
+        expect(after.step(DT)).toEqual(last.pose);
+        const polars = Array.from({ length: 600 }, () => after.step(DT).polar);
+        for (let i = 1; i < polars.length; i++) expect(polars[i]).toBeGreaterThanOrEqual(polars[i - 1]);
+        expect(polars.at(-1)).toBeCloseTo(STAGE, 9);
+    });
+
+    it('refuses a state that is not finite', () => {
+        const cam = camera(false);
+        cam.resume({ pose: { az: 0, polar: STAGE, dist: Number.NaN }, followX: 1 });
+        expect(cam.step(DT)).toEqual({ az: 0, polar: STAGE, dist: S.startDistance });
+        expect(cam.followX).toBe(0);
+    });
+
+    it('opened from 2D, settle stands on the fit and the first track on the leader', () => {
+        const cam = camera(false);
+        cam.fitTo(9);
+        cam.settle();
+        expect(cam.step(DT)).toEqual({ az: 0, polar: STAGE, dist: 9 });
+        expect(cam.track(1.2, ROOM, VISIBLE, DT, false)).toBeCloseTo(1.2 - S.trackDeadZone, 12);
+        // Only the first lands; the follow eases after it.
+        const eased = home3dWalkFollowX(1.2 - S.trackDeadZone, -1 + S.trackDeadZone, ROOM, VISIBLE, DT, false);
+        expect(cam.track(-1, ROOM, VISIBLE, DT, false)).toBeCloseTo(eased, 12);
+    });
+
+    it('walking in from 2D after settle still swings down from overhead, at the fit', () => {
+        const cam = camera(false);
+        cam.fitTo(9);
+        cam.settle();
+        cam.enter();
+        expect(cam.step(0)).toEqual({ az: 0, polar: S.enter.fromPolar, dist: 9 });
+    });
+});
+
 describe('Home3dStageCamera — track', () => {
     const ROOM = 3; // a 12-cell room's half width
     const VISIBLE = 1.5;

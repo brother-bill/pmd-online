@@ -122,7 +122,7 @@ type LocalStatusPatch = Parameters<PartySessionService['updateLocalStatus']>[0];
 export function dungeonPresenceStatus(
     adapter: Pick<
         PlayerEntityAdapter,
-        'stats' | 'position' | 'direction' | 'statuses' | 'megaForme' | 'formeSpecies' | 'moves'
+        'stats' | 'position' | 'direction' | 'statuses' | 'megaForme' | 'formeSpecies' | 'heldItem' | 'moves'
     >,
     place: DungeonPresencePlace,
 ): LocalStatusPatch {
@@ -167,6 +167,10 @@ export function dungeonPresenceStatus(
         // An ability swap's ability for the floor (#6486, part 17; '' = its
         // own): the host's mirror holds it for the enemy hits it resolves.
         ab: adapter.stats.abilityOverride ?? '',
+        // The held item's id ('' = none, doc 06 §3.12): the host's mirror
+        // holds it before our first strike's combat sheet, so Gaggle Specs
+        // draw the enemies from the first turn.
+        hi: adapter.heldItem ?? '',
         // Teammates fetch these moves' particles before our first
         // cast reaches them (doc 51 §2)
         mvs: adapter.moves.join(','),
@@ -476,6 +480,8 @@ export class PartyPresence {
                 return;
             }
             const driver = new PMDAnimationDriver(stage, manager);
+            // A co-op teammate stands on the team's shadow (entity-shadow.config.ts).
+            driver.setShadowTone('team');
             const sprites = driver.initSprites(tileToWorld(latest.x), tileToWorld(latest.y));
             driver.ensureAnimations();
             driver.setIdle('down');

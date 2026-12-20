@@ -228,3 +228,38 @@ in step) unless it says otherwise.
 - **R11. The two new townsfolk.** The Anthony-hater and the cultivator
   Psyduck are built to their §5 rows by their own tickets. Those tickets
   should correct the rows here if they decided differently.
+
+## Open items
+
+R1 to R3 are done (§7), and with them every §6 collision. Each rewrite left
+below is one ticket by §7's own rule; none has one yet. Checked against
+`public/i18n/en.json` on 2026-12-20.
+
+- none (proposed as a fleet ticket by job 10667) R4, Bidoof's own boss
+  voice: Bidoof-only siblings of `story.guardian.intro` and
+  `story.guardian.snap` that plant the "business associate" tic (§7 R4).
+- none (proposed as a fleet ticket by job 10667) R5, the station cast pass:
+  Wobbuffet ends on a question, one Munchlax fence line, a third line each
+  for stones and wares Kecleon, and `square.plot.soon` cut to two sentences
+  (§7 R5).
+- none (proposed as a fleet ticket by job 10667) R6, each square
+  townsperson (Lotad, Sentret, Starly, Buizel, Smeargle, Shroomish) gets one
+  line that lands its want or grudge with its tic, Smeargle first (§7 R6).
+- none (proposed as a fleet ticket by job 10667) R7, the quest-giver tics in
+  the existing `story.quest.<id>.*` keys: Whismur's capital burst and
+  Torchic's "…Much." (§7 R7).
+- none (proposed as a fleet ticket by job 10667) R8, `.storage` and `.bank`
+  variants of `act1.alakazam.react.1` and `after.1`, picked by the witness
+  `WITNESSES` falls back to (§7 R8).
+- none (proposed as a fleet ticket by job 10667) R9, the first batch of
+  Partner garnish: `species_<slug>` overrides for the §2.1 lines on three
+  beats, with the per-species fallback lookup if the pipeline lacks it (§7 R9).
+- none (proposed as a fleet ticket by job 10667) R10, tics for the 14
+  off-line partner species in §2.1, docs only (§2.1, §7 R10).
+- #2010 done: the cultivator Psyduck's sprite dialogue and students (§5).
+- none (proposed as a fleet ticket by job 10667) The cultivator Psyduck's
+  detective hat and wine-glass art, which §5 leaves as a separate operator
+  deliverable.
+- none (owned by the i18n translation-state pass) The es and ja strings of
+  the keys re-voiced on 2026-11-18 are stale until a translation pass (status
+  note); `pnpm run i18n:state -- --report` counts them.

@@ -823,3 +823,9 @@ It adds no runtime water/biome budget or gameplay RNG stream.
    boundaries, and with reduced motion both enabled and changed during a visit.
    Inspect the combined water/biome resource diagnostics, and change zones while
    work is pending. Clear the debug preview before judging rendered ambience.
+
+## Open items
+
+- none (nothing left undone: an implementation contract; every sidecar group
+  it describes shipped by 2026-11-22, and each new sidecar is held by the
+  budget and real-zone specs named above)

@@ -22,6 +22,14 @@ describe('the title card (doc 45 §16.5)', () => {
         expect(rows[0].labelKey).toBe('story.restaurant.title.firstShift');
     });
 
+    it('says on Continue what Spinda holds for that run, and nothing when she holds nothing (§16.4)', () => {
+        const held = titleOptions(titleDataOf([CHECKPOINT], true, 340))[0];
+        expect(held.noteKey).toBe('story.restaurant.title.held');
+        expect(held.noteParams).toEqual({ money: 340 });
+        expect(titleOptions(titleDataOf([CHECKPOINT], true))[0].noteKey).toBeUndefined();
+        expect(titleDataOf(undefined, true, 340).continueHeld).toBe(0);
+    });
+
     it('offers the Juice Bar above Records on every visit, the first one included (#6030)', () => {
         for (const data of [titleDataOf(undefined, false), titleDataOf([CHECKPOINT], true)]) {
             const choices = titleOptions(data).map(row => row.choice);

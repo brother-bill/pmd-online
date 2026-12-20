@@ -910,3 +910,11 @@ an answer: it is built, it is switched off in the registry, and the decision
 the owner was holding — which floors are dark — is now a one-line edit per
 dungeon with a proposal attached (`records/handoffs/2026-09-21-darkness-floors.md`,
 `__pmdTestApi.setFloorDarkness()` to see it first).
+
+## 6. Open items
+
+- none (proposed as a fleet ticket by job 10667) The `Diary_*` journal prop of A6 (§5): a furniture row on the `Diary_Green` / `Diary_Purple` opening and closing strips (`animated-objects.config.ts` already rates them) whose `read` verb opens the Team Log. The verb dispatcher it waited on shipped (doc 31 §2.3, D2), and the prop is still unbuilt.
+- none (owner's call, parked in §5: which floors are dark) Darkness is built and off: every `DungeonDef` ships with no `darkness`, and the proposal of which 22 dungeons to darken waits on the owner (§1.3).
+- none (owner decision 2026-09-28: parked, stability first) The wand / Wonder Orb item family (§1.4, §5).
+- none (owned by doc 16 §SOS) The mission-type taxonomy for the board, the unbuilt half of rescue codes (§1.5).
+- none (accepted limit of A4, no request to widen it) The asset gallery's stage exists only in the hub; elsewhere the panel says so (§5, A4).
