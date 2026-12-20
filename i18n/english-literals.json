@@ -530,6 +530,10 @@
             "count": 10,
             "reason": "internal 10: contract validator problems; logged/tested only"
         },
+        "src/app/features/town/scenes/hub-world/square-v5-manifest.ts": {
+            "count": 2,
+            "reason": "internal 2: manifest validator problems; logged/tested only"
+        },
         "src/app/features/town/scenes/zone/zone-lamps.ts": {
             "count": 2,
             "reason": "internal 2: lamp issues() diagnostics (test-api / ambience snapshot)"
@@ -615,7 +619,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1489,
+            "count": 1490,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {

@@ -383,7 +383,7 @@ function list(parts: readonly string[]): string {
 
 /**
  * `enemyDamageScalarByLevel` in words: "×0.9 up to level 15, ×1.2 up to
- * level 35, ×1.5 up to level 50 and ×0.9 from level 51, by the attacker's
+ * level 35, ×1.5 up to level 50 and ×1.4 from level 51, by the attacker's
  * level".
  */
 export const ENEMY_DAMAGE_SCALAR_WORDS: string = (() => {
@@ -3051,6 +3051,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/multiplayer/services/party-session.service.ts',
             'src/app/features/multiplayer/services/floor-sync.service.ts',
             'src/app/features/multiplayer/lib/world-room.ts',
+            'src/app/features/multiplayer/lib/emote/idle-emotes.ts',
             'src/app/shared/lib/population/population.ts',
         ],
         topics: [
@@ -3114,6 +3115,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Quick Chat is a fixed set of phrases. Team rank unlocks more.',
                 'Team Talk is free typing within your party.',
                 'Emotes are bought in town and played from a wheel.',
+                `Two happen by themselves in town, bought or not: run in circles for ${BALANCE.idleEmotes.spinCircleMs / 1000} seconds and you stop and spin, and after ${BALANCE.idleEmotes.afkNapMs / 60_000} minutes without a key, click or tap your Pokémon naps, if it has a sleeping pose.`,
                 'While chat is open, press another player’s line for what you can do about them: View profile, Add friend, Mute or Report. Nothing happens until you pick one.',
                 `In Zosma, walking into a place shows its last ${WORLD_RECENT_CHAT_MAX} lines from the past ${WORLD_RECENT_CHAT_MAX_AGE_MS / 60_000} minutes, so joining or reconnecting picks the conversation up.`,
             ] },
