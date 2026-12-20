@@ -141,8 +141,10 @@ describe('DisplayNameDialogComponent', () => {
         expect(describedBy).toContain(el.querySelector('.note')!.id);
         expect(describedBy).toContain(el.querySelector('.error')!.id);
         expect(el.querySelector('.note')!.textContent).toContain(
-            fill(enText('story.settings.account.name.hint'), { max: 12, days: 7 }),
+            fill(enText('story.settings.account.name.hint'), { max: 12, n: 2, hours: 24 }),
         );
+        // The rule api-time enforces since 2026-12-19: two new names in any rolling 24 hours.
+        expect(el.querySelector('.note')!.textContent).toContain('2 times in any 24 hours');
         expect(el.querySelector('button.save')!.getAttribute('type')).toBe('submit');
         // Already the pseudonym: no way back to offer.
         expect(el.querySelector('button.use-pseudonym')).toBeNull();
@@ -190,7 +192,7 @@ describe('DisplayNameDialogComponent', () => {
 
     it('says each server refusal in words', async () => {
         const cases: [PlayerNameOutcome, string][] = [
-            [{ ok: false, reason: 'cooldown', nextChangeAt: null }, fill(enText('story.settings.account.name.cooldownNoDate'), { days: 7 })],
+            [{ ok: false, reason: 'cooldown', nextChangeAt: null }, fill(enText('story.settings.account.name.cooldownNoDate'), { n: 2, hours: 24 })],
             [{ ok: false, reason: 'invalid', problem: 'filtered' }, enText('story.settings.account.name.refusal.filtered')],
             [{ ok: false, reason: 'invalid', problem: null }, enText('story.settings.account.name.refusal.invalid')],
             [{ ok: false, reason: 'rate-limited' }, enText('story.settings.account.name.rateLimited')],

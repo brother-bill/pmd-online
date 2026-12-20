@@ -126,7 +126,7 @@ export function isChosenName(alias: string): boolean {
                     (click)="onFieldClick()" />
                 <p class="note" id="pmd-display-name-hint">
                     {{ t('story.settings.account.name.count', { n: count(), max: max }) }}
-                    · {{ t('story.settings.account.name.hint', { max: max, days: days }) }}
+                    · {{ t('story.settings.account.name.hint', { max: max, n: changesPerWindow, hours: windowHours }) }}
                 </p>
                 <p class="error" id="pmd-display-name-error" aria-live="polite">
                     @if (shownError(); as why) {
@@ -256,7 +256,9 @@ export class DisplayNameDialogComponent {
     private readonly data = inject<DisplayNameDialogData>(DIALOG_DATA);
 
     protected readonly max = PLAYER_NAME_LIMITS.maxUnits;
-    protected readonly days = PLAYER_NAME_LIMITS.changeCooldownDays;
+    /** New names api-time allows in any rolling `windowHours` (two a day). */
+    protected readonly changesPerWindow = PLAYER_NAME_LIMITS.changesPerWindow;
+    protected readonly windowHours = PLAYER_NAME_LIMITS.changeWindowHours;
     /** The chosen name shown now; null when other players see the pseudonym. */
     protected readonly chosen = isChosenName(this.data.current) ? this.data.current : null;
 
@@ -374,7 +376,10 @@ export class DisplayNameDialogComponent {
                 const date = this.formatDate(outcome.nextChangeAt);
                 return date
                     ? this.t('story.settings.account.name.cooldown', { date })
-                    : this.t('story.settings.account.name.cooldownNoDate', { days: this.days });
+                    : this.t('story.settings.account.name.cooldownNoDate', {
+                          n: this.changesPerWindow,
+                          hours: this.windowHours,
+                      });
             }
             case 'invalid':
                 return outcome.problem
