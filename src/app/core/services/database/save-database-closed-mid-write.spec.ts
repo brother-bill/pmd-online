@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { CrashReportService } from '../crash-report/crash-report.service';
 import { DatabaseService } from './database.service';
+import { localRows } from './local-rows';
 import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT, SaveDatabaseClosedService } from './save-database-closed';
 import { SAVE_INDEXED_DB } from './save-indexed-db';
 import { uniqueDbName } from './save-database.testing';
@@ -53,12 +54,14 @@ describe('the save database closed mid-write (PMD-ONLINE-G)', () => {
         expect(db.openFailure()).toBeNull();
         const closed = TestBed.inject(SaveDatabaseClosedService);
         const internals = db as unknown as Internals;
-        const { quizAnswers } = await db.collections();
+        // The quiz answers are `pmdLocal` rows of kind `quiz` (doc 74), so the
+        // connection that closes under the writes is pmdLocal's.
+        const quizAnswers = localRows((await db.collections()).pmdLocal, 'quiz');
         // Something for the reopen's check to compare against, before anything closes.
         await quizAnswers.insert({ id: 'before', questionId: 'q0', selectedOption: 1, timestamp: '2026-12-13T00:00:00.000Z' });
         await internals.reopen.readAll();
-        const dexie = [...internals.reopen.connections].find(connection => connection.name.endsWith('--quizAnswers'));
-        if (!dexie) throw new Error('no Dexie for quizAnswers');
+        const dexie = [...internals.reopen.connections].find(connection => connection.name.endsWith('--pmdLocal'));
+        if (!dexie) throw new Error('no Dexie for pmdLocal');
 
         /**
          * Close `dexie` the next time a transaction of `mode` reaches it (every
@@ -106,7 +109,7 @@ describe('the save database closed mid-write (PMD-ONLINE-G)', () => {
         expect(dexie.backendDB()).not.toBeNull();
         expect(closed.state()).toBe('open');
         expect(closed.isLost()).toBe(false);
-        const stored = await quizAnswers.find({ selector: { questionId: 'q1' } }).exec();
+        const stored = await quizAnswers.find({ questionId: 'q1' });
         expect(stored.map(doc => doc.selectedOption)).toEqual([2]);
         // Reported once, as information: how often this works is what G now counts.
         expect(reportsOf(degradations, SAVE_CLOSED_REPORT.where)).toEqual([]);
@@ -114,7 +117,7 @@ describe('the save database closed mid-write (PMD-ONLINE-G)', () => {
             [
                 SAVE_REOPENED_REPORT.where,
                 SAVE_REOPENED_REPORT.message,
-                expect.objectContaining({ via: 'write', at: 'storage/bulkWrite', collection: 'quizAnswers', reopen: 'ok' }),
+                expect.objectContaining({ via: 'write', at: 'storage/bulkWrite', collection: 'pmdLocal', reopen: 'ok' }),
                 'info',
             ],
         ]);
@@ -122,14 +125,14 @@ describe('the save database closed mid-write (PMD-ONLINE-G)', () => {
 
         // Open again for good: the next write goes straight through.
         await db.saveQuizAnswer('q2', 3);
-        expect((await quizAnswers.find({ selector: { questionId: 'q2' } }).exec()).length).toBe(1);
+        expect((await quizAnswers.find({ questionId: 'q2' })).length).toBe(1);
     });
 
     it('a read that meets the lost connection (G: playtime/read) is answered after the reopen', async () => {
         const { degradations, closed, quizAnswers, dexie } = await make();
         dexie.close({ disableAutoOpen: false });
 
-        const found = await quizAnswers.find({ selector: { questionId: 'q0' } }).exec();
+        const found = await quizAnswers.find({ questionId: 'q0' });
 
         expect(found.map(doc => doc.id)).toEqual(['before']);
         expect(closed.state()).toBe('open');
@@ -150,7 +153,7 @@ describe('the save database closed mid-write (PMD-ONLINE-G)', () => {
         expect(closed.isLost()).toBe(false);
         await expect(closed.writable()).resolves.toBe(true);
         expect(closed.state()).toBe('open');
-        expect((await quizAnswers.find({ selector: { questionId: 'q0' } }).exec()).length).toBe(1);
+        expect((await quizAnswers.find({ questionId: 'q0' })).length).toBe(1);
         expect(reportsOf(degradations, SAVE_CLOSED_REPORT.where)).toEqual([]);
         expect(reportsOf(degradations, SAVE_REOPENED_REPORT.where)).toEqual([
             [SAVE_REOPENED_REPORT.where, SAVE_REOPENED_REPORT.message, expect.objectContaining({ via: 'write', at: 'playtime/read', reopen: 'ok' }), 'info'],
@@ -185,7 +188,7 @@ describe('the save database closed mid-write (PMD-ONLINE-G)', () => {
             [
                 SAVE_CLOSED_REPORT.where,
                 SAVE_CLOSED_REPORT.message,
-                expect.objectContaining({ via: 'write', at: 'storage/bulkWrite', reopen: 'changed:quizAnswers' }),
+                expect.objectContaining({ via: 'write', at: 'storage/bulkWrite', reopen: 'changed:pmdLocal' }),
             ],
         ]);
         // Nothing more reaches the storage.

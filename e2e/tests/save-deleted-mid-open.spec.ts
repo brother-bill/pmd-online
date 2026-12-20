@@ -15,7 +15,8 @@ import { test, expect } from '../helpers/fixtures';
  * player gets, so each test pins it, on the open's own events rather than
  * a clock:
  *
- * - `during`: at the open's first transaction on the quiz answers database,
+ * - `during`: at the open's first transaction on the local-only rows'
+ *   database (`pmdLocal`, which holds the quiz answers since doc 74),
  *   which the script keeps in flight so the clear aborts it (the raw
  *   `AbortError`s of -14). The open's Web Lock (`openLockName`) hands its
  *   result back only once the clear has landed IN THE PAGE: CDP has answered
@@ -191,7 +192,7 @@ async function prepareClear(page: Page): Promise<() => Promise<void>> {
             let fired = false;
             IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...args: unknown[]) {
                 const tx = (transaction as (...a: unknown[]) => IDBTransaction).apply(this, args);
-                if (!fired && this.name.endsWith('--quizAnswers')) {
+                if (!fired && this.name.endsWith('--pmdLocal')) {
                     fired = true;
                     // Keep it in flight until the clear has landed, so the
                     // clear aborts it rather than finding it done.

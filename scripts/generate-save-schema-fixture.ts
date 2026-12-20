@@ -44,7 +44,11 @@ const APP_ROOT = new URL('..', import.meta.url).pathname;
 const SCHEMA_PATH = 'src/app/core/services/database/database.schema.ts';
 const OUT_PATH = join(APP_ROOT, 'src/app/core/services/database/save-schema.fixture.ts');
 
-/** Schema export → collection name, as `saveCollections()` registers them. */
+/**
+ * Schema export → collection name, as `saveCollections()` registers them, and
+ * the six retired ones (doc 74), whose exports went with the switch: git's
+ * last copy of each is what the retired section records.
+ */
 const COLLECTION_OF_EXPORT: Record<string, string> = {
     quizAnswerSchema: 'quizAnswers',
     pmdProgressSchema: 'pmdProgress',
@@ -61,6 +65,7 @@ const COLLECTION_OF_EXPORT: Record<string, string> = {
     pmdInstallSchema: 'pmdInstall',
     pmdHomeSchema: 'pmdHome',
     pmdRunStateSchema: 'pmdRunState',
+    pmdLocalSchema: 'pmdLocal',
 };
 
 type Schema = { version: number } & Record<string, unknown>;

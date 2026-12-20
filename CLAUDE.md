@@ -924,6 +924,12 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   migration); a failed open is `DatabaseService.openFailure`, which the
   recovery dialog shows — never a bare `logger.error` behind a `ready` that
   never resolves.
+  **At most 13 collections** (rxdb 17's free tier; doc 74,
+  `save-collection-cap.spec.ts`): a new local-only record is a new
+  `pmdLocal` kind (a sub-schema, a `pmdLocal` bump, read and written only
+  through `localRows(pmdLocal, kind)`), never a new collection, and a name in
+  `RETIRED_SAVE_COLLECTIONS` is retired for good (the fold would take a
+  collection by that name for a pre-merge one).
 - Canvas text a player READS (a walk-up prompt, a nameplate, a signpost,
   the title screen's lines, a damage number): `addReadableWorldText` /
   `makeWorldTextReadable` (`shared/lib/canvas-text/screen-text-size.ts`),
