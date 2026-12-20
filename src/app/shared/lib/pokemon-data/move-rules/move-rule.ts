@@ -89,6 +89,13 @@ export interface MoveEffect {
      * `RANDOM_STATUS_EFFECTS`), or `null`. `lays` is `null` for one.
      */
     readonly laysOneOf: readonly StatusType[] | null;
+    /**
+     * The status lands only on a target whose stats rose this turn (Alluring
+     * Voice's confusion, Burning Jealousy's burn: `status-chance.ts`'s
+     * `STATS_ROSE_STATUS_EFFECTS`, doc 83 §3.11). The chance is still drawn
+     * on every landed hit, raised target or not.
+     */
+    readonly whenStatsRose: boolean;
     /** Stages laid on the target, in steps (`stat-stages.ts`). */
     readonly boosts: StageSteps | null;
     /** Stages laid on the user, in steps (`stat-stages.ts`). */

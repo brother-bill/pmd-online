@@ -43,6 +43,7 @@ import {
     resolveVolatileStatus,
     statusChanceRule,
     statusEffectChance,
+    statsRoseStatus,
 } from './move-rules/status-chance';
 import { resolveTrap, trapEffectChance, trappingRule } from './move-rules/trapping';
 
@@ -157,9 +158,15 @@ function effectOf(input: MoveRuleInput, secondary: SecondaryEffect): MoveEffect 
     const laid = lays ? mapDexStatus(String(lays)) : null;
     const dexChance = secondary.chance ?? 100;
     // A secondary with nothing to lay but a chance is the dex's `onHit`
-    // picking a status (Tri Attack, Dire Claw), which combat never runs; the
-    // status rule file names the list it picks from.
+    // picking a status (Tri Attack, Dire Claw), or laying one on a target
+    // whose stats rose this turn (Alluring Voice, Burning Jealousy), which
+    // combat never runs; the status rule file names what it lays.
     const bare = !lays && !secondary.boosts && !secondary.self?.boosts;
+    const whenRaised = bare ? statsRoseStatus(input.id) : null;
+    if (whenRaised) {
+        const effect = effectOf(input, { chance: secondary.chance, ...whenRaised } as SecondaryEffect);
+        return Object.freeze({ ...effect, whenStatsRose: true });
+    }
     const laysOneOf = bare ? randomStatusChoices(input.id) : null;
     let resolved: Resolved<number>;
     if (laysOneOf) resolved = randomStatusEffectChance(input, laysOneOf, dexChance);
@@ -175,6 +182,7 @@ function effectOf(input: MoveRuleInput, secondary: SecondaryEffect): MoveEffect 
         status: secondary.status ?? null,
         volatileStatus: secondary.volatileStatus ? String(secondary.volatileStatus) : null,
         laysOneOf: laysOneOf ? Object.freeze([...laysOneOf]) : null,
+        whenStatsRose: false,
         boosts: stages?.boosts ?? null,
         selfBoosts: stages?.selfBoosts ?? null,
         stagesSource: stages?.source ?? null,

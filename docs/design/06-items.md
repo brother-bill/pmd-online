@@ -704,7 +704,8 @@ plain damage today:
     the user's last move failed, the mainline's rule for both).
   - **Five differ, and stay held until their owner's fix lands.** Alluring
     Voice and Burning Jealousy (no confusion or burn on a target whose
-    stats rose that turn; status category, #5461). Grassy Glide (no dash on
+    stats rose that turn; status category, #5461; cleared 2026-12-19 by
+    #7114, below). Grassy Glide (no dash on
     Grassy Terrain, which §4.2 of doc 83 makes of +1 priority; range
     category, #5461). Supercell Slam (no crash damage on a miss, #6485;
     cleared 2026-12-14, below). Poltergeist (it hits a target that holds no item, where the mainline
@@ -911,10 +912,15 @@ Open item below.
   generate:market-items` into pmd-shared and the pointer bump landed
   together, and both names came out of `AWAITING_CONTRACTS`.
 - #5461 Throat Chop is held until the status category gives it its status.
-- #5461 Alluring Voice, Burning Jealousy and Grassy Glide are held until
-  their status and range category fixes land (the checks of 2026-12-13
-  found the difference); each joins the list by the rule when its doc-83
-  row reads `same`.
+- #5461 Grassy Glide is held until its range category fix lands (the check
+  of 2026-12-13 found the difference); it joins the list by the rule when
+  its doc-83 row reads `same`.
+- #7114 Alluring Voice and Burning Jealousy read `same` since their status
+  lands on a target whose stats rose this turn (2026-12-19, doc 83 §3.11),
+  and they wait for their Scarlet and Violet rows the same way as Supercell
+  Slam: the rows, `pnpm run generate:market-items` into pmd-shared and the
+  pointer bump land together, and the names come out of
+  `AWAITING_CONTRACTS`.
 - #6485 Supercell Slam's check reads `same` since crash damage on a miss
   was built (2026-12-14), and it waits for its Scarlet and Violet row the
   same way: the row, `pnpm run generate:market-items` into pmd-shared and

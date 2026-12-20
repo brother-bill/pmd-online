@@ -236,6 +236,7 @@ function chipImmune(entity: DungeonEntity, weather: string | null | undefined): 
     return weatherChipImmune(entity.stats.types, weather) || abilityBlocksWeatherChip(entity);
 }
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
+import { noteStageRaises } from './stats-rose';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
@@ -4401,6 +4402,7 @@ export class TurnEngine implements TurnEngineContext {
                 charging: action.chargedRelease ? moveName : undefined,
                 movePp: this.ppTracker.getMoveSlotsForEntity(adapter.id),
                 belly: this.store.belly(),
+                statsRose: this.statsRoseThisTurn(adapter),
             }),
             hitDelayMs,
             animMs: Math.round(adapter.getAttackAnimMs?.() ?? 0),
@@ -8026,6 +8028,27 @@ export class TurnEngine implements TurnEngineContext {
         return this.arrivedOnTurn.get(entity.id) === this.store.turnNumber();
     }
 
+    /**
+     * Alluring Voice and Burning Jealousy (doc 83 §3.11, #7114): the turn
+     * each body's stats last rose, by id. "This turn" is one round of the
+     * loop, the turn counter's: the leader's action, the partners', the
+     * foes' (speed sub-rounds included) and the world phase. A raise in the
+     * world phase (Speed Boost) is on the turn that is ending, so no move
+     * after it reads it. Keyed by turn, so a new round needs no clearing;
+     * the engine is rebuilt for each floor, so this starts empty on each.
+     */
+    private readonly statsRoseOnTurn = new Map<string, number>();
+
+    /** TurnEngineContext: a raise just landed on `entity` (`noteStageRaises`). No draws. */
+    noteStatsRose(entity: DungeonEntity): void {
+        this.statsRoseOnTurn.set(entity.id, this.store.turnNumber());
+    }
+
+    /** TurnEngineContext: did one of `entity`'s stats rise this turn (`noteStatsRose`)? */
+    statsRoseThisTurn(entity: DungeonEntity): boolean {
+        return this.statsRoseOnTurn.get(entity.id) === this.store.turnNumber();
+    }
+
     /** Everybody on the floor, both sides (Damp's presence check, Bad Dreams). */
     private everyoneOnFloor(): DungeonEntity[] {
         return [this.playerAdapter, ...this.getAllAllies(), ...this.getAllEnemies()];
@@ -9045,7 +9068,9 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         if (self.boosts && Object.keys(self.boosts).length > 0) {
-            CombatResolver.applyStatStageDeltas(adapter, self.boosts, []);
+            // The host noted the raise on its mirror as it resolved; this is
+            // our own record, which our next strike's sheet reads.
+            noteStageRaises(this, adapter, CombatResolver.applyStatStageDeltas(adapter, self.boosts, []));
         }
         if (self.stockpile !== undefined) adapter.stats.stockpile = self.stockpile;
         if (self.lastMoveFailed !== undefined) adapter.stats.lastMoveFailed = self.lastMoveFailed || undefined;
@@ -9540,6 +9565,7 @@ export class TurnEngine implements TurnEngineContext {
         this.quickEarned.clear();
         this.quickSpent.clear();
         this.dancedThisTurn.clear();
+        this.statsRoseOnTurn.clear();
         this.holdLeaderSlot = false;
         this.playerAttackedThisTurn = false;
         this.regenCounters.delete(adapter.id);

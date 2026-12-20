@@ -76,6 +76,8 @@ function makeEngine(leader: DungeonEntity, others: DungeonEntity[] = []) {
     const store = {
         addMessage: (key: string | LogLine, params?: LogParams) => void logged.push(toLogLine(key, params)),
         syncEntities: vi.fn(),
+        // The raise record's clock (`TurnEngine.noteStatsRose`).
+        turnNumber: () => 1,
     };
     const engine = new TurnEngine(store as never, grid, { getTileAt: () => ({ type: 2 }) } as never, leader as never, state);
     engine.setEnemies(others.filter(other => !other.isAlly && !other.isPlayer));

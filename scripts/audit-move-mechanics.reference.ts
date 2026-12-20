@@ -445,19 +445,20 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     // the other eight are in no Mystery Dungeon game, so each row is the
     // main series' Effect section held to doc 83's rules. A row that reads
     // `same` is a move doc 06 §3.11's rule sells; a `differs` row stays off
-    // `TM_LIST` until its owner's fix lands.
+    // `TM_LIST` until its owner's fix lands. Alluring Voice and Burning
+    // Jealousy read `same` since their status on a raised target (#7114).
     alluringvoice: {
-        explorers: 'No Mystery Dungeon game. Main series: damage, and the target is confused if its stats rose earlier that turn.',
-        differs: true,
-        gap: 'plain damage: no confusion on a target whose stats rose',
+        explorers: 'No Mystery Dungeon game. Main series: damage, and the target is confused if its stats rose earlier that turn. Here: confusion on a target whose stats rose this turn (`whenStatsRose`, the turn engine\'s `statsRoseThisTurn`, #7114), at §4.1\'s cap for a move EoS never had; a sound move, so the around-1 burst.',
+        differs: false,
+        gap: '',
         owner: 'status-chance',
         file: 'src/app/shared/lib/pokemon-data/move-rules/status-chance.ts',
         source: `${BP}Alluring_Voice_(move)`,
     },
     burningjealousy: {
-        explorers: 'No Mystery Dungeon game. Main series: damage to every adjacent foe, and a foe whose stats rose earlier that turn is burned.',
-        differs: true,
-        gap: 'plain damage: no burn on a target whose stats rose',
+        explorers: 'No Mystery Dungeon game. Main series: damage to every adjacent foe, and a foe whose stats rose earlier that turn is burned. Here: the around-1 burst at every foe, and a burn on each whose stats rose this turn (`whenStatsRose`, the turn engine\'s `statsRoseThisTurn`, #7114), at the dex\'s 100%.',
+        differs: false,
+        gap: '',
         owner: 'status-chance',
         file: 'src/app/shared/lib/pokemon-data/move-rules/status-chance.ts',
         source: `${BP}Burning_Jealousy_(move)`,

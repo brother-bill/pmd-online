@@ -725,6 +725,58 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   here.
 - **File:** `move-rules/status.ts`.
 
+**As built (Alluring Voice and Burning Jealousy, #7114, 2026-12-19).** In
+the main series each move lays its status (confusion, burn) only on a
+target whose stats rose earlier that turn. The dex writes that as a bare
+100% secondary with an `onHit` that combat never runs, so both played as
+plain damage. Now:
+
+- `STATS_ROSE_STATUS_EFFECTS` (`move-rules/status-chance.ts`) names each
+  move's status. The mechanics read the bare secondary as that status's
+  secondary, marked `whenStatsRose`, so its chance follows this section's
+  rules: Alluring Voice's confusion is held to §4.1's 30% cap (EoS never
+  had the move), and Burning Jealousy's burn keeps the dex's 100%.
+- `applySecondaryEffects` still draws the chance on every landed hit, then
+  lays the status only when `TurnEngineContext.statsRoseThisTurn` says the
+  target rose. The seeded stream is the same whether it rose or not.
+  Shield Dust says nothing for a target that did not rise.
+- Every stage writer that raises reports it through `noteStageRaises`
+  (`turn-system/stats-rose.ts`): moves, abilities (Defiant, Opportunist,
+  Moxie and the rest), Anger Point, Belly Drum, Motor Drive, Retaliate,
+  replicated stages, stat seeds and speed items, and traps. A raise counts
+  only if it landed (one clamped at +6 moved nothing).
+- Burning Jealousy's dex target, `allAdjacentFoes`, already resolves to
+  the around-1 burst at foes (`classifyMove`). Alluring Voice is a sound
+  move, so it is the same burst (the Bug Buzz family).
+
+Behavior (decided):
+
+- **"This turn" is one round of the turn loop**, the store's turn
+  counter: the leader's action, the partners', the foes' (speed sub-rounds
+  included), then the world phase. A raise counts from when it lands until
+  the counter moves on, and never the turn after. A raise in the world
+  phase (Speed Boost) lands after every move of its turn, so nothing reads
+  it. The leader acts first in a round, as a faster Pokémon would in the
+  main series, so the leader's own Alluring Voice confuses a foe only if
+  the foe rose earlier that round (a Swagger from the leader, a Defiant
+  answer). A foe's Burning Jealousy burns a teammate that raised its stats
+  in the same round.
+- **Setting a stage is not raising it.** Psych Up, Power Swap, Guard Swap,
+  Heart Swap, Topsy-Turvy and Haze write stages directly, as they always
+  have here, and do not count, which matches the main series. Trick Room's
+  random speed step is a field effect, not a raise. Unburden and Quick Feet
+  change speed without a stage, as in the main series. Steadfast's speed
+  level lands with a cringe that costs its holder the rest of that turn, and
+  it is not reported.
+- **A party floor** (doc 55). The floor host resolves a party member's
+  strikes, so a raise from one is recorded on the host's engine against the
+  member's mirror. A raise on the member's own game (an item, a trap) rides
+  the member's next strike in the same round as `CombatSheet.statsRose`, and
+  the host records it as it folds the sheet (`resolveHostedStrike`). A host
+  built before this ignores the field.
+- **The Colosseum's pit** keeps the same record, by its own turn counter
+  (`ColosseumSim`), so both moves work the same in a bout.
+
 ### 3.12 Weather and field (rider on the floor)
 
 - **Members:** `WEATHER_SETTING_MOVES` (`move-support.ts` ~13),

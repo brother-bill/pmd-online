@@ -462,6 +462,15 @@ export interface CombatSheet {
      */
     lastMoveFailed?: boolean;
     /**
+     * One of the body's stats rose this turn on its owner's game (an item, a
+     * trap, a hit it took there): the floor host notes it on the mirror, so
+     * a foe's Alluring Voice or Burning Jealousy lays its status (doc 83
+     * §3.11, #7114). A raise the host resolved itself it has noted already.
+     * Sent only when true; absent is no raise. A host built before it
+     * ignores it.
+     */
+    statsRose?: boolean;
+    /**
      * Each move's PP after this strike paid for it, in `moves`' slot order:
      * Trump Card's power. The owner spends PP; the host only reads it.
      */

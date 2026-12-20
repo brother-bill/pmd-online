@@ -87,6 +87,9 @@ export function resolveHostedStrike(
     if (!mirror) return 'sheet';
 
     const fold = applyCombatSheet(mirror, sheet, world.runCap);
+    // A raise on the owner's game this turn (doc 83 §3.11): the stages came
+    // with the sheet, and the record of when goes on the host's engine.
+    if (sheet.statsRose) world.engine.noteStatsRose?.(mirror);
     if (fold.clamped) {
         world.note(
             `strike #${seq} from ${sid(peerId)}: Lv ${fold.sentLevel} resolved at the cap, Lv ${fold.level}`,

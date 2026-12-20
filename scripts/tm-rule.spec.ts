@@ -49,9 +49,11 @@ const KEPT_BY_THE_RULE: readonly string[] = ['Agility', 'Air Slash', 'Bug Buzz']
  * `pnpm run generate:market-items`), which ship from pmd-shared, so the row
  * lands with that regeneration. #6320's check cleared Ice Spinner and Stored
  * Power on 2026-12-13, and they went on sale with theirs. Crash damage on a
- * miss (#6485) cleared Supercell Slam on 2026-12-14, and it waits for its own.
+ * miss (#6485) cleared Supercell Slam on 2026-12-14, and the status on a
+ * target whose stats rose this turn (#7114) cleared Alluring Voice and
+ * Burning Jealousy on 2026-12-19; each waits for its own.
  */
-const AWAITING_CONTRACTS: readonly string[] = ['Supercell Slam'];
+const AWAITING_CONTRACTS: readonly string[] = ['Supercell Slam', 'Alluring Voice', 'Burning Jealousy'];
 
 /** The price Sky gives every TM past TM50, which a Scarlet and Violet disc takes. */
 const SCARLET_VIOLET_PRICE = 6500;
@@ -137,8 +139,6 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
     // (doc 06 section 3.11's Open items).
     const held: Record<string, 'differs'> = {
         'Throat Chop': 'differs',
-        'Alluring Voice': 'differs',
-        'Burning Jealousy': 'differs',
         'Grassy Glide': 'differs',
         Poltergeist: 'differs',
         'Expanding Force': 'differs',
@@ -161,8 +161,9 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
         assert.equal(cleared.get(move), 'same', move);
         assert.ok(rows.has(move), move);
     }
-    // Those still waiting on the regeneration (#6485's Supercell Slam) read
-    // `same` too (`AWAITING_CONTRACTS`).
+    // Those still waiting on the regeneration (#6485's Supercell Slam,
+    // #7114's Alluring Voice and Burning Jealousy) read `same` too
+    // (`AWAITING_CONTRACTS`).
     const waiting = checkIfReached([...AWAITING_CONTRACTS]);
     for (const move of AWAITING_CONTRACTS) assert.equal(waiting.get(move), 'same', move);
 });
