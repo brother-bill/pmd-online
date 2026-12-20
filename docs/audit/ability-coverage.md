@@ -9,17 +9,17 @@ it, and how many species rely on it (player reports, Discord pass dec7,
 currently non functional"). The owner's call (2026-12-06): audit first, then
 implement the missing ones, most common first, and no hidden-ability swaps.
 
-A Pokémon holds BOTH of its species' regular abilities at once (`eosAbilities`;
-generation 4's pair for the Explorers of Sky dex, today's for the rest). A hidden
-ability is never held, so none is counted. A Mega forme holds its one ability.
+A Pokémon holds BOTH of its species' regular abilities at once (`eosAbilities`:
+slots 0 and 1 of today's dex, for every species). A hidden ability is never
+held, so none is counted. A Mega forme holds its one ability.
 Counts cover every species in the dex; **bold** names, and the "In game" counts,
 are the species a player meets: a dungeon spawn table, a quiz starter or a partner.
 
 ## Summary
 
-- **262** abilities are held by **1073** species and Mega formes.
-- Works: **207** abilities, held by 1197 bodies (1045 in game).
-- Works (damage roll): **47** abilities, held by 349 bodies (327 in game).
+- **264** abilities are held by **1073** species and Mega formes.
+- Works: **208** abilities, held by 1207 bodies (1055 in game).
+- Works (damage roll): **48** abilities, held by 350 bodies (328 in game).
 - Damage half only, undocumented: **0** abilities, held by 0 bodies (0 in game).
 - Does nothing: **0** abilities, held by 0 bodies (0 in game).
 - Declined, with a reason: **8** abilities, held by 46 bodies (42 in game).
@@ -94,7 +94,7 @@ Every ability they hold does nothing or is declined.
 
 | Ability | State | In game | Dex |
 |---|---|---|---|
-| Levitate | Works | 34 | 35 |
+| Levitate | Works | 33 | 34 |
 | Keen Eye | Works | 32 | 34 |
 | Swift Swim | Works | 32 | 33 |
 | Sturdy | Works | 31 | 35 |
@@ -107,7 +107,7 @@ Every ability they hold does nothing or is declined.
 | Inner Focus | Works | 22 | 25 |
 | Own Tempo | Works | 22 | 22 |
 | Run Away | Works | 21 | 22 |
-| Oblivious | Works | 19 | 19 |
+| Oblivious | Works | 20 | 20 |
 | Shed Skin | Works | 19 | 19 |
 | Static | Works | 19 | 19 |
 | Thick Fat | Works (damage roll) | 19 | 19 |
@@ -120,9 +120,9 @@ Every ability they hold does nothing or is declined.
 | Shell Armor | Works | 16 | 19 |
 | Synchronize | Works | 15 | 17 |
 | Water Absorb | Works | 15 | 17 |
-| Early Bird | Works | 15 | 15 |
 | Gluttony | Works | 14 | 16 |
 | Insomnia | Works | 14 | 15 |
+| Early Bird | Works | 14 | 14 |
 | Mold Breaker | Works | 14 | 14 |
 | Rivalry | Works (damage roll) | 14 | 14 |
 | Pressure | Works | 13 | 24 |
@@ -136,13 +136,13 @@ Every ability they hold does nothing or is declined.
 | Hyper Cutter | Works | 11 | 11 |
 | Ice Body | Works | 11 | 11 |
 | Shield Dust | Works | 11 | 11 |
+| Hydration | Works | 10 | 13 |
 | Lightning Rod | Works | 10 | 12 |
 | Sheer Force | Works (damage roll) | 10 | 11 |
 | Technician | Works (damage roll) | 10 | 11 |
 | Snow Cloak | Works | 10 | 10 |
 | Soundproof | Works | 10 | 10 |
 | Clear Body | Works | 9 | 13 |
-| Hydration | Works | 9 | 12 |
 | Unburden | Works | 9 | 10 |
 | Volt Absorb | Works | 9 | 10 |
 | Infiltrator | Works | 9 | 9 |
@@ -159,6 +159,7 @@ Every ability they hold does nothing or is declined.
 | Prankster | Works | 7 | 9 |
 | Iron Fist | Works (damage roll) | 7 | 8 |
 | Unnerve | Works | 7 | 8 |
+| Competitive | Works | 7 | 7 |
 | Magic Guard | Works | 7 | 7 |
 | Overcoat | Works | 7 | 7 |
 | Vital Spirit | Works | 7 | 7 |
@@ -207,7 +208,7 @@ Every ability they hold does nothing or is declined.
 | Scrappy | Works (damage roll) | 3 | 4 |
 | Anger Point | Works | 3 | 3 |
 | Arena Trap | Works | 3 | 3 |
-| Competitive | Works | 3 | 3 |
+| Drought | Works | 3 | 3 |
 | Filter | Works (damage roll) | 3 | 3 |
 | Honey Gather | Works | 3 | 3 |
 | Iron Barbs | Works | 3 | 3 |
@@ -227,6 +228,7 @@ Every ability they hold does nothing or is declined.
 | White Smoke | Works | 3 | 3 |
 | Protosynthesis | Works | 2 | 10 |
 | Solid Rock | Works (damage roll) | 2 | 4 |
+| Cursed Body | Works | 2 | 3 |
 | Heatproof | Works (damage roll) | 2 | 3 |
 | Magic Bounce | Works | 2 | 3 |
 | Telepathy | Works | 2 | 3 |
@@ -236,13 +238,13 @@ Every ability they hold does nothing or is declined.
 | Corrosion | Works | 2 | 2 |
 | Cotton Down | Works | 2 | 2 |
 | Defeatist | Works (damage roll) | 2 | 2 |
-| Drought | Works | 2 | 2 |
 | Gooey | Works | 2 | 2 |
 | Hospitality | Works | 2 | 2 |
 | Illusion | Works | 2 | 2 |
 | Immunity | Works | 2 | 2 |
 | Merciless | Works | 2 | 2 |
 | Mummy | Works | 2 | 2 |
+| Neutralizing Gas | Works | 2 | 2 |
 | Normalize | Works | 2 | 2 |
 | Pixilate | Works (damage roll) | 2 | 2 |
 | Poison Heal | Works | 2 | 2 |
@@ -254,7 +256,8 @@ Every ability they hold does nothing or is declined.
 | Water Compaction | Works | 2 | 2 |
 | Wind Power | Works | 2 | 2 |
 | Motor Drive | Works | 1 | 3 |
-| Cursed Body | Works | 1 | 2 |
+| Wind Rider | Works | 1 | 3 |
+| Drizzle | Works | 1 | 2 |
 | Mycelium Might | Works | 1 | 2 |
 | Armor Tail | Works | 1 | 1 |
 | Aroma Veil | Works | 1 | 1 |
@@ -290,6 +293,7 @@ Every ability they hold does nothing or is declined.
 | Receiver | Works | 1 | 1 |
 | Schooling | Works | 1 | 1 |
 | Seed Sower | Works | 1 | 1 |
+| Sharpness | Works (damage roll) | 1 | 1 |
 | Shields Down | Works | 1 | 1 |
 | Stall | Works | 1 | 1 |
 | Stance Change | Works | 1 | 1 |
@@ -308,7 +312,6 @@ Every ability they hold does nothing or is declined.
 | Steam Engine | Works | 0 | 3 |
 | Toxic Chain | Works | 0 | 3 |
 | Stakeout | Works | 0 | 2 |
-| Wind Rider | Works | 0 | 2 |
 | Air Lock | Works | 0 | 1 |
 | Anger Shell | Works | 0 | 1 |
 | Aura Break | Works | 0 | 1 |
@@ -318,7 +321,6 @@ Every ability they hold does nothing or is declined.
 | Dauntless Shield | Works | 0 | 1 |
 | Delta Stream | Works | 0 | 1 |
 | Dragon's Maw | Works (damage roll) | 0 | 1 |
-| Drizzle | Works | 0 | 1 |
 | Electric Surge | Works | 0 | 1 |
 | Fairy Aura | Works | 0 | 1 |
 | Full Metal Body | Works | 0 | 1 |

@@ -128,12 +128,13 @@ function todaysValues(name: string) {
             const volatileStages = dexSecondary.volatileStatus ? DEX_VOLATILE_STAGES[String(dexSecondary.volatileStatus)] : undefined;
             const secondary = volatileStages ? { chance: dexSecondary.chance, boosts: volatileStages } as typeof dexSecondary : dexSecondary;
             const lays = secondary.volatileStatus ?? secondary.status;
-            const laid = lays ? mapDexStatus(String(lays)) : null;
+            // Throat Chop's bare secondary lays one fixed state (doc 83 §3.11).
+            const laid = id === 'throatchop' ? 'throatChop' : lays ? mapDexStatus(String(lays)) : null;
             const dexPercent = secondary.chance ?? 100;
             // A bare secondary (a chance and nothing to lay) picks a status
             // from the status rule file's list (Tri Attack, Dire Claw).
             const bare = !lays && !secondary.boosts && !secondary.self?.boosts;
-            const laysOneOf = bare ? (RANDOM_STATUS_EFFECTS[id] ?? null) : null;
+            const laysOneOf = bare && !laid ? (RANDOM_STATUS_EFFECTS[id] ?? null) : null;
             // The cringe ticket's rule (#2230) and the status ticket's: an own
             // EoS chance for the status, otherwise the dex's, a cringe held to
             // its cap and, on a move EoS never had, a turn-costing status to

@@ -5,11 +5,14 @@ decision (job 5195): rxdb 17's free tier caps open collections at 13,
 pmd-online opens 15 (COL23), and there will be no license-limit patch and no
 premium plugin. Job 5210 closed the audit findings on 16.21.1 with the
 `rxdb>firebase` and `rxdb>ajv` overrides in `pnpm-workspace.yaml`.
-**Status: approved 2026-12-20, not built.** The owner approved §9 on #7231
-on 2026-12-20: "approve doc 74 §9 as written (one pmdLocal, keep
-quizAnswers rows, fix-forward rollback, no return to RxDB 16)". §9 records
-the three answers, §6.3 the decision on DM5, and §8 the six tickets filed
-under #7231. Line numbers were read at `8c8419dd` and will drift._
+**Status: switch built, rxdb 16** (2026-12-20, §8.4's as-built notes): the
+save opens ten collections on rxdb 16.21.1, and a pre-merge save is folded on
+its first open. The rxdb 17 bump (§8.5) waits for the switch to be deployed.
+The owner approved §9 on #7231 on 2026-12-20: "approve doc 74 §9 as written
+(one pmdLocal, keep quizAnswers rows, fix-forward rollback, no return to
+RxDB 16)". §9 records the three answers, §6.3 the decision on DM5, and §8 the
+six tickets filed under #7231. Line numbers were read at `8c8419dd` and will
+drift._
 
 ---
 
@@ -641,6 +644,60 @@ nobody reads.
   `generate:save-schema-fixture` that §7.1 reads landed with §8.3);
 - doc 09 §1's table and CLAUDE.md's save-schema bullet.
 
+As built (2026-12-20, on rxdb 16.21.1):
+
+- `saveCollections()` opens ten: the nine at their versions and `pmdLocal`
+  v0. The regenerated fixture shows no new previous version for any of the
+  nine and drops the six; its retired section did not move. `saveFolds()`
+  (`database.service.ts`) is `RETIRED_SAVE_COLLECTIONS` mapped to
+  `SaveFold`s into `pmdLocal` in §5.2's order, and `DatabaseService` passes
+  it to `openSaveDatabase`. An orphan goes to Sentry as a warning with the
+  fingerprint `['save-db-fold-orphan', from]` (`reportFoldOrphan`). The six
+  retired schemas are non-exported constants in `database.schema.ts`, kept
+  because `pmdLocalSchema`'s sub-schemas are their `properties` and
+  `required`. The generator now reads git's last copy of each for the
+  retired section.
+- The six users changed only where they get their collection:
+  `PendingGrantStore`, `UnlockLedgerStore`, `FurnitureTransferJournal`,
+  `TradeLedgerService`, `InstallIdService`, and `DatabaseService`'s
+  `saveQuizAnswer` and `clearTutorialSkipGrants`. The store specs ran
+  unchanged. A dozen specs that hand-build their collection map wrap it in
+  `withFakeLocal` (`database.testing.ts`), and the restore double
+  (`restore-db.testing.ts`) gained the same `pmdLocal` view.
+- **A CONFLICT keeps its old shape.** On `pmdLocal` RxDB's CONFLICT names
+  the stored `pmdLocal` document, so `storedDocOnConflict(error, 'main')`
+  would have stopped finding the install row another tab minted
+  (PMD-ONLINE-4J). `localRows.insert` rewrites the conflict's
+  `documentInDb` to the row under its kind (`rowConflict`), and
+  `local-rows.spec.ts` pins it against a real RxDB.
+- **`resetSave` wipes `pmdLocal` by kind**: `RESET_WIPES_LOCAL_KINDS`
+  (grant, unlock, transfer, trade) go, and `RESET_KEEPS_LOCAL_KINDS`
+  (install, quiz) stay (`save.service.ts`). Its wipe by name used to skip a
+  missing name in silence, which after the switch would have kept every
+  ledger row. It now throws on a name the save does not open.
+  `reset-save-local-kinds.spec.ts` fails if any of the four survives a
+  reset, or if a kind is in neither list.
+- **The fold's removal deletes the retired databases.** `saveStorageVersions`
+  lists each retired name above any version it was stored at, so
+  `retireMigratedStorage` deletes their IndexedDB databases after
+  `removeCollectionStorages`, as it does after a migration. That is what
+  gives a tab still on the pre-merge build its "save closed, reload" prompt
+  (§5.5). Without it, that tab only had RxDB close its collections under it.
+- §7.1 is `database.fold-round-trip.spec.ts`. It builds the 15-collection
+  save in two batches (9 and 6), folds it, reads every row back through
+  `localRows`, checks the nine and the retired meta documents, and checks
+  that a second open writes nothing. It covers the v0 + v1 `quizAnswers`
+  case. It measures the open's peak `OPEN_COLLECTIONS` as what that open
+  added (10), because vitest's `isolate: false` can leave other spec
+  files' databases open in the same worker. §7.3 is
+  `save-collection-cap.spec.ts`. In §7.4 the round-trip `SAMPLES` moved to
+  `save-samples.testing.ts`, so the two specs share them, and `pmdLocal`
+  holds one row per kind. The schema spec's three retired blocks assert on
+  the sub-schemas.
+- §7.6 holds: no new browser test. `save-deleted-mid-open.spec.ts` stalls
+  the open's first transaction on `pmdLocal` now, where it stalled
+  `quizAnswers`.
+
 ### §8.5 The rxdb 17 bump
 
 It can only start after §8.4 is deployed.
@@ -715,9 +772,8 @@ The owner answered all three on #7231 on 2026-12-20, each as recommended.
 
 ## §10 Open items
 
-Approved 2026-12-20; on that date `rxdb` is still `^16.21.1` and no
-`pmdLocal` collection exists, and the fold engine landed the same day
-(#3152). One bullet per ticket under #7231 after this one, in build order
+Approved 2026-12-20. The fold engine (#3152), the schema and adapter and the
+switch all landed the same day, on `rxdb` `^16.21.1`. One bullet per ticket under #7231 after this one, in build order
 (§8). Each open bullet carries the parent's id, #7231: the
 children's own ids could not be read where this was written (the board's
 API needs an admin session, and #7231 is not a GitHub issue). Each ticket
@@ -735,10 +791,10 @@ holds the bullets to the parent.
   `FakeCollection` adapter, and proof that z-schema enforces each kind's
   nested `required` and that no row `localRows` writes lacks its kind's
   sub-object. It also landed the fixture's `retired` section.
-- #7231 The switch, in one PR (§8.4): the six stores onto the adapter,
-  `pmdLocal` and `saveFolds()` registered, §7.1, §7.3, doc 09 §1 and
-  CLAUDE.md. The `retired` section of `generate:save-schema-fixture`
-  that §7.1 reads is already there (§8.3).
+- none (built 2026-12-20; its own id could not be read here either) The
+  switch (§8.4): the six stores onto the adapter, `pmdLocal` and
+  `saveFolds()` registered, the reset's wipe by kind, §7.1, §7.3, §7.4,
+  doc 09 §1 and CLAUDE.md. Its as-built notes are in §8.4.
 - #7231 The rxdb 17 bump (§8.5), after the switch is deployed: the Dexie
   patch ported, §7.5, no return to 16 recorded in its as-built notes, this
   doc's status to "built".

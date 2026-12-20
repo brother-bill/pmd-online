@@ -31,6 +31,11 @@ const CASES = [
     { dungeonId: 'tiny-woods', floor: 3, seed: 123456789 },
     { dungeonId: 'surrounded-sea', floor: 1, seed: -42 },
     { dungeonId: 'sky-tower', floor: 5, seed: 0x5eed1234 },
+    // Added with v21: a DL 21 floor with a Monster House (36 tiles at 46-51,
+    // 22-27) and a DL 9 floor, the two bands v21 moved and none of the three
+    // above covered.
+    { dungeonId: 'sky-tower', floor: 3, seed: 26 },
+    { dungeonId: 'lightning-field', floor: 2, seed: 20261219 },
 ] as const;
 
 /**
@@ -39,7 +44,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 20;
+const PINNED_GENERATOR_VERSION = 21;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -141,6 +146,17 @@ const PINNED: Record<string, number> = {
     'tiny-woods@3#123456789': 1312936078,
     'surrounded-sea@1#-42': 535034196,
     'sky-tower@5#1592594996': 3529741435,
+    // v21 (player report 2026-12-19: six traps in one small room). A Monster
+    // House lays at most `houseTrapMax` traps (2 from DL 15, 1 at DL 12-14,
+    // none below), and DL 9-11's trap density went 1 → 2 (one trap a floor,
+    // owner on #5508). None of the three floors above moved: Tiny Woods lays
+    // no traps, Surrounded Sea B1F and Sky Tower B5F build no house. So two
+    // floors that do were added. Sky Tower B3F seed 26 has a house that laid
+    // four traps on v20 (47,25 48,27 50,25 51,22) and lays two (its hash was
+    // 2053463254 on v20). Lightning Field B2F (DL 9) laid no trap on v20 and
+    // lays one, a Chestnut Trap at 21,5.
+    'sky-tower@3#26': 1474619709,
+    'lightning-field@2#20261219': 2140115401,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;
