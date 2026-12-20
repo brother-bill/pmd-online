@@ -54,7 +54,7 @@ export type LootBand = FloorLootConfig['bands'][number]['band'];
  * `Record` over every tag, so a new `ThemeTag` fails typecheck here until
  * somebody places it.
  */
-const LOOT_THEME_BY_TAG: Readonly<Record<ThemeTag, ThemedLootTheme>> = {
+export const LOOT_THEME_BY_TAG: Readonly<Record<ThemeTag, ThemedLootTheme>> = {
     forest: 'orchard',
     jungle: 'orchard',
     grass: 'orchard',

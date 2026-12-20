@@ -81,6 +81,7 @@ import {
     EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_SECTION, TREASURE_SECTION_ID,
 } from './wiki-treasure.content';
 import { FRIEND_AREAS_SECTION, FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
+import { FLOOR_LOOT_SECTION, FLOOR_LOOT_SECTION_ID } from './wiki-floor-loot.content';
 import { EGG_BOARD_CHANCE, EGG_HATCH_SLACK_MINUTES } from '@singularity/pmd-contracts';
 import { EOS_EXCLUSIVE_ITEMS } from '../../shared/config/exclusive-items/eos-exclusive-items.generated';
 import { SHOPS_SECTION, SHOPS_SECTION_ID, TM_TUTOR_PRICE_WORDS } from './wiki-shops.content';
@@ -2319,6 +2320,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 section('exploring', 'Dungeons and the world map: pick a dungeon, clear its floors, beat the boss.'),
                 section('floors', 'Generated floors with shops, Monster Houses, hidden stairs and weather.'),
                 section(FLOOR_GENERATION_SECTION_ID, 'How floors are generated at each dungeon level: size, traps, Pokémon, items and lakes.'),
+                section(FLOOR_LOOT_SECTION_ID, 'Each dungeon’s loot pool: every item its floors can lay, and the chance of each.'),
                 section('battle', 'Grid battles with the Mystery Dungeon type chart and damage math.'),
                 section('moves', `${commas(MOVE_SUPPORT.implemented)} moves, each with its own reach on the grid.`),
                 section('items', 'Food, seeds, orbs, held items and Mega stones.'),
@@ -2471,6 +2473,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             more: { table: SECRET_BAZAAR_TABLE },
             links: [
                 section(FLOOR_GENERATION_SECTION_ID, 'How many traps, Pokémon and items a floor has at each dungeon level'),
+                section(FLOOR_LOOT_SECTION_ID, 'Which items each dungeon’s floors lay, and how often'),
                 section('where-pokemon-live', 'Which Pokémon live in each dungeon'),
                 section('shiny', 'Shiny Pokémon: every way to get one'),
             ] },
@@ -2508,6 +2511,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Settings by dungeon level', finder: 'floor-generation' },
         ],
     },
+    FLOOR_LOOT_SECTION,
     {
         id: 'traps', title: 'Traps & tiles',
         summary: `${TRAP_COUNTS.traps} traps, and ${TRAP_COUNTS.tiles === 1 ? 'one tile that helps' : `${TRAP_COUNTS.tiles} tiles that help`}.`,
@@ -2812,7 +2816,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A lookalike lies among the other items on the floors of the dungeons named after the Explorers of Sky dungeons that hold it. On those floors each one is about one floor item in ${Math.round(100 / Math.max(...LOOKALIKE_PERCENTS))} to one in ${Math.round(100 / Math.min(...LOOKALIKE_PERCENTS))}: Explorers of Sky’s own odds where they are known, and a guess under its rarest where they are not.`,
                 `The Y-Ray Specs lie on no floor. Kecleon sells them at his dungeon stalls from dungeon level ${BALANCE.stallMinDungeonLevel['yray_specs']}, and never in town.`,
             ], table: LOOKALIKE_TABLE,
-            links: [{ label: 'Lookalike items in Explorers of Sky (Bulbapedia)', href: 'https://bulbapedia.bulbagarden.net/wiki/Lookalike_item' }] },
+            links: [
+                section(FLOOR_LOOT_SECTION_ID, 'Loot on dungeon floors: which dungeons lay each lookalike'),
+                { label: 'Lookalike items in Explorers of Sky (Bulbapedia)', href: 'https://bulbapedia.bulbagarden.net/wiki/Lookalike_item' },
+            ] },
             { title: 'Keys, deposit boxes and the Link Box', paragraphs: [
                 'A Key opens one sealed staircase. Keys are found on floors, rarely, and Kecleon never sells them.',
                 'A Link Box pays for one link between two moves. The green Kecleon sells them.',
