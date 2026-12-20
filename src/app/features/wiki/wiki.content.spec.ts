@@ -729,10 +729,18 @@ describe('player wiki derived tables', () => {
         expect(XRAY_ITEMS.length).toBeGreaterThan(0);
         expect(ZOOM_ITEMS.length).toBeGreaterThan(0);
         for (const item of XRAY_ITEMS) {
-            for (const kind of minimapRevealsFor(item.id) as readonly string[]) expect(['items', 'foes', 'buried']).toContain(kind);
+            for (const kind of minimapRevealsFor(item.id) as readonly string[]) expect(['items', 'foes', 'buried', 'traps']).toContain(kind);
         }
         for (const item of ZOOM_ITEMS) expect(canZoomDungeon(item.id), item.name).toBe(true);
         expect(canZoomDungeon(null)).toBe(!BALANCE.dungeonZoomRequiresSpecs);
+    });
+
+    it('says the Goggle Specs show every trap on the map only, in the held table', () => {
+        const goggles = XRAY_ITEMS.filter(i => minimapRevealsFor(i.id).includes('traps'));
+        expect(goggles.map(i => i.id)).toEqual(['goggle_specs']);
+        const row = HELD_TABLE.rows.find(([name]) => name === 'Goggle Specs');
+        expect(row?.[1]).toContain('the minimap shows every trap');
+        expect(row?.[1]).toContain('an unfound trap is still hidden on the floor');
     });
 
     it('says the X-Ray Specs mark buried items in the held table', () => {

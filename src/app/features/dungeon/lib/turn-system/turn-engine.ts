@@ -225,9 +225,17 @@ import {
 import { activeTerrain, floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 
-/** Weather chip passes this body by: its type, Overcoat, or Magic Guard (only a direct hit hurts it). */
+/**
+ * Weather chip passes this body by: its type, Overcoat, Magic Guard (only a
+ * direct hit hurts it), or a held Weather Band (doc 06 §3.13; `heldBonuses`,
+ * so Klutz turns it off).
+ */
 function chipImmune(entity: DungeonEntity, weather: string | null | undefined): boolean {
-    return weatherChipImmune(entity.stats.types, weather) || abilityBlocksWeatherChip(entity);
+    return (
+        weatherChipImmune(entity.stats.types, weather) ||
+        abilityBlocksWeatherChip(entity) ||
+        heldBonuses(entity)?.weatherProof === true
+    );
 }
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
@@ -9628,8 +9636,8 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Stairs + live floor items + seen traps + buried items for the minimap (cheap; runs
-     * per step). A hidden staircase joins the map the moment it has been
+     * Stairs + live floor items + seen traps + buried items + unfound traps
+     * for the minimap (cheap; runs per step). A hidden staircase joins the map the moment it has been
      * SEEN and stays there — the PMD promise that the minimap never forgets.
      *
      * Traps join it the moment the floor gives one up, by any of the routes
@@ -9644,20 +9652,21 @@ export class TurnEngine implements TurnEngineContext {
      * symbol would be worse than no marker at all.
      */
     private syncMinimapPois(): void {
+        const hazards = this.dungeonState.getTrapLocations().filter(t => trapDef(t.trapType)?.kind !== 'tile');
         this.store.setMinimapPois(
             this.dungeonState
                 .getStairLocations()
                 .filter(s => !s.hidden || s.seen)
                 .map(s => ({ x: s.x, y: s.y, hidden: s.hidden })),
             this.dungeonState.getItemLocations(),
-            this.dungeonState
-                .getTrapLocations()
-                .filter(t => t.revealed && trapDef(t.trapType)?.kind !== 'tile')
-                .map(t => ({ x: t.x, y: t.y, trapType: t.trapType })),
+            hazards.filter(t => t.revealed).map(t => ({ x: t.x, y: t.y, trapType: t.trapType })),
             // Every buried item, unfiltered: whether the map may SHOW one is
             // the minimap's `shows('buried', …)`, which only X-Ray Specs
             // open. One dug out or taken leaves this list on the next sync.
             this.dungeonState.getBuriedItemLocations().map(b => ({ x: b.x, y: b.y })),
+            // Every hazard nobody has found, the same way: only the Goggle
+            // Specs' `traps` reveal draws one (doc 06 §3.13).
+            hazards.filter(t => !t.revealed).map(t => ({ x: t.x, y: t.y })),
         );
     }
 

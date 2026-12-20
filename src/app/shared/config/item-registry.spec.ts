@@ -420,7 +420,7 @@ describe('the Specs (doc 06 §3.7–§3.8)', () => {
             for (const def of Object.values(ITEM_REGISTRY)) {
                 expect(
                     (def.held?.revealsOnMap ?? []).filter(
-                        r => r !== 'items' && r !== 'foes' && r !== 'buried',
+                        r => r !== 'items' && r !== 'foes' && r !== 'buried' && r !== 'traps',
                     ),
                     def.id,
                 ).toEqual([]);
@@ -552,9 +552,11 @@ describe('the lookalikes (doc 06 §3.12, #6643)', () => {
             const counterpart = lookalikeCounterpart(item);
             if (counterpart) expect(item.texture, item.id).toBe(counterpart.texture);
         }
-        // The two whose counterpart is not in this game wear a Specs or
-        // headwear icon no other row wears.
-        for (const id of ['gaggle_specs', 'no_slip_cap']) {
+        // The one whose counterpart is not in this game wears a headwear
+        // icon no other row wears. The Gaggle Specs did too until the Goggle
+        // Specs arrived (doc 06 §3.13), and now wear theirs.
+        expect(lookalikeCounterpart(byId('gaggle_specs'))?.id).toBe('goggle_specs');
+        for (const id of ['no_slip_cap']) {
             expect(lookalikeCounterpart(byId(id)), id).toBeUndefined();
             const others = Object.values(ITEM_REGISTRY).filter(item => item.id !== id && item.texture === byId(id).texture);
             expect(others, id).toEqual([]);
@@ -572,7 +574,7 @@ describe('the lookalikes (doc 06 §3.12, #6643)', () => {
             }
         }
         expect(describeItem('oren_berry')).toMatch(/^Restores 100 HP\./);
-        expect(describeItem('gaggle_specs')).toBe('Held: shows the traps on a floor on the map, even where you have not been...?');
+        expect(describeItem('gaggle_specs')).toBe('Give it to a team member to carry. Held: shows traps on the map, even where you have not been...?');
         expect(describeItem('no_slip_cap')).toBe('Held: keeps items from turning sticky...?');
         expect(describeItem(PLAIN_SEED_ITEM_ID)).toContain('no special effect');
     });

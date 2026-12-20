@@ -17,7 +17,7 @@ import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import { CAMPS } from '../../shared/config/terrain-registry';
-import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
+import type { ItemCategoryId, ItemDef, MinimapReveal } from '../../shared/config/item-registry';
 import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
 import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
 import { firstClearRp } from '../../shared/lib/rank/rank-engine';
@@ -926,9 +926,10 @@ function specsLine(item: ItemDef): string | null {
         const reach = BALANCE.xrayRevealRadiusTiles === null
             ? 'anywhere on the floor'
             : `within ${BALANCE.xrayRevealRadiusTiles} tiles`;
-        // Buried items are their own sentence: nothing else puts them on the
-        // map, so "explored or not" undersells them.
-        const open = reveals.filter(kind => kind !== 'buried');
+        // Buried items and traps are their own sentences: nothing else puts
+        // a buried item or an unfound trap on the map, so "explored or not"
+        // undersells them.
+        const open = reveals.filter(kind => kind !== 'buried' && kind !== 'traps');
         const lines: string[] = [];
         if (open.length > 0) {
             const what = listAnd(open.map(kind => REVEAL_WORDS[kind]));
@@ -937,6 +938,11 @@ function specsLine(item: ItemDef): string | null {
         if (reveals.includes('buried')) {
             lines.push(
                 `It also marks ${REVEAL_WORDS.buried} hidden in the walls ${reach} with a hollow triangle, which nothing else shows.`,
+            );
+        }
+        if (reveals.includes('traps')) {
+            lines.push(
+                `While the leader holds it, the minimap shows every trap ${reach}, found or not, explored or not. On the map only: an unfound trap is still hidden on the floor, and stepping on it still springs it.`,
             );
         }
         return lines.join(' ');
@@ -1050,6 +1056,14 @@ export const LOOKALIKE_TABLE: WikiTable = {
             lookalikeWhereFound(item.id),
             `${commas(item.sellPrice)} Poké`,
         ]),
+};
+
+/** What the Specs paragraph says each reveal family shows. */
+const SPECS_SHOW: Readonly<Record<MinimapReveal, string>> = {
+    items: 'items',
+    foes: 'Pokémon',
+    buried: 'items buried in the walls',
+    traps: 'every trap, found or not',
 };
 
 /** The Specs, found by the flags the engine reads, never by id. */
@@ -2762,11 +2776,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Held items', table: HELD_TABLE },
             { title: 'Throwing items and TMs', table: THROWABLE_TM_TABLE, links: [EXPLORERS_ITEM_PAGES.throwing] },
             { title: 'The Specs', paragraphs: [
-                `Only the leader’s held item counts. ${listAnd(XRAY_ITEMS.map(i => i.name))} show items, Pokémon and items buried in the walls on the minimap. ${listAnd(ZOOM_ITEMS.map(i => i.name))} unlock the dungeon camera zoom.`,
+                `Only the leader’s held item counts. ${XRAY_ITEMS.map(i => `On the minimap, ${i.name} show ${listAnd((i.held?.revealsOnMap ?? []).map(kind => SPECS_SHOW[kind]))}.`).join(' ')} ${listAnd(ZOOM_ITEMS.map(i => i.name))} unlock the dungeon camera zoom.`,
                 BALANCE.dungeonZoomRequiresSpecs
                     ? `Without them the dungeon camera stays at ×${BALANCE.dungeonZoom.base}. Town is not affected.`
                     : 'The dungeon camera zooms for everyone right now.',
-            ], difference: 'No item shows the stairs or unfound traps on the map. These glasses are PMD Online’s own.' },
+            ], difference: 'No item shows the stairs on the map. The zoom glasses are PMD Online’s own.' },
             { title: 'Mega stones and evolution items', paragraphs: MEGA_EVOLUTION_TEXT, table: STONE_TABLE,
             difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
