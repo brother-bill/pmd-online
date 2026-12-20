@@ -4,7 +4,11 @@
  *
  * NETCODE (doc 10): recruitment is OWNER-AUTHORITATIVE, not shared state. A wild
  * recruit joins the KILLER's own private roster, and `tryWildRecruit` only runs
- * for the local player's KO. The gameplayRng draw is part of that client's own
+ * for the local player's KO, on the KO'ing player's own client: through
+ * `defeatEntity` for a KO its own engine resolved, and through
+ * `settleOwnOrderedKill` for one the floor host resolved and ordered back (a
+ * non-host's strike, the host's own throw; doc 55 §4.4). The floor host never
+ * rolls for a teammate's KO. The gameplayRng draw is part of that client's own
  * post-generation stream (which already diverges per-client — enemy combat is
  * host-resolved and replicated, so puppets don't roll). No `recruited` protocol
  * event is needed and none should be added: broadcasting a private roster
