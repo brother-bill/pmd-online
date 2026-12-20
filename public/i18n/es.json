@@ -19462,6 +19462,7 @@
                 "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}.",
                 "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar.",
                 "dropped-carried": "¡A {{name}} se le cayó {{item}}!",
+                "pay-day-dropped": "¡A {{name}} se le cayeron {{amount}} Poké!",
                 "wild-picked-up": "¡{{name}} recogió {{item}}!"
             },
             "status": {
