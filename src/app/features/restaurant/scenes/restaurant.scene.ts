@@ -4,6 +4,7 @@ import type { DialogRef } from '@angular/cdk/dialog';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from '../../town/scenes/district/district.scene';
+import { dir8ToHeading } from '../../../shared/lib/grid/heading';
 import type { DistrictStationDef } from '../../../core/scenes/district-kit/district-stations';
 import type { DistrictDescriptor } from '../../../core/scenes/district-kit/district-descriptor';
 import { districtCacheKey } from '../../../core/scenes/district-kit/district-descriptor';
@@ -1540,6 +1541,22 @@ export class RestaurantScene extends DistrictScene {
         return this.kitchen ? [] : super.peersHere();
     }
 
+    /**
+     * During a service the walker is hidden and only dragged along with the
+     * chef (`tickService`): its velocity is zero and its heading is the one it
+     * had when the doors opened. Presence reports the chef's body instead, so
+     * whoever stands in the café without cooking in this service (a Zosma
+     * visitor in the lobby, a teammate while Spinda's shift runs solo) sees
+     * the cook walk and turn, not glide in an idle pose facing one way (owner
+     * 2026-12-19). A watcher has no chef, and reports its standing walker.
+     */
+    protected override presencePose(): { x: number; y: number; heading: number; moving: boolean } | null {
+        const kitchen = this.kitchen;
+        const chef = kitchen ? this.view?.poseOf(kitchen.self) : null;
+        if (!chef) return super.presencePose();
+        return { x: chef.x, y: chef.y, heading: dir8ToHeading(chef.facing), moving: chef.walking };
+    }
+
     protected override canDepart(_name: string): boolean {
         return !this.kitchen;
     }
@@ -2523,6 +2540,8 @@ export class RestaurantScene extends DistrictScene {
             blueprintId: state?.blueprintId ?? this.blueprintId,
             palette: this.palette.dungeonId,
             chefs: state?.chefs ?? [],
+            /** Each chef's body as the kitchen view draws it: walking, facing, the playing animation key. */
+            chefBodies: this.view?.snapshot() ?? [],
             orders: state?.orders ?? [],
             score: state?.score ?? {
                 takings: 0,

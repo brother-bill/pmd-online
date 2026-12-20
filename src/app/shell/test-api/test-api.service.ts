@@ -5069,6 +5069,12 @@ export class TestApiService implements TestApiHookSink {
                     maxHp: p.maxHp,
                     st: p.st ?? '',
                     stg: p.stg ?? '',
+                    // The pose a ghost is drawn from: where, which way, walking.
+                    x: p.x,
+                    y: p.y,
+                    dir: p.dir,
+                    hd: p.hd ?? null,
+                    mv: p.mv,
                 })),
 
             /**

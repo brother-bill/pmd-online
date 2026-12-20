@@ -3162,16 +3162,29 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const now = Date.now();
         if (now - this.lastPresenceSync < DistrictScene.PRESENCE_SEND_MS) return;
         this.lastPresenceSync = now;
-        const sprite = this.player?.sprite;
-        if (!sprite) return;
+        const pose = this.presencePose();
+        if (!pose) return;
         this.session.updateLocalStatus({
             location: this.descriptor.presence,
             placeKey: this.descriptor.placeKey ?? '',
             ...this.presenceExtras(),
             // 1/4-px floats, the heading and the `dir` derived from it (doc 73 phase P).
-            ...townPose(sprite.x, sprite.y, this.player.heading),
-            mv: this.player.isMoving ? 1 : 0,
+            ...townPose(pose.x, pose.y, pose.heading),
+            mv: pose.moving ? 1 : 0,
         });
+    }
+
+    /**
+     * Where this player stands, which way they face and whether they are
+     * walking, as everyone else's ghost of them is drawn: the walker's own,
+     * or null before it is built. A map whose player is sometimes another
+     * body overrides it (the café's chef during a service, whose walker is
+     * hidden and only dragged along).
+     */
+    protected presencePose(): { x: number; y: number; heading: number; moving: boolean } | null {
+        const sprite = this.player?.sprite;
+        if (!sprite) return null;
+        return { x: sprite.x, y: sprite.y, heading: this.player.heading, moving: this.player.isMoving };
     }
 
     /** Map-specific presence fields (the plot's `homeOwner`). */
