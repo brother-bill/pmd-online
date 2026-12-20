@@ -75,7 +75,7 @@ describe('the square entry: where the turn-in step sits', () => {
             player,
             run: { isActive: () => running },
             homeDeeds: { healGrantedPlot: async () => {}, recoverInterruptedPurchase: async () => null },
-            save: { ensureCampLedger: async () => {} },
+            save: { ensureCampLedger: async () => {}, pruneFreedPokemonRecords: async () => 0 },
             resolveFrozenRun: vi.fn(async () => {
                 order.push('frozen-run');
                 if (options.leavesAtFrozenRun) running = true;

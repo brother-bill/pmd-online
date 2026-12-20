@@ -3560,6 +3560,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.crashReports.reportRejection('hub/camp-ledger')(error);
         }
         if (!alive()) return;
+        // And once per save: the accessories and camp pleas an older save
+        // kept for Pokémon long since freed (freed-pokemon-records.ts).
+        // Silent; a save with nothing left behind only gets its stamp.
+        try {
+            await this.save.pruneFreedPokemonRecords();
+        } catch (error) {
+            this.crashReports.reportRejection('hub/freed-pokemon-records')(error);
+        }
+        if (!alive()) return;
         // And before the bank counter can quote a balance: a deed whose loan
         // left the vault but whose tier never reached the home — a tab closed
         // mid-purchase — is refunded here (doc 22 §1.1). Silent unless it
