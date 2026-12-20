@@ -1,7 +1,7 @@
 # 94. Spinda's spots: a pattern per Spinda, painted from a seed
 
-_Provenance: **an investigation with a prototype, for the owner to approve
-an approach from** (fleet job 10606, 2026-12-19, ticket #7054). The owner's
+_Provenance: **an investigation with a prototype; the owner approved
+approach A on 2026-12-20 (§11)** (fleet job 10606, 2026-12-19, ticket #7054). The owner's
 decision on #7054 (2026-12-19): build it, but investigate first. "Ideally
 its a programmable feature as we can't have this many sprites loaded. Maybe
 we can load in the patterns overtop base spinda?" They asked for findings, a
@@ -19,8 +19,8 @@ anything is built. **Nothing under `src/` is changed.** The evidence is
   SpriteCollab's head dot and a small table for Spinda (0327). The
   prototype does all eight facings, every frame, both coats and the
   portraits (§3 to §5, §8).
-- **Recommended: approach A, paint at load, with the painted copy repacked
-  to trimmed frames.** Each Spinda gets its own texture, painted once when
+- **Approach A, paint at load, with the painted copy repacked to trimmed
+  frames: recommended, and approved by the owner on 2026-12-20 (§11).** Each Spinda gets its own texture, painted once when
   it loads, from the same pure painter in Phaser, three.js and the DOM.
   Measured per Spinda: **1.09 MB** of RGBA for the dungeon set, 0.78 MB for
   the town player's set and 0.30 MB for a ghost in the square. Painting
@@ -360,6 +360,8 @@ body, and one pure painter for Phaser, three.js and the DOM. C saves
 to know about. B saves the rest, at the price of three implementations and
 a pass per object. The numbers do not argue against the plan's A.
 
+**Approved by the owner on 2026-12-20 (§11).**
+
 ## 7. Seeds
 
 The plan's proposal holds, with two amendments (marked **amended**):
@@ -459,7 +461,14 @@ in this plan.
 
 ## 11. The owner's decision
 
-Pending: the approach in §6.5, asked on #7054. The answer goes here.
+**Owner, 2026-12-20: "A, paint each Spinda's copy at load (repacked)."**
+
+So the build is §6.1 as written: one pure painter shared by
+`PokemonSpriteManager`, `PmdSpriteSheets` and the DOM, and a painted copy
+per Spinda, keyed by seed and coat, repacked to each frame's opaque box.
+The overlay (C) and the shader (B) are not built. The seed rules of §7,
+the portraits of §8 and the order of §10 stand as written; the trades of
+§9 stay outside this plan.
 
 ## Open items
 
@@ -469,4 +478,4 @@ Pending: the approach in §6.5, asked on #7054. The answer goes here.
 - #7054 build ticket 4, presence `sp`, then Zosma (§10.4): proposed from this doc
 - #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): proposed from this doc
 - #7054 trades keep the pattern (§9): not in this plan; filed only if the owner wants it
-- #7054 the owner's approval of §6.5's approach: pending (§11)
+- #7054 done, the owner's approval of §6.5's approach: approach A, 2026-12-20 (§11)
