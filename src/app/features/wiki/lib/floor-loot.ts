@@ -90,11 +90,6 @@ export function floorTileOdds(key: FloorLootKey): readonly FloorTileOdds[] {
     return rows;
 }
 
-/** The share of a floor's item tiles that are treasure (a Key or a deposit box), in every dungeon. */
-export function treasureTileShare(): number {
-    return notPile() * BALANCE.floorLoot.treasureShare;
-}
-
 // ─── Themes and bands ───
 
 /** The six themes, in `BALANCE.floorLoot.themeMultipliers` order. */
