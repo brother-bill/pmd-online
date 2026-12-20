@@ -716,7 +716,9 @@ not the team's leader) are not haiku.
   specific candidate species offers a gift of a line (a Torchic refusing to
   ford a puddle; a Gible biting the festival lantern), authors may add a
   per-species variant of that one line, keyed as an i18n sibling
-  (`<key>_species_<slug>`, the line's sibling, falling back to `<key>`; never `<key>.species_<slug>`, since a pack key cannot be both a string and a node, doc 60 §7 R9). Budget: garnish, never
+  (`<key>_species_<slug>` falling back to `<key>`; never
+  `<key>.species_<slug>`, since a pack key cannot be both a string and a
+  node, doc 60 §7 R9). Budget: garnish, never
   structure — the scene must play identically without the override.
 - **Cast names in dialog (shipped).** The Partner marker is
   `PmdProfile.partnerRosterId` (`libs/pmd-shared/pmd-contracts/src/save-schema.ts`,
