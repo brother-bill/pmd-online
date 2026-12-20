@@ -1,6 +1,6 @@
 /**
  * The story-sound run's table and its mastering math, offline (no ffmpeg,
- * no ElevenLabs): every unshipped row of the two configs has a brief here,
+ * no ElevenLabs): every story row of the two configs has a brief here,
  * each prompt is the config brief's word for word, and the gain, trim and
  * seam numbers do what `generate-story-sound.ts` says.
  * Run: `pnpm run test:dir scripts/audio/generate-story-sound.spec.ts` (or `test:dir scripts`).
@@ -39,19 +39,23 @@ function prose(file: string): string {
         .replace(/\s+/g, ' ');
 }
 
-test('every unshipped loop and story one-shot has a brief, under its own key', () => {
+test('every story loop and one-shot has a brief, under the key its config row plays', () => {
+    // Shipped or not: the files on the CDN were made from these briefs and
+    // uploaded under their keys, so a row that drifted from its brief would
+    // ask for a key nobody uploaded.
     const briefs = new Map(STORY_SOUND_BRIEFS.map(brief => [brief.id, brief]));
     for (const track of AMBIENCE_TRACKS) {
-        if (track.shipped || !track.file) continue;
         const brief = briefs.get(track.id);
-        assert.ok(brief, `${track.id} is unshipped and has no row in story-sound-briefs.ts`);
+        if (!brief) {
+            assert.ok(track.shipped, `${track.id} is unshipped and has no row in story-sound-briefs.ts`);
+            continue;
+        }
         assert.equal(brief.key, track.file, track.id);
         assert.equal(brief.master, 'loop', track.id);
     }
     for (const [id, row] of Object.entries(STORY_SFX)) {
-        if (row.shipped) continue;
         const brief = briefs.get(id);
-        assert.ok(brief, `STORY_SFX.${id} is unshipped and has no row in story-sound-briefs.ts`);
+        assert.ok(brief, `STORY_SFX.${id} has no row in story-sound-briefs.ts`);
         assert.equal(brief.key, battleSfxPath(row.key), id);
         assert.equal(brief.master, 'one-shot', id);
     }

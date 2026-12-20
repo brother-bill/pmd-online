@@ -1475,8 +1475,8 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       lines say them (staged props). The bells' ring on an emote is built
       too (2026-12-14, #6705, `emote-bell.ts`): in town, an emote on the
       player's own walker rings the Partner's bell once the hero holds it,
-      once as the emote starts, with THE bell's sound (its stand-in until
-      its file ships, Open items' "Sound, generated"). Chime's bell rings on nobody, because the
+      once as the emote starts, with THE bell's sound (its own sourced
+      ring since 2026-12-20, Open items' "Sound, generated"). Chime's bell rings on nobody, because the
       Partner has no emote of their own in town (§27).
     - **The little dance** (item 9): built 2026-12-14 (#6706, #6708). One
       choreography any species can do (`little-dance.ts`): one stride frame
@@ -1609,10 +1609,11 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       scenes' paintings, not screenshots: two of Act 2's moments (Jirachi
       at Wish Cave, the old well) have no painting and stand on a dark
       panel.
-    - **The bell's sound** (item 12): the stand-in is `EVT_Assembly_Bell`
-      (`BELL_RING_SFX`, `STORY_SFX.bell`) until the sourced ring lands.
-      The "name returned" stinger at A4-7a is its own row since 2026-12-13
-      (`STORY_SFX.nameReturned`), on a stand-in until it is made.
+    - **The bell's sound** (item 12): the sourced ring `EVT_Story_Bell`
+      (`STORY_SFX.bell`) since 2026-12-20; the stand-in was
+      `EVT_Assembly_Bell`. The "name returned" stinger at A4-7a is its own
+      row since 2026-12-13 (`STORY_SFX.nameReturned`), its own
+      `EVT_Name_Returned` since 2026-12-20.
     - **Tyranitar as a guest ally**: built 2026-12-15 (§26). The Lost and
       Found's Chime counts "One, two, three." with him beside the team and
       "One, two." without, and the walk stages him a step behind the pair.
@@ -2166,10 +2167,10 @@ the green one at the Kecleon shop first:
 15. **Mercy is HP, not turns**: a `kind` answer makes that friend 70% of its
     HP (`BALANCE.loyalMercyHpScale`) in a solo run, the nearest the one
     fight gets to "breaks one turn sooner". A party plays full HP.
-16. **The bell's ring is a stand-in** (`EVT_Assembly_Bell`) until the
-    sourced sound lands; it is played in the farewell, on the hill and,
-    since 2026-12-14, when the hero emotes in town holding the Partner's
-    bell (#6705).
+16. **The bell's ring was a stand-in** (`EVT_Assembly_Bell`) until the
+    sourced sound landed on 2026-12-20 (`EVT_Story_Bell`, #6495); it is
+    played in the farewell, on the hill and, since 2026-12-14, when the
+    hero emotes in town holding the Partner's bell (#6705).
 17. **Someone small** speaks as a Togekiss under the nameplate "Someone
     small" (§17 Q1).
 18. **Pecharunt stands by the Old Well, not at a lantern wall** (A4-7e,
@@ -2886,7 +2887,7 @@ the owner kept it on 2026-12-19 (doc 68's Open items, #5072).
   (A4-5c) are asked on the Vow page (`story-vow-page.ts`, beside the story
   box); the screen is doc 68 §3.4's. The pen sound is a stand-in, the text
   crawl's blip (`vowPen`); generating the real one is doc 70's Open items,
-  "Sound, generated".
+  "The Vow pen's sound".
 - #6488 done **A party member before the festival** at Pecharunt (§16.1):
   they meet the wild Pecharunt, and their save keeps nothing of the finale.
 - #6490 done **Quests gated on a beat** (item 16): `requires.beat`, and
@@ -2914,24 +2915,23 @@ the owner kept it on 2026-12-19 (doc 68's Open items, #5072).
   Phase 1 as three waves, and the hoard visibly lifting, all built
   2026-12-14 (§15 item 20).
 - #6495 done **Sound, wired** (items 10, 18): since 2026-12-13. The
-  ticket closed with nothing generated; what is left is the next bullet.
-- none (proposed as a fleet ticket by job 10667, with doc 70's) **Sound,
-  generated** (items 10, 18). The loops are `shipped: false` rows in `ambience-registry.ts` (Harrowfield,
-  Lastlight, the walk, the Return and Evensong through their score rows;
-  Apple Woods, the Paths, Uproar Forest and the Chasm through their Keeper
-  scenes), and the one-shots are `STORY_SFX` (`story-sound.config.ts`): the
-  crossing's kitchen, the lamp catching, the mask's clack, the rising rush,
-  THE bell and the "name returned" stinger, each with its brief. Until a
-  file ships, THE bell plays the `EVT_Assembly_Bell` stand-in (the town's
-  other bells keep it for good, `TOWN_BELL_SFX`), the stinger plays
-  `_UNK_DUN_Twinkle` at A4-7a, and the rest are silent. Since 2026-12-19
-  THE bell is sourced: the single strike of a 15 cm bell from a
+  ticket closed with nothing generated; the next bullet generated it.
+- #6495 done **Sound, generated** (items 10, 18), with doc 70's: since
+  2026-12-20 every file is on the CDN and every row says `shipped: true`.
+  The loops are rows in `ambience-registry.ts` (Harrowfield, Lastlight,
+  the walk, the Return and Evensong through their score rows; Apple Woods,
+  the Paths, Uproar Forest and the Chasm through their Keeper scenes), and
+  the one-shots are `STORY_SFX` (`story-sound.config.ts`, keys in
+  `battle-sfx-keys.ts`): the crossing's kitchen, the lamp catching, the
+  mask's clack, the rising rush, THE bell and the "name returned" stinger.
+  THE bell is sourced, the single strike of a 15 cm bell from a
   public-domain recording (PDSounds 517, on Wikimedia Commons; `HAND_BELL`
-  in `scripts/audio/story-sound-briefs.ts`), mastered into
-  `cdn-upload/sound/battle/EVT_Story_Bell.mp3` and waiting on the upload.
-  Everything else is one command, `pnpm run generate:story-sound`, on the
-  owner's ElevenLabs subscription. What is left is that run, the audition,
-  the uploads and flipping each row.
+  in `scripts/audio/story-sound-briefs.ts`), and no longer shares the
+  `EVT_Assembly_Bell` stand-in, which the town's other bells keep for good
+  (`TOWN_BELL_SFX`); the stinger at A4-7a is its own `EVT_Name_Returned`,
+  no longer `_UNK_DUN_Twinkle`. The owner generated the rest with
+  `pnpm run generate:story-sound` and uploaded all of them; each file has
+  its row in `public/asset-attribution/audio.json`.
 - #6496 done **Act 4's pieces left** (items 3, 6, 8, 9, 11, 13 and 15):
   the key items and the bell ringing on an emote, the little dance and
   its emote, the choral oath box, the Return's rising voices, the credits

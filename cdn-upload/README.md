@@ -4,7 +4,7 @@ This folder mirrors keys of the asset CDN (`assets.tahatime.com`). Nothing
 here ships with the site, and nothing reads it at run time: each file goes
 up to the same key on the R2 bucket, and is then deleted from here.
 
-Waiting, each for the same key on the bucket:
+Waiting (2026-12-20), each for the same key on the bucket:
 
 - `sound/battle/DUN_Throw_Arc.mp3` and `sound/battle/DUN_Throw_Spike.mp3`:
   the sound a thrown item makes as it leaves the hand
@@ -12,21 +12,6 @@ Waiting, each for the same key on the bucket:
   `pnpm run encode:mp3 -- --from-cdn` from the rip's own Ogg of each key.
   Both are on `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`), which comes
   back off once they answer 200. Until then a throw is silent, as it was.
-
-- `sound/battle/EVT_Story_Bell.mp3`: THE bell of Act 4
-  (`STORY_SFX.bell`), the single strike of a 15 cm bell cut from
-  "striking a Bell (15cm large)" by stephan (PDSounds record 517, public
-  domain, https://commons.wikimedia.org/wiki/File:Striking_a_bell_15cm_large.ogg).
-  4.6 s, -25.6 LUFS, -3.0 dBTP. Made by `pnpm run generate:story-sound --
-  --only bell`, which fetches the recording, checks its sha256 and cuts the
-  excerpt named in `scripts/audio/story-sound-briefs.ts`. After the upload:
-  flip `STORY_SFX.bell` to `shipped: true`, add the key to
-  `battle-sfx-keys.ts` and its row to `public/asset-attribution/audio.json`.
-
-The rest of #6495 (the 18 loops in `ambience-registry.ts` and the five
-other story one-shots) is generated on the owner's ElevenLabs
-subscription: `ELEVENLABS_API_KEY=… pnpm run generate:story-sound` writes
-each one here, mastered and checked.
 
 ## Sounds are MP3, one file each
 

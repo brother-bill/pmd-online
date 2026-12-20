@@ -57,7 +57,8 @@ import { AMBIENCE_BGM } from '../../../shared/config/music-registry';
  *   fresh water by a wooden pier, small ripples against the posts, a reed
  *   rustle, very quiet and close.
  *
- * WANTED (not generated yet, so its row says `shipped: false`):
+ * THE STORY'S LOOPS (generated with ElevenLabs by the owner from the
+ * briefs below, uploaded 2026-12-20, ticket #6495; every row ships):
  *
  * - **The wind on the summit** (`sound/ambience/summit-wind.mp3`): doc
  *   70's blizzard, a steady roar with gusts rising and falling and snow
@@ -231,29 +232,29 @@ export const AMBIENCE_TRACKS: readonly AmbienceTrack[] = [
         id: 'summit-wind',
         kind: 'wind',
         file: 'sound/ambience/summit-wind.mp3',
-        shipped: false,
+        shipped: true,
         level: 1,
         music: AMBIENCE_BGM.summitWind,
     },
     // Acts 3 and 4 (ticket #6495): pure loops, briefed above, held under a
-    // beat's own track or a Keeper's talk; none is generated yet.
-    { id: 'clocks-out-of-step', kind: 'plain', file: 'sound/ambience/clocks-out-of-step.mp3', shipped: false, level: 1 },
-    { id: 'halfturn-river', kind: 'river', file: 'sound/ambience/halfturn-river.mp3', shipped: false, level: 1 },
-    { id: 'spacial-rift', kind: 'plain', file: 'sound/ambience/spacial-rift.mp3', shipped: false, level: 1 },
-    { id: 'abyss-backwards-wind', kind: 'wind', file: 'sound/ambience/abyss-backwards-wind.mp3', shipped: false, level: 1 },
-    { id: 'nightmare-sleepers', kind: 'plain', file: 'sound/ambience/nightmare-sleepers.mp3', shipped: false, level: 1 },
-    { id: 'crater-rumble', kind: 'fire', file: 'sound/ambience/crater-rumble.mp3', shipped: false, level: 1 },
-    { id: 'plateau-wind', kind: 'wind', file: 'sound/ambience/plateau-wind.mp3', shipped: false, level: 1 },
-    { id: 'observatory-snow', kind: 'wind', file: 'sound/ambience/observatory-snow.mp3', shipped: false, level: 1 },
-    { id: 'evensong-evening', kind: 'plain', file: 'sound/ambience/evensong-evening.mp3', shipped: false, level: 1 },
-    { id: 'barley-wind', kind: 'wind', file: 'sound/ambience/barley-wind.mp3', shipped: false, level: 1 },
-    { id: 'orchard-hooves', kind: 'plain', file: 'sound/ambience/orchard-hooves.mp3', shipped: false, level: 1 },
-    { id: 'lastlight-cliff', kind: 'wind', file: 'sound/ambience/lastlight-cliff.mp3', shipped: false, level: 1 },
-    { id: 'loyal-chains', kind: 'plain', file: 'sound/ambience/loyal-chains.mp3', shipped: false, level: 1 },
-    { id: 'hiding-forest', kind: 'plain', file: 'sound/ambience/hiding-forest.mp3', shipped: false, level: 1 },
-    { id: 'crowd-cobbles', kind: 'plain', file: 'sound/ambience/crowd-cobbles.mp3', shipped: false, level: 1 },
-    { id: 'silent-chimes', kind: 'wind', file: 'sound/ambience/silent-chimes.mp3', shipped: false, level: 1 },
-    { id: 'well-voices', kind: 'plain', file: 'sound/ambience/well-voices.mp3', shipped: false, level: 1 },
+    // beat's own track or a Keeper's talk; on the CDN since 2026-12-20.
+    { id: 'clocks-out-of-step', kind: 'plain', file: 'sound/ambience/clocks-out-of-step.mp3', shipped: true, level: 1 },
+    { id: 'halfturn-river', kind: 'river', file: 'sound/ambience/halfturn-river.mp3', shipped: true, level: 1 },
+    { id: 'spacial-rift', kind: 'plain', file: 'sound/ambience/spacial-rift.mp3', shipped: true, level: 1 },
+    { id: 'abyss-backwards-wind', kind: 'wind', file: 'sound/ambience/abyss-backwards-wind.mp3', shipped: true, level: 1 },
+    { id: 'nightmare-sleepers', kind: 'plain', file: 'sound/ambience/nightmare-sleepers.mp3', shipped: true, level: 1 },
+    { id: 'crater-rumble', kind: 'fire', file: 'sound/ambience/crater-rumble.mp3', shipped: true, level: 1 },
+    { id: 'plateau-wind', kind: 'wind', file: 'sound/ambience/plateau-wind.mp3', shipped: true, level: 1 },
+    { id: 'observatory-snow', kind: 'wind', file: 'sound/ambience/observatory-snow.mp3', shipped: true, level: 1 },
+    { id: 'evensong-evening', kind: 'plain', file: 'sound/ambience/evensong-evening.mp3', shipped: true, level: 1 },
+    { id: 'barley-wind', kind: 'wind', file: 'sound/ambience/barley-wind.mp3', shipped: true, level: 1 },
+    { id: 'orchard-hooves', kind: 'plain', file: 'sound/ambience/orchard-hooves.mp3', shipped: true, level: 1 },
+    { id: 'lastlight-cliff', kind: 'wind', file: 'sound/ambience/lastlight-cliff.mp3', shipped: true, level: 1 },
+    { id: 'loyal-chains', kind: 'plain', file: 'sound/ambience/loyal-chains.mp3', shipped: true, level: 1 },
+    { id: 'hiding-forest', kind: 'plain', file: 'sound/ambience/hiding-forest.mp3', shipped: true, level: 1 },
+    { id: 'crowd-cobbles', kind: 'plain', file: 'sound/ambience/crowd-cobbles.mp3', shipped: true, level: 1 },
+    { id: 'silent-chimes', kind: 'wind', file: 'sound/ambience/silent-chimes.mp3', shipped: true, level: 1 },
+    { id: 'well-voices', kind: 'plain', file: 'sound/ambience/well-voices.mp3', shipped: true, level: 1 },
 ];
 
 /** The table `AmbienceService` reads; a spec swaps in its own rows. */

@@ -19,6 +19,11 @@
  * (`scripts/audio/list-battle-sfx-keys.ts` finds it once it answers 200),
  * and add its row to `public/asset-attribution/audio.json`.
  *
+ * Every row below has shipped since 2026-12-20: the owner generated the
+ * five ElevenLabs one-shots with that command and uploaded them with the
+ * sourced bell, so none keeps a stand-in. THE bell played the guild's
+ * assembly bell and the name stinger `_UNK_DUN_Twinkle` until then.
+ *
  * Mastering, for every row: stereo, 44.1 kHz, the head trimmed to the first
  * audible sample (the cue fires on its line), about -12 LUFS integrated and
  * peaks under -3 dBTP, the loudness of the cutscene cues around them
@@ -37,7 +42,7 @@
  *   held still after the strike so it rings out on its own: clear, warm,
  *   a little thin, close to the ear, 3-4 s to silence, no room echo beyond
  *   a short natural tail. Never a church bell, a chime bar or a shop bell
- *   (the stand-in is the guild's assembly bell, which the café and the town
+ *   (the stand-in was the guild's assembly bell, which the café and the town
  *   bells keep, `TOWN_BELL_SFX`). Doc 14 calls it the one new sound worth
  *   sourcing: a recording (a licensed or CC0 hand-bell take) is preferred
  *   over a generation; a generation's prompt: "single strike of a small
@@ -47,8 +52,8 @@
  *   PDSounds record 517, public domain, on Wikimedia Commons (the excerpt
  *   and why that strike: `HAND_BELL` in `story-sound-briefs.ts`). 4.6 s,
  *   -25.6 LUFS at -3.0 dBTP: a struck bell is nearly all peak, so the
- *   ceiling holds it about 5 dB under the stand-in at the strike. Its MP3
- *   waits in `cdn-upload/` for the owner's audition and upload.
+ *   ceiling holds it about 5 dB under the stand-in at the strike. On the
+ *   CDN since 2026-12-20.
  * - **The name returned** (`EVT_Name_Returned`; doc 71 A4-7a, doc 14 §6).
  *   "The nameplate's last ▯ goes, letter by letter, and the name rings: a
  *   small chime of the UI." A short bright two- or three-note glint, rising,
@@ -95,34 +100,32 @@ export const STORY_SFX = {
     /** A4-5d, as the hero's light leaves the Chasm (Pecharunt's parting); A4-6c, from the hill path at the Return. */
     bell: {
         key: 'EVT_Story_Bell',
-        shipped: false,
-        standIn: 'EVT_Assembly_Bell',
+        shipped: true,
     },
     /** A4-7a, as everyone says "Nib." and the name rings (`playNames`). */
     nameReturned: {
         key: 'EVT_Name_Returned',
-        shipped: false,
-        standIn: '_UNK_DUN_Twinkle',
+        shipped: true,
     },
     /** A4-1b, Calyrex's crossing, as the black comes down on the remembered kitchen. */
     crossingKitchen: {
         key: 'EVT_Crossing_Kitchen',
-        shipped: false,
+        shipped: true,
     },
     /** A4-2a, as Lampent lights Lastlight's lamp (`playLastlight`). */
     lampCatch: {
         key: 'EVT_Lamp_Catch',
-        shipped: false,
+        shipped: true,
     },
     /** A4-3a, Ogerpon's peek (the mask in the bush); A4-2b to A4-2d, each Loyal Three's mask left on the ground. */
     maskClack: {
         key: 'EVT_Mask_Clack',
-        shipped: false,
+        shipped: true,
     },
     /** A4-5c, the unbinding, as every chain lets go. */
     risingRush: {
         key: 'EVT_Rising_Rush',
-        shipped: false,
+        shipped: true,
     },
 } as const satisfies Record<string, StorySfxRow>;
 
@@ -133,8 +136,8 @@ export type StorySfxId = keyof typeof STORY_SFX;
  * evening and Chime's two chimes on the Long Walk, and Saltlight's
  * lighthouse bell.
  * Doc 70 §11: those are the only bells that ring before the end, and none
- * of them is the Partner's, so they keep the guild's assembly bell when
- * `STORY_SFX.bell` ships.
+ * of them is the Partner's, so they keep the guild's assembly bell, which
+ * `STORY_SFX.bell` no longer shares (it shipped its own ring on 2026-12-20).
  */
 export const TOWN_BELL_SFX = 'EVT_Assembly_Bell';
 
