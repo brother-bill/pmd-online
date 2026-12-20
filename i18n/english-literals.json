@@ -611,7 +611,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {
-            "count": 151,
+            "count": 152,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {

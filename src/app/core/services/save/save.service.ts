@@ -131,6 +131,7 @@ import {
     staleClaimedRescueJobs,
 } from '../../../shared/lib/mission-ledger/claimed-history';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
+import { hourFormFixedFlag } from '../../../shared/config/hour-form-rule';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
@@ -1601,6 +1602,13 @@ export class SaveService {
                 // The Town look names a roster id too, and follows its row.
                 if (townLookIdOf(current) === localId) {
                     patch.settings = { ...(patch.settings ?? current.settings), [TOWN_LOOK_SETTING]: serverId };
+                }
+                // A Lycanroc's spent change of form names the row too (`hourFormFixedFlag`).
+                const oldFlag = hourFormFixedFlag(localId);
+                if (current.storyFlags[oldFlag] !== undefined) {
+                    const storyFlags = { ...current.storyFlags, [hourFormFixedFlag(serverId)]: current.storyFlags[oldFlag] };
+                    delete storyFlags[oldFlag];
+                    patch.storyFlags = storyFlags;
                 }
                 if (current.heroRosterId === localId) patch.heroRosterId = serverId;
                 if (current.partnerRosterId === localId) patch.partnerRosterId = serverId;

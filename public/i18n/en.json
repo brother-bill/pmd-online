@@ -18280,10 +18280,14 @@
             "hour-level": "Needs Lv {{level}}",
             "hour-passed": "The hour has turned: the Spring now offers a different form.",
             "evolve-hour-aria": "Evolve {{species}} into {{into}}, {{window}}",
-            "form-rule": "A Lycanroc may change to the form of the hour, free, as often as you like.",
-            "form-free": "Free",
-            "form-aria": "Change {{species}} into {{into}}, {{window}}, free",
-            "form-current": "Already {{form}}, the form of this hour. It can become {{next}} from {{time}} ({{window}})."
+            "form-rule": "A Lycanroc's form is permanent: a Rockruff keeps the form it evolves into. A Lycanroc you had before this rule may change once, free, into the form of the hour.",
+            "form-free": "Free, once",
+            "form-aria": "Change {{species}} into {{into}}, {{window}}, free, its one change of form",
+            "form-current": "Already {{form}}, the form of this hour. Its one free change could make it {{next}} from {{time}} ({{window}}).",
+            "form-confirm-title": "Change form for good?",
+            "form-confirm-body": "{{species}} will become {{into}}. This is its one free change of form: after it, its form is permanent.",
+            "form-confirm-yes": "Change form",
+            "form-confirm-no": "Not now"
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",
