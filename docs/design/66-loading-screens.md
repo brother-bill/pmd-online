@@ -1,6 +1,6 @@
 # 66 — Loading screens: the curtain over every scene handoff
 
-<!-- doc-followups-baseline: 2 -->
+<!-- doc-followups-baseline: 1 -->
 
 > **Status 2026-10-28: built, concept A (owner's pick, 2026-10-28).** First
 > landed as #1172 and reverted in #1174: build-sites run 40656350368 had 47
@@ -230,12 +230,6 @@ under it failed (`colosseum-reload`: "click on colosseum-speed-3 blocked by
 
 ## §7 Open items
 
-- none (proposed as a fleet ticket by job 10667) Waits before the door
-  (§4, known gaps): the square's gate waits up to `partyMissionPlanWaitMs`
-  (6 s) for party mission offers, and a rescue claim reads
-  `rescue.listMine()`, both on the live square with nothing on screen. The
-  fix §4 names is a small "Gathering the party…" line on the square, not the
-  curtain, which would cover the party starter's story-choice box.
 - none (proposed as a fleet ticket by job 10667) Pop-in after the card lifts
   (§4, known gaps): the Stadium (`club.scene.ts`) draws its room in a
   synchronous `onCreate` and spawns its cast after, so the curtain lifts
