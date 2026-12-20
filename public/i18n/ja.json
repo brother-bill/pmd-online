@@ -3223,7 +3223,8 @@
                 "pond": "池の釣果",
                 "vault": "Trade Post から",
                 "gift": "スタッフからの おくりもの",
-                "minecraft": "Minecraft から"
+                "minecraft": "Minecraft から",
+                "egg": "タマゴから かえった"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",
