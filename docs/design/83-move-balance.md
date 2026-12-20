@@ -196,7 +196,8 @@ reach past walls), and, for the moves enemies or starters use plus every
 risk-flagged one, where it differs from Bulbapedia's Mystery Dungeon data or
 the rules below and which category ticket owns the fix. It is generated:
 `pnpm run audit:move-mechanics -- --write` rewrites it, and `-- --check`
-fails when a change to a move, a kit or a spawn table has left it stale. A
+fails when a change to a move, a kit or a spawn table has left it stale
+(`validate:content` runs that check). A
 Bulbapedia verdict for a move is added to
 `scripts/audit-move-mechanics.reference.ts`, with the page read.
 
