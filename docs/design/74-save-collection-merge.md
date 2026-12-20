@@ -5,9 +5,11 @@ decision (job 5195): rxdb 17's free tier caps open collections at 13,
 pmd-online opens 15 (COL23), and there will be no license-limit patch and no
 premium plugin. Job 5210 closed the audit findings on 16.21.1 with the
 `rxdb>firebase` and `rxdb>ajv` overrides in `pnpm-workspace.yaml`.
-**Status: draft, awaiting operator approval.** No code changes until it is
-approved; the implementation tickets in §8 get filed after that. Line numbers
-were read at `8c8419dd` and will drift._
+**Status: approved 2026-12-20, not built.** The owner approved §9 on #7231
+on 2026-12-20: "approve doc 74 §9 as written (one pmdLocal, keep
+quizAnswers rows, fix-forward rollback, no return to RxDB 16)". §9 records
+the three answers, §6.3 the decision on DM5, and §8 the six tickets filed
+under #7231. Line numbers were read at `8c8419dd` and will drift._
 
 ---
 
@@ -33,7 +35,8 @@ were read at `8c8419dd` and will drift._
 5. Rollback: an emergency redeploy of a pre-merge build is safe to open and
    destroys nothing. Its cost is that in-flight local rows are hidden until
    the merge build comes back and folds again. The rxdb 17 bump only follows
-   once this has shipped.
+   once this has shipped, and after the bump there is no return to 16
+   (§6.3).
 
 ---
 
@@ -112,10 +115,10 @@ restore never carried any of them.
 
 | Option | Merge | Open | Free under 13 | Verdict |
 |---|---|---|---|---|
-| **A** | rows 10–15 → `pmdLocal` | **10** | **3** | **Recommended.** It also gives a structural rule: local-only = a `pmdLocal` kind. |
+| **A** | rows 10–15 → `pmdLocal` | **10** | **3** | **Chosen** (owner, 2026-12-20, §9 Q1). It also gives a structural rule: local-only = a `pmdLocal` kind. |
 | B | 10–13 → `pmdLedger`, 14–15 → `pmdDevice` | 11 | 2 | Works. It is two fold targets for one fewer free slot, and the boundary between "ledger" and "device" is a judgment the next feature has to make again. |
 | C | Only enough to reach 13 (e.g. grants + transfers, install + quiz) | 13 | 0 | Rejected. The next new collection is COL23 for every player. |
-| D | A, but drop `quizAnswers` instead of carrying it | 10 | 3 | Possible, since nothing reads it. Deleting player data is the operator's call, though (§9 Q2). Carrying it costs one kind. |
+| D | A, but drop `quizAnswers` instead of carrying it | 10 | 3 | Possible, since nothing reads it. Deleting player data is the owner's call, though, and the owner kept the rows (§9 Q2). Carrying it costs one kind. |
 
 Rejected, with reasons:
 
@@ -200,11 +203,31 @@ export const pmdLocalSchema = {
   (`ref === row.id`). `doc.toJSON()[kind]` is exactly today's
   `PmdPendingGrant` / `PmdTrade` / …, so the types in `database.service.ts`
   stay as they are. Each sub-schema keeps its own `required` list, which
-  ajv enforces on nested objects, so per-kind validation survives the merge.
-  A flat union of every kind's fields would have lost it. It would also
-  have clashed on types (`createdAt` is an ISO string on grants and
-  transfers but epoch ms on trades) and on names (the unlock row's own
-  `kind`).
+  the save's validator enforces on nested objects, so per-kind validation
+  survives the merge. A flat union of every kind's fields would have lost
+  it. It would also have clashed on types (`createdAt` is an ISO string on
+  grants and transfers but epoch ms on trades) and on names (the unlock
+  row's own `kind`).
+- **The validator is z-schema, not ajv** (corrected 2026-12-20). This doc
+  was written when the save's storage validated with rxdb's `validate-ajv`;
+  since #1482 (2026-11-18) every write goes through `validatedSaveStorage`
+  in `save-validation.ts`, which is rxdb's `validate-z-schema` (ajv compiled
+  each schema with `new Function`, which the site's CSP does not allow), and
+  `save-validation.spec.ts` holds the two to the same verdict. Checked
+  against rxdb 16.21.1's `validate-z-schema` on 2026-12-20, with a `grant`
+  sub-object under the composite shape above:
+  - a `grant` missing its required `status` is refused (`Missing required
+    property: status`, path `#/grant`), so z-schema enforces a nested
+    `required` as ajv did;
+  - a row of kind `grant` with no `grant` sub-object at all **passes**,
+    because nothing in the schema ties `kind` to its sub-object.
+
+  The schema ticket (§8.3) proves the first in a spec, through
+  `saveSchemaValidator` for each of the six kinds, and closes the second:
+  either `localRows` is the only writer and a spec pins that every row it
+  writes carries its kind's sub-object, or the schema says so in a form
+  z-schema and RxDB's schema checks both accept. Its as-built notes say
+  which.
 - The sub-schemas are written out in `database.schema.ts`, built from the
   same `properties` objects as the six retired schemas, which become
   non-exported constants. The retired schemas themselves (version,
@@ -305,7 +328,9 @@ the owed items in their own collection longest.
    interrupted, for example `quizAnswers` v0 and v1. A higher version's row
    wins an id collision.
 3. Map each row to `{ kind, ref, [kind]: row }` and validate it against the
-   kind's sub-schema. A row that fails validation becomes an `orphan`
+   kind's sub-schema, with `saveSchemaValidator` (`save-validation.ts`),
+   the same z-schema check the storage runs on every write. A row that
+   fails validation becomes an `orphan`
    instead (§5.4). `bulkInsert` into `pmdLocal`. A 409 means a row with that
    key is already there, and §5.3 decides between the two.
 4. Only after the writes have resolved:
@@ -352,7 +377,8 @@ A retired row that does not validate as its kind is stored as `{ kind:
 'orphan', ref: '<from>:<hashString(row)>', orphan: { from, raw, foldedAt } }`.
 It is reported once (`captureMessage`, level warning, fingerprint
 `['save-db-fold-orphan', from]`) and never read by the game. Rows
-written through the ajv-validating storage cannot fail their own schema,
+written through the validating storage (ajv until #1482 on 2026-11-18,
+z-schema since, held to the same verdict) cannot fail their own schema,
 so this should never happen. The point is the alternative: a fold that
 throws on content fails every boot the same way, which is the boot loop
 `open-save-database.ts`'s header describes. A fold that deletes the row
@@ -446,12 +472,18 @@ under 16's cap, so it is only possible before the 17 bump.
 17 opens a database whose storage token was written by 16
 (`isDatabaseStateVersionCompatibleWithDatabaseCode`, 17.6.0, accepts
 `16 → 17`), and it does not rewrite the token. 16 refuses a token written by
-17 (DM5). So a rollback from 17 to 16 still opens every save that was
-created under 16. A save **created** under 17 (a new player, or a recovery
-`recreate`) fails with DM5 and lands on the recovery dialog, where a cloud
-restore recreates it under 16. I checked only the token, not the data
-format. The bump ticket must decide whether that degraded path is
-acceptable, and say so.
+17 (DM5). So a 16 build would still open every save that was created
+under 16, while a save **created** under 17 (a new player, or a recovery
+`recreate`) would fail with DM5 and land on the recovery dialog. Only the
+token was checked, not the data format.
+
+**Decided (owner, 2026-12-20, #7231): there is no return to 16 after the
+bump.** Once a 17 build has shipped, fixes go forward on 17 and no 16 build
+is redeployed. A save created under 17 that meets a 16 build is not
+supported: nothing is built for the DM5 path, and the recovery dialog it
+would land on is not a planned route back. The bump ticket (§8.5) records
+that in its own as-built notes. §6.1 and §6.2 apply only between the merge
+and the bump.
 
 ---
 
@@ -544,68 +576,135 @@ jobs cannot run Playwright anyway.
 
 ---
 
-## §8 Implementation tickets (to file after approval)
+## §8 Implementation tickets (filed under #7231)
 
-1. **The fold machinery.** Add the `folds` option to `openSaveDatabase`,
-   the `FOLD_FAILED` code, the generic fold (§5.2–§5.5), the `retired`
-   section in `generate:save-schema-fixture`, and §7.2's spec. A toy retired
-   collection is enough to test it. No player-visible change.
-2. **The switch, in one PR.** It cannot be split: half the change means
-   either 16 collections or rows nobody reads.
-   - `pmdLocalSchema`, `localRows` and the `FakeCollection` adapter;
-   - the six stores and services moved onto the adapter;
-   - the six registrations removed, `pmdLocal` and `saveFolds()` added;
-   - `resetSave`'s kind list; `__pmdTestApi`'s trade hooks;
-   - §7.1, §7.3 and §7.4;
-   - doc 09 §1's table and CLAUDE.md's save-schema bullet.
-3. **The rxdb 17 bump.** It can only start after ticket 2 is deployed.
-   - bump `rxdb` to 17.x and delete the `rxdb>firebase` and `rxdb>ajv`
-     overrides with their comment;
-   - re-check the audit: 17.6.0 depends on `ajv` 8.20.0 (≥ 8.18, the
-     patched line) and on `firebase` ^12.10, so whether firebase 12's
-     `@grpc/grpc-js` is clean decides if anything still needs pruning;
-   - add §7.5's spec;
-   - check that every spec opening a real RxDB closes it. With 10
-     collections, two open saves in one vitest worker is 20, past 13;
-   - decide on §6.3's DM5 path;
-   - re-measure `SUITE_MEMORY` if the suite's footprint moves.
-4. **Doc 74's status** goes to "built" with as-landed notes, as the last
-   step of ticket 2 or 3.
+The owner's approval on 2026-12-20 filed six tickets under #7231, to be
+built in this order. Each starts only once the one before it has landed;
+§8.5 starts only once §8.4 is **deployed**.
+
+### §8.1 Record the approval (docs only)
+
+This doc's status, §9's answers, §6.3's decision, this section and the
+Open items, plus doc 74's row in `README.md`. No code.
+
+### §8.2 The fold engine
+
+Add the `folds` option to `openSaveDatabase`, the `FOLD_FAILED` code, the
+generic fold (§5.2–§5.5), the `retired` section in
+`generate:save-schema-fixture`, and §7.2's spec. A toy retired collection
+is enough to test it. No player-visible change.
+
+### §8.3 `pmdLocal` schema and adapter
+
+`pmdLocalSchema` with its six sub-schemas (§4.2), `localRows` (§4.3) and
+the `FakeCollection` adapter, each with its spec (the six retired
+collections' blocks in `database.schema.spec.ts` move over in §8.4). The schema is written and tested
+but not yet registered in `saveCollections()`, so no player opens it. This
+ticket also proves §4.2's two z-schema findings: a nested `required` is
+enforced for every kind, and a row with no sub-object for its kind cannot
+be written.
+
+### §8.4 The switch, in one PR
+
+It cannot be split: half the change means either 16 collections or rows
+nobody reads.
+
+- the six stores and services moved onto the adapter;
+- the six registrations removed, `pmdLocal` and `saveFolds()` added;
+- `resetSave`'s kind list; `__pmdTestApi`'s trade hooks;
+- §7.1, §7.3 and §7.4;
+- doc 09 §1's table and CLAUDE.md's save-schema bullet.
+
+### §8.5 The rxdb 17 bump
+
+It can only start after §8.4 is deployed.
+
+- bump `rxdb` to 17.x in `package.json`, and delete this repository's
+  `rxdb>firebase` and `rxdb>ajv` overrides with their comment in
+  `pnpm-workspace.yaml`;
+- **port the Dexie patch** (`patches/rxdb@16.21.1.patch`, PMD-ONLINE-4N,
+  2026-12-08, #2538), which postdates this doc. It turns the Dexie storage's
+  transaction scopes into chains of Dexie promises with no native await
+  inside, so the save opens on a page whose `Promise.prototype.then` is
+  wrapped (stock, it failed with PrematureCommitError), and makes the query
+  cursor reject on its request's error instead of waiting forever. pnpm
+  refuses an install whose patch names a version no longer in the graph,
+  so the bump either rewrites the patch against 17.x's
+  `plugins/storage-dexie` (a new file and `patchedDependencies` key) or
+  shows that 17.x fixed both upstream. Either way
+  `scripts/rxdb-dexie-patch.test.mjs` (`pnpm run test:rxdb-patch`), which
+  fails on the stock 16.21.1 storage, has to pass on what ships;
+- §7.1 passes unchanged, and §7.5's spec is added;
+- record §6.3's decision in the ticket's own as-built notes: there is no
+  return to 16, and a save created under 17 that meets a 16 build is not
+  supported;
+- re-measure `SUITE_MEMORY` if the suite's footprint moves;
+- this doc's status goes to "built" with as-landed notes.
+
+**Dropped from the draft's bump ticket:** "check that every spec opening a
+real RxDB closes it", which argued that with 10 collections two open saves
+in one vitest worker make 20, past 13. The merge makes that problem
+smaller, not larger. The room under the cap grows from 1 (15 of 16 today)
+to 3 (10 of 13 after the bump). The suite already lives with one spare
+slot: two full saves are past the cap today (30 against 16), and
+`database.migration-recovery.spec.ts`'s second test opens town records
+only for that reason.
+
+### §8.6 The superproject override cleanup
+
+The superproject's `pnpm-workspace.yaml` carries its own `rxdb>firebase`
+and `rxdb>ajv` overrides and comment (job 5210). Delete them once the pin
+bump carrying §8.5 has landed there, and re-check the audit: 17.6.0
+depends on `ajv` 8.20.0 (≥ 8.18, the patched line) and on `firebase`
+^12.10, so whether firebase 12's `@grpc/grpc-js` is clean decides whether
+anything still needs pruning. The comment's "validate-ajv, which
+pmd-online's save does use" has been stale since #1482 moved the save to
+z-schema, so the `ajv` override no longer guards anything the save runs.
 
 ---
 
-## §9 Questions for the operator
+## §9 Questions for the operator (answered 2026-12-20)
+
+The owner answered all three on #7231 on 2026-12-20, each as recommended.
 
 1. **The grouping.** Option A, one `pmdLocal` with six kinds, 10 open and 3
    free. Or B, `pmdLedger` + `pmdDevice`, 11 open and 2 free. *Recommend A:*
    it gives one rule (local-only = a kind) and keeps one more slot free.
+   **Answer: A, one `pmdLocal` with six kinds.**
 2. **`quizAnswers`.** It is written on every answer and never read. Should
    it be carried as kind `quiz` (A) or dropped, with its rows deleted at the
    fold (D)? *Recommend carrying it.* It costs one sub-schema, and deleting
    player data should be a separate decision. A later ticket can stop
    writing it if nobody wants the data.
+   **Answer: carried as kind `quiz`; the rows are kept.**
 3. **Rollback stance.** Is §6.1's "fix forward; an emergency redeploy of a
    pre-merge image is survivable" acceptable? The alternative is shipping
    the unfold (§6.2) up front as insurance. *Recommend forward-only:* the
    redeploy path destroys nothing, and the unfold would be dead code unless
    it is needed.
+   **Answer: forward-only, no unfold shipped up front, and no return to
+   RxDB 16 after the bump (§6.3).**
 
 ---
 
 ## §10 Open items
 
-This doc is still a draft awaiting the operator's approval (its status
-line); on 2026-12-20 `rxdb` is still `^16.21.1` and no `pmdLocal`
-collection exists. Nothing below is approved work yet.
+Approved 2026-12-20; on that date `rxdb` is still `^16.21.1` and no
+`pmdLocal` collection exists. One bullet per ticket left under #7231, in
+build order (§8).
 
-- none (awaiting operator approval: §8's tickets are filed only after it)
-  The operator's answers to §9's three questions: the grouping (A or B),
-  whether `quizAnswers` is carried or dropped, and the rollback stance.
-- none (awaiting operator approval) §8 ticket 1, the fold machinery
-  (§5.2–§5.5, §7.2).
-- none (awaiting operator approval) §8 ticket 2, the switch to `pmdLocal`
-  in one PR (§4, §7.1, §7.3, §7.4).
-- none (awaiting operator approval) §8 ticket 3, the rxdb 17 bump, after
-  ticket 2 is deployed (§6.3, §7.5).
-- none (awaiting operator approval) §8 ticket 4, this doc's status to
-  "built" with as-landed notes.
+- #7231 The fold engine (§8.2): the `folds` option, `FOLD_FAILED`, the
+  generic fold (§5.2–§5.5), the fixture's `retired` section, §7.2's spec.
+- #7231 The `pmdLocal` schema and adapter (§8.3): §4.2's schema,
+  `localRows`, the `FakeCollection` adapter, and proof that z-schema
+  enforces each kind's nested `required` and that no row lacks its kind's
+  sub-object.
+- #7231 The switch, in one PR (§8.4): the six stores onto the adapter,
+  `pmdLocal` and `saveFolds()` registered, §7.1, §7.3, doc 09 §1 and
+  CLAUDE.md.
+- #7231 The rxdb 17 bump (§8.5), after the switch is deployed: the Dexie
+  patch ported, §7.5, no return to 16 recorded in its as-built notes, this
+  doc's status to "built".
+- #7231 The superproject override cleanup (§8.6): the `rxdb>firebase` and
+  `rxdb>ajv` overrides and comment out of the superproject's
+  `pnpm-workspace.yaml`, the audit re-checked.
