@@ -324,7 +324,16 @@ describe('battle calculations', () => {
     it('quotes the tuning numbers the engine uses', () => {
         const text = prose('battle');
         expect(text).toContain(ENEMY_DAMAGE_SCALAR_WORDS);
-        for (const row of BALANCE.enemyDamageScalarByLevel) expect(ENEMY_DAMAGE_SCALAR_WORDS).toContain(`×${row.scalar}`);
+        // Every row of the engine's table, its scalar AND its level bound, is
+        // on the page: a retune that the wiki's words do not follow fails here.
+        const rows = BALANCE.enemyDamageScalarByLevel;
+        rows.forEach((row, i) =>
+            expect(ENEMY_DAMAGE_SCALAR_WORDS).toContain(
+                Number.isFinite(row.maxLevel)
+                    ? `×${row.scalar} up to level ${row.maxLevel}`
+                    : `×${row.scalar} from level ${rows[i - 1]!.maxLevel + 1}`,
+            ),
+        );
         expect(text).toContain(`×${BALANCE.burnPhysicalScalar}`);
         expect(text).toContain(`The chance is ${Math.round(BALANCE.critRate * 1000) / 10}%`);
         expect(text).toContain(`The Super Luck ability adds ${Math.round(BALANCE.abilities.superLuckCritBonus * 100)} points`);
@@ -1138,7 +1147,7 @@ describe('wild Pokémon moves (#6025)', () => {
 
     it('quotes the base-power cap and the enemy damage rows from BALANCE', () => {
         expect(ENEMY_BP_CAP_WORDS).toBe('nothing above 40 power up to dungeon level 10, 60 up to 25 and 80 up to 50');
-        expect(ENEMY_DAMAGE_SCALAR_WORDS).toBe('×0.9 up to level 15, ×1.2 up to level 35, ×1.5 up to level 50 and ×0.9 from level 51, by the attacker’s level');
+        expect(ENEMY_DAMAGE_SCALAR_WORDS).toBe('×0.9 up to level 15, ×1.2 up to level 35, ×1.5 up to level 50 and ×1.4 from level 51, by the attacker’s level');
     });
 
     it('keeps very strong moves from early enemies (enemyMoveBpCapByDL)', () => {

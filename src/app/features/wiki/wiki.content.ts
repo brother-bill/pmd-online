@@ -383,7 +383,7 @@ function list(parts: readonly string[]): string {
 
 /**
  * `enemyDamageScalarByLevel` in words: "×0.9 up to level 15, ×1.2 up to
- * level 35, ×1.5 up to level 50 and ×0.9 from level 51, by the attacker's
+ * level 35, ×1.5 up to level 50 and ×1.4 from level 51, by the attacker's
  * level".
  */
 export const ENEMY_DAMAGE_SCALAR_WORDS: string = (() => {
