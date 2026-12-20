@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { CRASH_REPORTING_OPTIONS, CrashReportService as SharedCrashReportService } from '@singularity/ngx-utils';
 import { environment } from '../../../../environments/environment';
-import { CrashReportService, SENTRY_SDK_LOADER, WORKER_FAILURE_REPORT, type SentrySdk } from './crash-report.service';
+import { CATALOG_MISMATCH_REPORT, CrashReportService, SENTRY_SDK_LOADER, WORKER_FAILURE_REPORT, type SentrySdk } from './crash-report.service';
 import { provideCrashReporting } from './crash-reporting-error-handler';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService } from '../build-version/build-version.service';
@@ -1025,5 +1025,46 @@ describe('CrashReportService (pmd-online)', () => {
         });
         expect(context.tags['error']).toHaveLength(200);
         expect(context.extra).toEqual({ error, usageMiB: 3, quotaMiB: 1024 });
+    });
+
+    it('a Register catalog mismatch is one warning tagged with both catalogs, both builds and the verdict (#7062)', () => {
+        const reports = withLoader(deferredLoader().load);
+        const message = vi.spyOn(reports, 'captureMessage');
+        const client = '0123456789ab'.padEnd(64, 'c');
+        const server = 'fedcba987654'.padEnd(64, 'd');
+        reports.reportCatalogMismatch({
+            clientCatalog: client,
+            serverCatalog: server,
+            running: { version: '2026.12.19+1111111', main: 'main-RUN00000.js' },
+            served: { version: '2026.12.20+2222222', main: null },
+            verdict: 'stale-client',
+        });
+        reports.reportCatalogMismatch({
+            clientCatalog: client,
+            serverCatalog: null,
+            running: { version: null, main: null },
+            served: null,
+            verdict: 'unknown',
+        });
+        expect(message).toHaveBeenCalledTimes(2);
+        const [text, context] = message.mock.calls[0];
+        expect(text).toBe(CATALOG_MISMATCH_REPORT.message);
+        expect(context.level).toBe('warning');
+        expect(context.fingerprint).toEqual([CATALOG_MISMATCH_REPORT.where, CATALOG_MISMATCH_REPORT.message, 'stale-client']);
+        expect(context.tags).toEqual({
+            where: 'acquisition',
+            client_catalog: '0123456789ab',
+            server_catalog: 'fedcba987654',
+            running_build: 'main-RUN00000.js',
+            served_build: '2026.12.20+2222222',
+            verdict: 'stale-client',
+        });
+        expect(context.extra).toMatchObject({ clientCatalog: client, serverCatalog: server });
+        expect(message.mock.calls[1][1].tags).toMatchObject({
+            server_catalog: 'unknown',
+            running_build: 'unknown',
+            served_build: 'unknown',
+            verdict: 'unknown',
+        });
     });
 });

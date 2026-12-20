@@ -110,8 +110,10 @@ import {
     stoolSpots,
     resolveClubVisit,
     wardrobePresence,
+    castSettledWithin,
     type FloorTile,
 } from './club-stage';
+import { SceneLoadCancelled } from '../../../core/scenes/base/scene-load-cancelled';
 import { coneTriangle, hueRing } from '../../../shared/lib/lights/rgb-rig';
 
 /** Scene data: where to go back to when the player leaves the club. */
@@ -607,8 +609,31 @@ export class ClubScene extends BaseScene {
 
     protected override onPreload(): void {}
 
-    protected override onCreate(): void {
-        ++this.clubVisitId;
+    /**
+     * Ready (the curtain lifts, `BaseScene.create`) once the cast has
+     * arrived, or `BALANCE.stadiumCastWaitMs` has gone by: the room is drawn
+     * at once and its cast a sheet at a time, and a curtain that lifted with
+     * the room let the dancers pop in after it (doc 66 §4).
+     */
+    protected override onCreate(): Promise<void> {
+        const visit = ++this.clubVisitId;
+        return this.castReady(this.buildVisit(), visit);
+    }
+
+    /**
+     * The room's own wait for its cast. A cast that fails is reported and
+     * still lets the curtain up. A visit left while it waited (`onShutdown`
+     * moves `clubVisitId` on) publishes no arrival (`SceneLoadCancelled`),
+     * so an old wait never lifts a later visit's curtain early.
+     */
+    private async castReady(cast: Promise<void>, visit: number): Promise<void> {
+        void cast.catch(this.crashReports.reportRejection('club/cast'));
+        await castSettledWithin(cast, BALANCE.stadiumCastWaitMs);
+        if (visit !== this.clubVisitId) throw new SceneLoadCancelled();
+    }
+
+    /** Everything a visit builds, all of it now; resolves when the cast has loaded (`castReady`). */
+    private buildVisit(): Promise<void> {
         this.reducedMotion = prefersReducedMotion();
         // Before the walker: `HubWorldPlayer` registers its own `update`
         // handler, and Arcade must already be stepping by hand when it does
@@ -622,7 +647,7 @@ export class ClubScene extends BaseScene {
         this.buildRig();
         this.buildTargets();
         this.buildSparks();
-        void this.buildCast();
+        const cast = this.buildCast();
         // Chat bubbles over everyone on the floor — the districts' one layer,
         // mounted once a visit. A speaker's body is looked up per line, so a
         // walker or ghost still loading simply has no bubble yet. This room
@@ -702,6 +727,7 @@ export class ClubScene extends BaseScene {
         if (!this.reducedMotion) {
             this.zoomKey = this.input.keyboard?.addKey('Z') ?? null;
         }
+        return cast;
     }
 
     protected override onUpdate(time: number, delta: number): void {

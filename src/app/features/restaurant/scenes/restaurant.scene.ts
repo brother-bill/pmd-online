@@ -963,6 +963,11 @@ export class RestaurantScene extends DistrictScene {
         return this.kitchen !== undefined || this.joiningRun !== undefined;
     }
 
+    /** The lobby spins and naps like any town map; a service never does (owner 2026-12-19). */
+    protected override idleEmotesAllowed(): boolean {
+        return !this.inService && super.idleEmotesAllowed();
+    }
+
     // ─── the room ───
 
     /**

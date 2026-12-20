@@ -1257,6 +1257,39 @@ export const CREDITS: CreditsData = {
                         {
                             "work": [
                                 {
+                                    "text": "Sentry Duty's footprint cards (feature/sentry-duty/footprints/*.png: 42 prints)"
+                                }
+                            ],
+                            "fields": [
+                                {
+                                    "label": "Author",
+                                    "value": [
+                                        {
+                                            "text": "The main series' footprint art: 36 from Brilliant Diamond / Shining Pearl and 6 from the Generation V games, © Nintendo / Creatures Inc. / GAME FREAK inc., taken from each species' Bulbagarden Archives file page and recolored to one brown on a transparent card"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "License or terms",
+                                    "value": [
+                                        {
+                                            "text": "The original games' rights holders. No license; shipped with credit by the owner's decision (2026-12-20)"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "label": "Source",
+                                    "value": [
+                                        {
+                                            "text": "public/asset-attribution/manual.json (one row per file, with its file page)"
+                                        }
+                                    ]
+                                }
+                            ]
+                        },
+                        {
+                            "work": [
+                                {
                                     "text": "Town square painting (feature/hub-world/5327.png), also seen in the title film"
                                 }
                             ],

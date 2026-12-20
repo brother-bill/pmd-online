@@ -4925,7 +4925,7 @@
             },
             "acquisition": {
                 "protocol-unsupported": "The Guild Register no longer files recruits from this version of the game. Reload to update; until then, recruits join your team without a seal.",
-                "catalog-mismatch": "The Guild Register's dungeon records have changed since the game loaded. Reload to update; until then, recruits join your team without a seal.",
+                "catalog-mismatch": "The Guild Register's dungeon records don't match this version of the game. For now, recruits join your team without a seal. If the game offers an update, take it.",
                 "dungeon-unknown": "The Guild Register doesn't file recruits from this dungeon. Recruits here join your team without a seal.",
                 "run-day-cap": "The Guild Register has opened all the expedition files it can for you today. Recruits join your team without a seal until tomorrow.",
                 "run-unknown": "The Guild Register has no file for this expedition. This recruit joins your team without a seal.",
@@ -11329,6 +11329,7 @@
                 "locked": "You haven't reached that dungeon yet, so you can't set out for it.",
                 "duplicate": "You already took that rescue on.",
                 "full": "Your job board is full. Finish or abandon one first.",
+                "rescues_full": "You already carry {{count}} rescues, as many as one run can take on. Finish or give one up first.",
                 "expedition": "You have a pending expedition. Finish or abandon it before taking new jobs."
             },
             "redeem": {
@@ -17804,6 +17805,7 @@
                 "rescue-revived": "Your team is safe. Resume the expedition in {{dungeon}} from the Expeditions tab.",
                 "expedition": "You have a pending expedition. Finish or abandon it before taking new jobs.",
                 "full": "You already carry {{count}} missions. Finish or abandon one first.",
+                "rescues-full": "You already carry {{count}} rescues, as many as one run can take on. Finish or give one up first.",
                 "claim-failed": "Could not claim: someone may have beaten you to it.",
                 "rescue-claimed": "Rescue claimed! Enter {{dungeon}}: the floors will match theirs exactly.",
                 "accepted": "Mission accepted! Objectives appear on the target floor.",
@@ -17856,6 +17858,10 @@
                 "received-storage": "You received an Egg! Your bag is full, so it is waiting in the Eggs tab of Kangaskhan Storage. Carry it through a dungeon to help it hatch.",
                 "not-received": "You can carry only one Egg, so this job paid no Egg.",
                 "unreadable": "The Egg on this job couldn't be looked at just now. Check your connection, then turn the job in again."
+            },
+            "recruit": {
+                "joined": "{{species}} was so grateful to be rescued that it joined your team! It's waiting at Kangaskhan Storage.",
+                "roster-full": "{{species}} wanted to join your team, but your roster is full ({{cap}} Pokémon)."
             }
         },
         "turn-in-summary": {
@@ -18409,7 +18415,6 @@
         },
         "sentry_duty": {
             "clue": {
-                "footprint": "Its footprint is at the gate.",
                 "type_one": "It is a {{type}} type.",
                 "type_two": "It is a {{type}} and {{type2}} type.",
                 "weight": {
@@ -18441,6 +18446,8 @@
                 "start": "Take the watch",
                 "not_now": "Not now",
                 "clues": "Clues",
+                "footprint": "Footprint",
+                "no_footprint": "No footprint",
                 "choose": "Who is at the gate?",
                 "ruled_out": "Ruled out",
                 "leave": "Leave the watch",
@@ -19886,6 +19893,11 @@
                 "threw": "{{name}} threw the {{item}}!",
                 "throw-landed": "The {{item}} fell to the ground.",
                 "throw-vanished": "It sailed through the air and vanished.",
+                "placed": "You put the {{item}} down at your feet.",
+                "placed-many": "You put {{count}} × {{item}} down at your feet.",
+                "place-stairs": "Nothing can be put down on the stairs. Step off them to place the {{item}}.",
+                "place-occupied": "Something already lies here. Step onto an empty spot to place the {{item}}.",
+                "place-missing": "There's no {{item}} left in the bag to put down.",
                 "throw-hit": "The {{item}} hit {{name}}!",
                 "throw-bounced": "The {{item}} bounced off {{name}}...",
                 "throw-caught": "{{name}} caught the {{item}}!",
@@ -20571,6 +20583,7 @@
                 "moves": "Moves",
                 "items": "Items",
                 "throw": "Throw",
+                "place": "Place",
                 "give_to": "Give to…",
                 "unstuck": "Unstuck",
                 "coop": "Connection",
@@ -20607,6 +20620,7 @@
                     "use": "Use {{item}}",
                     "throw": "Throw {{item}}",
                     "give": "Give {{item}}",
+                    "place": "Place {{item}}",
                     "take": "Take {{item}}",
                     "sell": "Sell {{item}}",
                     "wait": "Wait",

@@ -1,6 +1,7 @@
 import type { RxCollectionCreator, RxDatabase, RxDocumentData, RxStorage } from 'rxdb';
 import { timeoutSignal } from '../../../shared/lib/util/timeout-signal';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { foldRetiredCollections, type FoldOrphan, type FoldStep, type SaveFold } from './save-fold';
 import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import {
     INTERNAL_CONTEXT_MIGRATION_STATUS,
@@ -37,7 +38,7 @@ import {
  *    migrating in the background when a failed database is closed (which is
  *    how a storage gets closed under a running migration in the first place).
  * 3. **One tab opens the database at a time.** The whole open — create,
- *    reset, add, migrate — runs inside the `lock` (a Web Lock in the app).
+ *    reset, add, migrate, fold — runs inside the `lock` (a Web Lock in the app).
  *    A second tab of the same build waits and then finds nothing to migrate,
  *    instead of racing the first through RxDB's per-collection leader
  *    election. A tab still running an OLDER build takes no lock and cannot be
@@ -104,6 +105,14 @@ export const MIGRATION_TIMEOUT_CODE = 'MIGRATION_TIMEOUT';
  * open that FAILED of a deletion keeps the browser's own code instead.
  */
 export const STORAGE_DELETED_CODE = 'STORAGE_DELETED';
+
+/**
+ * A retired collection could not be folded into its target (doc 74 §5,
+ * `save-fold.ts`); the error's `collection` is the retired name. Its rows are
+ * still in the retired storage, which the fold removes only after they have
+ * landed, so the next open folds it again from the start.
+ */
+export const FOLD_FAILED_CODE = 'FOLD_FAILED';
 
 /** Codes whose likeliest cause is another tab of the game; the dialog says so. */
 export const OTHER_TAB_CODES: readonly string[] = [LOCK_TIMEOUT_CODE, MIGRATION_TIMEOUT_CODE];
@@ -251,8 +260,23 @@ export interface OpenSaveDatabaseOptions {
     multiInstance?: boolean;
     /** Told about every stale ERROR cleared, before the retry runs. */
     onMigrationReset?: (reset: ResetMigration) => void;
-    /** Defaults to `SAVE_MIGRATION_TIMEOUT_MS`. */
+    /**
+     * Bounds each collection's migration, and the folds as a whole.
+     * Defaults to `SAVE_MIGRATION_TIMEOUT_MS`.
+     */
     migrationTimeoutMs?: number;
+    /**
+     * Retired collections to fold into live ones (doc 74 §5), one at a time
+     * in this order, after every collection is open and migrated. Each
+     * `into` must be one of `collections`; no `from` may be.
+     */
+    folds?: readonly SaveFold[];
+    /** Told once about each retired row the fold filed as an orphan (doc 74 §5.4). */
+    onFoldOrphan?: (orphan: FoldOrphan) => void;
+    /** TEST-ONLY seam: awaited at each step of each fold; a throw is a crash there. */
+    onFoldStep?: (step: FoldStep, from: string) => void | Promise<void>;
+    /** TEST-ONLY: rows per read and write in a fold (`FOLD_BATCH_SIZE`). */
+    foldBatchSize?: number;
 }
 
 /** The lock every tab of this build queues on to open `name`. */
@@ -261,8 +285,9 @@ export function openLockName(name: string): string {
 }
 
 /**
- * Open (creating, resetting, migrating) the save database. Resolves with a
- * database whose every collection is at this build's version; rejects with a
+ * Open (creating, resetting, migrating, folding) the save database. Resolves
+ * with a database whose every collection is at this build's version and
+ * whose every retired collection in `folds` has been folded; rejects with a
  * `SaveDatabaseOpenError` after closing whatever it opened (`closeOrRelease`),
  * so the name is free for a retry or a `removeRxDatabase`.
  */
@@ -315,12 +340,56 @@ export async function openSaveDatabase(options: OpenSaveDatabaseOptions): Promis
                         ),
                 );
             }
+            current = null;
+            if (options.folds?.length) await runFolds(database, options.folds, options);
             return database;
         } catch (error) {
             const storageFailed = database ? await closeOrRelease(database) : false;
             throw toSaveDatabaseOpenError(error, current, storageFailed);
         }
     });
+}
+
+/**
+ * Every fold, bounded as a whole by the migration timeout. Any throw, a
+ * timeout included, is `FOLD_FAILED` naming the retired collection it was on;
+ * a successful fold reports nothing (doc 74 §5.2: one event per returning
+ * player would spend the tracker's quota).
+ *
+ * A fold that timed out is told to stop, so if it was only slow rather than
+ * stuck it removes nothing after the database has been closed under it.
+ */
+async function runFolds(
+    database: RxDatabase,
+    folds: readonly SaveFold[],
+    options: OpenSaveDatabaseOptions,
+): Promise<void> {
+    let folding: string | null = folds[0]?.from ?? null;
+    let stopped = false;
+    const ms = options.migrationTimeoutMs ?? SAVE_MIGRATION_TIMEOUT_MS;
+    try {
+        await bounded(
+            foldRetiredCollections(database, folds, {
+                onOrphan: options.onFoldOrphan,
+                onStep: options.onFoldStep,
+                batchSize: options.foldBatchSize,
+                onFolding: from => {
+                    folding = from;
+                },
+                aborted: () => stopped,
+            }),
+            ms,
+            () => new Error(`the fold did not finish within ${ms}ms`),
+        );
+    } catch (error) {
+        stopped = true;
+        throw new SaveDatabaseOpenError(
+            FOLD_FAILED_CODE,
+            folding,
+            error instanceof Error ? error.message : String(error),
+            error,
+        );
+    }
 }
 
 /**

@@ -263,13 +263,14 @@ interface GroundRow {
 type GroundOption = LibGameMenuOption<GroundRow>;
 
 /** A row of an item's action list (`itemActions`). */
-type ItemAction = 'Use' | 'Give' | 'Throw' | 'Sell' | 'Quick';
+type ItemAction = 'Use' | 'Give' | 'Throw' | 'Place' | 'Sell' | 'Quick';
 
 /** The item submenu's verbs, by the action each row runs. */
 const ITEM_ACTION_KEYS: Readonly<Record<ItemAction, string>> = {
     Use: 'dungeon.hud.menu.use',
     Give: 'dungeon.hud.menu.give',
     Throw: 'dungeon.hud.menu.throw',
+    Place: 'dungeon.hud.menu.place',
     Sell: 'dungeon.hud.menu.sell',
     Quick: 'dungeon.hud.menu.quick',
 };
@@ -711,6 +712,9 @@ export class DungeonGroundMenuComponent {
         const item = getItemDef(this.pendingItemKey());
         const actions: ItemAction[] =
             item && isThrowOnlyItem(item) ? ['Give', 'Throw'] : ['Use', 'Give', 'Throw'];
+        // Place (Discord 2026-12-17): down on your own tile, for a teammate
+        // to pick up. After Throw, so Use / Throw keep their rows.
+        actions.push('Place');
         if (this.canSell()) actions.push('Sell');
         // Last, so Use / Throw keep their rows (#6105): any item may go in a
         // quick slot, ammunition included.
@@ -3091,6 +3095,7 @@ export class DungeonGroundMenuComponent {
             case 'Use': this.useSelectedItem(); break;
             case 'Give': this.openGiveTargets(); break;
             case 'Throw': this.throwPending(); break;
+            case 'Place': this.placePending(); break;
             case 'Sell': this.sellSelectedItem(); break;
             case 'Quick': this.openQuickSlotPicker(); break;
         }
@@ -3380,6 +3385,18 @@ export class DungeonGroundMenuComponent {
     /** Throw whatever the item-action submenu is open on. */
     protected throwPending(): void {
         this.throwItem(this.pendingItemKey(), this.stackChoice(this.pendingItemKey(), this.pendingBagIndex));
+    }
+
+    /**
+     * Place whatever the item-action submenu is open on, on the leader's own
+     * tile: the stack the player picked when the item has several (#3095).
+     * The engine owns the refusals (`place-item.ts`: the stairs, an item
+     * already there), says them in the log and re-prompts without spending
+     * the turn, so the menu can close either way.
+     */
+    protected placePending(): void {
+        this.actionService.submitAction({ type: 'placeItem', itemKey: this.pendingItemKey(), ...this.pickedStack() });
+        this.closeMenu();
     }
 
     private throwItem(itemKey: string, bagIndex: number | undefined): void {

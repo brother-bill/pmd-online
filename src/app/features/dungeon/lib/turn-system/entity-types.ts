@@ -111,6 +111,12 @@ export type EntityActionType =
     | 'throwItem'
     | 'giveItem'
     /**
+     * Put a bag item down on the leader's own tile (`place-item.ts`), the
+     * whole first loose stack of `itemKey`. One turn; refused for free on
+     * the stairs or a tile that already holds an item.
+     */
+    | 'placeItem'
+    /**
      * Take a party member's held item back into the bag (ticket #3111), the
      * mirror of giveItem. `targetId` is the holder; the engine reads its live
      * `heldItem`, so `itemKey` is never what gets taken (a menu may set it to
@@ -172,7 +178,7 @@ export interface EntityAction {
      */
     targetPeerId?: string;
     /**
-     * useItem / throwItem / giveItem / sellItem: the bag stack the player
+     * useItem / throwItem / giveItem / sellItem / placeItem: the bag stack the player
      * picked, by index (player report 2026-12-17). The item is still named by
      * `itemKey`; this only says which of its stacks pays, and the store's
      * `spendStacks` ignores it when it no longer names a loose stack of that

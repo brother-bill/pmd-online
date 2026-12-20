@@ -601,10 +601,17 @@ collection exists. Nothing below is approved work yet.
 - none (awaiting operator approval: §8's tickets are filed only after it)
   The operator's answers to §9's three questions: the grouping (A or B),
   whether `quizAnswers` is carried or dropped, and the rollback stance.
-- none (awaiting operator approval) §8 ticket 1, the fold machinery
-  (§5.2–§5.5, §7.2).
+- none (built 2026-12-20) §8 ticket 1, the fold machinery (§5.2–§5.5,
+  §7.2): `save-fold.ts`, the `folds` / `onFoldOrphan` options of
+  `openSaveDatabase`, `FOLD_FAILED_CODE` and
+  `database.fold-recovery.spec.ts` over toy collections. Nothing registers
+  a fold yet. A fold's `precedence` is a rank (`row => number`), and the
+  incoming copy replaces the stored one only when its rank is strictly
+  higher.
 - none (awaiting operator approval) §8 ticket 2, the switch to `pmdLocal`
-  in one PR (§4, §7.1, §7.3, §7.4).
+  in one PR (§4, §7.1, §7.3, §7.4). It also takes the `retired` section of
+  `generate:save-schema-fixture` that §8 listed under ticket 1, because
+  §7.1's round trip is its only reader.
 - none (awaiting operator approval) §8 ticket 3, the rxdb 17 bump, after
   ticket 2 is deployed (§6.3, §7.5).
 - none (awaiting operator approval) §8 ticket 4, this doc's status to

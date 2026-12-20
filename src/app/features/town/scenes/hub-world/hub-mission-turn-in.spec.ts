@@ -205,7 +205,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
             paidIds.push(doc.id);
             order.push(`pay:${doc.id}`);
             afterPay(doc.id);
-            return { itemNames: mission.reward.item ? [mission.reward.item] : [], crossed: options.crossed ?? [], egg: null };
+            return { itemNames: mission.reward.item ? [mission.reward.item] : [], crossed: options.crossed ?? [], egg: null, recruit: null };
         });
         const showRankUps = vi.fn(async (crossed: readonly RankTier[]) => { order.push(`rank-ups:${crossed.length}`); });
         TestBed.configureTestingModule({
