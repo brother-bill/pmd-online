@@ -187,6 +187,15 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
 
     punishment: { pmdPower: 60, damageRule: 'punishment' }, // main series with no boosts; EoS adds them to Attack and ignores boosted Defense
 
+    // Fury Cutter strikes twice, as in every Mystery Dungeon game from Rescue
+    // Team to Explorers (`EOS_HITS` in move-rules/multi-hit.ts), not once
+    // with the main series' doubling on a consecutive use. The dex's 40 is
+    // that single strike's power, so each of the two strikes takes 20: one
+    // use deals what one strike did before it struck twice. Explorers' own
+    // power bars put it there too, below Double Kick's and Twineedle's
+    // strikes (Fury Cutter 2 a strike, Double Kick and Twineedle 6).
+    furycutter: { pmdPower: 20 },
+
     // ─── Particles for common melee (ranges come from canon/classifier) ───
     tackle: { particleKey: 'Hit_Neutral' },
     scratch: { particleKey: 'Scratch' },

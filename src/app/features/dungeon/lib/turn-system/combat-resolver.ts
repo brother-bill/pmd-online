@@ -27,6 +27,7 @@ import {
     pmdGenerations,
     REACTIVE_STATE_RULES,
     REACTIVE_STATES,
+    SCREEN_STATES,
     weatherSkipsCharge,
 } from '../../../../shared/lib/pokemon-data';
 import type {
@@ -3142,6 +3143,24 @@ export class CombatResolver {
             };
         }
 
+        // Brick Break, Psychic Fangs, Raging Bull (doc 83 §3.14,
+        // `breaksScreens`): the target's Reflect and Light Screen go before
+        // the hit lands, so the hit itself is unscreened. Only a hit that
+        // reaches the target breaks them. A miss and a guard returned above;
+        // a type immunity, Magnet Rise's float, an absorbing ability and
+        // Wonder Guard turn the move away below, so none of them breaks
+        // anything either. No draw.
+        const screensBroken =
+            !typeless &&
+            mechanics.breaksScreens &&
+            damageResult.typeEffectiveness !== 0 &&
+            !(floatsOverGround(target, effectType) && !conditions.includes('gravity')) &&
+            !abilityAbsorbs(target, effectType) &&
+            !abilityWondersGuard(target, damageResult.typeEffectiveness, typeless)
+                ? this.breakScreens(target, moveName, context)
+                : [];
+        const brokeScreens = screensBroken.length > 0 ? { cured: screensBroken } : {};
+
         const landed = this.landOn(
             attacker,
             target,
@@ -3293,7 +3312,12 @@ export class CombatResolver {
         // the absorbers and Wonder Guard, which turn a hit away before it
         // lands at all, and before anything below reads what it dealt.
         const shield = abilityShieldsHit(target, attacker, move, typeless);
-        if (shield) return this.resolveShieldedHit(attacker, target, move, shield, messages, context, damageResult.typeEffectiveness);
+        if (shield) {
+            return {
+                ...this.resolveShieldedHit(attacker, target, move, shield, messages, context, damageResult.typeEffectiveness),
+                ...brokeScreens,
+            };
+        }
 
         if (damageResult.isCritical) {
             messages.push(logLine('dungeon.log.combat.critical'));
@@ -3705,7 +3729,23 @@ export class CombatResolver {
             statusApplied: secondaries.statusApplied,
             boostDeltas: secondaries.boostDeltas,
             ...(spatForme ? { abilityForme: spatForme } : {}),
+            ...brokeScreens,
         };
+    }
+
+    /**
+     * A screen breaker's break (doc 83 §3.14): the target's Reflect and Light
+     * Screen come off, through the same cure Defog uses, with one line for
+     * the break (each screen's own "faded" line follows it). Returns what it
+     * took off, which the hit's `cured` carries to every copy
+     * (`ReplicatedHit.cured`). Nothing up: nothing said. No draw.
+     */
+    private static breakScreens(target: DungeonEntity, moveName: string, context: TurnEngineContext): StatusType[] {
+        const up = SCREEN_STATES.filter(state => hasStatus(target, state));
+        if (up.length === 0) return [];
+        context.addMessage('dungeon.log.combat.screens-broken', { name: who(target), move: moveName });
+        for (const state of up) context.cureStatusOnEntity?.(target, state);
+        return up;
     }
 
     /**

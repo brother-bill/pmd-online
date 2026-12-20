@@ -8901,6 +8901,8 @@ export class TurnEngine implements TurnEngineContext {
                 pos => this.isWalkable(pos) || this.isWalkableFor(this.playerAdapter, pos),
                 passesWallCorner(move),
                 pos => this.getRoomIndex(pos),
+                // ...and its terrain read, where a line stops (`LINE_RANGES`).
+                pos => this.isWalkable(pos),
             );
             let inBlast = 0;
             for (const tile of tiles) {

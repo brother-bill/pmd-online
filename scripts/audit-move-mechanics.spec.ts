@@ -342,13 +342,14 @@ test('classify reads the three moves modern learnsets put in an enemy kit (#6785
     // Hawlucha, Primeape and Tauros spawn knowing the three since the dungeon
     // reads modern level-up lists. Flying Press and Freeze-Dry shared one
     // type-effectiveness seam, fixed on 2026-12-16: both are checked and
-    // match, so neither is a candidate any more. Rage Fist counts the hits
-    // its user took on the floor since 2026-12-19 (#7114), so it matches too.
+    // match, so neither is a candidate any more. Raging Bull matches too
+    // since it breaks screens by Brick Break's rule (2026-12-19), and Rage
+    // Fist counts the hits its user took on the floor (#7114, 2026-12-19).
     const differs: Record<string, string | null> = {
         'Flying Press': null,
         'Freeze-Dry': null,
         'Rage Fist': null,
-        'Raging Bull': 'protection',
+        'Raging Bull': null,
     };
     const usage = new Map<string, MoveUsage>();
     for (const name of Object.keys(differs)) {
