@@ -490,6 +490,7 @@ import {
     battleFormeDisplayName,
 } from '../../../shared/lib/pokemon-data';
 import {
+    drawsMegaArt,
     inBodyForme,
     megaFormeFor,
     spriteVariantFor,
@@ -13198,6 +13199,10 @@ export class DungeonScene extends BaseScene {
         // just resolved off the live body; a debug species swap keeps its
         // base coat.
         const coat = this.leaderSpriteVariant();
+        // Whether the manifest that came back has no art of this Mega's own
+        // (#7348). Only a manifest in hand can say so: a load that threw or
+        // found nothing is a network fault, not "no sprite drawn yet".
+        let keepsBaseLook = false;
         try {
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
@@ -13210,6 +13215,11 @@ export class DungeonScene extends BaseScene {
                 // across floors in its stats and not in its sprite.
                 this.holdLeaderSprite(manager, coat);
                 this.player.swapVisual(this.leaderDriver());
+                const manifest = manager.getManifest();
+                keepsBaseLook =
+                    manifest !== null &&
+                    coat.mega !== undefined &&
+                    !drawsMegaArt(manifest, { mega: coat.mega, shiny: coat.shiny === true });
             }
         } catch {
             /* keep the base sprite; stats still transform */
@@ -13237,6 +13247,17 @@ export class DungeonScene extends BaseScene {
             name: entityName(adapter),
             forme: forme.displayName,
         });
+        // The Mega with no sprite of its own (Mega Charizard Y, Mega Scizor)
+        // draws its base species on purpose (`pickSpriteVariant`), so the
+        // log says why its look did not change (owner, 2026-12-20). Ours
+        // only: a peer's `megaEvolve` cue never gets here.
+        if (keepsBaseLook) {
+            this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-no-art', {
+                name: entityName(adapter),
+                forme: forme.displayName,
+                species: getPMDSpecies(forme.baseSpecies)?.name ?? forme.baseSpecies,
+            });
+        }
     }
 
     /**
