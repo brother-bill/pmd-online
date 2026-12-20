@@ -72,6 +72,8 @@ export interface GhostSprite {
      */
     setVisible?(visible: boolean): unknown;
     setActive?(active: boolean): unknown;
+    /** Phaser's animation state, read by `snapshot` only; a spec double may leave it out. */
+    anims?: { currentAnim?: { key: string } | null };
 }
 
 /**
@@ -380,6 +382,8 @@ export class PeerGhostLayer {
         depth: number;
         direction: string;
         walking: boolean;
+        /** The body's playing animation key (its Walk or Idle row), or null before its sheet is live. */
+        anim: string | null;
         species: string;
         accessories: string[];
         /** The label as drawn — the name, and any party tag (doc 50 §7a.3). */
@@ -397,6 +401,7 @@ export class PeerGhostLayer {
             depth: ghost.sprite.depth,
             direction: ghost.direction,
             walking: ghost.walking,
+            anim: ghost.sprite.anims?.currentAnim?.key ?? null,
             species: ghost.species,
             accessories: [...ghost.accessories],
             label: ghost.labelView.text,

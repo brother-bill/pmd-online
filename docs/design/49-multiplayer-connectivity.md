@@ -1,7 +1,5 @@
 # 49 — Multiplayer connectivity: signaling, ICE routes and owned infrastructure
 
-<!-- doc-followups-baseline: 1 -->
-
 _Provenance: written by an automated job on 2026-09-25 as a **measured proposal**.
 The relay pin in §2 shipped with it, because it only replaces a proven-dead
 default. Everything under §5 and §6 is a recommendation that needs an owner
@@ -261,7 +259,7 @@ was proposed. What each option came to:
   opens the TURN ports, so the "no public ports" constraint above no
   longer holds for it (doc 52 §2.2). §7.1 has the configuration.
 
-## §6 Recommendation and follow-ups
+## §6 Recommendation and follow-ups (tracked by #1579's children, §7.5)
 
 Each item is marked with what became of it by 2026-10-06.
 
@@ -716,17 +714,50 @@ prefetch?** From Q6.
   it cannot be recorded beside this one as the bar asked. The 20-offer
   pool (item 7) stays as it is.
 
-## Open items
+## §8 Open items
 
-From the 2026-12-19 read (§7.6). Both tickets were proposed by that pass,
-which had no `fleet` login; the board numbers them, and the number replaces
-the `none` here.
+The state of §7.5's children on 2026-12-20, and what is still undone. Doc 52
+carries the relay's own deployment record. The two tickets the 2026-12-19
+read (§7.6) calls for were proposed by that pass, which had no `fleet`
+login; the board numbers them, and the number replaces the `none` here.
 
+- #1624 done: §7 brought this doc up to date.
+- #1625 #1627 #1628 done: the credential prefetch, the outcome telemetry
+  and the searchable report tags, all in release `2026.10.07+f26b16e` and
+  later (§7.6.1).
+- #1626 done: the relay's full 49152–59151 range is live, and acceptance
+  checks A–C passed on 2026-10-07 (doc 52 header and §2.2); check D is TLS,
+  which goes with #1631.
+- #1629 done: the co-op sync chip and give-up line landed on 2026-10-07
+  (doc 39 §2.12).
+- #1630 done: the signaling-relay probe runs weekly in CI
+  (`probe-signaling-relays.yml`, §6 item 4).
+- #1631 TURN over TLS (phase B): TURNS on 5349 and 443 is merged and staged
+  off; it needs the certificate and the switch, a maintainer's server step
+  (§7.2 item 3; doc 52 §2.2 and §7 still read it off on 2026-12-02).
+- #1632 done: its first pass (2026-10-19) checked the preconditions, wrote
+  queries Q1–Q8 and fixed the bars for questions (a)–(d) in advance; the
+  collection pass job 10667 proposed was run on 2026-12-19 over 2026-12-05
+  to 2026-12-18, with dated counts in §7.6.3 and an answer to each of
+  (a)–(d) in §7.6.4.
+- #1633 superseded by #5847: guests get TURN since 2026-12-06 (owner
+  decision; api-time's `@Public()` route and the client, doc 52 §2.4),
+  built without waiting for #1632's numbers. §7.6.4 (a) is therefore moot.
 - none (proposed 2026-12-19, number pending): **ICE restart / re-pair a
-  dropped party link inside the rejoin window** (§7.2 item 5). (c): 46 of
-  63 `ice-*` drops recovered, 73 % against an 80 % bar.
+  dropped party link inside the rejoin window**, before Trystero's 5 s
+  close on `disconnected` (§7.2 item 5; doc 52 §7 added a restart over the
+  link for relayed and silent links, not this one). (c): 46 of 63 `ice-*`
+  drops recovered, 73 % against an 80 % bar.
+- none ((c) found 2 of 10 host drops slow or unmigrated, not above its
+  20 % bar, so no ticket; the next read checks it again) The floor election
+  that drops a host on stale presence instead of waiting for
+  `onPeerLeave` (§7.2 item 6).
 - none (proposed 2026-12-19, number pending): **Count paired outcomes
   again, with route, an RTT bucket and the time-zone region, inside the
   Sentry budget** ((b), and Q2 and Q3 for the next read). The NA-box
   decision waits on it and is the owner's.
-- #1633 superseded by #5847: guest TURN shipped 2026-12-06 ((a)).
+- none (upstream Trystero, which exposes no option for it) The 20-offer
+  pool's 40 relay allocations per client (§7.2 item 7, §7.5).
+- none ((d) answered "gone in practice" on 2026-12-19, 0 of 141 failures,
+  so no ticket) Rebuilding or topping up the offer pool when late
+  credentials land (§7.2 item 4).

@@ -210,3 +210,11 @@ because the team dialog builds origin labels from that table.
 
 No Playwright: automated jobs do not run it, and nothing here is a seam a unit
 spec cannot reach except the real Twitch redirect, which needs a real Twitch.
+
+## 9. Open items
+
+- none (nothing left undone: an as-built record of the client half, built by
+  job #1208 and moved to Chansey's on 2026-12-06; the server halves are
+  api-time's ticket A1 and brobot's B3, and the two things it chose not to
+  build, an Unlink button and a return straight into the hub, are decisions,
+  not pending work)

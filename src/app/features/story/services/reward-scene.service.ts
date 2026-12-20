@@ -12,13 +12,15 @@ import {
 import type {
     RewardSceneContext,
     RewardSceneOutcome,
+    RewardSceneSkip,
     RewardSceneSpec,
     RewardSceneStaging,
 } from '../lib/reward-scene';
+import type { StorySceneSkip } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../lib/story-script';
 import type { StorySpeakerInfo } from '../lib/story-script';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
-import { StorySayService } from './story-say.service';
+import { StorySayService, type StorySayConfig } from './story-say.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
@@ -71,10 +73,10 @@ export const REWARD_SCENE_SOUNDS = {
 } as const;
 
 /** How every story scene's box is opened (`DistrictScene.sayStory`). */
-const SAY_CONFIG = {
+const SAY_CONFIG: StorySayConfig = {
     disableClose: true,
     backdropClass: 'cdk-overlay-transparent-backdrop',
-} as const;
+};
 
 /**
  * THE entry point for a reward scene (owner brief 2026-10-13): staged
@@ -127,7 +129,7 @@ export class RewardSceneService {
                 const granted = grant ? (await grant()) !== false : true;
                 return { granted, accepted: [] };
             }
-            const ctx = this.context(script);
+            const ctx = this.context(script, spec);
             const host = this.sceneService.getCurrentScene();
             const staged = isRewardSceneHost(host)
                 ? host.stageRewardScene(
@@ -166,16 +168,33 @@ export class RewardSceneService {
         }
     }
 
-    private context(script: StoryScript): Omit<RewardSceneContext, 'staging'> {
+    private context(script: StoryScript, spec: RewardSceneSpec): Omit<RewardSceneContext, 'staging'> {
+        // One config for the whole scene, so its boxes share one panel
+        // (`StorySayService` reopens on a different config).
+        const config: StorySayConfig = spec.skip ? { ...SAY_CONFIG, sceneSkip: this.sceneSkip(spec.skip) } : SAY_CONFIG;
         return {
             script,
-            say: lines => this.storySay.say(lines, SAY_CONFIG),
+            say: lines => this.storySay.say(lines, config),
             hold: work => this.storySay.hold(work),
             speaker: species => this.speaker(species),
             itemName: itemId => getItemDef(itemId)?.name ?? itemId,
             reducedMotion: this.uiSettings.reduceMotion(),
             chime: last => this.chime(last),
         };
+    }
+
+    /** The box's Skip button for a batch's Skip (`RewardSceneSpec.skip`). */
+    private sceneSkip(skip: RewardSceneSkip): StorySceneSkip {
+        return {
+            label: this.t('story.reward.skip.label'),
+            padHint: this.t('story.reward.skip.padHint'),
+            skip: () => skip.skip(),
+        };
+    }
+
+    private t(key: string): string {
+        const value = this.trans.instant(key);
+        return typeof value === 'string' ? value : key;
     }
 
     private chime(last: boolean): void {

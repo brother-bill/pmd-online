@@ -102,6 +102,14 @@
             "count": 1,
             "reason": "internal 1: CSS grid template"
         },
+        "src/app/features/dev-tools/lib/item-manifest/grant-tables.ts": {
+            "count": 21,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/lib/item-manifest/item-manifest.ts": {
+            "count": 22,
+            "reason": "dev-only: developer tools"
+        },
         "src/app/features/dev-tools/lib/music-page/music-usage.ts": {
             "count": 57,
             "reason": "dev-only: developer tools"
@@ -603,11 +611,11 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {
-            "count": 151,
+            "count": 152,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1488,
+            "count": 1489,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -617,6 +625,10 @@
         "src/app/shared/config/cafe/recipes.config.ts": {
             "count": 1,
             "reason": "data-known 1: kitchen-only ingredient name; ingredientName() treats it exactly as a registry item name (HUD ticket steps,…"
+        },
+        "src/app/shared/config/catalog/releases.ts": {
+            "count": 1,
+            "reason": "dev-only: the item manifest's hand-declared grant sites, shown only in the Dev tools asset map"
         },
         "src/app/shared/config/deposit-box.config.ts": {
             "count": 8,
@@ -783,7 +795,7 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-move-overrides.ts": {
-            "count": 9,
+            "count": 11,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-move-power.ts": {

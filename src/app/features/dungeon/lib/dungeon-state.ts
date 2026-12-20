@@ -15,6 +15,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../../../shared/config/trap-table';
 import { trapUseLimit } from '../../../shared/config/trap-rules';
 import { moneyPileCenter } from './money-curve';
+import { canBreakWall } from './wall-break/wall-break';
 import type { DeliveryLeftAt } from '../../../shared/lib/mission-ledger/run-missions';
 
 /**
@@ -433,6 +434,14 @@ export class DungeonStateManager {
      * walked in scan order, so every peer derives the same buried items from
      * the floor seed alone, and the gameplay stream is spent exactly as if
      * nothing were buried. Returns how many it buried.
+     *
+     * Only a wall something can open holds one (`canBreakWall`, the rule
+     * Rock Smash, a Tunnel Wand, an Absolute Mover and a Ghost's phasing all
+     * read): the generator also flags the map's border and other
+     * impassable rock, and an item there showed through X-Ray Specs where
+     * nobody could dig it (player report 2026-12-10, generator 20). Such a
+     * tile still spends its draws on the stream, so every item buried in a
+     * wall that can be opened is the one generator 19 put there.
      */
     buryItems(listTiles: Tile[][], floorSeed: number): number {
         const rng = mulberry32(mixSeed(floorSeed, BURIED_ITEM_STREAM_SALT));
@@ -447,6 +456,7 @@ export class DungeonStateManager {
                     itemKey === POKE_MONEY_ITEM_ID
                         ? this.rollMoneyAmount(rng)
                         : this.rollItemCount(itemKey, rng);
+                if (!canBreakWall(listTiles, { x, y })) continue;
                 const key = `${x},${y}`;
                 const state = this.tileStates.get(key) ?? {};
                 state.hasBuriedItem = { itemKey, count };

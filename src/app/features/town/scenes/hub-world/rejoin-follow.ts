@@ -87,3 +87,30 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number): RunResume
             : {}),
     };
 }
+
+/**
+ * How the square takes a party member's live `runStart` (doc 52 §6, owner
+ * 2026-12-19).
+ *
+ * - `follow`: on the spot, as the square always has. A fresh start (no
+ *   `floor`) is the party setting off from the gate beside us, and a resume
+ *   of a run we were IN (`own`: our own parked copy of it) is our run coming
+ *   back, so going with it is going back, not leaving.
+ * - `ask`: the Follow / Stay prompt every other town map asks
+ *   (`TownRunFollow`). A resume (`floor` is set only by a resume) of a run we
+ *   were not in is somebody else's expedition picking up again, on a floor
+ *   of theirs, and we are not pulled into it.
+ *
+ * A resume where we hold a DIFFERENT parked run there (`other`) follows: the
+ * follow's own question ("bank its items and follow, or stay behind") is the
+ * invite, and asking Follow / Stay first would ask the same thing twice.
+ */
+export type SquareRunStartWay = 'follow' | 'ask';
+
+export function squareRunStartWay(
+    plan: RejoinFollowPlan,
+    run: Pick<RunStartPayload, 'floor'>,
+): SquareRunStartWay {
+    if (run.floor === undefined) return 'follow';
+    return plan.kind === 'none' ? 'ask' : 'follow';
+}

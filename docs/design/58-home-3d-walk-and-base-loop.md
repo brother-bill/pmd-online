@@ -912,3 +912,20 @@ Read from `git log` and the code on 2026-10-12. The PR numbers are pmd-online's;
     - "Runs" is read as one unbroken run. Ink summed across a row passes on the outlines of things standing on a top (the counter's kettle, the desk's lamp).
     - The 25 rejects are in `BOX_CUT_REJECTED` with what the sheet showed. Eight are a cut in the wrong place. Seventeen have no line to find: round or corner-on art, a shade step between top and front (the three blocks), or an edge broken by what stands on it (the trophies, the dining table's runner).
     - So §2.4's "about 44 boxes" is 19 today, and the 25 stay cards. Raising it needs either a hand-confirmed cut the rule does not measure (the field's comment forbids that today) or a redraw with an outline under the top.
+
+## Open items
+
+- #1652 done: every §7 ticket landed by 2026-10-08 ([As built](#as-built-2026-10-12)
+  maps each to its PR).
+- none (conditional: only if the walk-mode PR's heap and texture report at
+  the phone profile came in over budget) Sleep Phaser's renderer textures for
+  the room's atlases while walk mode draws (§1.7, Memory).
+- none (no decision to raise it: the field forbids a hand-confirmed cut) The
+  25 box candidates that stay cards (`BOX_CUT_REJECTED`); more boxes need a
+  rule change or a redraw with an outline under the top (§8 item 10).
+- none (owned by doc 53's Open items, CR-8) The recipe prize kind on the
+  yard and pond walls (§5, §8 item 3).
+- none (parked by §5, not approved) More crops, a comfort score, set bonuses
+  beyond cosmetics, a trophy display, a "Storage Chest" starter recipe, a
+  visitor guestbook, per-chest contents, diagonal turnaround views and
+  stacking. The Tripo models and the yard in 3D were taken up by doc 67.

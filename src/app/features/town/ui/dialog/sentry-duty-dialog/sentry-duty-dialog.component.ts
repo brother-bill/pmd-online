@@ -3,6 +3,7 @@ import {
     Component,
     DestroyRef,
     ElementRef,
+    InjectionToken,
     Injector,
     afterNextRender,
     computed,
@@ -14,6 +15,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
+import { AssetService } from '../../../../../core/services/asset.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { ItemGrantService } from '../../../../../core/services/grant/item-grant.service';
@@ -24,8 +26,6 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { TYPE_LABEL_KEYS } from '../../../../../shared/config/type-labels.config';
 import { friendAreaNameKey, isFriendAreaSlug } from '../../../../../shared/lib/camp-housing/camps.config';
-import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import type { MinigameDef } from '../../../../../shared/lib/minigames/minigame-def';
 import { mixSeed } from '../../../../../shared/lib/util/rng';
 import {
@@ -41,6 +41,7 @@ import {
     type SentryDutyState,
 } from '../../../lib/sentry-duty/sentry-duty';
 import { claimSentryDutyDay, sentryDutyPaidToday } from '../../../lib/sentry-duty/sentry-duty-day';
+import { loadSentrySilhouette } from '../../../lib/sentry-duty/sentry-duty-silhouette';
 
 /** Where the watch is: offered, being played, or over. */
 export type SentryDutyPhase = 'loading' | 'intro' | 'watch' | 'done';
@@ -53,6 +54,20 @@ export interface SentryDutyOutcome {
     /** What it paid; null for practice. */
     reward: SentryDutyReward | null;
 }
+
+/**
+ * A visitor's silhouette: a data URL of the species' sprite painted in one
+ * flat ink (`loadSentrySilhouette`), or null for the blank shape. A token so
+ * a spec can stand in for the canvas, which jsdom does not have.
+ */
+export const SENTRY_SILHOUETTES = new InjectionToken<(species: string) => Promise<string | null>>('SENTRY_SILHOUETTES', {
+    providedIn: 'root',
+    factory: () => {
+        const assets = inject(AssetService);
+        const options = { resolveUrl: (rel: string) => assets.getAssetUrl(rel) };
+        return (species: string) => loadSentrySilhouette(options, species);
+    },
+});
 
 /** The make-room panel's `story.grant.from.*` suffix for the day's item. */
 export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
@@ -86,6 +101,11 @@ export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
  * name, each named visitor and the end of the watch) go to one
  * `role="status"` region. The visitor's silhouette is decoration over the
  * text clue it comes with; its walk-in is skipped under reduced motion.
+ *
+ * **The silhouette never gives the answer away.** It is the species'
+ * SPRITE painted in one ink (`sentry-duty-silhouette.ts`), so the image
+ * itself holds no color; it cannot be dragged, selected or long-pressed
+ * (pointer events pass through it), and no attribute names the species.
  */
 @Component({
     selector: 'app-sentry-duty-dialog',
@@ -121,7 +141,7 @@ export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
                         </div>
                         <ng-template #shape>
                             @if (silhouetteUrl(); as url) {
-                                <img class="silhouette" [class.walk-in]="walkIn()" [src]="url" alt="" />
+                                <img class="silhouette" [class.walk-in]="walkIn()" [src]="url" alt="" draggable="false" />
                             } @else {
                                 <span class="silhouette-blank" [class.walk-in]="walkIn()"></span>
                             }
@@ -245,6 +265,13 @@ export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
                 width: 64px;
                 height: 64px;
                 overflow: hidden;
+                /* Nothing to drag, select, save or long-press: a press
+                   lands on the pane behind the shape. */
+                pointer-events: none;
+                user-select: none;
+                -webkit-user-select: none;
+                -webkit-user-drag: none;
+                -webkit-touch-callout: none;
             }
             .silhouette,
             .silhouette-blank {
@@ -252,11 +279,15 @@ export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
                 width: 64px;
                 height: 64px;
                 image-rendering: pixelated;
+                pointer-events: none;
+                -webkit-user-drag: none;
             }
-            /* A shape at the gate, never a face: the picture is decoration
-               over the text clue it arrives with. */
+            /* A shape at the gate, never a face: the sprite comes already
+               painted in ink, cropped to the body and fitted to the box.
+               The picture is decoration over the text clue it arrives with. */
             .silhouette {
-                filter: brightness(0) opacity(0.85);
+                object-fit: contain;
+                opacity: 0.85;
             }
             .silhouette-blank {
                 background: var(--pmd-panel-bg, transparent);
@@ -351,7 +382,7 @@ export class SentryDutyDialogComponent {
     private readonly grants = inject(ItemGrantService);
     private readonly sync = inject(SyncService);
     private readonly uiSettings = inject(UiSettingsService);
-    private readonly portraits = inject(PortraitLoaderService);
+    private readonly silhouettes = inject(SENTRY_SILHOUETTES);
     private readonly crashReports = inject(CrashReportService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -363,7 +394,8 @@ export class SentryDutyDialogComponent {
     protected readonly state = signal<SentryDutyState | null>(null);
     protected readonly announcement = signal('');
     protected readonly summary = signal<readonly string[]>([]);
-    private readonly portraitUrls = signal<Readonly<Record<string, string>>>({});
+    /** Each visitor species' painted silhouette (a data URL), once loaded. */
+    private readonly silhouetteUrls = signal<Readonly<Record<string, string>>>({});
 
     /** The game day the dialog opened on: the paid watch belongs to it. */
     private dayKey = '';
@@ -436,7 +468,7 @@ export class SentryDutyDialogComponent {
         const visitor = state?.visitors[state.current];
         if (!state || !visitor) return null;
         if (!revealedClues(state).some(clue => clue.silhouette)) return null;
-        return this.portraitUrls()[visitor.answer] ?? null;
+        return this.silhouetteUrls()[visitor.answer] ?? null;
     });
 
     /** Deal a watch: today's paid one if it is still to be taken, else practice. */
@@ -621,16 +653,16 @@ export class SentryDutyDialogComponent {
         return this.t(clue.key, params);
     }
 
-    /** Fetch every visitor's portrait for its silhouette. Decoration: a miss is a blank shape. */
+    /** Paint every visitor's silhouette, in the order they come. Decoration: a miss is a blank shape. */
     private async preloadSilhouettes(state: SentryDutyState): Promise<void> {
         for (const visitor of state.visitors) {
             if (this.destroyRef.destroyed) return;
-            if (this.portraitUrls()[visitor.answer]) continue;
+            if (this.silhouetteUrls()[visitor.answer]) continue;
             try {
-                const url = await loadSpeciesPortraitUrl(this.portraits, speciesPortrait(visitor.answer));
-                if (url) this.portraitUrls.update(urls => ({ ...urls, [visitor.answer]: url }));
+                const url = await this.silhouettes(visitor.answer);
+                if (url) this.silhouetteUrls.update(urls => ({ ...urls, [visitor.answer]: url }));
             } catch {
-                /* no portrait: the blank shape and the text clues carry it */
+                /* no sprite: the blank shape and the text clues carry it */
             }
         }
     }

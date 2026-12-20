@@ -770,16 +770,20 @@ children of EX-8 (#6449), keyed EG-1 to EG-9, as #6567 to #6575.
   Q1's answer B keeps it so (§2.4).
 - #6572 done EG-6, the hatch (§4, "As built").
 - none (proposed as a fleet ticket by job 10153) The save contract's roster `origin` has no `egg`, so a hatchling is saved as `unfiled` (§4, "As built"). Adding it is a pmd-contracts change that api-time must deploy before any client sends it.
-- #6573 EG-7, the 15 egg items. Part 1 is built (§6, "As built"): the
-  binding test, the exclusive set and its validator, and the dungeon's read
-  of the bindings. Left: EX-1's hook calling `exclusiveBagEntries` and
-  `eggItemHelps`, the set sent on the party channel, and the 15 registry
-  rows as their kinds are wired (five with EX-1, five after EX-4, five
-  after EX-6).
-- #6574 EG-8, the art: drawn and wired with its fallbacks (§4, "As built
-  (EG-8)"). Left: publishing the three files, their attribution rows, and
-  the registry `texture` switched to `Egg_Spotted` for the dungeon floor
-  (`docs/art/eggs/README.md`, Open items).
+- #6573 done EG-7 part 1, the egg items (§6, "As built"): the binding
+  test, the exclusive set and its validator, and the dungeon's read of the
+  bindings. The ticket closed with part 1 only.
+- none (proposed as a fleet ticket by job 10667) EG-7's rest, the 15 egg
+  items (§6, §11): EX-1's bag hook calling `exclusiveBagEntries` and
+  `eggItemHelps`, the `{ item, rosterId }` set sent on the party channel,
+  and the 15 registry rows as their kinds are wired (five with EX-1, five
+  after EX-4, five after EX-6). Waits on EX-1 (doc 88).
+- #6574 done EG-8, the art: drawn and wired with its fallbacks (§4, "As
+  built (EG-8)").
+- none (proposed as a fleet ticket by job 10667) EG-8's rest, the
+  operator's upload step: publish the three files at their keys, add their
+  attribution rows, and switch the registry `texture` to `Egg_Spotted` for
+  the dungeon floor (`docs/art/eggs/README.md`, Open items).
 - #6575 done Q1, a carried Egg on a team collapse (§2.4, §12): the owner
   answered B on 2026-12-14, and EG-9 built it.
 - #6449 EoS's chance for an egg item, the notices EoS lets carry "???", and

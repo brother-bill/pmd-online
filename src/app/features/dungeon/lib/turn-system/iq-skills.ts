@@ -51,8 +51,9 @@ import { who } from './log-ref';
  *
  * The five item and retreat skills were the last inert ones (2026-11-18). Three
  * are the closest effect on what this game has, not Explorers of Sky's exact
- * rule: defeated foes carry and drop nothing here, so Collector's "more boxes
- * from beaten foes" starts from a base rate of none; nothing throws items AT
+ * rule: a foe drops only what it picked up or stole (`dropCarriedItem`), never
+ * loot of its own, so Collector's "more boxes from beaten foes" starts from a
+ * base rate of none; nothing throws items AT
  * the party, so Item Catcher is about the party's own throws; and held berries
  * do nothing on their own, so Item Master is what makes an ally use one.
  *

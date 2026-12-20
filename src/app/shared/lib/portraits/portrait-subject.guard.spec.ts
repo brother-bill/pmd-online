@@ -43,8 +43,6 @@ const SPECIES_ONLY: Readonly<Record<string, string>> = {
         "Nib's labels name Latias's and Whiscash's keepsakes: the owners in the story, nobody's Pokémon (the Partner's cushion is `portraitOf`)",
     'features/town/ui/dialog/casino-dialog/daily-dig.component.ts': "the dig's Diglett and Dugtrio: NPC art",
     'features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts': "the Wares counter's keeper: an NPC",
-    'features/town/ui/dialog/sentry-duty-dialog/sentry-duty-dialog.component.ts':
-        "Sentry Duty's visitor silhouettes: a species at the gate, nobody's Pokémon",
     'features/town/ui/dialog/trade-post-dialog/market-counter/market-counter.component.ts':
         'Pelipper, the empty counter\'s mail carrier: an NPC (listings are `portraitOf`)',
     'features/town/ui/dialog/trade-post-dialog/parcels-counter/parcels-counter.component.ts':
