@@ -1872,7 +1872,7 @@ export const TERRAIN_TABLE: WikiTable = {
     caption: 'Who can cross what',
     headings: ['Tile', 'Who crosses it'],
     rows: [
-        ['Water', 'Water types, flyers and Ghosts.'],
+        ['Water', 'Water types, flyers and Ghosts. Stepping onto water washes off a burn, even for a flyer.'],
         ['Lava', 'Fire types, flyers and Ghosts. Lava burns anyone else.'],
         ['Chasm', 'Only flyers.'],
         ['Wall', 'Ghosts walk through walls.'],
