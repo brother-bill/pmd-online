@@ -259,6 +259,16 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
   Reload for the update", which is the rescue code's refusal reworded.
 - **Deploy rule:** a generator bump plays from the next game day. Today's
   run keeps the old version for anyone still on that build.
+- **A client plays only its own version**, so a pin row must name the
+  version the deployed build carries on that day. A version that ships but
+  whose row's day is never reached has its row dropped before that day,
+  never kept: 18 never shipped, and 20 shipped (build 2026.12.19+579d11c)
+  while its row said 2026-12-23, so every live client refused the days
+  still pinned to 19 (#7345). Its row went, and 21 plays from 2026-12-23
+  (operator, 2026-12-20), a one-line date that may move to 2026-12-21 if the
+  deploy is live before that day's release (07:00 UTC). A released day is
+  never re-pinned. A tab still on 20 keeps its layout seeds through 21's
+  first day, since the oldest live version is the day before's pin (§9.2.2).
 
 ### §4.4 What the player sees
 
