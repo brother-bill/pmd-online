@@ -447,7 +447,7 @@ function statusParams(status: EntityStatus): Record<string, string | number> {
         case 'leechSeed':
             return { damage: BALANCE.leechSeedDamage, turns: BALANCE.leechSeedEveryTurns };
         case 'curse':
-            return { damage: BALANCE.curseDamage, turns: BALANCE.curseEveryTurns };
+            return { percent: Math.round(BALANCE.curseMaxHpFraction * 1000) / 10, turns: BALANCE.curseEveryTurns };
         case 'nightmare':
             return { damage: BALANCE.nightmareDamage, turns: BALANCE.nightmareEveryTurns };
         case 'ingrain':

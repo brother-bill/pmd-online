@@ -8124,7 +8124,7 @@
                 "safeguard": "あたらしい じょうたいいじょうに ならない。",
                 "mist": "てきに のうりょくを さげられない。",
                 "leechSeed": "ちかくに いる あいだ、{{turns}}ターンごとに HPを {{damage}} すいとられる。",
-                "curse": "{{turns}}ターンごとに HPが {{damage}} へる。",
+                "curse": "{{turns}}ターンごとに さいだいHPの {{percent}}%が へる。",
                 "taunt": "こうげきわざ しか つかえない。へんかわざは すべて だせない。",
                 "encore": "{{move}}しか だせない。",
                 "infatuation": "{{percent}}%の かくりつで ターンを とばす。",
