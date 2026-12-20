@@ -611,6 +611,24 @@ ticket also proves §4.2's two z-schema findings: a nested `required` is
 enforced for every kind, and a row with no sub-object for its kind cannot
 be written.
 
+As built (2026-12-20): `pmdLocalSchema`, `RETIRED_SAVE_COLLECTIONS` (the
+six names in §5.2's fold order, each with its kind and §5.3's ranks) and
+`foldRank`, which turns a kind's ranks into `SaveFold.precedence` (a status
+this build does not rank is NaN, so the stored row stays), all in
+`database.schema.ts`; `localRows` in `local-rows.ts`, whose docs also carry
+the row's own fields (`doc.status`), as an RxDocument's did. The second
+finding is closed by the adapter, not the schema: a `oneOf` over the kinds
+is a keyword `save-validation.spec.ts` refuses, so `database.schema.spec.ts`
+pins that a kind row with no sub-object still validates, and
+`local-rows.spec.ts` that every row `localRows` writes carries its kind's
+sub-object. `localRows` is the only writer the switch may use. The fake
+`pmdLocal` (`FakeLocalCollection` in `database.testing.ts`) is a view over
+the six per-kind fake collections rather than the other way round: the
+store specs hold those collections' live `rows` and spy on their methods,
+and the switch's stores still write through them. The `retired` section of
+`generate:save-schema-fixture` (`RETIRED_SAVE_SCHEMAS`) came forward from
+§8.4 with this ticket; §7.1 is still its only reader.
+
 ### §8.4 The switch, in one PR
 
 It cannot be split: half the change means either 16 collections or rows
@@ -619,8 +637,8 @@ nobody reads.
 - the six stores and services moved onto the adapter;
 - the six registrations removed, `pmdLocal` and `saveFolds()` added;
 - `resetSave`'s kind list; `__pmdTestApi`'s trade hooks;
-- §7.1, §7.3 and §7.4, with the `retired` section of
-  `generate:save-schema-fixture` that §7.1 reads;
+- §7.1, §7.3 and §7.4 (the `retired` section of
+  `generate:save-schema-fixture` that §7.1 reads landed with §8.3);
 - doc 09 §1's table and CLAUDE.md's save-schema bullet.
 
 ### §8.5 The rxdb 17 bump
@@ -712,15 +730,15 @@ holds the bullets to the parent.
   collections. Nothing registers a fold yet. A fold's `precedence` is a
   rank (`row => number`), and the incoming copy replaces the stored one
   only when its rank is strictly higher.
-- #7231 The `pmdLocal` schema and adapter (§8.3): §4.2's schema,
-  `localRows`, the `FakeCollection` adapter, and proof that z-schema
-  enforces each kind's nested `required` and that no row lacks its kind's
-  sub-object.
+- none (built 2026-12-20; its own id could not be read here either) The
+  `pmdLocal` schema and adapter (§8.3): §4.2's schema, `localRows`, the
+  `FakeCollection` adapter, and proof that z-schema enforces each kind's
+  nested `required` and that no row `localRows` writes lacks its kind's
+  sub-object. It also landed the fixture's `retired` section.
 - #7231 The switch, in one PR (§8.4): the six stores onto the adapter,
   `pmdLocal` and `saveFolds()` registered, §7.1, §7.3, doc 09 §1 and
-  CLAUDE.md. It also takes the `retired` section of
-  `generate:save-schema-fixture` that the draft listed under the fold
-  engine, because §7.1's round trip is its only reader.
+  CLAUDE.md. The `retired` section of `generate:save-schema-fixture`
+  that §7.1 reads is already there (§8.3).
 - #7231 The rxdb 17 bump (§8.5), after the switch is deployed: the Dexie
   patch ported, §7.5, no return to 16 recorded in its as-built notes, this
   doc's status to "built".

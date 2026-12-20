@@ -184,9 +184,11 @@ describe('the Moves page: a dry move opens “Restore ‹move›’s PP”', () 
         await view.openMoves();
         const ember = view.rows()[1];
         expect(ember.getAttribute('aria-disabled')).not.toBe('true');
-        expect(ember.getAttribute('aria-label')).toBe('Ember, 0 of 25 PP, no PP, choose to restore');
-        // A row with PP left reads as it always did
-        expect(view.rows()[0].getAttribute('aria-label')).toBe('Scratch, 30 of 35 PP');
+        expect(ember.getAttribute('aria-label')).toBe('Ember, Fire, Special, power 40, 0 of 25 PP, no PP, choose to restore');
+        expect(ember.querySelector('app-move-row .state.alert')!.textContent!.trim()).toBe('No PP');
+        // A row with PP left has no state
+        expect(view.rows()[0].getAttribute('aria-label')).toBe('Scratch, Normal, Physical, power 40, 30 of 35 PP');
+        expect(view.rows()[0].querySelector('app-move-row .state')).toBeNull();
     });
 
     it('choosing it lists the PP items, Leppa Berry before Elixir and Max Elixir last, the cursor on the Leppa Berry', async () => {

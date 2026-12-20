@@ -5441,7 +5441,8 @@
                             "gamepad": "{{strike}}を おしつづけると わくが あがり、はなすと さがります。",
                             "touch": "ボタン（または 湖の どこか）を おしつづけると わくが あがり、はなすと さがります。"
                         }
-                    }
+                    },
+                    "hideResult": "このメッセージを閉じる"
                 },
                 "button": {
                     "log": "記録",
@@ -5742,7 +5743,6 @@
                 "aria": "{{name}}の つかう わざ",
                 "on": "オン",
                 "off": "オフ",
-                "row_aria": "{{move}}、{{state}}",
                 "hint": "オフにした わざを {{name}}は つかいません。すべて オフなら ふつうの こうげきを します。",
                 "set_off": "{{name}}は {{move}}を つかわなくなった。",
                 "set_on": "{{name}}は また {{move}}を つかう。"
@@ -7059,6 +7059,17 @@
             },
             "buyback": {
                 "empty": "{{keeper}}「きょうは まだ なにも 売ってもらってないよ。さいごに 売った 5こは つぎの しいれまで とっておくから、ここで はらった ポケの 2ばいで 買いもどせるよ。」"
+            },
+            "tm-learners": {
+                "checking": "おぼえられる ポケモンを しらべています…",
+                "can": "おぼえられる: {{names}}",
+                "knows": "もう おぼえている: {{names}}",
+                "none": "おぼえられる ポケモンは いない",
+                "none-other": "ほかに おぼえられる ポケモンは いない",
+                "separator": "、",
+                "and-more": "{{names}} ほか{{more}}ひき",
+                "cell": "{{count}}ひきが おぼえられる",
+                "cell-none": "おぼえられる ポケモンは いない"
             }
         },
         "dungeon": {
@@ -7867,7 +7878,8 @@
                 "where": "{{station}}で {{inputs}}から",
                 "where-tools": "{{station}}で {{tools}}を つかって {{inputs}}から",
                 "scroll": "{{where}}。レシピは まきものから"
-            }
+            },
+            "tm-others": "ほかに おぼえられる: {{names}}"
         },
         "moves": {
             "link": {
@@ -19341,6 +19353,7 @@
                 "switched-places": "{{name}}は {{target}}と いれかわった！",
                 "called-move": "{{name}}の わざが {{move}}に なった！",
                 "defogged": "{{name}}の まもりが ふきとばされた！",
+                "screens-broken": "{{move}}で {{name}}の かべが くだけた！",
                 "grudge": "{{name}}は おんねんを いだいた！",
                 "healing-wish-cost": "{{name}}は なかまの ために じぶんの ちからを ささげた！",
                 "left-at-one-hp": "{{name}}の HPが 1に なった！",
@@ -19828,6 +19841,7 @@
                 "raid-all-claimed": "{{name}}は チームに おじぎした。でも ここに いる みんなは こんしゅう もう しんらいを えている。",
                 "raid-peer-won": "✨ {{name}}は まだ しんらいを えていない なかまを えらんだ！",
                 "boss-declined": "{{name}}は きみを みおくった…",
+                "boss-owned-party": "{{name}}は なかまに なりたがったが きみは もう もっている。 パーティでは ボスは まだ もっていない なかまにだけ くわわる。",
                 "trial-prize": "✨ しれん{{trial}} とうは！ いろちがいの {{name}}は そうこに おくられた！"
             },
             "party": {
@@ -20076,7 +20090,6 @@
                 "place": "おく",
                 "give_to": "渡す相手…",
                 "unstuck": "うごけない",
-                "hits-allies": " ・ 味方にも当たる",
                 "coop": "つうしん",
                 "options": "オプション",
                 "rest": "やすむ（セーブして でる）",
@@ -20231,7 +20244,12 @@
                     "room": "へや",
                     "self": "じぶん"
                 },
-                "sealed": "ふういん"
+                "sealed": "ふういん",
+                "row": {
+                    "power_aria": "威力{{power}}",
+                    "linked_next": "つぎの わざと れんけつ",
+                    "linked_previous": "まえの わざと れんけつ"
+                }
             },
             "party": {
                 "online": "オンライン",

@@ -158,3 +158,17 @@ export function bossRecruitChance(mods: RecruitModifiers = {}): number {
 export function bossRecruitRoll(runSeed: number, dungeonId: string): number {
     return unitHash(runSeed, hashString(`boss-recruit:${dungeonId}`));
 }
+
+/**
+ * Is the boss revisit offer open to this player, once the shared roll (or a
+ * shiny coat) has said the boss asks? (owner, 2026-12-20, #7036; doc 03 §2.)
+ *
+ * Solo, always: a boss asks even when the player already has one of its
+ * species, in either coat. In a party, a member who already has a boss of
+ * that species (`SaveService.hasBossRecruit`, which counts raid and Pit
+ * prizes too) is passed over, and the members without one are asked. The
+ * roll itself stays shared; only who is asked differs per client.
+ */
+export function bossOfferOpen(opts: { owned: boolean; inParty: boolean }): boolean {
+    return !(opts.owned && opts.inParty);
+}
