@@ -13,7 +13,6 @@ import { ItemGrantService } from '../../../../../core/services/grant/item-grant.
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-settings.service';
-import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { enInstant, enText } from '../../../../../../testing/en-pack';
@@ -28,6 +27,7 @@ import {
 } from '../../../lib/sentry-duty/sentry-duty';
 import {
     SENTRY_DUTY_GRANT_SOURCE,
+    SENTRY_SILHOUETTES,
     SentryDutyDialogComponent,
     type SentryDutyOutcome,
 } from './sentry-duty-dialog.component';
@@ -45,6 +45,9 @@ import {
 const DAY = '2026-12-13';
 const HERO = 'hero-roster-id';
 const ROSTER = ['Pikachu', 'Eevee', 'Bulbasaur', 'Charmander', 'Squirtle', 'Machop', 'Geodude', 'Psyduck'];
+
+/** What the stand-in painter hands back: an inked PNG that names nobody. */
+const INKED = 'data:image/png;base64,iVBORw0KGgo=';
 
 /** jsdom has no layout: give every element an offset parent so the roving nav sees the controls. */
 function makeElementsVisible(): () => void {
@@ -85,6 +88,8 @@ describe('Sentry Duty dialog', () => {
     let instance: SentryDutyDialogComponent;
     let restoreVisibility: () => void;
     let reduceMotion: ReturnType<typeof signal<boolean>>;
+    /** The canvas painter stood in (jsdom has no canvas): species → its inked shape, or null for none. */
+    let silhouettes: ReturnType<typeof vi.fn<(species: string) => Promise<string | null>>>;
     const save = {
         getProfile: vi.fn(async () => ({ id: 'main', heroRosterId: HERO })),
         getRoster: vi.fn(async () => ROSTER.map((species, index) => ({ id: `r${index}`, species }))),
@@ -181,6 +186,7 @@ describe('Sentry Duty dialog', () => {
     beforeEach(() => {
         town = townWith({ dojo: { day: DAY, earned: 2 } });
         reduceMotion = signal(false);
+        silhouettes = vi.fn(async () => INKED);
         for (const fn of [...Object.values(save), ...Object.values(grants), sync.markDirty]) fn.mockClear();
         TestBed.configureTestingModule({
             providers: [
@@ -192,14 +198,7 @@ describe('Sentry Duty dialog', () => {
                 { provide: SyncService, useValue: sync },
                 { provide: UiSettingsService, useValue: { reduceMotion } },
                 { provide: CrashReportService, useValue: fakeCrashReports() },
-                {
-                    provide: PortraitLoaderService,
-                    useValue: {
-                        getManifest: async () => null,
-                        preloadTraits: async () => undefined,
-                        buildImageUrl: () => '',
-                    },
-                },
+                { provide: SENTRY_SILHOUETTES, useValue: (species: string) => silhouettes(species) },
             ],
         });
         service = TestBed.inject(DialogService);
@@ -440,6 +439,56 @@ describe('Sentry Duty dialog', () => {
             const state = (instance as unknown as { state: () => SentryDutyState }).state();
             expect(revealedClues(state).some(clue => clue.silhouette)).toBe(true);
             expect(pane().querySelector('.visitor')?.getAttribute('aria-hidden')).toBe('true');
+        });
+    });
+
+    describe('the silhouette (owner 2026-12-19: a black square, and a drag showed the portrait)', () => {
+        /** Every attribute value under the gate's visitor box. */
+        function visitorAttributes(): string[] {
+            const box = pane().querySelector('.visitor')!;
+            return [box, ...box.querySelectorAll('*')].flatMap(node => [...node.attributes].map(attr => `${attr.name}=${attr.value}`));
+        }
+
+        it("draws each visitor's painted sprite shape, asked for by species, in the order they come", async () => {
+            await open();
+            await startWatch();
+            const deal = todaysDeal();
+            expect(silhouettes.mock.calls.map(([species]) => species)).toEqual([...new Set(deal.visitors.map(v => v.answer))]);
+            const shape = pane().querySelector<HTMLImageElement>('.visitor img.silhouette');
+            expect(shape).not.toBeNull();
+            expect(shape!.getAttribute('src')).toBe(INKED);
+            expect(pane().querySelector('.visitor .silhouette-blank')).toBeNull();
+        });
+
+        it('cannot be dragged, and no attribute names the species', async () => {
+            await open();
+            await startWatch();
+            const shape = pane().querySelector<HTMLImageElement>('.visitor img.silhouette')!;
+            expect(shape.getAttribute('draggable')).toBe('false');
+            expect(shape.getAttribute('alt')).toBe('');
+            expect(shape.hasAttribute('title')).toBe(false);
+            // The whole pool, not just the answer: a choice named there would be a hint too.
+            expect(visitorAttributes().length).toBeGreaterThan(0);
+            for (const attribute of visitorAttributes()) {
+                for (const species of ROSTER) expect(attribute.toLowerCase()).not.toContain(species.toLowerCase());
+            }
+        });
+
+        it('keeps the blank shape for a visitor with no sprite', async () => {
+            silhouettes = vi.fn(async () => null);
+            await open();
+            await startWatch();
+            expect(pane().querySelector('.visitor .silhouette-blank')).not.toBeNull();
+            expect(pane().querySelector('.visitor img')).toBeNull();
+        });
+
+        it('keeps the blank shape when the painter fails', async () => {
+            silhouettes = vi.fn(async () => {
+                throw new Error('atlas failed');
+            });
+            await open();
+            await startWatch();
+            expect(pane().querySelector('.visitor .silhouette-blank')).not.toBeNull();
         });
     });
 });
