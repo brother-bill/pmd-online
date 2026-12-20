@@ -34,6 +34,17 @@ export interface ItemThrowMotion {
     reducedMotion?: boolean;
 }
 
+/** What a caller of `animateItemThrow` may hook beyond the motion choice. */
+export interface ItemThrowOptions extends ItemThrowMotion {
+    /**
+     * The item leaves the thrower's hand: after the whirl, or at once with
+     * no thrower. Called once, never for a throw a scene shutdown cut short
+     * before its launch. The scene plays the throw sound here
+     * (`throwSfxFor`), under reduced motion too: the launch still happens.
+     */
+    onLaunch?: () => void;
+}
+
 /**
  * The burst a damaging throw plays where it hits, on `PLAY_PARTICLE` (the
  * move-VFX channel), the Normal type's own hit burst. A full manifest key,
@@ -45,6 +56,17 @@ export const ITEM_THROW_IMPACT_KEY = 'Hit_Neutral.None';
 /** The impact burst a throw of this item plays on a hit, or undefined for none. */
 export function itemThrowImpactKey(itemKey: string): string | undefined {
     return getItemDef(itemKey)?.throwable?.damage ? ITEM_THROW_IMPACT_KEY : undefined;
+}
+
+/**
+ * Does a throw of this item fly in an arc rather than straight? An arcing
+ * item (the Gravelerock family) and every throw that does not pierce
+ * (seeds, food, anything caught) arc; a piercing straight throw (an Iron
+ * Thorn) does not. The tween draws the arc and the scene picks the launch
+ * sound by it (`throwSfxFor`). Reduced motion flattens the drawn arc only.
+ */
+export function itemThrowArcs(data: Pick<ItemThrowVisual, 'itemKey' | 'pierce'>): boolean {
+    return !!getItemDef(data.itemKey)?.throwable?.arc || !data.pierce;
 }
 
 /** The thrower's whirl before the item leaves the hand, in facing order. */
@@ -107,11 +129,10 @@ export function animateItemThrow(
     scene: Scene,
     data: ItemThrowVisual,
     thrower?: { direction: Direction8; face(direction: Direction8): void },
-    motion: ItemThrowMotion = {},
+    motion: ItemThrowOptions = {},
 ): Promise<void> {
     const reduced = !!motion.reducedMotion;
     return new Promise(resolve => {
-        const def = getItemDef(data.itemKey);
         const fromX = tileToWorld(data.from.x);
         const fromY = tileToWorld(data.from.y);
         const toX = tileToWorld(data.to.x);
@@ -125,7 +146,7 @@ export function animateItemThrow(
         sprite.setDepth(EFFECT_DEPTH_UNDER).setScale(BALANCE.throwSpriteScale * (image?.scale ?? 1)).setVisible(false);
         const distance = Math.hypot(toX - fromX, toY - fromY);
         const duration = itemThrowFlightMs(data.from, data.to);
-        const arcHeight = !reduced && (def?.throwable?.arc || !data.pierce)
+        const arcHeight = !reduced && itemThrowArcs(data)
             ? Math.max(BALANCE.throwFallbackRadiusPx,
                 Math.min(BALANCE.throwArcHeightPx, distance * BALANCE.throwArcHeightPerPixel))
             : 0;
@@ -172,6 +193,7 @@ export function animateItemThrow(
         scene.events.once('shutdown', finish);
         const launch = () => {
             if (thrower) thrower.face(thrower.direction);
+            motion.onLaunch?.();
             sprite.setVisible(true);
             scene.tweens.add({
                 targets: sprite,

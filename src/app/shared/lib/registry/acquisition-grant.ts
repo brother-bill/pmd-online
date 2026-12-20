@@ -1,6 +1,7 @@
 import {
     ACQUISITION_ERRORS,
     ACQUISITION_ERROR_CODES,
+    AcquisitionCatalogVersionSchema,
     type AcquisitionErrorCode,
     type AcquisitionGender,
     type AcquisitionSlotGrant,
@@ -60,6 +61,19 @@ export function parseAcquisitionCode(body: unknown): AcquisitionErrorCode | null
         if (known) return known;
     }
     return null;
+}
+
+/**
+ * The server's own catalog version out of a `catalog-mismatch` refusal body
+ * (`{ statusCode, code, message, catalogVersion }`, #7062), so the client can
+ * report which two catalogs disagreed. Null when the body names none (an
+ * api-time from before #7062) or names something that is not a catalog
+ * version: a malformed value is never repeated into a report.
+ */
+export function parseAcquisitionCatalogVersion(body: unknown): string | null {
+    if (typeof body !== 'object' || body === null) return null;
+    const parsed = AcquisitionCatalogVersionSchema.safeParse((body as Record<string, unknown>)['catalogVersion']);
+    return parsed.success ? parsed.data : null;
 }
 
 /** What the client asked a slot for, and what its catalog says about it. */

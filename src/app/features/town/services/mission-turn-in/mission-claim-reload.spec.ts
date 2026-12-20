@@ -12,6 +12,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { UnlockLedgerStore } from '../../../../core/services/unlock-ledger/unlock-ledger.store';
 import { tiersCrossed } from '../../../../shared/lib/rank/rank-engine';
+import { rankTierPaidFlag } from '../../../../shared/lib/rank/rank-rewards';
 import { EggService } from '../egg.service';
 import { MissionPayoutService } from './mission-payout.service';
 
@@ -226,7 +227,7 @@ describe('a mission turn-in across a reload (doc 82 §6)', () => {
         const second = session(structuredClone(first.rows()));
         const payment = await pay(second.payout);
 
-        expect(payment).toEqual({ itemNames: [], crossed: CROSSED, egg: null });
+        expect(payment).toEqual({ itemNames: [], crossed: CROSSED, egg: null, recruit: null });
         expect(second.status(rescue.id)).toBe('claimed');
         expect(second.profile().money).toBe(START_MONEY + TIER_MONEY);
         expect(second.profile().rankPoints).toBe(START_RP + rescue.reward.rp);
@@ -252,6 +253,8 @@ describe('SaveService.claimMissionReward (doc 82 §6)', () => {
             [FLAGS[1]]: true,
             [`claim:${MISSION.id}`]: true,
             ...Object.fromEntries(CROSSED.map(tier => [`claim:${MISSION.id}:rank:${tier.tier}`, true])),
+            // The tier's pay-once record, in the same commit as its money.
+            ...Object.fromEntries(CROSSED.map(tier => [rankTierPaidFlag(tier.tier), true])),
         });
         // The claim is not the flip: the doc waits for `setMissionStatus`.
         expect(s.status()).toBe('completed');

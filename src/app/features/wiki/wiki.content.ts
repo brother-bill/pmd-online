@@ -5,6 +5,7 @@ import {
     RESCUE_THANKS_POKE_CAP, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
+import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import {
     CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
 } from '../../shared/config/craft-recipes.config';
@@ -382,7 +383,7 @@ function list(parts: readonly string[]): string {
 
 /**
  * `enemyDamageScalarByLevel` in words: "×0.9 up to level 15, ×1.2 up to
- * level 35, ×1.5 up to level 50 and ×0.9 from level 51, by the attacker's
+ * level 35, ×1.5 up to level 50 and ×1.4 from level 51, by the attacker's
  * level".
  */
 export const ENEMY_DAMAGE_SCALAR_WORDS: string = (() => {
@@ -2290,7 +2291,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Story and team', links: [
                 section('exploring', 'A story told in acts, with region towns to visit between dungeons.'),
-                section('party', 'A leader and a partner, with levels, evolution and linked moves.'),
+                section('party', `A leader and up to ${MAX_PARTY_SLOT} more, with levels, evolution and linked moves.`),
                 section(EVOLUTION_SECTION_ID, 'Evolution at the Luminous Spring, Eevee’s eight paths, and where evolution items come from.'),
                 section('recruitment', 'Recruiting the Pokémon you beat, and IQ skills from Gummis.'),
                 section('where-pokemon-live', 'Where each Pokémon lives: search by name, pick a dungeon, or browse the Pokédex.'),
@@ -2628,7 +2629,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'PP and sealed moves', bullets: [
                 'Each move has its own PP. The regular attack is free. With no PP left anywhere, you Struggle.',
                 'Partners spend PP the same way, one per move they use. A partner with no PP left in any move Struggles too, unless you switched all its moves off.',
-                'Chlorophyll, Swift Swim, Sand Rush and Slush Rush make a leader’s attack strike twice in their weather. Both strikes are one use of the move, so they cost one PP, and a move on its last PP still strikes twice.',
+                'Chlorophyll, Swift Swim, Sand Rush and Slush Rush make an attack strike twice in their weather, for the leader and for a partner alike. Both strikes are one use of the move, so they cost one PP, and a move on its last PP still strikes twice.',
                 `Parental Bond makes a leader’s damaging move that strikes once strike a second time, at ${percent(BALANCE.abilities.parentalBondSecondStrikeScale)} of the damage, for the same one PP.`,
                 'Taunt, Torment, Disable, Heal Block, Encore and the Seal Trap shut moves. The move menu grays a shut move and says why.',
                 'Charging moves take a turn to wind up, and recharging moves cost the next turn.',
@@ -2796,7 +2797,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'party', title: 'Your team',
         summary: 'Levels, moves, evolution and who comes with you.',
         inShort: [
-            'A dungeon team is your leader and one partner. With other players, each brings only their leader.',
+            `A dungeon team is your leader and up to ${MAX_PARTY_SLOT} more Pokémon. With other players, each brings only their leader.`,
             `Every Pokémon on the team gets the experience of a knockout, whoever landed it (${percent(BALANCE.regularOnlyExpScale)} of it for a foe only regular attacks ever hurt), and a level-up can teach a move.`,
         ],
         sources: [
@@ -2806,9 +2807,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Who goes in', paragraphs: [
-                'A dungeon team is the leader and one partner. Arrange it at Chansey’s desk in the square.',
+                `A dungeon team is the leader and up to ${MAX_PARTY_SLOT} more. Arrange it at Chansey’s desk in the square.`,
+                'A boss’s HP grows with every teammate it faces, the same for a partner of yours as for another player’s leader.',
                 'Playing with other people, each player brings only their leader.',
-                'You can hand the lead to your partner mid-floor. If the leader faints on a solo run, the run ends, unless a Reviver Seed saves it.',
+                'You can hand the lead to a teammate mid-floor. If the leader faints on a solo run, the run ends, unless a Reviver Seed saves it.',
             ] },
             { title: 'Experience and levels', paragraphs: [
                 'Every species uses the same level curve.',
@@ -2840,6 +2842,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/dungeon/lib/progression/recruitment.ts',
             'src/app/shared/lib/pokemon-data/pmd-gummi.ts',
             'src/app/shared/lib/pokemon-data/pmd-iq.ts',
+            'src/app/shared/lib/pokemon-data/pmd-iq-legendary.ts',
         ],
         topics: [
             { title: 'Recruiting', paragraphs: [
@@ -2863,7 +2866,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'IQ belongs to each Pokémon, up to 999. A Gummi of the eater’s type gives +5 IQ. Otherwise it gives +4 if its type is super effective on the eater, +3 neutral, +2 resisted and +1 immune. A dual type takes the better result.',
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
                 `A Rainbow Gummi counts as every type, so it gives any Pokémon the +5 of its own type. In a dungeon it restores ${rainbowGummiBelly()} Belly.`,
-                'A Pokémon’s IQ group decides which skills it can ever learn.',
+                'A Pokémon’s IQ group decides which skills it can ever learn. The first 492 Pokémon have their Explorers of Sky groups. Arceus and every later legendary or mythical have a group picked for how they fight, the same in a family: sturdy ones like Zamazenta are in group E, healers like Xerneas in H, fast ones like Zacian in D, and heavy hitters like Zekrom in C. Every other later Pokémon takes its group from its Egg Group.',
                 'Outside a dungeon, the juice bar at Spinda’s Café blends Gummis into juice for any Pokémon on your team, as many at once as you like (see Spinda’s Café).',
             ] },
             { title: 'IQ skills', paragraphs: [
@@ -2883,7 +2886,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Where Eggs come from', paragraphs: [
-                `Some daily jobs on the bulletin board show a “???” reward. About ${percent(EGG_BOARD_CHANCE)} of daily jobs carry an Egg, at any rank. Story jobs and rescues never do.`,
+                `Some daily jobs on the bulletin board show a “???” reward. About ${percent(EGG_BOARD_CHANCE)} of daily jobs carry an Egg, at any rank. Story jobs and rescues never do. On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” is the Pokémon you bring home instead: it joins your team when you turn the job in, and waits at Kangaskhan Storage.`,
                 'The Pokémon inside is chosen from the base forms of the Pokémon on the floor the job is on, never a legendary, a mythical or Kecleon. Everyone who takes that job gets the same Pokémon.',
                 'A job on an odd floor gives a male and a job on an even floor gives a female, where the Pokémon can be either.',
             ], difference: 'The same as Explorers of Sky, where Eggs are the reward of jobs listed as “???”. Spinda’s Café has no Juice Bar here, so there are no café Eggs.' },
@@ -3006,14 +3009,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'The ladder', paragraphs: [
                 `Rank points come from jobs, side quests, rescues and first clears, and the table below says how many each pays. A job pays when you turn it in at the bulletin board; a finished rescue is turned in for you when you are back in the square. The one thing that takes points away is stealing from a Kecleon shop: ${BALANCE.kecleonTheftRpPenaltyPer100} points for every 100 Poké of loot, rounded up, at most ${BALANCE.kecleonTheftRpPenaltyCap}, and never below zero. Rank changes in town, not during a run.`,
-                'Each rank opens more: a bigger bag, more room in Kangaskhan’s storage, a better chance that a wild Pokémon asks to join, and more stalls at the Trade Post. Reaching a rank also pays its reward once. The ladder table lists all four for every rank.',
+                `Each rank opens more: a bigger bag, more room in Kangaskhan’s storage, a better chance that a wild Pokémon asks to join, and more stalls at the Trade Post. Reaching a rank also pays its reward once: drop below it and climb back, and you get ${BALANCE.rankRepeatReward.qty === 1 ? 'one' : BALANCE.rankRepeatReward.qty} ${getItemDef(BALANCE.rankRepeatReward.itemId)?.name ?? 'item'} instead. The ladder table lists all four for every rank.`,
                 ...(RANK_BADGE_GLYPH.length ? [`${listAnd(RANK_BADGE_GLYPH)} still show an emoji badge.`] : []),
             ], table: RP_SOURCE_TABLE, extraTable: RANK_TABLE },
             { title: 'The bulletin board', bullets: [
                 'A new board comes every day at 2 AM US Eastern, the same for every player, online or not.',
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
                 'An escort joins your team on the first floor and walks in beside your leader on every floor, in a party too. Keep it on its feet until the floor it asks for.',
-                `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run.`,
+                `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run. At most ${BOARD.maxAcceptedRescues} of them can be other players’ rescues, so one run rescues ${BOARD.maxAcceptedRescues} teams at most.`,
                 'When a job is done in the dungeon, you are asked whether to leave. A finished job’s reward is yours either way; a found item still has to get out of the dungeon with you. Leaving brings your bag home, as an Escape Orb does.',
                 'In a party, every player is asked and answers alone: whoever leaves goes home with their run complete, and whoever stays keeps exploring. There is no vote.',
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,
@@ -3048,6 +3051,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/multiplayer/services/party-session.service.ts',
             'src/app/features/multiplayer/services/floor-sync.service.ts',
             'src/app/features/multiplayer/lib/world-room.ts',
+            'src/app/features/multiplayer/lib/emote/idle-emotes.ts',
             'src/app/shared/lib/population/population.ts',
         ],
         topics: [
@@ -3111,6 +3115,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Quick Chat is a fixed set of phrases. Team rank unlocks more.',
                 'Team Talk is free typing within your party.',
                 'Emotes are bought in town and played from a wheel.',
+                `Two happen by themselves in town, bought or not: run in circles for ${BALANCE.idleEmotes.spinCircleMs / 1000} seconds and you stop and spin, and after ${BALANCE.idleEmotes.afkNapMs / 60_000} minutes without a key, click or tap your Pokémon naps, if it has a sleeping pose.`,
                 'While chat is open, press another player’s line for what you can do about them: View profile, Add friend, Mute or Report. Nothing happens until you pick one.',
                 `In Zosma, walking into a place shows its last ${WORLD_RECENT_CHAT_MAX} lines from the past ${WORLD_RECENT_CHAT_MAX_AGE_MS / 60_000} minutes, so joining or reconnecting picks the conversation up.`,
             ] },
@@ -3443,9 +3448,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A day’s takings earn up to 3 stars against goals the layout sets. A team’s goals grow with its size: alone they are ${percent(cafeStarTeamShare(1))} of a full kitchen’s. The settings lift them, so three stars mean the same on any setting. With relaxed patience the goals count dishes served instead.`,
                 `A day with no stars is lost. A three-star day gives you one ${listOr(CAFE.starGrantPool.map(id => getItemDef(id)?.name ?? id))}.`,
                 `Every star counts toward the café’s level. Levels ${listAnd(CAFE.levelStars.slice(1).map((_, i) => String(i + 1)))} need ${listAnd(CAFE.levelStars.slice(1).map(String))} stars in all, and each opens new dishes, layouts or upgrades.`,
-                `A run banks each day’s pay and pays it when the run ends: ×${CAFE.run.survivalMult.byDay[0]} if it ends on day 1, rising to ×1 by day ${CAFE_FULL_BANK_DAY}, and ×${CAFE.run.survivalMult.complete} for surviving all ${CAFE.run.days} days.`,
+                `A run banks each day’s pay with Spinda, not in your wallet, and pays it when the run ends (a lost day, day ${CAFE.run.days}, or Close the café while planning; Save & leave keeps the run and its bank): ×${CAFE.run.survivalMult.byDay[0]} if it ends on day 1, rising to ×1 by day ${CAFE_FULL_BANK_DAY}, and ×${CAFE.run.survivalMult.complete} for surviving all ${CAFE.run.days} days.`,
                 `Cooking together splits the takings between the chefs, with a party bonus: ${CAFE.partyBonus.slice(1).map((bonus, i) => `×${bonus} for ${i + 2} chefs`).join(', ')}.`,
-                `Pay is full until your café earnings reach ${commas(CAFE.run.fullPayPokePerDay)} Poké in a game day, and half above. A run you walked away from pays its bank at ×1 after ${CAFE.run.staleBankDays} game days, if you start no other run first.`,
+                `Pay is full until your café earnings reach ${commas(CAFE.run.fullPayPokePerDay)} Poké in a game day, and half above. A run you walked away from pays its bank at ×1 after your first day in another run, or when you next walk into the café ${CAFE.run.staleBankDays} or more game days later.`,
             ] },
             { title: 'Lobby settings', paragraphs: [
                 'The settings help a kitchen that wants more time. They change the star goals, never the pay.',

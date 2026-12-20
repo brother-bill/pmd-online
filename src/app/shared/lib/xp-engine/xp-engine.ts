@@ -22,7 +22,9 @@
  * - **One departure**: the award is scaled to this game's dungeon ladder,
  *   which climbs half as fast as EoS's story (`BALANCE.eosExpLadderScale`),
  *   except in the opening, which pays EoS's pace and slides down to it
- *   (`BALANCE.openingExpPace`, `dungeonExpLadderScale`).
+ *   (`BALANCE.openingExpPace`, `dungeonExpLadderScale`). The Pit of 104
+ *   Trials pays EoS's whole award and a catch-up on top for a receiver
+ *   below the foe's level (`BALANCE.pitExp`, `experienceCatchUp`).
  */
 
 import { pmdXpForLevel } from '@singularity/pmd-contracts';
@@ -118,6 +120,26 @@ export function xpYield(
 ): number {
     // At least 1, as EoS's defeat handler raises a 0 award (Shaymin's base is 0).
     return Math.max(1, eosExpToGame(receiverXp, eosKillExp(baseExpOf(speciesName), enemyLevel) * ladderScale));
+}
+
+/** A catch-up on a kill's award for a receiver below the foe's level (`BALANCE.pitExp.catchUp`). */
+export interface ExperienceCatchUp {
+    /** The award doubles for every this many levels the receiver trails the foe. */
+    readonly levelsPerDoubling: number;
+    /** The most the catch-up multiplies an award by. */
+    readonly maxMultiplier: number;
+}
+
+/**
+ * What a catch-up multiplies a kill's award by: 1 for a receiver at the
+ * foe's level or above it, doubling for every `levelsPerDoubling` levels it
+ * trails, never past `maxMultiplier`. `receiverLevel` is the receiver's REAL
+ * level (a first-clear-capped body's banked one), as `xpYield` converts at.
+ */
+export function experienceCatchUp(foeLevel: number, receiverLevel: number, rule: ExperienceCatchUp): number {
+    const trails = foeLevel - receiverLevel;
+    if (!(trails > 0)) return 1;
+    return Math.min(Math.max(1, rule.maxMultiplier), 2 ** (trails / rule.levelsPerDoubling));
 }
 
 /**

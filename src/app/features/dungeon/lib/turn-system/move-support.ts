@@ -354,14 +354,16 @@ export type MoveHealRule =
     | { kind: 'stockpile' };
 
 /**
- * The heals. Heal Pulse is Gates to Infinity's 25% (its first PMD game);
- * Floral Healing, Jungle Healing, Lunar Blessing and Shore Up are in no PMD
- * game and keep the mainline share. Moonlight and Morning Sun reach the team
+ * The heals. Heal Pulse heals the mainline half its description promises
+ * (owner 2026-12-19: "Match mainline descriptions"; it was Gates to
+ * Infinity's 25%, and the move panel said 50%). Floral Healing, Jungle
+ * Healing, Lunar Blessing and Shore Up are in no PMD game and keep the
+ * mainline share too. `heal-lines.spec.ts` holds each heal's line to it. Moonlight and Morning Sun reach the team
  * on the whole floor (EoS), which `RangeResolver` answers for a floor-wide
  * `party` range.
  */
 export const MOVE_HEALS: Readonly<Record<string, MoveHealRule>> = {
-    'Heal Pulse': { kind: 'fraction', num: 1, den: 4 },
+    'Heal Pulse': { kind: 'fraction', num: 1, den: 2 },
     'Floral Healing': { kind: 'fraction', num: 1, den: 2 },
     'Jungle Healing': { kind: 'fraction', num: 1, den: 4 },
     'Lunar Blessing': { kind: 'fraction', num: 1, den: 4 },

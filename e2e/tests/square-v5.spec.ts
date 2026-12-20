@@ -83,14 +83,26 @@ interface HubStations {
 const report = (page: Page): Promise<V5Report | null> => page.evaluate(() => (window as any).__pmdTestApi.squareV5());
 const hubStations = (page: Page): Promise<HubStations | null> => page.evaluate(() => (window as any).__pmdTestApi.hubStations());
 
+const LIVE_PREFIX = 'https://assets.tahatime.com/feature/hub-world/square-v5';
+
 /**
- * The live contract every player's square is built from. Read with
- * `page.request`, which Node sends with no `Origin` (the CDN's origin guard
- * refuses a localhost one, epic 77), and which no context route sees.
+ * The live contract every player's square is built from, and its sprite
+ * atlas's index (`scripts/square_v5_atlas.py`): the hashed names the CDN's
+ * `manifest.json` gives (#7222, `square-v5-manifest.ts`), asked for with a
+ * query no cache has seen, else the fixed `square-v5.json` and
+ * `atlas/square-v5-atlas.json`. Read with `page.request`, which Node sends
+ * with no `Origin` (the CDN's origin guard refuses a localhost one, epic 77),
+ * and which no context route sees.
  */
-const LIVE_CONTRACT = 'https://assets.tahatime.com/feature/hub-world/square-v5/square-v5.json';
-/** Its sprite atlas's index (`scripts/square_v5_atlas.py`). */
-const LIVE_ATLAS = 'https://assets.tahatime.com/feature/hub-world/square-v5/atlas/square-v5-atlas.json';
+async function liveFiles(page: Page): Promise<{ contract: string; atlas: string }> {
+    const fixed = { contract: `${LIVE_PREFIX}/square-v5.json`, atlas: `${LIVE_PREFIX}/atlas/square-v5-atlas.json` };
+    const res = await page.request.get(`${LIVE_PREFIX}/manifest.json?v=${Date.now()}`);
+    if (!res.ok()) return fixed;
+    const manifest = (await res.json().catch(() => null)) as { contract?: unknown; atlas?: unknown } | null;
+    if (typeof manifest?.contract !== 'string' || !/^square-v5\.[0-9a-f]{8}\.json$/.test(manifest.contract)) return fixed;
+    const atlas = typeof manifest.atlas === 'string' ? `${LIVE_PREFIX}/${manifest.atlas}` : fixed.atlas;
+    return { contract: `${LIVE_PREFIX}/${manifest.contract}`, atlas };
+}
 
 /** FNV-1a 32 of a contract's bytes (BOM dropped), as `square-v5-atlas.ts` fingerprints it. */
 function fingerprint(bytes: Buffer): string {
@@ -153,7 +165,8 @@ test.describe('square v5, the default square', () => {
     test('a player with no flags stands in v5 off the CDN, the ground where Sudowoodo stood open', async ({ game }) => {
         const { page } = game;
         await game.skipWithoutAssets(['feature/hub-world/square-v5/square-v5.json']);
-        const liveBytes = await (await page.request.get(LIVE_CONTRACT)).body();
+        const files = await liveFiles(page);
+        const liveBytes = await (await page.request.get(files.contract)).body();
         const live = JSON.parse(liveBytes.toString('utf8').replace(/^\uFEFF/, '')) as {
             objects: { id: string; x: number; y: number; footY: number }[];
             stations: Record<string, { x: number; y: number; approach?: { x: number; y: number } }>;
@@ -175,7 +188,7 @@ test.describe('square v5, the default square', () => {
         // Its sprites came from the atlas when the CDN's atlas was cut from
         // this contract (two requests, not ~270: CI run 40047409163), and
         // the plants from one bake; a stale or missing atlas, sheet by sheet.
-        const index = await page.request.get(LIVE_ATLAS);
+        const index = await page.request.get(files.atlas);
         const meta = index.ok() ? ((await index.json()) as { meta?: { image?: string; contract?: string } }).meta : undefined;
         const drawn = (await report(page))!;
         if (meta?.contract === fingerprint(liveBytes)) {

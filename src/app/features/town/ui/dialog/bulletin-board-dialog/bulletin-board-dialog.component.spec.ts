@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject, NEVER } from 'rxjs';
 import { HubWorldScene } from '../../../scenes/hub-world/hub-world.scene';
 import { AppEvents, EventBus } from '../../../../../shared/events';
-import { BALANCE } from '../../../../../shared/config/balance.config';
+import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import { fakeDatabaseService } from '../../../../../core/services/database/database.testing';
 import type { RescueJob } from '../../../../dungeon/services/rescue.service';
 import { RESCUE_REWARD_RP, rescueJobToMission } from '../../../../dungeon/services/rescue.service';
@@ -1261,6 +1261,32 @@ describe('BulletinBoardDialogComponent', () => {
         claim.click();
         await settle();
         expect(noticeOf()).toBe(enInstant('story.board.notice.claim-failed'));
+    });
+
+    it('refuses a rescue past the rescue cap before it locks the SOS for anyone else', async () => {
+        const h = rescueProviders([]);
+        openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
+        h.claimOutcome.mockResolvedValue({ kind: 'claimed', job: rescueJob({ id: 77 }) });
+        missionDocs = Array.from({ length: BOARD.maxAcceptedRescues }, (_, i) => ({
+            id: `player-rescue-${100 + i}`,
+            boardDate: '',
+            missionJson: {
+                id: `player-rescue-${100 + i}`, kind: 'player-rescue', type: 'rescue', dungeonId: 'tiny-woods', targetFloor: 2,
+                client: 'Team', target: 'Pikachu', difficulty: 1, reward: { money: 0, rp: 30 },
+            },
+            status: 'accepted',
+            progress: {},
+            acceptedAt: '2026-12-19T08:00:00.000Z',
+        }));
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
+        const el = await render();
+        clickTab(el, 'Rescues');
+        const claim = [...el.querySelectorAll<HTMLButtonElement>('.missions button')]
+            .find(button => button.getAttribute('aria-label')?.includes('Team Fallen'))!;
+        claim.click();
+        await settle();
+        expect(h.claimOutcome).not.toHaveBeenCalled();
+        expect(noticeOf()).toBe(enInstant('story.board.notice.rescues-full', { count: BOARD.maxAcceptedRescues }));
     });
 
     // ─── Parent #6019: a shared SOS, one reward winner ───

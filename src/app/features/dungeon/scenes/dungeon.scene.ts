@@ -200,6 +200,7 @@ import {
     pitCopyOf as makePitCopy,
     ppAfterTm,
     rankForRp,
+    relearnableMoves,
     runCopyMoveLinks,
     teachMoveFromTm,
     type CappedRosterEntry,
@@ -284,6 +285,7 @@ import { AmbienceService } from '../../../core/services/ambience/ambience.servic
 import { PopulationService } from '../../multiplayer/services/population.service';
 import { PickupSfxCue } from '../lib/pickup-sfx-cue';
 import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
+import { throwSfxFor } from '../../../shared/config/throw-sfx.config';
 import { GRAYPATCH_REVEAL_SFX } from '../../../shared/config/graypatch-sfx.config';
 import { SHINY_SIGHTING_SFX } from '../config/shiny-sighting-sfx.config';
 import { ShinySightings } from '../lib/shiny-sighting';
@@ -323,7 +325,7 @@ import {
 } from '../../../shared/lib/rendering/screen-flash';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { ALLY_SPAWN_OFFSETS, DIRECTION_OFFSETS, chebyshev, isAdjacent } from '../../../shared/lib/grid/grid-util';
-import { animateItemThrow, itemThrowFlightMs, whirlThrower } from '../lib/item-throw-animation';
+import { animateItemThrow, itemThrowArcs, itemThrowFlightMs, whirlThrower } from '../lib/item-throw-animation';
 import type { ItemThrowVisual } from '../lib/item-throw-animation';
 import { animateTrapSpring } from '../lib/trap-spring-animation';
 import { itemThrowPath } from '../lib/turn-system/item-throw-path';
@@ -383,7 +385,7 @@ import { RequestLeaveOffer, type RequestLeaveKind } from '../lib/request-leave-o
 import { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../multiplayer/services/floor-sync.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
-import { PIT_ID } from '../../../shared/config/pit-config';
+import { PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { DOJO_TRAP_POOL, dojoHeadCount } from '../../../shared/config/dojo/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo/dojo.config';
@@ -2222,8 +2224,10 @@ export class DungeonScene extends BaseScene {
             this.floorSync.submitIntent({ kind: 'wait', spd });
         } else if (action.type === 'wait') {
             this.floorSync.submitIntent({ kind: 'wait', spd });
-        } else if (action.type === 'useItem' || action.type === 'giveItem') {
-            // Items consume the turn — represent them as a wait on the wire
+        } else if (action.type === 'useItem' || action.type === 'giveItem' || action.type === 'placeItem') {
+            // Items consume the turn — represent them as a wait on the wire.
+            // A placed stack goes out before it as its own `dropItem`
+            // (`onItemDropped`), which is what a teammate picks up.
             this.floorSync.submitIntent({ kind: 'wait', spd });
         } else if (action.type === 'megaEvolve') {
             // Mega Evolving costs the turn (`turn-engine.ts`), so it spends
@@ -3901,7 +3905,7 @@ export class DungeonScene extends BaseScene {
         );
         this.entityGrid.add(adapter);
 
-        // Party of leader + 1 partner (doc 03 §4)
+        // The leader's party, up to two more (doc 03 §4)
         await this.spawnPartyAllies(freshEntry);
 
         // Tiles: boss floors use the fixed arena, dojo bouts the symmetric
@@ -4021,6 +4025,9 @@ export class DungeonScene extends BaseScene {
         // What a kill pays belongs to the run's dungeon: the opening pays
         // EoS's pace (`BALANCE.openingExpPace`, owner 2026-12-09)
         this.turnEngine.setExperienceLadderScale(this.run.expLadderScale());
+        // …and the Pit pays an entrant below its foes' level more
+        // (`BALANCE.pitExp`, owner 2026-12-19)
+        this.turnEngine.setExperienceCatchUp(this.run.expCatchUp());
         this.fillRestedBelly = false;
         if (this.fillRescuedBelly) this.turnEngine.fillBellyOnFloorEntry();
         this.fillRescuedBelly = false;
@@ -5440,7 +5447,15 @@ export class DungeonScene extends BaseScene {
         const thrower = opts.whirl !== false && player && this.playerAdapter
             ? { direction: this.playerAdapter.direction, face: (dir: Direction8) => player.face(dir) }
             : undefined;
-        return animateItemThrow(this, data, thrower, { reducedMotion: prefersReducedMotion() });
+        return animateItemThrow(this, data, thrower, {
+            reducedMotion: prefersReducedMotion(),
+            // The item leaves the hand: its sound, on every screen that
+            // draws the flight (our own throw, a teammate's, the host's).
+            onLaunch: () => {
+                const sound = throwSfxFor(itemThrowArcs(data));
+                void this.battleSfx.play(sound.key, { volume: sound.volume });
+            },
+        });
     }
 
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
@@ -6407,10 +6422,12 @@ export class DungeonScene extends BaseScene {
             this.objectManager?.removeObject(data.x, data.y);
         });
 
-        // Floor items an ally's Pickup took, the Pokémon trap ate or a blast destroyed:
-        // re-render, and in a party claim the tiles so the stack vanishes
-        // for everyone (doc 10 §2). Only a pickup sounds like one, here and
-        // on every teammate's screen (`consumed` rides the claim).
+        // Floor items an ally's Pickup took, a wild picked up, the Pokémon
+        // trap ate or a blast destroyed: re-render, and in a party claim the
+        // tiles so the stack vanishes for everyone (doc 10 §2). Only a
+        // pickup sounds like one, here and on every teammate's screen
+        // (`consumed` rides the claim); a wild's out of the leader's sight
+        // (`unseen-pickup`) stays quiet.
         this.onBus(AppEvents.FLOOR_ITEMS_CONSUMED, data => {
             this.redrawFloorItems();
             const consumed = data.cause !== 'pickup';
@@ -7604,23 +7621,27 @@ export class DungeonScene extends BaseScene {
         };
     }
 
-    /** Which wild shinies have had their first-sight cue on this floor (`shiny-sighting.ts`). */
+    /** Which shiny foes have had their first-sight cue on this floor (`shiny-sighting.ts`). */
     private readonly shinySightings = new ShinySightings();
 
     /**
-     * Each frame: a wild shiny the leader can see for the first time on this
-     * floor gets its cue. "Can see" is `visibleEnemies()`, Z-targeting's own
-     * rule, so the line never names a Pokémon you could not have targeted.
-     * Only asked while an unseen shiny is on the floor at all, and only at
-     * the leader's prompt: never under the floor card's hold or a cutscene,
-     * where nobody would see the sparkle. A shiny that walks into view on
-     * the enemies' turn is announced the moment the prompt comes back.
+     * Each frame: a shiny foe (a wild one or a boss) the leader can see for
+     * the first time on this floor gets its cue. "Can see" is
+     * `visibleEnemies()`, Z-targeting's own rule, so the line never names a
+     * Pokémon you could not have targeted. Only asked while an unseen shiny
+     * is on the floor at all, and only at the leader's prompt: never under
+     * the floor card's hold or a cutscene, where nobody would see the
+     * sparkle. A shiny that walks into view on the enemies' turn is announced
+     * the moment the prompt comes back. A boss is held until its intro is
+     * over (`bossIntroDone`), so a shiny guardian is announced as the fight
+     * opens, not under its own cutscene or the plain intro's story box.
      */
     private watchShinySightings(): void {
         if (!this.player || !this.turnEngine || this.enemies.length === 0) return;
         if (!this.shinySightings.anyUnseen(this.enemies)) return;
         if (!this.turnEngine.playerAcceptsActions()) return;
-        for (const shiny of this.shinySightings.sight(this.visibleEnemies())) {
+        const revealed = this.visibleEnemies().filter(foe => foe.isBoss !== true || this.bossIntroDone);
+        for (const shiny of this.shinySightings.sight(revealed)) {
             this.announceShinySighting(shiny);
         }
     }
@@ -14274,13 +14295,14 @@ export class DungeonScene extends BaseScene {
 
     /**
      * Level-5 pit copy of a roster entry (`pitCopyOf` in
-     * `progression/run-copy.ts`): a fresh level-5 moveset with no links, or
-     * a parked run's copy with the links it made in the run. Never the
-     * roster's links, which belong to a different moveset.
+     * `progression/run-copy.ts`): the player's own moves and links when the
+     * species could know every one of them by level 5 (the relearner's stock,
+     * owner 2026-12-19), else a fresh level-5 moveset with no links; or a
+     * parked run's copy with the links it made in the run.
      */
     private pitCopyOf(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
         const parked = this.pitResumeParty?.find(m => m.rosterId === entry.id);
-        return makePitCopy(entry, parked, getDefaultMoveset);
+        return makePitCopy(entry, parked, getDefaultMoveset, PIT_ENTRY_LEVEL, relearnableMoves);
     }
 
     /**
