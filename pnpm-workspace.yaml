@@ -117,14 +117,12 @@ overrides:
 # from source. Flip one to `true` only if it ever fails to resolve a prebuilt
 # binary on the target platform.
 allowBuilds:
-  '@firebase/util': set this to true or false
   '@parcel/watcher': false
   '@swc/core': false
   core-js: false
   esbuild: false
   lmdb: false
   msgpackr-extract: false
-  protobufjs: set this to true or false
   rxdb: false
   unrs-resolver: false
 
