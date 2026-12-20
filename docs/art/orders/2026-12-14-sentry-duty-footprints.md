@@ -9,6 +9,44 @@ Nothing waits on it: the engine is built (`features/town/lib/sentry-duty/`),
 `SENTRY_DUTY_FOOTPRINTS` is empty, and until a card is listed there its
 species opens on the first text clue._
 
+## What shipped (2026-12-20)
+
+**This order was not drawn.** On 2026-12-20 the owner decided, on a
+decision page, to ship the main series' footprints instead: Game Freak's
+art from the Bulbagarden Archives, served from our CDN with credits. That
+supersedes "What this is not" below (the "never traced" line), the sand
+card the operator was to paint, and the written lines as the clue's text.
+The sections below stay as the record of what was planned.
+
+- **The files**: `feature/sentry-duty/footprints/<dex4>.png`, 32×32,
+  transparent, the print alone in one brown (`#5c3e24`). The sand card is
+  drawn by the dialog, not the file: this order's sand and grain
+  (`#d9bf8c`, `#c9ab74`), shown at 2× and pixelated beside the
+  silhouette, captioned "Footprint" (`sentry-duty-dialog.component.ts`).
+- **Where it shows**: beside the silhouette, on the same first text clue.
+  The silhouette stays the primary clue, so the footprint is no longer a
+  clue of its own that opens a visitor and scores 3; like the silhouette
+  it never scores alone, and so it needs no written line. The key
+  `story.sentry_duty.clue.footprint` is gone.
+- **42 prints**: every species in the tables below except those that
+  follow. Each file's credit, with its Bulbagarden Archives file page and
+  the games it is from (36 from Brilliant Diamond / Shining Pearl, 6 from
+  the Generation V games), is its row in
+  `public/asset-attribution/manual.json`; the notice is a row of
+  `THIRD_PARTY_NOTICES.md`.
+- **7 blank cards, on purpose** (owner: "floating pokemon have no foot
+  prints, so it makes sense that its blank"): Woobat, Geodude, Barboach,
+  Slugma, Gastly, Zubat and Misdreavus. The dialog shows the bare sand,
+  captioned "No footprint", as a clue: the visitor leaves no print. Their
+  transparent files are on the CDN too, and never fetched.
+- **No card**: Klefki, Fomantis, Cutiefly, Wooloo, Applin, Chespin, Snom,
+  Binacle and Sandygast (Generation VI on, where no footprint art exists),
+  and Dwebble, whose print was a 3×3 dot. Silhouette only, no empty slot.
+- **The table** is `features/town/lib/sentry-duty/sentry-duty-footprints.ts`.
+  The 42 keys sit on `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`)
+  until the owner's cdn.upload job 10702 lands; until then a print shows
+  no card at all, never the bare sand.
+
 ## What this is not
 
 - **Not the main series' footprints.** Those are Game Freak's, cover

@@ -174,7 +174,8 @@ How a row is chosen (the order the choices were made in):
    tags, guardian and place in the story: calm, cheerful and playful tracks
    early, tense and eerie ones deep in the post-game, and the owner's
    ambience notes where they describe the place ("underwater ambience" for
-   the Water Maze, the lava and fire ambience for Chi-Yu's Golden Chamber).
+   the Water Maze, the hot, bubbling-lava ambience for Solgaleo's Solar
+   Cave).
    The mazes take the three random-dungeon themes.
 
 Only `explore` tracks are offered, so a track the owner's review took off

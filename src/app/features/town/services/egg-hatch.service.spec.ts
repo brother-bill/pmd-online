@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -11,6 +11,7 @@ import { ItemGrantService } from '../../../core/services/grant/item-grant.servic
 import { RegistryService, type EggMint } from '../../../core/services/registry/registry.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { EGG_ITEM_ID } from '../../../shared/config/item-registry';
 import type { PmdEgg } from '../../../shared/lib/records/egg-records';
 import { hatchRosterId } from '../lib/eggs/egg-hatch';
@@ -103,6 +104,14 @@ function setup(seed: Setup = {}) {
         stored: () => (c.pmdTownRecords.rows[0] as unknown as PmdTownRecords).eggs as { eggs: PmdEgg[] },
         bagEggs: () => (c.pmdBag.rows as { itemId: string; qty: number }[]).find(row => row.itemId === EGG_ITEM_ID)?.qty ?? 0,
     };
+}
+
+/** Sets `BALANCE.eggs.saveOriginEgg` for one test, then puts it back. */
+function saveOriginEgg(on: boolean): void {
+    const eggs = BALANCE.eggs as { saveOriginEgg: boolean };
+    const before = eggs.saveOriginEgg;
+    eggs.saveOriginEgg = on;
+    onTestFinished(() => void (eggs.saveOriginEgg = before));
 }
 
 describe('EggHatchService.hatch (doc 91 §2.3, §4)', () => {
@@ -217,6 +226,45 @@ describe('EggHatchService.hatch (doc 91 §2.3, §4)', () => {
     it('has nothing to hatch when the Egg the record names is in no bag (lost to a collapse)', async () => {
         const none = setup({ egg: { ...WAITING, place: 'bag' }, inBag: false });
         expect(await none.hatch.hatch()).toEqual({ kind: 'none' });
+    });
+
+});
+
+describe('the hatchling\'s roster origin (doc 91 §4)', () => {
+    it('is `egg` once the deployed api-time accepts it in a save', async () => {
+        saveOriginEgg(true);
+        const h = setup();
+        expect(await h.hatch.hatch()).toMatchObject({ kind: 'hatched' });
+        expect(h.roster()[0].origin).toBe('egg');
+    });
+
+    it('is `egg` for a registered hatchling too', async () => {
+        saveOriginEgg(true);
+        const h = setup({
+            mint: {
+                kind: 'minted',
+                pokemon: {
+                    id: '00000000-0000-4000-8000-000000000091',
+                    species: 'Pichu',
+                    shiny: false,
+                    createdAt: '2026-12-17T07:00:00.000Z',
+                } as Extract<EggMint, { kind: 'minted' }>['pokemon'],
+            },
+        });
+        expect(await h.hatch.hatch()).toMatchObject({ kind: 'hatched', registered: true });
+        expect(h.roster()[0]).toMatchObject({ id: '00000000-0000-4000-8000-000000000091', origin: 'egg' });
+    });
+
+    it('stays `unfiled` while the switch is off, so no push carries a value an older api-time refuses', async () => {
+        saveOriginEgg(false);
+        const h = setup();
+        expect(await h.hatch.hatch()).toMatchObject({ kind: 'hatched' });
+        expect(h.roster()[0].origin).toBe('unfiled');
+    });
+
+    it('ships off: api-time has not been deployed with `egg` yet', () => {
+        // Turned on in the client change that follows that deploy (doc 91 §13).
+        expect(BALANCE.eggs.saveOriginEgg).toBe(false);
     });
 });
 

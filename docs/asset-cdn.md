@@ -77,7 +77,7 @@ README section "assets.tahatime.com: the edge cache" in singularity-infra's
 | Keys | Edge | Browser (`Cache-Control`) |
 |---|---|---|
 | Hash- or date-named: `feature/hub-world/square-v5/atlas/square-v5-atlas-<hash>.png`, `video/title-intro-<date>.*`, `video/title-screen-<date>.*` | 1 year | `public, max-age=31536000, immutable` |
-| Everything else, overwritten in place (`sprites/`, `portraits/`, `tilesets/`, `sound/`, `feature/` including the square-v5 `square-v5-atlas.json` index, `video/`'s fixed-name keys, `meta/`, …) | 30 days | `public, max-age=3600, stale-while-revalidate=86400, stale-if-error=86400` |
+| Everything else, overwritten in place (`sprites/`, `portraits/`, `tilesets/`, `sound/`, `feature/`, `video/`'s fixed-name keys, `meta/`, …). Square v5's hashed contract and index (`square-v5.<hash>.json`, `atlas/square-v5-atlas.<hash>.json`) and its `manifest.json` are in this row too; see below for why they need no purge | 30 days | `public, max-age=3600, stale-while-revalidate=86400, stale-if-error=86400` |
 | A `404` | about 60 s | none |
 | Any other 4xx | not kept, revalidated on every request | none |
 
@@ -99,6 +99,58 @@ README section "assets.tahatime.com: the edge cache" in singularity-infra's
   new name whenever its bytes change.
 - To check a key, run `curl -sI <url>` twice. The second answer should say
   `cf-cache-status: HIT` and carry the `cache-control` from the table above.
+
+### Square v5: hashed names, no purge (#7222)
+
+The edge keeps one cached copy of a URL **per `Origin` header**, plus one for
+no `Origin` (the bucket answers `Vary: Origin`). A purge of the bare URL
+missed the copy the game is served, so the guild stairway's re-export of
+`square-v5.json` and `atlas/square-v5-atlas.json` stayed invisible for a day
+(2026-12-18/19). The owner's fix (2026-12-19, option A): these two files are
+never overwritten again.
+
+- **Published under content-hashed names.** `scripts/square_v5_atlas.py
+  <export> --stage <staging>/feature/hub-world/square-v5` stages the export
+  with the contract as `square-v5.<fnv>.json` (its fingerprint, the one the
+  index's `meta.contract` carries) and the index as
+  `atlas/square-v5-atlas.<fnv>.json`, and leaves the fixed names out. The
+  base painting and the atlas png were already hash-named.
+- **`manifest.json` names the current pair**, and it is the one key there
+  that is overwritten. The game (`square-v5-manifest.ts`) asks for it with
+  `?v=<minute>`, a query that changes every `BALANCE.squareV5ManifestFreshMs`,
+  so no edge copy (whatever its `Origin`) and no browser copy is read for
+  longer. An upload is live in the game within a minute, with no purge.
+- **`cdn.upload` knows the shape** (`apps/fleet-runner/scripts/ops/
+  cdn-upload.sh` in the superproject): the manifest goes up after every file
+  it names, is replaced without `replace=true`, and never goes on a purge
+  list; a hash-named key under `feature/hub-world/square-v5/` is never
+  replaced, even with `replace=true`.
+- **Old files stay.** `cdn.upload` never deletes, so a client holding the
+  previous manifest (for up to a minute) still finds what it names. Deleting
+  hashed files older than a week is safe and optional; nothing depends on it.
+- **The fixed names are frozen** at their last upload. A build from before the
+  manifest reads them, and so does any reader with no manifest to go by
+  (`?square-v5-base=` reads a local export folder by the fixed names). Node
+  scripts resolve the live pair with `scripts/lib/square-v5-live.mjs`.
+
+**Which other folders should follow.** Every key that is overwritten in place
+and read by the game has the same failure, and a purge of it has to reach
+each `Origin`'s copy. In order of how often they are replaced:
+
+1. `sprites/<id>/manifest.json` and the sheet PNG + atlas JSON pairs under
+   `sprites/<id>/` (an upstream update replaces dozens at once; the
+   Fezandipiti and Oricorio incidents, #1413 and job #8847).
+2. `portraits/<id>/` (the same SpriteCollab updates).
+3. The sheet registries `icon/`, `objects/` and `beam/`: their
+   `manifest.json` and the sheets it lists.
+4. The rest of `feature/hub-world/square-v5/`: `masks/`, `anims/` and the
+   per-sheet PNGs the atlas replaces, read only when the atlas is stale. They
+   are fixed names the contract gives, so hashing them is an exporter change.
+5. `tilesets/<name>/dungeon-atlas.{png,json}`, replaced rarely.
+
+The same pattern fits each: hashed names for what changes, one small pointer
+read with a minute query, a pointer rule in `cdn-upload.sh`.
+
 
 ## Pointing the game somewhere else (`?assets=`)
 

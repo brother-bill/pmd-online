@@ -406,7 +406,7 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | EX-4 | Foe-dropped Treasure Boxes and their appraisal, then the species lines wave by wave, most-used effects first | EX-2 |
 | EX-5 | The legend items at their floors (§5.1) | EX-3 |
 | EX-6 | The `adapt` kinds, then the `new` ones, each lowering the ratchet as its items land | EX-1 |
-| EX-7 | Art: an icon per shape (Silk, Dust, Gem, Globe, Claw, Fang, Card, Scarf …), tinted per type; PMDO's `Silk_*` exist on the CDN | in parallel |
+| EX-7 | Art: EoS's own icon for each item, its item sprite in its palette (98 looks for 910 items; EoS tints only the Silks by type), 52 of them PMDO files on the CDN and 46 for the owner to source. Table `exclusive-item-art.config.ts`, list `docs/art/exclusive-items/README.md` (#7097) | in parallel |
 | EX-8 | Eggs that hatch after one day: the plan (§11.1, [doc 91](91-eggs.md)), which makes the 15 egg items and egg moves on a hatched Pokémon possible | filed 2026-12-12 |
 
 ### As built (EX-1a, 2026-12-19, parent #7091)

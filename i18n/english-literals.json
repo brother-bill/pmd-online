@@ -74,6 +74,10 @@
             "count": 4,
             "reason": "internal 3: browser error text matched to detect a deleted database"
         },
+        "src/app/core/services/database/save-fold.ts": {
+            "count": 3,
+            "reason": "internal 3: orphan reasons and fold error text: sent to the crash reporter, and shown only as the failure dialog's technical detail, as RxDB's own messages are"
+        },
         "src/app/core/services/database/save-storage-unavailable.ts": {
             "count": 4,
             "reason": "internal 4: degradation report messages (CrashReportService), never rendered, and WebKit's IndexedDB error text matched to classify a failed open"
@@ -530,6 +534,10 @@
             "count": 10,
             "reason": "internal 10: contract validator problems; logged/tested only"
         },
+        "src/app/features/town/scenes/hub-world/square-v5-manifest.ts": {
+            "count": 2,
+            "reason": "internal 2: manifest validator problems; logged/tested only"
+        },
         "src/app/features/town/scenes/zone/zone-lamps.ts": {
             "count": 2,
             "reason": "internal 2: lamp issues() diagnostics (test-api / ambience snapshot)"
@@ -615,7 +623,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1493,
+            "count": 1494,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -641,6 +649,14 @@
         "src/app/shared/config/dungeon-registry.ts": {
             "count": 102,
             "reason": "internal 102: English source of dungeon.name.<id> (already translated en/es/ja); displayName is the no-pack fallback, rea…"
+        },
+        "src/app/shared/config/exclusive-item-art.config.ts": {
+            "count": 4,
+            "reason": "internal 4: the Fairy items' names as lookup keys into the exclusive item table (doc 88 §8 EX-7); never rendered"
+        },
+        "src/app/shared/config/exclusive-items/eos-exclusive-item-sprites.generated.ts": {
+            "count": 715,
+            "reason": "internal 715: Explorers of Sky exclusive item names as lookup keys for their sprite and palette (doc 88 §8 EX-7); never rendered"
         },
         "src/app/shared/config/exclusive-items/eos-exclusive-items.generated.ts": {
             "count": 1219,
@@ -727,7 +743,7 @@
             "reason": "data-known: generated registry data"
         },
         "src/app/shared/lib/credits/credits.generated.ts": {
-            "count": 312,
+            "count": 317,
             "reason": "data-known: credits and licence notices"
         },
         "src/app/shared/lib/credits/notice-packages.ts": {
@@ -775,7 +791,7 @@
             "reason": "internal 6: EOS_NOT_STAGES reasons, why an EoS move keeps the dex stages; read by specs and developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
-            "count": 635,
+            "count": 638,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {

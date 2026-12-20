@@ -385,7 +385,7 @@ function list(parts: readonly string[]): string {
 
 /**
  * `enemyDamageScalarByLevel` in words: "×0.9 up to level 15, ×1.2 up to
- * level 35, ×1.5 up to level 50 and ×0.9 from level 51, by the attacker's
+ * level 35, ×1.5 up to level 50 and ×1.4 from level 51, by the attacker's
  * level".
  */
 export const ENEMY_DAMAGE_SCALAR_WORDS: string = (() => {
@@ -2911,7 +2911,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Where Eggs come from', paragraphs: [
-                `Some daily jobs on the bulletin board show a “???” reward. About ${percent(EGG_BOARD_CHANCE)} of daily jobs carry an Egg, at any rank. Story jobs and rescues never do.`,
+                `Some daily jobs on the bulletin board show a “???” reward. About ${percent(EGG_BOARD_CHANCE)} of daily jobs carry an Egg, at any rank. Story jobs and rescues never do. On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” is the Pokémon you bring home instead: it joins your team when you turn the job in, and waits at Kangaskhan Storage.`,
                 'The Pokémon inside is chosen from the base forms of the Pokémon on the floor the job is on, never a legendary, a mythical or Kecleon. Everyone who takes that job gets the same Pokémon.',
                 'A job on an odd floor gives a male and a job on an even floor gives a female, where the Pokémon can be either.',
             ], difference: 'The same as Explorers of Sky, where Eggs are the reward of jobs listed as “???”. Spinda’s Café has no Juice Bar here, so there are no café Eggs.' },
@@ -3041,7 +3041,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A new board comes every day at 2 AM US Eastern, the same for every player, online or not.',
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
                 'An escort joins your team on the first floor and walks in beside your leader on every floor, in a party too. Keep it on its feet until the floor it asks for.',
-                `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run.`,
+                `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run. At most ${BOARD.maxAcceptedRescues} of them can be other players’ rescues, so one run rescues ${BOARD.maxAcceptedRescues} teams at most.`,
                 'When a job is done in the dungeon, you are asked whether to leave. A finished job’s reward is yours either way; a found item still has to get out of the dungeon with you. Leaving brings your bag home, as an Escape Orb does.',
                 'In a party, every player is asked and answers alone: whoever leaves goes home with their run complete, and whoever stays keeps exploring. There is no vote.',
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,
@@ -3076,6 +3076,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/multiplayer/services/party-session.service.ts',
             'src/app/features/multiplayer/services/floor-sync.service.ts',
             'src/app/features/multiplayer/lib/world-room.ts',
+            'src/app/features/multiplayer/lib/emote/idle-emotes.ts',
             'src/app/shared/lib/population/population.ts',
         ],
         topics: [
@@ -3139,6 +3140,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Quick Chat is a fixed set of phrases. Team rank unlocks more.',
                 'Team Talk is free typing within your party.',
                 'Emotes are bought in town and played from a wheel.',
+                `Two happen by themselves in town, bought or not: run in circles for ${BALANCE.idleEmotes.spinCircleMs / 1000} seconds and you stop and spin, and after ${BALANCE.idleEmotes.afkNapMs / 60_000} minutes without a key, click or tap your Pokémon naps, if it has a sleeping pose.`,
                 'While chat is open, press another player’s line for what you can do about them: View profile, Add friend, Mute or Report. Nothing happens until you pick one.',
                 `In Zosma, walking into a place shows its last ${WORLD_RECENT_CHAT_MAX} lines from the past ${WORLD_RECENT_CHAT_MAX_AGE_MS / 60_000} minutes, so joining or reconnecting picks the conversation up.`,
             ] },
