@@ -227,7 +227,23 @@ export interface StoryLine {
 /** A speaker's voice on a line (`StoryLine.voice`). */
 export type StoryVoice = 'bound' | 'free';
 
+/**
+ * A Skip the box shows on every line, for a caller playing a run of scenes
+ * (the square's reward scenes, doc 82 §8). Pressed — by click, by Enter or
+ * Space on the focused button, or the pad's START — it calls `skip` and the
+ * box closes, ending the batch it was reading; what plays next is the
+ * caller's to decide.
+ */
+export interface StorySceneSkip {
+    label: string;
+    /** The pad's line beside the button, shown while a pad is in use. */
+    padHint: string;
+    skip(): void;
+}
+
 export interface StoryTextData {
+    /** A Skip for the caller's run of scenes (`StorySceneSkip`). */
+    sceneSkip?: StorySceneSkip;
     /**
      * Only the captured tutorial story owner may expose this action. The box
      * OFFERS it (the button, START's in-box menu) on its first line only —
@@ -580,21 +596,30 @@ export type StoryTextResult = Record<string, string>;
                     }
                 </div>
             </div>
-            @if (skipOffer()) {
+            @if (skipOffer() || sceneSkip) {
                 <!-- eslint-disable-next-line @angular-eslint/template/interactive-supports-focus, @angular-eslint/template/click-events-have-key-events -- not a control: stops a click on its buttons from also advancing the story box -->
                 <div class="tutorial-skip-actions" (click)="$event.stopPropagation()">
-                    @if (tutorialSkip?.menuOpen()) {
-                        <span>{{ t('story.tutorial.skip.menu') }}</span>
-                        <button type="button" libGameBtn variant="secondary" data-tutorial-skip
-                            [disabled]="tutorialSkip?.busy()" (click)="requestTutorialSkip()">{{ t('story.tutorial.skip.label') }}</button>
-                        <button type="button" libGameBtn variant="secondary" data-tutorial-skip
-                            [disabled]="tutorialSkip?.busy()" (click)="tutorialSkip?.closeMenu()">{{ t('story.tutorial.skip.cancel') }}</button>
-                    } @else {
-                        <button type="button" libGameBtn variant="secondary" data-tutorial-skip
-                            [disabled]="tutorialSkip?.busy()" (click)="requestTutorialSkip()">{{ t('story.tutorial.skip.label') }}</button>
+                    @if (sceneSkip) {
+                        <button type="button" libGameBtn variant="secondary" data-scene-skip
+                            (click)="skipScenes()">{{ sceneSkip.label }}</button>
+                        @if (sceneSkipHint(); as hint) {
+                            <span class="tutorial-pad-hint">{{ hint }}</span>
+                        }
                     }
-                    @if (tutorialSkipHint(); as hint) {
-                        <span class="tutorial-pad-hint">{{ hint }}</span>
+                    @if (skipOffer()) {
+                        @if (tutorialSkip?.menuOpen()) {
+                            <span>{{ t('story.tutorial.skip.menu') }}</span>
+                            <button type="button" libGameBtn variant="secondary" data-tutorial-skip
+                                [disabled]="tutorialSkip?.busy()" (click)="requestTutorialSkip()">{{ t('story.tutorial.skip.label') }}</button>
+                            <button type="button" libGameBtn variant="secondary" data-tutorial-skip
+                                [disabled]="tutorialSkip?.busy()" (click)="tutorialSkip?.closeMenu()">{{ t('story.tutorial.skip.cancel') }}</button>
+                        } @else {
+                            <button type="button" libGameBtn variant="secondary" data-tutorial-skip
+                                [disabled]="tutorialSkip?.busy()" (click)="requestTutorialSkip()">{{ t('story.tutorial.skip.label') }}</button>
+                        }
+                        @if (tutorialSkipHint(); as hint) {
+                            <span class="tutorial-pad-hint">{{ hint }}</span>
+                        }
                     }
                 </div>
             }
@@ -1103,6 +1128,7 @@ export class StoryTextDialogComponent {
     private readonly dialogRef = inject<DialogRef<StoryTextResult>>(DialogRef);
     private readonly data = inject<StoryTextData>(DIALOG_DATA);
     protected readonly tutorialSkip = this.data.tutorialSkip;
+    protected readonly sceneSkip = this.data.sceneSkip;
     /** Still on the scene's first line, where the skip is offered. */
     private readonly onOfferLine = signal(!this.data.tutorialSkipOffered);
     /** An open in-box menu stays until it is answered, even past that line. */
@@ -1323,7 +1349,36 @@ export class StoryTextDialogComponent {
         return this.inputDevice.choose('', this.t('story.tutorial.skip.padHint'));
     }
 
+    /** The scene Skip's pad line (START), only while a pad is in use. */
+    protected sceneSkipHint(): string {
+        return this.inputDevice.choose('', this.sceneSkip?.padHint ?? '');
+    }
+
+    /**
+     * The scene Skip: tell the caller, then end the batch being read and
+     * close, so its `say()` resolves at once and nothing more is read here.
+     */
+    protected skipScenes(): void {
+        const skip = this.sceneSkip;
+        if (!skip) return;
+        skip.skip();
+        this.settleBatch?.(this.picks);
+        this.settleBatch = null;
+        this.dialogRef.close(this.picks);
+    }
+
     constructor() {
+        if (this.sceneSkip) {
+            const pad = inject(LibGamepadService);
+            const host = this.host.nativeElement;
+            const action = 'storySceneSkip';
+            pad.registerAction(action, { gamepad: { buttons: [LibGamepadButton.START] } });
+            const subscription = pad.buttonEvents().subscribe(event => {
+                if (event.type !== 'down' || event.action !== action || !host.contains(this.documentRef.activeElement)) return;
+                this.skipScenes();
+            });
+            inject(DestroyRef).onDestroy(() => { subscription.unsubscribe(); pad.unregisterAction(action); });
+        }
         if (this.tutorialSkip) {
             const pad = inject(LibGamepadService);
             const host = this.host.nativeElement;
@@ -1443,7 +1498,7 @@ export class StoryTextDialogComponent {
     onKey(event: Event): void {
         // Native skip buttons and the owned confirmation keep their own Enter/Space.
         if (this.tutorialSkip?.busy() ||
-            (event.target instanceof Element && event.target.closest('[data-tutorial-skip]'))) return;
+            (event.target instanceof Element && event.target.closest('[data-tutorial-skip], [data-scene-skip]'))) return;
         // Space must not scroll the page behind the dialog
         event.preventDefault();
         if (this.choiceVisible()) {

@@ -78,15 +78,19 @@ export const CDN_ROOTS: readonly string[] = [
  * 2026-11-30, when the owner uploaded the summit's painting
  * (`feature/story/vast-ice-summit.png`). The hideout set's painting
  * (`feature/set/hideout.png`, doc 70 §14 item 7) answers 200 since
- * 2026-12-14 and left the list on 2026-12-16.
+ * 2026-12-14 and left the list on 2026-12-16. The two throw sounds went on
+ * on 2026-12-20: the game plays them from the build that adds them, and
+ * until the upload a throw is silent as before (`BattleSfxService`
+ * negative-caches the 404).
  *
  * A key goes on this list for one of two reasons, and the reason says which:
- * the file is made and staged, waiting on the upload; or it is art the owner
- * is sourcing, named here so the code that asks for it can land first (the
- * exclusive items' icons, `exclusive-item-art.config.ts`, "owner procuring,
- * #7097"; the files are listed in `docs/art/exclusive-items/README.md`).
- * Never add a key for convenience, to make a red check green. Remove a key
- * once it answers 200 (the audit says which) and `--write` records it.
+ * the file is made and staged, waiting on the upload (the throw sounds); or
+ * it is art the owner is sourcing, named here so the code that asks for it
+ * can land first (the exclusive items' icons, `exclusive-item-art.config.ts`,
+ * "owner procuring, #7097"; the files are listed in
+ * `docs/art/exclusive-items/README.md`). Never add a key for convenience, to
+ * make a red check green. Remove a key once it answers 200 (the audit says
+ * which) and `--write` records it.
  */
 export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Belt_Purple.None.png': 'owner procuring, #7097',
@@ -135,6 +139,10 @@ export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Torc_Red.None.png': 'owner procuring, #7097',
     'item/Torc_Silver.None.png': 'owner procuring, #7097',
     'item/Wing_LightBlue.None.png': 'owner procuring, #7097',
+    'sound/battle/DUN_Throw_Arc.mp3':
+        'the throw sound (epic #85, owner 2026-12-19); encoded from the rip\'s Ogg into cdn-upload/, 2026-12-20',
+    'sound/battle/DUN_Throw_Spike.mp3':
+        'the throw sound (epic #85, owner 2026-12-19); encoded from the rip\'s Ogg into cdn-upload/, 2026-12-20',
 };
 
 /**

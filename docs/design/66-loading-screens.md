@@ -150,9 +150,13 @@ Routes covered (from the spec):
   Putting the curtain down there would cover the story-choice box the party
   starter answers in that wait. Follow-up: a small "Gathering the party…"
   line on the square, not the curtain.
-- **Pop-in after the card lifts.** The Stadium draws its room synchronously
-  and loads its cast after, so the curtain lifts before the cast arrives.
-  Making it await its cast is that scene's change.
+- **Pop-in after the card lifts: closed for the Stadium (2026-12-19).** The
+  Stadium draws its room synchronously and loads its cast a sheet at a time,
+  so the curtain used to lift before the cast arrived. Its `onCreate` now
+  settles once the cast has (`castSettledWithin`), bounded by
+  `BALANCE.stadiumCastWaitMs` (8 s): a sheet that 404s is skipped at once,
+  and one that never answers lifts the curtain at the bound, with that
+  dancer walking on late (`club-cast-ready.spec.ts`).
 
 ## §5 The look: concepts for the owner
 
@@ -218,3 +222,19 @@ under it failed (`colosseum-reload`: "click on colosseum-speed-3 blocked by
   drives leaving a run through each of its exits (arrival, time limit,
   failure, Try again, a refused handoff, the party Follow) and asserts the
   input comes back.
+
+## §7 Open items
+
+- none (proposed as a fleet ticket by job 10667) Waits before the door
+  (§4, known gaps): the square's gate waits up to `partyMissionPlanWaitMs`
+  (6 s) for party mission offers, and a rescue claim reads
+  `rescue.listMine()`, both on the live square with nothing on screen. The
+  fix §4 names is a small "Gathering the party…" line on the square, not the
+  curtain, which would cover the party starter's story-choice box.
+- none (proposed as a fleet ticket by job 10667) Pop-in after the card lifts
+  (§4, known gaps): the Stadium (`club.scene.ts`) draws its room in a
+  synchronous `onCreate` and spawns its cast after, so the curtain lifts
+  before the cast arrives. The Stadium should lift the curtain only once its
+  cast has loaded.
+- none (idea, not approved: the owner picked A over C) Concept C's walking
+  leader under the title (§5).

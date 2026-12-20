@@ -36,6 +36,7 @@ import type { BossArenaBackdropObservation } from '../lib/boss/boss-arena-backdr
 import { arenaFloorRect, arenaSlotsAround, buildBossArena } from '../lib/boss/boss-arena-builder';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
 import { bossAlwaysShiny, storyBossShiny, storyBossShinyChance } from '../lib/boss/boss-variant';
+import { SHINY_SIGHTING_SFX } from '../config/shiny-sighting-sfx.config';
 import { CrewTells, crewSpares } from '../lib/boss/crew-tells';
 import type { CrewTell } from '../../story/config/story-runs.config';
 import { isEnemy } from '../lib/turn-system/entity-queries';
@@ -104,7 +105,7 @@ import { iqMoneyMultiplier } from '../lib/turn-system/iq-skills';
 import { bossStoryRewardOwed } from '../lib/boss-story-reward';
 import type { SecretRoom } from '../lib/secret-room/secret-room-builder';
 import { assignArenaSlots } from '../../multiplayer/lib/mp-spawn';
-import { bossHpMultiplier, entrantPeers, runEntrants, scaledBossMaxHp } from '../../multiplayer/lib/run-entrants';
+import { bossCrowd, bossHpMultiplier, entrantPeers, runEntrants, scaledBossMaxHp } from '../../multiplayer/lib/run-entrants';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import type { StoryMomentKind } from '../../story/lib/campaign';
 import type { DueStoryBeat } from '../../story/lib/story-director';
@@ -1262,14 +1263,12 @@ export class BossFloor {
         const level = this.host.run.bossLevel();
         const isSwarm = (def.boss.count ?? 1) > 1;
         // The wall scales with the crowd it faces: allies fielded plus the
-        // run's other entrants (doc 50 §7a.5) — never a member who stayed in
-        // town, and deliberately not peersOnFloor, which is racy at staggered
-        // arrivals and would give each client a different boss max-HP (a
-        // desync in a kill-mirrored fight). `run-entrants.ts` says why the
-        // dungeon-presence set is the one every client agrees on.
-        const extraMembers =
-            grid.getAllAllies().length +
-            (this.host.session.isActive() ? entrantPeers(this.host.session.peers()).length : 0);
+        // run's other entrants (doc 50 §7a.5, `bossCrowd`), so a solo team of
+        // three meets the wall a party of three players does.
+        const extraMembers = bossCrowd(
+            grid.getAllAllies().length,
+            this.host.session.isActive() ? this.host.session.peers() : null,
+        );
         const isRaid = this.host.run.isRaid();
         // An opening boss's EoS scale belongs to its dungeon's own run, not a
         // story descent through it (which has a level of its own).
@@ -1379,6 +1378,10 @@ export class BossFloor {
             // The coat the revisit offer reads (`maybeRecruitBoss`): only a
             // single guardian can ask, and that is spawn 0.
             if (i === 0) this.guardianShiny = bossShiny;
+            // A shiny boss is announced as the fight opens, with the wild
+            // shiny's cue (`DungeonScene.watchShinySightings`): fetched now,
+            // so its sound lands on the sparkle.
+            if (bossShiny) this.host.battleSfx.preload(SHINY_SIGHTING_SFX.key);
             // A boss fights with its real kit (getBossMoveset above), and
             // that kit is what its sprite has to be able to play — a
             // guardian rendering a frozen frame mid-fight is the failure

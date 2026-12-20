@@ -1322,9 +1322,42 @@ export const BALANCE = {
      * This is the main quest's share. The first dungeons pay more
      * (`openingExpPace`), and the share a run pays is
      * `dungeonExpLadderScale` of its dungeon, never this field read bare.
-     * The tutorial, the Pit, raids and story descents pay this.
+     * The tutorial, raids, seeded runs and story descents pay this; the
+     * Pit pays its own (`pitExp`).
      */
     eosExpLadderScale: 0.4,
+    /**
+     * The Pit of 104 Trials' EXP (Discord 2026-12-11, megaw4tt: level 13
+     * against a level-47 boss on floor 50, "the xp gain rate in the dungeon
+     * should be at least doubled"; owner 2026-12-19: raise the Pit's EXP,
+     * leave `pitEnemyLevel`'s ramp). Its foes climb 0.8 levels a floor,
+     * against 0.08 for the main quest's ladder, and an entrant starts at
+     * level 5, so at the main quest's 0.4 a team that fought four foes a
+     * floor stood at level 14 on floor 49, among level-41 foes. Doubling
+     * alone only reached level 17 there: a kill's EoS award grows with the
+     * foe's level linearly, the curve cubically, so no flat share keeps up.
+     * Two parts, applied only in the Pit (`DungeonRunService.expLadderScale`
+     * and `expCatchUp`):
+     *
+     * - `scale`: EoS's whole award, as the opening pays
+     *   (`openingExpPace`), 2.5 times the main quest's.
+     * - `catchUp`: a receiver below the foe's level is paid more, doubling
+     *   for every `levelsPerDoubling` levels it trails, up to
+     *   `maxMultiplier` (`experienceCatchUp`, xp-engine.ts). At the foe's
+     *   level or above it is paid `scale` alone, so the early floors, where
+     *   an entrant outpaces the ramp, are not sped up past it.
+     *
+     * At four kills a floor that holds the entrant about six levels under
+     * the floor's foes from floor 30 on (level 35 among level-41 foes on
+     * floor 49, 96 among 100 on floor 124), and two kills a floor or six
+     * moves it by a level or two either side (`pit-exp.spec.ts`). Nothing
+     * the Pit pays persists (its party are copies), so the save's EXP
+     * bounds do not read it.
+     */
+    pitExp: {
+        scale: 1,
+        catchUp: { levelsPerDoubling: 2, maxMultiplier: 64 },
+    },
     /**
      * The opening's EXP pace (owner 2026-12-09, docs/audit/early-xp.md):
      * dungeons 1 to `fullThroughIndex` (registry `index`) pay EoS's award at
@@ -5044,6 +5077,13 @@ export const BALANCE = {
      */
     kecleonTheftRpPenaltyPer100: 2,
     kecleonTheftRpPenaltyCap: 60,
+    /**
+     * A rank tier's money and items are paid once per save (owner
+     * 2026-12-19, Discord #bugs 12-18: steal, drop a tier, climb back, and
+     * the tier paid again). Climbing back into a tier already paid gives
+     * this instead, about an Escape Orb's worth (`rankUpsFor`).
+     */
+    rankRepeatReward: { itemId: 'escape_orb', qty: 1 },
 
     /**
      * White impact flashes: each preset is the NOMINAL length in ms that
@@ -5297,10 +5337,21 @@ export const BALANCE = {
      * dungeon level (owner, 2026-12-04, after the Discord feedback that
      * early dungeons should lay no traps, as no early Mystery Dungeon game
      * does). Both were flat before: 5 and 20 on every floor, DL 3 included.
-     * The last row is that old value, which is Explorers of Sky's usual
-     * mid-game figure. DL 3-5 is Tiny Woods to Mt. Thunder, 6-8 Mt. Blaze to
-     * Buried Relic, 9-11 Lightning Field to Northwind Field, 12-14
-     * Surrounded Sea to Aegis Cave: Rock.
+     * The last row's trap density is that old value, which is Explorers of
+     * Sky's usual mid-game figure. DL 3-5 is Tiny Woods to Mt. Thunder, 6-8
+     * Mt. Blaze to Buried Relic, 9-11 Lightning Field to Northwind Field,
+     * 12-14 Surrounded Sea to Aegis Cave: Rock.
+     *
+     * The Monster House chances were 5/10/15/20 until generator 20 (owner,
+     * Discord 2026-12-19: "swung a little too far on the later dungeons").
+     * Once generator 18 built houses at all, a player met one on about 18%
+     * of floors from DL 15 (about 20,000 registry floors measured; a floor
+     * with a Kecleon Shop never has one), so one run in twenty met four or
+     * more in its first eight floors. They are 5/8/10/12 now. Every dungeon of a band
+     * gets the same chance: no registry row or override moves it, and
+     * `floor-generation-profile.spec.ts` measures each band's rate on real
+     * floors. A house also lays traps among its items where the floor lays
+     * traps (about 3.5 a house), on top of the counts below.
      *
      * What a density lays is dungeon-mystery's draw, not the number itself:
      * `RandRange(floor(d / 2), d)` is `floor(d / 2)` up to `d - 1` traps, so
@@ -5318,9 +5369,9 @@ export const BALANCE = {
     floorHazardsByDL: [
         { maxDL: 5, trapDensity: 0, monsterHouseChance: 0 },
         { maxDL: 8, trapDensity: 0, monsterHouseChance: 5 },
-        { maxDL: 11, trapDensity: 1, monsterHouseChance: 10 },
-        { maxDL: 14, trapDensity: 3, monsterHouseChance: 15 },
-        { maxDL: 100, trapDensity: 5, monsterHouseChance: 20 },
+        { maxDL: 11, trapDensity: 1, monsterHouseChance: 8 },
+        { maxDL: 14, trapDensity: 3, monsterHouseChance: 10 },
+        { maxDL: 100, trapDensity: 5, monsterHouseChance: 12 },
     ],
     /**
      * Per-dungeon (or per-mode) floor settings laid OVER the dungeon-level
@@ -8381,6 +8432,17 @@ export const BALANCE = {
      */
     stadiumControlsHoldMs: 6_000,
     stadiumControlsFadeMs: 800,
+    /**
+     * The longest the Stadium keeps the loading curtain down for its cast
+     * (`castSettledWithin`, doc 66 §4). The room is drawn at once and the
+     * cast loads one sheet after another, so the curtain waits for them
+     * rather than lifting over an empty floor. Past this the curtain lifts
+     * anyway and whoever is still loading walks on late: well below the
+     * curtain's own `sceneLoading.timeLimitMs` (30 s) and a hung sheet's
+     * `spriteRequestTimeoutMs` (20 s), and above its slow line (5 s), so a
+     * slow link reads as slow before the floor is given up on.
+     */
+    stadiumCastWaitMs: 8_000,
     /**
      * How long the world map (doc 41) holds its loading panel for the
      * painting before it opens on the CSS placeholder instead. The art is

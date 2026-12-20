@@ -190,3 +190,12 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] `pmd` module in api-time with the 4 entities + endpoints, migration created
 - [x] Login → restore/push flow incl. fork prompt; guest → account link merge
 - [x] Origin allowlisted; e2e smoke: save, wipe IndexedDB, restore (`e2e/tests/persistence.spec.ts`). **The LOGIN leg is not covered** — Google sign-in cannot be driven headlessly, so the signed-in fork-resolution path has unit coverage only
+
+## Open items
+
+- none (owned by doc 74, a draft awaiting operator approval) Folding the
+  local-only collections into one `pmdLocal` collection so the save fits
+  rxdb 17's free-tier cap of 13 (§1).
+- none (Google sign-in cannot be driven headlessly) The login leg of the
+  save round trip in `e2e/tests/persistence.spec.ts`: the signed-in
+  fork-resolution path has unit coverage only (Definition of done, last box).

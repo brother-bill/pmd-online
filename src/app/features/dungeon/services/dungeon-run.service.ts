@@ -6,6 +6,7 @@ import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo/do
 import type { Mission, SeededKitItem, SeededRun } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
 import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-registry';
+import type { ExperienceCatchUp } from '../../../shared/lib/xp-engine/xp-engine';
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { parkedRunResume, type RunResume } from './parked-resume';
@@ -1505,14 +1506,25 @@ export class DungeonRunService implements RunInPlay {
      * The share of EoS's EXP award a kill on this run pays
      * (`dungeonExpLadderScale`, `BALANCE.openingExpPace`). It belongs to the
      * dungeon it names, rescues and jobs there included, as the opening ease
-     * does; the tutorial, the Pit, a raid and a story descent pay the main
-     * quest's `BALANCE.eosExpLadderScale`.
+     * does; the Pit pays its own (`BALANCE.pitExp.scale`), and the tutorial,
+     * a raid, a seeded run and a story descent the main quest's
+     * `BALANCE.eosExpLadderScale`.
      */
     expLadderScale(): number {
-        if (this.isTutorial() || this.isPit() || this.isRaid() || this.isSeeded()) return BALANCE.eosExpLadderScale;
+        if (this.isPit()) return BALANCE.pitExp.scale;
+        if (this.isTutorial() || this.isRaid() || this.isSeeded()) return BALANCE.eosExpLadderScale;
         const def = this._dungeon();
         if (!def || this._descent()) return BALANCE.eosExpLadderScale;
         return dungeonExpLadderScale(def);
+    }
+
+    /**
+     * The catch-up a kill on this run pays a member below the foe's level
+     * (`BALANCE.pitExp.catchUp`): the Pit's alone, where a level-5 entrant
+     * meets foes that climb 0.8 levels a floor. Anywhere else, none.
+     */
+    expCatchUp(): ExperienceCatchUp | undefined {
+        return this.isPit() ? BALANCE.pitExp.catchUp : undefined;
     }
 
     /** Run depth: tutorial floor plus room; the pit is endless with no ramp. */

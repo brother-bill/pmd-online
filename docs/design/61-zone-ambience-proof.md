@@ -211,3 +211,11 @@ tree with `dirty: false`. Missing CDN assets make the test skip, and a skip is
 The water renderer's frame-zero fix (named `'0'` instead of Phaser's
 `firstFrame`, which is `spray` in a falling atlas) is already on `main`
 (f360c03f8). Its regression uses Phaser 4.2.1's real `Texture` class.
+
+## Open items
+
+- none (proposed as a fleet ticket by job 10667) Take the four captures
+  (Waterfall Lake day and night, Rub-a-Dub River day and night) from a
+  passing deploy-CI run of `e2e/tests/zone-ambience-proof.spec.ts`, review
+  them against §4, record the run id and its clean provenance here, and lift
+  the "Capture status: PENDING" banner.

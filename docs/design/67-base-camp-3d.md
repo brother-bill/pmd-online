@@ -2433,3 +2433,32 @@ Nothing was repainted. The fixture was re-emitted
 - **e2e.** The smoke tier's home journeys stand on the Forest
   (`home-arrival`, `plot-round-trip`) and read the arrival and road home
   off the map, so they follow the move.
+
+## §15 Open items
+
+- none (proposed as a fleet ticket by job 10667) `Camp3dScene` onto
+  `ThreeStage` (B3D-1's camp half; §3.1, §12, §13 item 1): the camp still
+  owns its renderer, RAF loop, bench and dispose. Compose `ThreeStage` as
+  `Home3dScene` and `LakesideScene` do, with the camp's `GraphicsFrameCap`
+  becoming its `frameDue`, guarded by `camp-3d-scene.spec.ts`.
+- #3342 done: B3D-13, phone tiers (the grass draw, measured budgets, bench
+  memory, the phone-profile probe), PR #1256, merged after §12 was written.
+- none (proposed as a fleet ticket by job 10667) The phone-profile numbers
+  (§9.2, "Owed"): the phone probe has never run. Run it on a phone profile
+  and record the camp's fps, draw calls and memory against doc 58 §1.7's
+  target, at least 30 fps at Light on the software floor.
+- none (proposed as a fleet ticket by job 10667) The Spring's spray motes
+  (§14.3 item 1, §14.4 "Still owed"): particles at the falls and the pool,
+  the one piece of the Spring's plan not built.
+- none (proposed as a fleet ticket by job 10667) The stale comment of §13
+  item 2: `Camp3dWalkService.offered` (`camp-3d-walk.service.ts`) still
+  names `Camp3dWalkOfferComponent`, which does not exist. The offer is a
+  `HudDockItemDirective` template in `Camp3dWalkHostComponent`.
+- none (operator's art queue: models are produced, approved and uploaded by
+  the operator, in an order the operator picks) The model slots still
+  placeholders (§7, §7.1): the drafted Tripo models awaiting the owner's
+  look and upload (draft PR #1243), and the ones not produced yet. Each
+  ships as a one-row registry change plus its credit row (§7).
+- none (accepted: #1250's known gap, no fix asked for) Under the post chain
+  sprites go through ACES with the frame, so their colors are close to the
+  2D ones but not exact (§13 item 4).
