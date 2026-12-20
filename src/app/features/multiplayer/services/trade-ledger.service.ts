@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { DatabaseService, type PmdTrade } from '../../../core/services/database/database.service';
+import { localRows } from '../../../core/services/database/local-rows';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
 import {
@@ -42,7 +43,8 @@ const REQUESTER_PHASES: readonly RequesterTradePhase[] = ['escrowing', 'escrowed
 const PARTNER_PHASES: readonly PartnerTradePhase[] = ['committing', 'committed', 'done', 'void'];
 
 /**
- * The player-trade ledger (`pmdTrades`, doc 54 §4) and the writes that move
+ * The player-trade ledger (`pmdLocal` kind `trade`, doc 54 §4; the
+ * `pmdTrades` collection until doc 74's switch) and the writes that move
  * a trade's items, in the order doc 54 §4.2 gives. The trade machine
  * (`features/multiplayer/lib/trade/trade-machine.ts`) decides WHAT happens; this does the
  * writes its `escrow` / `commit` / `grant` / `mark` commands name, and
@@ -98,7 +100,7 @@ export class TradeLedgerService {
     }
 
     async get(id: string): Promise<TradeLedgerRow | null> {
-        const doc = await (await this.db.collections()).pmdTrades.findOne(id).exec();
+        const doc = await localRows((await this.db.collections()).pmdLocal, 'trade').findOne(id);
         return doc ? toLedgerRow(doc.toJSON() as PmdTrade) : null;
     }
 
@@ -189,7 +191,7 @@ export class TradeLedgerService {
      */
     mark(id: string, phase: TradeLedgerPhase, settledAt: number | null): Promise<void> {
         return this.serial(async () => {
-            const doc = await (await this.db.collections()).pmdTrades.findOne(id).exec();
+            const doc = await localRows((await this.db.collections()).pmdLocal, 'trade').findOne(id);
             if (!doc) return;
             await doc.incrementalPatch({ phase, settledAt });
             await this.refresh();
@@ -289,7 +291,7 @@ export class TradeLedgerService {
             settledAt: draft.settledAt,
             ...(draft.role === 'requester' ? { peerKey: draft.peerKey } : {}),
         };
-        await (await this.db.collections()).pmdTrades.insert(doc);
+        await localRows((await this.db.collections()).pmdLocal, 'trade').insert(doc);
         return toLedgerRow(doc)!;
     }
 
@@ -378,18 +380,18 @@ export class TradeLedgerService {
     }
 
     private async patch(id: string, patch: Partial<PmdTrade>): Promise<void> {
-        const doc = await (await this.db.collections()).pmdTrades.findOne(id).exec();
+        const doc = await localRows((await this.db.collections()).pmdLocal, 'trade').findOne(id);
         await doc?.incrementalPatch(patch);
     }
 
     private async outTaken(id: string): Promise<boolean> {
-        const doc = await (await this.db.collections()).pmdTrades.findOne(id).exec();
+        const doc = await localRows((await this.db.collections()).pmdLocal, 'trade').findOne(id);
         return (doc?.toJSON() as PmdTrade | undefined)?.outTaken === true;
     }
 
     private async pruneExpired(now: number): Promise<number> {
         let removed = 0;
-        for (const doc of await (await this.db.collections()).pmdTrades.find().exec()) {
+        for (const doc of await localRows((await this.db.collections()).pmdLocal, 'trade').find()) {
             const row = toLedgerRow(doc.toJSON() as PmdTrade);
             if (row && isExpiredTradeRow(row, now)) {
                 await doc.remove();
@@ -404,7 +406,7 @@ export class TradeLedgerService {
     }
 
     private async readAll(): Promise<TradeLedgerRow[]> {
-        const docs = await (await this.db.collections()).pmdTrades.find().exec();
+        const docs = await localRows((await this.db.collections()).pmdLocal, 'trade').find();
         return docs
             .map(doc => toLedgerRow(doc.toJSON() as PmdTrade))
             .filter((row): row is TradeLedgerRow => row !== null)

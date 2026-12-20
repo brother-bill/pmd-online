@@ -5,7 +5,7 @@ import { PendingGrantStore } from '../grant/pending-grant.store';
 import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import { DatabaseService } from '../database/database.service';
 import type { PmdProfile } from '../database/database.service';
-import { FakeCollection } from '../database/database.testing';
+import { FakeCollection, withFakeLocal } from '../database/database.testing';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { rankRepeatGrantId, rankTierPaidFlag } from '../../../shared/lib/rank/rank-rewards';
@@ -34,7 +34,7 @@ const BASE: PmdProfile = {
 function setup(seed: Partial<PmdProfile> = {}) {
     const profiles = new FakeCollection<PmdProfile & Record<string, unknown>>('id', [{ ...BASE, ...seed } as PmdProfile & Record<string, unknown>]);
     const missions = new FakeCollection<Record<string, unknown>>('id', []);
-    const collections = {
+    const collections = withFakeLocal({
         pmdRoster: new FakeCollection('id', []),
         pmdProfile: profiles,
         pmdBag: new FakeCollection('itemId', []),
@@ -42,7 +42,7 @@ function setup(seed: Partial<PmdProfile> = {}) {
         pmdMissions: missions,
         pmdTownRecords: new FakeCollection('id', []),
         pmdPendingGrants: new FakeCollection('id', []),
-    };
+    });
     TestBed.configureTestingModule({
         providers: [
             { provide: DatabaseService, useValue: { collections: async () => collections, listRunStates: async () => [] } },

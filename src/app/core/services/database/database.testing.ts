@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { Subject, concat, defer, map, of } from 'rxjs';
 import { DatabaseService } from './database.service';
-import type { PmdLocalKind } from './database.schema';
+import { RETIRED_SAVE_COLLECTIONS, type PmdLocalKind } from './database.schema';
 import { localKey, toLocalRow, type PmdLocalRow, type PmdLocalRowOf, type PmdLocalStoredDoc } from './local-rows';
 /**
  * In-memory stand-in for the RxDB collections SaveService talks to.
@@ -21,7 +21,7 @@ import { localKey, toLocalRow, type PmdLocalRow, type PmdLocalRowOf, type PmdLoc
 
 type Row = Record<string, unknown>;
 
-interface MangoQuery {
+export interface MangoQuery {
     selector?: Row;
     sort?: Record<string, 'asc' | 'desc'>[];
     skip?: number;
@@ -198,19 +198,39 @@ export class FakeCollection<T extends Row> {
     }
 }
 
+/** A document of a per-kind fake collection, as `FakeLocalCollection` uses it. */
+export interface FakeKindDoc {
+    toJSON(): Row;
+    remove(): Promise<unknown>;
+    incrementalModify(modify: (current: Row) => Row): Promise<FakeKindDoc>;
+}
+
+/**
+ * What `FakeLocalCollection` needs of a per-kind fake collection: this
+ * file's `FakeCollection`, or the restore double's (`restore-db.testing.ts`).
+ */
+export interface FakeKindCollection {
+    readonly rows: readonly Row[];
+    findOne(id: string): { exec(): Promise<FakeKindDoc | null> };
+    find(query?: MangoQuery): { exec(): Promise<FakeKindDoc[]> };
+    insert(row: Row): Promise<unknown>;
+    upsert(row: Row): Promise<unknown>;
+}
+
 /**
  * The fake `pmdLocal` (doc 74 §4.2): a view over the six local-only fake
  * collections, one per kind, so `localRows(fake.collections.pmdLocal, kind)`
  * and `fake.collections.pmdPendingGrants` (and its siblings) are the same
- * rows.
+ * rows. The six names stay on the fake although the save no longer opens
+ * them: they are where the store specs seed and read each kind's rows.
  *
  * The rows live in the per-kind collections, not here, because that is what
  * the store specs hold: about 20 of them keep `fake.collections.<name>.rows`
  * (the live array, and the live row objects in it) across the writes they
- * assert on, and some spy on a collection's `insert` or `findOne`. A store
- * moved onto `localRows(pmdLocal, kind)` by the switch (doc 74 §8, ticket 2)
- * still writes through those collections, so none of those specs needs an
- * edit. The adapter is the one the game runs on (`local-rows.ts`);
+ * assert on, and some spy on a collection's `insert` or `findOne`. The
+ * stores read and write `localRows(pmdLocal, kind)` since the switch (doc
+ * 74 §8.4), which lands in those collections, so none of those specs needed
+ * an edit. The adapter is the one the game runs on (`local-rows.ts`);
  * `local-rows.spec.ts` holds it to a real RxDB over a plain `FakeCollection`.
  *
  * It answers the adapter's own calls: a key `kind|ref`, and a selector
@@ -219,7 +239,7 @@ export class FakeCollection<T extends Row> {
  * storage.
  */
 export class FakeLocalCollection {
-    constructor(private readonly byKind: Readonly<Record<PmdLocalKind, FakeCollection<Row>>>) {}
+    constructor(private readonly byKind: Readonly<Record<PmdLocalKind, FakeKindCollection>>) {}
 
     /** Every kind's rows as `pmdLocal` documents, fresh copies. */
     get rows(): PmdLocalRow[] {
@@ -232,7 +252,7 @@ export class FakeLocalCollection {
         return row.kind as PmdLocalKind;
     }
 
-    private collectionOf(kind: unknown): FakeCollection<Row> {
+    private collectionOf(kind: unknown): FakeKindCollection {
         if (typeof kind !== 'string' || !Object.hasOwn(this.byKind, kind)) {
             throw new Error(`FakeLocalCollection: no ${String(kind)} rows in the fake`);
         }
@@ -240,7 +260,7 @@ export class FakeLocalCollection {
     }
 
     /** A per-kind document, read as the `pmdLocal` document holding it. */
-    private stored(kind: PmdLocalKind, doc: FakeDoc<Row>): PmdLocalStoredDoc {
+    private stored(kind: PmdLocalKind, doc: FakeKindDoc): PmdLocalStoredDoc {
         const asLocal = (row: Row): PmdLocalRow => toLocalRow(kind, row as unknown as PmdLocalRowOf[typeof kind]);
         return {
             toJSON: () => asLocal(doc.toJSON()),
@@ -267,7 +287,22 @@ export class FakeLocalCollection {
         };
     }
 
-    find(query: { selector: Row; limit?: number }): { exec(): Promise<PmdLocalStoredDoc[]> } {
+    /**
+     * The adapter's query: `kind` and that kind's fields. With no selector at
+     * all, every row of every kind, as RxDB answers a bare `find()` (a spec
+     * that reads every collection whole, `map-stage-save.spec.ts`).
+     */
+    find(query: { selector?: Row; limit?: number } = {}): { exec(): Promise<PmdLocalStoredDoc[]> } {
+        if (!query.selector || Object.keys(query.selector).length === 0) {
+            return {
+                exec: async () => {
+                    const kinds = Object.keys(this.byKind) as PmdLocalKind[];
+                    const all = (await Promise.all(kinds.map(async kind =>
+                        (await this.byKind[kind].find().exec()).map(doc => this.stored(kind, doc))))).flat();
+                    return all.slice(0, query.limit ?? all.length);
+                },
+            };
+        }
         const { kind, ...fields } = query.selector;
         const collection = this.collectionOf(kind);
         const selector: Row = {};
@@ -299,6 +334,22 @@ export class FakeLocalCollection {
     async upsert(row: PmdLocalRow): Promise<void> {
         await this.collectionOf(row.kind).upsert(this.rowOf(row));
     }
+}
+
+/**
+ * `collections` with a fake `pmdLocal` over whichever of the six retired
+ * collections it carries (doc 74), an empty one standing in for each kind it
+ * does not: for a spec that hand-builds its own collection map rather than
+ * using `fakeDatabaseService`. The rows stay in the per-kind collections the
+ * spec seeds and reads. `pmdLocal` is not enumerable, so a spec that walks
+ * every collection (a before/after snapshot) sees each row once, where it
+ * put it.
+ */
+export function withFakeLocal<C extends Record<string, unknown>>(collections: C): C & { readonly pmdLocal: FakeLocalCollection } {
+    const byKind = Object.fromEntries(RETIRED_SAVE_COLLECTIONS.map(({ name, kind }) =>
+        [kind, (collections[name] as FakeKindCollection | undefined) ?? new FakeCollection<Row>('id')]));
+    const pmdLocal = new FakeLocalCollection(byKind as Record<PmdLocalKind, FakeKindCollection>);
+    return Object.defineProperty({ ...collections }, 'pmdLocal', { value: pmdLocal, enumerable: false }) as C & { readonly pmdLocal: FakeLocalCollection };
 }
 
 /** A DatabaseService stand-in carrying the collections SaveService uses. */
@@ -339,6 +390,10 @@ export function fakeDatabaseService(seed: {
         pmdMissions: new FakeCollection('id', seed.missions ?? []),
         pmdTownRecords: new FakeCollection('id', seed.townRecords ?? []),
         pmdHome: new FakeCollection('id', seed.home ?? []),
+        // Empty: `getProgress` below answers reads. Here for the wipe
+        // `resetSave` makes of every collection it names, which refuses a
+        // name the save does not have.
+        pmdProgress: new FakeCollection('id', []),
         ...localOnly,
         pmdLocal: new FakeLocalCollection({
             grant: localOnly.pmdPendingGrants,

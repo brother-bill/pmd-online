@@ -115,18 +115,50 @@ beforeEach(() => setGameplayRng(() => PINNED));
 afterEach(() => resetGameplayRng());
 
 describe('a Pokémon has both of its abilities (Explorers of Sky)', () => {
-    it("takes the species' Explorers of Sky pair, never a hidden ability", () => {
+    it("takes the species' regular pair from today's dex, never a hidden ability", () => {
         expect(eosAbilities('Eevee')).toEqual(['Run Away', 'Adaptability']);
         expect(eosAbilities('Miltank')).toEqual(['Thick Fat', 'Scrappy']);
         expect(eosAbilities('Kangaskhan')).toEqual(['Early Bird', 'Scrappy']);
-        // Generation 4's pair, not today's: Gengar was Levitate in EoS, and
-        // Pelipper had no Drizzle yet.
-        expect(eosAbilities('Gengar')).toEqual(['Levitate']);
-        expect(eosAbilities('Pelipper')).toEqual(['Keen Eye']);
+        // Today's pair, not generation 4's (owner 2026-12-19, #7033): Gengar
+        // is Cursed Body now, and Pelipper and Torkoal set their weather.
+        expect(eosAbilities('Gengar')).toEqual(['Cursed Body']);
+        expect(eosAbilities('Pelipper')).toEqual(['Keen Eye', 'Drizzle']);
+        expect(eosAbilities('Torkoal')).toEqual(['White Smoke', 'Drought']);
         // A later species: today's first two (Archen has one).
         expect(eosAbilities('Archen')).toEqual(['Defeatist']);
         expect(eosAbilities('Deerling')).toEqual(['Chlorophyll', 'Sap Sipper']);
         expect(eosAbilities('Not A Pokemon')).toEqual([]);
+    });
+
+    it("changes exactly these Explorers of Sky species from generation 4's pair", () => {
+        // Every species with dex 1 to 493 whose generation 4 pair differs from
+        // today's slots 0 and 1: the ones #7033 changed. A dex update that
+        // moves another one fails here, so the change is seen, not inherited.
+        const pair = (a: { 0: string; 1?: string }) => (a[1] && a[1] !== a[0] ? [a[0], a[1]] : [a[0]]);
+        const changed: Record<string, readonly string[]> = {};
+        for (const species of pmdGenerations.get(9).species) {
+            if (species.num < 1 || species.num > 493) continue;
+            const then = pmdGenerations.get(4).species.get(species.name);
+            if (!then) continue;
+            const now = pair(species.abilities);
+            if (pair(then.abilities).join('/') !== now.join('/')) changed[species.name] = now;
+        }
+        expect(changed).toEqual({
+            Igglybuff: ['Cute Charm', 'Competitive'],
+            Jigglypuff: ['Cute Charm', 'Competitive'],
+            Wigglytuff: ['Cute Charm', 'Competitive'],
+            Gengar: ['Cursed Body'],
+            Koffing: ['Levitate', 'Neutralizing Gas'],
+            Weezing: ['Levitate', 'Neutralizing Gas'],
+            Shiftry: ['Chlorophyll', 'Wind Rider'],
+            Wingull: ['Keen Eye', 'Hydration'],
+            Pelipper: ['Keen Eye', 'Drizzle'],
+            Torkoal: ['White Smoke', 'Drought'],
+            Feebas: ['Swift Swim', 'Oblivious'],
+            Milotic: ['Marvel Scale', 'Competitive'],
+            Gallade: ['Steadfast', 'Sharpness'],
+        });
+        for (const [name, abilities] of Object.entries(changed)) expect(eosAbilities(name)).toEqual(abilities);
     });
 
     it('builds a body with both, and Gastro Acid takes both away', () => {

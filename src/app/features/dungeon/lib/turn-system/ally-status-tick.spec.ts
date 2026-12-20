@@ -273,10 +273,13 @@ describe('ally status ticks — the sourced states', () => {
         ally.statuses = [
             { type: 'immobilized', turnsLeft: 10, data: { sourceId: 'binder' } },
         ];
-        const start = ally.stats.hp;
+        // A big body, so the squeeze is the share of max HP, not the floor.
+        ally.stats.hp = ally.stats.maxHp = 480;
+        const squeeze = Math.floor(480 * BALANCE.bindMaxHpFraction);
+        expect(squeeze).toBeGreaterThan(BALANCE.bindMinDamage);
 
         await tickTo(BALANCE.bindEveryTurns, personalPhase);
-        expect(ally.stats.hp).toBe(start - BALANCE.bindDamage);
+        expect(ally.stats.hp).toBe(480 - squeeze);
 
         binder.position = { x: 9, y: 9 };
         await personalPhase();

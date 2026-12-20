@@ -42,4 +42,12 @@ describe('the seeded-run generator pin', () => {
         expect(seededGeneratorVersionFor('2026-12-22')).toBe(19);
         expect(seededGeneratorVersionFor('2026-12-23')).toBe(20);
     });
+
+    it('plays generator 21 (a Monster House lays at most two traps) from 2026-12-24, the day after 20 starts', () => {
+        // 20 shipped on 2026-12-19, so the cap took a version of its own
+        // (player report 2026-12-19), and 2026-12-23 was already 20's.
+        expect(SEEDED_GENERATOR_PINS.find(pin => pin.version === 21)).toEqual({ fromDay: '2026-12-24', version: 21 });
+        expect(seededGeneratorVersionFor('2026-12-23')).toBe(20);
+        expect(seededGeneratorVersionFor('2026-12-24')).toBe(21);
+    });
 });

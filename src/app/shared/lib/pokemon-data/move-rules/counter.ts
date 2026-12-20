@@ -3,7 +3,8 @@ import type { MoveCategoryRule } from './move-rule';
 /**
  * Counters (doc 83 §3.15): the moves whose power is what happened to the
  * user or what it holds (Counter, Mirror Coat, Metal Burst, Bide,
- * Comeuppance, Beat Up, Fling, Payback, Revenge, Avalanche, Assurance) and
+ * Comeuppance, Shell Trap, Beat Up, Fling, Payback, Revenge, Avalanche,
+ * Assurance) and
  * the callers (Metronome, Assist, Copycat, Mimic, Me First).
  *
  * This file is the table from move to effect, with each move's numbers
@@ -31,37 +32,64 @@ import type { MoveCategoryRule } from './move-rule';
  * Comeuppance has no Mystery Dungeon row and keeps the main series' 1.5×
  * payback of the last hit taken (doc 83's rule for a move EoS never had).
  *
+ * Shell Trap has no Mystery Dungeon row either. The main series' trap
+ * ("if a foe's physical move hits it that turn, it blasts every adjacent
+ * foe") is a reactive state here, read to this family's rules: the cast lays
+ * it until the holder's next turn, a physical hit from a foe next to the
+ * holder springs it, and the holder answers with the move itself, a real
+ * Fire strike at every foe around it (`reply: 'strike'`), not a flat share.
+ * Where nothing can strike out of turn (a party floor, the Colosseum) the
+ * move stays the plain strike on its own turn (`TurnEngineContext.trapsSpring`).
+ *
  * Reflected and stored damage is flat: no calc, no enemy tuning layer. It is
  * bounded by what the holder survived, so a holder above its attacker's
  * level can send back more than the attacker's whole HP. The move audit
  * flags these moves `KO reflected` (`reflectedShare`).
  */
 
-/** The three reactive states a counter move puts on its user. */
-export type ReactiveState = 'counter' | 'mirrorCoat' | 'metalBurst';
+/** The reactive states a counter move puts on its user. */
+export type ReactiveState = 'counter' | 'mirrorCoat' | 'metalBurst' | 'shellTrap';
 
-/** What a reactive state answers, and how hard. */
-export interface ReactiveStateRule {
+interface ReactiveStateBase {
     /** The move category it answers. The regular attack is physical. */
     readonly answers: 'Physical' | 'Special' | 'any';
-    /** The share of a survived hit sent back at the attacker (floored, at least 1). */
-    readonly reflectScalar: number;
-    /** How long the state lasts, `[min, max]` turns, one draw when it lands. */
+    /**
+     * How long the state lasts, `[min, max]` turns of the floor's clock, one
+     * draw when it lands. A striking state also ends as its holder's next
+     * turn starts (`STATUS_META.endsAtOwnTurn`), so its turns are only the
+     * bound for a holder that never gets one.
+     */
     readonly turns: readonly [number, number];
 }
+
+/**
+ * What a reactive state answers, and how:
+ *  - `reflect`: `reflectScalar` of a survived hit goes back at the attacker,
+ *    flat (floored, at least 1);
+ *  - `strike`: the holder uses the move that laid the state at once, once,
+ *    out of its own turn, as a strike through the damage calc (Shell Trap).
+ *    The state is spent by the hit that springs it.
+ */
+export type ReactiveStateRule =
+    | (ReactiveStateBase & { readonly reply: 'reflect'; readonly reflectScalar: number })
+    | (ReactiveStateBase & { readonly reply: 'strike' });
 
 /**
  * The reactive states, in the order they answer: one state answers one hit.
  * Each answers only an attacker next to the holder (EoS: "adjacent").
  */
 export const REACTIVE_STATE_RULES: Readonly<Record<ReactiveState, ReactiveStateRule>> = {
-    counter: { answers: 'Physical', reflectScalar: 1, turns: [7, 12] },
-    mirrorCoat: { answers: 'Special', reflectScalar: 1, turns: [7, 12] },
-    metalBurst: { answers: 'any', reflectScalar: 0.5, turns: [8, 11] },
+    counter: { reply: 'reflect', answers: 'Physical', reflectScalar: 1, turns: [7, 12] },
+    mirrorCoat: { reply: 'reflect', answers: 'Special', reflectScalar: 1, turns: [7, 12] },
+    metalBurst: { reply: 'reflect', answers: 'any', reflectScalar: 0.5, turns: [8, 11] },
+    // Until the holder's next turn. Two turns of the floor's clock is the
+    // bound: a foe's trap is laid in the foes' phase, and the round's end
+    // ticks once before the leader's next turn can spring it.
+    shellTrap: { reply: 'strike', answers: 'Physical', turns: [2, 2] },
 };
 
 /** The order the reactive states answer a hit in. */
-export const REACTIVE_STATES: readonly ReactiveState[] = ['counter', 'mirrorCoat', 'metalBurst'];
+export const REACTIVE_STATES: readonly ReactiveState[] = ['counter', 'mirrorCoat', 'metalBurst', 'shellTrap'];
 
 /**
  * What a counter move does when cast:
@@ -90,6 +118,7 @@ export const COUNTER_EFFECTS: Readonly<Record<string, CounterEffect>> = {
     revenge: BIDE_STATUS,
     avalanche: BIDE_STATUS,
     comeuppance: { kind: 'payback', scalar: 1.5 },
+    shelltrap: { kind: 'reactive', state: 'shellTrap' },
 };
 
 /** `@pkmn/data`'s id rule, so a display name and a dex id find one row. */
@@ -104,6 +133,15 @@ export function counterEffect(moveIdOrName: string | undefined): CounterEffect |
     return Object.hasOwn(COUNTER_EFFECTS, id) ? COUNTER_EFFECTS[id] : null;
 }
 
+/**
+ * Whether the move lays a reactive state that answers with a strike of the
+ * move itself (Shell Trap), read off its counter effect.
+ */
+export function answersWithStrike(moveIdOrName: string | undefined): boolean {
+    const effect = counterEffect(moveIdOrName);
+    return effect?.kind === 'reactive' && REACTIVE_STATE_RULES[effect.state].reply === 'strike';
+}
+
 /** Whether the move is the Bide wait (Bide, Revenge, Avalanche). */
 export function isStoringMove(moveIdOrName: string | undefined): boolean {
     return counterEffect(moveIdOrName)?.kind === 'store';
@@ -113,12 +151,16 @@ export function isStoringMove(moveIdOrName: string | undefined): boolean {
  * The most one use can send back, as a share of the HP the holder had: a
  * reflection is at most the hit it survived, Bide's release twice what it
  * survived over its wait, Comeuppance half again the last hit. Null for a
- * move with no such effect.
+ * move with no such effect, and for Shell Trap, whose answer is a strike
+ * through the damage calc rather than a share of the hit.
  */
 export function reflectedShare(moveIdOrName: string): number | null {
     const effect = counterEffect(moveIdOrName);
     if (!effect) return null;
-    if (effect.kind === 'reactive') return REACTIVE_STATE_RULES[effect.state].reflectScalar;
+    if (effect.kind === 'reactive') {
+        const rule = REACTIVE_STATE_RULES[effect.state];
+        return rule.reply === 'reflect' ? rule.reflectScalar : null;
+    }
     if (effect.kind === 'store') return effect.releaseMultiplier;
     return effect.scalar;
 }
@@ -130,6 +172,7 @@ export const COUNTER_MOVE_IDS: readonly string[] = [
     'metalburst',
     'bide',
     'comeuppance',
+    'shelltrap',
     'beatup',
     'fling',
     'payback',
