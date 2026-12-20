@@ -58,11 +58,10 @@ describe('itemIconChain', () => {
         ]);
     });
 
-    it("draws the Egg from its own icon, with the registry's sprite behind it until that is published", () => {
-        expect(itemIconChain(EGG_ITEM_ID)).toEqual([
-            { path: EGG_ART.icon, strip: false },
-            { path: `item/${getItemDef(EGG_ITEM_ID)!.texture}.png`, strip: false },
-        ]);
+    it("draws the Egg in the bag from EG-8's own icon, the registry's texture, and nothing of PMDO's", () => {
+        expect(getItemDef(EGG_ITEM_ID)!.texture).toBe('Egg_Spotted.None');
+        expect(itemIconChain(EGG_ITEM_ID)).toEqual([{ path: EGG_ART.icon, strip: false }]);
+        expect(itemIconChain(EGG_ITEM_ID).some(icon => icon.path === 'item/Egg.None.png')).toBe(false);
     });
 
     it("draws a lookalike from its contributed icon, with its counterpart's sprite behind it", () => {

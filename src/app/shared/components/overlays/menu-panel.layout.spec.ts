@@ -7,6 +7,7 @@ import {
     computeUiScaleVars,
 } from '../../config/ui-scale.config';
 import { RANK_TIERS } from '../../config/rank.config';
+import { MOVE_CATEGORY_GLYPHS } from '../move-row/move-category-icon.component';
 import { INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
@@ -41,6 +42,8 @@ const LIB_GLYPH = read('libs/kit/ngx-ui/src/lib/components/game/lib-game-glyph/l
 const MENU = read(
     'src/app/features/dungeon/ui/hud/dungeon-ground-menu.component.ts',
 );
+/** The move pages' rows (doc 85 §3): their PP and state words sit on these rows too. */
+const MOVE_ROW = read('src/app/shared/components/move-row/move-row.component.ts');
 const STYLES = read('src/styles.scss');
 const CHROME = read('src/app/features/dungeon/ui/hud/_dungeon-hud-chrome.scss');
 
@@ -351,9 +354,20 @@ describe('the Tab menus’ colours on the panel surface', () => {
     ];
 
     it('reads the spent-move and armed colours from those tokens', () => {
-        expect(MENU).toMatch(/\.move-pp\.empty\s*\{[^}]*color:\s*var\(--dhud-pp-out\)/);
+        // A move row's empty PP and its alert state word (No PP, Sealed, Off).
+        expect(MOVE_ROW).toMatch(/\.pp\.empty\s*\{[^}]*color:\s*var\(--dhud-pp-out\)/);
+        expect(MOVE_ROW).toMatch(/\.state\.alert\s*\{[^}]*color:\s*var\(--dhud-pp-out\)/);
         expect(MENU).toMatch(/\.ally-warn\.armed\s*\{[^}]*color:\s*var\(--dhud-ally-armed\)/);
     });
+
+    it.each(Object.entries(MOVE_CATEGORY_GLYPHS))(
+        'draws the %s category glyph at least 3:1 on every row surface (SC 1.4.11)',
+        (_category, glyph) => {
+            for (const surface of rows) {
+                expect(contrast(hex(glyph.color), surface)).toBeGreaterThanOrEqual(3);
+            }
+        },
+    );
 
     it.each(TEXT)('%s is at least 4.5:1 on every row surface', (_name, colour) => {
         for (const surface of rows) {
@@ -369,9 +383,14 @@ describe('the Tab menus’ colours on the panel surface', () => {
     });
 
     it('dims secondary text (counts, PP) no further than 4.5:1', () => {
-        const dim = number(PANEL, /\.item-count\s*\{[^}]*opacity:\s*([\d.]+)/, 'count opacity');
-        for (const surface of rows) {
-            expect(contrast(over(WHITE, dim, surface), surface)).toBeGreaterThanOrEqual(4.5);
+        const dims = [
+            number(PANEL, /\.item-count\s*\{[^}]*opacity:\s*([\d.]+)/, 'count opacity'),
+            number(MOVE_ROW, /\n\s*\.pp\s*\{[^}]*opacity:\s*([\d.]+)/, 'move row PP opacity'),
+        ];
+        for (const dim of dims) {
+            for (const surface of rows) {
+                expect(contrast(over(WHITE, dim, surface), surface)).toBeGreaterThanOrEqual(4.5);
+            }
         }
     });
 

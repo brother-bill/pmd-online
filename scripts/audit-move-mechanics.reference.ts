@@ -358,11 +358,11 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Power_Trip_(move)`,
     },
     psychicfangs: {
-        explorers: 'No Mystery Dungeon game. Main series: Brick Break\'s rule, removing Reflect, Light Screen and Aurora Veil from the target\'s side before the damage. Brick Break\'s Explorers row shatters the target\'s Reflect or Light Screen.',
-        differs: true,
-        gap: 'plain damage: the target\'s Reflect and Light Screen stay, as they do under Brick Break here, an EoS move',
-        owner: 'protection',
-        file: RESOLVER,
+        explorers: 'No Mystery Dungeon game. Main series: Brick Break\'s rule, removing Reflect, Light Screen and Aurora Veil from the target\'s side before the damage. Brick Break\'s Explorers row shatters the target\'s Reflect or Light Screen. Here: Brick Break\'s rule (`breaksScreens`, move-rules/protection.ts); the dungeon has no Aurora Veil.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/protection.ts',
         source: `${BP}Psychic_Fangs_(move)`,
     },
     ragingfury: {
@@ -569,11 +569,11 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Rage_Fist_(move)`,
     },
     ragingbull: {
-        explorers: 'No Mystery Dungeon game. Main series: Brick Break\'s rule, removing Reflect, Light Screen and Aurora Veil from the target\'s side before the damage; a Paldean Tauros makes it Fighting, Fire or Water by its breed, any other user Normal. Only the plain Tauros spawns here, so Normal is right.',
-        differs: true,
-        gap: 'plain damage: the target\'s Reflect and Light Screen stay, as they do under Brick Break here, an EoS move',
-        owner: 'protection',
-        file: RESOLVER,
+        explorers: 'No Mystery Dungeon game. Main series: Brick Break\'s rule, removing Reflect, Light Screen and Aurora Veil from the target\'s side before the damage; a Paldean Tauros makes it Fighting, Fire or Water by its breed, any other user Normal. Only the plain Tauros spawns here, so Normal is right. Here: Brick Break\'s rule (`breaksScreens`, move-rules/protection.ts); the dungeon has no Aurora Veil.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/protection.ts',
         source: `${BP}Raging_Bull_(move)`,
     },
 };

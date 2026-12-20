@@ -1795,13 +1795,14 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // nothing to a counter: `sellPrice: 0` keeps it off the green
         // counter's buy-back list, and the dungeon's carpet and Swalot refuse
         // it by `isEggItem`. `buyPrice` is nominal, above the sell price like
-        // every row's (`item-registry.spec.ts`). The icon is PMDO's own Egg
-        // sprite on the CDN until EG-8's art.
+        // every row's (`item-registry.spec.ts`). The icon is EG-8's own
+        // Egg (`EGG_ART.icon`, `docs/art/eggs/README.md`), so the bag and a
+        // dungeon floor, which reads `texture`, both draw it.
         def({
             id: EGG_ITEM_ID,
             name: 'Egg',
             category: 'egg',
-            texture: 'Egg.None',
+            texture: 'Egg_Spotted.None',
             buyPrice: 1,
             sellPrice: 0,
             effect: { kind: 'egg' },

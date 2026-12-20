@@ -13764,6 +13764,39 @@
       "sourceUrl": "https://bulbapedia.bulbagarden.net/wiki/File:F0622.png"
     },
     {
+      "path": "item/Egg_Spotted.None.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "editor"
+      ],
+      "provenance": "The Egg's 16x16 item icon, its registry texture for the bag and a dungeon floor (docs/design/91-eggs.md §4, EG-8, #6574). Made for this project on 2026-12-16 for the project's operator (fleet job 10174): drawn by scripts/egg-art/draw-eggs.mjs, which the repository keeps with the files it writes (docs/art/eggs/cdn/) and docs/art/eggs/README.md, from the silhouette of PixelLab create_image_pro job 449eea48-b04a-440a-b188-62cefe533348, candidate 0 of 64; flat and unlit, nine colors, with the hand clean-up kept in the script's PATCHES. PixelLab's terms (2025-11-23) give the output to the maker.",
+      "sha256": "f1fdb5ff2defa46d62370ac9ce505e34314ffa5177869e134189c470109060a1"
+    },
+    {
+      "path": "feature/eggs/v1/egg.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "editor"
+      ],
+      "provenance": "The Egg of Kangaskhan Storage's Eggs tab, 24x24 (docs/design/91-eggs.md §9, EG-8, #6574). Made for this project on 2026-12-16 for the project's operator (fleet job 10174): drawn by scripts/egg-art/draw-eggs.mjs, which the repository keeps with the files it writes (docs/art/eggs/cdn/) and docs/art/eggs/README.md, from the silhouette of PixelLab create_image_pro job 449eea48-b04a-440a-b188-62cefe533348, candidate 0 of 64; flat and unlit, nine colors, with the hand clean-up kept in the script's PATCHES. PixelLab's terms (2025-11-23) give the output to the maker.",
+      "sha256": "f6ba598e24155b9e5e881a4760b35181ceac95018addba5c2d1af6bb2f6ad853"
+    },
+    {
+      "path": "feature/eggs/v1/hatch.png",
+      "kind": "art",
+      "contributors": [],
+      "missingRoles": [
+        "artist",
+        "editor"
+      ],
+      "provenance": "The hatch dialog's Egg, a 256x40 strip of eight 32x40 frames: the wobble, the crack and the cracked still (docs/design/91-eggs.md §4, EG-8, #6574). Made for this project on 2026-12-16 for the project's operator (fleet job 10174): drawn by scripts/egg-art/draw-eggs.mjs, which the repository keeps with the files it writes (docs/art/eggs/cdn/) and docs/art/eggs/README.md, from the silhouette of PixelLab create_image_pro job 449eea48-b04a-440a-b188-62cefe533348, candidate 0 of 64; flat and unlit, nine colors, with the hand clean-up kept in the script's PATCHES. PixelLab's terms (2025-11-23) give the output to the maker.",
+      "sha256": "4b8b60f5bcff6f16c313fa51ecdea24b8f269245d6508bd2a7227e26f3c8b7aa"
+    },
+    {
       "path": "item/Berry_Oren.None.png",
       "kind": "art",
       "contributors": [

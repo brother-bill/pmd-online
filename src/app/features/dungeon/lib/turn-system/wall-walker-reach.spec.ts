@@ -21,11 +21,20 @@ import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rn
  * a Ghost's Psywave on a foe also in the wall "hit nothing").
  *
  * The rule (EoS's `CanAttackInDirection`, pmdsky-debug overlay29): a swing
- * or a line reaches a tile when the ATTACKER could stand there, so a Ghost
+ * or a dash reaches a tile when the ATTACKER could stand there, so a Ghost
  * in a wall hits the Ghost in the next wall tile and a grounded Pokémon's
- * swing never reaches into a wall. A line from a wall-walker goes on through
- * the tiles it could walk, walls included, and stops at the first it could
- * not. An AREA (nearby, front-and-sides, the room, the floor) has no terrain
+ * swing never reaches into a wall.
+ *
+ * A LINE stops at the first wall, whoever fires it (owner decision
+ * 2026-12-20 on #7048 (d): Ghost "beams" stop at walls; EoS's projectile
+ * pre-walk tests the tile's terrain, not its user's mobility). Its first
+ * tile keeps the swing's reach, because the decompile does not say what
+ * a line fired from inside a wall does there (range-resolver.ts,
+ * `LINE_RANGES`). So a Ghost's Psywave still hits the Ghost in the next
+ * wall tile, and goes no further than that wall: nobody behind the rock,
+ * and nobody on the floor past it, is hit.
+ *
+ * An AREA (nearby, front-and-sides, the room, the floor) has no terrain
  * test in EoS's `BuildMoveTargetList`, so it takes in a body in the rock
  * whoever uses it (dec7 pass, owner-approved 2026-12-06).
  *
@@ -167,16 +176,53 @@ describe('two wall-walkers inside walls (owner report 2026-12-04)', () => {
         expect(targetIds(user, 'Tackle', context)).toEqual(['foe']);
     });
 
-    it('a line from inside a wall travels on through the rock and out onto the floor', () => {
+    it('a line from inside a wall stops at the next wall: nobody past the rock is hit (#7048 (d))', () => {
         const walls = [
             { x: 3, y: 1 },
             { x: 4, y: 1 },
             { x: 5, y: 1 },
         ];
         const user = mon('player', 'Gastly', { x: 3, y: 1 }, 'player');
+        const onFloor = mon('foe', 'Machop', { x: 7, y: 1 }, 'enemy');
+        const deeper = mon('deeper', 'Gastly', { x: 5, y: 1 }, 'enemy');
+        // Psywave (a 10-tile line) and Bonemerang (a piercing one): before
+        // the decision both crossed the rock onto the floor.
+        for (const move of ['Psywave', 'Bonemerang']) {
+            expect(targetIds(user, move, board(walls, user, [onFloor]).context), move).toEqual([]);
+            // A Ghost two wall tiles in is behind the first wall, out of reach.
+            expect(targetIds(user, move, board(walls, user, [deeper]).context), move).toEqual([]);
+        }
+    });
+
+    it('a line from inside a wall flies on over the open floor in front of it', () => {
+        const user = mon('player', 'Gastly', { x: 3, y: 1 }, 'player');
         const foe = mon('foe', 'Machop', { x: 7, y: 1 }, 'enemy');
-        const { context } = board(walls, user, [foe]);
+        const { context } = board([{ x: 3, y: 1 }], user, [foe]);
         expect(targetIds(user, 'Psywave', context)).toEqual(['foe']);
+    });
+
+    it("a Ghost's line from the floor stops at the wall face, though its first tile reaches in", () => {
+        const user = mon('player', 'Gastly', { x: 2, y: 1 }, 'player');
+        // A Ghost in the wall tile in front: the first tile follows the
+        // front-tile rule, so the line hits it.
+        const inWall = mon('foe', 'Gastly', { x: 3, y: 1 }, 'enemy');
+        expect(targetIds(user, 'Psywave', board(PAIR, user, [inWall]).context)).toEqual(['foe']);
+        // The rock is two tiles thick and the foe stands on the floor past
+        // it: the line ends in the first wall tile.
+        const past = mon('foe', 'Machop', { x: 6, y: 1 }, 'enemy');
+        expect(targetIds(user, 'Psywave', board(PAIR, user, [past]).context)).toEqual([]);
+    });
+
+    it('the front tile and the dash keep their reach by mobility', () => {
+        const user = mon('player', 'Gastly', { x: 3, y: 1 }, 'player');
+        const walls = [
+            { x: 3, y: 1 },
+            { x: 4, y: 1 },
+            { x: 5, y: 1 },
+        ];
+        // Quick Attack's second tile is a wall tile the Ghost could stand in.
+        const twoIn = mon('foe', 'Gastly', { x: 5, y: 1 }, 'enemy');
+        expect(targetIds(user, 'Quick Attack', board(walls, user, [twoIn]).context)).toEqual(['foe']);
     });
 
     it('a grounded attacker at the wall face swings and fires at nothing inside it', () => {
@@ -268,6 +314,28 @@ describe('the AI hunts what it can reach in a wall', () => {
         const action = EnemyAI.decide(ally, context);
         expect(action.type).toBe('attack');
         expect(action.direction).toBe('right');
+    });
+
+    it('an enemy Ghost in the rock does not aim a line through it at the player beyond (#7048 (d))', () => {
+        const walls = [
+            { x: 3, y: 1 },
+            { x: 4, y: 1 },
+            { x: 5, y: 1 },
+        ];
+        const player = mon('player', 'Machop', { x: 1, y: 1 }, 'player');
+        const foe = mon('foe', 'Gastly', { x: 5, y: 1 }, 'enemy', 'left');
+        foe.moves = ['Psywave'];
+        const { context } = board(walls, player, [foe]);
+        expect(RangeResolver.findAiTargetsInRange(foe, 'Psywave', context)).toEqual([]);
+        expect(EnemyAI.decide(foe, context).type).not.toBe('attack');
+    });
+
+    it('…and does aim it from the edge of the rock, over open floor', () => {
+        const player = mon('player', 'Machop', { x: 1, y: 1 }, 'player');
+        const foe = mon('foe', 'Gastly', { x: 3, y: 1 }, 'enemy', 'left');
+        foe.moves = ['Psywave'];
+        const { context } = board([{ x: 3, y: 1 }], player, [foe]);
+        expect(RangeResolver.findAiTargetsInRange(foe, 'Psywave', context).map(t => t.id)).toEqual(['player']);
     });
 
     it('a grounded enemy beside the wall does not swing at the Ghost inside it', () => {

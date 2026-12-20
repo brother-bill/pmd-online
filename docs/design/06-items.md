@@ -687,8 +687,9 @@ plain damage today:
   on sale on 2026-12-14, with pmd-contracts' Trade Post tables regenerated
   for them in pmd-shared (a new disc changes those tables). Expanding Force stays
   held, because it does not spread on Psychic Terrain (the range category).
-  Psychic Fangs stays held too, because it does not break screens (the
-  protection category, with Brick Break).
+  Psychic Fangs was held because it did not break screens; it does since
+  #7114 (2026-12-19, Brick Break's rule) and reads `same`, so it waits only
+  for its disc (`AWAITING_CONTRACTS`).
 - Alluring Voice, Burning Jealousy, Fire Pledge, Grass Pledge, Water Pledge,
   Flip Turn, Grassy Glide, Poltergeist, Supercell Slam, Temper Flare and Tera
   Blast: unchecked when this section was written, and in no doc-83 row,
@@ -902,10 +903,14 @@ Open item below.
   #6499, Agility, Air Slash and Bug Buzz stay on sale, and #6508, the board's
   band is left as it is, so every disc here is unique and a 5★ notice's
   reward only.
-- #5461 Expanding Force and Psychic Fangs are held until their range and
-  protection category fixes land (#6320's check of 2026-12-13 found the
-  difference); each joins the list by the rule when its doc-83 row reads
-  `same`.
+- #5461 Expanding Force is held until its range category fix lands
+  (#6320's check of 2026-12-13 found the difference); it joins the list by
+  the rule when its doc-83 row reads `same`.
+- #7114 Psychic Fangs' check reads `same` since its screen break was built
+  (2026-12-19), and it waits for its Scarlet and Violet row as Supercell
+  Slam does: the row, `pnpm run generate:market-items` into pmd-shared and
+  the pointer bump land together, and the name comes out of
+  `AWAITING_CONTRACTS`.
 - #6320 done: Stored Power and Ice Spinner read `same` since #6320 and are
   sold since 2026-12-14: their Scarlet and Violet rows, `pnpm run
   generate:market-items` into pmd-shared and the pointer bump landed
@@ -1001,10 +1006,18 @@ Sky has no identify mechanic, so neither does this game:
   turned into "...?". The Gaggle Specs and the No-Slip Cap have no
   counterpart row, so `lookalike.disguise` holds that sentence in our own
   words (no Sky text is copied).
-- The bag's target picker asks what the counterpart asks, and shows its
-  row, refusals included (`item-target.ts`, `LOOKALIKE_TARGETED`). The
-  Gravelyrock and the Gone Pebble imitate ammunition, so they follow their
-  effect: the Gravelyrock picks an eater, the Gone Pebble acts on its user.
+- The dungeon bag wears the counterpart's face (`bagFace` in
+  `item-target.ts`), whatever the lookalike's own effect kind: the same
+  action list (`bagItemActions`), the same "who?", the counterpart's rows
+  with their refusals, and the cursor where the counterpart puts it. The
+  Dropeye Seed asks "who?" as the Eyedrop Seed does, and the Wander Gummi
+  as the Wonder Gummi does; what lands on the pick is the lookalike's own
+  effect. `lookalike-bag-face.spec.ts` sweeps every row with a
+  `lookalike.of`. Two exceptions, both Sky's: the Gravelyrock and the Gone
+  Pebble imitate ammunition, which has no Use, so they keep their own Use
+  and follow their effect (the Gravelyrock picks an eater, the Gone Pebble
+  acts on its user, `LOOKALIKE_TARGETED`). And the Reviser Seed is never
+  offered to a fallen teammate, a list the Reviver Seed opens.
 - The truth (`lookalike.truth`) is the wiki's alone: one "Lookalike items"
   table (`LOOKALIKE_TABLE`), on the items page of both the in-game wiki and
   the static site. No category table lists a lookalike, since there its row
@@ -1218,9 +1231,15 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
 - #6643 done: a Heal Seed or a Lum Berry leaves Slip and the eater's other
   boons (owner, 2026-12-19: cures remove only bad statuses), "Cures leave
   boons" above.
-- #6643 The bag gives two disguises away: the Eyedrop Seed asks "who?" and
-  the Dropeye Seed (an `apply-status` seed) does not, as the Wonder Gummi
-  asks and the Wander Gummi does not.
+- #6643 done: the bag gave two disguises away (the Dropeye Seed and the
+  Wander Gummi did not ask "who?"). Every lookalike wears its counterpart's
+  bag face now (`bagFace`, `lookalike-bag-face.spec.ts`).
+- #6643 With a teammate down, Use on a Reviver Seed opens the fallen-teammate
+  list and Use on a Reviser Seed eats it at once, so a co-op player can tell
+  them apart. A body list for the Reviser would route a peer revive the
+  seed cannot perform.
+- #6643 Town's item use still tells the Gummis apart: the Wonder Gummi can
+  be fed to a Pokémon in town (`townUseKind`), the Wander Gummi cannot.
 - #6643 Sky's one-slot rules are not modeled: a Blinker and a Dropeye can
   stand together (Blinker's box wins), and so can Slip and Invisible.
 - #6643 done: where the lookalikes are found (their EoS dungeons' floors,

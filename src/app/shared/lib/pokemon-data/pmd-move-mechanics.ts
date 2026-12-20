@@ -23,7 +23,7 @@ import {
     type Resolved,
 } from './move-rules/move-rule';
 import { multiHitRule, resolveHits } from './move-rules/multi-hit';
-import { protectionRule, resolveGuard } from './move-rules/protection';
+import { protectionRule, resolveBreaksScreens, resolveGuard } from './move-rules/protection';
 import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
 import { recoilDrainRule, resolveCrash, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
 import { resolveExplosion, resolveHpCost, resolveSelfKo, selfKoRule } from './move-rules/self-ko';
@@ -229,6 +229,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         repeatLockout: resolveRepeatLockout(input),
         trap: resolveTrap(input),
         guard: resolveGuard(input),
+        breaksScreens: resolveBreaksScreens(input),
         swapsBehind: resolveSwapsBehind(input),
         allyHeal: resolveAllyHeal(input),
     };
@@ -254,6 +255,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         repeatLockout: resolved.repeatLockout.value,
         trap: resolved.trap.value,
         guard: resolved.guard.value,
+        breaksScreens: resolved.breaksScreens.value,
         swapsBehind: resolved.swapsBehind.value,
         allyHeal: resolved.allyHeal.value,
     };
@@ -278,6 +280,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         repeatLockout: resolved.repeatLockout.source,
         trap: resolved.trap.source,
         guard: resolved.guard.source,
+        breaksScreens: resolved.breaksScreens.source,
         swapsBehind: resolved.swapsBehind.source,
         allyHeal: resolved.allyHeal.source,
     });
