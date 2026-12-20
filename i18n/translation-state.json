@@ -1093,6 +1093,7 @@
         "dungeon.log.party.waiting-at-stairs": ["e46dac8910f1ea43","e46dac8910f1ea43"],
         "dungeon.log.party.woke-on-new-floor": ["048c95788da13d90","048c95788da13d90"],
         "dungeon.log.recruit.boss-declined": ["96d211474ceaa279","96d211474ceaa279"],
+        "dungeon.log.recruit.boss-owned-party": ["0054061c9ad92fe4","0054061c9ad92fe4"],
         "dungeon.log.recruit.declined": ["ddf2539aa69f3317","ddf2539aa69f3317"],
         "dungeon.log.recruit.joined": ["c0f7e1f75f38bb33","c0f7e1f75f38bb33"],
         "dungeon.log.recruit.offer": ["6099d4949cf78085","6099d4949cf78085"],

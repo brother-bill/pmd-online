@@ -38,6 +38,14 @@ describe('move rules: multi-hit', () => {
         expect(resolveHits(moveRuleInput('Fury Attack')).value?.rising).toBeUndefined();
     });
 
+    it('strikes Fury Cutter twice, Explorers\' count, where the dex strikes once', () => {
+        const input = moveRuleInput('Fury Cutter');
+        expect(input.isEos).toBe(true);
+        expect(dexHitCount(input.dex?.multihit)).toBeNull();
+        expect(resolveHits(input)).toEqual({ value: { min: 2, max: 2 }, source: 'eos' });
+        expect(expectedHitCount(resolveHits(input).value)).toBe(2);
+    });
+
     it('caps a non-EoS count at BALANCE.moveRules.hitCap and lets Triple Axel rise (doc 83 §4.4)', () => {
         const cap = BALANCE.moveRules.hitCap;
         expect(resolveHits(moveRuleInput('Population Bomb'))).toEqual({ value: { min: cap, max: cap }, source: 'rule' });

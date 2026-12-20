@@ -320,6 +320,20 @@ kicks are the only EoS change. None of those pages gives a split for "2 to
 `cappedHitCount` (§4.4). `multi-hit-moves.spec.ts` drives both through the
 real `CombatResolver` on a pinned stream.
 
+**Fury Cutter (2026-12-19).** MR-1 read only the moves the dex already
+strikes more than once, so it missed Fury Cutter: one strike in the dex,
+whose power doubles on each consecutive use, and twice in every Mystery
+Dungeon game from Rescue Team to Explorers (Bulbapedia). Its description
+said twice and it hit once (Discord report, 2026-12-10). `EOS_HITS` now
+gives it 2, making 18 rows, and it is the one count there that is not the
+dex's. Each strike is 20 power (`pmdPower`), half the dex's 40, so one use
+deals what its single strike did. Explorers' own power bars agree: Fury
+Cutter is 2 a strike against Double Kick's and Twineedle's 6, which here
+strike at 30 and 25. A hand `pmdPower` on a row with no `damageRule` now
+reaches the calc (`pmd-damage.ts`), as a rank's power already did. Before,
+only a row with a rule handed its power over, and there was no row
+without one.
+
 ### 3.2 Fixed and level damage (path)
 
 - **Members:** `damageRule` `fixed`, `magnitude`, `iq`, `punishment`,

@@ -36,7 +36,7 @@ import { FAST_FRIEND_RECRUIT_BONUS, iqFastFriendBonus, iqXpMultiplier } from '..
 import { tierWildlife } from '../wildlife/wildlife-tiers';
 import { applyLevelUps } from './level-up';
 import { PMD_RECRUIT_DATA } from './pmd-recruit-data.generated';
-import { bossRecruitChance, bossRecruitRoll, recruitBase, recruitLevelBand, wildRecruitChance } from './recruitment';
+import { bossOfferOpen, bossRecruitChance, bossRecruitRoll, recruitBase, recruitLevelBand, wildRecruitChance } from './recruitment';
 
 /**
  * Every claim the docs make about recruitment, spawn and shiny odds and the
@@ -363,7 +363,20 @@ describe('boss recruitment (doc 03 §2, boss-floor.ts maybeRecruitBoss)', () => 
         expect(scene).toContain('} else if (revisit && !this.bossFloor.bossPassedWithoutFight) { await this.bossFloor.maybeRecruitBoss(def);');
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
         expect(recruit).toContain('if ((def.boss.count ?? 1) > 1) return;');
-        expect(recruit).toContain('if (await this.host.saveService.hasBossRecruit(def.boss.species)) return;');
+        // Owning one no longer ends it before the roll (owner 2026-12-20, #7036):
+        // it is read after the roll, and closes the offer only in a party.
+        expect(recruit).not.toContain('if (await this.host.saveService.hasBossRecruit(def.boss.species)) return;');
+        const roll = recruit.indexOf('if (!shiny && bossRecruitRoll(this.host.run.runSeed(), def.id) >= bossRecruitChance(mods)) return;');
+        const owned = recruit.indexOf('const owned = await this.host.saveService.hasBossRecruit(def.boss.species);');
+        const gate = recruit.indexOf("if (!bossOfferOpen({ owned, inParty })) { this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.boss-owned-party',");
+        const cap = recruit.indexOf('if (!(await this.host.saveService.canAddToRoster()))');
+        expect(recruit).toContain('const inParty = this.host.session.isActive() && entrantPeers(this.host.session.peers()).length > 0;');
+        expect(roll).toBeGreaterThan(-1);
+        expect(owned).toBeGreaterThan(roll);
+        expect(gate).toBeGreaterThan(owned);
+        expect(cap).toBeGreaterThan(gate);
+        expect(bossOfferOpen({ owned: true, inParty: false })).toBe(true);
+        expect(bossOfferOpen({ owned: true, inParty: true })).toBe(false);
     });
 
     it('a recruited boss joins at bossLevel = DL + 5, in its usual colors unless it was shiny', () => {
