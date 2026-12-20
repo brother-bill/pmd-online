@@ -28,6 +28,11 @@ export interface LandedDamageLayers {
     screenScalar: number;
     /** The floor conditions' factor and Me First's boost, 1 without them. */
     floorScalar: number;
+    /**
+     * The target is Wide Open (Glaive Rush, doc 83 §3.11):
+     * `BALANCE.wideOpenDamageScalar`, 1 otherwise (`wideOpenScalarFor`).
+     */
+    wideOpenScalar: number;
 }
 
 /** One roll through each layer: the number after each, the last one landing. */
@@ -50,12 +55,14 @@ export function landedDamage(roll: number, layers: LandedDamageLayers): LandedDa
     const afterTuning = !layers.flat && layers.enemyTuning
         ? applyEnemyDamageTuning(afterBurn, layers.enemyTuning)
         : afterBurn;
-    // Screens, then the floor: after the tuning layer, so a screen halves
-    // what would really have landed. Floored, with a 1-damage minimum —
-    // halving is a halving, never an immunity.
+    // Screens, then the floor, then Wide Open: after the tuning layer, so a
+    // screen halves what would really have landed. One product, floored,
+    // with a 1-damage minimum — halving is a halving, never an immunity.
     const screen = layers.flat ? 1 : layers.screenScalar;
     const floor = layers.flat ? 1 : layers.floorScalar;
-    const landed = screen * floor === 1 ? afterTuning : Math.max(1, Math.floor(afterTuning * screen * floor));
+    const open = layers.flat ? 1 : layers.wideOpenScalar;
+    const factor = screen * floor * open;
+    const landed = factor === 1 ? afterTuning : Math.max(1, Math.floor(afterTuning * factor));
     return { roll: rolled, afterBurn, afterTuning, landed };
 }
 

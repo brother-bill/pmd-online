@@ -156,6 +156,8 @@ export interface PMDDamageContext {
     attackerIq?: number;
     /** The user's last move failed (`EntityStats.lastMoveFailed`): Stomping Tantrum's rule. */
     attackerLastMoveFailed?: boolean;
+    /** The hits the user has taken on this floor (`EntityStats.hitsTaken`): Rage Fist's rule. Absent is none. */
+    attackerHitsTaken?: number;
     /** PP fraction at use time, supplied by the turn resolver. */
     movePpFraction?: number;
     /** Caller consumes these stocks after resolving the move. */
@@ -355,6 +357,14 @@ export interface PMDDamageContext {
      * Absent is a floor without them.
      */
     gravity?: boolean;
+    /**
+     * The defender is Grounded (Smack Down, Thousand Arrows, doc 83 §3.11):
+     * what Gravity does to the defender alone. A Flying type takes a Ground
+     * move at the chart's neutral, and Levitate stops none. Nothing else
+     * Gravity touches (Grav Apple's power) moves. Absent is a body that is
+     * not held down.
+     */
+    defenderGrounded?: boolean;
     wonderRoom?: boolean;
     moveType?: TypeName;
     /**

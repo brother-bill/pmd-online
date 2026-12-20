@@ -84,6 +84,8 @@ describe('the share link', () => {
             c.critical = true;
             c.burned = true;
             c.screen = true;
+            c.wideOpen = true;
+            c.grounded = true;
         });
         const fragment = matchupFragment(inputs);
         expect(fragment.startsWith(`${CALCULATOR_SECTION_ID}?`)).toBe(true);
@@ -331,6 +333,7 @@ describe('its words', () => {
     const steps = [
         defaultInputs(),
         variant(c => { c.side = 'foe'; c.foe = 'boss'; c.burned = true; c.screen = true; c.move = 'Quick Attack'; }),
+        variant(c => { c.screen = true; c.wideOpen = true; }),
         variant(c => { c.side = 'foe'; c.foe = 'raid'; c.weather = 'fog'; c.critical = true; c.attacker.item = 'special_band'; c.defender.item = 'zinc_band'; }),
         variant(c => { c.side = 'foe'; c.move = 'Thunder'; }),
         variant(c => { c.attacker.stage = 10; c.defender.stage = -4; }),
@@ -388,5 +391,41 @@ describe('its words', () => {
                 expect(holes(other, key), `${lang} ${key}`).toEqual(holes(en, key));
             }
         }
+    });
+});
+
+describe('Wide Open (Glaive Rush, doc 83 §3.11)', () => {
+    it('doubles what lands on the defender, says so on a line of its own, and rides the link', () => {
+        const plain = calculateMatchup(defaultInputs());
+        const open = calculateMatchup(variant(c => { c.wideOpen = true; }));
+        expect(open.layers.wideOpenScalar).toBe(BALANCE.wideOpenDamageScalar);
+        expect(open.range).toEqual([plain.range[0] * 2, plain.range[1] * 2]);
+        expect(damageSteps(open).map(step => step.key)).toContain('story.wiki.calculator.step.wide-open');
+        expect(damageSteps(plain).map(step => step.key)).not.toContain('story.wiki.calculator.step.wide-open');
+        expect(matchupFragment(variant(c => { c.wideOpen = true; }))).toContain('&o=1');
+    });
+
+    it('leaves a fixed number as it is', () => {
+        const plain = calculateMatchup(variant(c => { c.move = 'Seismic Toss'; }));
+        const open = calculateMatchup(variant(c => { c.move = 'Seismic Toss'; c.wideOpen = true; }));
+        expect(open.range).toEqual(plain.range);
+        expect(damageSteps(open).map(step => step.key)).not.toContain('story.wiki.calculator.step.wide-open');
+    });
+});
+
+describe('Grounded (Smack Down, doc 83 §3.11)', () => {
+    const quake = (species: string, ability: string, grounded: boolean) => calculateMatchup(variant(c => {
+        c.attacker = { species: 'Golem', level: 30, ability: 'Rock Head', item: '', stage: 0 };
+        c.defender = { species, level: 30, ability, item: '', stage: 0 };
+        c.move = 'Earthquake';
+        c.grounded = grounded;
+    }));
+
+    it('lets Earthquake reach a Levitate holder and hit a Flying type at neutral, and rides the link', () => {
+        expect(quake('Bronzong', 'Levitate', false).noDamage).toBe('no-effect');
+        expect(quake('Bronzong', 'Levitate', true).noDamage).toBeNull();
+        expect(quake('Bronzong', 'Levitate', true).range[0]).toBeGreaterThan(0);
+        expect(quake('Pidgeot', 'Keen Eye', true).range[0]).toBeGreaterThan(quake('Pidgeot', 'Keen Eye', false).range[0]);
+        expect(matchupFragment(variant(c => { c.grounded = true; }))).toContain('&g=1');
     });
 });

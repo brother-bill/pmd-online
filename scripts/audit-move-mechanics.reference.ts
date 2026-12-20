@@ -122,27 +122,27 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Retaliate_(move)`,
     },
     clearsmog: {
-        explorers: 'Gates to Infinity and Super Mystery Dungeon: damage, and the enemy\'s stat changes are reset.',
-        differs: true,
-        gap: 'plain damage: the target\'s stages are not reset',
-        owner: 'stat-stages',
+        explorers: 'Gates to Infinity and Super Mystery Dungeon: damage, and the enemy\'s stat changes are reset. Here: a target the hit leaves standing goes back to neutral stages, as Haze resets each body (`stageRider` `reset-target`).',
+        differs: false,
+        gap: '',
+        owner: 'none',
         file: 'src/app/shared/lib/pokemon-data/move-rules/stat-stages.ts',
         source: `${BP}Clear_Smog_(move)`,
     },
     fellstinger: {
-        explorers: 'Super Mystery Dungeon: when it makes its target faint, the user\'s Attack rises two stages.',
-        differs: true,
-        gap: 'plain damage: no Attack rise on a knockout',
-        owner: 'stat-stages',
+        explorers: 'Super Mystery Dungeon: when it makes its target faint, the user\'s Attack rises two stages. Here: +2 Attack steps on a knockout, doc 83 §4.9\'s count for a lone stat (`stageRider` `knockout-boost`).',
+        differs: false,
+        gap: '',
+        owner: 'none',
         file: 'src/app/shared/lib/pokemon-data/move-rules/stat-stages.ts',
         source: `${BP}Fell_Stinger_(move)`,
     },
     smackdown: {
-        explorers: 'Gates to Infinity and Super Mystery Dungeon: a Flying or levitating enemy is left Grounded, so Ground moves hit it.',
-        differs: true,
-        gap: 'plain damage: no Grounded status',
-        owner: 'status-chance',
-        file: 'src/app/shared/lib/pokemon-data/move-rules/status-chance.ts',
+        explorers: 'Gates to Infinity and Super Mystery Dungeon: a Flying or levitating enemy is left Grounded, so Ground moves hit it. Here: the dex\'s `smackdown` volatile maps to `grounded` on every landed hit of a body that flies or floats (Thousand Arrows lays the same), and Levitate, a Flying type\'s Ground resistance and Magnet Rise stop no Ground move while it holds.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/dex-status.ts',
         source: `${BP}Smack_Down_(move)`,
     },
     throatchop: {
@@ -214,10 +214,10 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Bolt_Beak_(move)`,
     },
     coreenforcer: {
-        explorers: 'No Mystery Dungeon game. Main series: damage, and the target\'s Ability is suppressed if it already moved that turn (Gastro Acid\'s state).',
-        differs: true,
-        gap: 'plain damage: no Gastro Acid on the target, whose "already moved this turn" condition needs a dungeon reading',
-        owner: 'status-chance',
+        explorers: 'No Mystery Dungeon game. Main series: damage, and the target\'s Ability is suppressed if it already moved that turn (Gastro Acid\'s state). Here: a landed hit lays `gastroAcid` on a target that has used a move or the regular attack this round (field `movedTargetStatus`, the turn engine\'s `hasActedThisTurn`).',
+        differs: false,
+        gap: '',
+        owner: 'none',
         file: 'src/app/shared/lib/pokemon-data/move-rules/status-chance.ts',
         source: `${BP}Core_Enforcer_(move)`,
     },
@@ -270,11 +270,11 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Glacial_Lance_(move)`,
     },
     glaiverush: {
-        explorers: 'No Mystery Dungeon game. Main series: damage, then the user is Wide Open until its next move: every move against it hits and deals double damage.',
-        differs: true,
-        gap: 'plain damage: the user is never left Wide Open, a state no body here has',
-        owner: 'status-chance',
-        file: 'src/app/features/dungeon/lib/turn-system/status-engine.ts',
+        explorers: 'No Mystery Dungeon game. Main series: damage, then the user is Wide Open until its next move: every move against it hits and deals double damage. Here: a landed hit lays `wideOpen` on the user (the dex\'s `self.volatileStatus`, field `selfStatus`), every strike on it skips the accuracy roll and deals double, and the state ends as the user\'s next turn starts.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/status-chance.ts',
         source: `${BP}Glaive_Rush_(move)`,
     },
     icespinner: {
@@ -390,10 +390,10 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Shell_Trap_(move)`,
     },
     spectralthief: {
-        explorers: 'No Mystery Dungeon game. Main series: before the damage, the user takes every raised stage the target has, and the target\'s go to neutral.',
-        differs: true,
-        gap: 'plain damage: no raised stage changes hands',
-        owner: 'stat-stages',
+        explorers: 'No Mystery Dungeon game. Main series: before the damage, the user takes every raised stage the target has, and the target\'s go to neutral. Here: the same, once the strike passes the accuracy roll, travel speed left out (`stageRider` `steal-raised`).',
+        differs: false,
+        gap: '',
+        owner: 'none',
         file: 'src/app/shared/lib/pokemon-data/move-rules/stat-stages.ts',
         source: `${BP}Spectral_Thief_(move)`,
     },
@@ -445,19 +445,20 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     // the other eight are in no Mystery Dungeon game, so each row is the
     // main series' Effect section held to doc 83's rules. A row that reads
     // `same` is a move doc 06 §3.11's rule sells; a `differs` row stays off
-    // `TM_LIST` until its owner's fix lands.
+    // `TM_LIST` until its owner's fix lands. Alluring Voice and Burning
+    // Jealousy read `same` since their status on a raised target (#7114).
     alluringvoice: {
-        explorers: 'No Mystery Dungeon game. Main series: damage, and the target is confused if its stats rose earlier that turn.',
-        differs: true,
-        gap: 'plain damage: no confusion on a target whose stats rose',
+        explorers: 'No Mystery Dungeon game. Main series: damage, and the target is confused if its stats rose earlier that turn. Here: confusion on a target whose stats rose this turn (`whenStatsRose`, the turn engine\'s `statsRoseThisTurn`, #7114), at §4.1\'s cap for a move EoS never had; a sound move, so the around-1 burst.',
+        differs: false,
+        gap: '',
         owner: 'status-chance',
         file: 'src/app/shared/lib/pokemon-data/move-rules/status-chance.ts',
         source: `${BP}Alluring_Voice_(move)`,
     },
     burningjealousy: {
-        explorers: 'No Mystery Dungeon game. Main series: damage to every adjacent foe, and a foe whose stats rose earlier that turn is burned.',
-        differs: true,
-        gap: 'plain damage: no burn on a target whose stats rose',
+        explorers: 'No Mystery Dungeon game. Main series: damage to every adjacent foe, and a foe whose stats rose earlier that turn is burned. Here: the around-1 burst at every foe, and a burn on each whose stats rose this turn (`whenStatsRose`, the turn engine\'s `statsRoseThisTurn`, #7114), at the dex\'s 100%.',
+        differs: false,
+        gap: '',
         owner: 'status-chance',
         file: 'src/app/shared/lib/pokemon-data/move-rules/status-chance.ts',
         source: `${BP}Burning_Jealousy_(move)`,
@@ -561,11 +562,11 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Freeze-Dry_(move)`,
     },
     ragefist: {
-        explorers: 'No Mystery Dungeon game. Main series: 50 power, plus 50 for each time a damaging move hit the user during the battle, up to 350 after six hits (a confused self-hit and a hit on its substitute do not count).',
-        differs: true,
-        gap: 'plain 50-power damage: the hits its user takes never raise it, and "during the battle" needs a dungeon reading (the floor, or the run)',
-        owner: 'fixed-damage',
-        file: 'src/app/shared/lib/pokemon-data/move-rules/fixed-damage.ts',
+        explorers: 'No Mystery Dungeon game. Main series: 50 power, plus 50 for each time a damaging move hit the user during the battle, up to 350 after six hits (a confused self-hit and a hit on its substitute do not count). Here: the battle is the floor (doc 83 §4.2\'s conversion), so +50 for each hit the user has taken on this floor, up to 350 (rule `hits-taken`, `EntityStats.hitsTaken`); the stairs and a new spar game clear the count.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: MOVE_POWER,
         source: `${BP}Rage_Fist_(move)`,
     },
     ragingbull: {
@@ -611,8 +612,8 @@ export const AUDIT_TRACKING: Readonly<Record<string, Tracking>> = {
  * "(#5461, deferred)"), and the owner confirmed on 2026-12-12 that there are
  * no separate child tickets, so each row cites #5461. A category with no row renders its Open items bullet with no ticket.
  * The status row cites #7114 since 2026-12-19: that ticket fixes the move
- * gaps doc 83a lists for the status category, Throat Chop's among them, and
- * owns what is left of them.
+ * gaps doc 83a lists for the status category (Throat Chop's, Glaive Rush's,
+ * Smack Down's and Core Enforcer's among them), and owns any that turns up.
  */
 export const CATEGORY_TICKETS: Readonly<Partial<Record<Exclude<ReferenceOwner, 'none'>, Tracking>>> = {
     'multi-hit': { ticket: '#5461' },
@@ -622,8 +623,7 @@ export const CATEGORY_TICKETS: Readonly<Partial<Record<Exclude<ReferenceOwner, '
     deferred: { ticket: '#5461' },
     trapping: { ticket: '#5461' },
     'stat-stages': { ticket: '#5461' },
-    // The status category's remaining gaps (Core Enforcer, Glaive Rush,
-    // Smack Down) are #7114's.
+    // #7114 closed the status category's gaps on the priority list.
     'status-chance': { ticket: '#7114' },
     protection: { ticket: '#5461' },
     counter: { ticket: '#5461' },

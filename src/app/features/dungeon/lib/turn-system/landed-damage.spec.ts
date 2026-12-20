@@ -13,7 +13,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { burnWeakens, landedDamage, type LandedDamageLayers } from './landed-damage';
 
 const NO_LAYERS: LandedDamageLayers = {
-    flat: false, burnWeakened: false, enemyTuning: null, screenScalar: 1, floorScalar: 1,
+    flat: false, burnWeakened: false, enemyTuning: null, wideOpenScalar: 1, screenScalar: 1, floorScalar: 1,
 };
 
 const status = (type: EntityStatus['type']): EntityStatus => ({ type, turnsLeft: -1 });

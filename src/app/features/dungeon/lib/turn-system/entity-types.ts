@@ -361,6 +361,18 @@ export interface EntityStats {
      */
     lastDamageTaken?: { physical?: number; special?: number; bide?: number };
     /**
+     * The hits this body has taken on this floor (`noteDamageTaken`, the one
+     * writer): every landed hit that took HP, a flat one (Fling, a payback)
+     * included, and nothing else (no recoil, weather, poison or trap). Rage
+     * Fist's power (`hits-taken`, doc 83 §3.2) reads it: the main series'
+     * "during the battle" read as the floor, by §4.2's conversion. Absent
+     * before the first hit. The stairs clear it (`statsAfterRebuild`), as
+     * does a new spar game; a leader switch keeps it. It crosses the wire on
+     * the combat sheet, so a floor host resolving a teammate's Rage Fist
+     * knows how hard that body has been hit.
+     */
+    hitsTaken?: number;
+    /**
      * The flat bonuses from vitamins and held items that are already IN
      * `atk` / `def` / `spAtk` / `spDef`, kept apart as a record. The damage
      * calc does not read them (it reads the four stats themselves, since
@@ -828,6 +840,31 @@ export interface TurnEngineContext {
      * `TurnEngine.arrivedThisTurn`)? Absent in a context with no floor: no.
      */
     arrivedThisTurn?(entity: DungeonEntity): boolean;
+    /**
+     * Core Enforcer (doc 83 §3.11): `entity` has used a move or the regular
+     * attack this turn. The resolver tells it at the top of every strike it
+     * resolves (`resolveStrike`); the turn engine keeps the record until
+     * the round's world phase (`TurnEngine.actedThisTurn`). Absent in a
+     * context with no turn: nothing is recorded.
+     */
+    noteActed?(entity: DungeonEntity): void;
+    /**
+     * Core Enforcer (doc 83 §3.11): has `entity` already used a move or the
+     * regular attack this turn (`noteActed`)? A step or an item is not a
+     * move. Absent in a context with no turn: no, so the move lays nothing.
+     */
+    hasActedThisTurn?(entity: DungeonEntity): boolean;
+    /**
+     * Alluring Voice and Burning Jealousy (doc 83 §3.11, #7114): did one of
+     * `entity`'s stats rise this turn (`TurnEngine.statsRoseThisTurn`, kept
+     * by `noteStatsRose`)? Absent in a context with no turns: no.
+     */
+    statsRoseThisTurn?(entity: DungeonEntity): boolean;
+    /**
+     * A stage or travel-speed raise just landed on `entity`
+     * (`noteStageRaises` in `stats-rose.ts`, the one caller). No draws.
+     */
+    noteStatsRose?(entity: DungeonEntity): void;
     /** MP: true on a non-host client (enemy state is host-authoritative). */
     isMpPuppet?(): boolean;
     /**

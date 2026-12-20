@@ -102,6 +102,11 @@ export function mapDexStatus(id: string): StatusType | null {
         case 'followme':
         case 'ragepowder':
             return 'followMe';
+        // Smack Down and Thousand Arrows (doc 83 §3.11): the volatile both
+        // lay on every landed hit holds a flier on the ground. The status
+        // engine refuses it on a body that already stands there.
+        case 'smackdown':
+            return 'grounded';
         default:
             return null;
     }

@@ -470,6 +470,21 @@ export interface CombatSheet {
      */
     lastMoveFailed?: boolean;
     /**
+     * The hits the body has taken on this floor (`EntityStats.hitsTaken`):
+     * Rage Fist's power. Sent only when above 0; the host clamps it to the
+     * hits the power reads (`PMD_VARIABLE_DAMAGE.hitsTakenMaxHits`).
+     */
+    hitsTaken?: number;
+    /**
+     * One of the body's stats rose this turn on its owner's game (an item, a
+     * trap, a hit it took there): the floor host notes it on the mirror, so
+     * a foe's Alluring Voice or Burning Jealousy lays its status (doc 83
+     * §3.11, #7114). A raise the host resolved itself it has noted already.
+     * Sent only when true; absent is no raise. A host built before it
+     * ignores it.
+     */
+    statsRose?: boolean;
+    /**
      * Each move's PP after this strike paid for it, in `moves`' slot order:
      * Trump Card's power. The owner spends PP; the host only reads it.
      */

@@ -7,6 +7,7 @@ import { isEnemy } from './entity-queries';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data';
 import { pick, randInt } from '../../../../shared/lib/util/rng';
 import { CombatResolver } from './combat-resolver';
+import { noteStageRaises } from './stats-rose';
 import { abilityAnchorsItem, abilityNamed, abilityResistsWarp, applyUnburdenOnItemLoss } from './ability-engine';
 import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { PPTracker } from './pp-tracker';
@@ -137,6 +138,7 @@ export class TrapEffectHandler {
         const messages: LogLine[] = [];
         const applied = CombatResolver.applyStatStageDeltas(entity, deltas, messages);
         for (const message of messages) context.addMessage(message);
+        noteStageRaises(context, entity, applied);
         return applied;
     }
 

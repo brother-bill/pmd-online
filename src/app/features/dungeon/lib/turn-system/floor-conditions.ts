@@ -42,17 +42,30 @@ const DROWSY: readonly StatusType[] = ['sleep', 'napping', 'nightmare', 'yawn'];
  */
 
 /**
+ * Does this body fly or float, by its own nature? A Flying type, a Levitate
+ * holder, or a Magnet Rise floater. Levitate under Gastro Acid, or beside
+ * another body's Neutralizing Gas (`abilitiesNeutralized`), is no Levitate.
+ * No floor condition is read: `isGrounded` adds Gravity and Grounded on top,
+ * and the status engine refuses Grounded (Smack Down) on a body this says no
+ * to, since there is nothing to knock down.
+ */
+export function isAloft(entity: FloorBody): boolean {
+    if (entity.stats.types.includes('Flying')) return true;
+    const levitates = entity.stats.ability === 'Levitate' || entity.stats.secondAbility === 'Levitate';
+    if (levitates && !holds(entity, 'gastroAcid') && !abilitiesNeutralized(entity)) return true;
+    return holds(entity, 'magnetRise');
+}
+
+/**
  * Is this Pokémon on the ground? Not a Flying type, not Levitate, not
- * floating on Magnet Rise — unless Gravity is on the floor, which grounds
- * every one of them (EoS). Levitate under Gastro Acid, or beside another
- * body's Neutralizing Gas (`abilitiesNeutralized`), is no Levitate.
+ * floating on Magnet Rise (`isAloft`) — unless Gravity is on the floor,
+ * which grounds every one of them (EoS), or Smack Down left it Grounded
+ * (doc 83 §3.11), which grounds that one.
  */
 export function isGrounded(entity: FloorBody, conditions: readonly FloorConditionType[]): boolean {
     if (conditions.includes('gravity')) return true;
-    if (entity.stats.types.includes('Flying')) return false;
-    const levitates = entity.stats.ability === 'Levitate' || entity.stats.secondAbility === 'Levitate';
-    if (levitates && !holds(entity, 'gastroAcid') && !abilitiesNeutralized(entity)) return false;
-    return !holds(entity, 'magnetRise');
+    if (holds(entity, 'grounded')) return true;
+    return !isAloft(entity);
 }
 
 /** The terrain on the floor, if any: there is at most one. */

@@ -426,6 +426,11 @@ describe('player wiki derived tables', () => {
 
     it('lists every status the engine models, and none it does not', () => {
         expect(STATUS_TABLE.rows).toHaveLength(Object.keys(STATUS_META).length);
+        // Wide Open (Glaive Rush) lasts until its holder's next turn, the
+        // clock only bounding it, and a boss keeps the whole bound.
+        expect(STATUS_TABLE.rows.find(row => row[0] === 'Wide Open')?.slice(2)).toEqual([
+            `Until its next turn, ${BALANCE.wideOpenTurns} turns at most`, 'None', 'Full length',
+        ]);
         const labels = new Set(Object.values(STATUS_META).map(meta => meta.label));
         for (const missing of WIKI_CURATED.unmodelledStatuses) {
             expect(labels.has(missing), `${missing} now exists: update the wiki`).toBe(false);

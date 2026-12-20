@@ -251,7 +251,7 @@
             "reason": "internal 150: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/status-engine.ts": {
-            "count": 21,
+            "count": 22,
             "reason": "data-known 20: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
         },
         "src/app/features/dungeon/lib/turn-system/strike-inputs.ts": {
@@ -388,7 +388,7 @@
         },
         "src/app/features/multiplayer/services/mp-event-log.service.ts": {
             "count": 4,
-            "reason": "internal 4: Sentry connectivity report messages, and an event-log detail (link-restart)"
+            "reason": "internal 2: Sentry connectivity report messages"
         },
         "src/app/features/multiplayer/services/party-link-health.service.ts": {
             "count": 1,
@@ -612,7 +612,7 @@
         },
         "src/app/features/wiki/wiki-floor-loot.content.ts": {
             "count": 41,
-            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+            "reason": "TODO: classify"
         },
         "src/app/features/wiki/wiki-friend-areas.content.ts": {
             "count": 41,
@@ -631,7 +631,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1507,
+            "count": 1509,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
