@@ -647,3 +647,60 @@ describe('the TM page (crafted materials, 2026-12-10)', () => {
         expect(ui.component.hint()).toBe(enText('story.relearner.hint.tm'));
     });
 });
+
+describe("the TM page names who else could learn the move (Discord 12-11, 2026-12-19)", () => {
+    /** The line under the move's details, once the learnsets have answered. */
+    async function othersLine(ui: Awaited<ReturnType<typeof open>>): Promise<string | null> {
+        for (let i = 0; i < 40; i++) {
+            ui.fixture.detectChanges();
+            const text = (ui.fixture.nativeElement as HTMLElement).querySelector('.details .others')?.textContent?.trim();
+            if (text === undefined) return null;
+            if (text !== enText('story.shop.tm-learners.checking')) return text;
+            await flushMicrotasks();
+        }
+        throw new Error('the learnsets never answered');
+    }
+
+    function onMove(ui: Awaited<ReturnType<typeof open>>, move: string): void {
+        const index = ui.component.options().findIndex(option => option.value === move);
+        expect(index).toBeGreaterThanOrEqual(0);
+        ui.component.activeIndex.set(index);
+    }
+
+    it('lists the rest of the roster, Friend Areas included, and leaves the member out', async () => {
+        const ui = await open(
+            makeSave({
+                roster: [
+                    member(),
+                    member({ id: 'roster-2', species: 'Vulpix', dexNo: 37, partySlot: -1 }),
+                    member({ id: 'roster-3', species: 'Magikarp', dexNo: 129, partySlot: -1 }),
+                    member({ id: 'roster-4', species: 'Growlithe', dexNo: 58, partySlot: -1, moves: ['Flame Charge'] }),
+                ],
+            }),
+        );
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+        onMove(ui, 'Flame Charge');
+        const line = await othersLine(ui);
+        expect(line).toBe(
+            `${enText('story.relearner.tm-others').replace('{{names}}', 'Vulpix')} ${enText('story.shop.tm-learners.knows').replace('{{names}}', 'Growlithe')}`,
+        );
+        // Stays on the confirm page, under the move being bought.
+        await ui.pick('Flame Charge');
+        expect(await othersLine(ui)).toContain('Vulpix');
+    });
+
+    it('says nobody else can when nobody else can, and is absent from the other pages', async () => {
+        const ui = await open(
+            makeSave({ roster: [member(), member({ id: 'roster-3', species: 'Magikarp', dexNo: 129, partySlot: -1 })] }),
+        );
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+        onMove(ui, 'Flame Charge');
+        expect(await othersLine(ui)).toBe(enText('story.shop.tm-learners.none-other'));
+
+        ui.component.goBack();
+        await ui.pick('relearn');
+        expect(await othersLine(ui)).toBeNull();
+    });
+});

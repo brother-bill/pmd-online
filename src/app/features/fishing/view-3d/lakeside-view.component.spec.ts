@@ -692,6 +692,41 @@ describe('LakesideViewComponent — fishing feedback', () => {
         expect(fishing.releaseCatch).toHaveBeenCalledTimes(1);
     });
 
+    it('hides the result card on the player\'s word, until the next result (owner 2026-12-19)', () => {
+        const { fixture, el } = render();
+        const karp: FishingCatchView = { kind: 'pokemon', label: 'Magikarp', species: 'Magikarp', sizeCm: 95, tier: 'common', choice: 'open' };
+        fishing.lastCatch.set(karp);
+        fishing.phase.set('landed');
+        fixture.detectChanges();
+        const hide = el.querySelector<HTMLButtonElement>('.result .result-hide')!;
+        expect(hide.getAttribute('aria-label')).toBe('story.fishing.ui.lake.hideResult');
+        expect(hide.hasAttribute('libgamebtn')).toBe(true);
+
+        // Enter presses it like any button; the card goes, Keep / Let it go
+        // with it (the catch stays kept), and focus goes back to Cast.
+        pressKeyOn(hide, 'Enter');
+        fixture.detectChanges();
+        expect(el.querySelector('.result')).toBeNull();
+        expect(fishing.keepCatch).not.toHaveBeenCalled();
+        expect(fishing.releaseCatch).not.toHaveBeenCalled();
+        expect(el.ownerDocument.activeElement).toBe(action(el));
+
+        // A choice landing on the same catch does not bring it back...
+        fishing.lastCatch.set({ ...karp, choice: 'kept' });
+        fixture.detectChanges();
+        expect(el.querySelector('.result')).toBeNull();
+
+        // ...the next cast and its result do.
+        fishing.phase.set('wait');
+        fixture.detectChanges();
+        fishing.phase.set('missed');
+        fixture.detectChanges();
+        expect(el.querySelector('.result')?.textContent).toContain('story.fishing.ui.phase.missed');
+        el.querySelector<HTMLButtonElement>('.result-hide')!.click();
+        fixture.detectChanges();
+        expect(el.querySelector('.result')).toBeNull();
+    });
+
     it('rumbles the pad through the shared haptics on the bite and the catch, and nowhere else', () => {
         const { fixture } = render();
         const rumble = vi.spyOn(TestBed.inject(LibGamepadHapticsService), 'rumble').mockReturnValue(true);

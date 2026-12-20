@@ -306,8 +306,12 @@ function computePMDDamage(
         ? rankedPower(resolved.power, rankStep)
         : resolved.power;
     // A move with no rule is the calc's own (its name-keyed rules, Facade's
-    // doubling among them, still apply), so a rank hands it only the power.
-    const rankedOnly = !rule && power !== resolved.power;
+    // doubling among them, still apply), so it is handed only the power: a
+    // rank's, or a damaging move's hand `pmdPower` (Fury Cutter's 20 a
+    // strike, pmd-move-overrides.ts). A Status row's `pmdPower: 0` (Uproar,
+    // Future Sight) is the move card's, never the calc's.
+    const handPower = adapted.category !== 'Status' && PMD_MOVE_OVERRIDES[adapted.id]?.pmdPower !== undefined;
+    const powerOnly = !rule && power !== undefined && (power !== resolved.power || handPower);
     const move = new Move(gen, moveName, {
         // A renamed override prevents Smogon's name-based variable-power
         // switch from replacing EoS power with the mainline rule. Store it in
@@ -321,12 +325,12 @@ function computePMDDamage(
                 // type-keyed step below (STAB, the PMD chart) then reads.
                 ...(resolved.type ? { type: resolved.type } : {}),
             },
-        } : context.moveType || rankedOnly ? {
+        } : context.moveType || powerOnly ? {
             // Ion Deluge (dungeon moves 2/2): the floor retypes a Normal
             // move, read by the same type-keyed steps.
             overrides: {
                 ...(context.moveType ? { type: context.moveType } : {}),
-                ...(rankedOnly ? { basePower: power } : {}),
+                ...(powerOnly ? { basePower: power } : {}),
             },
         } : {}),
         isCrit: context.isCritical ?? false,

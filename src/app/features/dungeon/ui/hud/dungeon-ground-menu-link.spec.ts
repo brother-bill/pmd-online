@@ -132,8 +132,10 @@ function render(moves: string[], links: boolean[], linkBoxes: number) {
         press,
         openLinkPage: () => click('story.moves.link.open'),
         rows,
-        /** Each row's label, without its bracket or fact. */
+        /** Each row's label, without its bracket or fact: a move row's name (doc 85 §3), or the plain label. */
         names: () => rows().map(row => {
+            const moveName = row.querySelector('app-move-row .name');
+            if (moveName) return moveName.textContent?.trim();
             const name = row.querySelector('.item-name')?.cloneNode(true) as HTMLElement | undefined;
             name?.querySelector('.link-mark')?.remove();
             return name?.textContent?.trim();
@@ -168,14 +170,20 @@ describe('the Link Moves page lists the MOVES, any two of which can link', () =>
         expect(view.names()).toEqual(FOUR);
         expect(view.marks()).toEqual(['┌', '└', '', '']);
         const [ember, scratch, growl] = view.rows();
-        expect(ember.textContent).toContain('story.moves.link.linked');
-        expect(ember.getAttribute('aria-label')).toBe('story.moves.link.aria.break');
-        expect(scratch.textContent).toContain('story.moves.link.pick');
-        // The bracket in words, beside what the row does.
-        expect(scratch.getAttribute('aria-label')).toBe(
-            'story.moves.link.aria.pick, story.moves.link.aria.in-chain',
+        // What choosing each does is the move row's state word.
+        expect(ember.querySelector('app-move-row .state')?.textContent?.trim()).toBe('story.moves.link.linked');
+        // The move in words (doc 85 §3), then what choosing it does; the
+        // break sentence names both moves, so the chain is not said twice.
+        expect(ember.getAttribute('aria-label')).toBe(
+            'Ember, Fire, story.moveDetails.category.Special, dungeon.hud.moves.row.power_aria, ' +
+                'dungeon.hud.move.pp_aria, story.moves.link.aria.break',
         );
-        expect(growl.getAttribute('aria-label')).toBe('story.moves.link.aria.pick');
+        expect(scratch.querySelector('app-move-row .state')?.textContent?.trim()).toBe('story.moves.link.pick');
+        // The bracket in words, after what the row does: Scratch is the chain's foot.
+        expect(scratch.getAttribute('aria-label')).toMatch(
+            /, story\.moves\.link\.aria\.pick, dungeon\.hud\.moves\.row\.linked_previous$/,
+        );
+        expect(growl.getAttribute('aria-label')).toMatch(/, story\.moves\.link\.aria\.pick$/);
         expect(view.info()).toContain('story.moves.link.info-break');
     });
 
@@ -232,8 +240,8 @@ describe('the Link Moves page lists the MOVES, any two of which can link', () =>
         const [ember] = view.rows();
         // The reason is TEXT in the state column and in the aria-label (which
         // replaces the row's content for a screen reader), never the dimming.
-        expect(ember.textContent).toContain('story.moves.link.needs-box');
-        expect(ember.getAttribute('aria-label')).toBe('story.moves.link.aria.pick-needs-box');
+        expect(ember.querySelector('app-move-row .state')?.textContent?.trim()).toBe('story.moves.link.needs-box');
+        expect(ember.getAttribute('aria-label')).toMatch(/^Ember, .*, story\.moves\.link\.aria\.pick-needs-box$/);
         expect(ember.getAttribute('aria-disabled')).toBe('true');
 
         ember.click();
@@ -265,8 +273,9 @@ describe('the Link Moves page lists the MOVES, any two of which can link', () =>
         const view = render([...FOUR, 'Tackle'], [true, true, true, false], 5);
         view.openLinkPage();
         const tackle = view.rows()[4];
-        expect(tackle.textContent).toContain('story.moves.link.full');
-        expect(tackle.getAttribute('aria-label')).toBe('story.moves.link.aria.full');
+        expect(tackle.querySelector('app-move-row .state')?.textContent?.trim()).toBe('story.moves.link.full');
+        // The full sentence says the chain; the bracket is not said again.
+        expect(tackle.getAttribute('aria-label')).toMatch(/^Tackle, .*, story\.moves\.link\.aria\.full$/);
         expect(tackle.getAttribute('aria-disabled')).toBe('true');
         tackle.click();
         view.fixture.detectChanges();

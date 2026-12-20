@@ -144,6 +144,18 @@ describe('partner move scoring', () => {
         expect(decisions(rattata, context).map(a => a.moveName)).toEqual(Array(40).fill('Water Gun'));
     });
 
+    it("reads a screen breaker's hit as unscreened: Reflect halves Karate Chop, not Brick Break", () => {
+        const machop = body('ally-1', { x: 3, y: 2 }, 'Machop', ['Karate Chop', 'Brick Break'], 'partner', 20);
+        const foe = body('foe-1', { x: 4, y: 2 }, 'Rattata', ['Tackle'], 'foe', 40);
+        const context = partnerRoom(machop, [foe]);
+        const bare = (name: string) => estimateStrike(machop, foe, name, context)!.landed;
+        const chop = bare('Karate Chop');
+        const brick = bare('Brick Break');
+        foe.statuses = [{ type: 'reflect', turnsLeft: 10 }];
+        expect(estimateStrike(machop, foe, 'Karate Chop', context)!.landed).toBeLessThan(chop);
+        expect(estimateStrike(machop, foe, 'Brick Break', context)!.landed).toBe(brick);
+    });
+
     it('finishes a low-HP foe with the sure move over a stronger 70%-accuracy one when both KO', () => {
         // The foe's evasion is up three stages, so only Swift (a PMD sure
         // hit) is certain to land: Thunder is 70% before that, and the

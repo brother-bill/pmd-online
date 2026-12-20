@@ -74,6 +74,9 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
             @if (qty() !== null) {
             <span class="qty" aria-hidden="true">×{{ qty() }}</span>
             }
+            @if (flag()) {
+            <span class="flag" aria-hidden="true">{{ flag() }}</span>
+            }
         </span>
         <span class="text" aria-hidden="true">
             <span class="name">{{ name() }}</span>
@@ -188,6 +191,22 @@ export type ItemTileTone = 'plain' | 'blocked' | 'locked';
                 line-height: 1.1;
             }
 
+            /* The good-news marker, on the art's other corner from the
+               quantity (the purple Kecleon's check on a disc one of your
+               Pokémon can learn). A fallback-face glyph: its own box. Its
+               words are the label's and the detail pane's. */
+            .flag {
+                position: absolute;
+                right: -4px;
+                top: -4px;
+                padding: 0 2px;
+                background: rgba(0, 0, 0, 0.7);
+                border-radius: calc(2px * var(--ui-chrome, 1));
+                color: var(--pmd-ok);
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.1;
+            }
+
             .text {
                 display: flex;
                 flex-direction: column;
@@ -249,6 +268,11 @@ export class PmdItemTileComponent {
     readonly detailTone = input<ItemTileDetailTone>('note');
     /** A marker over the art's corner (✕, ⚠, 🔒); the words are the label's. */
     readonly mark = input('');
+    /**
+     * A good-news marker on the art's top-right corner (✓: one of your
+     * Pokémon can learn this TM); empty shows none. The words are the label's.
+     */
+    readonly flag = input('');
     readonly tone = input<ItemTileTone>('plain');
     /** The grid's cursor is on this tile. */
     readonly active = input(false);

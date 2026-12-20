@@ -1387,8 +1387,8 @@ export class StorageDialogComponent {
     private readonly eggNow = signal<number | null>(null);
     protected readonly eggItemId = EGG_ITEM_ID;
     /**
-     * The Eggs tab's own Egg (EG-8, `EGG_ART.tab`). Until the CDN carries it
-     * (or if it fails), the tab draws the Egg's item icon instead.
+     * The Eggs tab's own Egg (EG-8, `EGG_ART.tab`). If it fails to load,
+     * the tab draws the Egg's item icon instead.
      */
     protected readonly eggTabArt = inject(AssetService).getAssetUrl(EGG_ART.tab);
     protected readonly eggTabArtFailed = signal(false);
