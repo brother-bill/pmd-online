@@ -1,6 +1,7 @@
 import type { HttpRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { MINECRAFT_TRAVEL_ERRORS } from '@singularity/pmd-contracts';
+import { onTestFinished } from 'vitest';
 import type {
     MinecraftTravelResponse,
     MinecraftTraveller,
@@ -8,6 +9,7 @@ import type {
 } from '@singularity/pmd-contracts';
 import { makeDb } from '../../../../testing/fake-save-db';
 import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-api-testing';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRosterEntry } from '../database/database.service';
@@ -424,6 +426,16 @@ describe('MinecraftTransferService', () => {
             expect(rosterOriginFor('brobot')).toBe('brobot');
             expect(rosterOriginFor('minecraft')).toBe('minecraft');
             expect(rosterOriginFor('recruit')).toBe('unfiled');
+        });
+
+        it('files a register `egg` row as the hatch files it: `egg` with the switch on, `unfiled` off', () => {
+            const eggs = BALANCE.eggs as { saveOriginEgg: boolean };
+            const before = eggs.saveOriginEgg;
+            onTestFinished(() => void (eggs.saveOriginEgg = before));
+            eggs.saveOriginEgg = true;
+            expect(rosterOriginFor('egg')).toBe('egg');
+            eggs.saveOriginEgg = false;
+            expect(rosterOriginFor('egg')).toBe('unfiled');
         });
     });
 });
