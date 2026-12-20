@@ -4,7 +4,9 @@ import { realFramesPerRow } from '../../../../testing/objects-manifest-stills';
 import { FLOWER_STAGE_STRIP_SHEETS } from '../../config/flower-genetics';
 import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
 import { EGG_ART } from '../../config/egg-art.config';
-import { EGG_ITEM_ID, getItemDef } from '../../config/item-registry';
+import { EXCLUSIVE_ITEM_ART, exclusiveItemTexture } from '../../config/exclusive-item-art.config';
+import { exclusiveItemId } from '../../config/exclusive-items/exclusive-item-id';
+import { EGG_ITEM_ID, ITEM_REGISTRY, getItemDef } from '../../config/item-registry';
 import { SWATCH_LIST } from '../../config/swatch-registry';
 import { hasItemIcon, itemIconChain } from './item-icon';
 
@@ -118,4 +120,46 @@ describe('itemIconChain', () => {
         }
         expect(checked).toBeGreaterThan(50);
     });
+
+    /*
+     * An exclusive item (doc 88 §8 EX-7.3) has no art of its own beyond the
+     * item sprite its row names, and that row's `texture` comes from the
+     * art table (`exclusive-item-art.spec.ts`). So its whole chain is the
+     * table's key: nothing under its bag id (furniture, a swatch, the Egg)
+     * may put another picture ahead of it. Until EX-1 builds a row, a
+     * stand-in drawn the way the guard holds it to is put in place for the
+     * read and taken out again.
+     */
+    it("ends an exclusive item's chain at its table key, the only link", () => {
+        let checked = 0;
+        for (const art of EXCLUSIVE_ITEM_ART) {
+            const id = exclusiveItemId(art.name);
+            // A bag id another row already holds is the guard's list, not this.
+            if (ITEM_REGISTRY[id] && ITEM_REGISTRY[id].exclusive?.eosName !== art.name) continue;
+            expect(withExclusiveRow(art.name, () => itemIconChain(id)), art.name).toEqual([
+                { path: art.key, strip: false },
+            ]);
+            checked++;
+        }
+        expect(checked).toBeGreaterThan(900);
+        expect(withExclusiveRow('Red Silk', () => itemIconChain('red_silk'))).toEqual([
+            { path: 'item/Silk_Red.None.png', strip: false },
+        ]);
+    });
 });
+
+/**
+ * Reads with the exclusive item's registry row in place: the real one once
+ * EX-1 has built it, else a stand-in whose `texture` is the table's, as the
+ * guard holds every real row to.
+ */
+function withExclusiveRow<T>(eosName: string, read: () => T): T {
+    const id = exclusiveItemId(eosName);
+    if (ITEM_REGISTRY[id]) return read();
+    ITEM_REGISTRY[id] = { ...getItemDef('oran_berry')!, id, name: eosName, texture: exclusiveItemTexture(eosName) };
+    try {
+        return read();
+    } finally {
+        Reflect.deleteProperty(ITEM_REGISTRY, id);
+    }
+}

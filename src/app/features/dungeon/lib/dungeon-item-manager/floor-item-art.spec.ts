@@ -2,6 +2,8 @@ import type { Scene } from 'phaser';
 import MANIFEST from '../../../../../testing/fixtures/objects-manifest.json';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
+import { exclusiveItemTexture } from '../../../../shared/config/exclusive-item-art.config';
+import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
 import { ITEM_REGISTRY, getItemDef } from '../../../../shared/config/item-registry';
 import { itemIconChain } from '../../../../shared/lib/items/item-icon';
 import { FLOOR_ART_STRIP_FRAME, floorArtFit, floorItemArt, floorItemImage } from './floor-item-art';
@@ -111,5 +113,25 @@ describe('floorItemImage', () => {
         expect(first).toEqual({ key: art.key, frame: FLOOR_ART_STRIP_FRAME, scale: 16 / 24 });
         expect(add).toHaveBeenCalledOnce();
         expect(add).toHaveBeenCalledWith(art.key, FLOOR_ART_STRIP_FRAME, 0, 0, 0, 24, 24);
+    });
+
+    /*
+     * An exclusive item (doc 88 §8 EX-7.3) has no `objects/` art, so the
+     * floor draws its item sprite, the art table's look, as the bag does.
+     * Until EX-1 builds the Red Silk's row, a stand-in drawn the way
+     * `exclusive-item-art.spec.ts` holds every real row to is put in place.
+     */
+    it("draws an exclusive item by its item sprite, the art table's look", () => {
+        const id = exclusiveItemId('Red Silk');
+        const texture = exclusiveItemTexture('Red Silk');
+        expect(texture).toBe('Silk_Red.None');
+        const built = ITEM_REGISTRY[id];
+        if (!built) ITEM_REGISTRY[id] = { ...getItemDef('oran_berry')!, id, name: 'Red Silk', texture };
+        try {
+            expect(floorItemArt(id)).toBeUndefined();
+            expect(floorItemImage(sceneWith({ [texture]: { width: 16, height: 16 } }).scene, id)).toEqual({ key: texture, scale: 1 });
+        } finally {
+            if (!built) Reflect.deleteProperty(ITEM_REGISTRY, id);
+        }
     });
 });
