@@ -4,10 +4,19 @@
  * - Lava tiles: Fire types, airborne, Ghost types — but crossing lava
  *   without being Fire-type burns
  * - …and landing on water cures a burn, whoever lands there
- * - Chasm tiles: airborne ONLY. A chasm is a hole, not a liquid: there is
- *   nothing to swim in, nothing to be immune to, and a Ghost is no lighter
- *   than anyone else — only something that flies crosses it. (Falling in is
- *   deliberately out of scope; a chasm is simply impassable to the rest.)
+ * - Chasm tiles: airborne and Ghost types (owner 2026-12-20, #7048 (c)).
+ *   A chasm is a hole, not a liquid, so swimming and fire-walking do not
+ *   help; flying over it does, and so does being intangible. That is
+ *   Explorers of Sky's rule: a Ghost's species mobility is
+ *   `MOBILITY_INTANGIBLE` (pmdsky-debug `enum mobility_type`;
+ *   `CanMoveThroughWalls` is "the innate ability of Ghost types"), and
+ *   overlay 29's secondary-terrain check, `CannotStandOnTileNoMonsterCheck`
+ *   (pret/pmd-sky `asm/overlay_29_022FF958.s`, its jump table on the
+ *   mobility), lets `MOBILITY_HOVERING` stand on any tile but a wall and
+ *   `MOBILITY_INTANGIBLE` on any tile at all, `TERRAIN_CHASM` included.
+ *   (Falling in is deliberately out of scope; a chasm is simply impassable
+ *   to the rest.) Exposed (`statusTraversal`) takes away a Ghost's walls
+ *   only, so an exposed Ghost still crosses a chasm.
  * - Walls: Ghost types phase through, except a protected wall
  *   (`isImpassableWall`, `lib/wall-break`: `f_impassable_wall` or the map
  *   border), the same rock an Absolute Mover cannot break. An Absolute Mover
@@ -34,7 +43,7 @@ export interface TerrainTraversal {
     breaksWalls?: boolean;
     water: boolean;
     lava: boolean;
-    /** Airborne only — see the chasm note above. */
+    /** Airborne or Ghost — see the chasm note above. */
     chasm: boolean;
     /** True when standing on lava should burn (non-Fire crossers). */
     burnsOnLava: boolean;
@@ -76,7 +85,7 @@ export function traversalFor(
         walls: ghost,
         water: types.includes('Water') || airborne || ghost,
         lava: fire || airborne || ghost,
-        chasm: airborne,
+        chasm: airborne || ghost,
         burnsOnLava: !fire,
     };
 }
