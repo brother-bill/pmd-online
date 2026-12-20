@@ -414,9 +414,6 @@ function heldFixture(actions: EntityAction[], allyHeld: string | null, bagCap: n
     return { engine, store, ally };
 }
 
-const bagCount = (store: InstanceType<typeof DungeonTurnStore>, itemKey: string): number =>
-    store.inventory().filter(i => i.itemKey === itemKey).reduce((n, i) => n + i.count, 0);
-
 describe('held items', () => {
     it('turn-engine.ts giveHeldItem "net slot change is zero" holds for a non-stackable given from a full bag', async () => {
         const { engine, store, ally } = heldFixture(
@@ -433,11 +430,11 @@ describe('held items', () => {
         expect(ally.stats.atk).toBe(atk - 10);
     });
 
-    it('turn-engine.ts giveHeldItem (DEFECT, ticketed): giving one of a stack in a full bag destroys the returned held item', async () => {
-        // "net slot change is zero, so the bag cap can't reject it" is only
-        // true when the given copy was its slot's last. One Oran Berry of
-        // five frees no slot, so the returned Power Band has nowhere to go
-        // and `addToInventory`'s false is ignored.
+    it('turn-engine.ts giveHeldItem (FIXED 2026-12-19): giving one of a stack in a full bag is refused, and nothing is lost', async () => {
+        // One Oran Berry of five frees no slot, so the returned Power Band
+        // would have nowhere to go. It used to be destroyed (Discord,
+        // 2026-12-13); the give is now refused before anything moves
+        // (`DungeonTurnStore.hasRoomForSwap`), the way Take refuses.
         const { engine, store, ally } = heldFixture(
             [{ type: 'giveItem', itemKey: 'oran_berry', targetId: 'ally-1' } as EntityAction],
             'power_band',
@@ -447,10 +444,15 @@ describe('held items', () => {
             { itemKey: 'oran_berry', count: 5 },
             { itemKey: 'apple_red', count: 1 },
         ]);
+        const atk = ally.stats.atk;
         await engine.run();
-        expect(ally.heldItem).toBe('oran_berry');
-        expect(bagCount(store, 'oran_berry')).toBe(4);
-        expect(bagCount(store, 'power_band')).toBe(0);
+        expect(ally.heldItem).toBe('power_band');
+        expect(ally.stats.atk).toBe(atk);
+        expect(store.inventory()).toEqual([
+            { itemKey: 'oran_berry', count: 5 },
+            { itemKey: 'apple_red', count: 1 },
+        ]);
+        expect(store.messages().map(line => line.key)).toContain('dungeon.log.item.give-bag-full');
     });
 
     it('turn-engine.ts takeHeldItem: refused before anything moves when the bag has no room', async () => {
@@ -597,7 +599,7 @@ describe('SOS freeze and quicksave', () => {
                 })),
             },
             run: {
-                runSeed: () => 123, restedBellyBonus: () => 0, expLadderScale: () => 0.4, cafeMealOn: () => null,
+                runSeed: () => 123, restedBellyBonus: () => 0, expLadderScale: () => 0.4, expCatchUp: () => undefined, cafeMealOn: () => null,
                 isTutorial: () => false, dungeon: () => DUNGEON_REGISTRY[0], isPit: () => false,
                 raidWeekKey: () => null,
             },

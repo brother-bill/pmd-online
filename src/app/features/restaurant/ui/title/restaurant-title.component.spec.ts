@@ -16,7 +16,9 @@ import type { RestaurantTitleData } from './restaurant-title.model';
 describe('RestaurantTitleComponent', () => {
     afterEach(() => TestBed.resetTestingModule());
 
-    function render() {
+    const NO_RUN: RestaurantTitleData = { continueDay: null, continueLayoutKey: null, firstVisit: false };
+
+    function render(data: RestaurantTitleData = NO_RUN) {
         TestBed.configureTestingModule({
             imports: [RestaurantTitleComponent],
             providers: [
@@ -24,7 +26,7 @@ describe('RestaurantTitleComponent', () => {
                 { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
                 { provide: RestaurantRecordsService, useValue: { cafeName: signal<string | null>(null) } },
                 { provide: DialogRef, useValue: { close: vi.fn() } },
-                { provide: DIALOG_DATA, useValue: { continueDay: null, continueLayoutKey: null, firstVisit: false } satisfies RestaurantTitleData },
+                { provide: DIALOG_DATA, useValue: data },
             ],
         });
         const fixture = TestBed.createComponent(RestaurantTitleComponent);
@@ -38,6 +40,13 @@ describe('RestaurantTitleComponent', () => {
         expect(rows.map(row => row.textContent?.trim())).toContain('story.restaurant.title.juiceBar');
         rows.find(row => row.textContent?.trim() === 'story.restaurant.title.juiceBar')!.click();
         expect(close).toHaveBeenCalledWith('juiceBar');
+    });
+
+    it('shows on the Continue row the Poké Spinda holds for that run (§16.4)', () => {
+        const { host } = render({ continueDay: 4, continueLayoutKey: 'story.restaurant.blueprint.diner', firstVisit: false, continueHeld: 340 });
+        const lead = host.querySelector<HTMLButtonElement>('.menu button')!;
+        const lines = [...lead.querySelectorAll('span')].map(span => span.textContent?.trim());
+        expect(lines).toEqual(['story.restaurant.title.continue', 'story.restaurant.blueprint.diner', 'story.restaurant.title.held']);
     });
 
     it('shows the emblem image from the café’s CDN folder', () => {

@@ -27,6 +27,12 @@ export interface PortraitVariantOptions {
     shiny?: boolean;
     /** The form it arrived as (`arrivedFormVariant`); absent or null = its species' own. */
     arrivedAs?: ArrivedFormName | null;
+    /**
+     * The altcolor form its look draws ('0001', `lookForm` in
+     * altcolor-look.ts); absent or null = its usual colors. A form it arrived
+     * as, or its own forme's, wins over it.
+     */
+    look?: string | null;
 }
 
 /** Cobblemon spellings of a forme SpriteCollab names in words. */
@@ -90,7 +96,9 @@ export function arrivedFormVariant(
  * generated from SpriteCollab's tracker), then the base form's — a forme
  * SpriteCollab has no portrait for is drawn as its species. A shiny asks
  * for each one's recolour before its plain coat, so a shiny
- * Squawkabilly-Blue with no blue recolour is still blue.
+ * Squawkabilly-Blue with no blue recolour is still blue. A look
+ * (`options.look`, an altcolor) comes first when no form does, then the
+ * usual face.
  *
  * By dex number, whatever the sprites: portrait coverage is not sprite
  * coverage (`getPMDSpriteInfo` says Substitute for 931, which HAS
@@ -103,13 +111,22 @@ export function portraitVariantsFor(
 ): PortraitVariants | null {
     const species = gens.get(genNum).species.get(speciesName);
     if (!species || species.num <= 0) return null;
-    const forme =
-        arrivedFormVariant(speciesName, options.arrivedAs, genNum) ??
-        PORTRAIT_FORMS[species.num]?.[species.forme] ??
-        BASE_VARIANT;
+    const formed =
+        arrivedFormVariant(speciesName, options.arrivedAs, genNum) ?? PORTRAIT_FORMS[species.num]?.[species.forme];
+    const dexId = String(species.num).padStart(4, '0');
+    if (!formed && options.look) {
+        // A look keeps its coat (altcolor-look.ts): a shiny with no alt-shiny
+        // portrait falls back to its own shiny face, never to the plain alt.
+        const look = options.look;
+        const variants = options.shiny
+            ? [portraitShinyOf(look), portraitShinyOf(BASE_VARIANT), BASE_VARIANT]
+            : [look, BASE_VARIANT];
+        return { dexId, variants };
+    }
+    const forme = formed ?? BASE_VARIANT;
     const plains = forme === BASE_VARIANT ? [forme] : [forme, BASE_VARIANT];
     const variants = plains.flatMap(plain => (options.shiny ? [portraitShinyOf(plain), plain] : [plain]));
-    return { dexId: String(species.num).padStart(4, '0'), variants };
+    return { dexId, variants };
 }
 
 /**

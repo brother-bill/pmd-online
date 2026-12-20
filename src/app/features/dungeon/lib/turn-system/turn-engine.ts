@@ -50,6 +50,8 @@ import {
 } from '../../../../shared/lib/grid/grid-util';
 import { clampStepDurationMs, defaultStepDurationMs, type LeaderStep } from '../grid-walk';
 import { visibleTiles, type VisibleArea } from '../visibility';
+import { canTarget } from '../visibility/target-sight';
+import { wildMayPickUp, wildTakesFloorItem } from './wild-pickup';
 import {
     isCalmShopkeeper,
     isEnemy,
@@ -80,6 +82,7 @@ import {
     statusUnaffectedMessage,
     tauntBlocksMove,
     terrifiedBlocksMove,
+    repeatLockoutBlocksMove,
     tormentBlocksMove,
     wishRegenPerTurn,
 } from './status-engine';
@@ -139,6 +142,7 @@ import {
     applyLevelUps,
     applyLevelUpsWithSummary,
     chainForMove,
+    experienceCatchUp,
     joinMoves,
     levelForXp,
     linkAccuracyScale,
@@ -156,7 +160,7 @@ import {
     bankedLevel,
     isLevelCapped,
 } from '../progression';
-import type { RecruitModifiers } from '../progression';
+import type { ExperienceCatchUp, RecruitModifiers } from '../progression';
 import { breaksIntoTile, burnsOnTile, canEnterTile, traversalOf, isLavaTile } from './terrain-traversal';
 import {
     iqXpMultiplier,
@@ -1914,6 +1918,12 @@ export class TurnEngine implements TurnEngineContext {
              */
             let hostCastRefused = false;
             this.itemOnWire = false;
+            // The bag stack this item action was picked from pays for it
+            // (`DungeonTurnStore.chooseStack`); cleared after each item arm,
+            // so a refused action leaves nothing for a later spend. Only a
+            // bag pick carries an index; nothing else touches the hook.
+            const pickedStack = playerAction.bagIndex !== undefined && !!playerAction.itemKey;
+            if (pickedStack) this.store.chooseStack(playerAction.itemKey ?? '', playerAction.bagIndex);
 
             // Handle useItem action
             if (playerAction.type === 'useItem' && playerAction.itemKey) {
@@ -1946,6 +1956,7 @@ export class TurnEngine implements TurnEngineContext {
                         playerAction.targetMove,
                     );
                 }
+                if (pickedStack) this.store.clearChosenStack();
                 this.store.syncEntities(this.snapshotEntities());
                 // Check if escape orb was used
                 if (this.store.endReason() === 'escape') {
@@ -1969,6 +1980,7 @@ export class TurnEngine implements TurnEngineContext {
                 // before the flight is worked out, so a co-op host is sent
                 // the direction the item really flew.
                 await this.itemHandler.throwItem(playerAction.itemKey, this.playerAdapter, this);
+                if (pickedStack) this.store.clearChosenStack();
                 this.store.syncEntities(this.snapshotEntities());
                 // Throw consumes the turn
             } else if (
@@ -1977,6 +1989,7 @@ export class TurnEngine implements TurnEngineContext {
                 playerAction.targetId
             ) {
                 this.giveHeldItem(playerAction.itemKey, playerAction.targetId);
+                if (pickedStack) this.store.clearChosenStack();
                 this.store.syncEntities(this.snapshotEntities());
                 // Equipping consumes the turn
             } else if (playerAction.type === 'takeItem' && playerAction.targetId) {
@@ -1988,6 +2001,7 @@ export class TurnEngine implements TurnEngineContext {
                 // like using an item, it costs the turn whether or not the
                 // price is accepted.
                 await this.sellItemToShop(playerAction.itemKey);
+                if (pickedStack) this.store.clearChosenStack();
                 this.store.syncEntities(this.snapshotEntities());
             } else if (playerAction.type === 'megaEvolve') {
                 // In-battle mega evolution (2026-07-16): the scene owns the
@@ -2332,12 +2346,9 @@ export class TurnEngine implements TurnEngineContext {
 
             }
 
-            // Ensure all living enemies return to idle at end of enemy phase
-            for (const enemy of enemies) {
-                if (enemy.stats.hp > 0) {
-                    enemy.returnToIdle?.();
-                }
-            }
+            // Everyone who walked this round settles into idle with the
+            // leader: the foes, and the partners (`settleIdle`).
+            this.settleIdle(enemies);
 
             if (!this.running) break;
 
@@ -2457,8 +2468,10 @@ export class TurnEngine implements TurnEngineContext {
 
     /**
      * Equip a bag item as a party member's held item (doc 06 §3.5). Any
-     * item they already held swaps back into the bag — net slot change is
-     * zero, so the bag cap can't reject it.
+     * item they already held swaps back into the bag. Giving a single frees
+     * its own slot for it, but one off a stack (Apple x5) frees nothing, so
+     * a full bag refuses the swap before anything moves (Discord,
+     * 2026-12-13: the held Farsight Specs used to vanish).
      */
     private giveHeldItem(itemKey: string, targetId: string): void {
         const target = this.partyMember(targetId);
@@ -2490,6 +2503,19 @@ export class TurnEngine implements TurnEngineContext {
         }
 
         const returned = target.heldItem ?? null;
+        // …and what comes off has to fit back in the bag once the given
+        // copy has left it. Refused before the bag is touched, like the two
+        // above: a dropped held item is not a trade the player agreed to.
+        if (returned && !this.store.hasRoomForSwap(itemKey, returned)) {
+            this.addMessage('dungeon.log.item.give-bag-full', {
+                item: def.name,
+                held: getItemDef(returned)?.name ?? returned,
+                name: who(target),
+                used: this.store.inventorySlots(),
+                max: this.store.bagCap(),
+            });
+            return;
+        }
         this.store.removeFromInventory(itemKey, 1);
         if (returned) {
             this.applyHeldStatBonuses(target, returned, -1);
@@ -2678,12 +2704,12 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * A wild Pokémon that faints holding an item (one it took with Magician
-     * or Pickpocket: a wild spawns holding nothing) drops it on the floor
-     * where it fell, through the one scatter path, so the item a thief took
-     * from the team can be won back. Only on the floor's authority, the one
-     * game where a wild's hand ever fills (`takeItemByAbility`); its
-     * `ITEM_DROPPED` tells the party.
+     * A wild Pokémon that faints holding an item (one it picked up off the
+     * floor, `wildPickUp`, or took with Magician or Pickpocket: a wild spawns
+     * holding nothing) drops it on the floor where it fell, through the one
+     * scatter path, so the item can be won back. Only on the floor's
+     * authority, the one game where a wild's hand ever fills
+     * (`takeItemByAbility`, `wildPickUp`); its `ITEM_DROPPED` tells the party.
      */
     private dropCarriedItem(defeated: DungeonEntity, at: GridPosition): void {
         const itemKey = defeated.heldItem;
@@ -3894,12 +3920,34 @@ export class TurnEngine implements TurnEngineContext {
             if (!(await this.runEnemyAttack(enemy, action))) { fought = false; break; }
         }
         if (fought && this.running) fought = await this.runLateSwings(lateAllyAttacks, lateEnemies);
-        for (const enemy of fastEnemies) {
-            if (enemy.stats.hp > 0) enemy.returnToIdle?.();
-        }
+        this.settleIdle(fastEnemies);
 
         this.store.syncEntities(this.snapshotEntities());
         return fought && this.running;
+    }
+
+    /**
+     * End of a round or a speed sub-round: every living body that may have
+     * walked goes back to idle once its walk cycle ends (`returnToIdle`),
+     * the given foes and every partner of this client. A partner's walk does
+     * not idle on landing (a trailing partner walks on with the leader), and
+     * with nothing settling it, a partner that took one step kept walking on
+     * the spot until the player acted again (Discord report 2026-12-19). A
+     * peer's mirror is its own client's to animate (FloorSync). While the
+     * leader is in a step the party walks on, so nobody idles until he stops.
+     */
+    private settleIdle(enemies: readonly DungeonEntity[]): void {
+        // His landing frame, drawn past the tile, is the one between two
+        // steps of a held direction (`landingOvershoot`).
+        const walkingOn = () =>
+            this.playerAdapter.currentStep?.() != null || this.playerAdapter.landingOvershoot?.() != null;
+        for (const enemy of enemies) {
+            if (enemy.stats.hp > 0) enemy.returnToIdle?.(walkingOn);
+        }
+        for (const ally of this.entityGrid.getAllAllies()) {
+            if (ally.isRemotePeer || ally.stats.hp <= 0) continue;
+            ally.returnToIdle?.(walkingOn);
+        }
     }
 
     /**
@@ -4253,6 +4301,11 @@ export class TurnEngine implements TurnEngineContext {
                     // for every link we spend PP on (`linkedChainBelly`).
                     this.linkedChainCast = this.linkedChainFor(playerAction).length;
                 }
+                // The move this cast leaves as our last, owner-local as the
+                // gate that reads it (Torment, Blood Moon's repeat lockout):
+                // the host records it on its mirror, which never comes back.
+                // A chain's last link is the last move it casts.
+                adapter.stats.lastMoveUsed = this.linkedChainFor(playerAction).at(-1) ?? moveName;
             }
             if (refused) {
                 await this.awaitAnimation(animDone, 'player-attack');
@@ -4783,7 +4836,8 @@ export class TurnEngine implements TurnEngineContext {
         // A partner that must Struggle swings once: the chain is of moves,
         // and an Encore holding a dry lock lets none of them be cast.
         if (chain.length <= 1 || this.partnerMustStruggle(entity, action)) {
-            await this.performEntityAttack(entity, action);
+            const paid = await this.performEntityAttack(entity, action);
+            if (paid) await this.performPartnerWeatherRepeat(entity, paid);
             return;
         }
         const scale = linkAccuracyScale(chain.length);
@@ -4791,10 +4845,56 @@ export class TurnEngine implements TurnEngineContext {
             name: who(entity),
             chain: chain.join(' → '),
         });
-        for (const moveName of chain) {
+        let head: EntityAction | null = null;
+        for (let step = 0; step < chain.length; step++) {
             if (!this.running || entity.stats.hp <= 0) break;
-            await this.performEntityAttack(entity, { ...action, moveName, accuracyScale: scale });
+            const paid = await this.performEntityAttack(entity, { ...action, moveName: chain[step], accuracyScale: scale });
+            if (step === 0) head = paid;
         }
+        // The leader's repeat is of the head cast at its own accuracy
+        // (`executeExtraSwing` gets the action the player chose), so a
+        // partner's is too: the chain's link tax was for the chain.
+        if (head) await this.performPartnerWeatherRepeat(entity, { ...head, accuracyScale: action.accuracyScale });
+    }
+
+    /**
+     * Chlorophyll, Swift Swim, Sand Rush and Slush Rush for a partner (owner
+     * 2026-12-19, #6988: player 969's Slush Rush worked in hail only while
+     * its holder led). The leader's rule (`executeExtraSwing`): in the
+     * ability's weather a damaging attack strikes once more as the same
+     * use, so no PP, no second rank point and no second Dancer answer
+     * (`playCombatStrikes`' `repeat`). `action` is the head cast as paid: a
+     * move that ran dry before the swing is the regular attack it became,
+     * and a partner that had to Struggle gets no repeat (its caller passes
+     * nothing), as a leader's turned-away cast gets none.
+     *
+     * The player's own partners only (`payBelly`'s set: never a peer's
+     * mirror, a decoy or an escort), and never a foe: the owner's call was
+     * about the team. The sky is read after the first strike, as the
+     * leader's is. Draws nothing of its own, so a team with none of the four
+     * abilities, or out of their weather, replays as before.
+     */
+    private async performPartnerWeatherRepeat(entity: DungeonEntity, action: EntityAction): Promise<void> {
+        if (!this.running || entity.stats.hp <= 0) return;
+        if (entity === this.playerAdapter || entity.isPlayer || !entity.isAlly) return;
+        if (entity.isRemotePeer || entity.isDecoy || entity.id.startsWith('escort-')) return;
+        if (!this.isDamagingAttack(action) || !abilityDoubleStrikes(entity, this.getWeather())) return;
+        this.addMessage('dungeon.log.ability.strike-again', {
+            name: who(entity),
+            ability: abilityNamed(entity, 'weatherDoubleStrike'),
+        });
+        const animDone = entity.executeAction(action, this);
+        const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
+        if (hitDelay > 0) {
+            await this.delayMs(hitDelay);
+        }
+        await this.playCombatStrikes(
+            entity,
+            action,
+            animDone,
+            results => this.reportPeerFriendlyFire(entity, results, action.moveName),
+            true,
+        );
     }
 
     /**
@@ -4804,14 +4904,17 @@ export class TurnEngine implements TurnEngineContext {
      * ally's strike and an enemy's strike are separate, readable beats. Do
      * not batch the animations to save wall-clock — that was tried, and
      * every attacker swinging simultaneously reads as a blur.
+     *
+     * Returns the action as paid (a move gone dry is the regular attack),
+     * or null for a partner's Struggle, which nothing repeats.
      */
     private async performEntityAttack(
         entity: DungeonEntity,
         decided: EntityAction,
-    ): Promise<void> {
+    ): Promise<EntityAction | null> {
         if (this.partnerMustStruggle(entity, decided)) {
             await this.performPartnerStruggle(entity, decided);
-            return;
+            return null;
         }
         const action = this.payEntityMovePp(entity, decided);
         // Start attack animation, resolve combat at hitFrame
@@ -4830,6 +4933,7 @@ export class TurnEngine implements TurnEngineContext {
         // and flips nothing; each link of a chain comes through here once.
         if (action.moveName !== undefined) this.checkWeatherMove(action.moveName);
         this.noteQuickMove(entity, action.moveName);
+        return action;
     }
 
     /**
@@ -6225,6 +6329,7 @@ export class TurnEngine implements TurnEngineContext {
      * were a hazard to exactly one of its occupants (doc 30 §1.2).
      */
     private async checkEntityTrap(entity: DungeonEntity, pos: GridPosition): Promise<void> {
+        this.wildPickUp(entity, pos);
         const tileResult = this.tileHandler.checkTile(entity, pos, this);
         if (tileResult.type !== 'trap' || !tileResult.trapType) return;
         await this.resolveTrap(entity, tileResult.trapType, pos);
@@ -6250,8 +6355,17 @@ export class TurnEngine implements TurnEngineContext {
     ): void {
         // Cheap gate: the overwhelming majority of steps are onto bare floor.
         // The tile check also runs for a phasing ally stepping into a wall
-        // with an item buried in it, which it takes (`allyPicksUpAt`).
-        if (!opts && !this.hasTrapAt(pos) && !this.tileHandler.allyPicksUpAt(entity, pos)) return;
+        // with an item buried in it, which it takes (`allyPicksUpAt`), and
+        // for a wild stepping onto a floor item it will pick up
+        // (`wildPicksUpAt`).
+        if (
+            !opts &&
+            !this.hasTrapAt(pos) &&
+            !this.tileHandler.allyPicksUpAt(entity, pos) &&
+            !this.wildPicksUpAt(entity, pos)
+        ) {
+            return;
+        }
         this.pendingTrapSteps.push({ entity, pos: { ...pos }, trapType: opts?.trapType });
     }
 
@@ -6275,6 +6389,64 @@ export class TurnEngine implements TurnEngineContext {
             }
             await this.checkEntityTrap(step.entity, step.pos);
         }
+    }
+
+    /**
+     * Would `entity` pick up the floor item on `pos` by finishing a step
+     * there (`wild-pickup.ts`)? Only on the floor's authority: a puppet's
+     * foes are the host's, and the host's claim retires the tile here.
+     */
+    private wildPicksUpAt(entity: DungeonEntity, pos: GridPosition): boolean {
+        return (
+            !this.isPuppet() &&
+            wildMayPickUp(entity) &&
+            wildTakesFloorItem(this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem)
+        );
+    }
+
+    /**
+     * A wild that ended its step on a floor item picks it up and holds it
+     * (Explorers of Sky, `wild-pickup.ts`; owner 2026-12-19). The item's
+     * passive effect is the holder's from now on, as a thief's is
+     * (`takeItemByAbility`), and it comes back down where the holder faints
+     * (`dropCarriedItem`).
+     *
+     * Said and heard only when the leader can see the tile: a wild picking
+     * something up across the map is a silent change on the floor, as its
+     * walk over a trap is (`enemySpringsTrap`). The tile leaves every
+     * teammate's floor either way, through the scene's party claim on
+     * `FLOOR_ITEMS_CONSUMED`; `unseen-pickup` keeps that claim quiet. No
+     * draws.
+     */
+    private wildPickUp(entity: DungeonEntity, pos: GridPosition): void {
+        if (!this.wildPicksUpAt(entity, pos)) return;
+        const item = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
+        if (!item || !this.dungeonState.pickUpItem(pos.x, pos.y)) return;
+        const { itemKey, count } = item;
+        entity.heldItem = itemKey;
+        entity.heldItemSticky = false;
+        this.applyHeldStatBonuses(entity, itemKey, 1);
+        const seen = this.leaderSees(pos);
+        if (seen) {
+            this.addMessage('dungeon.log.item.wild-picked-up', { name: who(entity), item: indefiniteItem(itemKey) });
+        }
+        EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, {
+            tiles: [{ x: pos.x, y: pos.y, itemKey, count }],
+            cause: seen ? 'pickup' : 'unseen-pickup',
+        });
+    }
+
+    /**
+     * Can the leader see `pos` right now? The Z-targeting rule
+     * (`canTarget`): the darkness mask first, then adjacency, the same
+     * room, or a clear line within `BALANCE.zTargetSight`.
+     */
+    private leaderSees(pos: GridPosition): boolean {
+        return canTarget(this.playerAdapter.position, pos, {
+            isWalkable: p => this.isWalkable(p),
+            roomIndexAt: p => this.getRoomIndex(p),
+            area: this.visibleArea(),
+        });
     }
 
     /** Landing on lava burns non-Fire crossers (PMD rule). */
@@ -6648,7 +6820,8 @@ export class TurnEngine implements TurnEngineContext {
      * draws open is never one the cast refuses (dungeon moves 2/2: before
      * this a Taunted leader only learned from the log). In the order a
      * player can do something about: the category states first, then the
-     * named-move ones, then Heal Block (dungeon moves 2/2: a status move the
+     * named-move ones (Blood Moon's and Gigaton Hammer's own repeat lockout
+     * beside Torment), then Heal Block (dungeon moves 2/2: a status move the
      * dex flags as healing), then Encore — which never refuses a cast, it
      * rewrites it (`applyEncore`), so it grays every slot but the locked one
      * and is left out of `canEntityUseMove`.
@@ -6658,6 +6831,7 @@ export class TurnEngine implements TurnEngineContext {
         if (category === 'dungeon.log.move.taunted') return 'taunt';
         if (category !== null) return 'terrified';
         if (tormentBlocksMove(entity, moveName)) return 'torment';
+        if (repeatLockoutBlocksMove(entity, moveName)) return 'repeatLockout';
         if (disabledMove(entity) === moveName) return 'disable';
         if (isHealBlocked(entity) && isHealBlockedMove(moveName)) return 'healBlock';
         const locked = encoredMove(entity);
@@ -6684,6 +6858,8 @@ export class TurnEngine implements TurnEngineContext {
                 return 'dungeon.log.status.terrified.blocked';
             case 'torment':
                 return 'dungeon.log.move.tormented';
+            case 'repeatLockout':
+                return 'dungeon.log.move.repeat-locked';
             case 'disable':
                 return 'dungeon.log.move.disabled';
             case 'healBlock':
@@ -6903,6 +7079,24 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.experienceLadderScale = scale;
     }
+
+    /**
+     * The catch-up this floor's kills pay a member below the foe's level
+     * (`BALANCE.pitExp.catchUp`, through `DungeonRunService.expCatchUp`):
+     * the Pit's alone. Unset pays the award as it stands.
+     */
+    private experienceCatchUpRule?: ExperienceCatchUp;
+
+    setExperienceCatchUp(rule: ExperienceCatchUp | undefined): void {
+        if (
+            rule !== undefined &&
+            (!Number.isFinite(rule.levelsPerDoubling) || rule.levelsPerDoubling <= 0 ||
+                !Number.isFinite(rule.maxMultiplier) || rule.maxMultiplier < 1)
+        ) {
+            throw new Error('Experience catch-up needs a positive doubling step and a multiplier cap of at least 1');
+        }
+        this.experienceCatchUpRule = rule;
+    }
     /** No-belly mode (the Marowak Dojo). Off by default. */
     private bellyDisabled = false;
 
@@ -6957,17 +7151,21 @@ export class TurnEngine implements TurnEngineContext {
     private continuesFloor = false;
 
     /**
-     * The seal and the Grudge end with their floor. A leader switch rebuilds
+     * The seal and the Grudge end with their floor, and so does a Blood Moon
+     * or Gigaton Hammer's repeat lockout (doc 83 §3.8): the stairs are a new
+     * fight, as a switch-out is in the main series, so the move is open on
+     * arrival. Only a lockout move's record is forgotten; any other last move
+     * stays for Encore, Torment and Copycat to read. A leader switch rebuilds
      * the engine on the SAME floor, so it is no cure: its party keeps what
      * the floor did to it (`continueFloor`).
      */
     private clearFloorScopedPartyState(): void {
         if (this.continuesFloor) return;
-        this.playerAdapter.stats.sealedMoves = undefined;
-        this.playerAdapter.stats.grudge = undefined;
-        for (const ally of this.entityGrid.getAllAllies()) {
-            ally.stats.sealedMoves = undefined;
-            ally.stats.grudge = undefined;
+        for (const body of [this.playerAdapter, ...this.entityGrid.getAllAllies()]) {
+            body.stats.sealedMoves = undefined;
+            body.stats.grudge = undefined;
+            const last = body.stats.lastMoveUsed;
+            if (last && getMoveMechanics(last).repeatLockout) body.stats.lastMoveUsed = undefined;
         }
     }
 
@@ -10698,11 +10896,21 @@ export class TurnEngine implements TurnEngineContext {
             // converted at the member's own REAL total (a capped body's
             // banked one), so a kill moves each as far through its level as
             // it would in EoS.
+            const foeLevel = this.experienceYieldLevel ?? defeated.level;
+            const levelBefore = bankedLevel(member.stats);
+            // The Pit's catch-up (`BALANCE.pitExp`): a member below the
+            // foe's level, by its REAL level, is paid more the further it
+            // trails, so a level-5 entrant keeps near the floor's ramp. It
+            // scales EoS's award, as the ladder share does, before the
+            // conversion onto this game's curve.
+            const catchUp = this.experienceCatchUpRule
+                ? experienceCatchUp(foeLevel, levelBefore, this.experienceCatchUpRule)
+                : 1;
             const total = xpYield(
                 defeated.speciesName,
-                this.experienceYieldLevel ?? defeated.level,
+                foeLevel,
                 member.stats.xp ?? xpForLevel(member.stats.level),
-                this.experienceLadderScale,
+                (this.experienceLadderScale ?? BALANCE.eosExpLadderScale) * catchUp,
             );
             // Exp. Elite is the one IQ skill that boosts the yield, ×1.1
             // (`iqXpMultiplier`); Exp. Go-Getter only steers ally targeting.
@@ -10713,7 +10921,6 @@ export class TurnEngine implements TurnEngineContext {
                 : iqXpMultiplier(member);
             const gained = Math.max(1, Math.round((total * xpMult * scale) / shares));
 
-            const levelBefore = bankedLevel(member.stats);
             member.stats.xp = (member.stats.xp ?? xpForLevel(member.stats.level)) + gained;
             // Every party member's share lands in the log, not just the
             // leader's — an ally's share was invisible before — with

@@ -14,6 +14,7 @@ import { jirachiWeekState } from '../lib/jirachi-week';
 import { squareWeather, type SquareWeather } from '../lib/square-weather';
 import { squareStutterActive, squareStutterForVisit, type SquareStutterPlan } from '../lib/square-stutter';
 import { storyJournalRows, type StoryJournalRow } from '../lib/story-journal';
+import { storyDungeons } from '../lib/story-dungeons';
 import { EMPTY_VOW_LOG, vowLogRows, type VowLog } from '../lib/vow-log';
 import { heldKeyItems, type HeldKeyItem } from '../../../shared/config/story-key-items.config';
 import type { JirachiWeekState } from '../lib/jirachi-week';
@@ -200,6 +201,21 @@ export class StoryDirectorService {
             }
         }
         return null;
+    }
+
+    /**
+     * The dungeons where going in can still move the story on
+     * (`storyDungeons`): the Set Out gate's story beacon. Read only; never
+     * throws (a failed read is reported and lights nothing, since no story
+     * flag is better than a wrong one).
+     */
+    async storyDungeons(): Promise<ReadonlySet<string>> {
+        try {
+            return storyDungeons(this.playableCampaigns(), await this.snapshot());
+        } catch (error) {
+            this.crashReports.reportRejection('story-director/story-dungeons')(error);
+            return new Set();
+        }
     }
 
     /**

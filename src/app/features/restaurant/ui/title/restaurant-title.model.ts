@@ -16,6 +16,11 @@ export interface RestaurantTitleData {
     continueLayoutKey: string | null;
     /** The first visit: Spinda has not had her tutorial shift yet. */
     firstVisit: boolean;
+    /**
+     * Poké Spinda holds for the run *Continue* picks up (§16.4): its days'
+     * banked shares, paid when that run ends. 0 or absent with none.
+     */
+    continueHeld?: number;
 }
 
 export interface RestaurantTitleOption {
@@ -24,14 +29,22 @@ export interface RestaurantTitleOption {
     params?: Record<string, string | number>;
     /** A second line under the label (the continued run's layout). */
     detailKey?: string;
+    /** A third line: what the continued run has banked and not paid yet (§16.4). */
+    noteKey?: string;
+    noteParams?: Record<string, string | number>;
 }
 
-export function titleDataOf(runs: readonly RestaurantCheckpoint[] | undefined, tutorialDone: boolean): RestaurantTitleData {
+export function titleDataOf(
+    runs: readonly RestaurantCheckpoint[] | undefined,
+    tutorialDone: boolean,
+    held = 0,
+): RestaurantTitleData {
     const newest = runs?.[0];
     return {
         continueDay: newest ? newest.day : null,
         continueLayoutKey: newest ? getBlueprint(newest.blueprintId)?.nameKey ?? null : null,
         firstVisit: !tutorialDone,
+        continueHeld: newest ? held : 0,
     };
 }
 
@@ -50,6 +63,9 @@ export function titleOptions(data: RestaurantTitleData): RestaurantTitleOption[]
             labelKey: 'story.restaurant.title.continue',
             params: { day: data.continueDay },
             detailKey: data.continueLayoutKey ?? undefined,
+            ...(data.continueHeld
+                ? { noteKey: 'story.restaurant.title.held', noteParams: { money: data.continueHeld } }
+                : {}),
         });
     }
     rows.push(

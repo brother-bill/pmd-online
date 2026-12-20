@@ -396,6 +396,20 @@ the attacks, 3 for the finishers. It was read off the counter price
 - *Electivire's counter* (doc 30 §1.5): any TM's move, without the disc,
   for crafted materials.
 
+**Reopened 2026-12-19** (parent #6397). Every TM the thread asked for
+already ships (`tm-tutor.spec.ts` pins Return, Work Up, Rest, Rain Dance,
+Agility, Heat Wave and Thunder Punch), and Ogerpon without Agility is still
+its learnset, not a missing disc. What was missing was being told so:
+Electivire's station read "Move Tutor", and his TM page grayed every row for
+a new player, who holds none of the crafted materials, without saying why.
+The station now names TMs ("Electivire: Tutor, TMs"), and while the page
+has a move the bag and storage cannot pay for, its hint lists each missing
+material with its station, tools and inputs and whether its recipe comes
+from a scroll, following Nails to the Iron Ingot they are made from, and
+says that stations and tools are on the Workshop shelf at Sudowoodo Wares
+(`tmShortfall` in `features/town/lib/tm-tutor.ts`, read off
+`CRAFT_RECIPES`). The tutor's prices are unchanged.
+
 ### The later games' tables (2026-12-12)
 
 The owner pasted the Explorers of Sky wiki's TM/HM table and the Super
@@ -1100,8 +1114,17 @@ for what the seeds do, and pmdsky-debug's symbol notes for how
   Slip's water put on, never written back. The engine's `isWalkableFor`
   (allies, foes, every AI path) and the scene's check on the leader's step
   both read it. Sky's 127 turns are its "infinite", so Slip is untimed and
-  lasts the floor. It is `beneficial`: a Wonder Tile, the team cures and
-  the AI's "already statused" read all leave it.
+  lasts the floor. It is `beneficial`: a Wonder Tile, the team cures, the
+  Heal Seed and Lum Berry, and the AI's "already statused" read all leave it.
+- **Cures leave boons** (owner, 2026-12-19). A cure removes only bad
+  statuses. A Heal Seed or a Lum Berry (the two items whose list is
+  `'all'`) takes off every affliction and keeps the eater's own boons:
+  Slip, Invisible, Protect, the screens, Safeguard and every other
+  `beneficial` row (`isAffliction` in status-engine.ts, the read the team
+  cures share). A walker standing on water when it eats one keeps its way
+  off. Eaten with only boons on, the seed is spent and nothing happens.
+  Thrown, it leaves the target's boons too. `lookalike-statuses.spec.ts`
+  and `item-effects-claims.spec.ts` cover it.
 
 ### Where they come from (2026-12-16)
 
@@ -1188,10 +1211,9 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
   Today the mirror learns the item only from a `CombatSheet`.
 - #6643 done: the lookalike-statuses block, the Dropeye Seed and the Slip
   Seed with their statuses.
-- #6643 A Heal Seed or a Lum Berry takes Slip off with every other status
-  (the open owner question on the eater's own boons,
-  `item-effects-claims.spec.ts`), and a walker standing on water when it
-  does can step only onto ground.
+- #6643 done: a Heal Seed or a Lum Berry leaves Slip and the eater's other
+  boons (owner, 2026-12-19: cures remove only bad statuses), "Cures leave
+  boons" above.
 - #6643 The bag gives two disguises away: the Eyedrop Seed asks "who?" and
   the Dropeye Seed (an `apply-status` seed) does not, as the Wonder Gummi
   asks and the Wander Gummi does not.
@@ -1200,6 +1222,61 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
 - #6643 done: where the lookalikes are found (their EoS dungeons' floors,
   the Y-Ray Specs on deep stalls), generator v19, above.
 - #6643 The Plain Seed's own icon, art order row 16.
+
+## §3.13 Wild Pokémon pick up floor items; the throw sound (owner, 2026-12-19)
+
+Epic #85, from a player's Discord list. Two regulars objected to allies or
+foes filling the bag with litter. The owner chose option 1 of four: enemies
+pick up floor items as in Explorers of Sky, with a log line, the pickup
+sound and a drop on KO. Allies do not pick up, foes get no IQ skills for now,
+and a throw gets a sound.
+
+**The rule** (`turn-system/wild-pickup.ts`). EoS's own routine is
+`TryNonLeaderItemPickUp` (pret/pmd-sky `src/overlay_29_0230F810.c`): a body
+that is not the leader and ends a step on a floor item takes it. A wild puts
+it in its one held slot, leaves it when that slot is full, and never takes a
+mission's item or a ware still in the shop. Here:
+
+- A wild with empty hands that ends a step on a floor item holds it
+  (`TurnEngine.wildPickUp`), on the floor's authority only: solo, or the
+  floor host in a party. It runs from the queued step drain the traps
+  spring in, after the walk, and draws nothing from the seeded stream.
+- Never a boss, a shopkeeper, a decoy or a teammate. Never a stack (a hand
+  holds one item and no count), a Poké pile, a shop ware, a mission's item,
+  or a category a Pokémon does not carry: a Key, a box, an Egg, furniture,
+  materials and tools stay where they are (`WILD_PICKUP_CATEGORIES`).
+- The held item works for its holder as it does for anyone (a Power Band's
+  Attack, `applyHeldStatBonuses`), and it drops where the holder faints
+  (`dropCarriedItem`, which already returned a Magician's or Pickpocket's
+  loot). A wild never uses what it holds.
+- The log line (`dungeon.log.item.wild-picked-up`) and the pickup sound come
+  only when the leader can see the tile (`canTarget`, the Z-targeting rule).
+  Out of sight it is a silent change, as a wild's walk over a trap is. Either
+  way the tile goes out as a party claim (`FLOOR_ITEMS_CONSUMED`, cause
+  `pickup` or `unseen-pickup`), so it leaves every teammate's floor.
+
+**The throw sound** (`shared/config/throw-sfx.config.ts`). The thrower
+already whirled before a launch (§3 item 6, `item-throw-animation.ts`), but
+a throw made no sound until a hit. Now the item leaving the hand plays
+PMD's own `DUN_Throw_Arc` for an arcing flight or `DUN_Throw_Spike` for a
+straight one (`itemThrowArcs`, the same rule the tween draws by), on every
+screen that draws the flight (`animateItemThrow`'s `onLaunch`). Both MP3s
+were encoded from the rip's Ogg into `cdn-upload/` and wait on the owner's
+upload (`PENDING_UPLOAD`); until then a throw stays silent.
+
+### Open items
+
+- none (owner's call, 2026-12-19): foes using what they hold (eating a
+  healing item when hurt, throwing a held throwable) and IQ skills for wild
+  Pokémon were left out of option 1.
+- none (accepted limit, shared with an ally's Pickup and the Pokémon trap):
+  in a party the floor host claims a wild's tile through the ordinary
+  claim. If the ledger refuses it (a teammate's claim on the same tile still
+  in flight, which needs that teammate to have stood there and left within
+  the round), `onClaimRejected` treats it as the host's own lost race and
+  takes one of that item out of the host's bag. A foe's held item is not on
+  the wire either, so after a host hands over, the new host's foes hold
+  nothing.
 
 ## §4 Effect execution
 

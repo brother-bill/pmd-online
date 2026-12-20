@@ -1,6 +1,6 @@
 # 26 — Minigames: the Play Yard, shared tables, and the games on them
 
-<!-- doc-followups-baseline: 4 -->
+<!-- doc-followups-baseline: 3 -->
 
 _Provenance: **written by the owner** (PR #18, 2026-09-11). Automated jobs have since edited it in place as each part shipped._
 
@@ -1652,7 +1652,7 @@ and the generator that made it; 90-odd unit tests over the parts that have to
 be right; and, since 2026-09-21/22, the shared ROOM — presence, peer ghosts,
 and the wardrobe replicated onto them and into the floor (§10.6). Shared
 runs, both transports, the lobby, clock fallback, hit relay, preview lanes
-and standings are built too; the scoreboard is no longer deferred.
+and standings are built too, and so is the scoreboard.
 
 **Deferred, deliberately:** a second song (the registry is a file name, so it is a chart plus a
 row); per-note SFX (the music is the feedback, and a click per note fights the
@@ -1713,3 +1713,21 @@ Worth calling out three:
   ascending, grades descending and open at the bottom, count-in longer than
   the note approach — so a tuning pass cannot quietly produce a game that
   cannot be played.
+
+## Open items
+
+- #155 #153 Munchlax's rock-paper-scissors and the well's coin flip, built
+  to doc 21 §4's design; this doc only builds the yard around them. The
+  code has an `rps` station on the Guild Grounds and a coin flip in the
+  casino; no doc records either ticket closed.
+- none (backlog ideas, "not launch", never approved for build) §4.5: Bidoof
+  Dam, Kecleon's Haggle, the sliding puzzle, checkers, dodgeball and
+  Wobbuffet's Who-am-I.
+- none (owned by doc 72) §10.8's Stadium list: a second song, hold notes
+  and a difficulty picker. Chart format v2 carries holds and three
+  difficulties; `RHYTHM_SONGS` has one song, and runs play `normal`.
+- none (wants a playtest first, §10.8) Per-note SFX in the Stadium.
+- none (bookkeeping, no build work found) The Definition of done's
+  unticked rows: the yard's tables stand in the Guild Grounds (`TableProp`
+  in `guild-grounds.scene.ts`, presence `'north'`, so no `'yard'` location
+  exists), and the §8 WCAG pass was never recorded as verified.

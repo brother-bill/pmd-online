@@ -88,12 +88,15 @@ import {
     speciesFormeToggle,
     storedFormeValue,
     townFormeChoices,
+    lookChoices,
+    nextLook,
     moveRankDetail,
     moveRankKey,
     moveRankPointsOf,
     moveRankProgressFor,
 } from '../../../../../shared/lib/pokemon-data';
-import type { BattleForme, BattleFormeToggle, MoveRankProgress } from '../../../../../shared/lib/pokemon-data';
+import type { BattleForme, BattleFormeToggle, LookSource, MoveRankProgress } from '../../../../../shared/lib/pokemon-data';
+import { speciesFormVariant } from '../../../../../shared/lib/sprites/sprite-variant';
 import { MoveRankMeterComponent } from '../../../../../shared/components/move-rank/move-rank-meter.component';
 import type { TypeName } from '@pkmn/data';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
@@ -163,7 +166,8 @@ const PARTY_CELLS = MAX_PARTY_SLOT + 1;
 
 /**
  * How many Pokémon may follow the leader, the `{{count}}` of the party-size
- * hints (the Team tab's and Join the party's). Read from the slot rule, so
+ * hints (the Team tab's and Join the party's) and of the party-full notice.
+ * Read from the slot rule, so
  * the words cannot drift from it again: they said "up to 2 members" long
  * after the party was capped at leader + 1 (players' report, 2026-12).
  */
@@ -179,10 +183,11 @@ type BoardPanel = 'list' | 'details' | 'give' | 'iq';
 
 /**
  * The actions a cell's menu offers, in the order the menu lists them. Eight
- * on every row, and a ninth, `forme`, on a species with formes to pick.
+ * on every row, a ninth, `forme`, on a species with formes to pick, and a
+ * tenth, `colors`, on a Pokémon with alternate colors to pick.
  * Gummis are fed at Spinda's Café juice bar (owner 2026-12-12, #6337), not here.
  */
-type RowAction = 'info' | 'lead' | 'party' | 'item' | 'iq' | 'favorite' | 'look' | 'forme' | 'free';
+type RowAction = 'info' | 'lead' | 'party' | 'item' | 'iq' | 'favorite' | 'look' | 'forme' | 'colors' | 'free';
 
 /**
  * The words for each pickable forme (owner 2026-12-07: Meloetta's Aria and
@@ -2039,6 +2044,7 @@ export class TeamManagementDialogComponent {
                 ),
             },
             ...this.formeMenuItem(member),
+            ...this.colorsMenuItem(member),
             {
                 // Last, away from the everyday actions: the one that cannot
                 // be undone. Refused in the same voice as the leader's two.
@@ -2073,6 +2079,47 @@ export class TeamManagementDialogComponent {
                 disabled: !knows,
             },
         ];
+    }
+
+    /**
+     * The colors switch (player request 2026-12-15, owner 2026-12-16: "like
+     * Meloetta", alts as an option): shown only on a Pokémon whose species
+     * has SpriteCollab alternate colors in its coat (`lookChoices`), so every
+     * other row shows nothing new. The label names the look it switches TO;
+     * the hint says it is the look alone, as the Town look's does.
+     */
+    private colorsMenuItem(member: PmdRosterEntry): PmdRowMenuItem[] {
+        const subject = this.lookSubject(member);
+        const choices = subject ? lookChoices(subject) : [];
+        if (choices.length === 0) return [];
+        const next = nextLook(member.look, choices);
+        return [
+            {
+                id: 'colors' satisfies RowAction,
+                label:
+                    next === null
+                        ? this.t('story.register.menu.colors_usual')
+                        : choices.length > 1
+                          ? this.t('story.register.menu.colors_alt_n', { n: next })
+                          : this.t('story.register.menu.colors_alt'),
+                hint: this.t(
+                    next === null ? 'story.register.menu.colors_usual_hint' : 'story.register.menu.colors_alt_hint',
+                ),
+            },
+        ];
+    }
+
+    /**
+     * What a member's look is read on: the species it is drawn as here
+     * (`face`, its kept forme's) and its coat. Null when it is drawn as a
+     * form (a kept forme, a form it arrived as): those have no alternate
+     * colors of their own, and the form wins over a look everywhere
+     * (`spriteVariantFor`, `portraitVariantsFor`).
+     */
+    private lookSubject(member: PmdRosterEntry): LookSource | null {
+        const species = this.face(member);
+        if (speciesFormVariant(species, member.arrivedAs)) return null;
+        return { species, shiny: member.shiny === true, look: member.look };
     }
 
     /** The forme the switch would put it in: the other one from the forme it enters dungeons in. */
@@ -3025,6 +3072,9 @@ export class TeamManagementDialogComponent {
             case 'forme':
                 void this.toggleForme(member);
                 break;
+            case 'colors':
+                void this.switchColors(member);
+                break;
             case 'free':
                 void this.releaseOne(member);
                 break;
@@ -3092,6 +3142,29 @@ export class TeamManagementDialogComponent {
     }
 
     /**
+     * Switch it to its next look (`nextLook`: usual → alt 1 → … → usual; a
+     * toggle with one alt, which every species has today): drawn that way in
+     * dungeons, in town and on its portrait. Presence is re-derived at once,
+     * as for the Town look, so the party's ghost of us repaints. A Pokémon
+     * with no look to pick never gets here from the menu; the guard is for
+     * any other caller.
+     */
+    protected async switchColors(member: PmdRosterEntry): Promise<void> {
+        const subject = this.lookSubject(member);
+        const choices = subject ? lookChoices(subject) : [];
+        if (choices.length === 0) return;
+        const next = nextLook(member.look, choices);
+        if (!(await this.save.setLook(member.id, next))) return;
+        this.notice.set(
+            this.t(next === null ? 'story.register.notice.colors_usual' : 'story.register.notice.colors_alt', {
+                name: this.nameOf(member),
+            }),
+        );
+        await this.session.reannounceIdentity();
+        await this.refresh();
+    }
+
+    /**
      * Make this Pokémon the Town look, or end it (the town draws the leader
      * again). Presence is re-derived at once, so the party's ghost of us
      * changes body without waiting for a heartbeat; the walker itself is
@@ -3135,7 +3208,7 @@ export class TeamManagementDialogComponent {
         this.notice.set(
             ok
                 ? this.t('story.register.notice.joined', { name: this.nameOf(member) })
-                : this.t('story.register.notice.party-full'),
+                : this.t('story.register.notice.party-full', PARTY_SIZE_PARAMS),
         );
         await this.refresh();
     }

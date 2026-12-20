@@ -69,6 +69,9 @@ import { CAFE_UI_PATH } from '../../config/restaurant/cafe-furniture';
                         @if (row.detailKey) {
                             <span class="detail">{{ t(row.detailKey) }}</span>
                         }
+                        @if (row.noteKey) {
+                            <span class="detail">{{ t(row.noteKey, row.noteParams) }}</span>
+                        }
                     </button>
                 }
             </div>

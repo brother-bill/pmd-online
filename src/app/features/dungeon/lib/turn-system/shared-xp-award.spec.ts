@@ -14,7 +14,7 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DEFAULT_ALLY_TACTIC } from './ally-tactics';
-import { xpForLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
+import { experienceCatchUp, xpForLevel, xpYield } from '../../../../shared/lib/xp-engine/xp-engine';
 import { FloorHost, type HostStrikeOutcome } from '../../../multiplayer/lib/floor-host';
 import {
     applyEvent,
@@ -171,6 +171,56 @@ describe('shared EXP award (a teammate landed the kill)', () => {
 
         expect(() => opening.engine.setExperienceLadderScale(0)).toThrow();
         expect(() => opening.engine.setExperienceLadderScale(Number.NaN)).toThrow();
+    });
+
+    it("pays the Pit's catch-up to a member below the foe's level, by its own level (owner 2026-12-19)", async () => {
+        // The leader is level 10; a level-20 quarry trails it by 10 levels.
+        const strong = { speciesName: QUARRY.speciesName, level: LEADER_LEVEL + 10 };
+        const rule = BALANCE.pitExp.catchUp;
+        const pit = makeEngine();
+        const pitAlly = makeAlly(pit.grid);
+        // The ally trails further than the leader: level 6, 14 under the quarry.
+        const allyLevel = 6;
+        pitAlly.stats.level = allyLevel;
+        pitAlly.stats.xp = xpForLevel(allyLevel);
+        pit.engine.setExperienceLadderScale(BALANCE.pitExp.scale);
+        pit.engine.setExperienceCatchUp(rule);
+        await pit.engine.awardSharedExperience(strong, 1);
+
+        const multiplier = experienceCatchUp(strong.level, LEADER_LEVEL, rule);
+        expect(multiplier).toBe(2 ** (10 / rule.levelsPerDoubling));
+        const caughtUp = xpYield(strong.speciesName, strong.level, xpForLevel(LEADER_LEVEL), BALANCE.pitExp.scale * multiplier);
+        const plain = xpYield(strong.speciesName, strong.level, xpForLevel(LEADER_LEVEL), BALANCE.pitExp.scale);
+        expect(caughtUp).toBeGreaterThan(plain * 2);
+        expect(xpOf(pit.playerAdapter)).toBe(xpForLevel(LEADER_LEVEL) + caughtUp);
+        // Each member by its own level: the ally is paid at its own.
+        expect(experienceCatchUp(strong.level, allyLevel, rule)).toBeGreaterThan(multiplier);
+        expect(xpOf(pitAlly)).toBe(xpForLevel(allyLevel) + xpYield(
+            strong.speciesName,
+            strong.level,
+            xpForLevel(allyLevel),
+            BALANCE.pitExp.scale * experienceCatchUp(strong.level, allyLevel, rule),
+        ));
+
+        // A quarry below the leader pays the share alone, catch-up or not.
+        const weak = makeEngine();
+        weak.engine.setExperienceLadderScale(BALANCE.pitExp.scale);
+        weak.engine.setExperienceCatchUp(rule);
+        await weak.engine.awardSharedExperience(QUARRY, 1);
+        expect(xpOf(weak.playerAdapter)).toBe(
+            xpForLevel(LEADER_LEVEL) + xpYield(QUARRY.speciesName, QUARRY.level, xpForLevel(LEADER_LEVEL), BALANCE.pitExp.scale),
+        );
+
+        // Unset (every other run) pays the award as it stands.
+        const none = makeEngine();
+        none.engine.setExperienceLadderScale(BALANCE.pitExp.scale);
+        none.engine.setExperienceCatchUp(undefined);
+        await none.engine.awardSharedExperience(strong, 1);
+        expect(xpOf(none.playerAdapter)).toBe(xpForLevel(LEADER_LEVEL) + plain);
+
+        expect(() => none.engine.setExperienceCatchUp({ levelsPerDoubling: 0, maxMultiplier: 4 })).toThrow();
+        expect(() => none.engine.setExperienceCatchUp({ levelsPerDoubling: 2, maxMultiplier: 0.5 })).toThrow();
+        expect(() => none.engine.setExperienceCatchUp({ levelsPerDoubling: Number.NaN, maxMultiplier: 4 })).toThrow();
     });
 
     it('pays a teammate\'s kill exactly what our own kill pays', async () => {

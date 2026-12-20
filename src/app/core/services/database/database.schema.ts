@@ -111,9 +111,9 @@ export const pmdProfileSchema = {
     required: ['id', 'teamName', 'money', 'rankPoints', 'storyFlags', 'updatedAt'],
 };
 
-/** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
+/** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1–2 = party, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 15,
+    version: 16,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -326,6 +326,18 @@ export const pmdRosterSchema = {
                 maxLength: 32,
             },
         },
+        /**
+         * v16: its look, picked at Chansey (player request 2026-12-15): alt
+         * n of SpriteCollab's alternate colors for its species, in their
+         * form-number order. Absent = its usual colors, which is every
+         * Pokémon saved before this. Cosmetic: read through `lookForm`
+         * (`shared/lib/pokemon-data/altcolor-look.ts`), never raw.
+         */
+        look: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 9,
+        },
     },
     required: [
         'id',
@@ -356,7 +368,8 @@ export const pmdRosterSchema = {
  * saved Pokémon arrives unstarred, so the box keeps its order), v14 `forme`
  * (a saved Pokémon arrives in its base forme, which is the one it was
  * always in), v15 `iqSkillsOff` (a saved Pokémon arrives with every IQ
- * skill on, which is what every skill always was). All
+ * skill on, which is what every skill always was), v16 `look` (a saved
+ * Pokémon arrives in its usual colors, which is what it always wore). All
  * optional, none reshaping what was already stored — a saved Pokémon keeps
  * everything it had and simply arrives with nothing stuck to it and nothing
  * linked, which is what it was.
@@ -377,6 +390,7 @@ export const pmdRosterMigrations = {
     13: (doc: unknown) => doc,
     14: (doc: unknown) => doc,
     15: (doc: unknown) => doc,
+    16: (doc: unknown) => doc,
 };
 
 /**

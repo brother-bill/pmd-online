@@ -115,9 +115,17 @@ const BOX_ORDER = roster()
     .reverse()
     .map(r => r.id);
 
-/** The party, in slot order: the first cells of every page. */
+/** The party, in slot order: the first filled cells of every page. */
 const PARTY = ['mon-0001', 'mon-0002'];
-const PARTY_CELLS = PARTY.length;
+/**
+ * The party's cells at the head of every page: the leader and each party
+ * slot, filled or open (`MAX_PARTY_SLOT`). The two above, then `OPEN_SLOTS`
+ * open ones (P2 since the team of three, owner 2026-12-19).
+ */
+const PARTY_CELLS = MAX_PARTY_SLOT + 1;
+const OPEN_SLOTS = PARTY_CELLS - PARTY.length;
+/** The party cells' member ids: the party, then an open slot's `undefined`. */
+const PARTY_IDS: (string | undefined)[] = [...PARTY, ...Array.from({ length: OPEN_SLOTS }, () => undefined)];
 
 /** Pages of storage behind a measured window of `window` cells. */
 function pagesFor(window: number): number {
@@ -329,6 +337,12 @@ describe('team & guild register — the party as the first cells of one box of i
                 else delete entry(id).forme;
                 return Promise.resolve(true);
             }),
+            // Writes through, as the real one does: alt n, or no key at all.
+            setLook: vi.fn((id: string, look: number | null) => {
+                if (look) entry(id).look = look;
+                else delete entry(id).look;
+                return Promise.resolve(true);
+            }),
             // Writes through, as the real one does, so the box re-reads the name.
             setNickname: vi.fn((id: string, raw: string | null) => {
                 const check = checkNickname(raw ?? '');
@@ -370,14 +384,15 @@ describe('team & guild register — the party as the first cells of one box of i
                 {
                     provide: PortraitLoaderService,
                     // Every species has its base portrait, as on the CDN, and
-                    // Meloetta (0648) its Pirouette Forme's as well (0001).
+                    // Meloetta (0648) its Pirouette Forme's as well (0001), as
+                    // Bulbasaur (0001) its alternate colors' (0001).
                     useValue: {
                         getManifest: async (id: string) => ({
                             id,
                             default_variant: '0000',
                             variants: {
                                 '0000': { id: '0000', path: '0000', traits: ['Normal'] },
-                                ...(id === '0648'
+                                ...(id === '0648' || id === '0001'
                                     ? { '0001': { id: '0001', path: '0001', traits: ['Normal'] } }
                                     : {}),
                             },
@@ -564,8 +579,8 @@ describe('team & guild register — the party as the first cells of one box of i
     // ─── the layout: the party's cells, then storage, in one grid ───
 
     it('puts the party in the box’s first cells — leader first — and everyone else after', () => {
-        expect(boxCells().map(c => c.dataset['memberId'])).toEqual([...PARTY, ...BOX_ORDER]);
-        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY);
+        expect(boxCells().map(c => c.dataset['memberId'])).toEqual([...PARTY_IDS, ...BOX_ORDER]);
+        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY_IDS);
         // Chips in words on the face, not a coloured border.
         expect(partyCells()[0].querySelector('.slot')!.textContent).toContain('LEAD');
         expect(partyCells()[1].querySelector('.slot')!.textContent).toContain('P1');
@@ -587,7 +602,8 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('draws every cell as a portrait with a level badge, chunked into rows', () => {
         expect(boxRows().length).toBe(Math.ceil((PARTY_CELLS + BOX_ORDER.length) / COLS));
-        for (const c of boxCells()) {
+        // Every Pokémon's cell; an open party slot has no portrait to draw.
+        for (const c of boxCells().filter(icon => icon.dataset['memberId'])) {
             expect(c.querySelector('app-pokemon-icon')).not.toBeNull();
             expect(c.querySelector('.level')!.textContent).toMatch(/^Lv\d+$/);
         }
@@ -689,7 +705,7 @@ describe('team & guild register — the party as the first cells of one box of i
         await windowOf(COLS);
         await turnPageDown();
         expect(counter()).toBe(`Page 2 / ${pagesFor(COLS)}`);
-        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY);
+        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY_IDS);
         expect(storageCells().map(c => c.dataset['memberId'])).toEqual(
             BOX_ORDER.slice(COLS - PARTY_CELLS, 2 * (COLS - PARTY_CELLS)),
         );
@@ -1201,7 +1217,8 @@ describe('team & guild register — the party as the first cells of one box of i
     });
 
     it('drops the hover card when its Pokémon is paged off the screen', async () => {
-        await windowOf(COLS);
+        // Two rows: the party's cells and room for Psyduck, second in storage.
+        await windowOf(2 * COLS);
         // A resting MOUSE on the cell, and a chevron press: focus is on the
         // chevron, so nothing follows the turn into the new page.
         const hover = new Event('pointerenter');
@@ -1517,6 +1534,53 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().querySelector('[data-testid="panel-forme"]')!.textContent).toContain('Aria Forme');
     });
 
+    // ─── Alternate colors, picked at Chansey (player request 2026-12-15) ───
+
+    it('offers no colors switch on a species without alternate colors', async () => {
+        await pressCell(cell('mon-0012'));
+        expect(menuLabels()).not.toContain('Alternate colors');
+        expect(menuLabels()).not.toContain('Usual colors');
+    });
+
+    it("switches Bulbasaur to its alternate colors and back: saved, said, announced, and on its face", async () => {
+        const bulb = () => team.find(e => e.id === 'mon-0001')!;
+        const face = () => cell('mon-0001').querySelector('img')?.getAttribute('src');
+        await vi.waitFor(() => expect(face()).toBe('https://cdn.test/portraits/0001/0000/Normal.png'));
+
+        await pressCell(cell('mon-0001'));
+        // Tenth, after the forme switch's place and before Set free (still last).
+        expect(menuLabels().slice(-2)).toEqual(['Alternate colors', 'Set free']);
+        const toAlt = menuItem('Alternate colors');
+        expect(toAlt.getAttribute('aria-disabled')).toBeNull();
+        expect(toAlt.querySelector('.item-hint')!.textContent).toContain(enText('story.register.menu.colors_alt_hint'));
+        toAlt.focus();
+        expect(pressActivationKey(toAlt, 'Enter')).toBe(true);
+        await settle();
+        expect(save['setLook']).toHaveBeenCalledWith('mon-0001', 1);
+        expect(bulb().look).toBe(1);
+        expect(pane().querySelector('.notice[role="status"]')!.textContent).toContain(
+            'Bulbasaur now shows its alternate colors. Only the look changes.',
+        );
+        // The party's ghost of us repaints at once, as for the Town look.
+        expect(session.reannounceIdentity).toHaveBeenCalled();
+        // Only the look: nothing about the team moved.
+        expect(save.setLeader).not.toHaveBeenCalled();
+        await vi.waitFor(() => expect(face()).toBe('https://cdn.test/portraits/0001/0001/Normal.png'));
+
+        await pressCell(cell('mon-0001'));
+        const toUsual = menuItem('Usual colors');
+        expect(toUsual.querySelector('.item-hint')!.textContent).toContain(enText('story.register.menu.colors_usual_hint'));
+        toUsual.focus();
+        pressActivationKey(toUsual, 'Enter');
+        await settle();
+        expect(save['setLook']).toHaveBeenLastCalledWith('mon-0001', null);
+        expect('look' in bulb()).toBe(false);
+        expect(pane().querySelector('.notice[role="status"]')!.textContent).toContain(
+            'Bulbasaur shows its usual colors again.',
+        );
+        await vi.waitFor(() => expect(face()).toBe('https://cdn.test/portraits/0001/0000/Normal.png'));
+    });
+
     it('lists Minecraft travelers on the tab once api-time says travel is available', async () => {
         minecraftList.mockResolvedValue({ kind: 'unlinked' });
         pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')[4].click();
@@ -1603,9 +1667,10 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('refuses the leader its impossible actions without hiding them', async () => {
         await pressCell(cell('mon-0001'));
-        expect(menuLabels().length).toBe(8);
+        // Nine: Bulbasaur has alternate colors to pick, too.
+        expect(menuLabels().length).toBe(9);
         // Lead and Rest, and Set free: the hero anchors the story. The star
-        // is the leader's like anyone's.
+        // and the colors are the leader's like anyone's.
         expect(menuItems().map(i => i.getAttribute('aria-disabled'))).toEqual([
             null,
             'true',
@@ -1614,9 +1679,10 @@ describe('team & guild register — the party as the first cells of one box of i
             null,
             null,
             null,
+            null,
             'true',
         ]);
-        expect(menuItems()[7].querySelector('.item-hint')!.textContent).toContain(
+        expect(menuItems()[8].querySelector('.item-hint')!.textContent).toContain(
             'Bulbasaur anchors your story',
         );
         expect(menuItems()[1].querySelector('.item-hint')!.textContent).toContain(

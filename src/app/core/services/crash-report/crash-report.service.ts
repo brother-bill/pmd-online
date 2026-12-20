@@ -22,7 +22,7 @@ import {
 } from '../database/save-database-closed';
 import { SaveDatabaseDeletedService, isBareTransactionAbort, isIndexedDbError, isSaveStorageDeletedError } from '../database/save-database-deleted';
 import { SaveDatabaseOpenError } from '../database/open-save-database';
-import { SAVE_QUOTA_REPORT, isQuotaExceededError } from '../database/save-storage-unavailable';
+import { SAVE_DISK_REPORT, SAVE_QUOTA_REPORT, isQuotaExceededError, isStorageDiskError } from '../database/save-storage-unavailable';
 import {
     FOREIGN_SUMMARY_WHERE,
     ForeignReportTally,
@@ -231,6 +231,11 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    or started reopening meanwhile (the closed save's own report covers
  *    it), or the page went hidden, and sent as the error it then is (a lost
  *    write) when neither happened (`absorbBareAbort`).
+ *  - WebKit failing to open an IndexedDB file on disk ("UnknownError:
+ *    Unable to open database file on disk", PMD-ONLINE-G4) is a state of
+ *    the browser: while the save opens (or its open failed) the open reports
+ *    it and the save-failed dialog shows, so the raw error is devtools only;
+ *    with a save open it is one degradation a page (`absorbDiskError`).
  *  - A save write the browser refused because its storage is full
  *    (`QuotaExceededError`, PMD-ONLINE-9R) is a state of the device, not a
  *    fault: once a page, as a degradation (`SAVE_QUOTA_REPORT`). That write
@@ -618,6 +623,7 @@ export class CrashReportService extends SharedCrashReportService {
             console.error('[crash-report] (save database closed: an IndexedDB error after it)', { where }, error);
             return true;
         }
+        if (isStorageDiskError(error)) return this.absorbDiskError(error, where);
         if (isBareTransactionAbort(error)) return this.absorbBareAbort(error, where, release);
         if (isQuotaExceededError(error)) {
             // The browser's storage is full (PMD-ONLINE-9R): a state of the
@@ -638,6 +644,34 @@ export class CrashReportService extends SharedCrashReportService {
         // A read too: RxDB's COL21 on a closed collection counts (PMD-ONLINE-1J,
         // `getTownRecords`). Still `write`: a failed call, whichever it was.
         this.reportSaveClosed('write', { at: where });
+        return true;
+    }
+
+    /**
+     * WebKit could not open an IndexedDB file on disk ("UnknownError: Unable
+     * to open database file on disk", PMD-ONLINE-G4: Mobile Safari, iOS 18.7,
+     * `where=unhandled`, most before the release was stamped). A state of the
+     * browser, never sent as an error:
+     *
+     *  - while the save is opening, or its open failed, the open reports it
+     *    once (`save/storage-unavailable`, `storage: disk`) and the
+     *    save-failed dialog tells the player: devtools and a breadcrumb only;
+     *  - with a save open (a reopen, another database) it is one degradation
+     *    a page (`SAVE_DISK_REPORT`).
+     */
+    private absorbDiskError(error: unknown, where: string): boolean {
+        if (this.deletedSave.openState() !== 'open') {
+            console.warn('[crash-report] (save storage could not open on disk, not reported: the open reports it)', { where }, error);
+            this.addBreadcrumb({
+                category: 'save',
+                message: 'IndexedDB could not open its file on disk',
+                timestamp: Date.now() / 1000,
+                data: { where },
+            });
+            return true;
+        }
+        console.error('[crash-report] (IndexedDB could not open its file on disk)', { where }, error);
+        this.captureDegradation(SAVE_DISK_REPORT.where, SAVE_DISK_REPORT.message, { at: where });
         return true;
     }
 

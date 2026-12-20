@@ -7,7 +7,8 @@ import { setReducedMotionOverride } from '../../../shared/lib/motion/reduced-mot
 import { BALANCE } from '../../../shared/config/balance.config';
 
 /**
- * The scene's half of a wild shiny's first sight (owner 2026-12-06), driven
+ * The scene's half of a shiny foe's first sight (owner 2026-12-06; a shiny
+ * boss since 2026-12-19, held until its intro is over), driven
  * through the prototype over a stand-in as `boss-recruit-roll-wiring.spec.ts`
  * does: the log line, the sound and the sparkle, once per shiny per floor,
  * off what `visibleEnemies()` (Z-targeting's rule) says the leader can see,
@@ -48,6 +49,7 @@ function floor(enemies: StandInEnemy[]) {
     const play = vi.fn(async () => undefined);
     let visible: StandInEnemy[] = [];
     let prompt = true;
+    let bossIntroDone = false;
     const visibleEnemies = vi.fn(() => visible);
     const stars: string[] = [];
     const tweens: Record<string, unknown>[] = [];
@@ -78,6 +80,7 @@ function floor(enemies: StandInEnemy[]) {
         battleSfx: { play },
         visibleEnemies,
     });
+    Object.defineProperty(scene, 'bossIntroDone', { get: () => bossIntroDone });
     const frame = () => (scene as unknown as { watchShinySightings(): void }).watchShinySightings();
     return {
         scene,
@@ -91,6 +94,7 @@ function floor(enemies: StandInEnemy[]) {
         visibleEnemies,
         see: (list: StandInEnemy[]) => void (visible = list),
         prompt: (open: boolean) => void (prompt = open),
+        introOver: () => void (bossIntroDone = true),
         sightings: () => (scene as unknown as { shinySightings: ShinySightings }).shinySightings,
     };
 }
@@ -170,14 +174,73 @@ describe('DungeonScene — a wild shiny\'s first sight', () => {
         expect(f.play).toHaveBeenCalledOnce();
     });
 
-    it('a boss, a shopkeeper and a shiny teammate are not wild shinies', () => {
+    it('a shopkeeper and a shiny teammate are not news', () => {
         const others = [
-            enemy('boss', { isShiny: true, isBoss: true }),
             enemy('keeper', { isShiny: true, isPassive: true }),
             enemy('pal', { isShiny: true, isAlly: true }),
         ];
         const f = floor(others);
         f.see(others);
+        f.frame();
+        expect(f.visibleEnemies).not.toHaveBeenCalled();
+        expect(f.play).not.toHaveBeenCalled();
+    });
+});
+
+describe('DungeonScene — a shiny boss is announced as the fight opens', () => {
+    afterEach(() => setReducedMotionOverride(undefined));
+
+    it('held under its intro, then the wild shiny\'s cue, once', () => {
+        const boss = enemy('boss-0', { isShiny: true, isBoss: true, speciesName: 'Groudon' });
+        const f = floor([boss]);
+        f.see([boss]);
+        // On the board and in sight, but its intro is still playing
+        f.frame();
+        expect(f.play).not.toHaveBeenCalled();
+        expect(f.sightings().hasSeen('boss-0')).toBe(false);
+
+        f.introOver();
+        f.frame();
+        expect(f.messages).toEqual([
+            ['dungeon.log.floor.shiny-sighted', { name: { ref: 'foe', name: 'Groudon' } }],
+        ]);
+        expect(f.play).toHaveBeenCalledExactlyOnceWith(SHINY_SIGHTING_SFX.key, { volume: SHINY_SIGHTING_SFX.volume });
+        expect(f.stars).toEqual(Array(BALANCE.shinySighting.stars).fill('✦'));
+
+        f.frame();
+        expect(f.play).toHaveBeenCalledOnce();
+    });
+
+    it('a wild shiny in sight is not held by a boss intro', () => {
+        const boss = enemy('boss-0', { isShiny: true, isBoss: true });
+        const wild = enemy('enemy-1', { isShiny: true });
+        const f = floor([boss, wild]);
+        f.see([boss, wild]);
+        f.frame();
+        expect(f.messages.map(([, params]) => params)).toEqual([{ name: { ref: 'foe', name: 'Pikachu' } }]);
+        expect(f.sightings().hasSeen('enemy-1')).toBe(true);
+        expect(f.sightings().hasSeen('boss-0')).toBe(false);
+    });
+
+    it('its next forme is the same Pokémon: no second cue', () => {
+        const boss = enemy('boss-0', { isShiny: true, isBoss: true });
+        const f = floor([boss]);
+        f.introOver();
+        f.see([boss]);
+        f.frame();
+        const next = enemy('boss-0-forme-1', { isShiny: true, isBoss: true });
+        boss.stats.hp = 0;
+        Object.assign(f.scene, { enemies: [next] });
+        f.see([next]);
+        f.frame();
+        expect(f.play).toHaveBeenCalledOnce();
+    });
+
+    it('a plain boss gets nothing, and never asks who is in sight', () => {
+        const boss = enemy('boss-0', { isBoss: true });
+        const f = floor([boss]);
+        f.introOver();
+        f.see([boss]);
         f.frame();
         expect(f.visibleEnemies).not.toHaveBeenCalled();
         expect(f.play).not.toHaveBeenCalled();

@@ -9,6 +9,7 @@ import {
     ITEM_THROW_IMPACT_KEY,
     ITEM_THROW_LAUNCH_MS,
     animateItemThrow,
+    itemThrowArcs,
     itemThrowFlightMs,
     itemThrowImpactKey,
     whirlThrower,
@@ -18,6 +19,8 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { AppEvents, EventBus } from '../../../shared/events';
 import { floorItemArt } from './dungeon-item-manager/floor-item-art';
 import { EFFECT_DEPTH_OVER, EFFECT_DEPTH_UNDER } from './particle/effect-depth';
+import { THROW_SFX, throwSfxFor } from '../../../shared/config/throw-sfx.config';
+import { BATTLE_SFX_KEYS } from '../../../shared/config/battle-sfx-keys';
 
 function setup(textureExists = true) {
     const sprite = {
@@ -244,5 +247,66 @@ describe('throw animation: reduced motion', () => {
         for (const timer of fake.timers) timer.callback();
         expect(face.mock.calls.map(call => call[0])).toEqual(['left', 'up', 'right', 'down', 'up']);
         expect(fake.timers.at(-1)!.delay).toBe(ITEM_THROW_LAUNCH_MS);
+    });
+});
+
+describe('throw animation: the launch (its sound, owner 2026-12-19)', () => {
+    it('calls onLaunch once, as the item leaves the hand after the whirl', async () => {
+        const fake = setup();
+        const onLaunch = vi.fn();
+        const animation = animateItemThrow(fake.scene as unknown as Scene, data, { direction: 'right', face: vi.fn() }, { onLaunch });
+        // Whirling: nothing has left the hand yet.
+        for (const timer of fake.timers.slice(0, -1)) timer.callback();
+        expect(onLaunch).not.toHaveBeenCalled();
+        fake.timers.at(-1)!.callback();
+        expect(onLaunch).toHaveBeenCalledOnce();
+        expect(fake.scene.tweens.add).toHaveBeenCalledOnce();
+        fake.tween().onComplete();
+        await animation;
+        expect(onLaunch).toHaveBeenCalledOnce();
+    });
+
+    it('with no thrower it launches at once; under reduced motion after the same hold', async () => {
+        const bare = setup();
+        const atOnce = vi.fn();
+        const flight = animateItemThrow(bare.scene as unknown as Scene, data, undefined, { onLaunch: atOnce });
+        expect(atOnce).toHaveBeenCalledOnce();
+        bare.tween().onComplete();
+        await flight;
+
+        const still = setup();
+        const held = vi.fn();
+        const reduced = animateItemThrow(still.scene as unknown as Scene, data, { direction: 'right', face: vi.fn() }, { reducedMotion: true, onLaunch: held });
+        expect(held).not.toHaveBeenCalled();
+        expect(still.timers.map(timer => timer.delay)).toEqual([ITEM_THROW_LAUNCH_MS]);
+        still.timers[0].callback();
+        expect(held).toHaveBeenCalledOnce();
+        still.tween().onComplete();
+        await reduced;
+    });
+
+    it('a throw cut short by shutdown before its launch makes no sound', async () => {
+        const fake = setup();
+        const onLaunch = vi.fn();
+        const animation = animateItemThrow(fake.scene as unknown as Scene, data, { direction: 'right', face: vi.fn() }, { onLaunch });
+        fake.shutdown();
+        await animation;
+        expect(onLaunch).not.toHaveBeenCalled();
+    });
+
+    it('arcs for a lob and anything that does not pierce; straight for a piercing thorn', () => {
+        expect(itemThrowArcs({ itemKey: 'gravelerock', pierce: false })).toBe(true);
+        expect(itemThrowArcs({ itemKey: 'oran_berry', pierce: false })).toBe(true);
+        expect(itemThrowArcs({ itemKey: 'iron_thorn', pierce: true })).toBe(false);
+    });
+
+    it('the sound follows the flight: the arc lob, the straight spike, both battle-rip keys the audit asks for', () => {
+        expect(throwSfxFor(true)).toBe(THROW_SFX.arc);
+        expect(throwSfxFor(false)).toBe(THROW_SFX.straight);
+        for (const sound of Object.values(THROW_SFX)) {
+            expect(BATTLE_SFX_KEYS).toContain(sound.key);
+            expect(sound.volume).toBeGreaterThan(0);
+            expect(sound.volume).toBeLessThanOrEqual(1);
+        }
     });
 });

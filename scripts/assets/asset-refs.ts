@@ -87,6 +87,9 @@ const LOOKALIKE_ICONS =
  * entry; it answers 200 since 2026-12-14 and left the list on 2026-12-16.
  * The nine lookalike icons joined it on 2026-12-19, staged under
  * `docs/art/lookalikes/cdn/` in the CDN's layout for the owner to upload.
+ * The two throw sounds went on on 2026-12-20: the game plays them from the
+ * build that adds them, and until the upload a throw is silent as before
+ * (`BattleSfxService` negative-caches the 404).
  */
 export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Berry_Oren.None.png': LOOKALIKE_ICONS,
@@ -98,6 +101,10 @@ export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Seed_Reviser.None.png': LOOKALIKE_ICONS,
     'item/Seed_Slip.None.png': LOOKALIKE_ICONS,
     'item/Seed_Via.None.png': LOOKALIKE_ICONS,
+    'sound/battle/DUN_Throw_Arc.mp3':
+        'the throw sound (epic #85, owner 2026-12-19); encoded from the rip\'s Ogg into cdn-upload/, 2026-12-20',
+    'sound/battle/DUN_Throw_Spike.mp3':
+        'the throw sound (epic #85, owner 2026-12-19); encoded from the rip\'s Ogg into cdn-upload/, 2026-12-20',
 };
 
 /**

@@ -2094,7 +2094,8 @@ half) and the old well ends on the act-complete card. The
   (`story-vow-page.ts`, beside the story box; a keeper choice with
   `vow: true`). It is still the party's vote and records the same answer
   as before. The pen sound is a stand-in, the text crawl's blip
-  (`vowPen` in `ui-sfx.config.ts`); the real one is #6495's to generate.
+  (`vowPen` in `ui-sfx.config.ts`); the real one is still to be generated
+  (doc 70's Open items, "Sound, generated").
 - **Done (item 6): festival chatter** (see below). The festival is never
   pushed, only nudged (`story.campaign.nudge.festival`).
 - **Done (§3.9, #6489; closed by the owner 2026-12-13): story beacons** on
@@ -2409,11 +2410,11 @@ that must not stop us making mechanics that use one.
   1. **Jirachi's Week** (Act 2): one real-time wait, the festival. Day 4,
      the Lantern Festival, waits for the game day after day 3; every other
      day also comes after a full dungeon clear (owner, 2026-12-06, §2.6).
-  2. *Proposed* (Act 3): after the Partner refuses Dialga, **the Long Walk
+  2. *Kept* (Act 3): after the Partner refuses Dialga, **the Long Walk
      plays at the next dusk in game time** (the day/night cycle), so the
      Partner's long walk happens at sunset. The Riven Hours stay open
      meanwhile. A wait of a few hours at most (doc 70 §15.3).
-  3. *Proposed* (Act 4): the descent into the Silent Chasm opens **the game
+  3. *Kept* (Act 4): the descent into the Silent Chasm opens **the game
      day after** the second Lantern Festival, so the town's last night
      together is a real night (doc 71 §16.3).
 
@@ -2422,7 +2423,11 @@ that must not stop us making mechanics that use one.
   2026-11-03). Both were built with their acts: the Long Walk's
   `LONG_WALK_CLOCK` (the next dusk, a banner on the Set Out gate, #1485) and
   the Chasm's `ACT4_WALK_CLOCK` (the next game day, doc 71 §21 item 12).
-  Whether to keep them is still the owner's call (§8, #5072).
+  **The owner kept both on 2026-12-19** (§8, #5072), on the condition that
+  the Team Log says when the next scene opens: while a wait holds an act,
+  its Story page row reads "Next: the story picks up at dusk." (Act 3) or
+  "…on the next game day. A new day starts at 2:00 AM New York time."
+  (Act 4), from `nextStep` in `story-journal.ts`.
 
 ### §3.8 Story in multiplayer
 
@@ -2735,8 +2740,9 @@ campaign wakes Jirachi**, its favorite, on a lunar rhythm (§4).
 
 The real-time waits for Acts 3 and 4 (§3.7) were left to the owner, to
 decide after playing Act 2's flow whether a wait adds anything (owner,
-2026-11-03). Both are built since; keeping them is still the owner's
-call.
+2026-11-03). Both are built since. **Answered 2026-12-19: keep both**
+(`LONG_WALK_CLOCK`, `ACT4_WALK_CLOCK`), with the wait shown on the Team
+Log's Story page so players know when the next scene opens (§3.7, #5072).
 
 Answered 2026-11-03 (fourth pass, after the continuity audit, §1.3):
 - **The campaign stays four acts.** The older docs (13, 14, 15, 20, 60,
@@ -2746,9 +2752,6 @@ Answered 2026-11-03 (fourth pass, after the continuity audit, §1.3):
   recommendation in §1.3).
 - **Acts 3 and 4 may be trimmed** if needed; the owner decides after
   testing Act 2.
-
-Open: whether to keep the real-time waits for Acts 3 and 4 (above; #5072,
-under Open items).
 
 Decided by the builder while building Movements 0 to 2 (2026-11-03), the
 owner may revisit:
@@ -2838,23 +2841,30 @@ the owner may revisit:
 Checked against the code on 2026-12-12. Act 2 is built and released (§3.2);
 #6489 (Team Rascal's tells, Latios by `latias-home`, Mewtwo's pay-off, the
 story beacons) was closed on 2026-12-13;
-this is what the design still leaves undone, and the owner's one open
-question.
+this is what the design still leaves undone.
 
-- #5072 **Keep or drop the real-time waits for Acts 3 and 4** (§3.7, §8).
-  The owner was to decide after playing Act 2; both are built since: the
-  Long Walk at the next dusk (`LONG_WALK_CLOCK`) and the Chasm the game day
-  after the second festival (`ACT4_WALK_CLOCK`). Awaiting the owner.
+- #5072 done **Keep or drop the real-time waits for Acts 3 and 4** (§3.7,
+  §8). Kept (owner, 2026-12-19): the Long Walk at the next dusk
+  (`LONG_WALK_CLOCK`) and the Chasm the game day after the second festival
+  (`ACT4_WALK_CLOCK`). The Team Log's Story page says when the next scene
+  opens during each wait; the Chasm's walk, a trimmable scene, said
+  nothing there until 2026-12-20 (`story-journal.spec.ts` pins both).
 - #6487 done **The Vow UI** (§3.4, §3.2 item 8): the dimmed screen, the
   page written letter by letter and the pen, in `story-vow-page.ts` beside
   the story box. Vows 1 to 3 and "Keep it." (docs 70 and 71) are asked on
   it; what each records is unchanged. The pen sound is a stand-in, the
-  text crawl's blip (`vowPen`); generating the real one is #6495.
-- #6488 **Story in a party, the rest** (§3.8): a host-driven story run in a
+  text crawl's blip (`vowPen`); generating the real one is doc 70's Open
+  items, "Sound, generated".
+- #6488 done **Story in a party** (§3.8): a host-driven story run in a
   party is built (2026-12-15: the Back Lanes chase and the Skyreach climb,
   from the square and the gate), and so is the skip for a key scene a guest
-  has already witnessed (2026-12-14, §3.8). The bullet stays open for the
-  rest of #6488.
+  has already witnessed (2026-12-14, §3.8).
+- none (proposed as a fleet ticket by job 10667) **The missed-objective
+  list on the Story page** (§3.8, "Not built"): a run's floors are the only
+  objectives the page lists today. #6488 closed without it.
+- none (decided, §3.8) Hub scenes (the square, the Landing, the café) play
+  per client from each client's own save, so a guest sees their own; they
+  are never witnessed early, so they offer no skip.
 - #6490 done **The Kecleon board quest** (`kecleon-messages`, item 5c),
   with the dinner gated on it instead of `square.post-intro` (2026-12-14,
   §3.2's built list).

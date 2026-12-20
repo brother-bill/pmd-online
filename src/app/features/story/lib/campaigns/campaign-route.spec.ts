@@ -6,6 +6,7 @@ import {
     CAMPAIGN_ROUTE,
     currentRouteAct,
     isRouteRequired,
+    isRouteStillRequired,
     requiredGroupsOf,
     requiredMet,
     routeActOf,
@@ -54,6 +55,26 @@ describe('CAMPAIGN_ROUTE (G5, R3)', () => {
         expect(one - without).toBe(1);
         expect(both).toBe(one);
         expect(routeActOf('wyvern-hill')?.act).toBe(3);
+    });
+
+    it('one dragon door stops being required once the other is cleared (player report 2026-12-19)', () => {
+        const act3 = CAMPAIGN_ROUTE[2];
+        const clearedOf = (...ids: string[]) => (id: string) => ids.includes(id);
+        // Neither cleared: both are the act's (one of two).
+        expect(isRouteStillRequired(act3, 'far-amp-plains', clearedOf())).toBe(true);
+        expect(isRouteStillRequired(act3, 'wyvern-hill', clearedOf())).toBe(true);
+        // Wyvern Hill cleared: Far Amp Plains is a side trip, Wyvern Hill stays required.
+        expect(isRouteStillRequired(act3, 'far-amp-plains', clearedOf('wyvern-hill'))).toBe(false);
+        expect(isRouteStillRequired(act3, 'wyvern-hill', clearedOf('wyvern-hill'))).toBe(true);
+        // The mirror.
+        expect(isRouteStillRequired(act3, 'wyvern-hill', clearedOf('far-amp-plains'))).toBe(false);
+        // Both cleared: the act needs neither alone.
+        expect(isRouteStillRequired(act3, 'far-amp-plains', clearedOf('wyvern-hill', 'far-amp-plains'))).toBe(false);
+        // A sole requirement stays one whatever else is cleared, and an optional place never is.
+        const sole = act3.requiredGroups.find(group => group.length === 1)![0];
+        expect(isRouteStillRequired(act3, sole, () => true)).toBe(true);
+        const optional = act3.dungeonIds.find(id => !isRouteRequired(act3, id))!;
+        expect(isRouteStillRequired(act3, optional, () => false)).toBe(false);
     });
 
     it("Act 4 is the map's road: its eight doors, six required, opened by Act 3 and never the epilogue", () => {

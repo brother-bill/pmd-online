@@ -172,6 +172,16 @@ export interface EntityAction {
      */
     targetPeerId?: string;
     /**
+     * useItem / throwItem / giveItem / sellItem: the bag stack the player
+     * picked, by index (player report 2026-12-17). The item is still named by
+     * `itemKey`; this only says which of its stacks pays, and the store's
+     * `spendStacks` ignores it when it no longer names a loose stack of that
+     * item (the bag was sorted or spent while the action waited). Local
+     * only: bag order is nobody else's business, so it never goes on the
+     * party wire or into the input log.
+     */
+    bagIndex?: number;
+    /**
      * MP world tick (doc 10 §3): an engine-injected wait that runs the
      * enemy/world phases for a completed round — never mirrored as an
      * intent and never counted as the player's own action.
@@ -658,8 +668,12 @@ export interface DungeonEntity {
     getAttackHitDelayMs?(): number;
     /** Length in ms of the attack animation now playing, start to end. */
     getAttackAnimMs?(): number;
-    /** Return the entity to its idle animation (e.g. after movement/attack phase ends). */
-    returnToIdle?(): void;
+    /**
+     * Return the entity to its idle animation (e.g. after movement/attack
+     * phase ends). A walking body finishes its walk cycle first, and while
+     * `holdWhile` answers true (the party walks on) it keeps walking.
+     */
+    returnToIdle?(holdWhile?: () => boolean): void;
     /** Refresh the row of status badges shown above the sprite. */
     updateStatusIndicator?(statuses: EntityStatus[]): void;
     /**
@@ -1169,7 +1183,15 @@ export interface DamageTrace {
 }
 
 /** Why a status shuts one move slot (`MoveSlotSnapshot.lockedBy`). */
-export type MoveLockReason = 'taunt' | 'terrified' | 'torment' | 'disable' | 'encore' | 'healBlock';
+export type MoveLockReason =
+    | 'taunt'
+    | 'terrified'
+    | 'torment'
+    | 'disable'
+    | 'encore'
+    | 'healBlock'
+    /** Blood Moon, Gigaton Hammer: used last, and that use did not fail (doc 83 §3.8). */
+    | 'repeatLockout';
 
 export interface MoveSlotSnapshot {
     name: string;
@@ -1192,9 +1214,11 @@ export interface MoveSlotSnapshot {
      * Shut by a status on the leader, and which one: Taunt and Terrified
      * judge the move's category, Torment the move last used, Disable one
      * named move, Heal Block a heal move, and Encore every move but the one
-     * it locked. The menus gray the slot and say this reason in words; the
-     * engine refuses the same casts (`TurnEngine.moveLockReason`), so the
-     * player learns it before casting, not from the log after.
+     * it locked. Not a status: Blood Moon and Gigaton Hammer shut themselves
+     * the turn after a use that did not fail (`repeatLockout`). The menus
+     * gray the slot and say this reason in words; the engine refuses the
+     * same casts (`TurnEngine.moveLockReason`), so the player learns it
+     * before casting, not from the log after.
      */
     lockedBy?: MoveLockReason;
     /**

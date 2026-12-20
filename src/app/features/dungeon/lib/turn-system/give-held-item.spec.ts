@@ -14,7 +14,7 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { DungeonTurnStore } from './dungeon-turn.store';
 import { AppEvents, EventBus } from '../../../../shared/events';
-import type { EntityAction } from './entity-types';
+import type { DungeonEntity, EntityAction } from './entity-types';
 
 /**
  * Give (doc 06 §3.5): the ground menu's per-item Give submits a `giveItem`
@@ -29,12 +29,16 @@ import type { EntityAction } from './entity-types';
  *
  * This replaced `e2e/tests/dungeon-give.spec.ts`.
  */
-function fixture(actions: EntityAction[], species = 'Charmander') {
+function fixture(
+    actions: EntityAction[],
+    species = 'Charmander',
+    opts: { bagCap?: number; allyHeld?: string } = {},
+) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({});
     const store = TestBed.inject(DungeonTurnStore);
     store.startDungeon();
-    store.setBagCap(16);
+    store.setBagCap(opts.bagCap ?? 16);
 
     const player = {
         id: 'player',
@@ -62,9 +66,29 @@ function fixture(actions: EntityAction[], species = 'Charmander') {
             return Promise.resolve(next);
         },
     };
+    // A teammate to give to, when the test names what it holds.
+    const grid = new EntityGrid();
+    const ally = {
+        id: 'ally-1',
+        speciesName: 'Pikachu',
+        pokemonId: '0025',
+        position: { x: 5, y: 5 },
+        direction: 'down' as const,
+        stats: createEntityStats('Pikachu', 10),
+        moves: ['Thunder Shock'],
+        isPlayer: false,
+        isAlly: true,
+        heldItem: opts.allyHeld ?? null,
+        heldItemSticky: false as boolean | undefined,
+        statuses: [] as { type: string; turnsLeft: number }[],
+        waitForAction: () => Promise.resolve({ type: 'wait' as const }),
+        executeAction: () => Promise.resolve(),
+        destroy: () => undefined,
+    };
+    if (opts.allyHeld !== undefined) grid.add(ally as unknown as DungeonEntity);
     const engine: TurnEngine = new TurnEngine(
         store,
-        new EntityGrid(),
+        grid,
         { getTileAt: () => null } as never,
         player as never,
         {
@@ -80,7 +104,7 @@ function fixture(actions: EntityAction[], species = 'Charmander') {
         .mockResolvedValue();
     vi.spyOn(engine as unknown as { delayMs(ms: number): Promise<void> }, 'delayMs')
         .mockResolvedValue();
-    return { engine, store, player };
+    return { engine, store, player, ally };
 }
 
 describe('giving a held item in a dungeon (doc 06 §3.5)', () => {
@@ -111,6 +135,25 @@ describe('giving a held item in a dungeon (doc 06 §3.5)', () => {
         expect(given).toEqual([
             { targetId: 'player', itemKey: 'power_band', returnedItemKey: null },
         ]);
+    });
+
+    it('gives the copy the bag pick named, and leaves the pick spent (player report 2026-12-17)', async () => {
+        const { engine, store, player } = fixture([
+            { type: 'giveItem', itemKey: 'power_band', targetId: 'player', bagIndex: 0 },
+        ]);
+        store.addToInventory('power_band', 1);
+        store.addToInventory('apple', 1);
+        store.addToInventory('power_band', 1);
+
+        await engine.run();
+
+        expect(player.heldItem).toBe('power_band');
+        // The FIRST band went, as picked; with no pick the later one would have
+        expect(store.inventory()).toEqual([
+            { itemKey: 'apple', count: 1 },
+            { itemKey: 'power_band', count: 1 },
+        ]);
+        expect(store.peekChosenStack('power_band')).toBeUndefined();
     });
 
     /** Discord, 2026-12-04/06: holding a Mega Stone did nothing and nothing said why. */
@@ -161,5 +204,93 @@ describe('giving a held item in a dungeon (doc 06 §3.5)', () => {
                 expect(store.messages().map(line => line.key)).toContain('dungeon.log.egg.kept');
             });
         }
+    });
+
+    /**
+     * Discord, 2026-12-13: a full bag, one Apple off a stack given to a
+     * teammate holding the only Farsight Specs. One off a stack frees no
+     * slot, so the Specs had nowhere to go and vanished.
+     */
+    describe('a swap into a full bag', () => {
+        const BAG_CAP = 4;
+
+        /** The bag at its cap: the given item's pile plus fillers. */
+        function fillBag(store: InstanceType<typeof DungeonTurnStore>, given: string, count: number) {
+            store.addToInventory(given, count);
+            for (const filler of ['power_band', 'joy_ribbon', 'oran_berry', 'gravelerock']) {
+                if (store.inventorySlots() >= BAG_CAP) break;
+                store.addToInventory(filler, 1);
+            }
+            expect(store.inventorySlots()).toBe(BAG_CAP);
+        }
+
+        function countOf(store: InstanceType<typeof DungeonTurnStore>, itemKey: string): number {
+            return store.inventory().reduce((n, i) => (i.itemKey === itemKey ? n + i.count : n), 0);
+        }
+
+        it('one of a 5-stack is refused, and nothing is lost', async () => {
+            const { engine, store, ally } = fixture(
+                [{ type: 'giveItem', itemKey: 'apple_red', targetId: 'ally-1' }],
+                'Charmander',
+                { bagCap: BAG_CAP, allyHeld: 'farsight_specs' },
+            );
+            fillBag(store, 'apple_red', 5);
+            const bagBefore = store.inventory();
+            const given: unknown[] = [];
+            const onGiven = (data: unknown) => void given.push(data);
+            EventBus.on(AppEvents.ITEM_GIVEN, onGiven);
+            try {
+                await engine.run();
+            } finally {
+                EventBus.off(AppEvents.ITEM_GIVEN, onGiven);
+            }
+
+            expect(ally.heldItem).toBe('farsight_specs');
+            expect(store.inventory()).toEqual(bagBefore);
+            expect(countOf(store, 'apple_red')).toBe(5);
+            expect(given).toEqual([]);
+            expect(store.messages()).toContainEqual(
+                expect.objectContaining({
+                    key: 'dungeon.log.item.give-bag-full',
+                    params: expect.objectContaining({
+                        item: 'Apple',
+                        held: 'Farsight Specs',
+                        used: BAG_CAP,
+                        max: BAG_CAP,
+                    }),
+                }),
+            );
+        });
+
+        it('a single still swaps: its slot is what the held item comes back into', async () => {
+            const { engine, store, ally } = fixture(
+                [{ type: 'giveItem', itemKey: 'apple_red', targetId: 'ally-1' }],
+                'Charmander',
+                { bagCap: BAG_CAP, allyHeld: 'farsight_specs' },
+            );
+            fillBag(store, 'apple_red', 1);
+            await engine.run();
+
+            expect(ally.heldItem).toBe('apple_red');
+            expect(countOf(store, 'apple_red')).toBe(0);
+            expect(countOf(store, 'farsight_specs')).toBe(1);
+            expect(store.inventorySlots()).toBe(BAG_CAP);
+            expect(store.messages().map(line => line.key)).toContain('dungeon.log.item.traded-held');
+        });
+
+        it('one off a stack still swaps when the held item tops up a stack it already has', async () => {
+            const { engine, store, ally } = fixture(
+                [{ type: 'giveItem', itemKey: 'apple_red', targetId: 'ally-1' }],
+                'Charmander',
+                { bagCap: BAG_CAP, allyHeld: 'oran_berry' },
+            );
+            fillBag(store, 'apple_red', 5);
+            expect(countOf(store, 'oran_berry')).toBe(1);
+            await engine.run();
+
+            expect(ally.heldItem).toBe('apple_red');
+            expect(countOf(store, 'apple_red')).toBe(4);
+            expect(countOf(store, 'oran_berry')).toBe(2);
+        });
     });
 });
