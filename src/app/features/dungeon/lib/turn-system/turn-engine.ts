@@ -1504,6 +1504,49 @@ export class TurnEngine implements TurnEngineContext {
      * carries it only above 1, where an absent count reads as 1.
      */
     private scatterItem(itemKey: string, from: GridPosition, fromBag = false, count = 1): boolean {
+        const pos = this.freeFloorItemTile(from);
+        if (!pos) return false;
+        this.dungeonState.setItemAt(pos.x, pos.y, itemKey, count);
+        EventBus.emit(AppEvents.ITEM_DROPPED, {
+            x: pos.x,
+            y: pos.y,
+            itemKey,
+            ...(count > 1 ? { count } : {}),
+            ...(fromBag ? { fromBag: true as const } : {}),
+        });
+        return true;
+    }
+
+    /**
+     * FLOOR HOST: an item the host itself orders onto the floor for the
+     * party, laid on our own board by `scatterItem`'s rule (the tile, else
+     * the nearest free one around it). Its `ITEM_DROPPED` is `replicated`,
+     * so the scene redraws it without reporting it as a `dropItem` intent:
+     * the caller hands it to `FloorHost` instead, which orders it as the
+     * host's own `itemDropped` (a teammate's Pay Day KO,
+     * `HostStrikeOutcome.drops`). Where it landed, or null when every tile
+     * around was taken.
+     */
+    layHostedItem(itemKey: string, from: GridPosition, count = 1): GridPosition | null {
+        const pos = this.freeFloorItemTile(from);
+        if (!pos) return null;
+        this.dungeonState.setItemAt(pos.x, pos.y, itemKey, count);
+        EventBus.emit(AppEvents.ITEM_DROPPED, {
+            x: pos.x,
+            y: pos.y,
+            itemKey,
+            ...(count > 1 ? { count } : {}),
+            replicated: true,
+        });
+        return pos;
+    }
+
+    /**
+     * `scatterItem`'s tile rule: `from` itself (whoever stands there), else
+     * the first walkable tile around it, never one that refuses a floor
+     * item (the stairs, one already holding an item).
+     */
+    private freeFloorItemTile(from: GridPosition): GridPosition | null {
         const candidates: GridPosition[] = [from, ...ALL_OFFSETS.map(o => ({
             x: from.x + o.x,
             y: from.y + o.y,
@@ -1511,17 +1554,9 @@ export class TurnEngine implements TurnEngineContext {
         for (const pos of candidates) {
             if (pos !== from && !this.isWalkable(pos)) continue;
             if (tileRefusesFloorItem(this.dungeonState.getTileStateAt(pos.x, pos.y))) continue;
-            this.dungeonState.setItemAt(pos.x, pos.y, itemKey, count);
-            EventBus.emit(AppEvents.ITEM_DROPPED, {
-                x: pos.x,
-                y: pos.y,
-                itemKey,
-                ...(count > 1 ? { count } : {}),
-                ...(fromBag ? { fromBag: true as const } : {}),
-            });
-            return true;
+            return { x: pos.x, y: pos.y };
         }
-        return false;
+        return null;
     }
 
     /** Fires after every world phase — bossScript runners hook in here (doc 03 §1). */
@@ -2807,9 +2842,10 @@ export class TurnEngine implements TurnEngineContext {
      * strike by our own side counts (the regular attack, a thrown item, a
      * trap never do), and only on a wild that is not a boss: a boss pays at
      * the clear, as with Collector. A teammate's KO arrives here with
-     * their mirror as the killer and drops nothing on this screen (the
-     * party's own drop is the next ticket's). A foe's Pay Day that fells
-     * one of our team drops nothing ("a foe" in the move's description).
+     * their mirror as the killer and drops nothing here: the floor host
+     * drops that pile for the party (`resolveHostedStrike`'s `payDay`). A
+     * foe's Pay Day that fells one of our team drops nothing ("a foe" in
+     * the move's description).
      * Never on a puppet, like `dropCarriedItem`. One gameplay draw, and
      * only on a Pay Day KO, so every other faint draws what it always did.
      */

@@ -100,6 +100,22 @@ export interface HostStrikeOutcome {
     swapWith?: string;
     /** The moves that hurt a foe, for the attacker's own rank points (`strikeResolved.foeHurtBy`). */
     foeHurtBy?: readonly string[];
+    /**
+     * Items the KOs left on the floor, already laid on the host's own board
+     * (a teammate's Pay Day pile, `resolveHostedStrike`). Host-local (never
+     * on the wire): `resolvedStrike` orders each as the host's own
+     * `itemDropped` behind the KOs. Never filled for the host's own strike,
+     * whose KOs drop through its engine and report themselves.
+     */
+    drops?: readonly HostStrikeDrop[];
+}
+
+/** One item a resolved strike left on the floor (`HostStrikeOutcome.drops`). */
+export interface HostStrikeDrop {
+    /** The tile it landed on, on the host's board. */
+    at: GridPos;
+    itemKey: string;
+    count: number;
 }
 
 /**
@@ -1228,7 +1244,36 @@ export class FloorHost {
             ...(outcome.foeHurtBy?.length ? { foeHurtBy: [...outcome.foeHurtBy] } : {}),
         });
         const aftermath = after.map(body => this.emit(body));
-        return this.spendAndMaybeAdvance(state, [resolved, ...aftermath, ...this.strikeSwap(state, from, outcome)]);
+        const drops = this.strikeDrops(state, outcome);
+        return this.spendAndMaybeAdvance(state, [
+            resolved,
+            ...aftermath,
+            ...drops,
+            ...this.strikeSwap(state, from, outcome),
+        ]);
+    }
+
+    /**
+     * What a strike's KOs left on the floor (`HostStrikeOutcome.drops`, a
+     * teammate's Pay Day pile), as one `itemDropped` each behind the KOs. The
+     * host already laid each on its own board, so the dropper named is the
+     * HOST: every other screen, the killer's included, materializes it, and
+     * the host skips its own copy (`FloorSyncService`, "everyone EXCEPT the
+     * dropper"). Naming the killer would hide the pile from the player who
+     * earned it. A new instance each, and a count held to `itemStackCap`,
+     * which `parse.ts` refuses above.
+     */
+    private strikeDrops(state: FloorSimState, outcome: HostStrikeOutcome): FloorEvent[] {
+        return (outcome.drops ?? []).map(drop =>
+            this.emit({
+                kind: 'itemDropped',
+                byPeerId: state.hostId,
+                at: { x: drop.at.x, y: drop.at.y },
+                itemKey: drop.itemKey,
+                count: Math.min(Math.max(1, Math.floor(drop.count)), BALANCE.itemStackCap),
+                instanceId: this.mintInstanceId(),
+            }),
+        );
     }
 
     /**
