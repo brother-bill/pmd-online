@@ -402,20 +402,34 @@
  *     Sky's intangible mobility does; `terrain-traversal.ts` cites the ROM;
  *     written for 20 as #3163 and folded in here). `traversalFor` sets
  *     `chasm` for a Ghost, so `livesOnSecondary` (`enemy-spawner.ts`) admits
- *     Ghosts to a chasm tile's pool on every dungeon whose theme tags give a
- *     chasm (`secondaryTerrainFor`: sky or space, no fire). In the registry
- *     that is 17 of them: Pitfall Valley, Northern Range, Sky Tower, Meteor
- *     Cave, Temporal Tower, Spacial Rift, The Nightmare, Sky Peak Summit,
- *     Hidden Land, Sky Peak Pass, Wyvern Hill, Sky Peak 7th Pass, Spacial
- *     Cliffs, Solar Cave, Moonlit Courtyard, Hidden Highland and Future
- *     Temporal Tower. A chasm tile whose pool held a Ghost now draws one
+ *     Ghosts to a chasm tile's pool on every dungeon that draws a chasm:
+ *     Sky Tower, Spacial Rift, The Nightmare, Chasm Cave, Chasm Cave Depths
+ *     and Mystery Jungle Depths, by the tileset rule below.
+ *     A chasm tile whose pool held a Ghost now draws one
  *     (or draws over a longer list), and a pool that was empty, which
  *     spawned nothing and drew nothing, now draws, so those floors' wild
  *     Pokémon and every gameplay draw after the first such tile can differ.
  *     Tiles, floor items, traps, buried items and spawn tiles are untouched
  *     by that half, so no floor-purity fingerprint moved for it: none of
  *     them picks a species.
- *     A v20 code's floor may hold traps or wild Pokémon a v21 floor lacks,
- *     so it is refused by name.
+ *     Secondary terrain is what the tileset draws (2026-12-19, a Discord
+ *     report; `secondaryTerrainFor`), no longer what the dungeon's theme
+ *     tags say, and 19 dungeons changed kind. Chasm → water: Pitfall Valley,
+ *     Northern Range, Meteor Cave, Temporal Tower, Sky Peak Summit, Hidden
+ *     Land, Sky Peak Pass, Wyvern Hill, Sky Peak 7th Pass, Spacial Cliffs,
+ *     Solar Cave, Moonlit Courtyard, Hidden Highland and Future Temporal
+ *     Tower. Lava → water: Steam Cave and Golden Chamber. Water → chasm:
+ *     Chasm Cave, Chasm Cave Depths and Mystery Jungle Depths. The kind
+ *     decides which species `livesOnSecondary` admits to a secondary tile,
+ *     so those floors' wild Pokémon, and every gameplay draw after the
+ *     first such tile, can differ. The generator lays the same tiles, items
+ *     and traps either way, so no floor-purity fingerprint moved.
+ *     Shinies are rarer (owner 2026-12-19): the stream's coat draw compares
+ *     against 1/1024 for a wild Pokémon (1/256) and for a legendary (1/512).
+ *     It is still one draw a spawn, so every species, level and later draw
+ *     stays the seed's. Only a run with no contents salt (the Weekly Trial)
+ *     wears the stream's coat; every other run rolls its own.
+ *     A v20 code's floor may hold traps, wild Pokémon or a shiny a v21 floor
+ *     lacks, so it is refused by name.
  */
 export const GENERATOR_VERSION = 21;
