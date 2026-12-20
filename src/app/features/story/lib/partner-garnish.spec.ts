@@ -13,7 +13,9 @@ import { speciesVariantKey } from './story-script';
  * beat never garnishes every line, and a variant has all three packs.
  */
 
-type Tree = { readonly [key: string]: Tree | string };
+interface Tree {
+    readonly [key: string]: Tree | string;
+}
 
 function flatten(node: Tree, path = '', out = new Map<string, string>()): Map<string, string> {
     for (const [key, child] of Object.entries(node)) {
