@@ -28,7 +28,13 @@ function scene(leader: DungeonEntity, opts: { party: boolean; enemies?: DungeonE
         run: { dungeon: () => DUNGEON },
         session: { isActive: () => opts.party },
         playerAdapter: leader,
-        turnEngine: { getAllAllies: () => [], getAllEnemies: () => opts.enemies ?? [] },
+        // The scene settles Neutralizing Gas before it reads the weather
+        // abilities (`floorWeatherBoardVerdicts`); no holder stands here.
+        turnEngine: {
+            getAllAllies: () => [],
+            getAllEnemies: () => opts.enemies ?? [],
+            settleNeutralizingGas: () => undefined,
+        },
         dungeonTurnStore: {
             weather: () => sky,
             setWeather: (type: WeatherType, remainingTurns: number) => { sky = { type, remainingTurns }; },

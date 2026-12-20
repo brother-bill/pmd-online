@@ -209,7 +209,9 @@ export function estimateStrike(
         move.category === 'Physical' &&
         hasStatus(attacker, 'burn') &&
         !hasActiveAbility(attacker, 'Guts');
-    const screen = screenScalarFor(target, move.category, attacker);
+    // A screen breaker (Brick Break, `breaksScreens`) takes the screens off
+    // before its own hit lands, so it is never halved by them.
+    const screen = !typeless && getMoveMechanics(name).breaksScreens ? 1 : screenScalarFor(target, move.category, attacker);
     const floor = floorConditionDamageScale(conditions, effectType, name, attacker, target);
 
     let total = 0;

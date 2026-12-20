@@ -18,13 +18,14 @@ import { parseArgs } from 'node:util';
 import { APP_DIR, launchBrowser, loadChromium, nextFrames, openClient, serveStatic, sleep, until } from '../title-capture/lib.mjs';
 import { CARD, LAYOUT, SAFE_MARGIN, TAGLINE, composeInPage } from './compose.mjs';
 import { toPalettePng } from './palette-png.mjs';
+import { SQUARE_V5_PREFIX, liveSquareV5Files } from '../lib/square-v5-live.mjs';
 import { CROWD, NIGHT_HOUR, PLAZA_FRAME, PLAZA_ZOOM, placementProblems, screenRect, WALKER } from './crowd.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT = join(HERE, 'out');
 const CDN = 'https://assets.tahatime.com';
-/** The live square's contract: its colliders and stations are what the crowd is checked against. */
-const SQUARE_CONTRACT = `${CDN}/feature/hub-world/square-v5/square-v5.json`;
+/** The live square's contract (the hashed name its manifest gives): its colliders and stations are what the crowd is checked against. */
+const squareContractUrl = async () => `${CDN}/${SQUARE_V5_PREFIX}/${(await liveSquareV5Files(CDN)).contract}`;
 /** The title screen's wordmark (`BOOT_WORDMARK_2X`, title-registry.ts). */
 const WORDMARK = `${CDN}/feature/ui/wordmark@2x.png`;
 /** Beats spent before Play, so no cutscene owns the square (`HUB_ENTRY_BEATS`, e2e/helpers/boot.ts). */
@@ -112,7 +113,7 @@ async function stageCrowd(page) {
 }
 
 async function shootPlaza(browser, url) {
-    const contract = JSON.parse((await fetchBytes(SQUARE_CONTRACT)).toString('utf8'));
+    const contract = JSON.parse((await fetchBytes(await squareContractUrl())).toString('utf8'));
     const problems = placementProblems(contract, CROWD);
     if (problems.length > 0) throw new Error(`the crowd breaks the square's rules:\n  ${problems.join('\n  ')}`);
 

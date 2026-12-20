@@ -954,3 +954,298 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     }
 };
+
+/** A collection retired from the save (doc 74 §4.4), as a pre-merge save last stored it. */
+export interface RetiredSaveSchemaEntry {
+    /** Its `pmdLocal` kind. */
+    kind: string;
+    /** The first commit that held this exact schema; null if it was never committed. */
+    commit: string | null;
+    /** The last committed schema of its export, whole. */
+    schema: Record<string, unknown> & {
+        version: number;
+        primaryKey: string;
+        properties: Record<string, unknown>;
+    };
+}
+
+/** The retired section (doc 74 §7.1): keyed by collection name, in fold order. */
+export const RETIRED_SAVE_SCHEMAS: Record<string, RetiredSaveSchemaEntry> = {
+    "quizAnswers": {
+        "kind": "quiz",
+        "commit": "3f8faf7e",
+        "schema": {
+            "version": 1,
+            "primaryKey": "id",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "maxLength": 100
+                },
+                "questionId": {
+                    "type": "string"
+                },
+                "selectedOption": {
+                    "type": "number"
+                },
+                "timestamp": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "questionId",
+                "selectedOption",
+                "timestamp"
+            ]
+        }
+    },
+    "pmdInstall": {
+        "kind": "install",
+        "commit": "fcc31b5c",
+        "schema": {
+            "version": 0,
+            "primaryKey": "id",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "maxLength": 16
+                },
+                "installId": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "sentAt": {
+                    "type": [
+                        "string",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "installId",
+                "createdAt"
+            ]
+        }
+    },
+    "pmdUnlockLedger": {
+        "kind": "unlock",
+        "commit": "3aeb9cb6",
+        "schema": {
+            "version": 0,
+            "primaryKey": "id",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "maxLength": 64
+                },
+                "kind": {
+                    "type": "string",
+                    "maxLength": 24
+                },
+                "unlockId": {
+                    "type": "string",
+                    "maxLength": 96
+                },
+                "occurredAt": {
+                    "type": "string",
+                    "maxLength": 40
+                },
+                "snapshot": {
+                    "type": "object"
+                },
+                "status": {
+                    "type": "string",
+                    "maxLength": 16
+                },
+                "sentAt": {
+                    "type": "string",
+                    "maxLength": 40
+                }
+            },
+            "required": [
+                "id",
+                "kind",
+                "unlockId",
+                "occurredAt",
+                "snapshot",
+                "status"
+            ]
+        }
+    },
+    "pmdFurnitureTransfers": {
+        "kind": "transfer",
+        "commit": "47d9363a",
+        "schema": {
+            "version": 0,
+            "primaryKey": "id",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "maxLength": 128
+                },
+                "itemId": {
+                    "type": "string",
+                    "maxLength": 64
+                },
+                "direction": {
+                    "type": "string"
+                },
+                "instanceId": {
+                    "type": "string",
+                    "maxLength": 64
+                },
+                "expectOwned": {
+                    "type": "number"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "outcome": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "settledAt": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "itemId",
+                "direction",
+                "instanceId",
+                "expectOwned",
+                "status",
+                "createdAt"
+            ]
+        }
+    },
+    "pmdTrades": {
+        "kind": "trade",
+        "commit": "b5f99c13",
+        "schema": {
+            "version": 0,
+            "primaryKey": "id",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "maxLength": 64
+                },
+                "role": {
+                    "type": "string"
+                },
+                "phase": {
+                    "type": "string"
+                },
+                "h": {
+                    "type": "number"
+                },
+                "out": {
+                    "type": "array",
+                    "items": {
+                        "type": "array"
+                    }
+                },
+                "in": {
+                    "type": "array",
+                    "items": {
+                        "type": "array"
+                    }
+                },
+                "expectOut": {
+                    "type": "object"
+                },
+                "outTaken": {
+                    "type": "boolean"
+                },
+                "peerKey": {
+                    "type": "string"
+                },
+                "peerName": {
+                    "type": "string"
+                },
+                "peerSpecies": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "number"
+                },
+                "settledAt": {
+                    "type": [
+                        "number",
+                        "null"
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "role",
+                "phase",
+                "h",
+                "out",
+                "in",
+                "expectOut",
+                "peerName",
+                "peerSpecies",
+                "createdAt"
+            ]
+        }
+    },
+    "pmdPendingGrants": {
+        "kind": "grant",
+        "commit": "8ba9ceeb",
+        "schema": {
+            "version": 0,
+            "primaryKey": "id",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "maxLength": 128
+                },
+                "itemId": {
+                    "type": "string",
+                    "maxLength": 64
+                },
+                "qty": {
+                    "type": "number"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "outcome": {
+                    "type": "string"
+                },
+                "expectQty": {
+                    "type": "number"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "settledAt": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "itemId",
+                "qty",
+                "status",
+                "createdAt"
+            ]
+        }
+    }
+};

@@ -2114,7 +2114,8 @@ export class EnemyAI {
          * and ranks below a decoy. An Invisible holder is still walked past
          * by the checks below: standing out is no use to one nobody can see.
          * Read through `heldBonuses`, so Klutz turns it off. A party peer's
-         * mirror holds the item its last `CombatSheet` named.
+         * mirror holds the item its presence names (`hi`) from the first
+         * tick, and its last `CombatSheet` re-states it.
          */
         let gaggle: DungeonEntity | undefined;
         let gaggleDist = Infinity;

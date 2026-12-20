@@ -3133,7 +3133,7 @@
             },
             "acquisition": {
                 "protocol-unsupported": "El Registro del Gremio ya no tramita reclutas de esta versión del juego. Recarga para actualizar; hasta entonces, los reclutas se unen a tu equipo sin sello.",
-                "catalog-mismatch": "Los archivos de mazmorras del Registro del Gremio han cambiado desde que se cargó el juego. Recarga para actualizar; hasta entonces, los reclutas se unen a tu equipo sin sello.",
+                "catalog-mismatch": "Los archivos de mazmorras del Registro del Gremio no coinciden con esta versión del juego. Por ahora, los reclutas se unen a tu equipo sin sello. Si el juego ofrece una actualización, acéptala.",
                 "dungeon-unknown": "El Registro del Gremio no tramita reclutas de esta mazmorra. Los reclutas de aquí se unen a tu equipo sin sello.",
                 "run-day-cap": "El Registro del Gremio ya ha abierto hoy todos los expedientes de expedición que puede para ti. Los reclutas se unen a tu equipo sin sello hasta mañana.",
                 "run-unknown": "El Registro del Gremio no tiene expediente para esta expedición. Este recluta se une a tu equipo sin sello.",
@@ -3223,7 +3223,8 @@
                 "pond": "Pesca del estanque",
                 "vault": "Del Trade Post",
                 "gift": "Regalo del staff",
-                "minecraft": "De Minecraft"
+                "minecraft": "De Minecraft",
+                "egg": "Nacido de un Huevo"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",
@@ -5440,7 +5441,8 @@
                             "gamepad": "Mantén {{strike}} para subir la franja; suéltalo para bajarla.",
                             "touch": "Mantén pulsado el botón (o cualquier punto del lago) para subir la franja; suelta para bajarla."
                         }
-                    }
+                    },
+                    "hideResult": "Ocultar este mensaje"
                 },
                 "button": {
                     "log": "Registro",
@@ -5741,7 +5743,6 @@
                 "aria": "Movimientos que puede usar {{name}}",
                 "on": "Activado",
                 "off": "Desactivado",
-                "row_aria": "{{move}}, {{state}}",
                 "hint": "{{name}} nunca usa un movimiento desactivado. Con todos desactivados, usa un ataque normal.",
                 "set_off": "{{name}} ya no usará {{move}}.",
                 "set_on": "{{name}} vuelve a poder usar {{move}}."
@@ -7058,6 +7059,17 @@
             },
             "buyback": {
                 "empty": "{{keeper}}: «Hoy no me has vendido nada. Guardo las cinco últimas cosas que me vendas hasta la próxima reposición, y puedes recomprarlas aquí por el doble de lo que pagué.»"
+            },
+            "tm-learners": {
+                "checking": "Comprobando cuáles de tus Pokémon pueden aprenderlo…",
+                "can": "Pueden aprenderlo: {{names}}.",
+                "knows": "Ya lo conocen: {{names}}.",
+                "none": "Ninguno de tus Pokémon puede aprenderlo.",
+                "none-other": "Ninguno de tus otros Pokémon puede aprenderlo.",
+                "separator": ", ",
+                "and-more": "{{names}} y {{more}} más",
+                "cell": "{{count}} de tus Pokémon pueden aprenderlo",
+                "cell-none": "ninguno de tus Pokémon puede aprenderlo"
             }
         },
         "dungeon": {
@@ -7866,7 +7878,8 @@
                 "where": "{{station}}, a partir de {{inputs}}",
                 "where-tools": "{{station}} con {{tools}}, a partir de {{inputs}}",
                 "scroll": "{{where}}; receta de un pergamino"
-            }
+            },
+            "tm-others": "Tus otros Pokémon que pueden aprenderlo: {{names}}."
         },
         "moves": {
             "link": {
@@ -9546,6 +9559,7 @@
                 "duplicate": "Ya habías aceptado ese rescate.",
                 "expedition": "Tienes una expedición pendiente. Termínala o abandónala antes de aceptar trabajos nuevos.",
                 "full": "Tu lista de trabajos está llena. Termina o abandona uno primero.",
+                "rescues_full": "Ya llevas {{count}} rescates, los que caben en una expedición. Termina uno o renuncia a él primero.",
                 "locked": "Aún no has llegado a esa mazmorra, así que no puedes partir hacia ella.",
                 "own_run": "Ese es el código de tu propio equipo. Tiene que venir otra persona a buscarte.",
                 "wrong_kind": "Ese código no es una petición de ayuda."
@@ -11488,6 +11502,7 @@
                 "claimed-items": "¡Has reclamado {{money}}P + {{rp}} RP + {{items}}!",
                 "expedition": "Tienes una expedición pendiente. Termínala o abandónala antes de aceptar trabajos nuevos.",
                 "full": "Ya llevas {{count}} misiones. Termina o abandona una primero.",
+                "rescues-full": "Ya llevas {{count}} rescates, los que caben en una expedición. Termina uno o renuncia a él primero.",
                 "rescue-claimed": "¡Rescate reclamado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
                 "rescue-revived": "Tu equipo está a salvo. Reanuda la expedición en {{dungeon}} desde la pestaña Expediciones.",
                 "rescue-taken": "¡Rescate aceptado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
@@ -11546,6 +11561,10 @@
                 "received-storage": "¡Has recibido un Huevo! Tu bolsa está llena, así que te espera en la pestaña Huevos del almacén de Kangaskhan. Llévalo por una mazmorra para ayudarlo a eclosionar.",
                 "not-received": "Solo puedes llevar un Huevo, así que este trabajo no te ha dado ninguno.",
                 "unreadable": "Ahora mismo no se ha podido revisar el Huevo de este trabajo. Comprueba tu conexión y vuelve a entregarlo."
+            },
+            "recruit": {
+                "joined": "¡{{species}} estaba tan agradecido por el rescate que se ha unido a tu equipo! Te espera en el almacén de Kangaskhan.",
+                "roster-full": "{{species}} quería unirse a tu equipo, pero tu plantel está lleno ({{cap}} Pokémon)."
             }
         },
         "turn-in-summary": {
@@ -17102,7 +17121,6 @@
         },
         "sentry_duty": {
             "clue": {
-                "footprint": "Su huella está en la puerta.",
                 "type_one": "Es de tipo {{type}}.",
                 "type_two": "Es de tipo {{type}} y {{type2}}.",
                 "weight": {
@@ -17134,6 +17152,8 @@
                 "start": "Hacer la guardia",
                 "not_now": "Ahora no",
                 "clues": "Pistas",
+                "footprint": "Huella",
+                "no_footprint": "Sin huella",
                 "choose": "¿Quién está en la puerta?",
                 "ruled_out": "Descartado",
                 "leave": "Dejar la guardia",
@@ -19196,7 +19216,8 @@
                 "ability-given": "¡{{ability}} de {{name}} pasó a {{target}}!",
                 "ability-swapped": "¡{{ability}} de {{name}} intercambió habilidades con {{target}}! Ahora {{name}} tiene {{copied}}.",
                 "received": "¡{{ability}} de {{name}} tomó {{copied}} de {{source}}!",
-                "traced": "¡{{ability}} de {{name}} copió {{copied}} de {{target}}!"
+                "traced": "¡{{ability}} de {{name}} copió {{copied}} de {{target}}!",
+                "neutralizing-gas": "¡{{ability}} de {{name}} llenó el piso! ¡Las habilidades de los demás Pokémon dejaron de funcionar!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",
@@ -19333,6 +19354,7 @@
                 "switched-places": "¡{{name}} cambió de sitio con {{target}}!",
                 "called-move": "¡El movimiento de {{name}} se convirtió en {{move}}!",
                 "defogged": "¡La protección de {{name}} se disipó!",
+                "screens-broken": "¡{{move}} rompió la barrera de {{name}}!",
                 "grudge": "¡{{name}} guarda rencor!",
                 "healing-wish-cost": "¡{{name}} entregó sus propias fuerzas por su equipo!",
                 "left-at-one-hp": "¡A {{name}} solo le queda 1 PS!",
@@ -19375,6 +19397,11 @@
                 "threw": "¡{{name}} lanzó {{item}}!",
                 "throw-landed": "{{item}} cayó al suelo.",
                 "throw-vanished": "Salió volando por los aires y desapareció.",
+                "placed": "Dejaste {{item}} a tus pies.",
+                "placed-many": "Dejaste {{count}} × {{item}} a tus pies.",
+                "place-stairs": "No se puede dejar nada en la escalera. Sal de ella para dejar {{item}}.",
+                "place-occupied": "Ya hay algo aquí. Ve a un sitio vacío para dejar {{item}}.",
+                "place-missing": "No queda {{item}} en la bolsa para dejar.",
                 "throw-hit": "¡{{item}} golpeó a {{name}}!",
                 "throw-bounced": "{{item}} rebotó en {{name}}...",
                 "throw-caught": "¡{{name}} atrapó {{item}}!",
@@ -19820,6 +19847,7 @@
                 "raid-all-claimed": "{{name}} hace una reverencia al equipo, pero aquí todos se han ganado ya su confianza esta semana.",
                 "raid-peer-won": "✨ ¡{{name}} eligió a un compañero que aún no se lo había ganado!",
                 "boss-declined": "{{name}} te vio marchar...",
+                "boss-owned-party": "{{name}} quería unirse, pero ya tienes uno. En un grupo, un jefe solo se une a quienes no lo tienen.",
                 "trial-prize": "✨ ¡Prueba {{trial}} superada! ¡{{name}} variocolor fue enviado al almacén!"
             },
             "party": {
@@ -20065,9 +20093,9 @@
                 "moves": "Movimientos",
                 "items": "Objetos",
                 "throw": "Lanzar",
+                "place": "Dejar",
                 "give_to": "Dar a…",
                 "unstuck": "Desatascar",
-                "hits-allies": " · alcanza a aliados",
                 "coop": "Conexión",
                 "options": "Opciones",
                 "rest": "Descansar (guardar y salir)",
@@ -20101,6 +20129,7 @@
                     "use": "Usar {{item}}",
                     "throw": "Lanzar {{item}}",
                     "give": "Dar {{item}}",
+                    "place": "Dejar {{item}}",
                     "take": "Quitar {{item}}",
                     "sell": "Vender {{item}}",
                     "wait": "Esperar",
@@ -20221,7 +20250,12 @@
                     "room": "Sala",
                     "self": "Uno mismo"
                 },
-                "sealed": "Sellado"
+                "sealed": "Sellado",
+                "row": {
+                    "power_aria": "potencia {{power}}",
+                    "linked_next": "enlazado con el siguiente movimiento",
+                    "linked_previous": "enlazado con el movimiento anterior"
+                }
             },
             "party": {
                 "online": "En línea",

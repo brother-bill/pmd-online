@@ -46,6 +46,7 @@ import type {
     LogLine,
 } from '../../lib/turn-system';
 import {
+    bagFace,
     downedTargetRows,
     itemNeedsPartyTarget,
     itemRestoresOneMove,
@@ -53,6 +54,7 @@ import {
     moveRestoreRows,
     partyTargetRows,
 } from '../../../../shared/lib/items/item-target';
+import { bagItemActions, defaultBagAction, type ItemAction } from '../../lib/bag-actions/bag-actions';
 import type {
     MoveRestoreRow,
     PartyTargetMember,
@@ -92,6 +94,14 @@ import {
 import { describeMove, moveRankAria, moveRankDetail, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
 import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
+import { MoveRowComponent } from '../../../../shared/components/move-row/move-row.component';
+import { moveRowAriaLabel, moveRowFacts } from '../../../../shared/components/move-row/move-row-label';
+import type {
+    MoveRowChain,
+    MoveRowFacts,
+    MoveRowLabelParts,
+    MoveRowPp,
+} from '../../../../shared/components/move-row/move-row-label';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import {
@@ -244,11 +254,8 @@ type MenuDirection = 'up' | 'down' | 'left' | 'right';
  */
 interface GroundRow {
     readonly run: () => void;
-    /** The right-hand column: a count, a cooldown, what a member holds, PP. */
+    /** The right-hand column: a count, a cooldown, what a member holds. */
     readonly fact?: string;
-    readonly factClass?: 'item-count' | 'move-pp';
-    /** A fact that reads as empty (a move out of PP). */
-    readonly factEmpty?: boolean;
     /** A glyph before the label: the chain bracket, or the standing order. */
     readonly mark?: string;
     /** A room-wide move: listed, or armed (someone is in the blast now). */
@@ -258,18 +265,32 @@ interface GroundRow {
      * before the fact. Its words are in the row's `ariaLabel` too.
      */
     readonly rank?: MoveRankProgress;
+    /**
+     * A move: the row is drawn as `app-move-row` (doc 85 §3), with `mark`
+     * (the chain bracket) outside it and the "Hits allies" tag and `rank`
+     * inside it, and no `fact`.
+     */
+    readonly move?: GroundMoveRow;
+}
+
+/** What a move page's row hands `app-move-row`. */
+interface GroundMoveRow extends MoveRowFacts {
+    readonly name: string;
+    readonly pp: MoveRowPp | null;
+    /** The state word, translated, or ''. */
+    readonly state: string;
+    readonly stateAlert: boolean;
 }
 
 type GroundOption = LibGameMenuOption<GroundRow>;
 
-/** A row of an item's action list (`itemActions`). */
-type ItemAction = 'Use' | 'Give' | 'Throw' | 'Sell' | 'Quick';
 
 /** The item submenu's verbs, by the action each row runs. */
 const ITEM_ACTION_KEYS: Readonly<Record<ItemAction, string>> = {
     Use: 'dungeon.hud.menu.use',
     Give: 'dungeon.hud.menu.give',
     Throw: 'dungeon.hud.menu.throw',
+    Place: 'dungeon.hud.menu.place',
     Sell: 'dungeon.hud.menu.sell',
     Quick: 'dungeon.hud.menu.quick',
 };
@@ -308,6 +329,7 @@ function groundRow(
         PokePurseComponent,
         BagSortButtonComponent,
         MoveRankMeterComponent,
+        MoveRowComponent,
     ],
     template: `
         @if (menuState() !== 'closed') {
@@ -440,18 +462,33 @@ function groundRow(
                      never colour alone (WCAG 1.4.1). Written tight, so the
                      row reads "name" and not " name ". -->
                 <ng-template [libGameMenuRow]="rows()" let-row>
+                    <!-- A move (doc 85 §3): the bracket stays outside the
+                         row, the Hits allies tag and the rank go inside it
+                         as its trailing marks. The row's aria-label says
+                         all of it in words (moveRowAriaLabel). -->
+                    @if (row.value?.move; as move) {
+                    <span class="move-entry">@if (row.value?.mark; as mark) {<span
+                        class="link-mark" aria-hidden="true">{{ mark }}</span>}<app-move-row
+                        [name]="move.name"
+                        [type]="move.type"
+                        [category]="move.category"
+                        [power]="move.power"
+                        [pp]="move.pp"
+                        [state]="move.state"
+                        [stateAlert]="move.stateAlert">
+                        @if (row.value?.allyWarn; as warn) {
+                        <span class="ally-warn" [class.armed]="warn === 'armed'">{{ t('dungeon.hud.move.hits_allies') }}</span>
+                        }
+                        @if (row.value?.rank; as rank) {
+                        <app-move-rank-meter [progress]="rank" />
+                        }
+                    </app-move-row></span>
+                    } @else {
                     <span class="item-name">@if (row.value?.mark; as mark) {<span
-                        class="link-mark" aria-hidden="true">{{ mark }}</span>}{{ row.label }}@if (row.value?.allyWarn; as warn) {<span
-                        class="ally-warn" [class.armed]="warn === 'armed'">{{ t('dungeon.hud.menu.hits-allies') }}</span>}</span>
-                    <!-- A move's rank (doc 87 §7): drawn here, and in words
-                         in the row's aria-label, which names the row. -->
-                    @if (row.value?.rank; as rank) {
-                    <app-move-rank-meter [progress]="rank" />
-                    }
+                        class="link-mark" aria-hidden="true">{{ mark }}</span>}{{ row.label }}</span>
                     @if (row.value?.fact; as fact) {
-                    <span
-                        [class]="row.value?.factClass ?? 'item-count'"
-                        [class.empty]="row.value?.factEmpty === true">{{ fact }}</span>
+                    <span class="item-count">{{ fact }}</span>
+                    }
                     }
                 </ng-template>
             </lib-game-menu>
@@ -561,6 +598,8 @@ function groundRow(
                list, and brighten it when someone is in the blast right now. */
             .ally-warn {
                 color: var(--pmd-warn);
+                font-size: 0.86em;
+                white-space: nowrap;
             }
 
             .ally-warn.armed {
@@ -579,18 +618,18 @@ function groundRow(
                 color: var(--pmd-gold);
             }
 
-            .move-pp {
-                opacity: 0.7;
-                font-size: calc(12px * var(--ui-font-scale, 1));
-            }
-
-            /* A light red: Material's 500 (#f44336) was 3.7:1 on the panel,
-               under AA for a 12px label, and this has to clear 4.5:1 on the
-               cursor row's wash too, at the gradient's light end
-               (menu-panel.layout.spec). */
-            .move-pp.empty {
-                color: var(--dhud-pp-out);
-                opacity: 1;
+            /* A move page's row (doc 85 §3): the bracket, then
+               app-move-row across the rest. The row's line box is the
+               label's own (0.625 em is under the 24 CSS px floor's
+               content box), so the badge and glyph center on it and
+               overhang into the row's padding: a move row is the height
+               of every other row. */
+            .move-entry {
+                display: flex;
+                align-items: center;
+                flex: 1 1 auto;
+                min-width: 0;
+                --move-row-block-size: calc(var(--pmd-ground-row-line) * 1em);
             }
 
             /* Sticky pile (doc 30 §1.4). The dim is the SECOND signal — the
@@ -707,16 +746,9 @@ export class DungeonGroundMenuComponent {
      * has another stack to tell it from (`pickedStack`).
      */
     private pendingBagIndex: number | undefined;
-    protected readonly itemActions = computed(() => {
-        const item = getItemDef(this.pendingItemKey());
-        const actions: ItemAction[] =
-            item && isThrowOnlyItem(item) ? ['Give', 'Throw'] : ['Use', 'Give', 'Throw'];
-        if (this.canSell()) actions.push('Sell');
-        // Last, so Use / Throw keep their rows (#6105): any item may go in a
-        // quick slot, ammunition included.
-        actions.push('Quick');
-        return actions;
-    });
+    protected readonly itemActions = computed(() =>
+        bagItemActions(getItemDef(this.pendingItemKey()), this.canSell()),
+    );
 
     private readonly quickSlots = inject(QuickSlotsService);
 
@@ -1070,11 +1102,6 @@ export class DungeonGroundMenuComponent {
 
     protected readonly restoreRows = computed<MoveRestoreRow[]>(() => moveRestoreRows(this.restoreTargetSlots()));
 
-    /** "Ember, 10/35 PP" — the two columns as one string for a reader. */
-    protected restoreAriaLabel(row: MoveRestoreRow): string {
-        return `${row.name}, ${this.targetFact(row)}`;
-    }
-
     // ─── Restore ‹move›'s PP : from the move's side (#6373 part 1) ───
 
     /** The leader's move the restore page is about ('' when it is shut). */
@@ -1145,15 +1172,22 @@ export class DungeonGroundMenuComponent {
                 return this.allyMoveRows();
             case 'moves':
                 return this.moveRows();
-            case 'link-moves':
-                return this.linkRows().map(row =>
-                    groundRow(row.name, () => this.chooseLinkRow(row.index), {
+            // Each move as its row (doc 85 §3), what choosing it does as the
+            // state word: Linked, Link…, or the refusal in words.
+            case 'link-moves': {
+                const slots = this.arrangedSlots();
+                return this.linkRows().map(row => {
+                    const slot = slots[row.index];
+                    const pp = slot ? { now: slot.currentPp, max: slot.maxPp } : null;
+                    const move = this.groundMoveRow(row.name, pp, row.fact, row.refused);
+                    return groundRow(row.name, () => this.chooseLinkRow(row.index), {
                         mark: row.mark,
-                        fact: row.fact,
+                        move,
                         refused: row.refused,
-                        ariaLabel: row.aria,
-                    }),
-                );
+                        ariaLabel: this.moveRowAria(move, { states: [row.aria], chain: row.chain }),
+                    });
+                });
+            }
             case 'link-partner':
                 return this.partnerRows().map(row =>
                     groundRow(row.name, () => this.choosePartner(row.index), {
@@ -1185,15 +1219,21 @@ export class DungeonGroundMenuComponent {
             // page shows, with the PP column that matters here. A full slot is
             // refused rather than removed (doc 29 §3.2): the PP a move already
             // has is exactly what a player is comparing.
-            case 'restore-move':
-                return this.restoreRows().map(row =>
-                    groundRow(row.name, () => this.restoreMove(row.name), {
-                        fact: this.targetFact(row),
-                        factClass: 'move-pp',
+            case 'restore-move': {
+                const slots = this.restoreTargetSlots();
+                return this.restoreRows().map((row, i) => {
+                    const slot = slots[i];
+                    const pp = slot ? { now: slot.currentPp, max: slot.maxPp } : null;
+                    // A full slot says so as its state word, and is refused.
+                    const full = row.disabled ? this.targetFact(row) : '';
+                    const move = this.groundMoveRow(row.name, pp, full);
+                    return groundRow(row.name, () => this.restoreMove(row.name), {
+                        move,
                         refused: row.disabled,
-                        ariaLabel: this.restoreAriaLabel(row),
-                    }),
-                );
+                        ariaLabel: this.moveRowAria(move, { states: [full] }),
+                    });
+                });
+            }
             // A stuck pile is refused rather than removed (doc 29 §3.2): it
             // answers its press with the bag's own sticky line.
             case 'restore-pp':
@@ -1305,7 +1345,7 @@ export class DungeonGroundMenuComponent {
         // ‹move›'s PP" on top of this page. A sealed or locked move stays
         // refused, since PP would not make it usable.
         const rows = this.moveSlots().map((slot, i) =>
-            groundRow(`${slot.name}${this.moveSlotMark(slot)}`, () => {
+            groundRow(slot.name, () => {
                 if (isDryMove(slot)) this.openRestorePp(slot.name, 'push');
                 else this.selectMove(slot.name);
             }, {
@@ -1314,14 +1354,8 @@ export class DungeonGroundMenuComponent {
                 mark: this.linkGlyph(i) || undefined,
                 // Room-wide moves hit teammates too (canon) — flagged in the
                 // list, and brighter when someone is in the blast right now.
-                allyWarn: slot.hitsAllies
-                    ? (slot.alliesInBlast ?? 0) > 0
-                        ? 'armed'
-                        : 'listed'
-                    : undefined,
-                fact: `${slot.currentPp}/${slot.maxPp}`,
-                factClass: 'move-pp',
-                factEmpty: slot.currentPp <= 0,
+                allyWarn: this.allyWarnOf(slot),
+                move: this.leaderMoveRow(slot),
                 rank: moveRankProgressFor(slot.name, slot.rankPoints) ?? undefined,
             }),
         );
@@ -2197,9 +2231,11 @@ export class DungeonGroundMenuComponent {
             const linked = links[index] === true;
             const mark = this.linkGlyph(index, slots) || undefined;
             const name = slot.name;
+            // The break sentence names both moves, so a linked row does
+            // not say its chain again; any other says where the bracket is.
             if (linked) {
                 return {
-                    index, name, mark, linked, refused: false,
+                    index, name, mark, linked, refused: false, chain: null as MoveRowChain,
                     fact: this.t('story.moves.link.linked'),
                     aria: this.t('story.moves.link.aria.break', { first: name, second: moves[index + 1] }),
                     refusal: null as 'full' | 'no-box' | null,
@@ -2207,9 +2243,9 @@ export class DungeonGroundMenuComponent {
             }
             const full = !moves.some((_, other) => joinRefusal(moves, links, index, other) === null);
             const refusal = full ? 'full' : this.linkUnaffordable() ? 'no-box' : null;
-            const inChain = mark ? `, ${this.t('story.moves.link.aria.in-chain')}` : '';
             return {
                 index, name, mark, linked, refused: refusal !== null, refusal,
+                chain: refusal === 'full' ? null : this.chainOf(index, slots),
                 fact: refusal === 'full'
                     ? this.t('story.moves.link.full')
                     : refusal === 'no-box'
@@ -2218,8 +2254,8 @@ export class DungeonGroundMenuComponent {
                 aria: refusal === 'full'
                     ? this.t('story.moves.link.aria.full', { move: name, max: BALANCE.maxLinkedMoves })
                     : refusal === 'no-box'
-                      ? `${this.t('story.moves.link.aria.pick-needs-box', { move: name, item: this.linkBoxName })}${inChain}`
-                      : `${this.t('story.moves.link.aria.pick', { move: name })}${inChain}`,
+                      ? this.t('story.moves.link.aria.pick-needs-box', { move: name, item: this.linkBoxName })
+                      : this.t('story.moves.link.aria.pick', { move: name }),
             };
         });
     });
@@ -2321,21 +2357,69 @@ export class DungeonGroundMenuComponent {
         return '';
     }
 
-    /** "Ember, 10 of 20 PP, part of a linked chain" — the glyph, in words. */
+    /**
+     * "Ember, Fire, Special, power 40, 10 of 20 PP, linked to the next
+     * move": the leader's move row in words (doc 85 §3), its states, the
+     * bracket and the rank included.
+     */
     protected moveAriaLabel(index: number): string {
         const slot = this.moveSlots()[index];
         if (!slot) return '';
-        const parts = [
-            `${slot.name}${this.moveSlotMark(slot)}`,
-            this.t('dungeon.hud.move.pp_aria', { current: slot.currentPp, max: slot.maxPp }),
-        ];
-        if (isDryMove(slot)) parts.push(this.t('dungeon.hud.move.restore_aria'));
-        if (slot.sealed) parts.push(this.t('story.moves.link.aria.sealed'));
-        if (slot.lockedBy) parts.push(this.t(MOVE_LOCK_REASON_KEYS[slot.lockedBy]));
-        if (this.linkGlyph(index)) parts.push(this.t('story.moves.link.aria.in-chain'));
-        const rank = this.rankAria(slot);
-        if (rank) parts.push(rank);
-        return parts.join(', ');
+        const states: string[] = [];
+        if (isDryMove(slot)) states.push(this.t('dungeon.hud.move.restore_aria'));
+        if (slot.sealed) states.push(this.t('story.moves.link.aria.sealed'));
+        if (slot.lockedBy) states.push(this.t(MOVE_LOCK_REASON_KEYS[slot.lockedBy]));
+        const warn = this.allyWarnOf(slot);
+        if (warn) states.push(this.t('dungeon.hud.move.hits_allies'));
+        if (warn === 'armed') states.push(this.t('dungeon.hud.moves.allies'));
+        return this.moveRowAria(this.leaderMoveRow(slot), {
+            states,
+            chain: this.chainOf(index),
+            rank: this.rankAria(slot),
+        });
+    }
+
+    /** A room-wide move's tag: listed, or armed while a teammate is in the blast. */
+    private allyWarnOf(slot: MoveSlotSnapshot): GroundRow['allyWarn'] {
+        if (!slot.hitsAllies) return undefined;
+        return (slot.alliesInBlast ?? 0) > 0 ? 'armed' : 'listed';
+    }
+
+    /** What `app-move-row` draws for a move: its registry facts, its PP and its state word. */
+    private groundMoveRow(name: string, pp: MoveRowPp | null, state = '', stateAlert = false): GroundMoveRow {
+        return { name, ...moveRowFacts(name), pp, state, stateAlert };
+    }
+
+    /**
+     * The leader's move row: the word for why it cannot be used as it
+     * stands (a Seal Trap, a status's lock, no PP), in the alert color and
+     * never in color alone.
+     */
+    private leaderMoveRow(slot: MoveSlotSnapshot): GroundMoveRow {
+        const state = slot.sealed
+            ? this.t('dungeon.hud.moves.sealed')
+            : slot.lockedBy
+              ? this.t(MOVE_LOCK_WORD_KEYS[slot.lockedBy])
+              : isDryMove(slot)
+                ? this.t('dungeon.hud.moves.no_pp')
+                : '';
+        return this.groundMoveRow(slot.name, { now: slot.currentPp, max: slot.maxPp }, state, state !== '');
+    }
+
+    /** A move row's accessible name (`moveRowAriaLabel`), with this page's states. */
+    private moveRowAria(row: GroundMoveRow, extra: Pick<MoveRowLabelParts, 'states' | 'chain' | 'rank'>): string {
+        return moveRowAriaLabel({ ...row, ...extra }, (key, params) => this.t(key, params));
+    }
+
+    /**
+     * Where slot `index` sits in a chain, as `linkGlyph` draws it: linked
+     * into the next move (the bracket's top or middle), the chain's foot,
+     * or neither.
+     */
+    private chainOf(index: number, slots: readonly MoveSlotSnapshot[] = this.moveSlots()): MoveRowChain {
+        if (!BALANCE.linkedMovesEnabled) return null;
+        if (slots[index]?.linkedToNext === true) return 'next';
+        return index > 0 && slots[index - 1]?.linkedToNext === true ? 'previous' : null;
     }
 
     /** A slot's rank in words for its row's name ("Rank 2 of 5, 32 of 50 points"), or '' with no rank shown. */
@@ -2355,16 +2439,6 @@ export class DungeonGroundMenuComponent {
         if (!slot) return rest;
         const detail = moveRankDetail(slot.name, slot.rankPoints, (key, params) => this.t(key, params));
         return detail ? `${detail} — ${rest}` : rest;
-    }
-
-    /**
-     * The mark after a move row's name, as drawn: " (sealed)" for a Seal
-     * Trap, the status's word for a slot a status shuts (" (Taunted)").
-     */
-    private moveSlotMark(slot: MoveSlotSnapshot): string {
-        if (slot.sealed) return ` ${this.t('dungeon.hud.move.sealed')}`;
-        if (slot.lockedBy) return ` ${this.t('dungeon.hud.move.locked', { reason: this.t(MOVE_LOCK_WORD_KEYS[slot.lockedBy]) })}`;
-        return '';
     }
 
     /** Open Link Moves for the leader ('') or a partner (its id). */
@@ -2762,22 +2836,21 @@ export class DungeonGroundMenuComponent {
             const slot = slots[i];
             const pp =
                 slot && Number.isFinite(slot.currentPp) && Number.isFinite(slot.maxPp)
-                    ? { current: slot.currentPp, max: slot.maxPp }
+                    ? { now: slot.currentPp, max: slot.maxPp }
                     : null;
-            const aria = [this.t('story.party.moves.row_aria', { move, state })];
-            if (pp) aria.push(this.t('dungeon.hud.move.pp_aria', pp));
-            // The partner's own chain bracket (owner 2026-12-06), in words
-            // too: a glyph alone is not a name.
-            if (mark) aria.push(this.t('story.moves.link.aria.in-chain'));
-            const rankAria = this.rankAria(slot);
-            if (rankAria) aria.push(rankAria);
+            // On / Off is the state word, Off in the alert color (and an
+            // empty PP column's own red), never color alone.
+            const row = this.groundMoveRow(move, pp, state, isOff);
             return groundRow(move, () => this.toggleAllyMove(move), {
-                // A space, not a dot: the game font has no middle dot.
-                fact: pp ? `${pp.current}/${pp.max} ${state}` : state,
-                factClass: 'move-pp',
-                factEmpty: isOff || pp?.current === 0,
+                move: row,
                 mark: mark || undefined,
-                ariaLabel: aria.join(', '),
+                // The partner's own chain bracket (owner 2026-12-06), in words
+                // too: a glyph alone is not a name.
+                ariaLabel: this.moveRowAria(row, {
+                    states: [state],
+                    chain: this.chainOf(i, slots),
+                    rank: this.rankAria(slot),
+                }),
                 rank: slot ? (moveRankProgressFor(slot.name, slot.rankPoints) ?? undefined) : undefined,
             });
         });
@@ -3081,8 +3154,7 @@ export class DungeonGroundMenuComponent {
         }
         this.menuState.set('item-action');
         this.playSound('menuConfirm');
-        const def = getItemDef(itemKey);
-        const preferred = def && isThrowOnlyItem(def) ? 'Throw' : 'Use';
+        const preferred = defaultBagAction(getItemDef(itemKey));
         this.selectedIndex.set(Math.max(0, this.itemActions().indexOf(preferred)));
     }
 
@@ -3091,6 +3163,7 @@ export class DungeonGroundMenuComponent {
             case 'Use': this.useSelectedItem(); break;
             case 'Give': this.openGiveTargets(); break;
             case 'Throw': this.throwPending(); break;
+            case 'Place': this.placePending(); break;
             case 'Sell': this.sellSelectedItem(); break;
             case 'Quick': this.openQuickSlotPicker(); break;
         }
@@ -3181,7 +3254,10 @@ export class DungeonGroundMenuComponent {
                 return;
             }
         } else if (def && itemNeedsPartyTarget(def) && this.targetMembers().length > 1) {
-            this.openUseTargets(def.effect.kind === 'teach-move' ? def.effect.move : null);
+            // The bag face's TM, not the item's own effect (doc 06 §3.12): a
+            // lookalike asks what its counterpart asks, all the way down.
+            const face = bagFace(def).effect;
+            this.openUseTargets(face.kind === 'teach-move' ? face.move : null);
             return;
         }
         // No "who?" to ask — but an Elixir still has a "which move?" to ask,
@@ -3198,7 +3274,9 @@ export class DungeonGroundMenuComponent {
         // A PP item opens on whoever needs it most (#6373 option B); every
         // other item keeps the leader on row 0. The rows are the members, in
         // order (`partyTargetRows`), so the index is the row's.
-        if (getItemDef(this.pendingItemKey())?.effect.kind === 'restore-pp') {
+        // A Mix Elixir opens where the Max Elixir it wears would (`bagFace`).
+        const def = getItemDef(this.pendingItemKey());
+        if (def && bagFace(def).effect.kind === 'restore-pp') {
             this.selectedIndex.set(emptiestMemberIndex(this.targetMembers()));
         }
         this.tmProbe = tmMove ? this.loadLearnability(tmMove) : Promise.resolve();
@@ -3380,6 +3458,18 @@ export class DungeonGroundMenuComponent {
     /** Throw whatever the item-action submenu is open on. */
     protected throwPending(): void {
         this.throwItem(this.pendingItemKey(), this.stackChoice(this.pendingItemKey(), this.pendingBagIndex));
+    }
+
+    /**
+     * Place whatever the item-action submenu is open on, on the leader's own
+     * tile: the stack the player picked when the item has several (#3095).
+     * The engine owns the refusals (`place-item.ts`: the stairs, an item
+     * already there), says them in the log and re-prompts without spending
+     * the turn, so the menu can close either way.
+     */
+    protected placePending(): void {
+        this.actionService.submitAction({ type: 'placeItem', itemKey: this.pendingItemKey(), ...this.pickedStack() });
+        this.closeMenu();
     }
 
     private throwItem(itemKey: string, bagIndex: number | undefined): void {

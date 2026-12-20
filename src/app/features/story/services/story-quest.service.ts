@@ -33,7 +33,9 @@ export class StoryQuestService {
 
     async accept(quest: StoryQuestDef): Promise<StoryQuestAcceptance> {
         const mission = storyQuestToMission(quest);
-        const result = await this.save.acceptMission(mission);
+        const accepted = await this.save.acceptMission(mission);
+        // The rescue cap counts player rescues only, which a quest never is.
+        const result = accepted === 'rescues-full' ? 'full' : accepted;
         if (result === 'accepted') {
             if (quest.handsOver) await this.handOver(quest.handsOver, mission.id);
             this.dialogs.open<StoryTextDialogComponent, StoryTextData>(StoryTextDialogComponent, {

@@ -557,6 +557,71 @@ describe('AppUpdateService', () => {
             expect(service.prompting()).toBe(false);
         });
 
+        describe('any other sign of a stale build takes the same path (#7062: a Register catalog mismatch)', () => {
+            it('off a floor, saves and reloads once; on a floor, puts the prompt up', async () => {
+                const off = armed();
+                await off.service.staleBuildSuspected();
+                expect(off.save).toHaveBeenCalledOnce();
+                expect(off.reload).toHaveBeenCalledOnce();
+                expect(sessionStorage.getItem(STALE_CHUNK_RELOAD_KEY)).toBe(OLD_MAIN);
+
+                TestBed.resetTestingModule();
+                sessionStorage.clear();
+                const on = armed({ held: true });
+                await on.service.staleBuildSuspected();
+                expect(on.reload).not.toHaveBeenCalled();
+                expect(on.service.prompting()).toBe(true);
+            });
+
+            it('the served build being the running one changes nothing: no reload, no prompt', async () => {
+                const { service, reload, save } = armed({ served: { version: '2026.12.08+3261e8f', main: OLD_MAIN } });
+                await service.staleBuildSuspected();
+                expect(save).not.toHaveBeenCalled();
+                expect(reload).not.toHaveBeenCalled();
+                expect(service.prompting()).toBe(false);
+            });
+
+            it('acts on a comparison the caller already made, without asking the server again', async () => {
+                const { service, reload } = armed();
+                const servedBuild = vi.mocked(TestBed.inject(BuildVersionService).servedBuild);
+                const check = await service.compareServedBuild();
+                expect(check).toEqual({ running: { version: '2026.12.08+3261e8f', main: OLD_MAIN }, served: NEW_SERVED, verdict: 'other' });
+                servedBuild.mockClear();
+                await service.staleBuildSuspected(check);
+                expect(servedBuild).not.toHaveBeenCalled();
+                expect(reload).toHaveBeenCalledOnce();
+            });
+
+            it('never a second reload per build across a chunk miss and a mismatch, in either order', async () => {
+                // One tab: the chunk miss reloads; a mismatch while it saves shares that reload.
+                let saved!: () => void;
+                const tab = armed({ save: () => new Promise<void>(resolve => { saved = resolve; }) });
+                const miss = tab.service.chunkFailed();
+                await settle();
+                const mismatch = tab.service.staleBuildSuspected();
+                saved();
+                await Promise.all([miss, mismatch]);
+                expect(tab.reload).toHaveBeenCalledOnce();
+
+                // The page that comes back on the same build meets a mismatch: no reload.
+                TestBed.resetTestingModule();
+                const back = armed();
+                await back.service.staleBuildSuspected();
+                await settle();
+                expect(back.reload).not.toHaveBeenCalled();
+
+                // The other order: a mismatch already reloaded away from this build, then a chunk misses.
+                TestBed.resetTestingModule();
+                sessionStorage.clear();
+                sessionStorage.setItem(STALE_CHUNK_RELOAD_KEY, OLD_MAIN);
+                const after = armed();
+                await after.service.chunkFailed();
+                expect(after.reload).not.toHaveBeenCalled();
+                expect(after.save).not.toHaveBeenCalled();
+                expect(after.service.prompting()).toBe(true);
+            });
+        });
+
         it('a lazy route whose chunk is gone asks at once; any other navigation error does not', () => {
             setup();
             const chunkFailed = vi.spyOn(TestBed.inject(AppUpdateService), 'chunkFailed').mockResolvedValue();

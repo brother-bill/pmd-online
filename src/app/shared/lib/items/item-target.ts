@@ -1,5 +1,11 @@
 import { BALANCE } from '../../config/balance.config';
-import { lookalikeCounterpart, type ItemDef, type ItemEffect, type LookalikeVariant } from '../../config/item-registry';
+import {
+    isThrowOnlyItem,
+    lookalikeCounterpart,
+    type ItemDef,
+    type ItemEffect,
+    type LookalikeVariant,
+} from '../../config/item-registry';
 import { logLine, type LogLine } from '../log-line/log-line';
 import { statLabel } from '../log-line/stat-label';
 import { chebyshev } from '../grid/grid-util';
@@ -53,16 +59,45 @@ const PARTY_TARGETED_EFFECTS: ReadonlySet<ItemEffect['kind']> = new Set([
 ]);
 
 /**
- * Which lookalikes (doc 06 §3.12) ask "who?". A lookalike asks the question
- * its counterpart asks, so the bag menu never gives the disguise away: the
- * Oren Berry asks like the Oran Berry, the Mix Elixir like the Max Elixir,
- * the Via Seed like the Vile Seed and the Dough Seed like the Doom Seed. The
- * Reviser Seed asks what the Reviver Seed asks, which is nothing here: it is
- * deliberately not `itemRevivesTeammate`, so no body list ever offers it.
- * Two counterparts are never used from the bag (the Gravelerock and the
- * Geo Pebble are ammunition), so those two follow their effect: the
- * Gravelyrock's species check needs an eater, and the Gone Pebble's tears
- * are its user's own. A mapped record, so a new variant decides.
+ * The registry row whose bag affordances an item wears (doc 06 §3.12): its
+ * "who?", the rows that answer it, and where the cursor starts.
+ *
+ * A lookalike wears its counterpart's, so the bag never gives the disguise
+ * away. That holds whatever the lookalike's own effect kind is: the Oren
+ * Berry asks like the Oran Berry, and the Dropeye Seed (an `apply-status`
+ * seed) like the Eyedrop Seed, the Wander Gummi like the Wonder Gummi. What
+ * RUNS is still the lookalike's own effect, on whoever was picked
+ * (`ItemUseHandler.resolveUseTarget` asks `itemNeedsPartyTarget`, which reads
+ * this face).
+ *
+ * Two exceptions, both Explorers of Sky's own:
+ *
+ * - A counterpart that is never used from the bag (`isThrowOnlyItem`: the
+ *   Gravelerock and the Geo Pebble are ammunition) has no bag face to wear,
+ *   while the Gravelyrock is food in Sky and the Gone Pebble is used from
+ *   the bag. They keep their own effect's answers (`LOOKALIKE_TARGETED`)
+ *   and their own action list.
+ * - The Reviser Seed asks what the Reviver Seed asks of the PARTY list
+ *   (nothing), but never offers the fallen-teammate list:
+ *   `itemRevivesTeammate` stays the effect's, so no body is ever offered a
+ *   seed that cannot revive it.
+ *
+ * An item with no counterpart row (everything that is not a lookalike, and
+ * the Gaggle Specs and No-Slip Cap, whose counterparts this game lacks) is
+ * its own face.
+ */
+export function bagFace(def: ItemDef): ItemDef {
+    const counterpart = lookalikeCounterpart(def);
+    return counterpart && !isThrowOnlyItem(counterpart) ? counterpart : def;
+}
+
+/**
+ * Which lookalikes ask "who?" when they wear no bag face of their own
+ * (`bagFace`): today the Gravelyrock, whose species check needs an eater,
+ * and the Gone Pebble, whose tears are its user's own. Every other variant
+ * asks what its counterpart asks and never reads this table, but each row
+ * still says what its own effect would ask. A mapped record, so a new
+ * variant decides.
  */
 const LOOKALIKE_TARGETED: Readonly<Record<LookalikeVariant, boolean>> = {
     'hurt-eater': true,
@@ -77,6 +112,8 @@ const LOOKALIKE_TARGETED: Readonly<Record<LookalikeVariant, boolean>> = {
 /** Does using this item mean choosing WHICH party member it lands on? */
 export function itemNeedsPartyTarget(def: ItemDef | undefined): boolean {
     if (!def) return false;
+    const face = bagFace(def);
+    if (face !== def) return itemNeedsPartyTarget(face);
     if (def.effect.kind === 'lookalike') return LOOKALIKE_TARGETED[def.effect.variant];
     return PARTY_TARGETED_EFFECTS.has(def.effect.kind);
 }
@@ -216,6 +253,14 @@ export function partyTargetRow(
     member: PartyTargetMember,
     learnable: TmLearnability = {},
 ): PartyTargetRow {
+    // A lookalike shows its counterpart's row, fact and refusal alike
+    // (`bagFace`): an Oren Berry offered to a Pokémon at full HP is refused
+    // as an Oran Berry would be, and a Dropeye Seed offered to a Pokémon
+    // with nothing in its eyes as an Eyedrop Seed would be. The Mix Elixir
+    // too: every row is the Max Elixir's, a Linoone's or not, as Explorers
+    // of Sky shows nothing (owner, 2026-12-15).
+    const face = bagFace(def);
+    if (face !== def) return partyTargetRow(face, member, learnable);
     const row = (fact: LogLine, disabled = false): PartyTargetRow => ({
         id: member.id,
         name: member.name,
@@ -286,22 +331,11 @@ export function partyTargetRow(
             return row(fact, disabled);
         }
 
-        // A lookalike shows its counterpart's row, fact and refusal alike:
-        // an Oren Berry offered to a Pokémon at full HP is refused as an
-        // Oran Berry would be. With no targeted counterpart (the Gravelyrock
-        // looks like ammunition) it is the level, the row's plain glance.
-        // The Mix Elixir too: every row is the Max Elixir's, a Linoone's or
-        // not, as Explorers of Sky shows nothing (owner, 2026-12-15).
-        case 'lookalike': {
-            const counterpart = lookalikeCounterpart(def);
-            return counterpart && itemNeedsPartyTarget(counterpart)
-                ? partyTargetRow(counterpart, member, learnable)
-                : row(logLine('story.bag.target.level', { level: member.stats.level }));
-        }
-
         // `stat-stage` (Violent / Vile Seed) moves a stage on whoever eats it
         // and can always do so — the stage clamp is the engine's to print.
-        // The level is the useful glance for picking.
+        // The level is the useful glance for picking. So it is for a
+        // lookalike with no bag face (the Gravelyrock looks like
+        // ammunition, `bagFace`).
         default:
             return row(logLine('story.bag.target.level', { level: member.stats.level }));
     }

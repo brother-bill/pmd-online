@@ -144,7 +144,7 @@ describe('ground item actions', () => {
         // bag holds two Oran Berry stacks, and the one picked pays (player
         // report 2026-12-17).
         view.key('Enter');
-        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.quick']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.place', 'dungeon.hud.menu.quick']);
         view.key('Enter');
         expect(view.submitAction).toHaveBeenCalledWith({ type: 'useItem', itemKey: 'oran_berry', bagIndex: 7 });
     });
@@ -152,7 +152,7 @@ describe('ground item actions', () => {
     for (const itemKey of ['gravelerock', 'iron_thorn', 'silver_spike']) {
         it(`${itemKey} omits Use and keyboard selection reaches Throw`, () => {
             const view = render(itemKey);
-            expect(view.labels()).toEqual(['dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.quick']);
+            expect(view.labels()).toEqual(['dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.place', 'dungeon.hud.menu.quick']);
             view.key('ArrowDown');
             view.key('Enter');
             expect(view.submitAction).toHaveBeenCalledWith({ type: 'throwItem', itemKey });
@@ -161,7 +161,7 @@ describe('ground item actions', () => {
 
     it('gamepad wraps over the visible actions and can sell on the shop carpet', () => {
         const view = render('gravelerock', true);
-        expect(view.labels()).toEqual(['dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.sell', 'dungeon.hud.menu.quick']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.place', 'dungeon.hud.menu.sell', 'dungeon.hud.menu.quick']);
         // Up from the first row wraps to the last (Quick slot…), and on to Sell
         view.pad.next({ type: 'down', action: 'dungeonGroundMenuUp' });
         view.pad.next({ type: 'down', action: 'dungeonGroundMenuUp' });
@@ -177,7 +177,7 @@ describe('ground item actions', () => {
 
     it('edible items retain Use as the first action', () => {
         const view = render('blast_seed');
-        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.quick']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.place', 'dungeon.hud.menu.quick']);
         view.key('Enter');
         expect(view.submitAction).toHaveBeenCalledWith({ type: 'useItem', itemKey: 'blast_seed' });
     });
@@ -277,14 +277,14 @@ describe('ground menu — Use on… (the item target picker)', () => {
         expect(view.rows()).toHaveLength(2);
         view.key('Escape');
         expect(view.submitAction).not.toHaveBeenCalled();
-        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.quick']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.place', 'dungeon.hud.menu.quick']);
     });
 
     it('Backspace steps back to the item actions, cursor on Use', () => {
         const view = render('elixir', false, { leader: LEADER, allies: [ALLY()] });
         view.key('Enter');
         view.key('Backspace');
-        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.quick']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.place', 'dungeon.hud.menu.quick']);
         expect(view.rows()[0].matches('.selected, .active')).toBe(true);
         expect(view.submitAction).not.toHaveBeenCalled();
     });
@@ -365,9 +365,11 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
     it('a solo leader is asked which move, and the pick rides the action', () => {
         const view = render('elixir', false, { leader: LEADER(), allies: [] });
         view.key('Enter');
+        // Each slot as its move row (doc 85 §3): PP now/max, and a full
+        // slot says so as its state word.
         expect(view.labels()).toEqual([
-            'Scratchstory.bag.target.pp',
-            'Emberstory.bag.target.pp-full',
+            'Scratch405/35',
+            'Emberstory.bag.target.pp-full4025/25',
         ]);
         expect(view.rows()[0].matches('.selected, .active')).toBe(true);
         expect(view.submitAction).not.toHaveBeenCalled();
@@ -432,7 +434,10 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
         view.key('Enter');
         const full = view.rows()[1];
         expect(full.getAttribute('aria-disabled')).toBe('true');
-        expect(full.getAttribute('aria-label')).toBe('Ember, story.bag.target.pp-full');
+        expect(full.getAttribute('aria-label')).toBe(
+            'Ember, Fire, story.moveDetails.category.Special, dungeon.hud.moves.row.power_aria, ' +
+                'dungeon.hud.move.pp_aria, story.bag.target.pp-full',
+        );
 
         full.click();
         view.fixture.detectChanges();
@@ -449,14 +454,14 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
         expect(view.rows()).toHaveLength(2);
         view.key('Escape');
         expect(view.submitAction).not.toHaveBeenCalled();
-        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.quick']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.place', 'dungeon.hud.menu.quick']);
     });
 
     it('Backspace steps back to the item actions, cursor on Use', () => {
         const view = render('elixir', false, { leader: LEADER() });
         view.key('Enter');
         view.key('Backspace');
-        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.quick']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.place', 'dungeon.hud.menu.quick']);
         expect(view.rows()[0].matches('.selected, .active')).toBe(true);
         expect(view.submitAction).not.toHaveBeenCalled();
     });
@@ -485,8 +490,8 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
         expect(view.rows()[1].matches('.selected, .active')).toBe(true);
         view.key('Enter');
         expect(view.labels()).toEqual([
-            'Tacklestory.bag.target.pp-full',
-            'Vine Whipstory.bag.target.pp',
+            'Tacklestory.bag.target.pp-full4035/35',
+            'Vine Whip451/25',
         ]);
         expect(view.rows()[1].matches('.selected, .active')).toBe(true);
 
@@ -602,7 +607,7 @@ describe('ground menu — Use on… (a fallen teammate)', () => {
         view.key('Enter');
         view.key('Escape');
         expect(view.submitAction).not.toHaveBeenCalled();
-        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.quick']);
+        expect(view.labels()).toEqual(['dungeon.hud.menu.use', 'dungeon.hud.menu.give', 'dungeon.hud.menu.throw', 'dungeon.hud.menu.place', 'dungeon.hud.menu.quick']);
     });
 
     it('the gamepad walks the body list and A confirms', () => {

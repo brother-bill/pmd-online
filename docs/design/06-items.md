@@ -687,8 +687,9 @@ plain damage today:
   on sale on 2026-12-14, with pmd-contracts' Trade Post tables regenerated
   for them in pmd-shared (a new disc changes those tables). Expanding Force stays
   held, because it does not spread on Psychic Terrain (the range category).
-  Psychic Fangs stays held too, because it does not break screens (the
-  protection category, with Brick Break).
+  Psychic Fangs was held because it did not break screens; it does since
+  #7114 (2026-12-19, Brick Break's rule) and reads `same`, so it waits only
+  for its disc (`AWAITING_CONTRACTS`).
 - Alluring Voice, Burning Jealousy, Fire Pledge, Grass Pledge, Water Pledge,
   Flip Turn, Grassy Glide, Poltergeist, Supercell Slam, Temper Flare and Tera
   Blast: unchecked when this section was written, and in no doc-83 row,
@@ -902,10 +903,14 @@ Open item below.
   #6499, Agility, Air Slash and Bug Buzz stay on sale, and #6508, the board's
   band is left as it is, so every disc here is unique and a 5★ notice's
   reward only.
-- #5461 Expanding Force and Psychic Fangs are held until their range and
-  protection category fixes land (#6320's check of 2026-12-13 found the
-  difference); each joins the list by the rule when its doc-83 row reads
-  `same`.
+- #5461 Expanding Force is held until its range category fix lands
+  (#6320's check of 2026-12-13 found the difference); it joins the list by
+  the rule when its doc-83 row reads `same`.
+- #7114 Psychic Fangs' check reads `same` since its screen break was built
+  (2026-12-19), and it waits for its Scarlet and Violet row as Supercell
+  Slam does: the row, `pnpm run generate:market-items` into pmd-shared and
+  the pointer bump land together, and the name comes out of
+  `AWAITING_CONTRACTS`.
 - #6320 done: Stored Power and Ice Spinner read `same` since #6320 and are
   sold since 2026-12-14: their Scarlet and Violet rows, `pnpm run
   generate:market-items` into pmd-shared and the pointer bump landed
@@ -950,7 +955,7 @@ them and a counter only ever buys one back.
 | Dropeye Seed | Eyedrop Seed | seed | Dropeye: the leader sees only the hallway box, even in a room | 0 | 6 |
 | Gaggle Specs | Goggle Specs | held | foes target the holder first | 0 | 350 |
 | Gone Pebble | Geo Pebble | throwable | used: the user sobs, then Endures; thrown: 10 damage, lobbed | 0 | 2 |
-| Gravelyrock | Gravelerock | food | Sudowoodo and Bonsly: +10 IQ, +10 belly, max belly +5 when full | 50 | 5 |
+| Gravelyrock | Gravelerock | food | anyone: +11 belly, max belly +5 when full; Sudowoodo and Bonsly also +10 IQ | 50 | 5 |
 | Mix Elixir | Max Elixir | drink | all PP, for a Linoone only | 250 | 25 |
 | No-Slip Cap | No-Stick Cap | held | bag items turn sticky over time | 0 | 550 |
 | Oren Berry | Oran Berry | berry | the eater takes 10 damage | 50 | 5 |
@@ -992,10 +997,18 @@ Sky has no identify mechanic, so neither does this game:
   turned into "...?". The Gaggle Specs and the No-Slip Cap have no
   counterpart row, so `lookalike.disguise` holds that sentence in our own
   words (no Sky text is copied).
-- The bag's target picker asks what the counterpart asks, and shows its
-  row, refusals included (`item-target.ts`, `LOOKALIKE_TARGETED`). The
-  Gravelyrock and the Gone Pebble imitate ammunition, so they follow their
-  effect: the Gravelyrock picks an eater, the Gone Pebble acts on its user.
+- The dungeon bag wears the counterpart's face (`bagFace` in
+  `item-target.ts`), whatever the lookalike's own effect kind: the same
+  action list (`bagItemActions`), the same "who?", the counterpart's rows
+  with their refusals, and the cursor where the counterpart puts it. The
+  Dropeye Seed asks "who?" as the Eyedrop Seed does, and the Wander Gummi
+  as the Wonder Gummi does; what lands on the pick is the lookalike's own
+  effect. `lookalike-bag-face.spec.ts` sweeps every row with a
+  `lookalike.of`. Two exceptions, both Sky's: the Gravelyrock and the Gone
+  Pebble imitate ammunition, which has no Use, so they keep their own Use
+  and follow their effect (the Gravelyrock picks an eater, the Gone Pebble
+  acts on its user, `LOOKALIKE_TARGETED`). And the Reviser Seed is never
+  offered to a fallen teammate, a list the Reviver Seed opens.
 - The truth (`lookalike.truth`) is the wiki's alone: one "Lookalike items"
   table (`LOOKALIKE_TABLE`), on the items page of both the in-game wiki and
   the static site. No category table lists a lookalike, since there its row
@@ -1037,9 +1050,9 @@ reads `foesTargetFirst` through `heldBonuses()`:
 - A decoy (a Substitute body, Follow Me) still wins over a holder.
 - An Invisible holder is walked past like any Invisible body.
 - Klutz turns it off, as it does every passive held item.
-- On the floor host a party peer's mirror counts from the first strike
-  that peer makes there: its held item arrives in the `CombatSheet`, and
-  presence does not carry one.
+- On the floor host a party peer's mirror counts from the first presence
+  tick: presence carries the held item's id (`hi`, 2026-12-19), and each
+  `CombatSheet` re-states it.
 
 ### Reviser Seed, No-Slip Cap and Y-Ray Specs (2026-12-15)
 
@@ -1161,7 +1174,7 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
 | Oren Berry | the eater takes 10 (`lookalike.hurt`); +5 | the target takes 10; a knock-out is the thrower's, and on a party floor the host counts it as the hit's damage |
 | Via Seed | "See-ya!", then the Warp Seed's warp; +5 | the target says it and warps (not a host-owned foe on a puppet's board) |
 | Mix Elixir | a Linoone (a regional forme too): all PP; anyone else: `nothing-for`; +5 either way | not thrown |
-| Gravelyrock | +11 belly for anyone (Sky's Fullness +11; the row says 10), max belly +5 eaten full (the apples' rule); a Sudowoodo or Bonsly also gets +10 IQ, anyone else `nothing-for` | not thrown |
+| Gravelyrock | +11 belly for anyone (Sky's Fullness +11, the row's `belly`), max belly +5 eaten full (the apples' rule); a Sudowoodo or Bonsly also gets +10 IQ, anyone else `nothing-for` | not thrown |
 | Gone Pebble | the three sobbing lines, then Endure; no belly | 10 damage, lobbed |
 | Wander Gummi | Blinker; no belly (Fullness 0), no IQ | not thrown |
 | Reviser Seed | eaten: +5, nothing else | not thrown |
@@ -1189,25 +1202,35 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
 - #6643 done: the bag-use effects (the Oren Berry, Via Seed, Mix Elixir,
   Gravelyrock, Gone Pebble and Reviser Seed eaten from the bag), below.
 - #6643 done: the Dough Seed's effect (`layDoughSeedPiles`).
-- #6643 The Gravelyrock's `truth` and registry row say 10 belly, and
-  "nothing" for any other eater; the game fills 11 for anyone
-  (`GRAVELYROCK_BELLY`). The lookalike-data block owns the row's words.
+- #6643 done: the Gravelyrock's row and `truth` say what the game does
+  (Sky's Fullness +11 for any eater, the IQ its species' alone); the effect
+  reads the row's `belly`, and `lookalike-effects.spec.ts` holds the words
+  to the row's numbers.
 - #6643 done: the held lookalikes' readers (Gaggle targeting, No-Slip
   stickiness, the Y-Ray Specs on the minimap and on a non-leader holder),
   and the Reviser Seed held by an Item Master ally.
 - #6643 The No-Slip Cap's real Explorers of Sky rate, to replace the
   assumed `BALANCE.noSlipCapStickyChancePerTurn`.
-- #6643 A party peer's held item on presence, so the floor host's mirror
-  draws attacks with Gaggle Specs before that peer's first strike.
-  Today the mirror learns the item only from a `CombatSheet`.
+- #6643 done: a party peer's held item on presence, so the floor host's
+  mirror draws attacks with Gaggle Specs before that peer's first strike.
+  Presence `hi` carries the item's id ('' for none; an id this build does
+  not know reads as none), `applyPeerPresenceToMirror` gives it to the
+  mirror, and each `CombatSheet` still re-states it. A sealed Dojo seat's
+  presence may name only its declared item or none (`sealPresence`).
 - #6643 done: the lookalike-statuses block, the Dropeye Seed and the Slip
   Seed with their statuses.
 - #6643 done: a Heal Seed or a Lum Berry leaves Slip and the eater's other
   boons (owner, 2026-12-19: cures remove only bad statuses), "Cures leave
   boons" above.
-- #6643 The bag gives two disguises away: the Eyedrop Seed asks "who?" and
-  the Dropeye Seed (an `apply-status` seed) does not, as the Wonder Gummi
-  asks and the Wander Gummi does not.
+- #6643 done: the bag gave two disguises away (the Dropeye Seed and the
+  Wander Gummi did not ask "who?"). Every lookalike wears its counterpart's
+  bag face now (`bagFace`, `lookalike-bag-face.spec.ts`).
+- #6643 With a teammate down, Use on a Reviver Seed opens the fallen-teammate
+  list and Use on a Reviser Seed eats it at once, so a co-op player can tell
+  them apart. A body list for the Reviser would route a peer revive the
+  seed cannot perform.
+- #6643 Town's item use still tells the Gummis apart: the Wonder Gummi can
+  be fed to a Pokémon in town (`townUseKind`), the Wander Gummi cannot.
 - #6643 Sky's one-slot rules are not modeled: a Blinker and a Dropeye can
   stand together (Blinker's box wins), and so can Slip and Invisible.
 - #6643 done: where the lookalikes are found (their EoS dungeons' floors,

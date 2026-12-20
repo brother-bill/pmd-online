@@ -227,6 +227,20 @@
       "license": "CC BY-NC-SA 4.0"
     },
     {
+      "key": "feature/eggs/v1/egg.png",
+      "bytes": 434,
+      "sha256": "f6ba598e24155b9e5e881a4760b35181ceac95018addba5c2d1af6bb2f6ad853",
+      "source": "The Egg of Kangaskhan Storage's Eggs tab, 24x24 (docs/design/91-eggs.md §9, EG-8, #6574). Made for this project on 2026-12-16 for the project's operator (fleet job 10174): drawn by scripts/egg-art/draw-eggs.mjs, which the repository keeps with the files it writes (docs/art/eggs/cdn/) and docs/art/eggs/README.md, from the silhouette of PixelLab create_image_pro job 449eea48-b04a-440a-b188-62cefe533348, candidate 0 of 64; flat and unlit, nine colors, with the hand clean-up kept in the script's PATCHES. PixelLab's terms (2025-11-23) give the output to the maker.",
+      "license": "CC BY-NC-SA 4.0"
+    },
+    {
+      "key": "feature/eggs/v1/hatch.png",
+      "bytes": 3734,
+      "sha256": "4b8b60f5bcff6f16c313fa51ecdea24b8f269245d6508bd2a7227e26f3c8b7aa",
+      "source": "The hatch dialog's Egg, a 256x40 strip of eight 32x40 frames: the wobble, the crack and the cracked still (docs/design/91-eggs.md §4, EG-8, #6574). Made for this project on 2026-12-16 for the project's operator (fleet job 10174): drawn by scripts/egg-art/draw-eggs.mjs, which the repository keeps with the files it writes (docs/art/eggs/cdn/) and docs/art/eggs/README.md, from the silhouette of PixelLab create_image_pro job 449eea48-b04a-440a-b188-62cefe533348, candidate 0 of 64; flat and unlit, nine colors, with the hand clean-up kept in the script's PATCHES. PixelLab's terms (2025-11-23) give the output to the maker.",
+      "license": "CC BY-NC-SA 4.0"
+    },
+    {
       "key": "feature/hub-world/decor/flowers.png",
       "bytes": 2645,
       "sha256": "dbd1edf85c711cc34e719eff8ebdaf2659ec782b99120619c89351d5b57c53e5",
@@ -266,6 +280,13 @@
       "bytes": 1446187,
       "sha256": "9376c6ce6fe85b9efa0ad83262697979b58d021f860c48c237e54a651c14649b",
       "source": "Below-the-player layer of the native-density Pokémon Square (1416x1056). Made for this project on 2026-10-20 by the project's operator with PixelLab Pro Flash (edit-image-pro-flash, text method, palette correction off): 35 tiles of 256x256 on a 224 px stride over a 1.5x nearest-neighbor enlargement of feature/hub-world/5327.png (the Red Rescue Team square, see that record), stitched with hard cuts at the overlap midpoints and quantized to 256 colors; prompts, seeds and rejected tiles are kept beside the source (pokemon-assets/custom/maps/square-v2-20261020). The layout and every landmark are the original game's; the pixels are generator output. PixelLab's terms (2025-11-23) give the output to the maker.",
+      "license": "CC BY-NC-SA 4.0"
+    },
+    {
+      "key": "item/Egg_Spotted.None.png",
+      "bytes": 286,
+      "sha256": "f1fdb5ff2defa46d62370ac9ce505e34314ffa5177869e134189c470109060a1",
+      "source": "The Egg's 16x16 item icon, its registry texture for the bag and a dungeon floor (docs/design/91-eggs.md §4, EG-8, #6574). Made for this project on 2026-12-16 for the project's operator (fleet job 10174): drawn by scripts/egg-art/draw-eggs.mjs, which the repository keeps with the files it writes (docs/art/eggs/cdn/) and docs/art/eggs/README.md, from the silhouette of PixelLab create_image_pro job 449eea48-b04a-440a-b188-62cefe533348, candidate 0 of 64; flat and unlit, nine colors, with the hand clean-up kept in the script's PATCHES. PixelLab's terms (2025-11-23) give the output to the maker.",
       "license": "CC BY-NC-SA 4.0"
     },
     {
