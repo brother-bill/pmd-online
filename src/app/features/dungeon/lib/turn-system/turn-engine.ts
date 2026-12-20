@@ -1915,6 +1915,12 @@ export class TurnEngine implements TurnEngineContext {
              */
             let hostCastRefused = false;
             this.itemOnWire = false;
+            // The bag stack this item action was picked from pays for it
+            // (`DungeonTurnStore.chooseStack`); cleared after each item arm,
+            // so a refused action leaves nothing for a later spend. Only a
+            // bag pick carries an index; nothing else touches the hook.
+            const pickedStack = playerAction.bagIndex !== undefined && !!playerAction.itemKey;
+            if (pickedStack) this.store.chooseStack(playerAction.itemKey ?? '', playerAction.bagIndex);
 
             // Handle useItem action
             if (playerAction.type === 'useItem' && playerAction.itemKey) {
@@ -1947,6 +1953,7 @@ export class TurnEngine implements TurnEngineContext {
                         playerAction.targetMove,
                     );
                 }
+                if (pickedStack) this.store.clearChosenStack();
                 this.store.syncEntities(this.snapshotEntities());
                 // Check if escape orb was used
                 if (this.store.endReason() === 'escape') {
@@ -1970,6 +1977,7 @@ export class TurnEngine implements TurnEngineContext {
                 // before the flight is worked out, so a co-op host is sent
                 // the direction the item really flew.
                 await this.itemHandler.throwItem(playerAction.itemKey, this.playerAdapter, this);
+                if (pickedStack) this.store.clearChosenStack();
                 this.store.syncEntities(this.snapshotEntities());
                 // Throw consumes the turn
             } else if (
@@ -1978,6 +1986,7 @@ export class TurnEngine implements TurnEngineContext {
                 playerAction.targetId
             ) {
                 this.giveHeldItem(playerAction.itemKey, playerAction.targetId);
+                if (pickedStack) this.store.clearChosenStack();
                 this.store.syncEntities(this.snapshotEntities());
                 // Equipping consumes the turn
             } else if (playerAction.type === 'takeItem' && playerAction.targetId) {
@@ -1989,6 +1998,7 @@ export class TurnEngine implements TurnEngineContext {
                 // like using an item, it costs the turn whether or not the
                 // price is accepted.
                 await this.sellItemToShop(playerAction.itemKey);
+                if (pickedStack) this.store.clearChosenStack();
                 this.store.syncEntities(this.snapshotEntities());
             } else if (playerAction.type === 'megaEvolve') {
                 // In-battle mega evolution (2026-07-16): the scene owns the
