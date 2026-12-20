@@ -541,9 +541,10 @@ export const ABILITY_TABLE: WikiTable = {
 /**
  * Who has each ability as the game reads it: BOTH of a Pokémon's abilities
  * (`eosAbilities`, as `createEntityStats` takes them: Explorers of Sky gives
- * a Pokémon both at once), over every species in the dex, and every Mega
- * forme (`megaFormes`, whose one ability a Mega Evolved leader takes).
- * Names in dex order.
+ * a Pokémon both at once, and the pair is slots 0 and 1 of today's dex for
+ * every species, never a hidden ability), over every species in the dex,
+ * and every Mega forme (`megaFormes`, whose one ability a Mega Evolved
+ * leader takes). Names in dex order.
  */
 function abilityHolders(): Map<string, string[]> {
     const holders: { ability: string; name: string; num: number }[] = [];
@@ -2702,7 +2703,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         sources: ['src/app/shared/lib/pokemon-data/pmd-ability-effects.ts', 'src/app/features/dungeon/lib/turn-system/ability-engine.ts'],
         topics: [
             { title: 'Every ability', paragraphs: [
-                'A Pokémon has both of its abilities at once, as in Explorers of Sky: an Eevee is Run Away and Adaptability together, and a Miltank is Thick Fat and Scrappy. A Pokémon from Explorers of Sky has the pair it had there. A later one has the first two the main series lists for it. Hidden abilities never come into it. A Mega Evolved leader has its Mega’s one ability.',
+                'A Pokémon has both of its abilities at once, as in Explorers of Sky: an Eevee is Run Away and Adaptability together, and a Miltank is Thick Fat and Scrappy. Every Pokémon has the first two abilities the main series lists for it today. Hidden abilities never come into it. A Mega Evolved leader has its Mega’s one ability.',
                 `${ABILITY_COUNTS.total} abilities have a description written from this game's rules, and the game shows that one. ${abilityGapSentence()}`,
             ], table: ABILITY_TABLE,
             difference: 'Some abilities follow the Mystery Dungeon version. Intimidate cuts incoming physical damage to ×0.8 for as long as you have it. Arena Trap, Shadow Tag and Magnet Pull hold a foe in place for a few turns.' },
