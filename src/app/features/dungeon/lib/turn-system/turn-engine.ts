@@ -9,6 +9,7 @@ import {
 import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import type { RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
+import { placeRefusal, placeRefusalLogLine, placeSlotIndex } from './place-item';
 import { abilityTheftRefusal, heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
 import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
@@ -1992,6 +1993,20 @@ export class TurnEngine implements TurnEngineContext {
                 if (pickedStack) this.store.clearChosenStack();
                 this.store.syncEntities(this.snapshotEntities());
                 // Equipping consumes the turn
+            } else if (playerAction.type === 'placeItem' && playerAction.itemKey) {
+                // Put down on the leader's own tile (Discord 2026-12-17). A
+                // refusal (the stairs, an item already there, the pile gone
+                // since the pick) says why and costs nothing: the leader is
+                // prompted again in the same slot, as a quick move's extra
+                // action is, and nothing was committed, so nothing mirrors.
+                if (!this.placeBagItem(playerAction.itemKey)) {
+                    if (pickedStack) this.store.clearChosenStack();
+                    this.holdLeaderSlot = true;
+                    if (!this.roundSpannedFrame(roundFrame)) await this.yieldFrame();
+                    continue;
+                }
+                this.store.syncEntities(this.snapshotEntities());
+                // Placing consumes the turn, like a throw
             } else if (playerAction.type === 'takeItem' && playerAction.targetId) {
                 this.takeHeldItem(playerAction.targetId);
                 this.store.syncEntities(this.snapshotEntities());
@@ -2464,6 +2479,47 @@ export class TurnEngine implements TurnEngineContext {
     private roundSpannedFrame(openedOn: number | null): boolean {
         const now = this.playerAdapter.frameNumber?.() ?? null;
         return openedOn !== null && now !== null && now !== openedOn;
+    }
+
+    /**
+     * Place: the first loose stack of `itemKey` goes down on the leader's
+     * tile (`place-item.ts`). False, with the refusal's line, when it cannot.
+     *
+     * Out of the bag BEFORE the drop is announced, as a throw's landing is:
+     * in a party, `ITEM_DROPPED` (marked `fromBag`) is what replicates the
+     * stack to the floor host's ledger, and a drop the host can never receive
+     * is refunded by its listener (#6482), which needs the bag to have let go
+     * of it already.
+     */
+    private placeBagItem(itemKey: string): boolean {
+        const at = this.playerAdapter.position;
+        const refusal = placeRefusal({
+            itemKey,
+            inventory: this.store.inventory(),
+            tile: this.dungeonState.getTileStateAt(at.x, at.y),
+        });
+        if (refusal) {
+            this.addMessage(placeRefusalLogLine(refusal, itemKey));
+            return false;
+        }
+        const picked = this.store.takeChosenStack(itemKey);
+        const slot = this.store.removeInventorySlot(placeSlotIndex(this.store.inventory(), itemKey, picked));
+        if (!slot) return false;
+        this.dungeonState.setItemAt(at.x, at.y, slot.itemKey, slot.count);
+        const item = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
+        this.addMessage(
+            slot.count > 1
+                ? logLine('dungeon.log.item.placed-many', { item, count: slot.count })
+                : logLine('dungeon.log.item.placed', { item }),
+        );
+        EventBus.emit(AppEvents.ITEM_DROPPED, {
+            x: at.x,
+            y: at.y,
+            itemKey: slot.itemKey,
+            count: slot.count,
+            fromBag: true,
+        });
+        return true;
     }
 
     /**
