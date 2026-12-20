@@ -16,6 +16,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGameCountComponent, LibGamepadService, LibGamepadButton, LibKeyActivation } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
 import { HANDBOOK } from '../../../../core/services/handbook/handbook';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
@@ -937,6 +938,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
 })
 export class HubMenuComponent {
     private readonly save = inject(SaveService);
+    private readonly crashReports = inject(CrashReportService);
     protected readonly hubMenu = inject(HubMenuService);
     private readonly journal = inject(HANDBOOK);
     protected readonly tutorialSkip = inject(TutorialSkipState);
@@ -1273,11 +1275,13 @@ export class HubMenuComponent {
     private loadBoxLearners(move: string): void {
         if (this.boxLearnerSets().has(move)) return;
         const party = this.party();
-        void tmLearners(move, party, undefined, this.learnsetCache).then(found => {
-            // Dropped if the menu reread the party while the dex answered.
-            if (this.party() !== party) return;
-            this.boxLearnerSets.update(sets => new Map(sets).set(move, found));
-        });
+        tmLearners(move, party, undefined, this.learnsetCache)
+            .then(found => {
+                // Dropped if the menu reread the party while the dex answered.
+                if (this.party() !== party) return;
+                this.boxLearnerSets.update(sets => new Map(sets).set(move, found));
+            })
+            .catch(this.crashReports.reportRejection('hub-menu: TM learners'));
     }
 
     constructor() {

@@ -309,9 +309,11 @@ already states its row as `26px x --ui-font-scale`, so on a 1920x1080
 screen the pane (432 design px, less the page rail's ~72) held about 4 hub
 rows of 78 and about 9 dungeon rows of 38 (the dungeon's rows are the list
 pages' 0.625 line box, not 26 px). The default as built, 36 px at the row's
-type, is 108 design px: about 3 rows a page in both menus. That is
-arithmetic from the stylesheets, not a browser measurement; the portrait
-phone's figure is `bm4-probe`. The alternative (16 px art in today's rows)
+type, is 108 design px: 3 rows a page in both menus, measured on the e2e
+build at 1920x1080 (2026-12-20: 108 px rows in a 358 px list, ten stacks
+over 3 pages in the hub and 4 in the dungeon). The figures for today's
+rows are arithmetic from the stylesheets; the portrait phone's figure is
+`bm4-probe`. The alternative (16 px art in today's rows)
 keeps today's page sizes. Either is one edit to `BAG_ROW_ART_PX` and
 `BAG_ROW_HEIGHT_PX`.
 
