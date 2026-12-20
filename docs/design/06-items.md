@@ -135,7 +135,8 @@ ours:
 - **Traps — no.** Those are **Goggle Specs** in the source game, a separate
   item. Folding trap sight into this pair would spend a design slot the
   catalog pass still needs and make the strongest held item in the game
-  strictly stronger for no reason.
+  strictly stronger for no reason. (Corrected 2026-12-20: the Goggle Specs
+  are in the game now, §3.13, with a `traps` reveal family of their own.)
 - **Stairs — no, and this one is ours rather than PMD's.** The hidden
   staircase (doc 30 §1.3) only enters `minimapStairs` once the player has
   actually seen it. A held item that hands it over turns that rule into
@@ -294,7 +295,8 @@ host's AI kept hitting at full strength.
   lookalike of them, are in the registry without them. With no Goggle
   Specs to borrow from, the Gaggle Specs wear the light-blue Specs icon,
   and their Info text is our own sentence for what Goggle Specs do,
-  §3.12.)
+  §3.12. Corrected again 2026-12-20: the Goggle Specs shipped, §3.13, with
+  the `traps` marker family this bullet said was missing.)
 - **Blinker Seed, Silence/Blinder Orbs.** No blind or move-seal status
   exists (doc 07's set is closed), so there is nothing to apply.
   (Corrected 2026-12-03: the Blinker Seed and its cure, the Eyedrop Seed,
@@ -335,7 +337,8 @@ host's AI kept hitting at full strength.
   still out, and its lookalike, the No-Slip Cap, is in without it: the CDN
   has no cap sprite, so it wears the gray crown, the only headwear there,
   and its Info text is our own sentence for what a No-Stick Cap does,
-  §3.12.)
+  §3.12. The Heal Ribbon and the Mobile Scarf are still out, by the owner's
+  call of 2026-12-19, §3.13.)
 - **Type-resist berries** (Occa, Passho, …). Same reason: the damage
   calculator is where a resist berry lives.
 - **Wands.** Not in Explorers of Sky at all — they are a Rescue Team DX and
@@ -1014,6 +1017,10 @@ language packs for lookalike text:
 
 ### Gaggle Specs (2026-12-15)
 
+(Corrected 2026-12-20: the Goggle Specs are in the game now, §3.13, so the
+Gaggle Specs imitate that row, `lookalike.of: 'goggle_specs'`, and wear its
+icon and Info text like every other lookalike.)
+
 Sky's item text says the holder stands out and is easier for enemies to
 hit; it says nothing about Decoy, Invisible or Klutz. `EnemyAI.findTarget`
 reads `foesTargetFirst` through `heldBonuses()`:
@@ -1191,6 +1198,74 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
 - #6643 done: where the lookalikes are found (their EoS dungeons' floors,
   the Y-Ray Specs on deep stalls), generator v19, above.
 - #6643 The Plain Seed's own icon, art order row 16.
+
+## §3.13 Goggle Specs, Scope Lens and Weather Band (2026-12-20)
+
+Discord (phearow's "Regarding Held Items and TMs", 2026-12-12, epic #85):
+Heal Ribbon, Mobile Scarf, Patsy Band or Scope Lens, Weather Band and
+Goggle Specs asked for, Goggle Specs first. The owner's answer (2026-12-19):
+the Goggle Specs first, then the Scope Lens and the Weather Band. The Mobile
+Scarf is held: a Ghost already walks through walls here, and the_pelipper's
+point is that the scarf would make that stronger still. The Heal Ribbon
+waits on the Mobile Scarf's call.
+
+All three are counter-only held rows: `shopWeight: 1`, `maxPerStock: 1`,
+and `stallWeight: 0`, so no dungeon stall offers them. A stall's stock is
+drawn from the floor seed, so a new stall row would move every seeded
+floor's stall and need a generator version. Each reads through
+`heldBonuses()` / `workingHeldItem()`, so Klutz turns it off.
+
+| Item | Icon | Buy / sell | What it does |
+|---|---|---|---|
+| Goggle Specs | `Specs_LightBlue` | 1,800 / 550 | the leader's minimap shows every trap, found or not, explored or not |
+| Scope Lens | `Scarf_Yellow` | 1,500 / 450 | `BALANCE.scopeLensCritBonus` (+0.15) on the holder's crit chance |
+| Weather Band | `Belt_White` | 1,200 / 350 | sandstorm, hail and snow do not chip the holder |
+
+The CDN has no lens and every band color is taken, so the Scope Lens wears
+the yellow scarf and the Weather Band the white belt, two icons no other
+row wears. The Gaggle Specs now wear the Goggle Specs' icon (§3.12).
+
+**Goggle Specs.** A fourth `MinimapReveal` family, `traps`. The engine
+hands the store every hazard nobody has found
+(`DungeonTurnStore.minimapHiddenTraps`, beside `minimapTraps`), as it hands
+it every buried item, and the minimap's one rule, `markerShows`, draws an
+unfound trap only while the leader's reveals include `traps`. Walking past
+does not show one (`walkedTo` false, as for a buried item). A found trap
+shows on walked-to ground as before, and with the Specs on unexplored ground
+too. A trap the Specs show is the same orange cross as a found one, and the
+notice under the map says the Specs are on (`story.dungeon.specs.goggle-active`).
+The reveal is the map's alone: the floor still hides the trap, stepping on
+it still springs it, and partners still route only around revealed traps.
+That is the line the Gaggle Specs' disguise has shown as the Goggle Specs'
+Info text since 2026-12-15. The Specs reveal no Pokémon: nothing in this
+game hides a Pokémon from the player (Invisible only keeps foes from
+picking the body out), so there is nothing for that half to show.
+
+**Scope Lens.** `held.critBonus`, added in `CombatResolver`'s crit roll
+beside the IQ and ability bonuses. It raises the threshold of the one crit
+draw and draws nothing more, so a floor's stream keeps its shape. The +0.15
+is ours, the same as Sharp Shooter and Super Luck: Sky's figure is not in
+this repo's data.
+
+**Weather Band.** `held.weatherProof`, read by the turn engine's
+`chipImmune` beside the type and ability immunities. The band covers the
+weather's chip and nothing else: the floor's weather still moves the
+holder's move power, accuracy, Weather Ball and its weather abilities, so
+the Info text says "sandstorm, hail and snow do not hurt it" rather than
+"ignores the weather". Explorers of Sky gives each Pokémon an apparent
+weather; this game has one weather per floor, read in about fifteen places,
+which the band does not change.
+
+`scope-lens-weather-band.spec.ts` and `goggle-specs-minimap.spec.ts` cover
+all three.
+
+### Open items
+
+- none (owner, 2026-12-19): the Mobile Scarf is held, and the Heal Ribbon
+  is decided after it.
+- none (a pmd-shared job): `market-items.generated.ts` and the catalogs
+  regenerated from this registry in `libs/pmd-shared`, then the pin bumped
+  here. Until then `validate:market-items` reports the three rows.
 
 ## §4 Effect execution
 

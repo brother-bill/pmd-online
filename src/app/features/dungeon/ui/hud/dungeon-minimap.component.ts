@@ -946,7 +946,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         // one nobody has found shows only through the Goggle Specs'
         // `traps` reveal (doc 06 §3.13), which also shows found ones on
         // ground you have not walked. Both go through `shows()`, so the
-        // Specs add no second drawing pass and no colour of their own: a
+        // Specs add no second drawing pass and no color of their own: a
         // trap the Specs show looks exactly like a trap you stepped on.
         // X-Ray Specs do not reveal traps: that was always the Goggle
         // Specs' job, and the owner's ruling kept it off the X-Ray pair.
