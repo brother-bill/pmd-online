@@ -808,42 +808,28 @@ describe('a team card opens that member’s menu (owner 2026-12-06)', () => {
     });
 
     /**
-     * Owner 2026-12-09: a list is ONE tab stop, walked with the arrows. The
-     * column is a vertical roving toolbar (ngx-ui) over each card's button
-     * and a peer's mute toggle, in document order, with no wrap, so the
-     * arrow past an end is left for the HUD's pad step.
+     * Owner 2026-12-09: a list is ONE tab stop, walked with the arrows. Since
+     * doc 86 §6 row 1 the stop is the whole party panel's (the overlay's
+     * `.side-wrap`, a vertical roving toolbar), so the column is a named
+     * group inside it and each card's button and a peer's mute toggle is an
+     * item of that toolbar, in document order. A toolbar of the column's own
+     * would answer the same arrow twice. The walk itself, by key and pad, is
+     * `hud-input-standard.spec.ts`'s, on the real overlay.
      */
-    it('is ONE tab stop for the whole column, walked with Up and Down, unwrapped', async () => {
+    it('is a group of the party panel’s toolbar: every card and mute toggle an item of it, no toolbar of its own', async () => {
         const view = team(chatStub());
         TestBed.tick();
         await view.fixture.whenStable();
         const column = view.root.querySelector<HTMLElement>('#dhud-team-cards')!;
-        expect(column.getAttribute('role')).toBe('toolbar');
-        expect(column.getAttribute('aria-orientation')).toBe('vertical');
-        const items = [...column.querySelectorAll<HTMLButtonElement>('button.member-hit, button.mute-btn')];
-        expect(items.map(item => item.getAttribute('aria-label'))).toEqual([
+        expect(column.getAttribute('role')).toBe('group');
+        expect(column.getAttribute('aria-label')).toBe('Team');
+        expect(view.root.querySelector('[role="toolbar"]')).toBeNull();
+        const buttons = [...column.querySelectorAll<HTMLButtonElement>('button')];
+        expect(buttons.map(item => item.getAttribute('aria-label'))).toEqual([
             "Open Bulbasaur's menu",
             "Open Bo's menu",
             expect.stringContaining('Bo'),
         ]);
-        expect(items.map(item => item.tabIndex)).toEqual([0, -1, -1]);
-
-        document.body.append(view.root);
-        const press = (key: string) => {
-            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
-            document.activeElement!.dispatchEvent(event);
-            return event.defaultPrevented;
-        };
-        items[0].focus();
-        expect(press('ArrowUp'), 'the top end leaves the arrow to the HUD').toBe(false);
-        expect(press('ArrowDown')).toBe(true);
-        expect(document.activeElement).toBe(items[1]);
-        expect(items.map(item => item.tabIndex)).toEqual([-1, 0, -1]);
-        expect(press('End')).toBe(true);
-        expect(document.activeElement).toBe(items[2]);
-        expect(press('ArrowDown'), 'the bottom end leaves the arrow to the HUD').toBe(false);
-        expect(press('Home')).toBe(true);
-        expect(document.activeElement).toBe(items[0]);
-        view.root.remove();
+        for (const button of buttons) expect(button.hasAttribute('librovingtoolbaritem')).toBe(true);
     });
 });

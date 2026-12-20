@@ -20241,7 +20241,8 @@
                 "page": "{{page}}/{{total}}",
                 "page_quick": "Ranuras rápidas {{from}} a {{to}}, página {{page}} de {{total}}",
                 "page_bag": "Resto de la bolsa, página {{page}} de {{total}}",
-                "page_hint": "{{label}} ({{key}} o {{pad}})"
+                "page_hint": "{{label}} ({{key}} o {{pad}})",
+                "system_aria": "Bolsa y menú"
             },
             "leader": {
                 "aria": "{{name}}, tú"
@@ -20329,7 +20330,10 @@
                 "fold": "Encargos",
                 "none": "No has aceptado encargos. El tablón de la plaza tiene algunos.",
                 "title": "Encargos {{done}}/{{taken}}",
-                "title_aria": "Encargos: {{done}} de {{taken}} cumplidos"
+                "title_aria": "Encargos: {{done}} de {{taken}} cumplidos",
+                "scroll_up": "Desplazar los encargos hacia arriba",
+                "scroll_down": "Desplazar los encargos hacia abajo",
+                "scroll_hint": "Hay más encargos de los que caben: las flechas o la cruceta desplazan la lista."
             },
             "side": {
                 "aria": "Equipo",
@@ -20368,7 +20372,7 @@
             },
             "map": {
                 "label": "Mapa del piso: camina a un punto",
-                "hint": "Haz clic o toca un punto para caminar hasta él. O mueve el cursor con las flechas o la cruceta y pulsa Intro, Espacio o Ⓐ para caminar hasta allí. Esc o Ⓑ vuelve.",
+                "hint": "Haz clic o toca un punto para caminar hasta él. O pulsa Intro, Espacio o Ⓐ para mostrar el cursor, muévelo con las flechas o la cruceta y vuelve a pulsar Intro, Espacio o Ⓐ para caminar hasta allí. Esc o Ⓑ quita el cursor.",
                 "cursor": "{{where}}: {{what}}",
                 "joiner": ", ",
                 "east": "{{n}} al este",
