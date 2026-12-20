@@ -1627,6 +1627,7 @@
         "dungeon_select.info.member_level_capped": ["814694b97fdc5cf6","814694b97fdc5cf6"],
         "dungeon_select.info.pit_rule.copies": ["6c288b7dd9ff69a8","6c288b7dd9ff69a8"],
         "dungeon_select.info.pit_rule.items": ["b9b46fe7b0212d4c","b9b46fe7b0212d4c"],
+        "dungeon_select.info.pit_rule.moves": ["1c401f6df6f9aa39","1c401f6df6f9aa39"],
         "dungeon_select.info.pit_rule.segments": ["5f8fe4b552c9bb92","5f8fe4b552c9bb92"],
         "dungeon_select.info.raid_rule.claim": ["3bd04dc4e00ef70f","3bd04dc4e00ef70f"],
         "dungeon_select.info.raid_rule.claimed": ["7fe3883e232322c3","7fe3883e232322c3"],

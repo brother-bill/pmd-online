@@ -200,6 +200,7 @@ import {
     pitCopyOf as makePitCopy,
     ppAfterTm,
     rankForRp,
+    relearnableMoves,
     runCopyMoveLinks,
     teachMoveFromTm,
     type CappedRosterEntry,
@@ -383,7 +384,7 @@ import { RequestLeaveOffer, type RequestLeaveKind } from '../lib/request-leave-o
 import { FloorSyncService } from '../../multiplayer/services/floor-sync.service';
 import type { FloorAdoption, ReplicatedTrap } from '../../multiplayer/services/floor-sync.service';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
-import { PIT_ID } from '../../../shared/config/pit-config';
+import { PIT_ENTRY_LEVEL, PIT_ID } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { DOJO_TRAP_POOL, dojoHeadCount } from '../../../shared/config/dojo/dojo.config';
 import type { DojoBout } from '../../../shared/config/dojo/dojo.config';
@@ -14274,13 +14275,14 @@ export class DungeonScene extends BaseScene {
 
     /**
      * Level-5 pit copy of a roster entry (`pitCopyOf` in
-     * `progression/run-copy.ts`): a fresh level-5 moveset with no links, or
-     * a parked run's copy with the links it made in the run. Never the
-     * roster's links, which belong to a different moveset.
+     * `progression/run-copy.ts`): the player's own moves and links when the
+     * species could know every one of them by level 5 (the relearner's stock,
+     * owner 2026-12-19), else a fresh level-5 moveset with no links; or a
+     * parked run's copy with the links it made in the run.
      */
     private pitCopyOf(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
         const parked = this.pitResumeParty?.find(m => m.rosterId === entry.id);
-        return makePitCopy(entry, parked, getDefaultMoveset);
+        return makePitCopy(entry, parked, getDefaultMoveset, PIT_ENTRY_LEVEL, relearnableMoves);
     }
 
     /**
