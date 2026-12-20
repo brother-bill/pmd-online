@@ -82,21 +82,17 @@ export const CDN_ROOTS: readonly string[] = [
  * on 2026-12-20: the game plays them from the build that adds them, and
  * until the upload a throw is silent as before (`BattleSfxService`
  * negative-caches the 404). So did Sentry Duty's 42 footprint prints the
- * same day: until the upload a print shows no card (`loadSentryFootprint` is
- * null on a miss), as before the wiring.
+ * same day; they answer 200 since that day and left the list with it.
  *
  * A key goes on this list for one of two reasons, and the reason says which:
- * the file is made and staged, waiting on the upload (the throw sounds, the
- * footprint prints); or it is art the owner is sourcing, named here so the
- * code that asks for it can land first (the exclusive items' icons,
- * `exclusive-item-art.config.ts`, "owner procuring, #7097"; the files are
- * listed in `docs/art/exclusive-items/README.md`). Never add a key for
- * convenience, to make a red check green. Remove a key once it answers 200
- * (the audit says which) and `--write` records it.
+ * the file is made and staged, waiting on the upload (the throw sounds); or
+ * it is art the owner is sourcing, named here so the code that asks for it
+ * can land first (the exclusive items' icons, `exclusive-item-art.config.ts`,
+ * "owner procuring, #7097"; the files are listed in
+ * `docs/art/exclusive-items/README.md`). Never add a key for convenience, to
+ * make a red check green. Remove a key once it answers 200 (the audit says
+ * which) and `--write` records it.
  */
-const SENTRY_FOOTPRINT_UPLOAD =
-    'a Sentry Duty footprint card (owner 2026-12-20); staged for cdn.upload job 10702, waiting on the owner\'s approval';
-
 export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
     'item/Belt_Purple.None.png': 'owner procuring, #7097',
     'item/Belt_Red.None.png': 'owner procuring, #7097',
@@ -148,48 +144,6 @@ export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
         'the throw sound (epic #85, owner 2026-12-19); encoded from the rip\'s Ogg into cdn-upload/, 2026-12-20',
     'sound/battle/DUN_Throw_Spike.mp3':
         'the throw sound (epic #85, owner 2026-12-19); encoded from the rip\'s Ogg into cdn-upload/, 2026-12-20',
-    'feature/sentry-duty/footprints/0001.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0004.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0007.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0025.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0037.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0054.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0066.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0079.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0133.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0152.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0155.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0158.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0163.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0194.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0198.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0231.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0235.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0252.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0255.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0258.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0265.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0278.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0293.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0300.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0307.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0322.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0329.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0345.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0387.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0390.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0393.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0396.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0399.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0403.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0417.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0447.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0509.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0511.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0532.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0566.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0585.png': SENTRY_FOOTPRINT_UPLOAD,
-    'feature/sentry-duty/footprints/0622.png': SENTRY_FOOTPRINT_UPLOAD,
 };
 
 /**
