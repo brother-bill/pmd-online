@@ -368,10 +368,10 @@
  *     20%, the Monster House half). Tiny Woods did not move. A v19 code's
  *     floor may promise a buried item or a Monster House a v20 floor does
  *     not have, so it is refused by name.
- * 21 — fewer traps in a Monster House, and one trap a floor on DL 9-11
- *     (the seeded runs play 21 from 2026-12-24, the day after 20's first,
- *     pmd-contracts' `SEEDED_GENERATOR_PINS`). 20 shipped on 2026-12-19,
- *     so these take a version of their own.
+ * 21 — fewer traps in a Monster House, one trap a floor on DL 9-11, and
+ *     Ghost types over chasms (the seeded runs play 21 from 2026-12-24, the
+ *     day after 20's first, pmd-contracts' `SEEDED_GENERATOR_PINS`). 20
+ *     shipped on 2026-12-19, so these take a version of their own.
  *     A Monster House lays at most `BALANCE.floorHazardsByDL`'s
  *     `houseTrapMax` traps (player report 2026-12-19: six traps in one small
  *     room on floor 8 of an 18-floor dungeon). The house picks 6-7 of its
@@ -393,7 +393,25 @@
  *     Surrounded Sea B1F and Sky Tower B5F build no house), so
  *     `floor-purity.spec.ts` gained two that do: Sky Tower B3F seed 26 (its
  *     house laid four traps and lays two) and Lightning Field B2F (no trap,
- *     now one). A v20 code's floor may hold traps a v21 floor lacks, so it
- *     is refused by name.
+ *     now one).
+ *     Ghost types cross chasms (owner 2026-12-20, #7048 (c), as Explorers of
+ *     Sky's intangible mobility does; `terrain-traversal.ts` cites the ROM;
+ *     written for 20 as #3163 and folded in here). `traversalFor` sets
+ *     `chasm` for a Ghost, so `livesOnSecondary` (`enemy-spawner.ts`) admits
+ *     Ghosts to a chasm tile's pool on every dungeon whose theme tags give a
+ *     chasm (`secondaryTerrainFor`: sky or space, no fire). In the registry
+ *     that is 17 of them: Pitfall Valley, Northern Range, Sky Tower, Meteor
+ *     Cave, Temporal Tower, Spacial Rift, The Nightmare, Sky Peak Summit,
+ *     Hidden Land, Sky Peak Pass, Wyvern Hill, Sky Peak 7th Pass, Spacial
+ *     Cliffs, Solar Cave, Moonlit Courtyard, Hidden Highland and Future
+ *     Temporal Tower. A chasm tile whose pool held a Ghost now draws one
+ *     (or draws over a longer list), and a pool that was empty, which
+ *     spawned nothing and drew nothing, now draws, so those floors' wild
+ *     Pokémon and every gameplay draw after the first such tile can differ.
+ *     Tiles, floor items, traps, buried items and spawn tiles are untouched
+ *     by that half, so no floor-purity fingerprint moved for it: none of
+ *     them picks a species.
+ *     A v20 code's floor may hold traps or wild Pokémon a v21 floor lacks,
+ *     so it is refused by name.
  */
 export const GENERATOR_VERSION = 21;

@@ -1874,7 +1874,7 @@ export const TERRAIN_TABLE: WikiTable = {
     rows: [
         ['Water', 'Water types, flyers and Ghosts.'],
         ['Lava', 'Fire types, flyers and Ghosts. Lava burns anyone else.'],
-        ['Chasm', 'Only flyers.'],
+        ['Chasm', 'Flyers and Ghosts.'],
         ['Wall', 'Ghosts walk through walls.'],
     ],
 };

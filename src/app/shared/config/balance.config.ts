@@ -4955,7 +4955,8 @@ export const BALANCE = {
     /**
      * Share of a floor's enemies placed ON its secondary terrain rather than
      * on plain ground, when the terrain can hold anyone at all (water: Water
-     * dwellers and fliers; lava: Fire types; chasm: fliers). A quarter is
+     * dwellers, fliers and Ghosts; lava: Fire types; chasm: fliers and
+     * Ghosts). A quarter is
      * enough that the river reads as inhabited without the floor's roster
      * collapsing into whatever happens to swim.
      */
