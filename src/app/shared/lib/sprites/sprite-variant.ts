@@ -71,10 +71,14 @@ export type MegaRule =
     /** Cutscenes, menus, the evolution scene: the base forme, whatever it holds. */
     | 'never'
     /**
-     * The forme its own held stone gives. No dungeon body uses it: only the
-     * leader Mega Evolves (owner, 2026-12-04), and a party ally holding its
-     * stone stays in its base forme. Town uses it for the leader's look: it
-     * walks the town as that forme, visual only (owner, 2026-12-04).
+     * The forme its own held stone gives. No dungeon body uses it: holding
+     * the stone is not being Mega. A dungeon body is Mega only after the
+     * "Mega Evolve" action, which is the leader's, and it stays Mega as an
+     * ally after a leader switch (owner, 2026-12-20; its coat is spread in
+     * from its carry, never read off the stone). A partner that never led
+     * stays in its base forme whatever it holds. Town uses it for the
+     * leader's look: it walks the town as that forme, visual only (owner,
+     * 2026-12-04).
      */
     | 'held-stone'
     /**
