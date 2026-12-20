@@ -522,6 +522,10 @@
             "count": 10,
             "reason": "internal 10: contract validator problems; logged/tested only"
         },
+        "src/app/features/town/scenes/hub-world/square-v5-manifest.ts": {
+            "count": 2,
+            "reason": "internal 2: manifest validator problems; logged/tested only"
+        },
         "src/app/features/town/scenes/zone/zone-lamps.ts": {
             "count": 2,
             "reason": "internal 2: lamp issues() diagnostics (test-api / ambience snapshot)"

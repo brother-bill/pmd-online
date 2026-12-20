@@ -8227,6 +8227,15 @@ export const BALANCE = {
 
     // ─── Outdoor maps (doc 32 §6, DistrictScene) ───
     /**
+     * How stale square v5's CDN manifest (`square-v5-manifest.ts`) may be,
+     * ms. It is fetched with `?v=<now / this>`, so the edge and the browser
+     * each keep one copy at most this long, whatever the CDN's 30-day TTL and
+     * its one cached copy per `Origin`: an upload of new art reaches players
+     * within a minute with no purge (owner 2026-12-19, #7222). Each new value
+     * is one miss per edge location, on a file of about 100 bytes.
+     */
+    squareV5ManifestFreshMs: 60_000,
+    /**
      * Walk-up radius for the `[E]` prompt on every outdoor map: the square,
      * the west road, and the districts.
      *
