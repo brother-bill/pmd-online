@@ -128,6 +128,17 @@ Faithful-ish to the originals, simplified to visible math:
 
 - Trigger: an enemy is defeated by the **player's team leader** (like PMD,
   where the leader must land the KO), player has party room or roster space.
+- **Any finishing blow of the leader's counts** (owner 2026-12-19): a move,
+  a thrown item, or regular attacks alone. A partner's knockout, a status
+  tick and a trap never roll. `RECRUIT_KNOCKOUTS` (`recruitment.ts`) is the
+  table, the wiki's Recruiting line is written from it, and
+  `recruit-knockouts.spec.ts` plays every row through `TurnEngine`.
+  Explorers of Sky has no regular-attack recruit rule either: its
+  `RecruitCheck` (pret/pmd-sky, `src/dungeon_recruitment.c`) asks for the
+  leader's blow, the foe beside the leader and in sight, and the rate roll
+  ([Bulbapedia, "Recruitment"](https://bulbapedia.bulbagarden.net/wiki/Recruitment)
+  lists the same). Its regular-attack rule is EXP, kept here as
+  `BALANCE.regularOnlyExpScale` (§5). We do not require adjacency or sight.
 - Chance:
 
 ```
