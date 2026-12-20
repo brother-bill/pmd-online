@@ -414,7 +414,9 @@ illustrative.
 | `06-art-order.svg` | the icons that exist, and the five the order adds |
 
 The four PNG previews beside them were captured from the game, not drawn
-(§9, "Previews of Q2 to Q5"):
+(§9, "Previews of Q2 to Q5"). Unlike the SVGs, they show the CDN's art as
+the game draws it (item and Pokémon sprites, the Tiny Woods tiles), as the
+wiki's pictures in `public/wiki-media/` do:
 
 | File | Shows |
 |---|---|
