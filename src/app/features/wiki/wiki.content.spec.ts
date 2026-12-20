@@ -1409,6 +1409,15 @@ describe('wiki: Mega Evolution (player report 2026-12-03)', () => {
         expect(text).toContain('Dragon Ascent');
     });
 
+    it('says a Mega stays on its member through a leader switch, and the stone coming off a partner ends it (owner 2026-12-20)', () => {
+        const text = MEGA_EVOLUTION_TEXT.join(' ');
+        expect(text).toContain('Switch leaders and it fights on as a Mega partner');
+        expect(text).toContain('the whole team can be Mega at once');
+        expect(text).toContain('Take the stone off any Mega, leader or partner');
+        expect(text).toContain('has never led is not Mega');
+        expect(text).not.toContain('the old leader goes back to its base form');
+    });
+
     it('no longer claims a held stone makes its holder enter dungeons Mega Evolved', () => {
         expect(stoneRows.length).toBeGreaterThanOrEqual(40);
         for (const [name, line] of stoneRows) {

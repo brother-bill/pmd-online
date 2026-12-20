@@ -995,9 +995,10 @@ export const MEGA_EVOLUTION_TEXT: readonly string[] = [
     `There are ${Object.values(ITEM_REGISTRY).filter(i => i.megaStone).length} Mega stones. Each works for its own species only, never for a Pokémon that has not evolved into it yet: a Sceptilite does nothing for a Treecko or a Grovyle until it is a Sceptile.`,
     `Only your leader can Mega Evolve. Give the leader its stone, then in a dungeon open the dungeon menu (Esc, START or Ⓧ) and choose ${MEGA_EVOLUTION_ROW}. The row is there only while the leader can Mega Evolve. It costs the turn, and the leader stays Mega for the rest of the expedition, floor after floor: its stats, types and ability become the Mega’s, and so does its sprite where there is Mega art (otherwise it keeps its own).`,
     'Rayquaza needs no stone. A Rayquaza leader that knows Dragon Ascent can Mega Evolve the same way.',
-    'Take the stone off, or give the leader another item, and the Mega form ends at once. A new or resumed expedition always starts in the base form.',
+    'Once Mega, that Pokémon stays Mega for the rest of the expedition, even when it stops leading. Switch leaders and it fights on as a Mega partner, and the new leader can Mega Evolve too if it holds its own stone, so the whole team can be Mega at once.',
+    'Take the stone off any Mega, leader or partner, or give it another item, and its Mega form ends at once. A new or resumed expedition starts everyone in their base form.',
     'When a floor starts and your leader could Mega Evolve but has not, the dungeon log says so, once each expedition. A leader holding a stone meant for another species is told which species it is for.',
-    'A partner that is not your leader stays in its base form, even holding its own stone. If you switch leaders, the old leader goes back to its base form.',
+    'A partner holding its own stone that has never led is not Mega: it has to lead and Mega Evolve first.',
     'In a co-op party every player leads their own Pokémon, so each can Mega Evolve, and the others see it happen.',
 ];
 
