@@ -55,16 +55,41 @@ describe('swatchGrade / swatchOffered', () => {
         }
     });
 
-    it('always grades an animated swatch fine and offers it, whatever its still atlas says', () => {
+    it('always grades an animated swatch fine and offers it unless retired, whatever its still atlas says', () => {
         expect(sheets.length).toBeGreaterThan(0);
         const fit: SwatchFitTable = Object.fromEntries(
             DUNGEON_REGISTRY.map(d => [d.tileset, { wall: 'unsuited', floor: 'unsuited' }]),
         );
         for (const def of sheets) {
             expect(swatchGrade(def, fit), def.id).toBe('fine');
-            expect(swatchOffered(def, fit), def.id).toBe(true);
+            expect(swatchOffered(def, fit), def.id).toBe(!def.retired);
             expect(swatchGrade(def), def.id).toBe('fine');
         }
+    });
+
+    it('never offers the five retired animated swatches (owner 2026-12-19, #7148 item 5)', () => {
+        const retired = SWATCH_LIST.filter(s => s.retired).map(s => s.id).sort();
+        expect(retired).toEqual([
+            'swatch_floor_lavaflow',
+            'swatch_floor_shallows',
+            'swatch_floor_tide',
+            'swatch_wall_crystalglow',
+            'swatch_wall_steam',
+        ]);
+        const allFine: SwatchFitTable = Object.fromEntries(
+            DUNGEON_REGISTRY.map(d => [d.tileset, { wall: 'best', floor: 'best' }]),
+        );
+        for (const def of SWATCH_LIST.filter(s => s.retired)) {
+            expect(def.art.kind, def.id).toBe('sheet');
+            expect(swatchOffered(def), def.id).toBe(false);
+            expect(swatchOffered(def, allFine), def.id).toBe(false);
+        }
+        // Only those: every other animated swatch is still offered.
+        expect(sheets.filter(s => !s.retired).map(s => s.id).sort()).toEqual([
+            'swatch_floor_signal',
+            'swatch_floor_tidepool',
+            'swatch_wall_updraft',
+        ]);
     });
 
     it('reads an atlas with no row as fine, so a gap never hides a theme', () => {

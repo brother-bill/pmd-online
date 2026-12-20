@@ -781,8 +781,10 @@ After: 5, and every furniture row has real art.
 | `weeds` | recolor, else generate | RD Plus 24×24 | never sold |
 | `bell` | generate | RD Plus 24×48 | café milestone (§1.3) |
 
-**B6 — the five animated fill strips, doc 42 §8. Blocked on D5's exporter.**
-After: 0, and doc 31 §7 regenerates empty.
+**B6 — the five animated fill strips, doc 42 §8. Dropped (owner,
+2026-12-19, #7148 item 5):** the five swatches are retired, never offered,
+and doc 31 §7 regenerated empty without them. The table is kept as the
+record of what they were.
 
 | Row | Next action | Source | fps |
 | --- | --- | --- | --- |
@@ -792,9 +794,8 @@ After: 0, and doc 31 §7 regenerates empty.
 | `swatch_floor_shallows` | **export** `Floor_WaterfallPond.None` | waterfall-pond, floor | 6 |
 | `swatch_floor_tide` | **export** `Floor_MiracleSea.None` | miracle-sea, floor | 6 |
 
-B6 needs **no code landing**: the swatch rows already name the keys and
-start animating the day the strip is uploaded (`swatch-registry.ts` header).
-Only `emit:objects-manifest` + the ledger regen follow.
+A room that already wears one keeps its key, so an uploaded strip would
+still play there; offering one again is a new row in `SHEET_SWATCH_ROWS`.
 
 ### 4.2 The ten accessories (doc 42 §10.2)
 

@@ -152,8 +152,9 @@ export class AssetGalleryService {
      */
     placeholderRows(): PlaceholderRow[] {
         const live = new Set(this.sheets.list('objects').map(sheet => sheet.key));
+        // A retired swatch is not waiting on art (the audit does not list it).
         const sheetRows: SheetLedgerInput[] = SWATCH_LIST.flatMap(def =>
-            def.art.kind === 'sheet'
+            def.art.kind === 'sheet' && !def.retired
                 ? [
                       {
                           id: def.id,

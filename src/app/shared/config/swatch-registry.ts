@@ -98,6 +98,14 @@ export interface SwatchDef {
     themeKey: string;
     /** Room-scoped effects this surface carries (doc 31 §2.2). */
     effects?: RoomEffects;
+    /**
+     * Never offered again (owner 2026-12-19, #7148 item 5): off the Wares
+     * shelf and out of the editor's list, through `swatchOffered`. The row
+     * stays so a room already wearing it keeps drawing it and keeps its
+     * effects, and an owned copy still sells back. See
+     * `RETIRED_SHEET_SWATCH_ROWS`.
+     */
+    retired?: true;
 }
 
 /** Variant '0' is every atlas's authored default (DungeonDataManager). */
@@ -157,34 +165,17 @@ interface SheetSwatchRow {
 }
 
 /**
- * The sheet-backed swatches, in two batches.
+ * The sheet-backed swatches offered today: three strips the dump already
+ * ships under `objects/` and the game already loads (they are in
+ * `ANIMATED_OBJECTS` for their prop use). Tiled one frame per cell they read
+ * as a moving fill.
  *
- * **Batch 1 — live today.** Three strips the dump already ships under
- * `objects/` and the game already loads (they are in `ANIMATED_OBJECTS` for
- * their prop use). Tiled one frame per cell they read as a moving fill, and
- * they are what makes an animated room something a player can have TODAY
- * rather than after a pipeline run.
- *
- * **Batch 2 — pipeline (ticket D5).** The doc's first sources: "the animated
- * dungeon tilesets (BeachCave water, Luminous Spring glow) via a small
- * generator that exports their fill-tile strips as `objects/Wall_*.None` /
- * `objects/Floor_*.None` sheets". Those keys do not exist on the CDN yet —
- * D5 is the operator's ticket — so these rows are written against the NAMING
- * RULE the doc states, and every one of them names its atlas twin. Until the
- * exporter runs they draw as the static theme they came from; the day it
- * runs they start moving. Nothing is gated on the upload and nothing 404s
- * twice: `SheetLoaderService` only ever requests a key its live manifest
- * lists.
- *
- * The sets are the ones PMD animates and that this registry can actually
- * gate on (BeachCave and Luminous Spring are not in `DUNGEON_REGISTRY`):
- * lava in Magma Cavern, water in Miracle Sea and Waterfall Pond, crystal
- * glow in Crystal Cave, steam in Steam Cave. If the exporter's output
- * disagrees — a different set animates, or the key is spelled otherwise —
- * fix the `sheet` strings here; nothing else in the app knows them.
+ * There used to be a second batch here, written against D5's naming rule for
+ * fill strips the exporter never produced; those rows are
+ * `RETIRED_SHEET_SWATCH_ROWS` now. If the exporter ever lands a strip, a new
+ * row here names it, and nothing else in the app knows the key.
  */
 const SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
-    // ── batch 1: art that is on the CDN today ──
     {
         slug: 'tidepool',
         section: 'floor',
@@ -215,7 +206,26 @@ const SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
         themeKey: 'story.home.swatch.signal',
         effects: { ambience: 'sparkles', mood: 'lively' },
     },
-    // ── batch 2: the D5 fill-strip exports ──
+];
+
+/**
+ * The five animated swatches whose strip never reached the CDN, retired by
+ * the owner on 2026-12-19 (#7148 item 5; before and after in
+ * `docs/art/home-surfaces/dropped/`). Each was written against D5's naming
+ * rule for a fill strip the exporter never produced, so it only ever drew its
+ * dungeon's still atlas tile.
+ *
+ * Retired, not deleted: a room saves the ref, not the id (doc 22 §4), so a
+ * room already wearing one draws that still tile exactly as before, and its
+ * effects still resolve through `swatchForRef`, which needs the row. An owned
+ * copy stays an item and sells back at the Wares counter. What changes is
+ * that `swatchOffered` refuses it: off the shelf, out of the editor's list.
+ *
+ * Their keys stay as they were, so a strip uploaded one day would still play
+ * in a room that wears one. They are a separate list so doc 31 §7's ledger
+ * (`scripts/audit-placeholder-art.ts`) no longer asks for their art.
+ */
+const RETIRED_SHEET_SWATCH_ROWS: readonly SheetSwatchRow[] = [
     {
         slug: 'lavaflow',
         section: 'floor',
@@ -289,8 +299,8 @@ function buildAtlasSwatches(): SwatchDef[] {
     return out;
 }
 
-function buildSheetSwatches(): SwatchDef[] {
-    return SHEET_SWATCH_ROWS.map(row => {
+function buildSheetSwatches(rows: readonly SheetSwatchRow[], retired: boolean): SwatchDef[] {
+    return rows.map(row => {
         // The still fallback is DERIVED from the unlock, never typed twice: a
         // row cannot name one dungeon and fall back to another's walls.
         const dungeon = DUNGEON_REGISTRY.find(d => d.id === row.dungeonId);
@@ -307,12 +317,17 @@ function buildSheetSwatches(): SwatchDef[] {
             themeName: row.themeName,
             themeKey: row.themeKey,
             ...(row.effects ? { effects: row.effects } : {}),
+            ...(retired ? { retired: true as const } : {}),
         };
     });
 }
 
 export const SWATCH_REGISTRY: Record<string, SwatchDef> = Object.fromEntries(
-    [...buildAtlasSwatches(), ...buildSheetSwatches()].map(s => [s.id, s]),
+    [
+        ...buildAtlasSwatches(),
+        ...buildSheetSwatches(SHEET_SWATCH_ROWS, false),
+        ...buildSheetSwatches(RETIRED_SHEET_SWATCH_ROWS, true),
+    ].map(s => [s.id, s]),
 );
 
 export const SWATCH_LIST: readonly SwatchDef[] = Object.values(SWATCH_REGISTRY);

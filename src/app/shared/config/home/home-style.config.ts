@@ -3,8 +3,8 @@ import { BALANCE } from '../balance.config';
 import type { RoomLightTint } from '../room-effects.config';
 import { mixTint } from '../../lib/lighting/lighting-clock';
 import type { LightingFrame } from '../../lib/lighting/lighting.types';
-import { DEFAULT_SWATCH_FPS } from '../swatch-registry';
-import type { SheetSwatchRef, SwatchRef } from '../swatch-registry';
+import { DEFAULT_SWATCH_FPS, isSheetSwatch } from '../swatch-registry';
+import type { AtlasSwatchRef, SheetSwatchRef, SwatchRef } from '../swatch-registry';
 
 /**
  * What a room looks like before anybody decorates it (ticket #1583).
@@ -15,8 +15,8 @@ import type { SheetSwatchRef, SwatchRef } from '../swatch-registry';
  * texture" (playtest). Each structure now brings its own skin: a tent is
  * canvas, a house is planks, and a room with no swatch draws its STRUCTURE's.
  *
- * The art is two `objects/` sheets per style, `Floor_Home_<Style>.None` and
- * `Wall_Home_<Style>.None`. A wall sheet is one column of the two-cell face,
+ * The tent's and the house's art is two `objects/` sheets each,
+ * `Floor_Home_<Style>.None` and `Wall_Home_<Style>.None`. A wall sheet is one column of the two-cell face,
  * 24×48 source drawn at 16×32 (`WALL_FACE_PX`), which the sheet pipeline
  * ships as two 24×24 row frames; a floor sheet is one cell. Each ref also
  * carries a still fallback — the existing dungeon atlas tile that reads
@@ -28,11 +28,12 @@ import type { SheetSwatchRef, SwatchRef } from '../swatch-registry';
  * tiles ARE their look (2026-11-18, when their structures' art landed): a
  * stone dome, cut logs and a warm floor in a tree. The 3D room weaves them
  * like any atlas swatch (#4727), and their floors were picked again in that
- * room (see `HOME_STYLES` below).
- * Their sheet keys stay, so a sheet uploaded one day still takes over, and
- * doc 31 §7's art ledger (`homeStyleSheetRows` in `placeholder-art.ts`)
- * still lists the four keys as absent, because it has no way yet to tell an
- * intended still tile from a stand-in.
+ * room (see `HOME_STYLES` below). So their surfaces are plain atlas refs and
+ * name no sheet: the four `Wall_Home_Dome` / `Floor_Home_Dome` /
+ * `Wall_Home_Hut` / `Floor_Home_Hut` keys they used to name, which never
+ * reached the CDN, were dropped on 2026-12-19 (owner, #7148 item 5), and
+ * doc 31 §7's art ledger stopped listing them as stand-ins. The rooms draw
+ * exactly what they drew before.
  *
  * The style comes from the structure ON SCREEN (`HouseDef.style`, read off
  * `viewStructure()`), so a visitor sees the host's canvas or planks.
@@ -47,10 +48,10 @@ export type HomeStyleId = 'tent' | 'house' | 'dome' | 'hut';
 
 export interface HomeStyleDef {
     id: HomeStyleId;
-    /** Default floor: a per-cell sheet, with its still atlas fallback. */
-    floor: SheetSwatchRef;
-    /** Default wall: a per-COLUMN face sheet, with its still atlas fallback. */
-    wall: SheetSwatchRef;
+    /** Default floor: a per-cell sheet with its still atlas fallback, or an atlas tile. */
+    floor: SheetSwatchRef | AtlasSwatchRef;
+    /** Default wall: a per-COLUMN face sheet with its still atlas fallback, or an atlas tile. */
+    wall: SheetSwatchRef | AtlasSwatchRef;
 }
 
 /**
@@ -65,8 +66,7 @@ export interface HomeStyleDef {
  *  - house: Darknight Relic's wall (golden wooden planks) over Temporal
  *    Tower's floor (reddish-brown boards).
  *
- * The dome and the hut have no sheet, so their tiles are what a player
- * sees. They were judged in the 3D room, where each face is woven from the
+ * The dome and the hut have no sheet, so their tiles are their art. They were judged in the 3D room, where each face is woven from the
  * atlas's frames (`home-3d-surface-weave.ts`), standing in the structure
  * itself under its own ambient and trim, against #4727's art bar: the
  * surface reads as that structure's material, and no cell grid shows
@@ -81,7 +81,7 @@ export interface HomeStyleDef {
  *    packed earth. Northwind Field's floor was gray cobbles with flowers
  *    growing out of them: a meadow path, not the floor of a tree.
  */
-export const HOME_STYLES: Readonly<Record<HomeStyleId, HomeStyleDef>> = {
+export const HOME_STYLES = {
     tent: {
         id: 'tent',
         floor: {
@@ -114,41 +114,23 @@ export const HOME_STYLES: Readonly<Record<HomeStyleId, HomeStyleDef>> = {
     },
     dome: {
         id: 'dome',
-        floor: {
-            sheet: 'Floor_Home_Dome.None',
-            fps: DEFAULT_SWATCH_FPS,
-            tileset: 'MtSteel2',
-            variant: '0',
-        },
-        wall: {
-            sheet: 'Wall_Home_Dome.None',
-            fps: DEFAULT_SWATCH_FPS,
-            tileset: 'BuriedRelic2',
-            variant: '0',
-        },
+        floor: { tileset: 'MtSteel2', variant: '0' },
+        wall: { tileset: 'BuriedRelic2', variant: '0' },
     },
     hut: {
         id: 'hut',
-        floor: {
-            sheet: 'Floor_Home_Hut.None',
-            fps: DEFAULT_SWATCH_FPS,
-            tileset: 'MtSteel1',
-            variant: '0',
-        },
-        wall: {
-            sheet: 'Wall_Home_Hut.None',
-            fps: DEFAULT_SWATCH_FPS,
-            tileset: 'PitfallValley1',
-            variant: '0',
-        },
+        floor: { tileset: 'MtSteel1', variant: '0' },
+        wall: { tileset: 'PitfallValley1', variant: '0' },
     },
-};
+} as const satisfies Readonly<Record<HomeStyleId, HomeStyleDef>>;
 
 export const HOME_STYLE_LIST: readonly HomeStyleDef[] = Object.values(HOME_STYLES);
 
 /** Every sheet key the styles name — what the art ledger checks. */
 export function homeStyleSheets(): string[] {
-    return HOME_STYLE_LIST.flatMap(style => [style.floor.sheet, style.wall.sheet]);
+    return HOME_STYLE_LIST.flatMap(style =>
+        [style.floor, style.wall].flatMap(ref => (isSheetSwatch(ref) ? [ref.sheet] : [])),
+    );
 }
 
 /**

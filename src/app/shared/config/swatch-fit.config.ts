@@ -10,6 +10,8 @@ import type { SwatchDef } from './swatch-registry';
  * - `best`: leads its shelf and the editor's list.
  * - `fine`: offered, after the `best` rows.
  * - `unsuited`: never offered — not on the Wares shelf, not in the editor.
+ *   A retired row (`SwatchDef.retired`, the animated swatches whose strip
+ *   never reached the CDN) is refused the same way, by `swatchOffered`.
  *
  * One explicit row per tileset in `DUNGEON_REGISTRY`, as `ZONE_ACCESS` has
  * one per zone, so a new atlas cannot slip onto a shelf unjudged:
@@ -161,9 +163,12 @@ export function swatchGrade(def: SwatchDef, fit: SwatchFitTable = SWATCH_FIT): S
     return fit[def.art.tileset]?.[def.section] ?? 'fine';
 }
 
-/** Whether a swatch is offered at all: on the shelf, in the editor. */
+/**
+ * Whether a swatch is offered at all: on the shelf, in the editor. A retired
+ * row (`SwatchDef.retired`) never is, whatever its grade.
+ */
 export function swatchOffered(def: SwatchDef, fit: SwatchFitTable = SWATCH_FIT): boolean {
-    return swatchGrade(def, fit) !== 'unsuited';
+    return !def.retired && swatchGrade(def, fit) !== 'unsuited';
 }
 
 /** The order the shelf and the editor list swatches in: grade, then id. */

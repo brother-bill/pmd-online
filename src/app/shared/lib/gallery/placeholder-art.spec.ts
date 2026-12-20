@@ -100,7 +100,7 @@ function registryLedger(): PlaceholderRow[] {
         ...missingSheetRows(
             [
                 ...SWATCH_LIST.flatMap(def =>
-                    def.art.kind === 'sheet'
+                    def.art.kind === 'sheet' && !def.retired
                         ? [
                               {
                                   id: def.id,
@@ -176,7 +176,8 @@ describe('placeholder-art ledger — the audit counts the registry (doc 31 §7)'
         // that report exist to make impossible.
         const named = [
             SHADOW_SHEET,
-            ...SWATCH_LIST.flatMap(def => (def.art.kind === 'sheet' ? [def.art.sheet] : [])),
+            // A retired swatch is never offered, so it waits on no art (#7148).
+            ...SWATCH_LIST.flatMap(def => (def.art.kind === 'sheet' && !def.retired ? [def.art.sheet] : [])),
             ...homeStyleSheets(),
             ...starterTentSheets(),
             ...heroHouseSheets(),

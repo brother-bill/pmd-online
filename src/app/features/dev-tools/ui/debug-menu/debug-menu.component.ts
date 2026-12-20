@@ -1600,12 +1600,13 @@ export class DebugMenuComponent {
      * storeroom holds 64 at Normal rank. Wall + floor for the first four
      * dungeons covers the static (`atlas`) shape, and every `sheet` row is
      * included because those are the handful of ANIMATED swatches (doc 31
-     * §2.2, D3) and there is no other cheap way to see one.
+     * §2.2, D3) and there is no other cheap way to see one. A retired row is
+     * left out: the editor would not list it.
      */
     protected readonly grantSwatches = (): Promise<string> => {
         const early = new Set(DUNGEON_REGISTRY.slice(0, 4).map(d => d.id));
         const ids = SWATCH_LIST.filter(
-            s => s.art.kind === 'sheet' || early.has(s.dungeonId),
+            s => (s.art.kind === 'sheet' && !s.retired) || early.has(s.dungeonId),
         ).map(s => s.id);
         return this.grantEach(ids, 'swatches');
     };
