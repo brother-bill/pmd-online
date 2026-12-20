@@ -1,7 +1,7 @@
 import { expectedNetworkKind } from '../../../core/services/crash-report/expected-network';
 import { LINK_DEGRADED_KINDS } from '../lib/link-health';
 import { WORLD_UNAVAILABLE_WHERE, worldUnavailableBudgetMessage, type WorldUnavailableCause } from '../lib/world-availability';
-import { CONNECTIVITY_WHERE, DROP_CAUSES, FAILURE_CATEGORIES, connectionFailedMessage, linkDroppedMessage } from './mp-event-log.service';
+import { CONNECTIVITY_WHERE, DROP_CAUSES, FAILURE_CATEGORIES, LINK_HELD_MESSAGE, connectionFailedMessage, linkDroppedMessage } from './mp-event-log.service';
 import { LINK_HEALTH_WHERE, linkDegradedMessage } from './party-link-health.service';
 
 /**
@@ -31,6 +31,10 @@ describe('expected-network kinds (the party\'s reports)', () => {
             unbound: 'party-drop:unbound',
             stalled: 'party-drop:stalled',
         });
+    });
+
+    it('a link an ICE restart held is a kind, on the same budget as the drops it stands beside', () => {
+        expect(expectedNetworkKind(CONNECTIVITY_WHERE, LINK_HELD_MESSAGE)).toBe('party-held:ice-restart');
     });
 
     it('every link-health trip is a kind of its own', () => {
