@@ -50,6 +50,8 @@ import {
 } from '../../../../shared/lib/grid/grid-util';
 import { clampStepDurationMs, defaultStepDurationMs, type LeaderStep } from '../grid-walk';
 import { visibleTiles, type VisibleArea } from '../visibility';
+import { canTarget } from '../visibility/target-sight';
+import { wildMayPickUp, wildTakesFloorItem } from './wild-pickup';
 import {
     isCalmShopkeeper,
     isEnemy,
@@ -2702,12 +2704,12 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * A wild Pokémon that faints holding an item (one it took with Magician
-     * or Pickpocket: a wild spawns holding nothing) drops it on the floor
-     * where it fell, through the one scatter path, so the item a thief took
-     * from the team can be won back. Only on the floor's authority, the one
-     * game where a wild's hand ever fills (`takeItemByAbility`); its
-     * `ITEM_DROPPED` tells the party.
+     * A wild Pokémon that faints holding an item (one it picked up off the
+     * floor, `wildPickUp`, or took with Magician or Pickpocket: a wild spawns
+     * holding nothing) drops it on the floor where it fell, through the one
+     * scatter path, so the item can be won back. Only on the floor's
+     * authority, the one game where a wild's hand ever fills
+     * (`takeItemByAbility`, `wildPickUp`); its `ITEM_DROPPED` tells the party.
      */
     private dropCarriedItem(defeated: DungeonEntity, at: GridPosition): void {
         const itemKey = defeated.heldItem;
@@ -6327,6 +6329,7 @@ export class TurnEngine implements TurnEngineContext {
      * were a hazard to exactly one of its occupants (doc 30 §1.2).
      */
     private async checkEntityTrap(entity: DungeonEntity, pos: GridPosition): Promise<void> {
+        this.wildPickUp(entity, pos);
         const tileResult = this.tileHandler.checkTile(entity, pos, this);
         if (tileResult.type !== 'trap' || !tileResult.trapType) return;
         await this.resolveTrap(entity, tileResult.trapType, pos);
@@ -6352,8 +6355,17 @@ export class TurnEngine implements TurnEngineContext {
     ): void {
         // Cheap gate: the overwhelming majority of steps are onto bare floor.
         // The tile check also runs for a phasing ally stepping into a wall
-        // with an item buried in it, which it takes (`allyPicksUpAt`).
-        if (!opts && !this.hasTrapAt(pos) && !this.tileHandler.allyPicksUpAt(entity, pos)) return;
+        // with an item buried in it, which it takes (`allyPicksUpAt`), and
+        // for a wild stepping onto a floor item it will pick up
+        // (`wildPicksUpAt`).
+        if (
+            !opts &&
+            !this.hasTrapAt(pos) &&
+            !this.tileHandler.allyPicksUpAt(entity, pos) &&
+            !this.wildPicksUpAt(entity, pos)
+        ) {
+            return;
+        }
         this.pendingTrapSteps.push({ entity, pos: { ...pos }, trapType: opts?.trapType });
     }
 
@@ -6377,6 +6389,64 @@ export class TurnEngine implements TurnEngineContext {
             }
             await this.checkEntityTrap(step.entity, step.pos);
         }
+    }
+
+    /**
+     * Would `entity` pick up the floor item on `pos` by finishing a step
+     * there (`wild-pickup.ts`)? Only on the floor's authority: a puppet's
+     * foes are the host's, and the host's claim retires the tile here.
+     */
+    private wildPicksUpAt(entity: DungeonEntity, pos: GridPosition): boolean {
+        return (
+            !this.isPuppet() &&
+            wildMayPickUp(entity) &&
+            wildTakesFloorItem(this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem)
+        );
+    }
+
+    /**
+     * A wild that ended its step on a floor item picks it up and holds it
+     * (Explorers of Sky, `wild-pickup.ts`; owner 2026-12-19). The item's
+     * passive effect is the holder's from now on, as a thief's is
+     * (`takeItemByAbility`), and it comes back down where the holder faints
+     * (`dropCarriedItem`).
+     *
+     * Said and heard only when the leader can see the tile: a wild picking
+     * something up across the map is a silent change on the floor, as its
+     * walk over a trap is (`enemySpringsTrap`). The tile leaves every
+     * teammate's floor either way, through the scene's party claim on
+     * `FLOOR_ITEMS_CONSUMED`; `unseen-pickup` keeps that claim quiet. No
+     * draws.
+     */
+    private wildPickUp(entity: DungeonEntity, pos: GridPosition): void {
+        if (!this.wildPicksUpAt(entity, pos)) return;
+        const item = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem;
+        if (!item || !this.dungeonState.pickUpItem(pos.x, pos.y)) return;
+        const { itemKey, count } = item;
+        entity.heldItem = itemKey;
+        entity.heldItemSticky = false;
+        this.applyHeldStatBonuses(entity, itemKey, 1);
+        const seen = this.leaderSees(pos);
+        if (seen) {
+            this.addMessage('dungeon.log.item.wild-picked-up', { name: who(entity), item: indefiniteItem(itemKey) });
+        }
+        EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, {
+            tiles: [{ x: pos.x, y: pos.y, itemKey, count }],
+            cause: seen ? 'pickup' : 'unseen-pickup',
+        });
+    }
+
+    /**
+     * Can the leader see `pos` right now? The Z-targeting rule
+     * (`canTarget`): the darkness mask first, then adjacency, the same
+     * room, or a clear line within `BALANCE.zTargetSight`.
+     */
+    private leaderSees(pos: GridPosition): boolean {
+        return canTarget(this.playerAdapter.position, pos, {
+            isWalkable: p => this.isWalkable(p),
+            roomIndexAt: p => this.getRoomIndex(p),
+            area: this.visibleArea(),
+        });
     }
 
     /** Landing on lava burns non-Fire crossers (PMD rule). */

@@ -19938,7 +19938,8 @@
                 "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through.",
                 "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}.",
                 "egg": "The {{item}} can't be used. Carry it in your bag through dungeons to help it hatch.",
-                "dropped-carried": "{{name}} dropped {{item}}!"
+                "dropped-carried": "{{name}} dropped {{item}}!",
+                "wild-picked-up": "{{name}} picked up {{item}}!"
             },
             "status": {
                 "poison": {
