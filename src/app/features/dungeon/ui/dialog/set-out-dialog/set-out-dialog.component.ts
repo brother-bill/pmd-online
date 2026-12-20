@@ -2265,7 +2265,10 @@ export class SetOutDialogComponent {
         void this.loadBagSummary();
         void this.loadJirachiWeek();
         void this.loadSeededRecord();
-        void this.save.getParty().then(party => this.party.set(party));
+        this.save
+            .getParty()
+            .then(party => this.party.set(party))
+            .catch(this.crashReports.reportRejection('SetOutDialog.party'));
         this.loadSpawnTables();
 
         // The event panel's countdowns: one read of the clock a second.
