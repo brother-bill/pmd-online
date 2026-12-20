@@ -30,26 +30,32 @@ describe('terrain-traversal', () => {
         expect(burnsOnTile(1, fireFlyer, 'lava')).toBe(false);
     });
 
-    it('Ghost types phase through walls and cross liquids', () => {
+    it('Ghost types phase through walls and cross liquids and chasms', () => {
         const t = traversalFor(['Ghost']);
         expect(canEnterTile(0, t, 'water')).toBe(true);
         expect(canEnterTile(1, t, 'water')).toBe(true);
         expect(canEnterTile(1, t, 'lava')).toBe(true);
+        expect(canEnterTile(1, t, 'chasm')).toBe(true);
     });
 
-    it('a chasm is a hole, not a liquid: airborne only', () => {
-        // Doc 30 §1.3. Swimming, fire-walking and phasing are all irrelevant
-        // to a gap in the floor — only flight crosses it, and falling in is
-        // deliberately not modelled, so it is simply impassable to the rest.
+    it('a chasm is a hole, not a liquid: fliers and Ghosts only', () => {
+        // Doc 30 §1.3 (owner 2026-12-20, #7048 (c)). Swimming and
+        // fire-walking are irrelevant to a gap in the floor; flight crosses
+        // it, and so does a Ghost's intangible mobility, as in Explorers of
+        // Sky (`CannotStandOnTileNoMonsterCheck`). Falling in is not
+        // modelled, so it is simply impassable to the rest.
         expect(canEnterTile(1, traversalFor(['Normal', 'Flying']), 'chasm')).toBe(true);
         expect(canEnterTile(1, traversalFor(['Psychic'], ['Levitate']), 'chasm')).toBe(true);
+        expect(canEnterTile(1, traversalFor(['Ghost']), 'chasm')).toBe(true);
+        expect(canEnterTile(1, traversalFor(['Ghost', 'Dark']), 'chasm')).toBe(true);
         expect(canEnterTile(1, traversalFor(['Water']), 'chasm')).toBe(false);
         expect(canEnterTile(1, traversalFor(['Fire']), 'chasm')).toBe(false);
-        expect(canEnterTile(1, traversalFor(['Ghost']), 'chasm')).toBe(false);
-        // …a Ghost still phases through the WALL beside the chasm
+        expect(canEnterTile(1, traversalFor(['Normal']), 'chasm')).toBe(false);
+        // …and a Ghost still phases through the WALL beside the chasm
         expect(canEnterTile(0, traversalFor(['Ghost']), 'chasm')).toBe(true);
-        // Nothing burns on one
+        // Nothing burns on one, flier or Ghost
         expect(burnsOnTile(1, traversalFor(['Normal', 'Flying']), 'chasm')).toBe(false);
+        expect(burnsOnTile(1, traversalFor(['Ghost']), 'chasm')).toBe(false);
     });
 
     it('grounded mons only walk plain floor', () => {
@@ -104,15 +110,16 @@ describe('terrain-traversal', () => {
         expect(createEntityStats('Pidgey', 5).traversal?.water).toBe(true); // flying
         expect(createEntityStats('Bidoof', 5).traversal?.water).toBe(false);
         // Gengar is Cursed Body now (#7033), not Levitate: it keeps walls
-        // as a Ghost, and loses the chasm Levitate gave it.
+        // as a Ghost,
         expect(createEntityStats('Gengar', 5).traversal?.walls).toBe(true);
-        expect(createEntityStats('Gengar', 5).traversal?.chasm).toBe(false);
-        // Chasm rides the same derivation: flight only
+        // and still crosses a chasm on its Ghost type (#7048 (c)).
+        expect(createEntityStats('Gengar', 5).traversal?.chasm).toBe(true);
+        // Chasm rides the same derivation: flight or Ghost type
         expect(createEntityStats('Pidgey', 5).traversal?.chasm).toBe(true);
         expect(createEntityStats('Bronzor', 5).traversal?.chasm).toBe(true); // Levitate
-        // Gastly LEVITATES, so it crosses a chasm; a Ghost without it doesn't
         expect(createEntityStats('Gastly', 5).traversal?.chasm).toBe(true);
-        expect(createEntityStats('Shuppet', 5).traversal?.chasm).toBe(false);
+        // A Ghost with no Levitate crosses on its type alone
+        expect(createEntityStats('Shuppet', 5).traversal?.chasm).toBe(true);
         expect(createEntityStats('Piplup', 5).traversal?.chasm).toBe(false);
     });
 });

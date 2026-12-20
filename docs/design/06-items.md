@@ -379,7 +379,7 @@ the attacks, 3 for the finishers. It was read off the counter price
 `TM_LIST` since (`tmTier`, "Sky's prices" below).
 
 - *The purple Kecleon's counter*, as before: every TM is in its daily roll.
-  With 258 discs on sale since §3.11's Scarlet and Violet rows (129 before)
+  With 259 discs on sale since §3.11's Scarlet and Violet rows (129 before)
   on a 4–6 row shelf, any one disc is there about one day in fifty.
 - *Dungeons, by depth* (`shared/config/shops/tm-stall.config.ts`). On an
   expedition at DL 10 or deeper, a quarter of the floor's Kecleon stalls are
@@ -610,9 +610,10 @@ below are the ones those settled. **The owner approved it on 2026-12-12:** the
 rule, list size A (all 120), 6,500 a disc, and Heat Wave back as a Scarlet and
 Violet TM rather than the rule's one exception. Build item 1 is built
 (`SCARLET_VIOLET_TM_LIST` in `item-registry.ts`, held to the rule by
-`scripts/tm-rule.spec.ts`), so 258 discs are on sale: §3.10's 129, the 120,
-the six whose checks cleared on 2026-12-13 (build item 2), Heat Wave, and
-Stored Power and Ice Spinner (#6320's checks, on sale since 2026-12-14).
+`scripts/tm-rule.spec.ts`), so 259 discs are on sale: §3.10's 129, the 120,
+the six whose checks cleared on 2026-12-13 (build item 2), Heat Wave,
+Stored Power and Ice Spinner (#6320's checks, on sale since 2026-12-14), and
+Supercell Slam (#6485's crash damage, on sale since 2026-12-19).
 
 ### What is missing
 
@@ -709,7 +710,7 @@ plain damage today:
     stats rose that turn; status category, #5461). Grassy Glide (no dash on
     Grassy Terrain, which §4.2 of doc 83 makes of +1 priority; range
     category, #5461). Supercell Slam (no crash damage on a miss, #6485;
-    cleared 2026-12-14, below). Poltergeist (it hits a target that holds no item, where the mainline
+    cleared 2026-12-14 and on sale since 2026-12-19, below). Poltergeist (it hits a target that holds no item, where the mainline
     fails; no category owns it).
 
 The rule needs no second owner decision for these: a held move joins the
@@ -886,6 +887,8 @@ Open item below.
    Stored Power and Ice Spinner joined on 2026-12-14, once #6320's checks
    cleared them, with `market-items.generated.ts` regenerated in pmd-shared
    and the pointer bumped: 129 Scarlet and Violet rows, 258 discs.
+   Supercell Slam joined on 2026-12-19, once crash damage on a miss (#6485)
+   cleared it, the same way: 130 Scarlet and Violet rows, 259 discs.
 2. **The eleven unchecked moves' checks.** Each goes into
    `audit-move-mechanics.reference.ts` with the page it read, Flip Turn into
    the teammate-swap rule, and each move whose row then reads `same` goes
@@ -909,7 +912,7 @@ Open item below.
   the rule when its doc-83 row reads `same`.
 - #7114 Psychic Fangs' check reads `same` since its screen break was built
   (2026-12-19), and it waits for its Scarlet and Violet row as Supercell
-  Slam does: the row, `pnpm run generate:market-items` into pmd-shared and
+  Slam did: the row, `pnpm run generate:market-items` into pmd-shared and
   the pointer bump land together, and the name comes out of
   `AWAITING_CONTRACTS`.
 - #6320 done: Stored Power and Ice Spinner read `same` since #6320 and are
@@ -925,10 +928,10 @@ Open item below.
   their status and range category fixes land (the checks of 2026-12-13
   found the difference); each joins the list by the rule when its doc-83
   row reads `same`.
-- #6485 Supercell Slam's check reads `same` since crash damage on a miss
-  was built (2026-12-14), and it waits for its Scarlet and Violet row the
-  same way: the row, `pnpm run generate:market-items` into pmd-shared and
-  the pointer bump land together, and the name comes out of
+- #6485 done: Supercell Slam's check reads `same` since crash damage on a
+  miss was built (2026-12-14), and it is sold since 2026-12-19: its Scarlet
+  and Violet row, `pnpm run generate:market-items` into pmd-shared and the
+  pointer bump landed together, and the name came out of
   `AWAITING_CONTRACTS`.
 - none (no category ticket owns it; a ticket is filed when a kit or disc
   first needs the move) Poltergeist is held: it should fail against a

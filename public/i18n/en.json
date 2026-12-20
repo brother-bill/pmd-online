@@ -10186,7 +10186,7 @@
                 "notesHeading": "Good to know",
                 "note": {
                     "ranges": "A range means each floor rolls its own number inside it.",
-                    "shopFirst": "A floor rolls for a Kecleon Shop first, and a floor with a shop never has a Monster House. A Monster House is one room holding items of its own on top of the counts above, and traps too where the floor lays traps, so a room strewn with items is the tell. Step into it and its Pokémon drop in from above.",
+                    "shopFirst": "A floor rolls for a Kecleon Shop first, and a floor with a shop never has a Monster House. A Monster House is one room holding items of its own on top of the counts above, and a few traps of its own where its row says so, so a room strewn with items is the tell. Step into it and its Pokémon drop in from above.",
                     "money": "About {{percent}}% of the things lying on the ground are piles of Poké.",
                     "terrain": "Lakes and rivers are the dungeon's own water, lava or chasm. They only ever replace rock, so they never flood a room or the way to the stairs.",
                     "hiddenStairs": "Hidden stairs are never on the floor before a boss.",
@@ -10214,6 +10214,7 @@
                     "traps": "Traps and Wonder Tiles",
                     "wonderTile": "Extra Wonder Tile",
                     "monsterHouse": "Monster House",
+                    "houseTraps": "Traps in a Monster House",
                     "shop": "Kecleon Shop",
                     "items": "Items and Poké on the ground",
                     "buried": "Items buried in walls",
