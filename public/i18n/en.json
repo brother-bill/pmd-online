@@ -5016,7 +5016,8 @@
                 "pond": "Pond catch",
                 "vault": "From the Trade Post",
                 "gift": "Staff gift",
-                "minecraft": "From Minecraft"
+                "minecraft": "From Minecraft",
+                "egg": "Hatched from an Egg"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",
