@@ -75,14 +75,13 @@ import {
     abilityBlocksMoveFlag,
     abilityIgnoresRecoil,
     abilityTeamAccuracyScalar,
-    hasActiveAbility,
 } from './ability-engine';
 import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import { areHostile } from './entity-queries';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { floorConditionDamageScale } from './floor-conditions';
 import { iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
-import { landedDamage } from './landed-damage';
+import { burnWeakens, landedDamage } from './landed-damage';
 import { RangeResolver } from './range-resolver';
 import { floatsOverGround, hasStatus, screenScalarFor } from './status-engine';
 import {
@@ -205,10 +204,7 @@ export function estimateStrike(
     if (ownAccuracy === null) return immune;
 
     const flat = rule === 'fixed' || rule === 'ohko';
-    const burnWeakened =
-        move.category === 'Physical' &&
-        hasStatus(attacker, 'burn') &&
-        !hasActiveAbility(attacker, 'Guts');
+    const burnWeakened = burnWeakens(attacker, move);
     // A screen breaker (Brick Break, `breaksScreens`) takes the screens off
     // before its own hit lands, so it is never halved by them.
     const screen = !typeless && getMoveMechanics(name).breaksScreens ? 1 : screenScalarFor(target, move.category, attacker);

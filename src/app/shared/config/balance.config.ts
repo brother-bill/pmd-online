@@ -3428,8 +3428,17 @@ export const BALANCE = {
      * room-wide Surf over five bodies must still read as one move, not five.
      */
     aoeHitStaggerMs: 80,
-    /** Burned attackers deal −25% with physical moves (doc 07 §1). */
-    burnPhysicalScalar: 0.75,
+    /**
+     * Every damaging hit a burned attacker lands, physical or special, is
+     * multiplied by this (`burnWeakens` in landed-damage.ts), rounded down,
+     * at least 1. Explorers of Sky's `BURN_DAMAGE_MULTIPLIER`, 0xCC = 204/256
+     * (pmdsky-debug's `symbols/overlay10.yml`, NA 0x22C4744; pret/pmd-sky
+     * `asm/overlay_10_rodata_022C464C.s`), applied in its type step with no
+     * category test (doc 01 row 16, owner 2026-12-20 on #7048 (a)). One
+     * recorded departure: a Guts holder is not weakened here, where EoS
+     * weakens it too (owner).
+     */
+    burnDamageScalar: 204 / 256,
     /**
      * Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3).
      * What abilities, items and traps still read, and the fallback for an
@@ -3853,14 +3862,26 @@ export const BALANCE = {
      * Both poisons also stop natural HP regen in EoS (the same page), which
      * `applyNaturalRegen` already does.
      *
-     * Burn is left at our own numbers. The same ROM says 6 HP every 50
-     * turns (`BURN_DAMAGE`, `BURN_DAMAGE_COOLDOWN`) and Bulbapedia says
-     * every 20, and neither is this change's to make.
+     * Burn is Explorers of Sky's too (owner 2026-12-20, #7048 (a)), read the
+     * same way: the same `ActivateEndOfTurnEffects` branch counts
+     * `burn_damage_countdown` down, and on 0 resets it to the cooldown and
+     * deals the damage.
+     *  - `BURN_DAMAGE` 6 [0x22C44D4] (pret/pmd-sky
+     *    `asm/overlay_10_022C4394.s`), `BURN_DAMAGE_COOLDOWN` 50 [0x22C4610]
+     *    (`asm/overlay_10_rodata_022C4584.s`, the byte 0x32).
+     *  - The first beat: `TryInflictBurnStatus` (`asm/overlay_29_02311C28.s`)
+     *    stores 0 in the countdown (monster +0xC1, `statuses.burn_damage_countdown`
+     *    in pmdsky-debug's `headers/types/dungeon_mode/dungeon_mode.h`), exactly
+     *    as `TryInflictPoisonedStatus` does, so the first beat lands at the next
+     *    end of turn like the poisons': `firstTurn: 1`. Bulbapedia's "every 20
+     *    turns" is not the ROM's.
+     *  - No random interval: a draw per beat would be a gameplay-stream change
+     *    every party client has to make the same way, and EoS has none.
      */
     statusDot: {
         poison: { damage: 2, everyTurns: 20, firstTurn: 1 },
         badPoison: { damage: 6, everyTurns: 5, firstTurn: 1 },
-        burn: { damage: 2, everyTurns: 3 },
+        burn: { damage: 6, everyTurns: 50, firstTurn: 1 },
     },
     /** Chance a sleeping (or napping) entity wakes when hit. */
     wakeOnHitChance: 0.5,

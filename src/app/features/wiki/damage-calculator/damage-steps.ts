@@ -187,7 +187,13 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
         // one-hit KO into a main-series immune matchup. Nothing else applies.
     } else {
         if (!layers.flat && layers.burnWeakened) {
-            step('story.wiki.calculator.step.burn', { factor: BALANCE.burnPhysicalScalar, ...span(rolls.map(roll => roll.afterBurn)) });
+            // EoS's own fraction (204/256) beside the two-place factor the
+            // step prints, so the rounded rolls can be checked by hand.
+            step('story.wiki.calculator.step.burn', {
+                numerator: Math.round(BALANCE.burnDamageScalar * 256),
+                factor: BALANCE.burnDamageScalar,
+                ...span(rolls.map(roll => roll.afterBurn)),
+            });
         }
         const tuning = layers.flat ? null : layers.enemyTuning;
         if (tuning) {
