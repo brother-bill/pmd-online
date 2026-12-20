@@ -9968,7 +9968,8 @@
                 "matBlock": "Damaging moves from other Pokémon are turned away.",
                 "dropeye": "Sees {{tiles}} tiles around itself, even in a room (on a dark floor, that floor's own distance). The map still works.",
                 "slip": "Walks on water. Lava and chasms stay closed.",
-                "charged": "Its next Electric-type move deals x{{scalar}} damage."
+                "charged": "Its next Electric-type move deals x{{scalar}} damage.",
+                "throatChop": "Can't use sound-based moves."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -20249,6 +20250,10 @@
                 "charged": {
                     "applied": "{{name}} is charged with power!",
                     "expired": "{{name}} unleashes its stored charge!"
+                },
+                "throatChop": {
+                    "applied": "{{name}} can't use sound-based moves!",
+                    "expired": "{{name}}'s throat is free again."
                 }
             },
             "move": {
@@ -20269,6 +20274,7 @@
                 "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!",
                 "link-moved": "{{second}} moved to slot {{slot}}, under {{first}}, to link with it.",
                 "rank-up": "{{move}} is now Rank {{rank}}!",
+                "throat-chopped": "{{name}}'s throat was chopped! It can't use {{move}}!",
                 "repeat-locked": "{{name}} can't use {{move}} twice in a row!"
             },
             "bag": {
@@ -20706,6 +20712,7 @@
                     "disable": "Disabled",
                     "encore": "Encore",
                     "healBlock": "Heal Block",
+                    "throatChop": "Throat Chop",
                     "repeatLockout": "Used last"
                 },
                 "locked_aria": {
@@ -20715,6 +20722,7 @@
                     "disable": "Disabled for now",
                     "encore": "Encore: only the encored move can be used",
                     "healBlock": "Heal Block: healing moves can't be used",
+                    "throatChop": "Throat Chop: sound-based moves can't be used",
                     "repeatLockout": "Used last: it can't be used twice in a row"
                 },
                 "row": {
@@ -20932,7 +20940,8 @@
                 "matBlock": "Mat Block",
                 "dropeye": "Dropeye",
                 "slip": "Slip",
-                "charged": "Charged"
+                "charged": "Charged",
+                "throatChop": "Throat Chop"
             }
         },
         "pit": {

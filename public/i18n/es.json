@@ -8164,7 +8164,8 @@
                 "matBlock": "Rechaza los movimientos que causan daño de otros Pokémon.",
                 "dropeye": "Ve {{tiles}} casillas a su alrededor, incluso en una sala (en un piso oscuro, la distancia de ese piso). El mapa sigue funcionando.",
                 "slip": "Camina sobre el agua. La lava y los abismos siguen cerrados.",
-                "charged": "Su próximo movimiento de tipo Eléctrico causa x{{scalar}} de daño."
+                "charged": "Su próximo movimiento de tipo Eléctrico causa x{{scalar}} de daño.",
+                "throatChop": "No puede usar movimientos de sonido."
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
@@ -19737,6 +19738,10 @@
                 "charged": {
                     "applied": "¡{{name}} está cargado de energía!",
                     "expired": "¡{{name}} libera la energía acumulada!"
+                },
+                "throatChop": {
+                    "applied": "¡{{name}} no puede usar movimientos de sonido!",
+                    "expired": "{{name}} vuelve a tener la garganta libre."
                 }
             },
             "move": {
@@ -19757,6 +19762,7 @@
                 "tormented": "¡{{name}} sufre Tormento! ¡No puede usar {{move}} dos veces seguidas!",
                 "link-moved": "{{second}} pasa a la casilla {{slot}}, debajo de {{first}}, para enlazarse con él.",
                 "rank-up": "¡{{move}} ha subido al Rango {{rank}}!",
+                "throat-chopped": "¡{{name}} sufre Golpe Mordaza! ¡No puede usar {{move}}!",
                 "repeat-locked": "¡{{name}} no puede usar {{move}} dos veces seguidas!"
             },
             "bag": {
@@ -20214,6 +20220,7 @@
                     "taunt": "Mofa",
                     "terrified": "Aterrorizado",
                     "torment": "Tormento",
+                    "throatChop": "Golpe Mordaza",
                     "repeatLockout": "Recién usado"
                 },
                 "locked_aria": {
@@ -20223,6 +20230,7 @@
                     "taunt": "Mofa: solo se pueden usar movimientos de daño",
                     "terrified": "Aterrorizado: solo se pueden usar movimientos de estado",
                     "torment": "Tormento: no se puede usar dos veces seguidas",
+                    "throatChop": "Golpe Mordaza: no se pueden usar movimientos de sonido",
                     "repeatLockout": "Recién usado: no se puede usar dos veces seguidas"
                 },
                 "more": "Más",
@@ -20420,7 +20428,8 @@
                 "matBlock": "Escudo Tatami",
                 "dropeye": "Vista nublada",
                 "slip": "Caminaguas",
-                "charged": "Cargado"
+                "charged": "Cargado",
+                "throatChop": "Golpe Mordaza"
             }
         },
         "name": {

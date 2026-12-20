@@ -173,4 +173,6 @@ export type StatusType =
     /** Slip (Slip Seed, EoS): the holder can walk on water. Not lava, not a chasm. */
     | 'slip'
     /** Charged (Wind Power, Electromorphosis): its next Electric-type move deals double damage. */
-    | 'charged';
+    | 'charged'
+    /** Throat Chop: it cannot use sound-based moves (Sing, Growl, Hyper Voice) while this lasts. */
+    | 'throatChop';

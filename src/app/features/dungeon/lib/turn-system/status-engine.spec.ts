@@ -390,6 +390,8 @@ describe('StatusEngine', () => {
                 'destinyBond',
                 // The Dropeye Seed's state (#6643): timed, 40-49 turns.
                 'dropeye',
+                // Throat Chop's (doc 83 §3.11, #7114): timed, 2 turns.
+                'throatChop',
             ]);
         });
 

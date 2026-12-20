@@ -732,6 +732,16 @@ export function isHealBlockedMove(moveName: string): boolean {
 }
 
 /**
+ * Is this a sound-based move (the dex's `sound` flag: Sing, Growl, Hyper
+ * Voice, Boomburst)? Throat Chop refuses one (`canEntityUseMove`), damaging
+ * or not, and it is the same flag Soundproof reads to turn one away
+ * (`abilityBlocksMoveFlag`).
+ */
+export function isSoundMove(moveName: string): boolean {
+    return !!pmdGenerations.get(9).moves.get(moveName)?.flags.sound;
+}
+
+/**
  * Non-Ghost Curse's spread, in the dex's own `boosts` shape counted in steps
  * (one each, EoS's count), so it drops straight into `applyStageSteps`
  * (which maps `spe` onto the PMD travel-speed level, as it does for every

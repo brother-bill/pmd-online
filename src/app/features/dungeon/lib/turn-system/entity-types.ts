@@ -1208,7 +1208,9 @@ export type MoveLockReason =
     | 'encore'
     | 'healBlock'
     /** Blood Moon, Gigaton Hammer: used last, and that use did not fail (doc 83 §3.8). */
-    | 'repeatLockout';
+    | 'repeatLockout'
+    /** Throat Chop: a move the dex flags as sound (doc 83 §3.11). */
+    | 'throatChop';
 
 export interface MoveSlotSnapshot {
     name: string;

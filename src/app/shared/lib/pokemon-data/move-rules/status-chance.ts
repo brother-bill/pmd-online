@@ -188,6 +188,21 @@ export function randomStatusChoices(moveId: string): readonly StatusType[] | nul
     return byId(RANDOM_STATUS_EFFECTS, moveId) ?? null;
 }
 
+/**
+ * A secondary that lays ONE named state, which the dex writes as a chance
+ * with no status because its `onHit` adds the volatile (Throat Chop's
+ * `throatchop`). Unlike `RANDOM_STATUS_EFFECTS` there is nothing to pick, so
+ * no draw beyond the chance's own: the profile's `lays` carries the state.
+ */
+export const FIXED_STATUS_EFFECTS: Readonly<Record<string, StatusType>> = {
+    throatchop: 'throatChop', // doc 83 §3.11, #7114
+};
+
+/** The state a move's chance-only secondary lays (`FIXED_STATUS_EFFECTS`), or `null`. */
+export function fixedStatusEffect(moveId: string): StatusType | null {
+    return byId(FIXED_STATUS_EFFECTS, moveId) ?? null;
+}
+
 /** The dex's top-level major status, as combat reads it for a status move. */
 export function resolveStatus(input: MoveRuleInput): Resolved<string | null> {
     return resolveLayers({ dex: input.dex?.status ?? null });

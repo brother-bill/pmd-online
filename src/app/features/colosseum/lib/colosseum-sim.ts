@@ -14,11 +14,13 @@ import type { StatusType } from '../../../shared/types/status';
 import type { GridPosition } from '../../../shared/types/grid';
 import { getPMDMove } from '../../../shared/lib/pokemon-data';
 import { PPTracker } from '../../dungeon/lib/turn-system/pp-tracker';
+import { isSoundMove } from '../../dungeon/lib/turn-system/move-support';
 import {
     STATUS_META,
     StatusEngine,
     disabledMove,
     encoredMove,
+    isThroatChopped,
     tauntBlocksMove,
     terrifiedBlocksMove,
     repeatLockoutBlocksMove,
@@ -1055,6 +1057,9 @@ export class ColosseumSim {
         if (entity.stats.sealedMoves?.includes(moveName)) return false;
         if (tormentBlocksMove(entity, moveName) || disabledMove(entity) === moveName) return false;
         if (repeatLockoutBlocksMove(entity, moveName)) return false;
+        // Throat Chop shuts the sound moves, as the dungeon's gate does
+        // (`TurnEngine.moveLockReason`, doc 83 §3.11).
+        if (isThroatChopped(entity) && isSoundMove(moveName)) return false;
         let category: string | undefined;
         try {
             category = getPMDMove(moveName).category;
