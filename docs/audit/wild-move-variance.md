@@ -20,7 +20,8 @@ repository as of `f3776df24`.
 
 Phase 2 (#6278, the owner's approval of §6, the same day) shipped both
 halves; §7 says what changed and what it measured. §8 is the measured
-retune it also approved (#6025, 2026-12-13).
+retune it also approved (#6025, 2026-12-13), and §8.5 the owner's
+2026-12-20 change to its last row.
 
 ## Summary
 
@@ -506,13 +507,14 @@ Bosses' scalars and the draw itself are not touched.
 | up to 15 | 0.9 | 0.9 | 0.9 |
 | 16-35 | 1.2 | 0.9 | 1.2 |
 | 36-50 | 1.5 | 0.9 | 1.5 |
-| 51 and up | 0.9 | 0.9 | 2 |
+| 51 and up | 1.4 (owner 2026-12-20) | 0.9 | 2 |
 
-**The 51-and-up row stays 0.9 pending a playtest** (owner 2026-12-13,
-option B). The sweep below fitted ×2 there, and the owner kept the late
-dungeons as they are until someone plays them. Every number below is
-measured with the table as shipped; the "×2 at 51 and up" column of §8.2
-is the option that was not taken.
+**The 51-and-up row is 1.4** (owner 2026-12-20). On 2026-12-13 the owner
+kept it at 0.9 until a playtest (option B), while the sweep below fitted ×2
+there. No playtest ran, and on 2026-12-20 the owner met the sims halfway at
+×1.4 instead; §8.5 measures it. §8.1 to §8.4 are the 2026-12-13 record,
+measured with ×0.9 at 51 and up; the "×2 at 51 and up" column of §8.2 is
+the option that was not taken then.
 
 The ranged penalty (×0.85), the boss and raid scalars, the base-power cap
 and every move weight are as they were.
@@ -609,9 +611,10 @@ the old first-match rule fired every turn.
 - **Treeshroud Forest is now harder than it was** (9.2 against 17.3), the
   same row's other end.
 - **Meteor Cave stays easier** (10.2 against 6.3).
-- **Every dungeon from Steam Cave on is as easy as before this change**,
-  by the owner's call (above): Steam Cave 9.8 against 3.4, Sky Peak 7th
-  Pass 3.8 against 1.8, Deep Limestone Cavern 2.4 against 1.2. With ×2
+- **Every dungeon from Steam Cave on was as easy as before this change**,
+  by the owner's 2026-12-13 call (above): Steam Cave 9.8 against 3.4, Sky
+  Peak 7th Pass 3.8 against 1.8, Deep Limestone Cavern 2.4 against 1.2.
+  §8.5 is the ×1.4 that replaced it. With ×2
   they came back to within 0.6 of the reference, apart from Deep
   Limestone Cavern and Murky Cave, which could not reach theirs at any
   scalar: the measure bottoms out (a team that falls on floor 1 reads 1.0;
@@ -658,9 +661,37 @@ sample: harder fights end runs sooner and on earlier floors.
   room, where a drawn melee move gives no attack. Every other species with
   100 or more turns is at 22% or less.
 
+### 8.5 ×1.4 at 51 and up (owner 2026-12-20)
+
+The owner's call: halfway between the ×0.9 kept on 2026-12-13 and the sims'
+×2, now, rather than wait for a playtest. `BALANCE.enemyDamageScalarByLevel`'s
+last row went from 0.9 to 1.4; no other row moved. The wiki quotes the rows
+from `BALANCE` (`ENEMY_DAMAGE_SCALAR_WORDS`, and the damage calculator's
+tuning step through `enemyDamageScalarFor`), and `wiki.content.spec.ts` and
+`damage-calculator.spec.ts` fail when either stops following the table.
+
+`pnpm sim:wild-moves` on today's tree (`f75d71475` plus this change), 60
+runs as in §8.2, the same team (Mew and Celebi at the dungeon's level plus
+6), run seed 1. All three columns are measured the same day, because the
+tree has moved since 2026-12-13: at ×0.9 the two dungeons read 17.6 and
+11.3 today, against §8.2's 9.8 and 3.8. The reference is
+`WILD_MOVE_SIM_RULE=level-kit` at ×0.9, as in §8.
+
+| Dungeon | DL | Reference: before the move draw | ×0.9 (2026-12-13 to 2026-12-20) | ×1.4 (now) |
+|---|---|---|---|---|
+| Steam Cave, mean floor / clears | 54 | 6.3 / 0% | 17.6 / 8% | 11.8 / 0% |
+| Sky Peak 7th Pass, mean floor / clears | 59 | 4.2 / 0% | 11.3 / 0% | 5.4 / 0% |
+| Steam Cave: top move's share / regular attack | 54 | 51% / 0% | 18% / 44% | 20% / 41% |
+| Sky Peak 7th Pass: top move's share / regular attack | 59 | 55% / 0% | 15% / 49% | 16% / 49% |
+
+Sky Peak 7th Pass comes back to within about a floor of its reference.
+Steam Cave stays easier than it was before the move draw (11.8 against 6.3),
+about halfway back, as the halfway scalar suggests. The other late dungeons
+were not rerun; §8.2's ×0.9 and ×2 columns bound them.
+
 ## Open items
 
-Checked against the code on 2026-12-13. Phase 2's movesets, move draw and
+Checked against the code on 2026-12-20. Phase 2's movesets, move draw and
 per-move weights are built (§7, §7.1), and the retune is done (§8); this is
 what the work still leaves undone.
 
@@ -668,9 +699,11 @@ what the work still leaves undone.
   Lv 16-50 hit harder (`enemyDamageScalarByLevel`); the cap and the draw
   are unchanged. Lush Prairie and Meteor Cave stay easier than before
   phase 2, and Treeshroud Forest is harder (§8.2).
-- #6025 **The Lv 51-and-up row waits on a playtest** (owner 2026-12-13,
-  option B). It stays ×0.9, so every dungeon from Steam Cave on is as easy
-  as after phase 2 (§8.2); the sims asked for ×2.
+- #6025 done: **the Lv 51-and-up row** is ×1.4 (owner 2026-12-20, §8.5),
+  halfway between the ×0.9 it kept on 2026-12-13 and the sims' ×2, chosen
+  without the playtest option B waited on. Steam Cave stays easier than
+  before the move draw (11.8 against 6.3); Sky Peak 7th Pass is within
+  about a floor of its reference (5.4 against 4.2).
 - #6025 **Probopass's Earth Power on Deep Limestone Cavern** takes 28% of
   its attack turns (§8.4), over the ~25% the retune was to keep. EoS's
   rule produces it (latest move always known, weight 30, reaches at

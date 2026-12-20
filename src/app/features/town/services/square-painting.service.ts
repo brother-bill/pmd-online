@@ -4,9 +4,12 @@ import { DEV_TOOLS } from '../../../core/services/dev-state/dev-tools';
 import { AssetService } from '../../../core/services/asset.service';
 import { parseSquareV5Contract } from '../scenes/hub-world/square-v5-contract';
 import type { SquareV5Contract } from '../scenes/hub-world/square-v5-contract';
-import { SQUARE_V5_ATLAS_INDEX, contractFingerprint, parseSquareV5Atlas } from '../scenes/hub-world/square-v5-atlas';
+import { contractFingerprint, parseSquareV5Atlas } from '../scenes/hub-world/square-v5-atlas';
 import type { SquareV5Atlas } from '../scenes/hub-world/square-v5-atlas';
-import { SQUARE_V5_CONTRACT, SQUARE_V5_PREFIX } from '../scenes/hub-world/square-v5-layout';
+import { SQUARE_V5_PREFIX } from '../scenes/hub-world/square-v5-layout';
+import { SQUARE_V5_FIXED_FILES, SQUARE_V5_MANIFEST, parseSquareV5Manifest, squareV5ManifestPath } from '../scenes/hub-world/square-v5-manifest';
+import type { SquareV5Files } from '../scenes/hub-world/square-v5-manifest';
+import { BALANCE } from '../../../shared/config/balance.config';
 
 /** `?square-v5-base=<url>`, persisted: a folder holding v5's export (`square-v5.json` and its files). */
 export const SQUARE_V5_BASE_KEY = 'pmd:square-v5-base';
@@ -31,8 +34,10 @@ export type SquareTestChoice = 'v5' | 'shipped';
  * Where Pokémon Square v5 comes from (owner-approved 2026-10-23: the square
  * for every player).
  *
- * v5 is built from its art contract (`square-v5.json`) under the CDN prefix
- * `feature/hub-world/square-v5/`. Every square entry asks for it (`wanted`)
+ * v5 is built from its art contract under the CDN prefix
+ * `feature/hub-world/square-v5/`: the hashed `square-v5.<fnv>.json` its
+ * `manifest.json` names (`square-v5-manifest.ts`), else the fixed
+ * `square-v5.json`. Every square entry asks for it (`wanted`)
  * unless this session already learned it is missing, in which case the
  * square before it (`5327.png`, `SQUARE_LAYOUT`) loads instead — the scene's
  * `pickSquareLayout`.
@@ -89,15 +94,17 @@ export class SquarePaintingService {
      * v5's contract, fetched and read once a session (a reload asks again).
      * Null when it is not there, not JSON, or not a contract — reported on
      * the console. No answer at all (offline) is forgotten, so the next
-     * entry asks again. Its atlas index is asked for at the same time
-     * (`v5Atlas`), so the two cost one round trip, not two.
+     * entry asks again. Which contract is current comes from the manifest
+     * first (`v5Files`), then the contract and its atlas index (`v5Atlas`)
+     * are asked for together: two round trips, not three.
      */
     v5Contract(): Promise<SquareV5Contract | null> {
         if (!this.v5Answer) {
-            const read = this.fetchContract(this.v5Url(SQUARE_V5_CONTRACT));
-            const index = this.fetchAtlasIndex(this.v5Url(SQUARE_V5_ATLAS_INDEX));
+            const files = this.v5Files();
+            const read = files.then(found => (found ? this.fetchContract(found) : null));
+            const index = files.then(found => (found?.atlas ? this.fetchAtlasIndex(this.v5Url(found.atlas)) : null));
             this.v5Answer = read.then(answer => answer?.contract ?? null);
-            this.v5AtlasAnswer = Promise.all([read, index]).then(([answer, body]) => readAtlas(answer, body));
+            this.v5AtlasAnswer = Promise.all([files, read, index]).then(([found, answer, body]) => readAtlas(found?.atlas ?? '', answer, body));
         }
         return this.v5Answer;
     }
@@ -112,14 +119,49 @@ export class SquarePaintingService {
         return this.v5AtlasAnswer ?? Promise.resolve(null);
     }
 
-    private async fetchContract(url: string): Promise<{ contract: SquareV5Contract; fingerprint: string } | null> {
+    /**
+     * Which contract and atlas index to read. A local folder has no manifest
+     * (it is the exporter's output, not a publication) and is read by the
+     * fixed names; the CDN's manifest is asked for with this minute's query,
+     * so no cache can hold an old one for longer (#7222). No manifest, or one
+     * that is not readable, is the fixed names too. Null when the manifest
+     * got no answer at all, which forgets this attempt like the contract's.
+     */
+    private async v5Files(): Promise<SquareV5Files | null> {
+        if (this.v5Base()) return SQUARE_V5_FIXED_FILES;
         let res: Response;
         try {
-            res = await fetch(url);
+            res = await fetch(this.v5Url(squareV5ManifestPath(Date.now(), BALANCE.squareV5ManifestFreshMs)));
         } catch {
-            // No answer proves nothing: the next entry asks again.
-            this.v5Answer = undefined;
-            this.v5AtlasAnswer = undefined;
+            this.forgetV5();
+            return null;
+        }
+        if (!res.ok) return SQUARE_V5_FIXED_FILES;
+        let body: unknown;
+        try {
+            body = await res.json();
+        } catch {
+            console.warn(`[SquareV5] ${SQUARE_V5_MANIFEST} is not JSON; reading the fixed names`);
+            return SQUARE_V5_FIXED_FILES;
+        }
+        const { files, problem } = parseSquareV5Manifest(body);
+        if (problem) console.warn(`[SquareV5] ${SQUARE_V5_MANIFEST}: ${problem}; reading the fixed names`);
+        return files ?? SQUARE_V5_FIXED_FILES;
+    }
+
+    /** No answer proves nothing: the next entry asks again. */
+    private forgetV5(): void {
+        this.v5Answer = undefined;
+        this.v5AtlasAnswer = undefined;
+    }
+
+    private async fetchContract(files: SquareV5Files): Promise<{ contract: SquareV5Contract; fingerprint: string } | null> {
+        const name = files.contract;
+        let res: Response;
+        try {
+            res = await fetch(this.v5Url(name));
+        } catch {
+            this.forgetV5();
             return null;
         }
         if (!res.ok) return null;
@@ -129,12 +171,19 @@ export class SquarePaintingService {
             text = await res.text();
             body = JSON.parse(text);
         } catch {
-            console.warn(`[SquareV5] ${SQUARE_V5_CONTRACT} is not JSON`);
+            console.warn(`[SquareV5] ${name} is not JSON`);
             return null;
         }
         const { contract, problems } = parseSquareV5Contract(body);
-        if (problems.length) console.warn(`[SquareV5] ${SQUARE_V5_CONTRACT}: ${problems.join('; ')}`);
-        return contract ? { contract, fingerprint: contractFingerprint(text) } : null;
+        if (problems.length) console.warn(`[SquareV5] ${name}: ${problems.join('; ')}`);
+        if (!contract) return null;
+        const fingerprint = contractFingerprint(text);
+        // A hashed name over other bytes means a hashed key was overwritten,
+        // which cdn-upload.sh refuses; said, and the contract still used.
+        if (files.contractHash && files.contractHash !== fingerprint) {
+            console.warn(`[SquareV5] ${name} holds bytes with fingerprint ${fingerprint}, not the ${files.contractHash} its name promises`);
+        }
+        return { contract, fingerprint };
     }
 
     /** The atlas index's body, or null when there is none (a 404 is the ordinary answer for a local export). */
@@ -177,11 +226,11 @@ export class SquarePaintingService {
     }
 }
 
-/** The atlas, when the contract arrived and the index was cut from it. */
-function readAtlas(answer: { fingerprint: string } | null, body: unknown): SquareV5Atlas | null {
+/** The atlas, when the contract arrived and the index (`name`) was cut from it. */
+function readAtlas(name: string, answer: { fingerprint: string } | null, body: unknown): SquareV5Atlas | null {
     if (!answer || body === null) return null;
     const { atlas, problem } = parseSquareV5Atlas(body, answer.fingerprint);
-    if (problem) console.warn(`[SquareV5] ${SQUARE_V5_ATLAS_INDEX}: ${problem}; loading each sheet on its own`);
+    if (problem) console.warn(`[SquareV5] ${name}: ${problem}; loading each sheet on its own`);
     return atlas;
 }
 

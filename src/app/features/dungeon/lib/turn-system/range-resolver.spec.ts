@@ -292,6 +292,57 @@ describe('RangeResolver targeting', () => {
         const piercing = RangeResolver.findTargetsInRange(user, 'Bonemerang', context);
         expect(piercing.map(t => t.id)).toEqual(['first', 'second']);
     });
+
+    describe('a line stops at the first BODY, not the first valid target (Explorers of Sky)', () => {
+        // Vine Whip is a plain 2-tile move (front-2), Thunderclap a 2-tile
+        // dash, Flamethrower a 10-tile line.
+        const LINES = ['Vine Whip', 'Thunderclap', 'Flamethrower'];
+
+        it.each(LINES)('%s: a partner in front shields the foe behind, and the move hits nothing', name => {
+            const user = makeEntity('user', 5, 5, 'player');
+            const partner = makeEntity('partner', 6, 5, 'ally');
+            const foe = makeEntity('foe', 7, 5, 'enemy');
+            const context = makeContext([user, partner, foe]);
+            expect(RangeResolver.findTargetsInRange(user, name, context)).toEqual([]);
+            // The AI reads the same reach, so it never aims through its own side.
+            expect(RangeResolver.findAiTargetsInRange(user, name, context)).toEqual([]);
+        });
+
+        it.each(LINES)('%s: a foe in front takes the hit, and the body behind it is never reached', name => {
+            const user = makeEntity('user', 5, 5, 'player');
+            const foe = makeEntity('foe', 6, 5, 'enemy');
+            const partner = makeEntity('partner', 7, 5, 'ally');
+            const context = makeContext([user, foe, partner]);
+            expect(RangeResolver.findTargetsInRange(user, name, context).map(t => t.id)).toEqual(['foe']);
+        });
+
+        it('a wild Pokémon in front of another shields it from the player\'s team the same way', () => {
+            const wild = makeEntity('wild', 5, 5, 'enemy');
+            const friend = makeEntity('friend', 6, 5, 'enemy');
+            const leader = makeEntity('leader', 7, 5, 'player');
+            const context = makeContext([wild, friend, leader]);
+            expect(RangeResolver.findTargetsInRange(wild, 'Flamethrower', context)).toEqual([]);
+            expect(RangeResolver.findAiTargetsInRange(wild, 'Flamethrower', context)).toEqual([]);
+        });
+
+        it('a confused swing hits the partner in front, the one body it reaches', () => {
+            const user = makeEntity('user', 5, 5, 'player');
+            const partner = makeEntity('partner', 6, 5, 'ally');
+            const foe = makeEntity('foe', 7, 5, 'enemy');
+            const context = makeContext([user, partner, foe]);
+            expect(RangeResolver.findTargetsInRange(user, 'Vine Whip', context, true).map(t => t.id)).toEqual([
+                'partner',
+            ]);
+        });
+
+        it('a piercing line still passes the partner and hits every foe behind', () => {
+            const user = makeEntity('user', 5, 5, 'player');
+            const partner = makeEntity('partner', 6, 5, 'ally');
+            const foe = makeEntity('foe', 7, 5, 'enemy');
+            const context = makeContext([user, partner, foe]);
+            expect(RangeResolver.findTargetsInRange(user, 'Bonemerang', context).map(t => t.id)).toEqual(['foe']);
+        });
+    });
 });
 
 describe('wall-embedded targets (Ghost phasing)', () => {

@@ -325,19 +325,26 @@ export class RangeResolver {
         // move-rules/ally-heal.ts) stops at the first Pokémon on either
         // side: a foe is hit, a teammate is healed.
         const eitherSide = getMoveMechanics(moveName).allyHeal !== null;
+        // A non-piercing line stops at the first BODY, not the first valid
+        // target (Explorers of Sky's projectile walk, and the wiki: "a line
+        // stops at the first body in the way, your partner included"). So a
+        // partner standing in front of a foe takes nothing from the player's
+        // Ember and shields the foe behind: the move hits nothing. A body
+        // out of this move's reach (in the sky, underground: `hiddenFromMove`)
+        // is not in the way, so the line flies past it to the body behind
+        // (deferred-moves.spec.ts, "a projectile passes the hidden body").
+        const stopsAtFirstBody = !piercing && SINGLE_TARGET_RANGES.has(move.range);
         for (const tile of tiles) {
             const entity = context.getEntityAt(tile);
+            if (!entity || entity.id === attacker.id || hiddenFromMove(entity, moveName)) continue;
             if (
-                entity &&
-                entity.id !== attacker.id &&
                 (this.matchesTarget(attacker, entity, move.target, confused) ||
                     (eitherSide && this.matchesTarget(attacker, entity, 'ally'))) &&
-                reach(entity.position) &&
-                !hiddenFromMove(entity, moveName)
+                reach(entity.position)
             ) {
                 targets.push(entity);
-                if (!piercing && SINGLE_TARGET_RANGES.has(move.range)) break;
             }
+            if (stopsAtFirstBody) break;
         }
         for (const tile of inWallTiles) {
             const entity = context.getEntityAt(tile);

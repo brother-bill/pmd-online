@@ -243,4 +243,26 @@ describe('MpEventLogService — link health (owner 2026-12-02)', () => {
         log.system('party', 'peerLeave', { peer: CAROL });
         expect(log.linkHint().relayedOverTcp).toBe(false);
     });
+
+    it('keeps a link\'s TURN transport across an ICE restart whose reports name no protocol (#5342)', async () => {
+        const pc = await connect(BOB, 'tcp');
+        expect(log.linkHint().relayedOverTcp).toBe(true);
+        const restart = pc as unknown as RTCPeerConnection;
+        // The restart's steps (`peer-link-upkeep.ts`): relayed before and after,
+        // with no relay protocol read on either.
+        log.linkUpkeepSink.report(restart, 'start from relayed', 'relayed');
+        log.linkUpkeepSink.report(restart, 'answered');
+        log.linkUpkeepSink.report(restart, 'relayed → relayed', 'relayed');
+        expect(log.linkHint()).toEqual({ kinds: [], relayedOverTcp: true });
+        expect(log.summary().connectivity.relayProtocols).toEqual([{ peer: 'P1', protocol: 'tcp' }]);
+
+        // A restart that names a new transport replaces it; one that leaves the relay clears it.
+        log.linkUpkeepSink.report(restart, 'relayed tcp → relayed udp', 'relayed', 'udp');
+        expect(log.linkHint().relayedOverTcp).toBe(false);
+        log.linkUpkeepSink.report(restart, 'relayed udp → relayed tls', 'relayed', 'tls');
+        expect(log.linkHint().relayedOverTcp).toBe(true);
+        log.linkUpkeepSink.report(restart, 'relayed tls → direct-nat', 'direct-nat');
+        expect(log.linkHint().relayedOverTcp).toBe(false);
+        expect(log.summary().connectivity.relayProtocols).toEqual([]);
+    });
 });

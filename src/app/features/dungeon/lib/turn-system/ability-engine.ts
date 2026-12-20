@@ -28,6 +28,9 @@ import { who } from './log-ref';
 import { isEnemy } from './entity-queries';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
+import { abilitiesNeutralized, heldAbilities } from './held-abilities';
+
+export { heldAbilities } from './held-abilities';
 
 /**
  * Runtime for PMD ability MECHANICS. The data (per-ability `mechanic` specs)
@@ -101,31 +104,18 @@ export function withAbilitiesSuppressed<T>(
  * Every ability this body has that works right now, in slot order: one or
  * two (Explorers of Sky gives a Pokémon both of its species' abilities at
  * once, `eosAbilities`), and none under Gastro Acid (dungeon moves 2/2,
- * EoS: "loses the benefit of its ability"). Every rule in this file reads
- * its abilities through here. Read off the status list directly, because
- * status-engine imports this file. `stats?.` because a few harnesses stand
- * up a bare body with no stats for a trap that never needed them.
+ * EoS: "loses the benefit of its ability"). While another body on the floor
+ * gives off Neutralizing Gas (`abilitiesNeutralized`), only an ability bound
+ * to its species or form works (`UNSWAPPABLE_ABILITIES`: Multitype, Stance
+ * Change, Schooling …). Every rule in this file reads its abilities through
+ * here. Read off the status list directly, because status-engine imports
+ * this file. `stats?.` because a few harnesses stand up a bare body with no
+ * stats for a trap that never needed them.
  */
 export function activeAbilities(entity: DungeonEntity): string[] {
     if (!entity.stats || suppressed(entity)) return [];
-    return heldAbilities(entity);
-}
-
-/**
- * The abilities this body holds, working or not: the one an ability swap
- * gave it for the floor (`EntityStats.abilityOverride`, #6486 part 17) in
- * place of both of its own, else its own in slot order. `activeAbilities`
- * is this less Gastro Acid and a Mold Breaker; the swaps read this one to
- * ask what a body has to give or to lose.
- */
-export function heldAbilities(entity: DungeonEntity): string[] {
-    const stats = entity.stats;
-    if (!stats) return [];
-    if (stats.abilityOverride) return [stats.abilityOverride];
-    const out: string[] = [];
-    if (stats.ability) out.push(stats.ability);
-    if (stats.secondAbility && stats.secondAbility !== stats.ability) out.push(stats.secondAbility);
-    return out;
+    const held = heldAbilities(entity);
+    return abilitiesNeutralized(entity) ? held.filter(name => UNSWAPPABLE_ABILITIES.has(name)) : held;
 }
 
 /** The first working ability (slot order), or undefined. */

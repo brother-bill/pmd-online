@@ -159,9 +159,13 @@ Routes covered (from the spec):
   so a screen reader hears the words once as they arrive. A starter who
   carries a rescue claim AND waits on members gets the line twice when the
   two waits each run long, once per wait.
-- **Pop-in after the card lifts.** The Stadium draws its room synchronously
-  and loads its cast after, so the curtain lifts before the cast arrives.
-  Making it await its cast is that scene's change.
+- **Pop-in after the card lifts: closed for the Stadium (2026-12-19).** The
+  Stadium draws its room synchronously and loads its cast a sheet at a time,
+  so the curtain used to lift before the cast arrived. Its `onCreate` now
+  settles once the cast has (`castSettledWithin`), bounded by
+  `BALANCE.stadiumCastWaitMs` (8 s): a sheet that 404s is skipped at once,
+  and one that never answers lifts the curtain at the bound, with that
+  dancer walking on late (`club-cast-ready.spec.ts`).
 
 ## §5 The look: concepts for the owner
 
