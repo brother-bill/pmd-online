@@ -8862,6 +8862,17 @@ export const BALANCE = {
          * gives EoS's number). A female of a two-gender species never does.
          */
         itemChance: 0.5,
+        /**
+         * Whether a hatchling is saved with roster origin `egg` (doc 91 §4),
+         * through `hatchlingRosterOrigin`. OFF until api-time is deployed
+         * with the pmd-contracts that accepts `egg` in the save's roster
+         * origin: the enum is closed, so an api-time older than that refuses
+         * the WHOLE blob on a push, and the player's cloud save stops. Off,
+         * a hatchling is saved `unfiled`, as it was before `egg` existed.
+         * Turn it on once that api-time is live; nothing migrates the
+         * hatchlings saved `unfiled` before then.
+         */
+        saveOriginEgg: false as boolean,
     },
     /**
      * Where a TM's move comes from besides the purple Kecleon's counter
