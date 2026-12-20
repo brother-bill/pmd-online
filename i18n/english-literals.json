@@ -650,6 +650,14 @@
             "count": 102,
             "reason": "internal 102: English source of dungeon.name.<id> (already translated en/es/ja); displayName is the no-pack fallback, rea…"
         },
+        "src/app/shared/config/exclusive-item-art.config.ts": {
+            "count": 4,
+            "reason": "internal 4: the Fairy items' names as lookup keys into the exclusive item table (doc 88 §8 EX-7); never rendered"
+        },
+        "src/app/shared/config/exclusive-items/eos-exclusive-item-sprites.generated.ts": {
+            "count": 715,
+            "reason": "internal 715: Explorers of Sky exclusive item names as lookup keys for their sprite and palette (doc 88 §8 EX-7); never rendered"
+        },
         "src/app/shared/config/exclusive-items/eos-exclusive-items.generated.ts": {
             "count": 1219,
             "reason": "data-known 1219: Explorers of Sky exclusive item source table (doc 88): item, species, dungeon and episode names under #5348; nothing renders it yet"
@@ -775,7 +783,7 @@
             "reason": "internal 6: EOS_NOT_STAGES reasons, why an EoS move keeps the dex stages; read by specs and developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
-            "count": 635,
+            "count": 638,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {

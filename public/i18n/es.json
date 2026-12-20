@@ -3223,7 +3223,8 @@
                 "pond": "Pesca del estanque",
                 "vault": "Del Trade Post",
                 "gift": "Regalo del staff",
-                "minecraft": "De Minecraft"
+                "minecraft": "De Minecraft",
+                "egg": "Nacido de un Huevo"
             },
             "cap": {
                 "meter": "{{used}} / {{cap}}",
@@ -19202,7 +19203,8 @@
                 "ability-given": "¡{{ability}} de {{name}} pasó a {{target}}!",
                 "ability-swapped": "¡{{ability}} de {{name}} intercambió habilidades con {{target}}! Ahora {{name}} tiene {{copied}}.",
                 "received": "¡{{ability}} de {{name}} tomó {{copied}} de {{source}}!",
-                "traced": "¡{{ability}} de {{name}} copió {{copied}} de {{target}}!"
+                "traced": "¡{{ability}} de {{name}} copió {{copied}} de {{target}}!",
+                "neutralizing-gas": "¡{{ability}} de {{name}} llenó el piso! ¡Las habilidades de los demás Pokémon dejaron de funcionar!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",
