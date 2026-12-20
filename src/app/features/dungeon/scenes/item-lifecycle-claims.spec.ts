@@ -599,7 +599,7 @@ describe('SOS freeze and quicksave', () => {
                 })),
             },
             run: {
-                runSeed: () => 123, restedBellyBonus: () => 0, expLadderScale: () => 0.4, cafeMealOn: () => null,
+                runSeed: () => 123, restedBellyBonus: () => 0, expLadderScale: () => 0.4, expCatchUp: () => undefined, cafeMealOn: () => null,
                 isTutorial: () => false, dungeon: () => DUNGEON_REGISTRY[0], isPit: () => false,
                 raidWeekKey: () => null,
             },

@@ -9,6 +9,7 @@ import { RestaurantScene } from '../../../restaurant/scenes/restaurant.scene';
 import { ClubScene } from '../../../rhythm/scenes/club.scene';
 import { Scenes } from '../../../../shared/enums/scenes';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
+import type { PmdRunState } from '../../../../core/services/database/database.service';
 import { claimRunStartSlot, followRunIn } from './town-run-follow';
 
 /**
@@ -30,7 +31,7 @@ interface Deferred {
     resolve(answer: boolean): void;
 }
 
-function standIn(proto: object, options: { runActive?: boolean } = {}) {
+function standIn(proto: object, options: { runActive?: boolean; parked?: PmdRunState[] } = {}) {
     const prompts: Deferred[] = [];
     const confirm = vi.fn(
         () => new Promise<boolean>(resolve => prompts.push({ resolve })),
@@ -60,6 +61,9 @@ function standIn(proto: object, options: { runActive?: boolean } = {}) {
         transitionTo: vi.fn(async () => undefined),
         crashReports: { reportRejection: () => () => undefined },
         followPartyRun: vi.fn(async () => undefined),
+        // The square reads the parked runs for a teammate's Resume.
+        db: { listRunStates: vi.fn(async () => options.parked ?? []) },
+        hubVisitId: 0,
         // The square's entry flow ends on the Lantern Festival push; this
         // stand-in has no festival due (`festival-push.ts`).
         maybePushFestival: vi.fn(async () => 'none'),
@@ -95,6 +99,75 @@ describe('a party run start in the square', () => {
     it('is ignored while this client is already in a run', () => {
         const hub = standIn(HubWorldScene.prototype, { runActive: true });
         hub.onRunStart(tinyWoods);
+        expect(hub.scene['followPartyRun']).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * Doc 52 §6, owner 2026-12-19: a teammate's Resume (a run start with a
+ * `floor`) goes to the party that was in the run. A member holding their own
+ * parked copy of it follows on the spot; anyone else is asked Follow / Stay.
+ */
+describe('a teammate resuming a parked run, heard in the square', () => {
+    const resumed: RunStartPayload = { dungeonId: 'tiny-woods', runSeed: 1234, floor: 4 };
+    const ownCopy = {
+        id: 'tiny-woods',
+        dungeonId: 'tiny-woods',
+        runSeed: 1234,
+        floorNumber: 4,
+        belly: 80,
+        inventory: [],
+        status: 'active',
+        updatedAt: '2026-12-19T00:00:00.000Z',
+    } as PmdRunState;
+
+    it('follows on the spot when this member was in the run', async () => {
+        const hub = standIn(HubWorldScene.prototype, { parked: [ownCopy] });
+        hub.onRunStart(resumed);
+        await settle();
+        expect(hub.confirm).not.toHaveBeenCalled();
+        expect(hub.scene['followPartyRun']).toHaveBeenCalledWith(resumed);
+    });
+
+    it('asks Follow / Stay, naming the floor, when this member was not in it', async () => {
+        const hub = standIn(HubWorldScene.prototype);
+        hub.onRunStart(resumed);
+        await settle();
+        expect(hub.scene['followPartyRun']).not.toHaveBeenCalled();
+        expect(hub.confirm).toHaveBeenCalledWith({
+            title: 'story.party.follow.title {"dungeon":"Tiny Woods"}',
+            body: 'story.party.follow.resume_body {"floor":"4"}',
+            confirmLabel: 'story.party.follow.follow',
+            cancelLabel: 'story.party.follow.stay',
+            defaultTo: 'cancel',
+        });
+    });
+
+    it('Follow takes the run here, on the square’s own follow path', async () => {
+        const hub = standIn(HubWorldScene.prototype);
+        hub.onRunStart(resumed);
+        await settle();
+        hub.prompts[0].resolve(true);
+        await settle();
+        expect(hub.dialogs.closeAll).toHaveBeenCalledTimes(1);
+        expect(hub.scene['followPartyRun']).toHaveBeenCalledWith(resumed);
+        expect(hub.scene['transitionTo']).not.toHaveBeenCalled();
+    });
+
+    it('Stay leaves the member in the square', async () => {
+        const hub = standIn(HubWorldScene.prototype);
+        hub.onRunStart(resumed);
+        await settle();
+        hub.prompts[0].resolve(false);
+        await settle();
+        expect(hub.scene['followPartyRun']).not.toHaveBeenCalled();
+    });
+
+    it('is ignored while this client is already in a run', async () => {
+        const hub = standIn(HubWorldScene.prototype, { runActive: true });
+        hub.onRunStart(resumed);
+        await settle();
+        expect(hub.confirm).not.toHaveBeenCalled();
         expect(hub.scene['followPartyRun']).not.toHaveBeenCalled();
     });
 });

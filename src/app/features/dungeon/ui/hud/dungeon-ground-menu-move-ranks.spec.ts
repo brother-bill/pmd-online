@@ -89,7 +89,7 @@ function render(leader: MoveSlotSnapshot[], partner: MoveSlotSnapshot[] = []) {
         fixture.detectChanges();
     };
     const rows = () => [...host().querySelectorAll<HTMLElement>('.lib-game-menu-item')];
-    const row = (name: string) => rows().find(r => r.querySelector('.item-name')?.textContent?.trim().startsWith(name));
+    const row = (name: string) => rows().find(r => r.querySelector('app-move-row .name')?.textContent?.trim() === name);
     const info = () => host().querySelector('.menu-info')?.textContent?.trim() ?? '';
     const hover = (name: string) => {
         row(name)!.dispatchEvent(new MouseEvent('mouseenter'));
@@ -122,7 +122,9 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
         view.key('Escape');
         view.click('Moves');
         const thunderbolt = view.row('Thunderbolt')!;
-        expect(thunderbolt.getAttribute('aria-label')).toBe('Thunderbolt, 10 of 10 PP, Rank 2 of 5, 32 of 50 points');
+        expect(thunderbolt.getAttribute('aria-label')).toBe(
+            'Thunderbolt, Electric, Special, power 90, 10 of 10 PP, Rank 2 of 5, 32 of 50 points',
+        );
         expect(view.row('Quick Attack')!.getAttribute('aria-label')).toContain('Rank 5 of 5, Max');
         expect(thunderbolt.querySelector('[role="meter"]')).toBeNull();
     });
@@ -133,7 +135,7 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
         view.click('Moves');
         const growl = view.row('Growl')!;
         expect(growl.querySelector('app-move-rank-meter')).toBeNull();
-        expect(growl.getAttribute('aria-label')).toBe('Growl, 20 of 20 PP');
+        expect(growl.getAttribute('aria-label')).toBe('Growl, Normal, Status, 20 of 20 PP');
         view.hover('Growl');
         expect(view.info().startsWith("Doesn't rank — ")).toBe(true);
     });
@@ -151,7 +153,7 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
         view.key('Escape');
         view.click('Moves');
         expect(view.row('Thunderbolt')!.querySelector('app-move-rank-meter')).toBeNull();
-        expect(view.row('Thunderbolt')!.getAttribute('aria-label')).toBe('Thunderbolt, 10 of 10 PP');
+        expect(view.row('Thunderbolt')!.getAttribute('aria-label')).toBe('Thunderbolt, Electric, Special, power 90, 10 of 10 PP');
         view.hover('Thunderbolt');
         expect(view.info()).not.toContain('Rank');
     });

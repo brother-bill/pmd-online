@@ -255,3 +255,9 @@ row's `qty + lockedQty` is kept.
 
 **Keys** (en, es, ja): `capacity.materials`, `capacity.aria.materials` ("{{used}}
 of {{max}} materials shelf stacks used"), `story.storage.filter.materials`.
+
+## Open items
+
+- none (nothing left undone: #1580's rules, numbers, library, balancer and
+  counters are built, and so are the materials shelf (§7) and the
+  2026-12-06 and 2026-12-09 Kangaskhan ladders (§2))

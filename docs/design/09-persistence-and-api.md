@@ -41,8 +41,8 @@ Extend `database.schema.ts` (today: `quizAnswers` only):
 (2026-11-06: fifteen with `pmdInstall`. [Doc 74](74-save-collection-merge.md)
 proposes folding the six local-only rows above, the four ledgers,
 `pmdInstall` and `quizAnswers`, into one `pmdLocal` collection, so the save
-opens within rxdb 17's free-tier cap of 13. Draft until the operator
-approves it; this table is today's until it lands.)
+opens within rxdb 17's free-tier cap of 13. The owner approved it on
+2026-12-20 (#7231); this table is today's until the switch lands.)
 
 The database is opened ONLY through `openSaveDatabase`
 (`core/services/database/open-save-database.ts:252`, called from
@@ -190,3 +190,12 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] `pmd` module in api-time with the 4 entities + endpoints, migration created
 - [x] Login → restore/push flow incl. fork prompt; guest → account link merge
 - [x] Origin allowlisted; e2e smoke: save, wipe IndexedDB, restore (`e2e/tests/persistence.spec.ts`). **The LOGIN leg is not covered** — Google sign-in cannot be driven headlessly, so the signed-in fork-resolution path has unit coverage only
+
+## Open items
+
+- #7231 (owned by doc 74, approved 2026-12-20) Folding the
+  local-only collections into one `pmdLocal` collection so the save fits
+  rxdb 17's free-tier cap of 13 (§1).
+- none (Google sign-in cannot be driven headlessly) The login leg of the
+  save round trip in `e2e/tests/persistence.spec.ts`: the signed-in
+  fork-resolution path has unit coverage only (Definition of done, last box).

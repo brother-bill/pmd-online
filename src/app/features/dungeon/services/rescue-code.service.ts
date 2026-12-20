@@ -104,6 +104,7 @@ export type AcceptSosOutcome =
     | 'locked'
     | 'duplicate'
     | 'full'
+    | 'rescues-full'
     | 'expedition';
 
 /**

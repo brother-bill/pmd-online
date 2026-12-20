@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fillWithDefaultSettings, INTERNAL_STORE_SCHEMA } from 'rxdb';
 import { getValidator as ajvValidator } from 'rxdb/plugins/validate-ajv';
+import { pmdLocalSchema } from './database.schema';
 import { saveCollections } from './database.service';
 import { SAVE_SCHEMA_FIXTURE } from './save-schema.fixture';
 import { saveSchemaValidator, type SaveSchema } from './save-validation';
@@ -39,6 +40,9 @@ const schemas: [string, SaveSchema][] = [
     ...Object.entries(saveCollections(logger)).map(([name, creator]): [string, SaveSchema] => [name, filled(creator.schema)]),
     ...Object.entries(SAVE_SCHEMA_FIXTURE).flatMap(([name, entry]): [string, SaveSchema][] =>
         entry.previous ? [[`${name} v${entry.previous.version}`, filled(entry.previous.schema)]] : []),
+    // Not registered until doc 74's switch, and the first schema whose
+    // sub-objects carry their own `required`.
+    ['pmdLocal (unregistered)', filled(pmdLocalSchema)],
     ['RxDB internal store', INTERNAL_STORE_SCHEMA],
 ];
 

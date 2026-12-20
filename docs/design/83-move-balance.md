@@ -227,12 +227,15 @@ The audit's unchecked count is 0.
   (`floor-conditions.ts`, `BALANCE.terrainPulseScale`,
   `BALANCE.expandingForceScale`). Ice Spinner ends the terrain on the
   cast-level floor path, so a miss ends it too.
-- **Recorded as differences**, each owned by a category under #5461: Blood
-  Moon and Gigaton Hammer (usable every turn), Core Enforcer (no Gastro Acid),
+- **Recorded as differences**, each owned by a category under #5461: Core
+  Enforcer (no Gastro Acid),
   Double Shock (keeps its Electric type), Expanding Force (no spread on
-  Psychic Terrain), Glaive Rush (no Wide Open state), Psychic Fangs (does not
-  break screens), Raging Fury (one strike, no confusion), Shell Trap (no trap)
-  and Spectral Thief (steals no stages).
+  Psychic Terrain), Glaive Rush (no Wide Open state), Raging Fury (one strike,
+  no confusion), Shell Trap (no trap) and Spectral Thief (steals no stages).
+- **Fixed since** (#7114, 2026-12-19): Blood Moon and Gigaton Hammer, once
+  usable every turn, now shut themselves the turn after a use that did not
+  fail (§3.8, "Repeat lockout"). Psychic Fangs, which did not break screens,
+  now takes Brick Break's rule (§3.14).
 
 The check also found two EoS moves that play plain damage against their
 Explorers rows, which the audit cannot flag because their names appear in
@@ -316,6 +319,20 @@ kicks are the only EoS change. None of those pages gives a split for "2 to
 5", so `BALANCE.multihitDistribution` stays. The non-EoS rows go through
 `cappedHitCount` (§4.4). `multi-hit-moves.spec.ts` drives both through the
 real `CombatResolver` on a pinned stream.
+
+**Fury Cutter (2026-12-19).** MR-1 read only the moves the dex already
+strikes more than once, so it missed Fury Cutter: one strike in the dex,
+whose power doubles on each consecutive use, and twice in every Mystery
+Dungeon game from Rescue Team to Explorers (Bulbapedia). Its description
+said twice and it hit once (Discord report, 2026-12-10). `EOS_HITS` now
+gives it 2, making 18 rows, and it is the one count there that is not the
+dex's. Each strike is 20 power (`pmdPower`), half the dex's 40, so one use
+deals what its single strike did. Explorers' own power bars agree: Fury
+Cutter is 2 a strike against Double Kick's and Twineedle's 6, which here
+strike at 30 and 25. A hand `pmdPower` on a row with no `damageRule` now
+reaches the calc (`pmd-damage.ts`), as a rank's power already did. Before,
+only a row with a rule handed its power over, and there was no row
+without one.
 
 ### 3.2 Fixed and level damage (path)
 
@@ -554,7 +571,9 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   Focus Punch, a two-turn move in EoS that the dex does not flag (an `eos`
   fact), and `self.volatileStatus: 'mustrecharge'` (Hyper Beam, Giga Impact,
   Blast Burn, Frenzy Plant, Hydro Cannon, Roar of Time, Rock Wrecker,
-  Prismatic Laser, Eternabeam, Meteor Assault).
+  Prismatic Laser, Eternabeam, Meteor Assault). Also the dex's
+  `flags.cantusetwice` (Blood Moon, Gigaton Hammer), the repeat lockout
+  below.
 - **Charge turn:** stores `stats.charging`. The release fires next turn with
   `chargedRelease`, PP-free. The skips: the weather table
   (`weatherSkipsCharge`: Solar Beam and Solar Blade in sun, Electro Shot in
@@ -578,6 +597,33 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   the status clock. The clock runs at the end of the turn that laid it, so
   until 2026-12-05 a Hyper Beam's recharge was gone before the turn it was
   meant to cost.
+- **Repeat lockout** (#7114): Blood Moon and Gigaton Hammer are in no
+  Mystery Dungeon game, and the main series forbids either twice in a row
+  unless the first use failed. Recharge's family, paid in choice rather
+  than in a turn: the profile's `repeatLockout` (override, then the dex's
+  `cantusetwice`) and `repeatLockoutBlocksMove` (`status-engine.ts`, beside
+  Torment's gate) shut the move while it is `stats.lastMoveUsed` and
+  `stats.lastMoveFailed` is not set. It is a `MoveLockReason`
+  (`'repeatLockout'`), so the menus, the wheel and the move cards gray the
+  slot and say "Used last", the leader's cast is refused with its own log
+  line, the AI skips it through `canEntityUseMove`, Encore and a linked
+  chain meet the same gate, and the Colosseum's own gate (`colosseum-sim.ts`
+  `canUseMove`) asks it too. Each owner checks its own casts: on a shared
+  floor the owner records its own `lastMoveUsed` when its strike goes to
+  the host (the host's mirror keeps its copy), so no field crosses the
+  wire. Decided (2026-12-19):
+  - **The regular attack does not free it.** The lock reads `lastMoveUsed`,
+    which the regular attack never writes (it is not a move: Encore's and
+    Torment's rule). Nor does a turn spent walking, waiting or using an
+    item. Another move frees it, as it does in the main series, and a
+    called move (Metronome landing on Gigaton Hammer) records its caller,
+    so it shuts nothing.
+  - **A floor change frees it.** The stairs are a new fight, as a switch-out
+    is in the main series, so the move is open on arrival:
+    `clearFloorScopedPartyState` forgets a party body's last move when that
+    move is a lockout move (and only then, so Encore, Torment and Copycat
+    still read any other last move across the stairs). A leader switch on
+    the same floor keeps it, like the seal and the Grudge.
 - **Not taken:** EoS doubles a two-turn move's damage at the end of the
   calc. That doubling is priced against EoS's own low powers, and this game
   reads the mainline's base power, which already pays for the charge turn
@@ -810,6 +856,47 @@ Screen, Safeguard and Mist) plus §3.15's reactive rows.
   `defensive-statuses.spec.ts` drives an EoS guard (the 75% first guard,
   the shared chain, the chain broken by another move) and the non-EoS
   shields and team guards through the real `CombatResolver`.
+
+**As built (the screen breakers, #7114, 2026-12-19).** Brick Break
+shatters the target's Reflect and Light Screen, as its Explorers row says,
+and Psychic Fangs and Raging Bull take its rule (the main series gives
+both Brick Break's effect; the dungeon has no Aurora Veil). It is a
+profile field, `getMoveMechanics(move).breaksScreens`, resolved in
+`move-rules/protection.ts` with the usual layers: an override, then EoS's
+`brickbreak`, then doc 83's rule for `psychicfangs` and `ragingbull`. The
+resolver dispatches on the field, never on a name
+(`move-branch-budget.spec.ts` is unchanged).
+
+- **When.** In `resolveSingleTargetUnbroken`, after the accuracy roll and
+  the damage roll, before `landOn` reads the screens, so the breaker's own
+  hit lands unscreened. The screens come off through
+  `cureStatusOnEntity`, as Defog's do, and the hit's `cured` carries them
+  to every copy (`ReplicatedHit.cured`, no protocol change). No draw, so
+  the seeded stream is unchanged.
+- **Behavior (decided): only a hit that reaches the target breaks
+  anything.** A miss, a guard (Protect and the team guards, which return
+  before the roll), an absorbing ability, Magnet Rise's float and Wonder
+  Guard each turn the move away and leave the screens standing (mainline:
+  a move that cannot affect its target breaks nothing). A Disguise or Ice
+  Face that takes the hit still loses its screens, because the move landed.
+- **Behavior (decided): a Ghost loses its screens.** Mainline's Brick Break
+  breaks nothing on a Ghost, because Fighting cannot touch it. Here types
+  grant no immunity (owner 2026-12-10), so the halved hit lands and breaks
+  them. Only a 0× match-up (`typeEffectiveness === 0`) would count as an
+  immunity, and none of the three moves can have one.
+- **Behavior (decided): one log line for the break,**
+  `dungeon.log.combat.screens-broken` ("Brick Break shattered Rattata's
+  barrier!"), whether one screen was up or both. Each screen's own
+  "faded" line follows it, as after Defog, and names which screens went.
+  Nothing up, nothing said.
+- **Estimates.** The partner's move scoring (`ally-move-scoring.ts`) and
+  the wiki's damage calculator read a breaker's hit as unscreened (screen
+  factor 1).
+- **Tests.** `protection.spec.ts` pins the three rows and their layers.
+  `defensive-statuses.spec.ts` drives the break through the real
+  `CombatResolver`: both screens off and the hit unscreened, a lone
+  Reflect, Psychic Fangs and Raging Bull, nothing on a miss, through a
+  Protect or against Wonder Guard, and a Ghost that loses its screens.
 
 ### 3.15 Counters (path)
 
@@ -1315,12 +1402,17 @@ Checked against the code on 2026-12-12. The combat work §3.7 records as
 unbuilt is listed here, and (2026-12-13) the two EoS gaps the unchecked-moves
 check found.
 
-- #5461 **Brick Break's screen break** (§3.14). EoS's Explorers row: it
-  shatters the target's Reflect or Light Screen. Here it is plain damage, and
-  Psychic Fangs (doc 83a) takes the same rule once it lands.
-- #5461 **Outrage, Thrash and Petal Dance** (§3.1). EoS's rows: 2 to 5
-  strikes in one use, then the user is confused. Here each is one plain
-  strike, and Raging Fury (doc 83a) takes the same rule once it lands.
+- #5461 done: the parent of this plan's children (§7). It closed with the
+  two gaps below unbuilt. Brick Break's has since been built under #7114,
+  and Outrage's is proposed as a ticket of its own.
+- #7114 done **Brick Break's screen break** (§3.14). EoS's Explorers row: it
+  shatters the target's Reflect or Light Screen. Brick Break does since
+  2026-12-19 (`breaksScreens`), and Psychic Fangs and Raging Bull (doc 83a)
+  take the same rule.
+- none (proposed as a fleet ticket by job 10667) **Outrage, Thrash and
+  Petal Dance** (§3.1). EoS's rows: 2 to 5 strikes in one use, then the user
+  is confused. Here each is one plain strike, and Raging Fury (doc 83a)
+  takes the same rule once it lands.
 
 - #6484 done **Recoil on the user's max HP** (§3.7, §4.8). The recoil
   block in `combat-resolver.ts` and the ally scorer's estimate in

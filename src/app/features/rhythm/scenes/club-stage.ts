@@ -430,3 +430,26 @@ export function approachZoom(
     const next = current + (target - current) * (1 - Math.exp(-rateHz * (deltaMs / 1000)));
     return Math.abs(target - next) <= epsilon ? target : next;
 }
+
+/**
+ * The Stadium's ready point: its cast, bounded (doc 66 §4).
+ *
+ * The room draws itself synchronously and its cast arrives a sheet at a
+ * time, so the curtain waits for the cast instead of lifting over an empty
+ * floor and letting the dancers pop in. A sheet that 404s settles the cast
+ * on its own (`spawn` returns null and the next one loads), and so does a
+ * cast that throws; a request that never answers is what `limitMs` is for.
+ * Resolves true when the cast settled in time, false when the bound ran out
+ * first. It never rejects: a failed cast is one dancer short, never a
+ * curtain held down.
+ */
+export function castSettledWithin(cast: Promise<unknown>, limitMs: number): Promise<boolean> {
+    return new Promise<boolean>(resolve => {
+        const timer = setTimeout(() => resolve(false), limitMs);
+        const settled = () => {
+            clearTimeout(timer);
+            resolve(true);
+        };
+        void cast.then(settled, settled);
+    });
+}

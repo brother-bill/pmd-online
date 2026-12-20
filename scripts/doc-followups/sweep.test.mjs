@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { openItemsOf } from './check.mjs';
 import {
+    CLOSED_STATUSES,
     formatReport,
     GRACE_DAYS,
     main,
@@ -33,6 +34,9 @@ const BOARD = readBoard({
         { id: 30, status: 'abandoned', updated_at: at(NOW - 1 * DAY) },
         { id: 31, status: 'abandoned', updated_at: at(NOW - 1 * DAY) },
         { id: 40, status: 'merged', updated_at: at(NOW) },
+        { id: 41, status: 'merged', updated_at: at(NOW - 30 * DAY) },
+        { id: 50, status: 'frozen', updated_at: at(NOW - 30 * DAY) },
+        { id: 60, status: 'planned', updated_at: at(NOW - 30 * DAY) },
     ],
 });
 const sweep = (text, board = BOARD, now = NOW) => sweepItems(openItemsOf(text), board, now);
@@ -46,7 +50,10 @@ test('a clean doc passes: live, recently done, marked done, superseded to a live
         '- #20 done: the board',
         '- #30 superseded by #10: folded into the gate',
         '- #31 superseded by #20',
-        '- #40 in review',
+        '- #40 merged today, not marked yet',
+        '- #41 done: merged a month ago and marked',
+        '- #50 frozen: the Daily Card, parked',
+        '- #60 the parent, split into children',
         '- none (the owner parked it)',
         '- api-time#620 the server half',
         '- #20 superseded by pmd-world#7',
@@ -71,8 +78,30 @@ test('(done) an id done for more than seven days while its bullet is still open'
     assert.equal(violation.updatedAt, at(NOW - 30 * DAY));
     assert.match(
         violation.message,
-        /#20 is done since .* \(30 days\) .*write `#20 done` or remove the bullet/,
+        /#20 is done since .* \(30 days\) and its bullet is still open: write `#20 done` or remove the bullet/,
     );
+});
+
+test('(done) the closed parent with an unbuilt bullet: a merged ticket counts as closed', () => {
+    const text = doc('- #41 BM-2 to BM-6, the bag rework (only BM-7 was built)', '- #41 done: BM-7');
+    const [violation] = sweep(text).violations;
+    assert.deepEqual(kinds(text), ['5:done:#41']);
+    assert.equal(violation.status, 'merged');
+    assert.match(
+        violation.message,
+        /#41 is merged since .* \(30 days\) and its bullet is still open: write `#41 done` .*a bullet of its own/,
+    );
+});
+
+test('(done) a bullet marked frozen on a closed ticket is unbuilt too; superseded is not', () => {
+    const text = doc('- #20 frozen: the Daily Card', '- #41 frozen', '- #20 superseded by #10');
+    assert.deepEqual(kinds(text), ['5:done:#20', '6:done:#41']);
+    assert.match(sweep(text).violations[0].message, /its bullet is marked frozen/);
+});
+
+test('(done) the closed statuses are done and merged, never planned or frozen', () => {
+    assert.deepEqual([...CLOSED_STATUSES], ['done', 'merged']);
+    assert.deepEqual(kinds(doc('- #60 the parent', '- #50 the Daily Card')), []);
 });
 
 test('(done) the grace boundary: exactly seven days passes, a millisecond more fails', () => {

@@ -29,7 +29,7 @@ describe('a run\'s floor profile', () => {
         const expedition = profile();
         expect(expedition.dl).toBe(12);
         expect(expedition.floor.trap_density).toBe(3);
-        expect(expedition.floor.monster_house_chance).toBe(15);
+        expect(expedition.floor.monster_house_chance).toBe(10);
 
         // A job: the board's mission plan rides on the same run start.
         run.startRun(sea);

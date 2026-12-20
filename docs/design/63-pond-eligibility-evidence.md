@@ -1,7 +1,5 @@
 # 63 — Pond catches: server-owned rod and Keeper evidence, or fail closed
 
-<!-- doc-followups-baseline: 2 -->
-
 _Status: **design verdict, docs only** (automated job 3492, 2026-10-16). This
 is the architecture half of ticket 8 in
 the wild-recruit handoff (`records/handoffs/wild-recruit-acquisition-protocol.md`).
@@ -221,8 +219,8 @@ line is already true on `main`, and none of it changes behavior.
    casting or on the roll.
 6. **How to describe it.** In a Definition of done, a handoff or a PR, the
    pond's register state is "**unsealed by design: no server witness of rod
-   or Keeper eligibility exists (doc 63)**". It is **not** "complete",
-   "sealed", "done" or "deferred indefinitely", and it is **not** a disabled
+   or Keeper eligibility exists (doc 63)**". It is **not** `complete`,
+   `sealed`, `done` or `deferred indefinitely`, and it is **not** a disabled
    or removed feature: fishing is fully playable. A ticket that closes the
    pond's seal row has to cite a §6 condition that now holds.
 
@@ -267,7 +265,7 @@ document's one-file diff):
 | P1 | **No producer is viable.** The pond stays fail-closed (§5) | Ship a self-counted rod ladder (§4.2): it is server-owned, but it witnesses only the server's own request log and disagrees with every existing player's rod |
 | P2 | The **legendary tier can never be sealed** under the current architecture, whatever the pond's other rules become (§4.1) | Accept a paced "boss slot", a replay, or co-signing: each is a client claim of a clear with extra steps |
 | P3 | §4.3's redefinition is **recorded, not recommended**, and gets no tickets | List its tickets "just in case": that would turn a product change into a work order without the owner's call, which is how doc 18 happened |
-| P4 | The description in §5 item 6 is **normative** | Leave the wording to each PR: "deferred" and "done" have both been used for things that were neither |
+| P4 | The description in §5 item 6 is **normative** | Leave the wording to each PR: `deferred` and `done` have both been used for things that were neither |
 
 ## Verification of this job
 
@@ -278,3 +276,21 @@ document's one-file diff):
   relative link resolves, and every existing path and line cited above was
   read on the commits in "Sources read".
 - No unit or e2e suite was run, because no code changed.
+
+## Open items
+
+The verdict itself needs no ticket: no producer is viable, so nothing is
+built for the pond's seal (§7). What §7 still owes, and the one decision
+left to the owner:
+
+- none (proposed as a fleet ticket by job 10667) Ticket 8 (a), the v1 pin
+  (§7): a case in `fishing-catch-lands.spec.ts` that a pond catch never
+  reaches `RegistryService` and queues no grant or request, the regression
+  guard for §5 items 1 and 3. Still not on `main` on 2026-12-20.
+- none (done 2026-12-20 by fleet job 10667) The two pointers §7 lists:
+  doc 28 §3.1.13 cites this verdict and no longer says ticket 8 owns a pond
+  protocol, and doc 27 §5.2 says pond catches stay unsealed, the
+  freed-Keeper rule itself retired on 2026-12-06.
+- none (owner's product call on doc 27, not recommended here) Redefining the
+  pond so a sealed subset needs no rod or Keeper evidence (§4.3, §6); this
+  doc lists no tickets for it (P3).

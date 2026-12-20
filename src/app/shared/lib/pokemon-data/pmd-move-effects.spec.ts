@@ -147,6 +147,10 @@ const EFFECTS: readonly EffectRow[] = [
     // Its teammate heal's description (move-rules/ally-heal.ts): the sheet
     // named after it, as the adapter infers it.
     ['Pollen Puff', 'projectile', 'Pollen_Puff'],
+    // Their drain's description (doc 83 §4.8, half the damage dealt): the
+    // sheet named after each, as the adapter infers it.
+    ['Draining Kiss', 'projectile', 'Draining_Kiss'],
+    ['Oblivion Wing', 'projectile', 'Oblivion_Wing'],
     ['Chloroblast', 'projectile', 'Chloroblast'],
     ['Clangorous Soul', 'status', 'Clangorous_Soul'],
     ['Fillet Away', 'status', 'Fillet_Away'],
@@ -385,10 +389,12 @@ describe('R13: every overridden move plays the effect its row names', () => {
         // A misspelled name resolves to the Tackle fallback, whose id is not
         // an override row, so it shows up here rather than passing quietly.
         const covered = names.map(name => getPMDMove(name).id).sort();
-        // A row that only sets a secondary's chance (`pmdEffectChance`)
-        // names no look, so it has no line here.
+        // A row that only sets numbers, a secondary's chance
+        // (`pmdEffectChance`) or a power (`pmdPower`, Fury Cutter's), names
+        // no look, so it has no line here.
+        const numbersOnly = new Set(['pmdEffectChance', 'pmdPower']);
         const looks = Object.entries(PMD_MOVE_OVERRIDES)
-            .filter(([, row]) => Object.keys(row).some(key => key !== 'pmdEffectChance'))
+            .filter(([, row]) => Object.keys(row).some(key => !numbersOnly.has(key)))
             .map(([id]) => id);
         expect(covered).toEqual(looks.sort());
     });

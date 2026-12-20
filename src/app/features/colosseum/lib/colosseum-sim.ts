@@ -21,6 +21,7 @@ import {
     encoredMove,
     tauntBlocksMove,
     terrifiedBlocksMove,
+    repeatLockoutBlocksMove,
     tormentBlocksMove,
 } from '../../dungeon/lib/turn-system/status-engine';
 import {
@@ -1053,6 +1054,7 @@ export class ColosseumSim {
         if (!entity) return false;
         if (entity.stats.sealedMoves?.includes(moveName)) return false;
         if (tormentBlocksMove(entity, moveName) || disabledMove(entity) === moveName) return false;
+        if (repeatLockoutBlocksMove(entity, moveName)) return false;
         let category: string | undefined;
         try {
             category = getPMDMove(moveName).category;

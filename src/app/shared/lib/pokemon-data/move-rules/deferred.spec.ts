@@ -6,6 +6,7 @@ import {
     reachesHiddenPlace,
     resolveCharge,
     resolveRecharge,
+    resolveRepeatLockout,
     weatherSkipsCharge,
 } from './deferred';
 
@@ -26,8 +27,17 @@ describe('move rules: deferred', () => {
         expect(resolveCharge(moveRuleInput('Focus Punch'))).toEqual({ value: true, source: 'eos' });
     });
 
+    it('reads the repeat lockout off the dex\'s cantusetwice flag (Blood Moon, Gigaton Hammer)', () => {
+        expect(resolveRepeatLockout(moveRuleInput('Blood Moon'))).toEqual({ value: true, source: 'dex' });
+        expect(resolveRepeatLockout(moveRuleInput('Gigaton Hammer'))).toEqual({ value: true, source: 'dex' });
+        expect(resolveRepeatLockout(moveRuleInput('Hyper Beam')).value).toBe(false);
+        expect(resolveRepeatLockout(moveRuleInput('Tackle')).value).toBe(false);
+        const freed = { ...moveRuleInput('Gigaton Hammer'), mechanics: { repeatLockout: false } };
+        expect(resolveRepeatLockout(freed)).toEqual({ value: false, source: 'override' });
+    });
+
     it('holds charge, recharge and delayed moves', () => {
-        for (const name of ['Solar Beam', 'Dig', 'Focus Punch', 'Hyper Beam', 'Future Sight', 'Doom Desire']) {
+        for (const name of ['Solar Beam', 'Dig', 'Focus Punch', 'Hyper Beam', 'Future Sight', 'Doom Desire', 'Blood Moon', 'Gigaton Hammer']) {
             const input = moveRuleInput(name);
             expect(deferredRule.matches(input, mechanicsOf(input)), name).toBe(true);
         }

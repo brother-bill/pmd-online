@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGameMenuComponent, type LibGameMenuOption, type LibGameMenuSelectEvent } from '@singularity/ngx-ui';
@@ -23,7 +23,15 @@ import type { CraftIngredient } from '../../../../../shared/config/craft-recipes
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { craftCounts, ingredientSpendPlan } from '../../../../../shared/lib/craft-resolver/craft-resolver';
 import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
-import { TM_TUTOR_MATERIALS, canPayTutor, tmTutorCost, tmTutorMoves } from '../../../lib/tm-tutor';
+import {
+    TM_TUTOR_MATERIALS,
+    canPayTutor,
+    tmShortfall,
+    tmTutorCost,
+    tmTutorMoves,
+    type TmMaterialSource,
+} from '../../../lib/tm-tutor';
+import { tmLearners, tmOtherLearnersLine, withoutMember, type TmLearners } from '../../../lib/tm-learners';
 
 /**
  * Which stock the counter is showing: each page is one price. `tm` is the
@@ -66,7 +74,13 @@ let nextDetailsId = 0;
  * CRAFTED materials from the bag and storage, never Poké
  * (`features/town/lib/tm-tutor.ts`, `BALANCE.tmSupply.tutorCost`): the
  * price follows the disc's tier, and the materials a page needs are listed
- * under it with how many the player holds, so a greyed row says why.
+ * under it with how many the player holds, so a greyed row says why. When
+ * a move on the page cannot be paid for, the hint adds what is missing and
+ * where each piece is made (station, tools, inputs, and whether its recipe
+ * comes from a scroll), derived from `CRAFT_RECIPES` by `tmShortfall`, and
+ * that stations and tools are on the Workshop shelf at Sudowoodo Wares: a
+ * new player holds none of it, and every row greyed with no reason taught
+ * nothing (2026-12-19, parent #6397).
  *
  * Any page can be turned off (`moveRelearnerEnabled`, `eggMovesEnabled`,
  * `tmSupply.tutorEnabled`). With all three off the station does not stand
@@ -138,6 +152,9 @@ let nextDetailsId = 0;
                 @if (shownMove() !== null) {
                 <div class="details" aria-live="polite" aria-atomic="true">
                     <app-move-details [id]="detailsId" [move]="shownMove()" />
+                    @if (otherLearners(); as line) {
+                    <p class="others">{{ line }}</p>
+                    }
                 </div>
                 }
             </div>
@@ -204,6 +221,15 @@ let nextDetailsId = 0;
                 top: 0;
             }
 
+            /* Who else could be taught the move: a fact about the player's
+               team, in the good-news color the words carry on their own. */
+            .others {
+                margin: 8px 0 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+                color: var(--pmd-ok);
+            }
+
             .notice {
                 margin: 8px 0 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
@@ -244,6 +270,15 @@ export class MoveRelearnerDialogComponent {
     private readonly materials = signal<ReadonlyMap<string, number>>(new Map());
 
     private readonly party = signal<PmdRosterEntry[]>([]);
+    /**
+     * The whole roster, party and Friend Areas alike: the TM page names
+     * who ELSE could be taught the move under the cursor (`tm-learners.ts`,
+     * Discord 12-11, owner-approved 2026-12-19).
+     */
+    private readonly roster = signal<PmdRosterEntry[]>([]);
+    /** Who can learn each TM move the page has shown, over `roster`; absent while it is read. */
+    private readonly learners = signal<ReadonlyMap<string, TmLearners>>(new Map());
+    private readonly learnsetCache = new Map<string, Promise<boolean>>();
     private readonly memberId = signal('');
     private readonly page = signal<Page>('relearn');
     /** The stock for the chosen member + page; empty while it loads. */
@@ -263,6 +298,33 @@ export class MoveRelearnerDialogComponent {
 
     constructor() {
         void this.reload();
+        effect(() => {
+            const move = this.page() === 'tm' ? this.shownMove() : null;
+            const roster = this.roster();
+            if (move) untracked(() => this.readLearners(move, roster));
+        });
+    }
+
+    /**
+     * The line under the move's details on the TM page: who else of the
+     * player's Pokémon can learn it. Null on every other page, and on the
+     * keep-4 page, whose moves are the member's own.
+     */
+    protected readonly otherLearners = computed<string | null>(() => {
+        if (this.page() !== 'tm' || this.step() === 'forget') return null;
+        const move = this.shownMove();
+        if (!move) return null;
+        const learners = this.learners().get(move);
+        return tmOtherLearnersLine(learners && withoutMember(learners, this.memberId()), (k, p) => this.t(k, p));
+    });
+
+    private readLearners(move: string, roster: readonly PmdRosterEntry[]): void {
+        if (this.learners().has(move)) return;
+        void tmLearners(move, roster, undefined, this.learnsetCache).then(found => {
+            // A purchase re-reads the roster; an answer over the old one is dropped.
+            if (this.roster() !== roster) return;
+            this.learners.update(map => new Map(map).set(move, found));
+        });
     }
 
     protected t(key: string, params?: object): string {
@@ -280,6 +342,9 @@ export class MoveRelearnerDialogComponent {
         this.money.set(profile.money);
         this.materials.set(craftCounts(bag, storage));
         this.rankTier.set(rankForRp(profile.rankPoints).tier);
+        this.roster.set(roster);
+        // A taught move changes who knows what: every line is read again.
+        this.learners.set(new Map());
         // The active party, leader first — a counter teaches moves to the
         // Pokémon you brought, not to the whole storage box.
         this.party.set(
@@ -453,7 +518,7 @@ export class MoveRelearnerDialogComponent {
                 });
             }
             case 'move':
-                if (this.page() === 'tm') return this.t('story.relearner.hint.tm');
+                if (this.page() === 'tm') return this.tmHint();
                 return this.page() === 'egg'
                     ? this.t('story.relearner.hint.egg', {
                           base: eggMoveBaseSpecies(this.member()?.species ?? ''),
@@ -477,6 +542,41 @@ export class MoveRelearnerDialogComponent {
             case 'forget':
                 return this.t('story.relearner.hint.forget', { move: this.pending() });
         }
+    }
+
+    /**
+     * The TM stock's hint. While any move on it the member does not know is
+     * beyond the materials held, it goes on to say what is missing and where
+     * each piece is made (`tmShortfall`, read off the recipes).
+     */
+    private tmHint(): string {
+        const hint = this.t('story.relearner.hint.tm');
+        const known = new Set(this.member()?.moves ?? []);
+        const held = this.materials();
+        const unpaid = this.stock()
+            .filter(move => !known.has(move))
+            .map(move => tmTutorCost(move))
+            .filter(cost => !canPayTutor(cost, held));
+        const short = tmShortfall(unpaid, held);
+        if (short.length === 0) return hint;
+        const list = short.map(source => this.sourceLabel(source)).join(this.t('story.relearner.materials.separator'));
+        return `${hint} ${this.t('story.relearner.sources.line', { list })}`;
+    }
+
+    /**
+     * One missing material and where it is made:
+     * "Iron Ingot (Anvil with Tongs, from 3 × Iron Ore; recipe from a scroll)".
+     */
+    private sourceLabel(source: TmMaterialSource): string {
+        const name = (itemId: string): string => getItemDef(itemId)?.name ?? itemId;
+        const params = {
+            station: this.t(`story.crafting.station.${source.station}`),
+            tools: source.tools.map(name).join(this.t('story.relearner.materials.separator')),
+            inputs: this.ingredientsLabel(source.inputs),
+        };
+        const made = this.t(source.tools.length ? 'story.relearner.sources.where-tools' : 'story.relearner.sources.where', params);
+        const where = source.learn === 'scroll' ? this.t('story.relearner.sources.scroll', { where: made }) : made;
+        return this.t('story.relearner.sources.part', { item: name(source.itemId), where });
     }
 
     /** What a Poké page charges (the TM page's price is per move: `tmTutorCost`). */

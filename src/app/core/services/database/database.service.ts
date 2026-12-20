@@ -53,13 +53,14 @@ import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watch
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
 import { SAVE_STORAGE_UNAVAILABLE_REPORT, saveStorageUnavailable, type SaveStorageUnavailable } from './save-storage-unavailable';
+import type { FoldOrphan } from './save-fold';
 import { storedDocOnConflict } from './stored-doc-on-conflict';
 import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
 import { RunStateEvents } from './run-state-events';
 import { SAVE_INDEXED_DB } from './save-indexed-db';
 
-interface QuizAnswer {
+export interface QuizAnswer {
     id: string;
     questionId: string;
     selectedOption: number;
@@ -1334,6 +1335,7 @@ export class DatabaseService {
                     storage: this.storage,
                     collections: this.collectionCreators,
                     onMigrationReset: reset => this.reportMigrationReset(reset),
+                    onFoldOrphan: orphan => this.reportFoldOrphan(orphan),
                 }),
             )) as unknown as MyDatabase;
             // The browser deleted the storage under the open and Dexie
@@ -1646,6 +1648,24 @@ export class DatabaseService {
             },
             extra: { previousError: typeof message === 'string' ? message : reset.error },
             fingerprint: ['save-db-migration-reset', reset.collection, String(reset.version)],
+        });
+    }
+
+    /**
+     * A retired row the fold could not file under its kind (doc 74 §5.4),
+     * kept as an orphan the game never reads. Told once per orphan: a re-run
+     * finds it already filed. Rows written through the validating storage
+     * should never fail, so each one is worth seeing.
+     */
+    private reportFoldOrphan(orphan: FoldOrphan): void {
+        this.crashReports.captureMessage('Save fold filed a row as an orphan', {
+            level: 'warning',
+            tags: {
+                'save_db.collection': orphan.from,
+                'save_db.kind': orphan.kind,
+            },
+            extra: { into: orphan.into, ref: orphan.ref, reason: orphan.reason },
+            fingerprint: ['save-db-fold-orphan', orphan.from],
         });
     }
 

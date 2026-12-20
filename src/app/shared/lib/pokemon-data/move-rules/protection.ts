@@ -132,6 +132,38 @@ export function resolveGuard(input: MoveRuleInput): Resolved<MoveGuard | null> {
 }
 
 /**
+ * The screen breakers (doc 83 §3.14): a damaging move that takes its
+ * target's Reflect and Light Screen off before its own hit lands, so the
+ * hit itself is unscreened. The resolver dispatches on the profile field
+ * (`breaksScreens`), never on a name.
+ *
+ *  - **Explorers of Sky:** Brick Break. Its Bulbapedia Explorers row
+ *    shatters the target's Reflect or Light Screen (doc 83 §2, the
+ *    unchecked-moves check of 2026-12-13).
+ *  - **Doc 83's rule** for two moves no Mystery Dungeon game has: Psychic
+ *    Fangs and Raging Bull take Brick Break's rule, as the main series
+ *    gives them (both remove Reflect, Light Screen and Aurora Veil before
+ *    the damage; the dungeon has no Aurora Veil).
+ *
+ * Keyed by dex id.
+ */
+const EOS_SCREEN_BREAKERS: readonly string[] = ['brickbreak'];
+const RULE_SCREEN_BREAKERS: readonly string[] = ['psychicfangs', 'ragingbull'];
+
+/** The screen break: override, then EoS, then doc 83's rule. The dex has no say. */
+export function resolveBreaksScreens(input: MoveRuleInput): Resolved<boolean> {
+    return resolveLayers({
+        override: input.mechanics?.breaksScreens,
+        eos: EOS_SCREEN_BREAKERS.includes(input.id) ? true : undefined,
+        rule: RULE_SCREEN_BREAKERS.includes(input.id) ? true : undefined,
+        dex: false,
+    });
+}
+
+/** The states a screen breaker takes off its target, in the order it takes them. */
+export const SCREEN_STATES: readonly StatusType[] = ['reflect', 'lightScreen'];
+
+/**
  * The protecting states that are not guards, each the EoS status its move
  * gives its user (doc 30 §1.1, G4a). Their lengths are the status engine's.
  * Keyed by display name.
@@ -220,5 +252,5 @@ export const GUARD_HOLDING_STATES: readonly StatusType[] = ['protect', 'wideGuar
 
 export const protectionRule: MoveCategoryRule = {
     category: 'protection',
-    matches: (input, fields) => fields.guard !== null || PROTECTION_MOVE_IDS.includes(input.id),
+    matches: (input, fields) => fields.guard !== null || fields.breaksScreens || PROTECTION_MOVE_IDS.includes(input.id),
 };

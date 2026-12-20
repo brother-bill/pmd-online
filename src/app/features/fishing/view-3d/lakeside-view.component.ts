@@ -8,6 +8,7 @@ import {
     effect,
     inject,
     isDevMode,
+    linkedSignal,
     output,
     signal,
     untracked,
@@ -362,12 +363,25 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                     <p class="reel-prompt">{{ reelPrompt() }}</p>
                 </div>
             }
-            @if (result(); as result) {
+            @if (shownResult(); as result) {
+                <!-- In the bottom-left corner, clear of the catch: it lands
+                     beside the leader, in the middle of the lower third
+                     (Discord 2026-12-12). The player can hide it, and the
+                     next result brings it back (owner 2026-12-19). -->
                 <div class="result pmd-hud-panel" data-screen-notice-avoid [attr.data-phase]="phase()">
-                    <p class="result-head">
-                        <span aria-hidden="true">{{ result.glyph }}</span>
-                        {{ t(result.key) }}
-                    </p>
+                    <div class="result-top">
+                        <p class="result-head">
+                            <span aria-hidden="true">{{ result.glyph }}</span>
+                            {{ t(result.key) }}
+                        </p>
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary" class="stage-button pmd-hud-btn result-hide"
+                            [attr.aria-label]="t('story.fishing.ui.lake.hideResult')"
+                            (click)="hideResult()">
+                            <span aria-hidden="true">✕</span>
+                        </button>
+                    </div>
                     @if (phase() === 'landed' && fishing.lastCatch(); as caught) {
                         <p class="result-name">
                             {{ caught.label }}
@@ -567,14 +581,28 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 clip: rect(0 0 0 0);
                 white-space: nowrap;
             }
+            /* Bottom left, level with the action button on the right, and
+               no wider than 40%: the leader and the catch stand at the
+               middle of the scene (right of it on a portrait phone), so
+               the card never covers what was caught. */
             .result {
                 position: absolute;
-                left: 50%;
-                bottom: 58px;
-                transform: translateX(-50%);
-                max-width: 80%;
+                left: 8px;
+                bottom: 8px;
+                max-width: 40%;
+                box-sizing: border-box;
                 padding: 6px 10px;
-                text-align: center;
+                text-align: start;
+            }
+            .result-top {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 6px;
+            }
+            .result-hide {
+                flex: none;
+                padding: 2px 6px;
             }
             .result-head,
             .result-name,
@@ -584,11 +612,13 @@ const SKY_LANTERNS_KEY = 'story.fishing.ui.lake.scene.lanterns';
                 line-height: 1.35;
             }
             .result-head {
+                align-self: center;
                 color: var(--pmd-gold, #ffd54a);
             }
             .result-choice {
                 display: flex;
-                justify-content: center;
+                flex-wrap: wrap;
+                justify-content: flex-start;
                 gap: 6px;
                 margin-top: 4px;
             }
@@ -795,6 +825,10 @@ export class LakesideViewComponent {
     /** The miss on show came off the reel: hooked, then lost. */
     protected readonly escaped = computed(() => this.phase() === 'missed' && this.fishing.snapshot3d()?.escaped === true);
     protected readonly result = computed(() => (this.escaped() ? ESCAPED_RESULT : (RESULTS[this.phase()] ?? null)));
+    /** The player hid the card; the next phase (a cast, then the next result) brings it back. */
+    private readonly resultHidden = linkedSignal({ source: this.phase, computation: () => false });
+    /** The result card on show: the result, unless the player hid it. */
+    protected readonly shownResult = computed(() => (this.resultHidden() ? null : this.result()));
     protected readonly reduceMotion = computed(() => this.uiSettings.reduceMotion());
     /** "Reel it in!", or "It's a big one!" for a hard fighter. */
     protected readonly reelTitle = computed(() =>
@@ -1100,6 +1134,16 @@ export class LakesideViewComponent {
     /** Keep the catch on the card; focus goes back to Cast, the next thing to do. */
     protected keepCatch(): void {
         this.fishing.keepCatch();
+        this.actionButton().nativeElement.focus();
+    }
+
+    /**
+     * Hide the result card (owner 2026-12-19). An open Keep / Let it go goes
+     * with it, which keeps the catch, as a cast over it does. Focus goes to
+     * the action button, as after a choice.
+     */
+    protected hideResult(): void {
+        this.resultHidden.set(true);
         this.actionButton().nativeElement.focus();
     }
 

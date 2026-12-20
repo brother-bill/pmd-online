@@ -64,6 +64,8 @@ import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sf
 import type { HeldKeyItem } from '../../../../shared/config/story-key-items.config';
 import { emoteBellSfx } from './emote-bell';
 import { ChatService } from '../../../multiplayer/services/chat.service';
+import { EmoteService } from '../../../multiplayer/services/emote.service';
+import { IdleEmotes, padHasInput } from '../../../multiplayer/lib/emote/idle-emotes';
 import { HubChatterService } from '../../../story/services/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../../shared/types/grid';
@@ -353,6 +355,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly storyState = inject(StoryStateService);
     protected readonly storyDirector = inject(StoryDirectorService);
     private readonly chatCapture = inject(ChatService);
+    /** The wheel's send, for the emotes a body does by itself (`mountIdleEmotes`). */
+    private readonly emotes = inject(EmoteService);
     /** The player card (parent #4541): a peer's ghost opens it, on maps that say so (`peerCardsEnabled`). */
     protected readonly playerCard = inject(PlayerCardService);
     /**
@@ -1105,6 +1109,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // The frame's delta keeps the ghosts' glide frame-rate independent.
             const syncPresence = (_time: number, delta: number) => this.syncPresence(delta);
             this.onFrame('update', syncPresence);
+            // …and the emotes the walker does by itself: a run in circles
+            // spins, two quiet minutes nap (owner 2026-12-19).
+            this.mountIdleEmotes();
             // …and the card of whoever was clicked: closed when they leave, re-anchored as they move.
             this.onFrame('postupdate', () => this.syncPeerCard());
             // …and the leader's own row, every frame: the one thing on the map
@@ -3149,6 +3156,55 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             });
     }
 
+    // ─── idle emotes (owner 2026-12-19, `idle-emotes.ts`) ───
+
+    /**
+     * The spin and the nap for this visit: the detectors are pure
+     * (`IdleEmotes`); this hands them the walker, the gate and the wheel's
+     * send, and feeds them input. Every key, pointer and wheel event on the
+     * page counts (captured, so a control that stops one still wakes the
+     * nap), and so does a pad, which sends the page no event, read each
+     * frame. The nap is also checked on a timer of its own: a hidden tab
+     * draws no frames and may still fall asleep, once.
+     */
+    private mountIdleEmotes(): void {
+        const idle = new IdleEmotes({
+            walker: () => (this.player?.sprite ? this.player : null),
+            allowed: () => this.idleEmotesAllowed(),
+            play: emoteId => this.emotes.playNatural(emoteId),
+        }, Date.now());
+        this.onFrame('update', () => {
+            const now = Date.now();
+            if (padHasInput(activeGamepad())) idle.input(now);
+            idle.frame(now);
+        });
+        if (typeof window === 'undefined') return;
+        const onInput = () => idle.input(Date.now());
+        const events = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'] as const;
+        const options = { capture: true, passive: true };
+        for (const type of events) window.addEventListener(type, onInput, options);
+        const timer = window.setInterval(() => idle.tick(Date.now()), BALANCE.idleEmotes.afkCheckMs);
+        const release = () => {
+            for (const type of events) window.removeEventListener(type, onInput, options);
+            window.clearInterval(timer);
+            this.events.off('shutdown', release);
+            this.events.off('destroy', release);
+        };
+        this.events.once('shutdown', release);
+        this.events.once('destroy', release);
+    }
+
+    /**
+     * May the walker spin or nap by itself now: a town map standing and
+     * taking input, with no menu, dialog, chat typing, player card, cutscene
+     * or hand-off holding it (`isUiCaptured` and the two this scene owns).
+     * A subclass ANDs on its own (the café's service).
+     */
+    protected idleEmotesAllowed(): boolean {
+        return this.scene.isActive() && !this.handingOff && !this.departing && !this.dialogBusy &&
+            !this.cutsceneActive && this.player?.inputLocked !== true && !this.isUiCaptured();
+    }
+
     // ─── presence and ghosts (doc 10 §2) ───
 
     protected syncPresence(deltaMs?: number): void {
@@ -3162,16 +3218,29 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const now = Date.now();
         if (now - this.lastPresenceSync < DistrictScene.PRESENCE_SEND_MS) return;
         this.lastPresenceSync = now;
-        const sprite = this.player?.sprite;
-        if (!sprite) return;
+        const pose = this.presencePose();
+        if (!pose) return;
         this.session.updateLocalStatus({
             location: this.descriptor.presence,
             placeKey: this.descriptor.placeKey ?? '',
             ...this.presenceExtras(),
             // 1/4-px floats, the heading and the `dir` derived from it (doc 73 phase P).
-            ...townPose(sprite.x, sprite.y, this.player.heading),
-            mv: this.player.isMoving ? 1 : 0,
+            ...townPose(pose.x, pose.y, pose.heading),
+            mv: pose.moving ? 1 : 0,
         });
+    }
+
+    /**
+     * Where this player stands, which way they face and whether they are
+     * walking, as everyone else's ghost of them is drawn: the walker's own,
+     * or null before it is built. A map whose player is sometimes another
+     * body overrides it (the café's chef during a service, whose walker is
+     * hidden and only dragged along).
+     */
+    protected presencePose(): { x: number; y: number; heading: number; moving: boolean } | null {
+        const sprite = this.player?.sprite;
+        if (!sprite) return null;
+        return { x: sprite.x, y: sprite.y, heading: this.player.heading, moving: this.player.isMoving };
     }
 
     /** Map-specific presence fields (the plot's `homeOwner`). */

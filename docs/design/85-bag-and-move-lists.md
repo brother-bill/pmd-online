@@ -346,3 +346,32 @@ illustrative.
 | `04-team-info.svg` | the Team box Info panel with move rows and the move preview card |
 | `05-phone-portrait.svg` | the Items page in the band sheet on a phone held upright |
 | `06-art-order.svg` | the icons that exist, and the five the order adds |
+
+## §12 Open items
+
+- #5578 done: BM-7, the bag's Sort (§9 "Q1 answered", §10):
+  `sortBagRows` in `shared/lib/items/bag-sort.ts`, the `bag.sort` binding
+  (S, pad Y), the Sort button on the dungeon Items page and the town Bag,
+  and `DungeonTurnStore.sortInventory`. The parent closed with only this
+  child built; the rest is below.
+- none (proposed as a fleet ticket by job 10667) BM-1, `app-move-row`
+  with the vector category glyphs and the move row's label keys, adopted on
+  the dungeon Moves, teammate Moves, restore and Link pages (§3, §10).
+- none (proposed as a fleet ticket by job 10667) BM-2, the move box in
+  place of `menu-info` on every move page, with `story.moveDetails.*`
+  words (§3, §10).
+- none (proposed as a fleet ticket by job 10667) BM-3, the hub Moves page
+  on `app-move-row`, with PP and brackets (§10).
+- none (proposed as a fleet ticket by job 10667) BM-4, `app-bag-row` and
+  the item box with category word keys, on the dungeon Items and Throw
+  pages, the hub Bag and the TM facts and learners (§4, §5, §10).
+- none (proposed as a fleet ticket by job 10667) BM-5, the Team box Info
+  panel's move rows with `appMovePreview` and matchup badges (§10).
+- none (proposed as a fleet ticket by job 10667) BM-6, `app-move-row` in
+  the Move Relearner and move replace dialogs (§10).
+- none (waits for the owner's answer to §9 Q5 and the operator's PixelLab
+  upload) BM-8, the art strips: two sheet services on the
+  `TypeIconSheetService` pattern (§6, §10).
+- none (not decided: it needs a save schema bump nobody has asked for) the
+  town Bag's sorted order across a reload; today it lasts the session (§9,
+  "What persists").

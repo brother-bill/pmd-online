@@ -5,7 +5,7 @@ import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { pmdGenerations } from './pmd-generations';
 import type { PMDMoveRange } from './pmd-types';
 import { counterRule } from './move-rules/counter';
-import { deferredRule, resolveCharge, resolveRecharge } from './move-rules/deferred';
+import { deferredRule, resolveCharge, resolveRecharge, resolveRepeatLockout } from './move-rules/deferred';
 import { resolveSwapsBehind } from './move-rules/teammate-swap';
 import { resolveAllyHeal } from './move-rules/ally-heal';
 import { mapDexStatus } from './move-rules/dex-status';
@@ -23,7 +23,7 @@ import {
     type Resolved,
 } from './move-rules/move-rule';
 import { multiHitRule, resolveHits } from './move-rules/multi-hit';
-import { protectionRule, resolveGuard } from './move-rules/protection';
+import { protectionRule, resolveBreaksScreens, resolveGuard } from './move-rules/protection';
 import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
 import { recoilDrainRule, resolveCrash, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
 import { resolveExplosion, resolveHpCost, resolveSelfKo, selfKoRule } from './move-rules/self-ko';
@@ -226,8 +226,10 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolveHpCost(input),
         charge: resolveCharge(input),
         recharge: resolveRecharge(input),
+        repeatLockout: resolveRepeatLockout(input),
         trap: resolveTrap(input),
         guard: resolveGuard(input),
+        breaksScreens: resolveBreaksScreens(input),
         swapsBehind: resolveSwapsBehind(input),
         allyHeal: resolveAllyHeal(input),
     };
@@ -250,8 +252,10 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolved.hpCost.value,
         charge: resolved.charge.value,
         recharge: resolved.recharge.value,
+        repeatLockout: resolved.repeatLockout.value,
         trap: resolved.trap.value,
         guard: resolved.guard.value,
+        breaksScreens: resolved.breaksScreens.value,
         swapsBehind: resolved.swapsBehind.value,
         allyHeal: resolved.allyHeal.value,
     };
@@ -273,8 +277,10 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolved.hpCost.source,
         charge: resolved.charge.source,
         recharge: resolved.recharge.source,
+        repeatLockout: resolved.repeatLockout.source,
         trap: resolved.trap.source,
         guard: resolved.guard.source,
+        breaksScreens: resolved.breaksScreens.source,
         swapsBehind: resolved.swapsBehind.source,
         allyHeal: resolved.allyHeal.source,
     });

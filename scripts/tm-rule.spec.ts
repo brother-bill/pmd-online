@@ -50,10 +50,10 @@ const KEPT_BY_THE_RULE: readonly string[] = ['Agility', 'Air Slash', 'Bug Buzz']
  * lands with that regeneration. #6320's check cleared Ice Spinner and Stored
  * Power on 2026-12-13, and they went on sale with theirs. Crash damage on a
  * miss (#6485) cleared Supercell Slam on 2026-12-14, and it went on sale with
- * its own on 2026-12-19. None waits today; a move a later check clears is
- * listed here until its regeneration lands.
+ * its own on 2026-12-19. The screen break (#7114) cleared Psychic Fangs on
+ * 2026-12-19, and it waits for its own.
  */
-const AWAITING_CONTRACTS: readonly string[] = [];
+const AWAITING_CONTRACTS: readonly string[] = ['Psychic Fangs'];
 
 /** The price Sky gives every TM past TM50, which a Scarlet and Violet disc takes. */
 const SCARLET_VIOLET_PRICE = 6500;
@@ -144,7 +144,6 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
         'Grassy Glide': 'differs',
         Poltergeist: 'differs',
         'Expanding Force': 'differs',
-        'Psychic Fangs': 'differs',
     };
     const checks = checkIfReached(Object.keys(held));
     for (const [move, check] of Object.entries(held)) {
@@ -165,8 +164,8 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
         assert.equal(cleared.get(move), 'same', move);
         assert.ok(rows.has(move), move);
     }
-    // Those still waiting on the regeneration read `same` too
-    // (`AWAITING_CONTRACTS`).
+    // Those still waiting on the regeneration (#7114's Psychic Fangs) read
+    // `same` too (`AWAITING_CONTRACTS`).
     const waiting = checkIfReached([...AWAITING_CONTRACTS]);
     for (const move of AWAITING_CONTRACTS) assert.equal(waiting.get(move), 'same', move);
 });
