@@ -1105,8 +1105,17 @@ for what the seeds do, and pmdsky-debug's symbol notes for how
   Slip's water put on, never written back. The engine's `isWalkableFor`
   (allies, foes, every AI path) and the scene's check on the leader's step
   both read it. Sky's 127 turns are its "infinite", so Slip is untimed and
-  lasts the floor. It is `beneficial`: a Wonder Tile, the team cures and
-  the AI's "already statused" read all leave it.
+  lasts the floor. It is `beneficial`: a Wonder Tile, the team cures, the
+  Heal Seed and Lum Berry, and the AI's "already statused" read all leave it.
+- **Cures leave boons** (owner, 2026-12-19). A cure removes only bad
+  statuses. A Heal Seed or a Lum Berry (the two items whose list is
+  `'all'`) takes off every affliction and keeps the eater's own boons:
+  Slip, Invisible, Protect, the screens, Safeguard and every other
+  `beneficial` row (`isAffliction` in status-engine.ts, the read the team
+  cures share). A walker standing on water when it eats one keeps its way
+  off. Eaten with only boons on, the seed is spent and nothing happens.
+  Thrown, it leaves the target's boons too. `lookalike-statuses.spec.ts`
+  and `item-effects-claims.spec.ts` cover it.
 
 ### Where they come from (2026-12-16)
 
@@ -1193,10 +1202,9 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
   Today the mirror learns the item only from a `CombatSheet`.
 - #6643 done: the lookalike-statuses block, the Dropeye Seed and the Slip
   Seed with their statuses.
-- #6643 A Heal Seed or a Lum Berry takes Slip off with every other status
-  (the open owner question on the eater's own boons,
-  `item-effects-claims.spec.ts`), and a walker standing on water when it
-  does can step only onto ground.
+- #6643 done: a Heal Seed or a Lum Berry leaves Slip and the eater's other
+  boons (owner, 2026-12-19: cures remove only bad statuses), "Cures leave
+  boons" above.
 - #6643 The bag gives two disguises away: the Eyedrop Seed asks "who?" and
   the Dropeye Seed (an `apply-status` seed) does not, as the Wonder Gummi
   asks and the Wander Gummi does not.
