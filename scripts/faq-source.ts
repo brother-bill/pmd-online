@@ -18,6 +18,7 @@ export type FaqFile =
     | 'dungeon-pokemon.txt'
     | 'eos-egg-moves.csv'
     | 'eos-exclusive-items.wiki.json'
+    | 'eos-item_p.bin'
     | 'evolution.txt'
     | 'iq skill.txt'
     | 'pmd-eos-moves.raw.txt'
