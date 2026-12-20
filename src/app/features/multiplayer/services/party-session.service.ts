@@ -1728,7 +1728,8 @@ export class PartySessionService {
         // wait is over (`boundIceGathering`, see `trickleIce` below).
         const watched = this.eventLog.peerConnectionClass();
         // Outermost, the link's own upkeep: a ping that skips the game's
-        // queue and one ICE restart for a relayed link (`upkeepPeerLinks`).
+        // queue, one ICE restart for a relayed link, and one for a link that
+        // drops, before Trystero closes it (`upkeepPeerLinks`).
         const bounded = watched && boundIceGathering(watched, {
             capMs: BALANCE.partyIceGatherCapMs,
             extendedCapMs: BALANCE.partyIceGatherExtendedCapMs,
@@ -1737,6 +1738,8 @@ export class PartySessionService {
         const observed = bounded && upkeepPeerLinks(bounded, {
             restartAfterMs: BALANCE.partyIceRestartAfterMs,
             restartTimeoutMs: BALANCE.partyIceRestartTimeoutMs,
+            dropRestartTimeoutMs: BALANCE.partyIceDropRestartTimeoutMs,
+            dropRestartHoldMs: BALANCE.partyIceDropRestartHoldMs,
             sink: this.eventLog.linkUpkeepSink,
         });
         const testIce = this.testIceServers;

@@ -856,6 +856,19 @@ export const BALANCE = {
     partyIceRestartAfterMs: 20_000,
     partyIceRestartTimeoutMs: 25_000,
     /**
+     * A party link whose ICE reads `disconnected` gets an ICE restart at once,
+     * over the link, before Trystero's 5 s close (doc 49 §7.2 item 5; the
+     * 2026-12-19 read found 27 % of `ice-*` drops never came back). Neither
+     * page trickles, so the offer waits on this side's gathering (the 2 s cap,
+     * more for an incomplete set) and the answer on the far side's: the answer
+     * gets `partyIceDropRestartTimeoutMs` from the offer, and Trystero's close
+     * is held off for at most `partyIceDropRestartHoldMs` from the drop, then
+     * runs its own 5 s. So a link that is truly gone closes up to 13 s after
+     * the drop rather than 5 s, inside the rejoin window either way.
+     */
+    partyIceDropRestartTimeoutMs: 6_000,
+    partyIceDropRestartHoldMs: 8_000,
+    /**
      * The party mesh check (`party-mesh.ts`, 3-player report 2026-12-04):
      * every member tells its links which members it is linked to every
      * `partyMeshAnnounceMs` (and at once on a change), and a report older
