@@ -3446,9 +3446,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A day’s takings earn up to 3 stars against goals the layout sets. A team’s goals grow with its size: alone they are ${percent(cafeStarTeamShare(1))} of a full kitchen’s. The settings lift them, so three stars mean the same on any setting. With relaxed patience the goals count dishes served instead.`,
                 `A day with no stars is lost. A three-star day gives you one ${listOr(CAFE.starGrantPool.map(id => getItemDef(id)?.name ?? id))}.`,
                 `Every star counts toward the café’s level. Levels ${listAnd(CAFE.levelStars.slice(1).map((_, i) => String(i + 1)))} need ${listAnd(CAFE.levelStars.slice(1).map(String))} stars in all, and each opens new dishes, layouts or upgrades.`,
-                `A run banks each day’s pay and pays it when the run ends: ×${CAFE.run.survivalMult.byDay[0]} if it ends on day 1, rising to ×1 by day ${CAFE_FULL_BANK_DAY}, and ×${CAFE.run.survivalMult.complete} for surviving all ${CAFE.run.days} days.`,
+                `A run banks each day’s pay with Spinda, not in your wallet, and pays it when the run ends (a lost day, day ${CAFE.run.days}, or Close the café while planning; Save & leave keeps the run and its bank): ×${CAFE.run.survivalMult.byDay[0]} if it ends on day 1, rising to ×1 by day ${CAFE_FULL_BANK_DAY}, and ×${CAFE.run.survivalMult.complete} for surviving all ${CAFE.run.days} days.`,
                 `Cooking together splits the takings between the chefs, with a party bonus: ${CAFE.partyBonus.slice(1).map((bonus, i) => `×${bonus} for ${i + 2} chefs`).join(', ')}.`,
-                `Pay is full until your café earnings reach ${commas(CAFE.run.fullPayPokePerDay)} Poké in a game day, and half above. A run you walked away from pays its bank at ×1 after ${CAFE.run.staleBankDays} game days, if you start no other run first.`,
+                `Pay is full until your café earnings reach ${commas(CAFE.run.fullPayPokePerDay)} Poké in a game day, and half above. A run you walked away from pays its bank at ×1 after your first day in another run, or when you next walk into the café ${CAFE.run.staleBankDays} or more game days later.`,
             ] },
             { title: 'Lobby settings', paragraphs: [
                 'The settings help a kitchen that wants more time. They change the star goals, never the pay.',

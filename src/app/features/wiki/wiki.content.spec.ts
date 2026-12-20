@@ -1803,7 +1803,7 @@ describe('Spinda’s Café', () => {
         }
         expect(prose).toContain(`reach ${R.run.fullPayPokePerDay.toLocaleString('en')} Poké in a game day, and half above`);
         expect(R.softCapPayMult).toBe(0.5);
-        expect(prose).toContain(`at ×1 after ${R.run.staleBankDays} game days`);
+        expect(prose).toContain(`walk into the café ${R.run.staleBankDays} or more game days`);
     });
 });
 
