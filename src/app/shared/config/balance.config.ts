@@ -8433,6 +8433,17 @@ export const BALANCE = {
     stadiumControlsHoldMs: 6_000,
     stadiumControlsFadeMs: 800,
     /**
+     * The longest the Stadium keeps the loading curtain down for its cast
+     * (`castSettledWithin`, doc 66 §4). The room is drawn at once and the
+     * cast loads one sheet after another, so the curtain waits for them
+     * rather than lifting over an empty floor. Past this the curtain lifts
+     * anyway and whoever is still loading walks on late: well below the
+     * curtain's own `sceneLoading.timeLimitMs` (30 s) and a hung sheet's
+     * `spriteRequestTimeoutMs` (20 s), and above its slow line (5 s), so a
+     * slow link reads as slow before the floor is given up on.
+     */
+    stadiumCastWaitMs: 8_000,
+    /**
      * How long the world map (doc 41) holds its loading panel for the
      * painting before it opens on the CSS placeholder instead. The art is
      * ~64 KB and `WorldMapArtService` starts it when the square comes up, so
