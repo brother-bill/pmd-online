@@ -834,6 +834,7 @@
         "dungeon.log.combat.mega-ended": ["4299da87fba5af59","4299da87fba5af59"],
         "dungeon.log.combat.mega-evolved": ["6eb9e7914d50af88","6eb9e7914d50af88"],
         "dungeon.log.combat.mega-failed": ["e4c77b7aea87f331","e4c77b7aea87f331"],
+        "dungeon.log.combat.mega-no-art": ["6888a59eec1e6782","6888a59eec1e6782"],
         "dungeon.log.combat.missed": ["ef3cb540f8876f32","ef3cb540f8876f32"],
         "dungeon.log.combat.missed-attack": ["306292c678de760d","306292c678de760d"],
         "dungeon.log.combat.mist": ["6d2547f0238b37e4","6d2547f0238b37e4"],
