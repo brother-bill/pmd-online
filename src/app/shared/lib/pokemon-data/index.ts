@@ -229,6 +229,7 @@ export {
     COUNTER_EFFECTS,
     REACTIVE_STATE_RULES,
     REACTIVE_STATES,
+    answersWithStrike,
     counterEffect,
     isStoringMove,
     reflectedShare,

@@ -34,12 +34,6 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 Grouped by the category ticket under #5461 that owns the fix. Each "no category ticket" row is a candidate under Needs a decision, and Open items names the ticket each row is tracked by.
 
-### counters
-
-| Move | Gap | File | Source |
-|---|---|---|---|
-| Shell Trap | plain damage on its own turn: no trap that answers a physical hit, Counter's family in §3.15 | `src/app/shared/lib/pokemon-data/move-rules/counter.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Shell_Trap_(move)) |
-
 ### fixed, OHKO and HP-based
 
 | Move | Gap | File | Source |
@@ -94,7 +88,6 @@ None today.
 
 ## Open items
 
-- #5461 The counters category's differences: Shell Trap (plain damage on its own turn: no trap that answers a physical hit, Counter's family in §3.15).
 - #5461 The fixed, OHKO and HP-based category's differences: Rage Fist (plain 50-power damage: the hits its user takes never raise it, and "during the battle" needs a dungeon reading (the floor, or the run)).
 - #5461 The multi-hit category's differences: Raging Fury (plain damage: one strike and no confusion, as the EoS moves Outrage, Thrash and Petal Dance play here too).
 - #5461 The range and field category's differences: Expanding Force (one target on Psychic Terrain too: the main series spreads it to every foe, and a move's range here cannot change with the floor).
@@ -679,7 +672,7 @@ None today.
 | Sheer Cold | ✓ | fixed-damage | accuracy override, range eos, damage rule override | L25 | Abomasnow, Beartic, Cryogonal +10 |   | KO one-hit | same |
 | Shell Side Arm |  | status-chance |   | L1 |   |   |   |   |
 | Shell Smash |  | stat-stages | stages rule, range eos | L26 | Barbaracle, Binacle, Blastoise +13 |   |   | same |
-| Shell Trap |  |   |   | L1 | Turtonator |   | KO 67% HP | differs (counters) |
+| Shell Trap |  | counter |   | L1 | Turtonator |   | KO 67% HP | same |
 | Shelter |  | stat-stages | stages rule | L2 |   |   |   |   |
 | Shift Gear |  | stat-stages | stages rule, range eos | L9 | Cyclizar, Klang, Klink +2 |   |   | same |
 | Shock Wave | ✓ |   | accuracy eos, range eos | L25 E4 TM | Electivire, Electrike, Elekid +2 |   |   | same |

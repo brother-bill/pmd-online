@@ -996,6 +996,13 @@ export class TurnEngine implements TurnEngineContext {
     private readonly dancedThisTurn = new Set<string>();
 
     /**
+     * Shell Trap (doc 83 §3.15): the traps the strike being played has
+     * sprung, each holder with the move that laid its trap, in the order
+     * they went off (`springTrap`, `answerTraps`).
+     */
+    private readonly sprungTraps: { holder: DungeonEntity; moveName: string }[] = [];
+
+    /**
      * The leader's quick move earned it another action: the next pass of
      * the loop prompts it again in the same slot, without moving the speed
      * sub-rounds on.
@@ -5202,6 +5209,59 @@ export class TurnEngine implements TurnEngineContext {
         // Dancer (#6486, part 21): once the dance has resolved. A weather
         // repeat is the same use, so it is answered once.
         if (!repeat) await this.answerDance(attacker, action);
+        // Shell Trap (doc 83 §3.15): a trap this use sprang goes off now.
+        await this.answerTraps();
+    }
+
+    /**
+     * TurnEngineContext: Shell Trap (doc 83 §3.15). A trap is laid only on
+     * a solo floor: a party floor's strikes are resolved on the floor host
+     * and told to the other players as they happened, and the wire has no
+     * out-of-turn strike to tell, so there the move is the plain strike on
+     * its own turn.
+     */
+    trapsSpring(): boolean {
+        return this.puppetEnemyPhase === undefined;
+    }
+
+    /**
+     * TurnEngineContext: a physical hit sprang `holder`'s trap. The trap is
+     * spent at once (one hit springs it, and nothing is said: the resolver
+     * already said it went off), and the holder strikes once the strike
+     * that sprang it has resolved (`answerTraps`). A trap whose move is not
+     * on record is spent with no strike.
+     */
+    springTrap(holder: DungeonEntity, state: StatusType): void {
+        const moveName = holder.statuses?.find(status => status.type === state)?.data?.moveName;
+        this.statusEngine.cure(holder, state);
+        if (moveName) this.sprungTraps.push({ holder, moveName });
+    }
+
+    /**
+     * Shell Trap (doc 83 §3.15): each sprung trap's holder uses the move that
+     * laid it, out of its own turn: a strike through the damage calc, at
+     * every foe around it (the move's own `around-1`), with the same flashes,
+     * faints and EXP as any strike. The cast paid the PP, so this pays none;
+     * it is the move's own use, so it fights at the team's rank and earns
+     * its point like any cast (unlike a called move). A holder that fell
+     * before its turn to answer, or that the hit left unable to act (asleep,
+     * frozen, cringing: `losesTurnOutright`, as Dancer reads it), does not.
+     * Reads no RNG of its own.
+     */
+    private async answerTraps(): Promise<void> {
+        while (this.sprungTraps.length > 0) {
+            const { holder, moveName } = this.sprungTraps.shift()!;
+            if (!this.running || this.playerAdapter.stats.hp <= 0) {
+                this.sprungTraps.length = 0;
+                return;
+            }
+            if (holder.stats.hp <= 0 || losesTurnOutright(holder)) continue;
+            const blast: EntityAction = { type: 'attack', moveName, direction: holder.direction, sprungTrap: true };
+            const animDone = holder.executeAction(blast, this);
+            const hitDelay = holder.getAttackHitDelayMs?.() ?? 0;
+            if (hitDelay > 0) await this.delayMs(hitDelay);
+            await this.playCombatStrikes(holder, blast, animDone);
+        }
     }
 
     /**
@@ -10492,6 +10552,7 @@ export class TurnEngine implements TurnEngineContext {
             reportEnemyBoosts: (enemyId, boosts) => this.onEnemyEffectApplied?.(enemyId, [], boosts),
             isMpPuppet: () => this.isPuppet(),
             partyFloor: () => this.puppetEnemyPhase !== undefined,
+            trapsSpring: () => this.trapsSpring(),
             getTurnNumber: () => this.getTurnNumber(),
             getPhase: () => this.getPhase(),
             addMessage: (key, params) => this.addMessage(key, params),
