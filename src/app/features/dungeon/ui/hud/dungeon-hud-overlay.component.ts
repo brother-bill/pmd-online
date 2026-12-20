@@ -695,8 +695,10 @@ export class DungeonHudOverlayComponent {
     private readonly quickItems = viewChild(DungeonQuickItemsComponent);
 
     protected readonly minimapSize = computed(() => this.ui.dungeonHudPrefs(this.layout.phone()).minimap);
-    /** What the minimap draws this dungeon's water, lava or chasm as: the scene's own rule. */
-    protected readonly secondaryTerrain = computed(() => secondaryTerrainFor(this.run.dungeon()?.themeTags));
+    /** What the minimap draws this floor's water, lava or chasm as: the scene's own rule, from the floor's tileset. */
+    protected readonly secondaryTerrain = computed(() =>
+        secondaryTerrainFor(this.run.floorTileset(this.store.floorNumber())),
+    );
 
     /** The party panel is collapsed to its column of faces (P, or its tab). */
     protected readonly sideCompact = computed(

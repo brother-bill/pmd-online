@@ -3935,7 +3935,7 @@ export class DungeonScene extends BaseScene {
                   totalFloors: this.run.totalFloors(),
                   // A share of the floor's mobs live in its river/lava/chasm,
                   // drawn only from species that can (doc 30 §1.3)
-                  secondaryTerrain: secondaryTerrainFor(this.run.dungeon()?.themeTags),
+                  secondaryTerrain: secondaryTerrainFor(this.run.floorTileset(this.dungeonTurnStore.floorNumber())),
                   // Each wild Pokémon rolls EoS's random moveset on its own
                   // stream off the floor's layout seed (`wild-moveset.ts`):
                   // the same on every client and every visit, salt or none.
@@ -4052,11 +4052,12 @@ export class DungeonScene extends BaseScene {
         this.turnEngine.setDungeonId(this.run.dungeon()?.id);
 
         // Type-based terrain (PMD rules): which liquid — or hole — a
-        // dungeon's secondary tiles are is a property of its theme tags
-        // (secondary-terrain.config). One policy drives the engine
+        // floor's secondary tiles are is a property of the tileset it wears
+        // (secondary-terrain.config), the run's own one rather than a
+        // stand-in, so a party agrees. One policy drives the engine
         // (enemies/allies) and the player's own move validation.
         const secondaryKind: SecondaryTerrainKind = secondaryTerrainFor(
-            this.run.dungeon()?.themeTags,
+            this.run.floorTileset(this.dungeonTurnStore.floorNumber()),
         );
         this.turnEngine.setSecondaryTerrain(secondaryKind);
         this.player.setTerrainPolicy((tileType, breakable, impassable) =>
