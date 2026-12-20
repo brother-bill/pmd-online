@@ -72,8 +72,9 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
 for the Weekly Trial: seals by depth paid by the server (vault Poké, a Trial
 Chest item, badges on the player card, a wearable Laurel for a clear, Egg
 steps), the attempt marked at the gate before it opens, floor loot still
-never coming home, and the weekly board ranking the rewarded attempt. It
-waits on the owner's answers in §10.8.
+never coming home, and the weekly board ranking the rewarded attempt. The
+owner approved all of it on 2026-12-20 (§10.8), and its build tickets are
+filed (§10.9).
 
 ## §1 What was asked
 
@@ -927,8 +928,9 @@ FLEET_TICKET_END
 ## §10 The one rewarded Weekly Trial attempt (#7234)
 
 _Planned by fleet job 10655 on 2026-12-20, against the code of that day.
-No code was written for it. It goes back to the owner before any ticket is
-filed (§10.9)._
+**Approved by the owner on 2026-12-20**, every recommended pick in §10.8
+as written. The build tickets were filed the same day by fleet job 10697
+(§10.9)._
 
 > **Owner (2026-12-19, #7234, round 3):** "one rewarded attempt a week", and
 > "be more thorough about this and make sure we are adding satisfying
@@ -937,8 +939,8 @@ filed (§10.9)._
 What this section settles: what the Weekly Trial pays and why it is worth
 playing for (§10.2), how the one attempt that pays is chosen (§10.3), why it
 cannot copy an item (§10.4), what the weekly board ranks (§10.5), and whether
-the Daily Descent gets the same treatment (§10.6). Its picks are proposals
-until the owner answers §10.8.
+the Daily Descent gets the same treatment (§10.6). Its picks are the
+owner's decision since 2026-12-20 (§10.8).
 
 ### §10.1 Today's rules, and what pinned floors would hand out
 
@@ -1184,7 +1186,8 @@ badges and the Laurel. Each second account can do it again. What bounds it:
   rolled again on the same seed" (§9) only conflict when a pinned floor's
   items can come home. With §10's rule they never can, so Q6 governs the
   weekly and §9 governs expedition seeds, whose loot does come home
-  (§10.8 Q-W5, and the Open item).
+  (§10.8 Q-W5, approved by the owner on 2026-12-20, which closed the Open
+  item that set the two against each other).
 
 **Who gets nothing:**
 
@@ -1244,7 +1247,7 @@ walks the Egg.**
 ### §10.7 Behavior (decided)
 
 These are this plan's calls, made within the owner's "one rewarded attempt a
-week". The owner's answers in §10.8 can overturn any of them.
+week". The owner's approval of §10.8 on 2026-12-20 stands behind them all.
 
 - The Weekly Trial's floor loot never comes home, rewarded or not. Every
   reward is granted by api-time from `SEEDED_WEEKLY_REWARD` (§10.1, §10.4).
@@ -1268,10 +1271,25 @@ week". The owner's answers in §10.8 can overturn any of them.
 - A new admin signal flags seal IV and V grants with no log or with floor
   times near the pace bound, and never refuses (§10.4).
 
-### §10.8 Questions for the owner
+### §10.8 Questions for the owner (all answered 2026-12-20)
 
-One gate asks the owner to approve the recommended picks below together.
-Each alternative is a one-line change to this section and to the tickets.
+> **Owner (2026-12-20, the decision page for #7234):** "approve Q-W1 to
+> Q-W5 as written."
+
+So every recommended pick below is the decision, and the alternatives are
+kept for the record. What that settles:
+
+- **The reward table stands** (Q-W1): seals I to V, the 4,000 vault Poké
+  and two Trial Chest items a week, the four badges, the Trial Laurel and
+  Egg steps.
+- **The rewarded attempt is marked at the gate before it opens** (Q-W2).
+- **The weekly board ranks the rewarded attempt only** (Q-W3).
+- **The daily gets no seals, and its one attempt walks the Egg** (Q-W4).
+- **The weekly stays pinned** (Q-W5): §7 Q6 governs the weekly and §9's
+  reroll governs expedition seeds, which settles the Open item that set the
+  two against each other.
+
+The questions as they were put:
 
 - **Q-W1. The reward table** (§10.2): seals I to V at B10F, B25F, B50F, B75F
   and a clear, 4,000 vault Poké and two Trial Chest items at most a week,
@@ -1294,18 +1312,21 @@ Each alternative is a one-line change to this section and to the tickets.
 
 ### §10.9 Tickets
 
-Four, proposed by fleet job 10655 with no ids yet. They are filed only after
-the owner answers §10.8, and in this order: the pmd-contracts wire first,
-then api-time's grant, then pmd-online's client, with the Laurel's art
-beside the client.
+Proposed by fleet job 10655 and filed by fleet job 10697 on 2026-12-20,
+after the owner's approval, from that job's final message: the pmd-contracts
+wire first, then api-time's grant, then pmd-online's client, with the Egg's
+walk and the Laurel's art beside it. At filing the client ticket was split
+in two, so the Egg's walk (two files) is its own ticket, and every ticket's
+`touches` was narrowed to the files it edits. The blocks below are the
+tickets as filed; the board holds their ids.
 
 ```
 FLEET_TICKET_BEGIN
 pmd-contracts: the rewarded Weekly Trial attempt, its reward table, the weekly-reward route and the trial badges
 key: weekly-reward-contracts
-touches: libs/pmd-shared/pmd-contracts/src/seeded-attempt.ts, libs/pmd-shared/pmd-contracts/src/http/pmd-seeded/routes.ts, libs/pmd-shared/pmd-contracts/src/home.ts, libs/pmd-shared/pmd-contracts/src/core.ts, libs/pmd-shared/pmd-contracts/src/index.ts, libs/pmd-shared/pmd-contracts/test/seeded-attempt.spec.ts, libs/pmd-shared/pmd-contracts/test/player-badges.spec.ts, libs/pmd-shared/pmd-contracts/test/http-routes.spec.ts
+touches: libs/pmd-shared/pmd-contracts/src/seeded-reward.ts, libs/pmd-shared/pmd-contracts/src/seeded-attempt.ts, libs/pmd-shared/pmd-contracts/src/http/pmd-seeded/routes.ts, libs/pmd-shared/pmd-contracts/src/home.ts, libs/pmd-shared/pmd-contracts/src/core.ts, libs/pmd-shared/pmd-contracts/test/seeded-reward.spec.ts, libs/pmd-shared/pmd-contracts/test/seeded-attempt.spec.ts, libs/pmd-shared/pmd-contracts/test/player-badges.spec.ts
 apps: singularity
-pmd-online doc 87 §10 (#7234). OpenSeededAttemptRequestSchema gains optional `rewarded: boolean` (the weekly only; a daily with it is a 400), SeededAttemptTicketSchema gains `rewarded: boolean`, and SEEDED_ATTEMPT_ERRORS gains rewardSpent 'seeded.reward-spent' (409). SEEDED_WEEKLY_REWARD: the seals (floor 10, 25, 50, 75, and the clear of SEEDED_RUN_FLOORS_BY_MODE.weekly), each seal's vault Poké (300, 500, 700, 1000, 1500), the Trial Chest rolls (seals III and V), the chest's weighted rows (reviver_seed x2 30, max_elixir 25, joy_seed 15, all_mach_orb 10, wonder_orb 10, luminous_orb 8, golden_seed 2), the weekly caps, eggSteps true, and veteranWeeks 10 at seal II; plus pure helpers seededSealFor(floor, outcome) and seededRewardFor(seal) that both sides read. SeededWeeklyRewardSchema (seal, vaultPoke, items, badges, eggSteps) as optional `reward` on SeededAttemptResultSchema; optional `seal` (0..5) on SeededBoardRowSchema. A signed-in GET /pmd/seeded/weekly-reward: { weekKey, state: 'unspent' | 'in-play' | 'granted', attemptKey?, reward? }. PLAYER_BADGES appends trial-explorer, trial-expert, trial-master and trial-veteran (append only). Golden vectors for seededSealFor over every boundary floor and each outcome. Acceptance: pmd-contracts build and node tests; the OpenAPI bundle regenerates.
+pmd-online doc 87 §10 (#7234), approved by the owner 2026-12-20 (§10.8: Q-W1 to Q-W5 as written). In seeded-attempt.ts: OpenSeededAttemptRequestSchema gains optional `rewarded: boolean` (the weekly only; a daily with it is a 400), SeededAttemptTicketSchema gains `rewarded: boolean`, SEEDED_ATTEMPT_ERRORS gains rewardSpent 'seeded.reward-spent' (409 in SEEDED_ATTEMPT_ERROR_STATUS), SeededAttemptResultSchema gains optional `reward`, and SeededBoardRowSchema gains optional `seal` (0..5). A new seeded-reward.ts: SEEDED_WEEKLY_REWARD (seals at floor 10, 25, 50, 75 and the clear of SEEDED_RUN_FLOORS_BY_MODE.weekly; vault Poké 300, 500, 700, 1000, 1500; a Trial Chest roll at seals III and V; the chest's weighted rows reviver_seed x2 30, max_elixir 25, joy_seed 15, all_mach_orb 10, wonder_orb 10, luminous_orb 8, golden_seed 2; the weekly caps; eggSteps true; veteranWeeks 10 at seal II), the pure helpers seededSealFor(floor, outcome) and seededRewardFor(seal) both sides read, SeededWeeklyRewardSchema (seal, vaultPoke, items, badges, eggSteps), and the signed-in GET /pmd/seeded/weekly-reward's response { weekKey, state: 'unspent' | 'in-play' | 'granted', attemptKey?, reward? }, its route in http/pmd-seeded/routes.ts. home.ts: PLAYER_BADGES appends trial-explorer, trial-expert, trial-master and trial-veteran (append only). core.ts exports the new names. Golden vectors for seededSealFor over every boundary floor and each outcome. Acceptance: pmd-contracts build and node tests; the OpenAPI bundle regenerates.
 FLEET_TICKET_END
 ```
 
@@ -1314,20 +1335,31 @@ FLEET_TICKET_BEGIN
 api-time: grant the rewarded Weekly Trial attempt, the weekly-reward route, rewarded-only weekly boards and the trial badges
 key: weekly-reward-api
 depends_on: weekly-reward-contracts
-touches: apps/api-time/src/app-modules/pmd/seeded/**, apps/api-time/src/app-modules/pmd/market/**, apps/api-time/src/app-modules/pmd/players/**, apps/api-time/src/app-modules/pmd/admin-signals/rules/**, apps/api-time/migrations/**
+touches: apps/api-time/src/app-modules/pmd/seeded/**, apps/api-time/src/app-modules/pmd/admin-signals/rules/**
 apps: api-time
-pmd-online doc 87 §10 (#7234). A migration: pmd_seeded_attempt gains `rewarded` (boolean, default false) with a unique partial index on (user, week key) where rewarded, and a pmd_seeded_reward table (user, week key, attempt key, seal, vault Poké, items, granted at; unique per user and week). One migration may be pending at a time, so sequence it after SR-7's and SR-8's if either is open. The open takes `rewarded` (400 on a daily; 409 seeded.reward-spent on a second rewarded open with another Idempotency-Key; a replay answers the stored ticket). The grant runs on the end, or lazily after the week's closesAt at the account's next open or weekly-reward read (no cron), from the deepest ACCEPTED floor through seededSealFor; it credits vault Poké and rolls the Trial Chest on the server into the Post Vault, as the raid claim's post credit does, idempotent per user and week, and the end's response carries `reward`. GET /pmd/seeded/weekly-reward. The player card derives trial-explorer, trial-expert and trial-master (the highest only) and trial-veteran (ten weeks at seal II) from pmd_seeded_reward. The weekly board ranks each account's rewarded attempt only and fills `seal`; the daily board is unchanged. An admin signal rule flags a seal IV or V grant whose end had no input log, or whose floor receipts all sit within 10% of the pace bound; it flags, never refuses. The admin view prints the distribution of floor times on recorded weekly attempts so paceMsPerFloor can be set from data. Acceptance: api-time lint, both typechecks, unit and integration tests (the spent refusal, the lazy settlement, idempotent grants, a refused floor paying nothing, the board's rewarded-only rows).
+pmd-online doc 87 §10 (#7234), approved by the owner 2026-12-20. A migration: pmd_seeded_attempt gains `rewarded` (boolean, default false) with a unique partial index on (user, week key) where rewarded, and a pmd_seeded_reward table (user, week key, attempt key, seal, vault Poké, items, granted at; unique per user and week). One migration may be pending at a time, so sequence it after SR-7's and SR-8's if either is open. The open takes `rewarded` (400 on a daily; 409 seeded.reward-spent on a second rewarded open with another Idempotency-Key; a replay answers the stored ticket). The grant runs on the end, or lazily after the week's closesAt at the account's next open or weekly-reward read (no cron), from the deepest ACCEPTED floor through seededSealFor. It credits vault Poké and rolls the Trial Chest on the server into the Post Vault through the existing Post credit path the raid claim uses (MARKET_CONFIG.raidPostCreditPoke), idempotent per user and week, and the end's response carries `reward`. GET /pmd/seeded/weekly-reward. The player card derives trial-explorer, trial-expert and trial-master (the highest only) and trial-veteran (ten weeks at seal II) from pmd_seeded_reward, where the card's badges (sos-rescuer) are derived today; extend touches to that file and the migrations folder when the work starts, since this checkout had no api-time tree to name them from. The weekly board ranks each account's rewarded attempt only and fills `seal`; the daily board is unchanged. An admin signal rule flags a seal IV or V grant whose end had no input log, or whose floor receipts all sit within 10% of the pace bound; it flags, never refuses. The admin view prints the distribution of floor times on recorded weekly attempts so paceMsPerFloor can be set from data. Acceptance: api-time lint, both typechecks, unit and integration tests (the spent refusal, the lazy settlement, idempotent grants, a refused floor paying nothing, the board's rewarded-only rows).
 FLEET_TICKET_END
 ```
 
 ```
 FLEET_TICKET_BEGIN
-pmd-online: the rewarded Weekly Trial attempt at the gate, in the run and on the result screen, the trial badges, and the Egg walking in the daily and the rewarded attempt
+pmd-online: the rewarded Weekly Trial attempt at the gate, in the run, on the result screen and the friends board, and the trial badges
 key: weekly-reward-client
 depends_on: weekly-reward-contracts, weekly-reward-api
-touches: apps/pmd-online/src/app/features/dungeon/services/seeded-attempts.service.ts, apps/pmd-online/src/app/features/dungeon/services/seeded-attempt-fetch.ts, apps/pmd-online/src/app/features/dungeon/ui/dialog/set-out-dialog/**, apps/pmd-online/src/app/features/dungeon/ui/dialog/dungeon-select-dialog/**, apps/pmd-online/src/app/features/dungeon/ui/dialog/seeded-result-dialog/**, apps/pmd-online/src/app/features/dungeon/ui/dialog/seeded-board-dialog/**, apps/pmd-online/src/app/features/dungeon/lib/seeded-entry.ts, apps/pmd-online/src/app/features/dungeon/lib/egg-walk/**, apps/pmd-online/src/app/shared/lib/records/seeded-records.ts, apps/pmd-online/src/app/shared/lib/player-badges/**, apps/pmd-online/public/i18n/**, apps/pmd-online/i18n/translation-state.json
+touches: apps/pmd-online/src/app/features/dungeon/services/seeded-attempts.service.ts, apps/pmd-online/src/app/features/dungeon/services/seeded-attempt-fetch.ts, apps/pmd-online/src/app/features/dungeon/ui/dialog/set-out-dialog/seeded-gate.ts, apps/pmd-online/src/app/features/dungeon/ui/dialog/set-out-dialog/set-out-dialog.component.ts, apps/pmd-online/src/app/features/dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component.ts, apps/pmd-online/src/app/features/dungeon/ui/dialog/seeded-board-dialog/seeded-board-dialog.component.ts, apps/pmd-online/src/app/features/dungeon/lib/seeded-entry.ts, apps/pmd-online/src/app/features/dungeon/scenes/dungeon.scene.ts, apps/pmd-online/src/app/features/town/scenes/hub-world/hub-world.scene.ts, apps/pmd-online/src/app/shared/lib/records/seeded-records.ts, apps/pmd-online/src/app/shared/lib/player-badges/player-badges.ts, apps/pmd-online/public/i18n/en.json, apps/pmd-online/public/i18n/es.json, apps/pmd-online/public/i18n/ja.json, apps/pmd-online/i18n/translation-state.json
 apps: pmd-online
-pmd-online doc 87 §10 (#7234). The gate's weekly row reads GET /pmd/seeded/weekly-reward and, while unspent, offers Rewarded attempt (with a confirm) and Practice, both libGameBtn; spent, Practice only with the week's seal; a guest is told to sign in. The rewarded open sends `rewarded: true`; seeded.reward-spent and a no-answer open stop the start with Try again or Practice offline, never an unrecorded rewarded run. The save's attempt and result carry `rewarded` and the grant (seeded-records.ts' tolerant reader). On each accepted checkpoint that reaches a seal a run line says the seal is banked and what waits at the Post (seededSealFor from the contracts). The result screen shows the seals, the Poké, the chest's item and a first badge, and on a practice attempt what the rewarded one would have paid at that depth. The friends board shows each row's seal in words and an icon, never by color. PLAYER_BADGE_VIEWS gains the four trial badges (ngx-ui icons, name and about keys). EggWalkHost.carrying() answers for the Egg waiting in the town bag during the daily's attempt and the rewarded weekly attempt, capped at hatchSteps as today. Keys in en, es and ja, pnpm run i18n:state. Acceptance: eslint on the changed files, typecheck, test:dir on every changed folder, the AOT run for each changed template's folder, validate:story-keys, lint:spelling; the full suite runs in the pointer-bump gate.
+pmd-online doc 87 §10 (#7234), approved by the owner 2026-12-20; the specs beside each file change with it. The Set Out gate's weekly row (seeded-gate.ts) reads GET /pmd/seeded/weekly-reward and, while unspent, offers Rewarded attempt (with a DialogService.confirm: "This is your one rewarded attempt this week. It counts however it ends.") and Practice, both libGameBtn; spent, Practice only with the week's seal; a guest is told to sign in to earn the week's seals. The rewarded open (HubWorldScene.launchSeeded through SeededAttemptsService.source) sends `rewarded: true`; seeded.reward-spent and a no-answer open stop the start with Try again or Practice offline, never an unrecorded rewarded run. seeded-records.ts' attempt and result carry `rewarded` and the grant, read tolerantly. On each accepted checkpoint that reaches a seal, dungeon.scene.ts logs that the seal is banked and what waits at the Post (a dungeon.log key; seededSealFor from the contracts). The result screen shows the seals, the Poké, the chest's item and a first badge, and on a practice attempt what the rewarded one would have paid at that depth. The friends board shows each row's seal in words and an icon, never by color. PLAYER_BADGE_VIEWS gains the four trial badges (ngx-ui icons, name and about keys). Keys in en, es and ja, then pnpm run i18n:state. Acceptance: eslint on the changed files, typecheck, test:dir on every changed folder, the AOT run for each changed template's folder, validate:story-keys, lint:spelling; the full suite runs in the pointer-bump gate.
+FLEET_TICKET_END
+```
+
+```
+FLEET_TICKET_BEGIN
+pmd-online: the Egg walks in the Daily Descent's attempt and the rewarded Weekly Trial attempt
+key: weekly-reward-egg
+depends_on: weekly-reward-client
+touches: apps/pmd-online/src/app/features/dungeon/lib/egg-walk/egg-walk.ts, apps/pmd-online/src/app/features/dungeon/lib/egg-walk/egg-walk.spec.ts, apps/pmd-online/src/app/features/dungeon/scenes/dungeon.scene.ts
+apps: pmd-online
+pmd-online doc 87 §10.2 and §10.6 (#7234), approved by the owner 2026-12-20 (Q-W1, Q-W4). A seeded run leaves the town bag in town, so today an Egg never walks in one (EggWalkHost.carrying() reads the run's bag). In the daily's one attempt, for guests too, and in a recorded weekly attempt opened with `rewarded`, carrying() answers for the Egg waiting in the town bag (its record's location is the bag) instead of the run's bag. A practice weekly attempt walks nothing. Steps stay the client's, as doc 91 §2.2 decided, capped at BALANCE.eggs.hatchSteps as today, and an Egg in the Eggs tab gains none. Specs: a daily walks a bag Egg, a rewarded weekly walks it, a practice weekly does not, an Eggs-tab Egg does not. Acceptance: eslint on the changed files, typecheck, test:dir src/app/features/dungeon/lib/egg-walk and src/app/features/dungeon/scenes, lint:spelling.
 FLEET_TICKET_END
 ```
 
@@ -1336,23 +1368,14 @@ FLEET_TICKET_BEGIN
 pmd-online: the Trial Laurel, a wardrobe hat earned by clearing a rewarded Weekly Trial
 key: weekly-reward-laurel
 depends_on: weekly-reward-client
-touches: apps/pmd-online/docs/art/wardrobe-src/**, apps/pmd-online/src/app/shared/lib/wardrobe/wardrobe-sources.ts, apps/pmd-online/src/app/shared/config/accessories.config.ts, apps/pmd-online/public/i18n/**, apps/pmd-online/i18n/translation-state.json
+touches: apps/pmd-online/docs/art/wardrobe-src/Wear_Trial_Laurel.None.png, apps/pmd-online/src/app/shared/lib/wardrobe/wardrobe-sources.ts, apps/pmd-online/src/app/shared/config/accessories.config.ts, apps/pmd-online/public/i18n/en.json, apps/pmd-online/public/i18n/es.json, apps/pmd-online/public/i18n/ja.json, apps/pmd-online/i18n/translation-state.json
 apps: pmd-online
-pmd-online doc 87 §10.2 (#7234). One new hat in the wardrobe's PixelLab style, converted with pnpm run convert:wardrobe-art (wardrobe-art.spec.ts holds it). Its ACCESSORIES row is unlock 'earned' with earnedBy 'weekly-trial-clear' and the locked hint story.wardrobe.earn.weekly-trial-clear; it is owned when the account's player card carries trial-master (the last known card kept as a hint for offline play), never by a flag in the save, and never on the Wares shelf. Keys in en, es and ja. Acceptance: eslint on the changed files, typecheck, test:dir src/app/shared/lib/wardrobe and src/app/shared/config, lint:spelling.
+pmd-online doc 87 §10.2 (#7234), approved by the owner 2026-12-20 (Q-W1). One new hat in the wardrobe's PixelLab style, added to WARDROBE_SOURCES and converted with pnpm run convert:wardrobe-art (wardrobe-art.spec.ts holds it). Its ACCESSORIES row is unlock 'earned' with earnedBy 'weekly-trial-clear' and the locked hint story.wardrobe.earn.weekly-trial-clear. It is owned when the account's player card carries trial-master (the last known card kept as a hint for offline play), never by a flag in the save, and never on the Wares shelf. Keys in en, es and ja, then pnpm run i18n:state. Acceptance: eslint on the changed files, typecheck, test:dir src/app/shared/lib/wardrobe and src/app/shared/config, lint:spelling.
 FLEET_TICKET_END
 ```
 
 ## Open items
 
-- none (put to the owner as §10.8 Q-W5 in #7234's gate, 2026-12-20): §7 Q6
-  pins the weekly's contents, so a preset team meets the same items, while
-  the 2026-12-12 rule in §9 says items are always rolled again on the same
-  seed. SR-2 was built with the weekly pinned (`contents: 'pinned'` in
-  `seededWeekFor`), so this no longer blocks a build. §10.4 reconciles the
-  two: they conflict only when a pinned floor's items can come home, and
-  §10 keeps the weekly's floor loot in the run even for the rewarded
-  attempt, so Q6 governs the weekly and §9 governs expedition seeds. The
-  item closes when the owner confirms Q-W5.
 - none (proposed as a discord-bot ticket by fleet job 9289): the `seeds`
   forum channel in `apps/discord-bot/servers/home.yaml`.
 - none (proposed by fleet job 9681 on 2026-12-14, an api-time ticket for
@@ -1374,10 +1397,10 @@ FLEET_TICKET_END
 - none (SR-8's own ticket, filed 2026-12-12, holds it): the public daily
   board's wire, attempt column and board filter (§5.3.1), after SR-7. The
   team check is built.
-- none (proposed by fleet job 10655 on 2026-12-20, four tickets with no ids
-  yet, to be filed after the owner answers §10.8): the rewarded Weekly
-  Trial attempt, as weekly-reward-contracts, weekly-reward-api,
-  weekly-reward-client and weekly-reward-laurel (§10.9).
+- none (filed by fleet job 10697 on 2026-12-20 from its final message,
+  after the owner approved §10.8; the board assigns the ids): the rewarded
+  Weekly Trial attempt, as weekly-reward-contracts, weekly-reward-api,
+  weekly-reward-client, weekly-reward-egg and weekly-reward-laurel (§10.9).
 - none (part of the proposed weekly-reward-api ticket, §10.9): the pace rule
   (`paceMsPerFloor`, 15 s a floor) is still the acquisition run's guess. Once
   seals pay, it is the only bound on a forged depth (§10.4), so it should be
