@@ -18,7 +18,7 @@ PMD semantics (turn-based durations, not battle-based):
 | Sleep | Skip turn; wake early if hit (50%) | 3–6 turns | Chesto Berry, Heal Seed, Lum Berry, wake |
 | Poison | −2 HP at the end of the next turn, then every 20 turns (EoS); no natural regen | until cured/floor end | Pecha Berry, Heal Seed, Lum Berry |
 | Bad Poison | −6 HP at the end of the next turn, then every 5 turns (EoS), flat, never escalates; no natural regen | until cured | Pecha Berry, Heal Seed, Lum Berry |
-| Burn | −2 HP every 3 turns; Atk-based damage −25% | until cured | Rawst Berry, Heal Seed, Lum Berry |
+| Burn | −6 HP at the end of the next turn, then every 50 turns (EoS); every hit it lands, physical or special, ×204/256 (about ×0.8, EoS), except a Guts holder's | until cured | Rawst Berry, Heal Seed, Lum Berry |
 | Paralysis | 50% chance to skip acting; movement unaffected (PMD) | 4–7 turns | Cheri Berry, Heal Seed, Lum Berry |
 | Freeze | Cannot act | 3–5 turns or until hit by fire | Aspear Berry, Heal Seed, Lum Berry, fire hit |
 | Confusion | 50% move in random direction / attack random adjacent | 4–7 turns | walk it off, Heal Seed, Lum Berry |
@@ -196,7 +196,7 @@ the next target is hit.
   as one unit: its announce line ("used X on Y", the ranged form, or the
   regular attack's line), then `resolveSingleTarget` (damage, secondaries,
   contact abilities, drain and recoil), then the next target. A Flame Body
-  burn caught on target 1 therefore weakens a physical hit on target 2.
+  burn caught on target 1 therefore weakens the hit on target 2.
   What a use settles once (Magnitude's level, Spit Up's stocks, Present's
   gift, Psywave's share) is still settled once, before the first target.
   Magnitude's level line follows the first announce. The epilogue (Hyper

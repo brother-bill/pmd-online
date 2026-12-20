@@ -534,7 +534,7 @@ screens and floor conditions.
 | 13 | Stat items, vitamins | Added to the body's stats, which the formula reads (row 2), since 2026-12-07. Before, `(A + bonus) / A` and `D / (D + bonus)` on the damage | Said | Added to A and D inside the formula | Match in placement; the formula they sit in is row 1's DEPARTURE. |
 | 14 | Abilities | The calc's own, in main-series form (Hustle, Rivalry ×1.25, Technician). Here: pinch ×2 under 25%, Guts damage ×2, Marvel Scale ÷1.5, Intimidate ×0.8, Huge/Pure Power ×1.5 on a physical hit when the resolver's 33% roll lands (since 2026-12-07; it was the calc's ×2 on every hit), Iron Fist and Reckless ×1.5, Sniper, Dry Skin's Fire ×1.5 | Each ability's own line says what it does | On A and D: Guts ×2, Intimidate ×0.8, Marvel Scale D ×1.5, Huge/Pure Power ×1.5 on a third of hits, Hustle ×1.5, Rivalry ±1 stage. Iron Fist and Reckless ×1.5 on the move. | Iron Fist, Reckless, Sniper, Huge/Pure Power: match. The rest: DEPARTURE, each said in its line. |
 | 15 | A suppressed ability | A caller that names the body's abilities and has none for the calc hands it the dex's "No Ability" (`calcAbilityFor`), since 2026-12-07. Before, `@smogon/calc` filled in the species' first (`options.ability \|\| species.abilities[0]`) | Gastro Acid: no ability | No ability | Match (was BUG: a suppressed Wooloo kept Fluffy, and a Mega Mawile would have kept the calc's Huge Power once this file applied it). |
-| 16 | Burn | Physical ×0.75 after the roll, not with Guts | Said | ×204/256 (about ×0.8) on every hit a burned attacker lands, physical or special, Guts or not. It is in the type step, not in `CalcDamage` or its `damage_mult` (decompiled 2026-12-13, below) | MISMATCH in size (×0.75 against ×0.8), in reach (special hits are not weakened here) and for Guts (exempt here, weakened in EoS). |
+| 16 | Burn | ×204/256 (`BALANCE.burnDamageScalar`, about ×0.8) on every damaging hit a burned attacker lands, physical or special, after the roll, rounded down, at least 1; not on a flat hit, and not for a Guts holder (`burnWeakens`, `landed-damage.ts`), since 2026-12-20 (owner, #7048 (a)). Before, ×0.75 on physical hits only | Said: the Battle calculations page, the calculator's burn step and the Status panel's burn row | ×204/256 (about ×0.8) on every hit a burned attacker lands, physical or special, Guts or not. It is in the type step, not in `CalcDamage` or its `damage_mult` (decompiled 2026-12-13, below) | Match, except Guts: a recorded DEPARTURE (owner 2026-12-20, #7048 (a)), a burned Guts holder is not weakened here. Was MISMATCH in size (×0.75), reach (special hits) and Guts. |
 | 17 | Weather, screens | Sun, rain and sand through the calc; fog and cloudy here; screens ×0.5 | Said | In the type step; cloudy and fog; screens ×0.5 | Match as far as doc 17 audited; not re-audited here. |
 
 ### Rows 7c, 7d and 16 against the decompile (2026-12-13)
@@ -573,7 +573,11 @@ this check.
   doubles the attack stat inside `CalcDamage` (physical moves, any bad
   status). So a burned Guts holder's physical hit in EoS is ×2 on A and
   ×0.8 on the damage. `CalcDamage`'s own `damage_mult` carries Me First,
-  Reckless and Iron Fist, and no burn.
+  Reckless and Iron Fist, and no burn. Since 2026-12-20 (owner, #7048 (a))
+  the burn here is EoS's ×204/256 on every hit, Guts holders still exempt,
+  and burn's own damage is EoS's too: 6 HP at the end of the next turn,
+  then every 50 turns (`BALANCE.statusDot.burn`, whose comment cites
+  `BURN_DAMAGE`, `BURN_DAMAGE_COOLDOWN` and `ActivateEndOfTurnEffects`).
 
 ### Stat stages against EoS's formula (row 12, 2026-12-07)
 
@@ -682,12 +686,12 @@ not a match or a recorded departure, each with where it stands.
 - #6480 checked 2026-12-13: **rows 7c, 7d and 16 against the decompile**
   ("Rows 7c, 7d and 16 against the decompile"). Normal and Fighting on Ghost
   are halved in EoS, as #5647 shipped, and Ghost on Normal and Electric on
-  Ground are halved too since 2026-12-14 (owner 2026-12-10, epic #84). Two
-  departures remain, and a change to either is the owner's call:
+  Ground are halved too since 2026-12-14 (owner 2026-12-10, epic #84).
   - **Erratic Player helps only its attacker here.** EoS also applies it to
     every hit its holder takes, so a defender with it takes ×1.7 from a
-    super-effective move.
-  - **Burn is ×0.75 on physical hits, and Guts is exempt.** In EoS it is
-    ×0.8 on every hit, special ones included, and Guts holders are weakened
-    too. The ability's line says the opposite of EoS ("a burn does not
-    weaken their physical hits", `combat-resolver.ts`).
+    super-effective move. A change is the owner's call.
+  - **Burn matches EoS except for Guts** (row 16, owner 2026-12-20 on
+    #7048 (a)). Every hit a burned attacker lands, physical or special, is
+    ×204/256, and burn deals 6 HP at the end of the next turn, then every
+    50 turns. A burned Guts holder is not weakened, where EoS weakens it: a
+    recorded departure, the owner's.

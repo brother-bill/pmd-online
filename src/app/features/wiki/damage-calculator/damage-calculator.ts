@@ -28,11 +28,10 @@ import {
     abilityWondersGuard,
     activeAbilities,
     activeAbility,
-    hasActiveAbility,
 } from '../../dungeon/lib/turn-system/ability-engine';
 import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, EntityStats, EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
-import { landedDamage, type LandedDamage, type LandedDamageLayers } from '../../dungeon/lib/turn-system/landed-damage';
+import { burnWeakens, landedDamage, type LandedDamage, type LandedDamageLayers } from '../../dungeon/lib/turn-system/landed-damage';
 import { isMoveImplemented } from '../../dungeon/lib/turn-system/move-support';
 import { screenScalarFor } from '../../dungeon/lib/turn-system/status-engine';
 import { CALCULATOR_SECTION_ID } from './calculator-link';
@@ -338,8 +337,8 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
     const flat = rule === 'fixed' || rule === 'ohko';
     const layers: LandedDamageLayers = {
         flat,
-        burnWeakened: pmdMove.category === 'Physical' && inputs.burned
-            && !hasActiveAbility(attackerBody, 'Guts'),
+        // The paper attacker carries the burn the inputs asked for.
+        burnWeakened: burnWeakens(attackerBody, pmdMove),
         enemyTuning: foeAttacks
             ? { range: pmdMove.range ?? 'front-1', isBoss: inputs.foe === 'boss', isRaidBoss: inputs.foe === 'raid', attackerHpFraction: 1, attackerLevel: attacker.level }
             : null,

@@ -400,6 +400,16 @@ export const ENEMY_DAMAGE_SCALAR_WORDS: string = (() => {
 })();
 
 /**
+ * `burnDamageScalar` in words, as Explorers of Sky's fraction and to two
+ * places: "Burn multiplies every hit a burned Pokémon lands, physical or
+ * special, by 204/256 (about ×0.8), rounded down, at least 1, unless it has
+ * Guts." (`burnWeakens`, doc 01 row 16).
+ */
+export const BURN_WORDS: string =
+    `Burn multiplies every hit a burned Pokémon lands, physical or special, by ${Math.round(BALANCE.burnDamageScalar * 256)}/256 ` +
+    `(about ×${round2(BALANCE.burnDamageScalar)}), rounded down, at least 1, unless it has Guts.`;
+
+/**
  * `enemyMoveBpCapByDL` in words: "nothing above 40 power up to dungeon
  * level 10, 60 up to 25 and 80 up to 50". The uncapped rows say nothing.
  */
@@ -2549,7 +2559,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Orichalcum Pulse in sun raises its holder’s Attack by ${BALANCE.abilities.fieldStatScalar === 4 / 3 ? 'a third' : `×${BALANCE.abilities.fieldStatScalar}`}, so its physical hits are that much stronger, and Hadron Engine on Electric Terrain does the same for its Special Attack and special hits. Body Press and Foul Play are not raised. The calculator never applies Hadron Engine either.`,
                 'With Delta Stream on the floor, a Flying type takes Electric, Ice and Rock moves as neutral on its Flying type; a second type still counts.',
                 'That number is spread into 16 rolls from 87.5% to 112.5%, each rounded down, at least 1. One roll is picked.',
-                `Burn multiplies a physical hit by ${BALANCE.burnPhysicalScalar}, unless the attacker has Guts.`,
+                BURN_WORDS,
                 `An enemy hitting your side: ${ENEMY_DAMAGE_SCALAR_WORDS}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,
                 'Reflect halves physical hits and Light Screen special ones. Floor effects such as Mud Sport apply here too. Rounded down, at least 1.',
                 'A Ground move does 0 to a Pokémon with Levitate, unless Gravity is on the floor. Last, abilities that absorb a type (Volt Absorb and the rest) cancel the hit.',
@@ -2677,7 +2687,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A type immune to a condition never gets it, from any source.',
                 'Safeguard blocks new major conditions, including the sleep Yawn turns into.',
                 'Bosses take halved durations, petrification and holds never land on them, and they resist Perish Song.',
-                `Poison takes ${BALANCE.statusDot.poison.damage} HP at the end of your next turn and every ${BALANCE.statusDot.poison.everyTurns} turns after that. Bad poison takes ${BALANCE.statusDot.badPoison.damage} HP the same way, every ${BALANCE.statusDot.badPoison.everyTurns} turns, and never grows. Neither poison lets you heal by walking. Burn takes ${BALANCE.statusDot.burn.damage} every ${BALANCE.statusDot.burn.everyTurns} turns.`,
+                `Poison takes ${BALANCE.statusDot.poison.damage} HP at the end of your next turn and every ${BALANCE.statusDot.poison.everyTurns} turns after that. Bad poison takes ${BALANCE.statusDot.badPoison.damage} HP the same way, every ${BALANCE.statusDot.badPoison.everyTurns} turns, and never grows. Neither poison lets you heal by walking. Burn takes ${BALANCE.statusDot.burn.damage} HP at the end of your next turn and every ${BALANCE.statusDot.burn.everyTurns} turns after that, and every hit a burned Pokémon lands, physical or special, does about ×${round2(BALANCE.burnDamageScalar)} unless it has Guts.`,
                 `A sleeper wakes on a hit about ${percent(BALANCE.wakeOnHitChance)} of the time. Paralysis skips about ${percent(BALANCE.paralysisSkipChance)} of turns. Confusion sends about ${percent(BALANCE.confusionRedirectChance)} of your actions astray.`,
                 'Being held by Bind, Wrap, a Spider Web or the like stops walking only. You can still attack and use items.',
                 `A speed-up lasts ${BALANCE.travelSpeedBoostTurns} turns and a slow-down ${BALANCE.travelSpeedSlowTurns}.`,
