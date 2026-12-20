@@ -305,9 +305,9 @@ import {
     assignArenaSlots,
     assignSpawnTiles,
     escortSpawnTile,
-    nearestStandableTile,
     reservedSpawnTiles,
 } from '../../multiplayer/lib/mp-spawn';
+import { isGroundAt, spawnRingWalkable, standableNear } from '../lib/party-tiles';
 import { spawnRankIds } from '../../multiplayer/lib/run-entrants';
 import type { EscortLiveState, FloorSimState } from '../../multiplayer/lib/floor-state';
 import { participantsFor, regularOnlyKill } from '../../multiplayer/lib/floor-state';
@@ -2397,9 +2397,10 @@ export class DungeonScene extends BaseScene {
         if (this.cutsceneActive) return false;
         if (!this.playerAdapter || !this.entityGrid) return false;
         // The tile came from somewhere else (the host's copy, a remembered
-        // spot): never stand inside a wall of THIS floor (owner 2026-12-02).
-        // The nearest free walkable tile instead, and the host hears it, so
-        // the party's copy follows.
+        // spot): never stand inside a wall of THIS floor (owner 2026-12-02),
+        // nor in water or lava the leader cannot enter (#6099). The nearest
+        // free ground the stairs can be walked to from instead, and the host
+        // hears it, so the party's copy follows.
         const at = this.standableNear(target);
         if (!at) return false;
         const corrected = at.x !== target.x || at.y !== target.y;
@@ -2428,22 +2429,41 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * `at` when it is floor on this build, else the nearest walkable tile no
-     * other body stands on (`nearestStandableTile`); null when none is near.
+     * `at` when the leader can stand there on this build (no wall, and
+     * liquid only by its own traversal), else the nearest free ground the
+     * stairs can be walked to from (`standableNear`, `lib/party-tiles.ts`);
+     * null when none is near.
      */
     private standableNear(at: GridPosition): GridPosition | null {
         const data = this.dungeonRenderer?.getDataManager();
         if (!data) return { ...at };
-        const walkable = (x: number, y: number) => {
-            const tile = data.getTileAt(x, y);
-            return !!tile && tile.type !== 0;
-        };
-        if (walkable(at.x, at.y)) return { ...at };
-        return nearestStandableTile(at, (x, y) => {
-            if (!walkable(x, y)) return false;
-            const occupant = this.entityGrid?.getAt({ x, y });
-            return !occupant || occupant === this.playerAdapter;
+        const engine = this.turnEngine;
+        const leader = this.playerAdapter;
+        return standableNear(at, {
+            floor: data,
+            width: this.floorWidth(),
+            stairs: this.dungeonState.getStairLocations(),
+            canEnter: (x, y) => {
+                const tile = data.getTileAt(x, y);
+                if (!tile || tile.type === 0) return false;
+                return engine && leader
+                    ? engine.isWalkableFor(leader, { x, y })
+                    : isGroundAt(data, x, y);
+            },
+            free: (x, y) => {
+                const occupant = this.entityGrid?.getAt({ x, y });
+                return !occupant || occupant === leader;
+            },
         });
+    }
+
+    /** The built floor's width in tiles, the bound of a stairs flood. */
+    private floorWidth(): number {
+        return (
+            this.last(this.dungeonGenerationResult?.generationSteps)?.dungeon_data.list_tiles
+                // the standard PMD floor, as `TurnEngine.findRandomWalkableTile` reads it
+                .length ?? 56
+        );
     }
 
     /**
@@ -10227,11 +10247,12 @@ export class DungeonScene extends BaseScene {
         addCombatBonus(entity.stats, 'spDef', held.spDef ?? 0);
     }
 
+    /** A free ground tile beside `center` (never water, lava or a chasm, #6099). */
     private findAdjacentFreeTile(center: GridPosition): GridPosition | null {
+        const data = this.dungeonRenderer.getDataManager();
         for (const { x: dx, y: dy } of ALLY_SPAWN_OFFSETS) {
             const pos = { x: center.x + dx, y: center.y + dy };
-            const tile = this.dungeonRenderer.getDataManager().getTileAt(pos.x, pos.y);
-            if (tile && tile.type !== 0 && !this.entityGrid?.getAt(pos)) {
+            if (isGroundAt(data, pos.x, pos.y) && !this.entityGrid?.getAt(pos)) {
                 return pos;
             }
         }
@@ -10363,10 +10384,11 @@ export class DungeonScene extends BaseScene {
         const data = this.dungeonRenderer.getDataManager();
         // Two ranks: rank 0 is the tile we are on, rank 1 the first free ring
         // tile — exactly the "somebody else has my spawn" case this handles.
-        const free = assignSpawnTiles(['a', 'b'], here, (x, y) => {
-            const tile = data.getTileAt(x, y);
-            return !!tile && tile.type !== 0 && !occupied(x, y);
-        }).get('b');
+        const free = assignSpawnTiles(
+            ['a', 'b'],
+            here,
+            (x, y) => isGroundAt(data, x, y) && !occupied(x, y),
+        ).get('b');
         if (!free || (free.x === here.x && free.y === here.y)) return;
         this.rollbackPlayerTo(free);
     }
@@ -14260,10 +14282,7 @@ export class DungeonScene extends BaseScene {
         const arena = this.dojoArena;
         const bossArena = this.bossArena;
         if (!spar && bossArena && this.run.onBossFloor()) {
-            return assignArenaSlots(ids, bossArena.partySpawns, (tx, ty) => {
-                const tile = data.getTileAt(tx, ty);
-                return !!tile && tile.type !== 0;
-            });
+            return assignArenaSlots(ids, bossArena.partySpawns, spawnRingWalkable(data));
         }
         if (spar && arena) {
             const assignments = new Map<string, { x: number; y: number }>();
@@ -14278,23 +14297,20 @@ export class DungeonScene extends BaseScene {
             const spectators = assignSpawnTiles(
                 ids.filter(id => !assignments.has(id)),
                 { x: Math.floor(arena.width / 2), y: 1 },
-                (tx, ty) => {
-                    const tile = data.getTileAt(tx, ty);
-                    return !!tile && tile.type !== 0 && !occupied.has(`${tx},${ty}`);
-                },
+                (tx, ty) => isGroundAt(data, tx, ty) && !occupied.has(`${tx},${ty}`),
             );
             return new Map([...assignments, ...spectators]);
         }
         return assignSpawnTiles(ids, { x, y }, this.ringWalkable());
     }
 
-    /** What a spawn ring may stand on: any non-wall tile of the built floor. */
+    /**
+     * What a spawn ring may stand on: ground of the built floor, never water,
+     * lava or a chasm (`spawnRingWalkable`, `lib/party-tiles.ts`, says why
+     * it is the same for every member).
+     */
     private ringWalkable(): (x: number, y: number) => boolean {
-        const data = this.dungeonRenderer.getDataManager();
-        return (tx, ty) => {
-            const tile = data.getTileAt(tx, ty);
-            return !!tile && tile.type !== 0;
-        };
+        return spawnRingWalkable(this.dungeonRenderer.getDataManager());
     }
 
     /**
