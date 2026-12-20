@@ -76,5 +76,85 @@ class Packing(unittest.TestCase):
                 atlas.pack(folder)
 
 
+def _export(folder: str, contract: bytes = b'{"objects":[{"id":"house","sheet":"objects/house.png"}]}') -> bytes:
+    """A small export: one object sheet, a base painting, a mask and the contract."""
+    os.makedirs(os.path.join(folder, 'objects'))
+    os.makedirs(os.path.join(folder, 'masks'))
+    Image.new('RGBA', (6, 4), (200, 10, 10, 255)).save(os.path.join(folder, 'objects', 'house.png'))
+    Image.new('RGBA', (2, 2), (9, 9, 9, 255)).save(os.path.join(folder, 'base-242b7070.png'))
+    Image.new('RGBA', (2, 2), (0, 0, 0, 255)).save(os.path.join(folder, 'masks', 'water.png'))
+    with open(os.path.join(folder, 'square-v5.json'), 'wb') as f:
+        f.write(contract)
+    return contract
+
+
+def _tree(folder: str) -> list[str]:
+    return sorted(os.path.relpath(os.path.join(top, name), folder).replace(os.sep, '/')
+                  for top, _, files in os.walk(folder) for name in files)
+
+
+class Staging(unittest.TestCase):
+    """`--stage`: hashed names for the contract and index, and the manifest naming them (#7222)."""
+
+    def test_stages_hashed_names_and_a_manifest_and_never_the_fixed_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder, dest = os.path.join(tmp, 'v5'), os.path.join(tmp, 'staging', 'square-v5')
+            raw = _export(folder)
+            index = atlas.pack(folder)
+            # A pack from an earlier run, still in the folder.
+            Image.new('RGBA', (1, 1)).save(os.path.join(folder, 'atlas', 'square-v5-atlas-00000000.png'))
+            with open(os.path.join(folder, '.DS_Store'), 'w') as f:
+                f.write('x')
+
+            manifest = atlas.stage(folder, dest, index)
+
+            with open(os.path.join(folder, 'atlas', atlas.INDEX), 'rb') as f:
+                index_raw = f.read()
+            contract_name = f'square-v5.{atlas.fnv1a32(raw)}.json'
+            index_name = f'atlas/square-v5-atlas.{atlas.fnv1a32(index_raw)}.json'
+            self.assertEqual(manifest, {'contract': contract_name, 'atlas': index_name})
+            self.assertEqual(_tree(dest), sorted([
+                'atlas/' + index['meta']['image'], index_name, contract_name, 'base-242b7070.png',
+                'manifest.json', 'masks/water.png', 'objects/house.png',
+            ]))
+            with open(os.path.join(dest, 'manifest.json'), encoding='utf-8') as f:
+                self.assertEqual(json.load(f), manifest)
+            with open(os.path.join(dest, contract_name), 'rb') as f:
+                self.assertEqual(f.read(), raw)
+            # The contract's name is the fingerprint the index is checked against.
+            self.assertEqual(contract_name, f"square-v5.{index['meta']['contract']}.json")
+
+    def test_a_changed_contract_is_a_new_name_and_the_old_one_stays_staged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder, dest = os.path.join(tmp, 'v5'), os.path.join(tmp, 'out')
+            _export(folder)
+            first = atlas.stage(folder, dest, atlas.pack(folder))
+            with open(os.path.join(folder, 'square-v5.json'), 'wb') as f:
+                f.write(b'{"objects":[{"id":"house","sheet":"objects/house.png"}],"stairs":1}')
+            second = atlas.stage(folder, dest, atlas.pack(folder))
+            self.assertNotEqual(first['contract'], second['contract'])
+            self.assertNotEqual(first['atlas'], second['atlas'])
+            self.assertTrue(os.path.exists(os.path.join(dest, first['contract'])))
+            with open(os.path.join(dest, 'manifest.json'), encoding='utf-8') as f:
+                self.assertEqual(json.load(f), second)
+
+    def test_a_bom_is_kept_in_the_bytes_and_left_out_of_the_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder, dest = os.path.join(tmp, 'v5'), os.path.join(tmp, 'out')
+            body = b'{"objects":[{"id":"house","sheet":"objects/house.png"}]}'
+            _export(folder, b'\xef\xbb\xbf' + body)
+            manifest = atlas.stage(folder, dest, atlas.pack(folder))
+            self.assertEqual(manifest['contract'], f'square-v5.{atlas.fnv1a32(body)}.json')
+
+    def test_refuses_a_destination_inside_the_export_or_around_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = os.path.join(tmp, 'v5')
+            _export(folder)
+            index = atlas.pack(folder)
+            for dest in (folder, os.path.join(folder, 'out'), tmp):
+                with self.assertRaises(ValueError):
+                    atlas.stage(folder, dest, index)
+
+
 if __name__ == '__main__':
     unittest.main()

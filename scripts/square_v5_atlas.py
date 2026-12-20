@@ -22,11 +22,38 @@ CDN's `feature/hub-world/square-v5/`):
 
     ${PYTHON:-python3} scripts/square_v5_atlas.py ./v5
 
-then publish `./v5/atlas/` under `feature/hub-world/square-v5/atlas/`.
-Publishing is the operator's step, in the private asset-publishing runbook.
+which writes `./v5/atlas/` (the png and the fixed-name index a local
+`?square-v5-base=` folder is read by). To publish, stage the folder for the
+CDN with hashed names:
 
-The png's name carries its own FNV, so it is immutable and a repack never
-meets a stale copy in a browser or edge cache; the index keeps one name.
+    ${PYTHON:-python3} scripts/square_v5_atlas.py ./v5 \
+        --stage ~/pokemon-assets/pipeline/staging/feature/hub-world/square-v5
+
+and plan and upload that directory (`cdn.plan` / `cdn.upload`, the
+operator's step in the private asset-publishing runbook). No purge is ever
+needed for the contract or the atlas (owner 2026-12-19, #7222).
+
+Hashed names. Cloudflare keeps one cached copy of a URL per `Origin` header
+for up to 30 days, and a purge of the bare URL missed the game's copy of the
+overwritten contract and index (the guild stairway, 2026-12-18/19). So
+`--stage` copies every file of the export EXCEPT the fixed `square-v5.json`
+and `atlas/square-v5-atlas.json`, and adds:
+
+- `square-v5.<fnv>.json`: the contract, named by its fingerprint (the FNV
+  the index's `meta.contract` carries, a BOM excluded);
+- `atlas/square-v5-atlas.<fnv>.json`: the index, named by its own FNV;
+- `manifest.json`: `{"contract": ..., "atlas": ...}`, the one key that is
+  overwritten. The game asks for it with a query that changes every minute
+  (`square-v5-manifest.ts`), so no cache keeps it longer; `cdn-upload.sh`
+  replaces it without `replace=true`, never purges it, uploads it after
+  everything it names, and refuses to overwrite a hashed key.
+
+Old hashed files stay in the bucket (cdn.upload never deletes), so a client
+still holding the previous manifest finds what it names. The fixed names on
+the CDN are frozen at their last upload, for builds from before the manifest.
+
+The png's name carries its own FNV too (`square-v5-atlas-<fnv>.png`, a dash,
+on the CDN's immutable list), so a repack never meets a stale copy.
 
 Each frame is the sheet's pixels exactly, extruded by `EXTRUDE` px (its edge
 pixels repeated outward) so a sample just past a frame's edge reads what a
@@ -38,8 +65,10 @@ Needs Pillow (`pip install pillow`).
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
+import shutil
 import sys
 from dataclasses import dataclass
 
@@ -48,6 +77,10 @@ from PIL import Image
 CONTRACT = 'square-v5.json'
 ATLAS_DIR = 'atlas'
 INDEX = 'square-v5-atlas.json'
+#: The manifest naming the hashed contract and index (`square-v5-manifest.ts`).
+MANIFEST = 'manifest.json'
+#: The names the CDN keeps frozen once hashed names ship: never staged.
+FIXED_NAMES = (CONTRACT, f'{ATLAS_DIR}/{INDEX}')
 #: Which contract lists hold one sheet per row.
 SHEET_LISTS = ('objects', 'windows', 'plants')
 #: Edge pixels repeated outward around each frame.
@@ -181,14 +214,76 @@ def pack(folder: str) -> dict:
     return index
 
 
+def hashed_name(path: str, fnv: str) -> str:
+    """`dir/name.ext` as `dir/name.<fnv>.ext`."""
+    stem, ext = os.path.splitext(path)
+    return f'{stem}.{fnv}{ext}'
+
+
+def _write_bytes(path: str, data: bytes) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'wb') as f:
+        f.write(data)
+
+
+def stage(folder: str, dest: str, index: dict) -> dict:
+    """
+    Copy `folder` (already packed) into `dest`, the CDN's
+    `feature/hub-world/square-v5/` as staged, with the contract and the index
+    under hashed names and `manifest.json` naming them. Returns the manifest.
+    """
+    src_real, dest_real = os.path.realpath(folder), os.path.realpath(dest)
+    if os.path.commonpath([src_real, dest_real]) in (src_real, dest_real):
+        raise ValueError(f'{dest} and {folder} must be apart: neither may hold the other')
+    image = f"{ATLAS_DIR}/{index['meta']['image']}"
+    skip = set(FIXED_NAMES) | {MANIFEST}
+    copied = 0
+    for top, dirs, files in os.walk(folder):
+        dirs[:] = sorted(d for d in dirs if not d.startswith('.'))
+        for name in sorted(files):
+            rel = os.path.relpath(os.path.join(top, name), folder).replace(os.sep, '/')
+            if name.startswith('.') or rel in skip:
+                continue
+            # Packs from earlier runs: only the one the index names goes up.
+            if rel.startswith(f'{ATLAS_DIR}/') and rel != image:
+                continue
+            target = os.path.join(dest, rel)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copyfile(os.path.join(top, name), target)
+            copied += 1
+
+    with open(os.path.join(folder, CONTRACT), 'rb') as f:
+        contract_raw = f.read()
+    with open(os.path.join(folder, ATLAS_DIR, INDEX), 'rb') as f:
+        index_raw = f.read()
+    contract_name = hashed_name(CONTRACT, contract_fingerprint(contract_raw))
+    index_name = hashed_name(f'{ATLAS_DIR}/{INDEX}', fnv1a32(index_raw))
+    _write_bytes(os.path.join(dest, contract_name), contract_raw)
+    _write_bytes(os.path.join(dest, index_name), index_raw)
+    manifest = {'contract': contract_name, 'atlas': index_name}
+    # Last, so a staged folder never names a file it lacks.
+    _write_bytes(os.path.join(dest, MANIFEST), json.dumps(manifest, separators=(',', ':')).encode())
+
+    frozen = [name for name in FIXED_NAMES if os.path.exists(os.path.join(dest, name))]
+    if frozen:
+        print(f'warning: {dest} still holds {", ".join(frozen)}. The CDN keeps those names frozen now; '
+              'delete them from staging unless the bucket already holds exactly these bytes, '
+              'or cdn.plan will offer to replace them.', file=sys.stderr)
+    print(f'staged {copied} files + {contract_name}, {index_name}, {MANIFEST} -> {dest}')
+    return manifest
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) != 2:
-        print(__doc__)
-        return 2
-    index = pack(argv[1])
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('folder', help="a local copy of the export (the CDN's feature/hub-world/square-v5/)")
+    parser.add_argument('--stage', metavar='DIR', help='also stage the folder for the CDN in DIR, with hashed names')
+    args = parser.parse_args(argv[1:])
+    index = pack(args.folder)
     meta = index['meta']
     print(f"{len(index['frames'])} sheets -> {ATLAS_DIR}/{meta['image']} "
           f"({meta['size']['w']}x{meta['size']['h']}), contract {meta['contract']}")
+    if args.stage:
+        stage(args.folder, args.stage, index)
     return 0
 
 
