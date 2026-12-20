@@ -8128,6 +8128,41 @@ export const BALANCE = {
         reaction: 300,
         performance: 600,
     },
+    /**
+     * The emotes a body does by itself on a town map (owner 2026-12-19,
+     * Discord #feedback "Emote features:"; `idle-emotes.ts`): no purchase,
+     * nothing added to the wheel, the wheel's own send path.
+     *
+     * - `spinCircleMs`: running in circles this long spins the walker (the
+     *   `anim.spin` row). Circling is the heading turning one way while the
+     *   walker moves, at least one full turn in all.
+     * - `spinMaxStraightMs`: a stretch with no turn longer than this is a
+     *   straight walk, and the count starts again. Keyboard circling turns in
+     *   45° steps a few hundred ms apart; walking a square round a building
+     *   holds each side longer than this.
+     * - `spinReverseDeg`: turning back the other way by more than this (a
+     *   figure-eight's crossover) starts the count again; less is the jitter
+     *   of keys rolled under a thumb.
+     * - `spinBreakDeg`: a heading jump this large in one frame is a reversal
+     *   (left to right), never a step round a circle.
+     * - `spinSendDelayMs`: the walker stops when the spin starts, and the
+     *   spin is sent this long after, so a peer's ghost, drawn up to
+     *   `ghostInterp.ceilMs` in the past, has stopped too before it hears it
+     *   (a ghost's walk ends a held emote, as the walker's does).
+     * - `afkNapMs`: no input for this long and the walker naps (the
+     *   `anim.nap` row), if its species has a Sleep or Laying animation.
+     * - `afkCheckMs`: how often the nap is checked for, on a timer of its
+     *   own so a hidden tab, whose frames have stopped, still falls asleep.
+     */
+    idleEmotes: {
+        spinCircleMs: 5_000,
+        spinMaxStraightMs: 1_000,
+        spinReverseDeg: 90,
+        spinBreakDeg: 135,
+        spinSendDelayMs: 600,
+        afkNapMs: 120_000,
+        afkCheckMs: 1_000,
+    },
 
     // ─── The Wardrobe shelf at Kecleon Wares (2026-10-04) ───
     /**
