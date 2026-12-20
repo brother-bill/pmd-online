@@ -4817,7 +4817,8 @@ export class TurnEngine implements TurnEngineContext {
         // A partner that must Struggle swings once: the chain is of moves,
         // and an Encore holding a dry lock lets none of them be cast.
         if (chain.length <= 1 || this.partnerMustStruggle(entity, action)) {
-            await this.performEntityAttack(entity, action);
+            const paid = await this.performEntityAttack(entity, action);
+            if (paid) await this.performPartnerWeatherRepeat(entity, paid);
             return;
         }
         const scale = linkAccuracyScale(chain.length);
@@ -4825,10 +4826,56 @@ export class TurnEngine implements TurnEngineContext {
             name: who(entity),
             chain: chain.join(' → '),
         });
-        for (const moveName of chain) {
+        let head: EntityAction | null = null;
+        for (let step = 0; step < chain.length; step++) {
             if (!this.running || entity.stats.hp <= 0) break;
-            await this.performEntityAttack(entity, { ...action, moveName, accuracyScale: scale });
+            const paid = await this.performEntityAttack(entity, { ...action, moveName: chain[step], accuracyScale: scale });
+            if (step === 0) head = paid;
         }
+        // The leader's repeat is of the head cast at its own accuracy
+        // (`executeExtraSwing` gets the action the player chose), so a
+        // partner's is too: the chain's link tax was for the chain.
+        if (head) await this.performPartnerWeatherRepeat(entity, { ...head, accuracyScale: action.accuracyScale });
+    }
+
+    /**
+     * Chlorophyll, Swift Swim, Sand Rush and Slush Rush for a partner (owner
+     * 2026-12-19, #6988: player 969's Slush Rush worked in hail only while
+     * its holder led). The leader's rule (`executeExtraSwing`): in the
+     * ability's weather a damaging attack strikes once more as the same
+     * use, so no PP, no second rank point and no second Dancer answer
+     * (`playCombatStrikes`' `repeat`). `action` is the head cast as paid: a
+     * move that ran dry before the swing is the regular attack it became,
+     * and a partner that had to Struggle gets no repeat (its caller passes
+     * nothing), as a leader's turned-away cast gets none.
+     *
+     * The player's own partners only (`payBelly`'s set: never a peer's
+     * mirror, a decoy or an escort), and never a foe: the owner's call was
+     * about the team. The sky is read after the first strike, as the
+     * leader's is. Draws nothing of its own, so a team with none of the four
+     * abilities, or out of their weather, replays as before.
+     */
+    private async performPartnerWeatherRepeat(entity: DungeonEntity, action: EntityAction): Promise<void> {
+        if (!this.running || entity.stats.hp <= 0) return;
+        if (entity === this.playerAdapter || entity.isPlayer || !entity.isAlly) return;
+        if (entity.isRemotePeer || entity.isDecoy || entity.id.startsWith('escort-')) return;
+        if (!this.isDamagingAttack(action) || !abilityDoubleStrikes(entity, this.getWeather())) return;
+        this.addMessage('dungeon.log.ability.strike-again', {
+            name: who(entity),
+            ability: abilityNamed(entity, 'weatherDoubleStrike'),
+        });
+        const animDone = entity.executeAction(action, this);
+        const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
+        if (hitDelay > 0) {
+            await this.delayMs(hitDelay);
+        }
+        await this.playCombatStrikes(
+            entity,
+            action,
+            animDone,
+            results => this.reportPeerFriendlyFire(entity, results, action.moveName),
+            true,
+        );
     }
 
     /**
@@ -4838,14 +4885,17 @@ export class TurnEngine implements TurnEngineContext {
      * ally's strike and an enemy's strike are separate, readable beats. Do
      * not batch the animations to save wall-clock — that was tried, and
      * every attacker swinging simultaneously reads as a blur.
+     *
+     * Returns the action as paid (a move gone dry is the regular attack),
+     * or null for a partner's Struggle, which nothing repeats.
      */
     private async performEntityAttack(
         entity: DungeonEntity,
         decided: EntityAction,
-    ): Promise<void> {
+    ): Promise<EntityAction | null> {
         if (this.partnerMustStruggle(entity, decided)) {
             await this.performPartnerStruggle(entity, decided);
-            return;
+            return null;
         }
         const action = this.payEntityMovePp(entity, decided);
         // Start attack animation, resolve combat at hitFrame
@@ -4864,6 +4914,7 @@ export class TurnEngine implements TurnEngineContext {
         // and flips nothing; each link of a chain comes through here once.
         if (action.moveName !== undefined) this.checkWeatherMove(action.moveName);
         this.noteQuickMove(entity, action.moveName);
+        return action;
     }
 
     /**

@@ -2628,7 +2628,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'PP and sealed moves', bullets: [
                 'Each move has its own PP. The regular attack is free. With no PP left anywhere, you Struggle.',
                 'Partners spend PP the same way, one per move they use. A partner with no PP left in any move Struggles too, unless you switched all its moves off.',
-                'Chlorophyll, Swift Swim, Sand Rush and Slush Rush make a leader’s attack strike twice in their weather. Both strikes are one use of the move, so they cost one PP, and a move on its last PP still strikes twice.',
+                'Chlorophyll, Swift Swim, Sand Rush and Slush Rush make an attack strike twice in their weather, for the leader and for a partner alike. Both strikes are one use of the move, so they cost one PP, and a move on its last PP still strikes twice.',
                 `Parental Bond makes a leader’s damaging move that strikes once strike a second time, at ${percent(BALANCE.abilities.parentalBondSecondStrikeScale)} of the damage, for the same one PP.`,
                 'Taunt, Torment, Disable, Heal Block, Encore and the Seal Trap shut moves. The move menu grays a shut move and says why.',
                 'Charging moves take a turn to wind up, and recharging moves cost the next turn.',
