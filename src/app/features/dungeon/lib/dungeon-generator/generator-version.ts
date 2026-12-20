@@ -338,7 +338,7 @@
  *     the last shipped version, 17, is refused by name: its floors may be
  *     other floors (18's Monster Houses and stairs check), its Pokémon
  *     other moves, its items other items and its deep stalls other wares.
- * 20 — two changes, one version (neither had played when the second
+ * 20 — three changes, one version (none had played when the later ones
  *     joined; the seeded runs play 20 from 2026-12-23, pmd-contracts'
  *     `SEEDED_GENERATOR_PINS`).
  *     Buried items lie only in walls something can open (player report
@@ -365,8 +365,25 @@
  *     Of the pinned floors, Surrounded Sea B1F moved in `buried` alone (its
  *     Sitrus Berry in the right-hand border at 55,12 is gone, the buried
  *     half), and Sky Tower B5F in every field (the house it rolled under
- *     20%, the Monster House half). Tiny Woods did not move. A v19 code's
- *     floor may promise a buried item or a Monster House a v20 floor does
- *     not have, so it is refused by name.
+ *     20%, the Monster House half). Tiny Woods did not move.
+ *     Ghost types cross chasms (owner 2026-12-20, #7048 (c), as Explorers of
+ *     Sky's intangible mobility does; `terrain-traversal.ts` cites the ROM).
+ *     `traversalFor` sets `chasm` for a Ghost, so `livesOnSecondary`
+ *     (`enemy-spawner.ts`) admits Ghosts to a chasm tile's pool on every
+ *     dungeon whose theme tags give a chasm (`secondaryTerrainFor`: sky or
+ *     space, no fire). In the registry that is 17 of them: Pitfall Valley,
+ *     Northern Range, Sky Tower, Meteor Cave, Temporal Tower, Spacial Rift,
+ *     The Nightmare, Sky Peak Summit, Hidden Land, Sky Peak Pass, Wyvern
+ *     Hill, Sky Peak 7th Pass, Spacial Cliffs, Solar Cave, Moonlit
+ *     Courtyard, Hidden Highland and Future Temporal Tower. A chasm tile
+ *     whose pool held a Ghost now draws one (or draws over a longer list),
+ *     and a pool that was empty, which spawned nothing and drew nothing,
+ *     now draws, so those floors' wild Pokémon and every gameplay draw after
+ *     the first such tile can differ. Tiles, floor items, traps, buried
+ *     items and spawn tiles are untouched, which is why the three pinned
+ *     fingerprints did not move: none of them picks a species. Folded in
+ *     before any day on 20 was played, like the Monster House half.
+ *     A v19 code's floor may promise a buried item, a Monster House or a
+ *     wild Pokémon a v20 floor does not have, so it is refused by name.
  */
 export const GENERATOR_VERSION = 20;
