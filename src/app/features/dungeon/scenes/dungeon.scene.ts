@@ -2224,8 +2224,10 @@ export class DungeonScene extends BaseScene {
             this.floorSync.submitIntent({ kind: 'wait', spd });
         } else if (action.type === 'wait') {
             this.floorSync.submitIntent({ kind: 'wait', spd });
-        } else if (action.type === 'useItem' || action.type === 'giveItem') {
-            // Items consume the turn — represent them as a wait on the wire
+        } else if (action.type === 'useItem' || action.type === 'giveItem' || action.type === 'placeItem') {
+            // Items consume the turn — represent them as a wait on the wire.
+            // A placed stack goes out before it as its own `dropItem`
+            // (`onItemDropped`), which is what a teammate picks up.
             this.floorSync.submitIntent({ kind: 'wait', spd });
         } else if (action.type === 'megaEvolve') {
             // Mega Evolving costs the turn (`turn-engine.ts`), so it spends

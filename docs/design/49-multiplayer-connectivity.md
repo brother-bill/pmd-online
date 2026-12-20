@@ -508,7 +508,12 @@ like a fallback for a pair ICE cannot connect. It is the wrong one:
 2026-12-19 read (§7.6.4):
 
 - an ICE restart before Trystero's 5 s close (item 5). (c) failed its bar,
-  so the ICE-restart / re-pair ticket is filed (§ Open items);
+  so the ICE-restart / re-pair ticket is proposed (§8 Open items). _Update
+  2026-12-19: #2162 restarts ICE once on a relayed link
+  (`peer-link-upkeep.ts`), and #5342 keeps that link's TURN transport across
+  the restart, so the Co-op hint's TCP or TLS relay line still fires after
+  it._ Neither covers a direct link, where most of the drops that never came
+  back were;
 - the floor election dropping a host whose presence is stale, rather than
   waiting for `onPeerLeave` (item 6). Q5 kept it under its bar: no ticket;
 - the 20-offer pool (item 7). It is hard-coded in Trystero 0.25.2, so
@@ -746,7 +751,8 @@ login; the board numbers them, and the number replaces the `none` here.
 - none (proposed 2026-12-19, number pending): **ICE restart / re-pair a
   dropped party link inside the rejoin window**, before Trystero's 5 s
   close on `disconnected` (§7.2 item 5; doc 52 §7 added a restart over the
-  link for relayed and silent links, not this one). (c): 46 of 63 `ice-*`
+  link for relayed and silent links, not this one, and #2162 and #5342 keep
+  a relayed link's restart on its TURN transport). (c): 46 of 63 `ice-*`
   drops recovered, 73 % against an 80 % bar.
 - none ((c) found 2 of 10 host drops slow or unmigrated, not above its
   20 % bar, so no ticket; the next read checks it again) The floor election

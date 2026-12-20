@@ -2629,7 +2629,7 @@ export const BALANCE = {
         reloadWaitMs: 5_000,
         /**
          * An old tab that met a missing chunk saves before it reloads itself
-         * (`AppUpdateService.reloadForStaleChunk`, PMD-ONLINE-7), but never
+         * (`AppUpdateService.reloadForStaleBuild`, PMD-ONLINE-7), but never
          * waits longer than this for the save: the reload goes ahead.
          */
         chunkReloadSaveMs: 3_000,
@@ -2859,9 +2859,10 @@ export const BALANCE = {
      * about 10 to 20 of 20). Up to Lv 15, the opening dungeons, stays 0.9:
      * the draw barely moved them. Lv 16-50, the rows are the median of
      * what each sampled dungeon needed to reach its own pre-draw floor in
-     * `pnpm sim:wild-moves`. Lv 51 and up also stays 0.9 for now (owner
-     * 2026-12-13, option B): the sims asked for ×2 there, which waits on
-     * a playtest. A row keys on the attacker's level rather
+     * `pnpm sim:wild-moves`. Lv 51 and up stayed 0.9 at first (owner
+     * 2026-12-13, option B), while the sims asked for ×2; on 2026-12-20 the
+     * owner met them halfway at 1.4 rather than wait for a playtest.
+     * A row keys on the attacker's level rather
      * than the dungeon's so the damage calculator, which has no dungeon,
      * works a hit out the same way; a floor's level runs from its DL to
      * DL + 4, so a row's level is roughly a dungeon level.
@@ -2870,7 +2871,7 @@ export const BALANCE = {
         { maxLevel: 15, scalar: 0.9 },
         { maxLevel: 35, scalar: 1.2 },
         { maxLevel: 50, scalar: 1.5 },
-        { maxLevel: Infinity, scalar: 0.9 },
+        { maxLevel: Infinity, scalar: 1.4 },
     ] as readonly { readonly maxLevel: number; readonly scalar: number }[],
     /**
      * Extra multiplier when the attacking move's PMD range is beyond melee
@@ -8168,6 +8169,41 @@ export const BALANCE = {
         reaction: 300,
         performance: 600,
     },
+    /**
+     * The emotes a body does by itself on a town map (owner 2026-12-19,
+     * Discord #feedback "Emote features:"; `idle-emotes.ts`): no purchase,
+     * nothing added to the wheel, the wheel's own send path.
+     *
+     * - `spinCircleMs`: running in circles this long spins the walker (the
+     *   `anim.spin` row). Circling is the heading turning one way while the
+     *   walker moves, at least one full turn in all.
+     * - `spinMaxStraightMs`: a stretch with no turn longer than this is a
+     *   straight walk, and the count starts again. Keyboard circling turns in
+     *   45° steps a few hundred ms apart; walking a square round a building
+     *   holds each side longer than this.
+     * - `spinReverseDeg`: turning back the other way by more than this (a
+     *   figure-eight's crossover) starts the count again; less is the jitter
+     *   of keys rolled under a thumb.
+     * - `spinBreakDeg`: a heading jump this large in one frame is a reversal
+     *   (left to right), never a step round a circle.
+     * - `spinSendDelayMs`: the walker stops when the spin starts, and the
+     *   spin is sent this long after, so a peer's ghost, drawn up to
+     *   `ghostInterp.ceilMs` in the past, has stopped too before it hears it
+     *   (a ghost's walk ends a held emote, as the walker's does).
+     * - `afkNapMs`: no input for this long and the walker naps (the
+     *   `anim.nap` row), if its species has a Sleep or Laying animation.
+     * - `afkCheckMs`: how often the nap is checked for, on a timer of its
+     *   own so a hidden tab, whose frames have stopped, still falls asleep.
+     */
+    idleEmotes: {
+        spinCircleMs: 5_000,
+        spinMaxStraightMs: 1_000,
+        spinReverseDeg: 90,
+        spinBreakDeg: 135,
+        spinSendDelayMs: 600,
+        afkNapMs: 120_000,
+        afkCheckMs: 1_000,
+    },
 
     // ─── The Wardrobe shelf at Kecleon Wares (2026-10-04) ───
     /**
@@ -8266,6 +8302,15 @@ export const BALANCE = {
     hubChatterLogCap: 40,
 
     // ─── Outdoor maps (doc 32 §6, DistrictScene) ───
+    /**
+     * How stale square v5's CDN manifest (`square-v5-manifest.ts`) may be,
+     * ms. It is fetched with `?v=<now / this>`, so the edge and the browser
+     * each keep one copy at most this long, whatever the CDN's 30-day TTL and
+     * its one cached copy per `Origin`: an upload of new art reaches players
+     * within a minute with no purge (owner 2026-12-19, #7222). Each new value
+     * is one miss per edge location, on a file of about 100 bytes.
+     */
+    squareV5ManifestFreshMs: 60_000,
     /**
      * Walk-up radius for the `[E]` prompt on every outdoor map: the square,
      * the west road, and the districts.
@@ -8432,6 +8477,17 @@ export const BALANCE = {
      */
     stadiumControlsHoldMs: 6_000,
     stadiumControlsFadeMs: 800,
+    /**
+     * The longest the Stadium keeps the loading curtain down for its cast
+     * (`castSettledWithin`, doc 66 §4). The room is drawn at once and the
+     * cast loads one sheet after another, so the curtain waits for them
+     * rather than lifting over an empty floor. Past this the curtain lifts
+     * anyway and whoever is still loading walks on late: well below the
+     * curtain's own `sceneLoading.timeLimitMs` (30 s) and a hung sheet's
+     * `spriteRequestTimeoutMs` (20 s), and above its slow line (5 s), so a
+     * slow link reads as slow before the floor is given up on.
+     */
+    stadiumCastWaitMs: 8_000,
     /**
      * How long the world map (doc 41) holds its loading panel for the
      * painting before it opens on the CSS placeholder instead. The art is
@@ -10032,6 +10088,22 @@ export const DAILY = {
 export const BOARD = {
     /** Accepted missions a team may carry at once (doc 05 §2). */
     maxAcceptedMissions: 8,
+    /**
+     * Of those, how many may be player rescues: SOS calls taken off the
+     * Rescue Post or typed in as a code (ids under `player-rescue-`). Every
+     * one rides the same run, so this is also the most a team can rescue
+     * in one run (owner, Discord "Bot Rescues" 2026-12-10, decided
+     * 2026-12-19: was the job cap's 8). The job cap still counts them.
+     */
+    maxAcceptedRescues: 4,
+    /**
+     * The share of daily RESCUE notices whose "???" is the rescued Pokémon,
+     * who joins the team at turn-in (`board-recruit.ts`; owner 2026-12-19:
+     * "on a rare occasion ... there is a chance to recruit the pokemon").
+     * About two of a day's notices are rescues, so this is one every five
+     * days or so. A notice whose "???" is an Egg never carries it.
+     */
+    rescueRecruitChance: 0.1,
     /**
      * How long a turn-in waits for `POST /pmd/board/complete` before it pays
      * locally as an offline claim. The turn-in waits at all because a job

@@ -7,7 +7,7 @@ import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
-import { SaveDatabaseOpenError } from '../../../../core/services/database/open-save-database';
+import { FOLD_FAILED_CODE, SaveDatabaseOpenError } from '../../../../core/services/database/open-save-database';
 import { SaveDatabaseFailureDialogComponent } from './save-database-failure-dialog.component';
 import { PAGE_RELOAD } from '../../../lib/page/page-reload';
 
@@ -99,6 +99,19 @@ describe('SaveDatabaseFailureDialogComponent', () => {
         expect((await render({ failure: stuck })).el.textContent).toContain(
             'The game may be open in another tab or window. Close the others, then reload.',
         );
+    });
+
+    it('a failed fold (doc 74 §5) shows its code and the retired collection, with both ways out and no other-tab hint', async () => {
+        const fold = new SaveDatabaseOpenError(FOLD_FAILED_CODE, 'pmdTrades', 'the fold did not finish within 45000ms');
+        const { el, button } = await render({ failure: fold });
+        const text = el.textContent ?? '';
+        expect(text).toContain("Your save couldn't be opened");
+        expect(text).toContain('Error code: FOLD_FAILED');
+        expect(text).toContain('(pmdTrades)');
+        expect(text).not.toContain('another tab');
+        expect(el.querySelector('details')?.textContent).toContain('the fold did not finish');
+        expect(button(/^\s*Reload\s*$/)).not.toBeNull();
+        expect(button(/Restore from your cloud save/)).not.toBeNull();
     });
 
     it('sends the player to the browser only when its storage is what failed', async () => {

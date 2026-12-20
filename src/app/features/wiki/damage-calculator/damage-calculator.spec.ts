@@ -163,6 +163,22 @@ describe('the explanation', () => {
         }
     });
 
+    it('works a wild hit out with the BALANCE row for the attacker’s level, at each row’s edge', () => {
+        const rows = BALANCE.enemyDamageScalarByLevel;
+        rows.forEach((row, i) => {
+            const level = Number.isFinite(row.maxLevel) ? row.maxLevel : rows[i - 1]!.maxLevel + 1;
+            const result = calculateMatchup(variant(c => {
+                c.attacker = { species: 'Wingull', level, ability: 'Keen Eye', item: '', stage: 0 };
+                c.defender = { species: 'Pikachu', level: 50, ability: 'Static', item: '', stage: 0 };
+                c.move = 'Tackle';
+                c.side = 'foe';
+            }));
+            const tuning = damageSteps(result).at(-1)!;
+            expect(tuning.key).toBe('story.wiki.calculator.step.tuning.wild');
+            expect(tuning.params['factor']).toBe(row.scalar);
+        });
+    });
+
     it('shows a stat stage on the EoS tables the status panel shows: +10 is ×1.85, not the main series\' ×4', () => {
         const top = 473 / 256;
         const neutral = calculateMatchup(defaultInputs());

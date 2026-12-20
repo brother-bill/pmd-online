@@ -172,6 +172,9 @@ export function sealPresence<P extends PeerMirrorPresence>(
         // species holds Illusion can wear, so every seat's screen draws and
         // names it the same; any other seat's claim reads as none.
         ...(peer.il !== undefined ? { il: speciesHoldsIllusion(decl.species) ? peer.il : '' } : {}),
+        // The held item: the declared one or none. A seat can lose what it
+        // declared (Knock Off, a throw), never field one it did not.
+        ...(peer.hi !== undefined ? { hi: peer.hi === decl.mirror.heldItem ? peer.hi : '' } : {}),
     };
     delete sealed.atk;
     delete sealed.def;

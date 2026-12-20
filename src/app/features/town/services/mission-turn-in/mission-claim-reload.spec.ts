@@ -227,7 +227,7 @@ describe('a mission turn-in across a reload (doc 82 §6)', () => {
         const second = session(structuredClone(first.rows()));
         const payment = await pay(second.payout);
 
-        expect(payment).toEqual({ itemNames: [], crossed: CROSSED, egg: null });
+        expect(payment).toEqual({ itemNames: [], crossed: CROSSED, egg: null, recruit: null });
         expect(second.status(rescue.id)).toBe('claimed');
         expect(second.profile().money).toBe(START_MONEY + TIER_MONEY);
         expect(second.profile().rankPoints).toBe(START_RP + rescue.reward.rp);
