@@ -7059,6 +7059,17 @@
             },
             "buyback": {
                 "empty": "{{keeper}}: «Hoy no me has vendido nada. Guardo las cinco últimas cosas que me vendas hasta la próxima reposición, y puedes recomprarlas aquí por el doble de lo que pagué.»"
+            },
+            "tm-learners": {
+                "checking": "Comprobando cuáles de tus Pokémon pueden aprenderlo…",
+                "can": "Pueden aprenderlo: {{names}}.",
+                "knows": "Ya lo conocen: {{names}}.",
+                "none": "Ninguno de tus Pokémon puede aprenderlo.",
+                "none-other": "Ninguno de tus otros Pokémon puede aprenderlo.",
+                "separator": ", ",
+                "and-more": "{{names}} y {{more}} más",
+                "cell": "{{count}} de tus Pokémon pueden aprenderlo",
+                "cell-none": "ninguno de tus Pokémon puede aprenderlo"
             }
         },
         "dungeon": {
@@ -7867,7 +7878,8 @@
                 "where": "{{station}}, a partir de {{inputs}}",
                 "where-tools": "{{station}} con {{tools}}, a partir de {{inputs}}",
                 "scroll": "{{where}}; receta de un pergamino"
-            }
+            },
+            "tm-others": "Tus otros Pokémon que pueden aprenderlo: {{names}}."
         },
         "moves": {
             "link": {

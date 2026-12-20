@@ -7059,6 +7059,17 @@
             },
             "buyback": {
                 "empty": "{{keeper}}「きょうは まだ なにも 売ってもらってないよ。さいごに 売った 5こは つぎの しいれまで とっておくから、ここで はらった ポケの 2ばいで 買いもどせるよ。」"
+            },
+            "tm-learners": {
+                "checking": "おぼえられる ポケモンを しらべています…",
+                "can": "おぼえられる: {{names}}",
+                "knows": "もう おぼえている: {{names}}",
+                "none": "おぼえられる ポケモンは いない",
+                "none-other": "ほかに おぼえられる ポケモンは いない",
+                "separator": "、",
+                "and-more": "{{names}} ほか{{more}}ひき",
+                "cell": "{{count}}ひきが おぼえられる",
+                "cell-none": "おぼえられる ポケモンは いない"
             }
         },
         "dungeon": {
@@ -7867,7 +7878,8 @@
                 "where": "{{station}}で {{inputs}}から",
                 "where-tools": "{{station}}で {{tools}}を つかって {{inputs}}から",
                 "scroll": "{{where}}。レシピは まきものから"
-            }
+            },
+            "tm-others": "ほかに おぼえられる: {{names}}"
         },
         "moves": {
             "link": {

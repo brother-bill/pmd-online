@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibGameMenuComponent, type LibGameMenuOption, type LibGameMenuSelectEvent } from '@singularity/ngx-ui';
@@ -31,6 +31,7 @@ import {
     tmTutorMoves,
     type TmMaterialSource,
 } from '../../../lib/tm-tutor';
+import { tmLearners, tmOtherLearnersLine, withoutMember, type TmLearners } from '../../../lib/tm-learners';
 
 /**
  * Which stock the counter is showing: each page is one price. `tm` is the
@@ -151,6 +152,9 @@ let nextDetailsId = 0;
                 @if (shownMove() !== null) {
                 <div class="details" aria-live="polite" aria-atomic="true">
                     <app-move-details [id]="detailsId" [move]="shownMove()" />
+                    @if (otherLearners(); as line) {
+                    <p class="others">{{ line }}</p>
+                    }
                 </div>
                 }
             </div>
@@ -217,6 +221,15 @@ let nextDetailsId = 0;
                 top: 0;
             }
 
+            /* Who else could be taught the move: a fact about the player's
+               team, in the good-news color the words carry on their own. */
+            .others {
+                margin: 8px 0 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+                color: var(--pmd-ok);
+            }
+
             .notice {
                 margin: 8px 0 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
@@ -257,6 +270,15 @@ export class MoveRelearnerDialogComponent {
     private readonly materials = signal<ReadonlyMap<string, number>>(new Map());
 
     private readonly party = signal<PmdRosterEntry[]>([]);
+    /**
+     * The whole roster, party and Friend Areas alike: the TM page names
+     * who ELSE could be taught the move under the cursor (`tm-learners.ts`,
+     * Discord 12-11, owner-approved 2026-12-19).
+     */
+    private readonly roster = signal<PmdRosterEntry[]>([]);
+    /** Who can learn each TM move the page has shown, over `roster`; absent while it is read. */
+    private readonly learners = signal<ReadonlyMap<string, TmLearners>>(new Map());
+    private readonly learnsetCache = new Map<string, Promise<boolean>>();
     private readonly memberId = signal('');
     private readonly page = signal<Page>('relearn');
     /** The stock for the chosen member + page; empty while it loads. */
@@ -276,6 +298,33 @@ export class MoveRelearnerDialogComponent {
 
     constructor() {
         void this.reload();
+        effect(() => {
+            const move = this.page() === 'tm' ? this.shownMove() : null;
+            const roster = this.roster();
+            if (move) untracked(() => this.readLearners(move, roster));
+        });
+    }
+
+    /**
+     * The line under the move's details on the TM page: who else of the
+     * player's Pokémon can learn it. Null on every other page, and on the
+     * keep-4 page, whose moves are the member's own.
+     */
+    protected readonly otherLearners = computed<string | null>(() => {
+        if (this.page() !== 'tm' || this.step() === 'forget') return null;
+        const move = this.shownMove();
+        if (!move) return null;
+        const learners = this.learners().get(move);
+        return tmOtherLearnersLine(learners && withoutMember(learners, this.memberId()), (k, p) => this.t(k, p));
+    });
+
+    private readLearners(move: string, roster: readonly PmdRosterEntry[]): void {
+        if (this.learners().has(move)) return;
+        void tmLearners(move, roster, undefined, this.learnsetCache).then(found => {
+            // A purchase re-reads the roster; an answer over the old one is dropped.
+            if (this.roster() !== roster) return;
+            this.learners.update(map => new Map(map).set(move, found));
+        });
     }
 
     protected t(key: string, params?: object): string {
@@ -293,6 +342,9 @@ export class MoveRelearnerDialogComponent {
         this.money.set(profile.money);
         this.materials.set(craftCounts(bag, storage));
         this.rankTier.set(rankForRp(profile.rankPoints).tier);
+        this.roster.set(roster);
+        // A taught move changes who knows what: every line is read again.
+        this.learners.set(new Map());
         // The active party, leader first — a counter teaches moves to the
         // Pokémon you brought, not to the whole storage box.
         this.party.set(
