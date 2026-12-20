@@ -8124,7 +8124,7 @@
                 "safeguard": "No le puede afectar ningún nuevo problema de estado.",
                 "mist": "Los enemigos no pueden bajar sus características.",
                 "leechSeed": "{{damage}} PS para quien lo sembró cada {{turns}} turnos mientras esté cerca.",
-                "curse": "{{damage}} PS cada {{turns}} turnos.",
+                "curse": "Pierde el {{percent}}% de sus PS máximos cada {{turns}} turnos.",
                 "taunt": "Solo movimientos de daño: rechaza cualquier movimiento de estado.",
                 "encore": "Obligado a usar {{move}}.",
                 "infatuation": "{{percent}}% de probabilidad de saltarse el turno.",

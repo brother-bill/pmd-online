@@ -3903,8 +3903,8 @@ export const BALANCE = {
      * not to the total afterwards, so the log line, the HP that leaves the
      * ally and the HP a Leech Seed hands its seeder are all the same number.
      * The product is rounded to a whole HP, so a value between 0 and 1 only
-     * changes a DoT it can actually move: 0.5 halves the 2-HP curse bleed
-     * and poison beat but leaves the 1-HP Leech Seed drain at 1. `0` is the
+     * changes a DoT it can actually move: 0.5 halves the 2-HP poison beat
+     * but leaves the 1-HP Leech Seed drain at 1. `0` is the
      * explicit off switch — no tick damage on allies at all, while durations
      * still count down and statuses still expire on schedule.
      *
@@ -3988,14 +3988,40 @@ export const BALANCE = {
     leechSeedDamage: 1,
     leechSeedEveryTurns: 4,
     /**
-     * Ghost Curse: the cursed bleeds `curseDamage` every `curseEveryTurns`
-     * ticks for `curseTurns`. Its user's price is EoS's own, half its current
-     * HP (`move-rules/self-ko.ts`), which keeps it out of the AI's spam pile:
-     * a Gengar that curses twice has spent its floor.
+     * Ghost Curse: the cursed bleeds a share of its OWN max HP every
+     * `curseEveryTurns` ticks for `curseTurns`, each beat
+     * `max(curseMinDamage, floor(maxHp * curseMaxHpFraction))` (owner,
+     * 2026-12-20, #7048 (b): the flat 2 HP it used to be meant nothing past
+     * the early game). Its user's price is EoS's own, half its current HP
+     * (`move-rules/self-ko.ts`), which keeps it out of the AI's spam pile: a
+     * Gengar that curses twice has spent its floor.
+     *
+     * All four numbers are Explorers of Sky's, read from the ROM like the
+     * poisons (#5509). pret/pmd-sky's `ActivateEndOfTurnEffects`
+     * (`src/overlay_29_02311010.c` L525-L545) counts `curse_damage_countdown`
+     * down each turn, and on zero deals `(max_hp_stat + max_hp_boost) / 4`
+     * (capped at `MAX_HP_LIMIT`, 999), at least 1, and re-arms the countdown
+     * to `CURSE_DAMAGE_COOLDOWN` 3 (pmdsky-debug `symbols/overlay10.yml`, NA
+     * 0x22C44BC; pret `asm/overlay_10_022C4394.s` L173-L175). The length is
+     * `CURSE_TURN_RANGE` [3, 9) (NA 0x22C4784), so 3 to 8 turns, read the
+     * way `move-rules/trapping.ts` reads EoS's ranges: one beat or two,
+     * a quarter or a half of max HP. EoS's 999 cap is left out: nothing but a
+     * boss stands above it here, and a boss has `curseBossMaxHpFraction`.
      */
-    curseDamage: 2,
-    curseEveryTurns: 2,
-    curseTurns: 10,
+    curseMaxHpFraction: 1 / 4,
+    curseMinDamage: 1,
+    curseEveryTurns: 3,
+    curseTurns: { min: 3, max: 8 },
+    /**
+     * The most one Curse beat takes from a BOSS, as a share of the boss's
+     * own max HP. This game's addition: a raid boss carries
+     * `raidBossHpMultiplier` (8, plus 4 a teammate) times a body's HP, so
+     * EoS's quarter would be a quarter of a raid's whole fight for one move.
+     * A boss also halves the length (doc 03 §1), and its curse is held to
+     * `curseEveryTurns` turns, so it takes one beat at most: none when the
+     * halved roll is shorter than the cadence.
+     */
+    curseBossMaxHpFraction: 1 / 16,
     /** Taunt: only damaging moves for this many turns (EoS runs it short). */
     tauntTurns: 5,
     /** Encore: the target repeats its last move for this many turns. */
@@ -4019,12 +4045,26 @@ export const BALANCE = {
      */
     decoyHp: 20,
     /**
-     * Bind / Wrap constriction (doc 30 §1.1 "partial"): the bound takes this
-     * much every `bindEveryTurns` ticks while its BINDER is still adjacent.
-     * The binder walking away frees it immediately — that is the half of the
-     * mechanic the generic `immobilized` state never had.
+     * Bind / Wrap constriction (doc 30 §1.1 "partial"): the bound takes
+     * `max(bindMinDamage, floor(maxHp * bindMaxHpFraction))` every
+     * `bindEveryTurns` ticks while its BINDER is still adjacent. The binder
+     * walking away frees it immediately — that is the half of the mechanic
+     * the generic `immobilized` state never had.
+     *
+     * The share of max HP is THIS GAME'S DEPARTURE (owner, 2026-12-20, #7048
+     * (b): a flat 2 meant nothing past the early game). Explorers of Sky's
+     * squeeze is flat. pret/pmd-sky's `ActivateEndOfTurnEffects`
+     * (`src/overlay_29_02311010.c` L476-L505) deals `CONSTRICTION_DAMAGE` 5
+     * every `ov10_022C4454` 2 turns to a Constriction (Bind, Clamp, Fire
+     * Spin, Whirlpool, Sand Tomb, Magma Storm), and `WRAP_DAMAGE` 6 every
+     * `WRAP_DAMAGE_COOLDOWN` 2 to Wrap's Wrapped (pmdsky-debug
+     * `symbols/overlay10.yml`, NA 0x22C446C, 0x22C4454, 0x22C45D0,
+     * 0x22C45F0; pret `asm/overlay_10_022C4394.s` L95-L115 and
+     * `asm/overlay_10_rodata_022C4584.s` L62-L88). The 2 HP floor is the
+     * old flat beat, so nothing squeezes for less than it did.
      */
-    bindDamage: 2,
+    bindMaxHpFraction: 1 / 16,
+    bindMinDamage: 2,
     bindEveryTurns: 1,
 
     // ─── The dex-described four (status-engine, doc 30 §1.1 G4c) ───

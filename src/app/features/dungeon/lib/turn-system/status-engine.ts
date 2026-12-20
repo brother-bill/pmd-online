@@ -125,6 +125,31 @@ function scaleTickDamage(damage: number, scale: number): number {
     return Math.max(0, Math.round(damage * scale));
 }
 
+/**
+ * A beat sized off the body's own max HP: `max(minimum, floor(maxHp *
+ * fraction))`, before the tick scale (`scaleTickDamage`) is applied.
+ */
+function maxHpBeat(maxHp: number, fraction: number, minimum: number): number {
+    return Math.max(minimum, Math.floor(maxHp * fraction));
+}
+
+/**
+ * One Curse beat on `entity`, unscaled: EoS's quarter of max HP (at least
+ * `curseMinDamage`), and on a boss no more than `curseBossMaxHpFraction` of
+ * its own (BALANCE's Curse knobs say where each number comes from).
+ */
+export function curseBeatDamage(entity: DungeonEntity): number {
+    const { maxHp } = entity.stats;
+    const beat = maxHpBeat(maxHp, BALANCE.curseMaxHpFraction, BALANCE.curseMinDamage);
+    if (!entity.isBoss) return beat;
+    return Math.min(beat, maxHpBeat(maxHp, BALANCE.curseBossMaxHpFraction, BALANCE.curseMinDamage));
+}
+
+/** One Bind / Wrap squeeze on `entity`, unscaled: a share of its max HP, at least `bindMinDamage`. */
+export function bindBeatDamage(entity: DungeonEntity): number {
+    return maxHpBeat(entity.stats.maxHp, BALANCE.bindMaxHpFraction, BALANCE.bindMinDamage);
+}
+
 /** Hallway marker shared with the dungeon data manager's room indices. */
 const HALLWAY_ROOM = 0xff;
 
@@ -478,9 +503,11 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         glyph: '👻',
         icon: 'Skull_DarkBlue.None',
         major: false,
-        duration: [BALANCE.curseTurns, BALANCE.curseTurns],
+        duration: [BALANCE.curseTurns.min, BALANCE.curseTurns.max],
         immuneTypes: [],
-        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        // One beat at most, and none when the halved length is shorter than
+        // the cadence (`curseBossMaxHpFraction` sizes that beat).
+        bossMaxTurns: BALANCE.curseEveryTurns,
         applyMsg: msg('dungeon.log.status.curse.applied'),
         expireMsg: msg('dungeon.log.status.curse.expired'),
     },
@@ -2447,7 +2474,7 @@ export class StatusEngine {
                 damage: this.cadenceDamage(
                     status,
                     BALANCE.curseEveryTurns,
-                    scaleTickDamage(BALANCE.curseDamage, scale),
+                    scaleTickDamage(curseBeatDamage(entity), scale),
                     d =>
                         addMessage?.('dungeon.log.status.curse.sapping', {
                             name: who(entity),
@@ -2504,7 +2531,7 @@ export class StatusEngine {
                 damage: this.cadenceDamage(
                     status,
                     BALANCE.bindEveryTurns,
-                    scaleTickDamage(BALANCE.bindDamage, scale),
+                    scaleTickDamage(bindBeatDamage(entity), scale),
                     d =>
                         addMessage?.('dungeon.log.status.bind.squeezed', {
                             name: who(entity),
