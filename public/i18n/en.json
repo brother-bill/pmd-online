@@ -7536,7 +7536,6 @@
                 "aria": "Moves {{name}} may use",
                 "on": "On",
                 "off": "Off",
-                "row_aria": "{{move}}, {{state}}",
                 "hint": "{{name}} never uses a move you switch off. With every move off, it uses a plain attack.",
                 "set_off": "{{name}} will not use {{move}}.",
                 "set_on": "{{name}} may use {{move}} again."
@@ -20604,7 +20603,6 @@
                 "give_to": "Give to…",
                 "unstuck": "Unstuck",
                 "coop": "Connection",
-                "hits-allies": " · hits allies",
                 "options": "Options",
                 "rest": "Rest (save & leave)",
                 "use": "Use",
@@ -20716,6 +20714,11 @@
                     "encore": "Encore: only the encored move can be used",
                     "healBlock": "Heal Block: healing moves can't be used",
                     "repeatLockout": "Used last: it can't be used twice in a row"
+                },
+                "row": {
+                    "power_aria": "power {{power}}",
+                    "linked_next": "linked to the next move",
+                    "linked_previous": "linked to the move before"
                 }
             },
             "items": {
