@@ -1,5 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { Subject } from 'rxjs';
+import type { Observable } from 'rxjs';
 import {
     MyPlayerCardSchema,
     PLAYER_NAME_ERROR_CODES,
@@ -74,6 +76,8 @@ interface CardRead {
  * `setName` chooses the name shown in place of the pseudonym (`PUT
  * /pmd/players/me/name`, Settings → Account → Display name), and its answer
  * IS the card as others now see it, so the account line moves with it.
+ * Everywhere else the byline already went out (the Zosma session's ticket,
+ * above all) hears of it through `nameChanged$`.
  */
 @Injectable({ providedIn: 'root' })
 export class PlayerAliasService {
@@ -90,6 +94,21 @@ export class PlayerAliasService {
      * (and answered with the old byline) never lands over the newer card.
      */
     private cardWrites = 0;
+
+    private readonly nameChanges = new Subject<PlayerAlias>();
+    /**
+     * The byline others see changed: a `setName` that stored a name (or the
+     * pseudonym again) different from the card this service held, for the
+     * account still signed in. Emitted after the card is replaced.
+     *
+     * The name other players see in Zosma is not read from the card: it is
+     * the world ticket's `alias` claim, fixed for the life of the relay
+     * session that ticket opened. So the multiplayer feature listens here
+     * and renews that session (`PartySessionService.renewWorldName`);
+     * without it, everyone else kept seeing the old name until the player
+     * happened to reconnect (Discord, 2026-12-19).
+     */
+    readonly nameChanged$: Observable<PlayerAlias> = this.nameChanges.asObservable();
 
     /** The player's pseudonym, once fetched. Null until then. */
     readonly alias = computed<PlayerAlias | null>(() => {
@@ -174,8 +193,16 @@ export class PlayerAliasService {
             const { card } = result.data;
             this.reads.invalidate(['/pmd/players/me']);
             if (account === this.accountKey()) {
+                const before = this._card();
                 this.cardWrites += 1;
                 this._card.set(card);
+                // Unknown before (never read) counts as changed: a renewal
+                // that was not needed costs one reconnect, a missed one
+                // leaves the old name up for everyone else.
+                const sameCard = before !== null && before.userId === card.userId;
+                if (!sameCard || before.alias !== card.alias) {
+                    this.nameChanges.next({ name: card.alias, avatar: card.aliasAvatar });
+                }
             }
             return {
                 ok: true,

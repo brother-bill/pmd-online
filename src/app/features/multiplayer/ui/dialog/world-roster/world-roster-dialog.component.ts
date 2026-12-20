@@ -75,6 +75,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                             <span class="marker">{{ t('story.zosma.roster.muted') }}</span>
                             }
                         </div>
+                        @if (row.displayName; as shown) {
+                        <!-- A party-mate's row is their team name; the name Zosma knows them by goes under it. -->
+                        <p class="display-name">{{ t('story.zosma.roster.display-name', { name: shown }) }}</p>
+                        }
                         <p class="where">{{ whereText(row) }}</p>
                         <div class="row-actions">
                             @if (row.canMute) {
@@ -206,6 +210,7 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                 font-size: max(var(--ui-text-floor, 0px), 11px);
             }
 
+            .display-name,
             .where {
                 margin: 0;
                 font-size: max(var(--ui-text-floor, 0px), 11px);
