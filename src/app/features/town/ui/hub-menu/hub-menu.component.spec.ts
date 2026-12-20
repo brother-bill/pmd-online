@@ -414,7 +414,7 @@ describe('hub menu — Bag pages', () => {
         const fixture = harness({ scene: sceneStream(Scenes.HubWorld), bag });
         const root = fixture.nativeElement as HTMLElement;
         const pages = TestBed.inject(DialogPageInputService);
-        const first = () => root.querySelector('.item-entry .item-name')?.textContent?.trim();
+        const first = () => root.querySelector('.item-entry app-bag-row .name')?.textContent?.trim();
         try {
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
             await fixture.whenStable();
@@ -515,8 +515,8 @@ describe('hub menu — Sort on the Bag page', () => {
             expect(view.list().cursor()).toBe(0);
             expect(view.status()).toBe('story.bag.sort.done');
             // The stuck count and the quantities are the save's, untouched
-            const shown = view.root.querySelectorAll('.item-entry .item-count');
-            expect([...shown].map(n => n.textContent?.trim())).toEqual(['x2', 'x120', 'x1', 'x1']);
+            const shown = view.root.querySelectorAll('.item-entry app-bag-row .count');
+            expect([...shown].map(n => n.textContent?.trim())).toEqual(['×2', '×120', '×1', '×1']);
 
             view.key('s');
             expect(view.ids()).toEqual(SORTED);
@@ -603,18 +603,19 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
             bagRow().click();
             fixture.detectChanges();
         };
-        const info = () => root.querySelector('.menu-info')?.textContent?.trim() ?? '';
+        // The item box's town cue (doc 85 §4): its own line, under the description.
+        const cue = () => root.querySelector('app-item-box .town')?.textContent?.trim() ?? '';
         try {
             await openBag();
-            // The berry: its description alone, and Enter does nothing.
-            expect(info().startsWith('story.town_use.menu_hint')).toBe(false);
+            // The berry: no cue, and Enter does nothing.
+            expect(cue()).toBe('');
             key('Enter');
             expect(openDialog).not.toHaveBeenCalled();
             expect(root.querySelector('.ground-menu')).not.toBeNull();
 
-            // The Gummi says it can be used, first, and Enter opens its use.
+            // The Gummi says it can be used, and Enter opens its use.
             key('ArrowDown');
-            expect(info().startsWith('story.town_use.menu_hint')).toBe(true);
+            expect(cue()).toBe('story.town_use.menu_hint');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(TownItemUseDialogComponent, {
                 data: { itemId: 'grass_gummi', source: 'bag' },
@@ -637,6 +638,72 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
             await openBag();
             (root.querySelectorAll('.item-entry')[1] as HTMLButtonElement).click();
             expect(openDialog).toHaveBeenCalledTimes(3);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('draws each pile as a bag row and the cursor’s pile in the item box (doc 85 §4)', async () => {
+        const TM = tmItemId('Energy Ball');
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            bag: [
+                { itemId: 'oran_berry', qty: 2 },
+                { itemId: 'grass_gummi', qty: 1 },
+                { itemId: TM, qty: 1 },
+            ],
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        try {
+            key('Escape');
+            await fixture.whenStable();
+            const bagRow = () =>
+                [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.hub_menu.bag')!;
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(bagRow().disabled).toBe(false);
+            });
+            bagRow().click();
+            fixture.detectChanges();
+
+            const rows = [...root.querySelectorAll<HTMLButtonElement>('.item-entry')];
+            expect(rows.map(row => row.querySelector('app-bag-row')?.getAttribute('data-item'))).toEqual([
+                'oran_berry',
+                'grass_gummi',
+                TM,
+            ]);
+            // The town Use marker: on what town can use, never on the berry,
+            // and said in the row's name too.
+            expect(rows.map(row => !!row.querySelector('.mark.town'))).toEqual([false, true, true]);
+            expect(rows[0].getAttribute('aria-label')).toBe('Oran Berry, 2');
+            expect(rows[1].getAttribute('aria-label')).toBe('Grass Gummi, 1, story.bag.row.town_aria');
+            // A TM's row carries its move's type badge, and says the type.
+            expect(rows[2].querySelector<HTMLElement>('app-type-icon')!.dataset['type']).toBe('Grass');
+            expect(rows[2].getAttribute('aria-label')).toBe('TM Energy Ball, 1, Grass, story.bag.row.town_aria');
+
+            // The box follows the cursor and describes the cursor row.
+            const box = () => root.querySelector<HTMLElement>('app-item-box')!;
+            expect(root.querySelector('.ground-menu > .menu-info:not(.item-box)')).toBeNull();
+            expect(box().dataset['item']).toBe('oran_berry');
+            expect(rows[0].getAttribute('aria-describedby')).toBe(box().id);
+            expect(rows[1].getAttribute('aria-describedby')).toBeNull();
+            key('ArrowDown');
+            key('ArrowDown');
+            expect(box().dataset['item']).toBe(TM);
+            const active = root.querySelector<HTMLButtonElement>('.item-entry.selected')!;
+            expect(active.getAttribute('aria-describedby')).toBe(box().id);
+            expect(box().querySelector('app-type-chip')!.textContent!.trim()).toBe('Grass');
+            expect(box().querySelector('.town')!.textContent!.trim()).toBe('story.town_use.menu_hint');
+            // Who in the party can learn it: Bulbasaur can, once the dex answers.
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(box().querySelector('.learners')?.textContent?.trim()).toBe('story.shop.tm-learners.can');
+            });
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();

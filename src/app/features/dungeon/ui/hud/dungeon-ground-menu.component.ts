@@ -102,6 +102,11 @@ import type {
     MoveRowLabelParts,
     MoveRowPp,
 } from '../../../../shared/components/move-row/move-row-label';
+import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
+import { ItemBoxComponent } from '../../../../shared/components/bag-row/item-box.component';
+import { bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
+import type { TmLearnerNames } from '../../../../shared/components/bag-row/bag-row-label';
+import { BAG_ROW_HEIGHT_PX, rowTypeLength } from '../../../../shared/config/list-rows.config';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import {
@@ -284,6 +289,9 @@ interface GroundMoveRow extends MoveRowFacts {
 
 type GroundOption = LibGameMenuOption<GroundRow>;
 
+/** Each menu's item box id, so two menus on one page never share one. */
+let nextItemBoxId = 0;
+
 
 /** The item submenu's verbs, by the action each row runs. */
 const ITEM_ACTION_KEYS: Readonly<Record<ItemAction, string>> = {
@@ -330,12 +338,14 @@ function groundRow(
         BagSortButtonComponent,
         MoveRankMeterComponent,
         MoveRowComponent,
+        BagRowComponent,
+        ItemBoxComponent,
     ],
     template: `
         @if (menuState() !== 'closed') {
         <!-- A pointer convenience: Escape / B close the menu. -->
         <div class="ground-menu-backdrop" aria-hidden="true" (click)="dismissMenu()"></div>
-        <div class="ground-menu lib-game-focus-strong" data-hud-obstacle>
+        <div class="ground-menu lib-game-focus-strong" data-hud-obstacle [style.--pmd-bag-row-h]="bagRowHeight">
             @if (menuState() === 'items' || menuState() === 'throw') {
             <div class="menu-title counted">
                 {{ bagTitle() }}
@@ -377,15 +387,19 @@ function groundRow(
                             [attr.aria-disabled]="item.sticky ? 'true' : null"
                             [attr.aria-current]="slot.active ? 'true' : null"
                             [attr.tabindex]="slot.active ? 0 : -1"
-                            [attr.aria-label]="itemAriaLabel(item)"
+                            [attr.aria-label]="bagRowLabel(item)"
+                            [attr.aria-describedby]="slot.active ? itemBoxId : null"
                             (pointerenter)="hoverItem($event, itemList, slot.index)"
                             (click)="menuState() === 'items' ? selectItem(slot.index) : throwSlot(slot.index)">
-                            <span class="item-name">
-                                {{ getItemName(item.itemKey) }}
-                                <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
-                                @if (item.sticky) {
-                                <span class="sticky-mark">🔒 {{ stickyMark() }}</span>
-                                }
+                            <!-- The bag row (doc 85 §4): the sprite, the name,
+                                 a TM's type badge, the Sticky marker (a lock
+                                 AND its word, never colour alone, WCAG 1.4.1)
+                                 and the count. Never Usable here: town only. -->
+                            <app-bag-row
+                                [itemId]="item.itemKey"
+                                [name]="getItemName(item.itemKey)"
+                                [count]="item.count"
+                                [sticky]="!!item.sticky">
                                 <!-- In a quick slot (owner playtest 2026-12-10):
                                      the slot's number in words on a chip, never
                                      color alone, and in the row's name too. The
@@ -394,8 +408,7 @@ function groundRow(
                                 @if (quickSlotOf(item.itemKey); as slot) {
                                 <span class="quick-mark" aria-hidden="true">{{ t('dungeon.hud.menu.quick_mark', { slot }) }}</span>
                                 }
-                            </span>
-                            <span class="item-count">x{{ item.count }}</span>
+                            </app-bag-row>
                         </button>
                     </li>
                     }
@@ -494,10 +507,26 @@ function groundRow(
             </lib-game-menu>
             }
             @if (menuState() !== 'main') {
+            <!-- Nested, so the box reads the bag list's cursor only once the
+                 list above has its inputs. -->
+            @if (boxItemKey(); as key) {
+            <!-- The item box (doc 85 §4) in the info line's place on the bag
+                 pages and the item's own submenus: fixed height, following
+                 the cursor as the info line does, and the bag row's
+                 description (aria-describedby). -->
+            <app-item-box
+                class="menu-info item-box"
+                [attr.id]="itemBoxId"
+                [itemId]="key"
+                [name]="getItemName(key)"
+                [description]="describeItem(key)"
+                [learners]="boxLearners()" />
+            } @else {
             <!-- Fixed-height slot: hover swaps the text without resizing the
                  menu (a growing info line shifted rows under the cursor and
                  hover-looped between two entries) -->
             <div class="menu-info">{{ infoText() }}</div>
+            }
             }
         </div>
         }
@@ -585,12 +614,15 @@ function groundRow(
                 padding: 0;
             }
 
-            /* The bag's rows: the list pages' height (the .ground-menu
-               tokens above), so paging into Items does not double every
-               row. Uniform still, which the window's measure needs. */
+            /* The bag's rows (doc 85 §4): the bag row's height
+               (--pmd-bag-row-h, BAG_ROW_HEIGHT_PX in list-rows.config.ts,
+               owner question Q2), never under the list pages' floor, and
+               the list pages' line box. Exact, not a floor: every row the
+               same height is what the window's measure needs (doc 29
+               §6.1). */
             .menu-scroll .menu-item {
                 box-sizing: border-box;
-                min-height: var(--pmd-ground-row-h);
+                height: max(var(--pmd-bag-row-h), var(--pmd-ground-row-h));
                 line-height: var(--pmd-ground-row-line);
             }
 
@@ -633,23 +665,15 @@ function groundRow(
             }
 
             /* Sticky pile (doc 30 §1.4). The dim is the SECOND signal — the
-               row already says "🔒 Stuck" in words, so a player who can't
+               row already says "Stuck" beside its lock, so a player who can't
                tell these greys apart still knows why Use does nothing. */
             .item-entry.stuck {
                 opacity: 0.65;
             }
 
-            .sticky-mark {
-                margin-left: 6px;
-                color: var(--pmd-warn);
-                font-size: calc(11px * var(--ui-font-scale, 1));
-                white-space: nowrap;
-            }
-
             /* The quick slot an item is in: a framed chip in the slot
                cell's gold, matching the corner number on the bar's cells */
             .quick-mark {
-                margin-left: 6px;
                 padding: 0 4px;
                 border: 1px solid var(--pmd-gold);
                 border-radius: 4px;
@@ -837,6 +861,108 @@ export class DungeonGroundMenuComponent {
     protected readonly inventoryItems = computed((): InventoryItem[] => {
         return this.store.inventory();
     });
+
+    /**
+     * The bag rows' height (doc 85 §4, owner question Q2): `BAG_ROW_HEIGHT_PX`
+     * at the row's type, set on the panel as `--pmd-bag-row-h`.
+     */
+    protected readonly bagRowHeight = rowTypeLength(BAG_ROW_HEIGHT_PX);
+    /** The item box's id, which the bag's cursor row is described by. */
+    protected readonly itemBoxId = `dungeon-item-box-${nextItemBoxId++}`;
+    protected readonly describeItem = describeItem;
+
+    /**
+     * The item the item box shows (doc 85 §4), or null where the page has
+     * the info line instead: the stack under the cursor on the Items and
+     * Throw pages, and the item whose own submenu is open (its actions, its
+     * quick slot, who gets it, who uses it). The revive list keeps its info
+     * line, which says the seed reaches across the floor.
+     */
+    protected readonly boxItemKey = computed<string | null>(() => {
+        const state = this.menuState();
+        if (state === 'items' || state === 'throw') {
+            const idx = this.itemList()?.cursor() ?? this.selectedIndex();
+            return this.inventoryItems()[idx]?.itemKey ?? null;
+        }
+        if (state === 'use-target' && this.pendingItemRevives()) return null;
+        if (state === 'item-action' || state === 'quick-slot' || state === 'give-target' || state === 'use-target') {
+            return this.pendingItemKey() || null;
+        }
+        return null;
+    });
+
+    /** The TM in the item box, if it shows one: the move its learners line is about. */
+    private readonly boxTmMove = computed(() => {
+        const key = this.boxItemKey();
+        return key ? bagTmFacts(key)?.move ?? null : null;
+    });
+
+    /**
+     * The party's answers for the item box's TM, keyed by the move and the
+     * members asked, so a cursor resting on another disc, or a recruit
+     * joining, never shows an answer meant for something else.
+     */
+    private readonly boxLearnable = signal<{ readonly key: string; readonly answers: Readonly<Record<string, boolean>> } | null>(null);
+    /** One learnset read per move and party, kept for the floor. */
+    private readonly boxLearnReads = new Map<string, Promise<Record<string, boolean>>>();
+
+    /** The box's TM question: the move and who in the party is asked. */
+    private boxLearnKey(move: string, members: readonly PartyTargetMember[]): string {
+        return [move, ...members.map(member => `${member.id}:${member.name}`)].join('\u0000');
+    }
+
+    /**
+     * Who in the party can learn the item box's TM, in the purple counter's
+     * words (`tmLearnersSentence`): "Can learn it: …", with who already
+     * knows it after, or "Checking…" while the learnset is read. The
+     * learnset question is `canLearnMove`, the one the use-target picker
+     * greys a row by (`tmTargetFact`).
+     */
+    protected readonly boxLearners = computed(() => {
+        const move = this.boxTmMove();
+        if (!move) return '';
+        const members = this.targetMembers();
+        const known = this.boxLearnable();
+        const t = (key: string, params?: Record<string, unknown>): string => this.t(key, params);
+        if (!known || known.key !== this.boxLearnKey(move, members)) return tmLearnersSentence(undefined, t);
+        const names: { can: string[]; knows: string[] } = { can: [], knows: [] };
+        for (const member of members) {
+            if (member.moves.includes(move)) names.knows.push(member.name);
+            else if (known.answers[member.id]) names.can.push(member.name);
+        }
+        return tmLearnersSentence(names satisfies TmLearnerNames, t);
+    });
+
+    /** The bag row's accessible name: `itemAriaLabel`'s words, then a TM's type. */
+    protected bagRowLabel(item: InventoryItem): string {
+        return bagRowAriaLabel(
+            this.itemAriaLabel(item),
+            { tmType: bagTmFacts(item.itemKey)?.type ?? null },
+            (key, params) => this.t(key, params),
+        );
+    }
+
+    /** Ask the dex, once per move and party, who can learn the item box's TM. */
+    private loadBoxLearnability(move: string): void {
+        const members = this.targetMembers();
+        const key = this.boxLearnKey(move, members);
+        if (this.boxLearnable()?.key === key) return;
+        let read = this.boxLearnReads.get(key);
+        if (!read) {
+            read = Promise.all(
+                members.map(async member => [member.id, await canLearnMove(member.name, move)] as const),
+            ).then(answers => Object.fromEntries(answers));
+            this.boxLearnReads.set(key, read);
+        }
+        read.then(answers => {
+            // Dropped when the box has moved on: a late answer never lands
+            // on the next disc.
+            const now = this.boxTmMove();
+            if (now === move && this.boxLearnKey(now, this.targetMembers()) === key) {
+                this.boxLearnable.set({ key, answers });
+            }
+        }).catch(this.crashReports.reportRejection('dungeon-ground-menu: TM learners'));
+    }
 
     /**
      * Live info line for whatever the cursor rests on (doc 08): move effect
@@ -1447,6 +1573,15 @@ export class DungeonGroundMenuComponent {
         // (which can't inject anything) pauses gameplay pad/key polling
         // while the menu owns input.
         effect(() => this.store.setGroundMenuOpen(this.menuState() !== 'closed'));
+
+        // The item box's TM (doc 85 §4): who in the party can learn it, read
+        // from the dex when the box first shows that disc. After render: the
+        // move is read off the bag list's cursor, whose inputs are only set
+        // once the view has rendered.
+        afterRenderEffect(() => {
+            const move = this.boxTmMove();
+            if (move) untracked(() => this.loadBoxLearnability(move));
+        });
 
         // The bag's cursor row holds DOM focus like every other page's (the
         // list pages' lib-game-menu takes it itself): on entry, and on the

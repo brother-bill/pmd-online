@@ -8,6 +8,8 @@ import {
 } from '../../config/ui-scale.config';
 import { RANK_TIERS } from '../../config/rank.config';
 import { MOVE_CATEGORY_GLYPHS } from '../move-row/move-category-icon.component';
+import { BAG_ROW_ART_PX, BAG_ROW_HEIGHT_PX } from '../../config/list-rows.config';
+import { ITEM_BOX_ART_PX, ITEM_BOX_LINES } from '../bag-row/item-box.component';
 import { INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
@@ -44,6 +46,10 @@ const MENU = read(
 );
 /** The move pages' rows (doc 85 §3): their PP and state words sit on these rows too. */
 const MOVE_ROW = read('src/app/shared/components/move-row/move-row.component.ts');
+/** The bag pages' rows and item box (doc 85 §4). */
+const BAG_ROW = read('src/app/shared/components/bag-row/bag-row.component.ts');
+const ITEM_BOX = read('src/app/shared/components/bag-row/item-box.component.ts');
+const HUB = read('src/app/features/town/ui/hub-menu/hub-menu.component.ts');
 const STYLES = read('src/styles.scss');
 const CHROME = read('src/app/features/dungeon/ui/hud/_dungeon-hud-chrome.scss');
 
@@ -196,17 +202,59 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
         expect(MENU).not.toMatch(/\.menu-(?:title|item|info)\s*\{[^}]*padding/);
     });
 
-    it('gives the list pages and the bag one row height', () => {
+    it('gives every list page one row height, and the bag the bag row’s (doc 85 §4, Q2)', () => {
         // Under line-height: normal a label with a fallback glyph stood
         // taller than its neighbors, and the bag's rows were twice the list
-        // pages' (owner playtest 2026-11-22).
+        // pages' (owner playtest 2026-11-22). The list pages still share one
+        // row; the bag's rows are the bag row's height since doc 85 put the
+        // item's sprite on them, never under the list pages' floor, and
+        // exact, so the window measures one height for every row.
         expect(MENU).toMatch(/--lib-game-menu-item-min-height:\s*var\(--pmd-ground-row-h\);/);
         expect(MENU).toMatch(/--lib-game-menu-item-line-height:\s*var\(--pmd-ground-row-line\);/);
-        expect(MENU).toMatch(/\.menu-scroll \.menu-item\s*\{[^}]*min-height:\s*var\(--pmd-ground-row-h\);[^}]*line-height:\s*var\(--pmd-ground-row-line\);/);
+        expect(MENU).toMatch(
+            /\.menu-scroll \.menu-item\s*\{[^}]*height:\s*max\(var\(--pmd-bag-row-h\), var\(--pmd-ground-row-h\)\);[^}]*line-height:\s*var\(--pmd-ground-row-line\);/,
+        );
+        // The height is list-rows.config's, the one place Q2 changes, set on
+        // both panels as --pmd-bag-row-h.
+        for (const menu of [MENU, HUB]) {
+            expect(menu).toContain('rowTypeLength(BAG_ROW_HEIGHT_PX)');
+            expect(menu).toContain('[style.--pmd-bag-row-h]="bagRowHeight"');
+        }
+        expect(HUB).toMatch(/\.pane\.bag \.menu-scroll \.menu-item\s*\{[^}]*height:\s*var\(--pmd-bag-row-h\);/);
+        // A finger's 44px in the band sheet (doc 85 §5).
+        expect(HUB).toMatch(/\.ground-menu\.sheet \.pane\.bag \.menu-scroll \.menu-item\s*\{[^}]*height:\s*max\(44px, var\(--pmd-bag-row-h\)\);/);
+        // The row's art is the config's too.
+        expect(BAG_ROW).toContain('rowTypeLength(BAG_ROW_ART_PX)');
         // The lib applies the token to its rows.
         expect(read('libs/kit/ngx-ui/src/lib/styles/components/_game-menu.scss')).toMatch(
             /line-height:\s*var\(--lib-game-menu-item-line-height,\s*normal\)/,
         );
+    });
+
+    it('fits the sprite and the label inside the bag row, less the row’s padding', () => {
+        // Both lengths are at the row's 14px type (x --ui-font-scale), the
+        // padding is the panel's raw design px: 6px over and under.
+        const pad = number(PANEL, /\n\.menu-item\s*\{[^}]*padding:\s*(\d+)px \d+px/, 'row padding') * 2;
+        for (const fontScale of [1, fs]) {
+            const row = BAG_ROW_HEIGHT_PX * fontScale;
+            expect(BAG_ROW_ART_PX * fontScale).toBeLessThanOrEqual(row - pad);
+            expect(0.625 * 14 * fontScale).toBeLessThanOrEqual(row - pad);
+        }
+    });
+
+    it('keeps the item box one fixed height for every item, with room for its sprite', () => {
+        // The info line's own rule, one line more, at its 11px type (and the
+        // sheet's 14px), so the cursor swaps what is in the box, never its size.
+        expect(PANEL).toMatch(
+            new RegExp(`\\.menu-info\\.item-box\\s*\\{[^}]*height:\\s*calc\\(${ITEM_BOX_LINES} \\* 1\\.35 \\* 11px \\* var\\(--ui-font-scale, 1\\) \\+ 8px\\);`),
+        );
+        expect(PANEL).toMatch(
+            new RegExp(`\\.ground-menu\\.sheet \\.menu-info\\.item-box\\s*\\{[^}]*height:\\s*calc\\(${ITEM_BOX_LINES} \\* 1\\.35 \\* 14px \\* var\\(--ui-font-scale, 1\\) \\+ 8px\\);`),
+        );
+        expect(ITEM_BOX_ART_PX).toBeLessThanOrEqual(ITEM_BOX_LINES * 1.35 * 11);
+        // Both menus give it the info line's place and class.
+        for (const menu of [MENU, HUB]) expect(menu).toContain('class="menu-info item-box"');
+        expect(ITEM_BOX).toMatch(/:host\s*\{[^}]*overflow:\s*hidden/);
     });
 
     it('never wraps the title row or the page counter — it clips, at worst', () => {
@@ -347,6 +395,7 @@ describe('the Tab menus’ colours on the panel surface', () => {
         ['row text (white)', WHITE],
         ['info line (--pmd-info)', hex(resolve('pmd-info'))],
         ['sticky / hits-allies (--pmd-warn)', hex(resolve('pmd-warn'))],
+        ['usable in town, learners, town cue (--pmd-ok)', hex(resolve('pmd-ok'))],
         ['hits allies, armed (--dhud-ally-armed)', hex(resolve('dhud-ally-armed'))],
         ['empty PP (--dhud-pp-out)', hex(resolve('dhud-pp-out'))],
         ['chain bracket (--pmd-gold)', hex(resolve('pmd-gold'))],
@@ -382,9 +431,18 @@ describe('the Tab menus’ colours on the panel surface', () => {
         expect(contrast(hex(resolve(name)), header)).toBeGreaterThanOrEqual(4.5);
     });
 
+    it('reads the bag row’s and the item box’s marker colours from those tokens', () => {
+        expect(BAG_ROW).toMatch(/\.mark\.sticky\s*\{[^}]*color:\s*var\(--pmd-warn\)/);
+        expect(BAG_ROW).toMatch(/\.mark\.town\s*\{[^}]*color:\s*var\(--pmd-ok\)/);
+        expect(ITEM_BOX).toMatch(/\.category\s*\{[^}]*color:\s*var\(--pmd-gold\)/);
+        expect(ITEM_BOX).toMatch(/\.learners,\s*\.town\s*\{[^}]*color:\s*var\(--pmd-ok\)/);
+        expect(BAG_ROW).not.toMatch(/(?<![-\w])(?:background|color):\s*(?:#[0-9a-f]{3,8}|rgba?\()/i);
+    });
+
     it('dims secondary text (counts, PP) no further than 4.5:1', () => {
         const dims = [
             number(PANEL, /\.item-count\s*\{[^}]*opacity:\s*([\d.]+)/, 'count opacity'),
+            number(BAG_ROW, /\n\s*\.count\s*\{[^}]*opacity:\s*([\d.]+)/, 'bag row count opacity'),
             number(MOVE_ROW, /\n\s*\.pp\s*\{[^}]*opacity:\s*([\d.]+)/, 'move row PP opacity'),
         ];
         for (const dim of dims) {

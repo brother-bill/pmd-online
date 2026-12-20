@@ -7,6 +7,7 @@ import { Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
+import { tmItemId } from '../../../../shared/config/item-registry';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -113,8 +114,8 @@ describe('ground menu — the run bag (doc 30 §1.4)', () => {
 
         const rows = view.rowsNamed(/oran berry/i);
         expect(rows).toHaveLength(2);
-        expect(rows[0].textContent).toContain('x99');
-        expect(rows[1].textContent).toContain('x21');
+        expect(rows[0].querySelector('app-bag-row .count')?.textContent?.trim()).toBe('×99');
+        expect(rows[1].querySelector('app-bag-row .count')?.textContent?.trim()).toBe('×21');
     });
 
     it('marks the stuck row in WORDS, announces it disabled, and refuses it with a reason', () => {
@@ -128,8 +129,12 @@ describe('ground menu — the run bag (doc 30 §1.4)', () => {
         // Found by the accessible name, not by position
         const stuck = view.rowsNamed(/oran berry.*stuck/i);
         expect(stuck).toHaveLength(1);
-        // Marker + word, never colour alone (WCAG 1.4.1)
-        expect(stuck[0].textContent).toMatch(/stuck/i);
+        // Marker + word, never colour alone (WCAG 1.4.1): the lock glyph
+        // (doc 85 §6, the old 🔒 emoji) beside the word, on the bag row
+        const mark = stuck[0].querySelector('app-bag-row .mark.sticky')!;
+        expect(mark.querySelector('app-bag-mark-icon')!.getAttribute('data-mark')).toBe('sticky');
+        expect(mark.textContent!.trim()).toBe('Stuck');
+        expect(stuck[0].textContent).not.toContain('🔒');
         expect(stuck[0].getAttribute('aria-disabled')).toBe('true');
         // Still a focusable, activatable button — a `disabled` one would
         // drop out of keyboard order and explain nothing
@@ -150,6 +155,53 @@ describe('ground menu — the run bag (doc 30 §1.4)', () => {
         const said = view.store.messages().slice(logBefore);
         expect(said.map(m => m.key)).toEqual(['story.bag.sticky.blocked']);
         expect(lookup(said[0].key)).toMatch(/stuck to your bag/i);
+    });
+
+    it('draws each stack as a bag row, and the cursor’s stack in the item box (doc 85 §4)', async () => {
+        const tm = tmItemId('Flamethrower');
+        const view = render(store => {
+            store.addToInventory('oran_berry', 3);
+            store.addToInventory(tm, 1);
+        });
+        view.openBag();
+        const host = view.fixture.nativeElement as HTMLElement;
+        const rows = [...host.querySelectorAll<HTMLButtonElement>('.item-entry')];
+        expect(rows.map(row => row.querySelector('app-bag-row')?.getAttribute('data-item'))).toEqual(['oran_berry', tm]);
+        // Never the town marker in a dungeon.
+        expect(host.querySelector('app-bag-row .mark.town')).toBeNull();
+        // The TM row: its move's type badge, and the type in its name.
+        expect(rows[1].querySelector<HTMLElement>('app-type-icon')!.dataset['type']).toBe('Fire');
+        expect(rows[1].getAttribute('aria-label')).toBe('TM Flamethrower, 1, Fire');
+        expect(rows[0].getAttribute('aria-label')).toBe('Oran Berry, 3');
+
+        // The box replaces the info line and describes the cursor row.
+        const box = () => host.querySelector<HTMLElement>('app-item-box')!;
+        expect(host.querySelector('.menu-info:not(.item-box)')).toBeNull();
+        expect(box().classList).toContain('menu-info');
+        expect(box().dataset['item']).toBe('oran_berry');
+        expect(box().querySelector('.category')!.textContent!.trim()).toBe('Berry');
+        expect(rows[0].getAttribute('aria-describedby')).toBe(box().id);
+        expect(rows[1].getAttribute('aria-describedby')).toBeNull();
+
+        view.key('ArrowDown');
+        expect(box().dataset['item']).toBe(tm);
+        expect(rows[1].getAttribute('aria-describedby')).toBe(box().id);
+        expect(box().querySelector('app-type-chip')!.textContent!.trim()).toBe('Fire');
+        expect(box().querySelector('.tm-category')!.textContent!.trim()).toBe('Special');
+        expect(box().querySelector('.tm-power')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Power 90');
+        // No town cue on a floor.
+        expect(box().querySelector('.town')).toBeNull();
+        // Who in the party can learn it, once the dex answers.
+        await vi.waitFor(() => {
+            view.fixture.detectChanges();
+            expect(box().querySelector('.learners')?.textContent?.trim()).toBe('Can learn it: Charmander.');
+        });
+
+        // The item's own submenu keeps the box, on the same item.
+        rows[1].click();
+        view.fixture.detectChanges();
+        expect(view.buttons().some(b => /^use$/i.test(b.textContent?.trim() ?? ''))).toBe(true);
+        expect(box().dataset['item']).toBe(tm);
     });
 
     it('titles Items with slots used out of the cap, and a pickup moves it', () => {

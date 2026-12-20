@@ -8641,6 +8641,26 @@
                 "label": "Sort",
                 "done": "Bag sorted.",
                 "already": "The bag is already in order."
+            },
+            "category": {
+                "food": "Food",
+                "berry": "Berry",
+                "seed": "Seed",
+                "orb": "Orb",
+                "drink": "Drink",
+                "held": "Held item",
+                "tm": "TM",
+                "throwable": "Throwing item",
+                "key": "Key item",
+                "box": "Box",
+                "furniture": "Furniture",
+                "material": "Material",
+                "tool": "Tool",
+                "egg": "Egg"
+            },
+            "row": {
+                "town": "Usable",
+                "town_aria": "usable in town"
             }
         },
         "shop": {
