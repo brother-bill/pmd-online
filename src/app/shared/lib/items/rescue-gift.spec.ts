@@ -6,9 +6,10 @@ import { EGG_ITEM_ID, ITEM_REGISTRY } from '../../config/item-registry';
 import { isRescueGiftItem } from './rescue-gift';
 
 /**
- * The Egg never travels by rescue (doc 91 §8): pmd-contracts' generated list
- * holds every registry item but Poké, the Egg included, so the app's one
- * check leaves it out and nothing else reads the list.
+ * The Egg never travels by rescue (doc 91 §8), nor an exclusive item (doc 88
+ * §9 Q5): pmd-contracts' generated list holds every registry item but Poké
+ * and the Egg, so the app's one check leaves both out, and nothing else
+ * reads the list.
  */
 describe('isRescueGiftItem', () => {
     it("is the contract's list without the Egg or an exclusive item", () => {
