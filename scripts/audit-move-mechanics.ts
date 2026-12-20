@@ -432,7 +432,8 @@ export const DOC83_HIT_CAP = BALANCE.moveRules.hitCap;
 /** The category tickets under #5461 that own a gap, by the doc-83 rule file they change. */
 export type GapOwner = ReferenceOwner;
 
-const OWNER_LABEL: Readonly<Record<GapOwner, string>> = {
+/** Each owner's name as the audit's headings and bullets say it (lowercase). The open-moves wiki page reads it too. */
+export const OWNER_LABEL: Readonly<Record<GapOwner, string>> = {
     'multi-hit': 'multi-hit',
     'fixed-damage': 'fixed, OHKO and HP-based',
     range: 'range and field',
@@ -753,6 +754,11 @@ function moveSlug(name: string): string {
     return `${name.replace(/ /g, '_')}_(move)`;
 }
 
+/** A move's Bulbapedia page, as the audit cites it. */
+export function bulbapediaUrl(name: string): string {
+    return `${BULBAPEDIA}${moveSlug(name)}`;
+}
+
 /**
  * The turn-system and pokemon-data source a move name can be handled in.
  * A move name that appears in none of it, in no doc-83 category, with a
@@ -893,7 +899,7 @@ const SHIPPED_TRACKING: AuditTracking = { candidates: AUDIT_TRACKING, categories
 const TRACKING_FILE = 'scripts/audit-move-mechanics.reference.ts';
 
 /** An Open items bullet's opening: the ticket id, or `none (<reason>)`. */
-function trackingHead(tracking: Tracking): string {
+export function trackingHead(tracking: Tracking): string {
     return 'ticket' in tracking ? tracking.ticket : `none (${tracking.none})`;
 }
 
