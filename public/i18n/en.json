@@ -12172,6 +12172,12 @@
                     "offer": "We set this aside for whoever saved us: {{item}}. It is yours, with our thanks!",
                     "points-only": "Another rescuer reached us first, and our reward went to them. But you came for us too, and you've earned your rescue points!",
                     "no-points": "Another rescuer reached us first, but you came for us too. Thank you!"
+                },
+                "daily": {
+                    "1": "Thank you so much, {{player}}! I knew your team could do it. Here, this is for you!",
+                    "2": "You really came through for me! Please accept this, with my thanks.",
+                    "3": "{{player}}! I was waiting for you. Thank you, from the bottom of my heart!",
+                    "4": "That's a weight off my mind! Your team is the best. Here's your reward!"
                 }
             },
             "handout": {
@@ -12185,6 +12191,10 @@
                 "items": "A reward for your team: {{item}} x{{count}}!",
                 "money": "A reward for your team: {{amount}} Poké!",
                 "rp": "Your team earns {{amount}} rank points!"
+            },
+            "skip": {
+                "label": "Skip the thank-yous",
+                "padHint": "START: skip the thank-yous"
             }
         },
         "quest": {
