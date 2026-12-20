@@ -605,7 +605,7 @@ export const CREDITS: CreditsData = {
                                     "label": "Version",
                                     "value": [
                                         {
-                                            "text": "16"
+                                            "text": "17"
                                         }
                                     ]
                                 },
