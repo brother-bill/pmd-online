@@ -38,11 +38,15 @@ export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
     // where EoS's Payback lays Counter too); `move-rules-parity.spec.ts`
     // holds them equal. Spelled out rather than built from the dex, which is
     // not loaded yet when this module is. Their dex category stays
-    // Physical/Special, but none of them deals damage itself.
+    // Physical/Special, but none of them deals damage itself. Shell Trap's
+    // trap answers with the move itself, so where no trap can be sprung it
+    // is that strike on its own turn instead (`answersWithStrike`,
+    // `TurnEngineContext.trapsSpring`).
     Counter: 'counter',
     Payback: 'counter',
     'Mirror Coat': 'mirrorCoat',
     'Metal Burst': 'metalBurst',
+    'Shell Trap': 'shellTrap',
 };
 
 /**
@@ -729,6 +733,16 @@ export function metronomeMoves(): readonly string[] {
 export function isHealBlockedMove(moveName: string): boolean {
     const move = pmdGenerations.get(9).moves.get(moveName);
     return !!move && move.category === 'Status' && !!move.flags.heal;
+}
+
+/**
+ * Is this a sound-based move (the dex's `sound` flag: Sing, Growl, Hyper
+ * Voice, Boomburst)? Throat Chop refuses one (`canEntityUseMove`), damaging
+ * or not, and it is the same flag Soundproof reads to turn one away
+ * (`abilityBlocksMoveFlag`).
+ */
+export function isSoundMove(moveName: string): boolean {
+    return !!pmdGenerations.get(9).moves.get(moveName)?.flags.sound;
 }
 
 /**

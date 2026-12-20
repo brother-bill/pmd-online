@@ -174,7 +174,7 @@ describe('DatabaseService: the save deleted while it opens', () => {
         internals.storage = {
             ...storage,
             createStorageInstance: params =>
-                params.collectionName === 'quizAnswers' ? Promise.reject(deletedByUser()) : storage.createStorageInstance(params),
+                params.collectionName === 'pmdLocal' ? Promise.reject(deletedByUser()) : storage.createStorageInstance(params),
         };
 
         expect(await internals.initDatabase()).toBe(false);

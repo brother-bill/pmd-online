@@ -74,6 +74,7 @@ import { MapPreviewBannerComponent } from '../../features/dev-tools/ui/map-previ
 import { StoryDevBannerComponent } from '../../features/dev-tools/ui/story-dev/story-dev-banner.component';
 import { SceneLedgerStageService } from '../../features/town/services/story-stage/scene-ledger-stage.service';
 import { SceneReplayBannerComponent } from '../../features/town/ui/scene-replay/scene-replay-banner.component';
+import { GatheringLineComponent } from '../../features/town/ui/gathering-line/gathering-line.component';
 import { PondOverlayComponent } from '../../features/fishing/ui/pond/pond-overlay.component';
 import { PondOverlayService } from '../../features/fishing/services/pond-overlay.service';
 import { Home3dWalkHostComponent } from '../../features/home/ui/home-3d/home-3d-walk-host.component';
@@ -153,6 +154,7 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
         MapPreviewBannerComponent,
         StoryDevBannerComponent,
         SceneReplayBannerComponent,
+        GatheringLineComponent,
         PondOverlayComponent,
         Home3dOverlayComponent,
         View3dHandoverComponent,

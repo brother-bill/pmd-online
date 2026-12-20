@@ -98,7 +98,10 @@ describe('the leader wears its roster coat', () => {
 });
 
 describe('a party ally wears its roster coat', () => {
-    it('shiny, and never mega, even holding its own stone (only the leader Mega Evolves, owner 2026-12-04)', async () => {
+    it('a partner that never Mega Evolved: shiny, and never mega, even holding its own stone', async () => {
+        // Holding the stone is not being Mega: only a member that Mega
+        // Evolved while it led is Mega as an ally (owner, 2026-12-20,
+        // `mega-leader-switch.spec.ts`). This one never led, so no carry.
         const { scene, loadPokemon } = makeScene({
             entityGrid: new EntityGrid(),
             allyCarry: new Map(),

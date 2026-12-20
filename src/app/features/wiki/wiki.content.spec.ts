@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import {
-    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
+    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
     stallSlotsForTier, type BoardDifficulty, type RescueJob,
 } from '@singularity/pmd-contracts';
 import {
@@ -1077,6 +1077,26 @@ describe('player wiki lines the #5448 audits corrected', () => {
         expect(recruiting).toContain('The leader level bonus and Fast Friend do not count for a boss');
     });
 
+    it('states the boss revisit rule (owner 2026-12-20, #7036): solo repeats ask, a party member who has it is not asked', () => {
+        const recruiting = section('recruitment').topics.find(t => t.title === 'Recruiting')!.paragraphs!.join(' ');
+        expect(recruiting).toContain('even if you already have one, regular or shiny, in either order');
+        expect(recruiting).toContain('You do not need to release the one you have');
+        expect(recruiting).toContain('In a party, a teammate who already has that boss is not asked');
+        expect(recruiting).toContain('one from the weekly raid or a trial of the Pit');
+        expect(recruiting).toContain('the log tells the one who was passed over why');
+        expect(recruiting).toContain('A beaten boss can join only on a later visit');
+        expect(recruiting).toContain('A swarm boss never asks to join');
+        const bossRow = SHINY_TABLE.rows[1][2];
+        expect(bossRow).not.toContain('One of each boss species');
+        expect(bossRow).toContain('always asks to join');
+        expect(bossRow).toContain('even if you already have that boss');
+        expect(bossRow).toContain('In a party, a teammate who already has it is not asked');
+        expect(bossRow).toContain('Never on the first clear, and never a swarm boss');
+        const getting = section('shiny').topics.find(t => t.title === 'Getting a shiny')!.bullets!.join(' ');
+        expect(getting).not.toContain('unless you already have that boss');
+        expect(getting).toContain('even if you already have that boss, regular or shiny');
+    });
+
     it('says rank points can go down for theft, by BALANCE’s numbers (economy-claims: "rank points CAN go down")', () => {
         const text = prose('rank');
         expect(text).not.toMatch(/only go up/);
@@ -1565,13 +1585,17 @@ describe('rank points by source (#6139 audit)', () => {
         expect(Object.keys(T.base).map(Number)).toEqual([...stars]);
         for (const star of stars) {
             const base = T.base[star].rp;
-            // The shallowest floor at the lowest step, the deepest (5) at the highest.
+            // The shallowest floor at the lowest step, the deepest the BOARD
+            // rolls at the highest: never the mission schema's cap (99 since
+            // pmd-contracts #103), which only a player rescue reaches.
             const low = Math.max(1, Math.round(base * (1 + Math.min(...T.jitterSteps))));
-            const high = Math.round(base * (1 + 4 * T.floorDepthBonus) * (1 + Math.max(...T.jitterSteps)));
+            const high = Math.round(base * (1 + (BOARD_MAX_TARGET_FLOOR - 1) * T.floorDepthBonus) * (1 + Math.max(...T.jitterSteps)));
             expect(boardRpRange(star), `${star}★`).toEqual([low, high]);
             expect(row(`A bulletin board job, ${star} star`)[1]).toBe(span(low, high));
         }
-        // Today's numbers, so a retune is read again here.
+        // Today's numbers (a board that rolls floors 1-5), so a retune or a
+        // deeper board is read again here.
+        expect(BOARD_MAX_TARGET_FLOOR).toBe(5);
         expect(boardRpRange(1)).toEqual([9, 19]);
         expect(boardRpRange(5)).toEqual([128, 278]);
         expect(row('A bulletin board job, 1 star')[2]).toContain('plus 12% for each floor below the first');

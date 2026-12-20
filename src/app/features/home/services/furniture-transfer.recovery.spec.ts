@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DatabaseService } from '../../../core/services/database/database.service';
-import { FakeCollection } from '../../../core/services/database/database.testing';
+import { FakeCollection, withFakeLocal } from '../../../core/services/database/database.testing';
 import { LoggerService } from '../../../core/services/logger/logger.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { FurnitureTransferRecovery } from './furniture-transfer.recovery';
@@ -25,7 +25,7 @@ function setup(seed: {
     bag?: Record<string, unknown>[];
     transfers?: Record<string, unknown>[];
 } = {}) {
-    const collections = {
+    const collections = withFakeLocal({
         pmdHome: new FakeCollection<Record<string, unknown>>('id', [
             { id: 'main', tier: 1, rooms: seed.rooms ?? [ROOM], visibility: 'private' },
         ]),
@@ -36,7 +36,7 @@ function setup(seed: {
         ]),
         pmdFurnitureTransfers: new FakeCollection<Record<string, unknown>>(
             'id', seed.transfers ?? []),
-    };
+    });
     const database = Object.assign(Object.create(DatabaseService.prototype) as DatabaseService, {
         // Use the production ownership/replacement queue, including its real
         // initial generation, just like the shared SaveService DB fixture.

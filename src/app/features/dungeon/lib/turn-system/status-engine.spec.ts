@@ -390,6 +390,8 @@ describe('StatusEngine', () => {
                 'destinyBond',
                 // The Dropeye Seed's state (#6643): timed, 40-49 turns.
                 'dropeye',
+                // Throat Chop's (doc 83 §3.11, #7114): timed, 2 turns.
+                'throatChop',
             ]);
         });
 
@@ -427,6 +429,7 @@ describe('StatusEngine', () => {
                 'counter',
                 'mirrorCoat',
                 'metalBurst',
+                'shellTrap',
                 // Dungeon moves 1/2: every one is cast on the user or its
                 // team, so every one is a boon a tile leaves standing.
                 'enduring',
