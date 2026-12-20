@@ -281,6 +281,16 @@ filed (§10.9).
   deploy is live before that day's release (07:00 UTC). A released day is
   never re-pinned. A tab still on 20 keeps its layout seeds through 21's
   first day, since the oldest live version is the day before's pin (§9.2.2).
+- **The build holds the deploy rule** (#7345). `pnpm run build`, the
+  production build the deploy publishes, runs `scripts/check-seeded-pin.ts`
+  after `ng build`. It takes the game day by pmd-contracts' 02:00 New York
+  rollover and fails when neither today's nor tomorrow's game day plays the
+  build's `GENERATOR_VERSION`. Its message names the fix: move the pin's
+  `fromDay` to tomorrow's game day in pmd-shared, never onto a day api-time
+  has already released. The e2e build does not run it. It cannot see when
+  the deploy actually lands, so a pin set for tomorrow behind a deploy that
+  slips past tomorrow's start still has the old live build refuse that day
+  (Open items).
 
 ### §4.4 What the player sees
 
@@ -1648,6 +1658,13 @@ What that settles, from §11.3's row for (d):
 
 ## Open items
 
+- none (an owner design call; proposed as a fleet ticket by job 10858):
+  the build guard of §4.3 cannot close a slipped deploy. A pin set for
+  tomorrow and a deploy that lands after tomorrow's game day starts still
+  has the OLD live build refuse that day, since it plays only its own
+  generator. The full fix is api-time recording the live deploy's generator
+  when it first releases a day's key, so the day plays what was live then
+  rather than what a table guessed ahead of time.
 - none (proposed as a discord-bot ticket by fleet job 9289): the `seeds`
   forum channel in `apps/discord-bot/servers/home.yaml`.
 - none (proposed by fleet job 9681 on 2026-12-14, an api-time ticket for
