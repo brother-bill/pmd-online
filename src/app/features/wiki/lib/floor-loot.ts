@@ -17,8 +17,9 @@
  *   - what a wall holds, `BURIED_LOOT_TABLE`.
  *
  * So a change to a weight, a theme, a band, a signature row or a lookalike
- * moves the page with it, and `floor-loot.spec.ts` holds the odds here to
- * `floorItemTileOdds`, the treasure page's own reading of the same draw.
+ * moves the page with it, and `wiki-floor-loot.content.spec.ts` holds the
+ * odds here to `floorItemTileOdds`, the treasure page's own reading of the
+ * same draw.
  *
  * Language-free: ids and numbers. The words are `wiki-floor-loot.content.ts`
  * (the reader) and `scripts/site-pages/pages/dungeons/` (the static pages).
