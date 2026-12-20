@@ -104,6 +104,7 @@ import {
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { virtualStickDeflected } from '../../../../shared/lib/input/virtual-pad';
 import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
+import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
 import { HudAnnouncerService } from './hud-announcer.service';
 import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -308,6 +309,7 @@ function groundRow(
         PokePurseComponent,
         BagSortButtonComponent,
         MoveRankMeterComponent,
+        BagRowComponent,
     ],
     template: `
         @if (menuState() !== 'closed') {
@@ -358,6 +360,8 @@ function groundRow(
                             [attr.aria-label]="itemAriaLabel(item)"
                             (pointerenter)="hoverItem($event, itemList, slot.index)"
                             (click)="menuState() === 'items' ? selectItem(slot.index) : throwSlot(slot.index)">
+                            <!-- The item's sprite on its row (doc 85 BM-4) -->
+                            <app-bag-row [itemId]="item.itemKey">
                             <span class="item-name">
                                 {{ getItemName(item.itemKey) }}
                                 <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
@@ -373,7 +377,8 @@ function groundRow(
                                 <span class="quick-mark" aria-hidden="true">{{ t('dungeon.hud.menu.quick_mark', { slot }) }}</span>
                                 }
                             </span>
-                            <span class="item-count">x{{ item.count }}</span>
+                            <span class="item-count" bagRowEnd>x{{ item.count }}</span>
+                            </app-bag-row>
                         </button>
                     </li>
                     }
@@ -548,9 +553,13 @@ function groundRow(
                 padding: 0;
             }
 
-            /* The bag's rows: the list pages' height (the .ground-menu
-               tokens above), so paging into Items does not double every
-               row. Uniform still, which the window's measure needs. */
+            /* The bag's rows: the list pages' floor and line box (the
+               .ground-menu tokens above). Each carries its item's sprite in a
+               1em box (app-bag-row, doc 85 BM-4), so they stand a little
+               taller than the Actions page's (54 to 38 px at 1920x1080) and
+               no taller: the 0.625 line box keeps the text from doubling
+               them. Uniform still, which the window's measure needs: the box
+               is on every row, art or not. */
             .menu-scroll .menu-item {
                 box-sizing: border-box;
                 min-height: var(--pmd-ground-row-h);

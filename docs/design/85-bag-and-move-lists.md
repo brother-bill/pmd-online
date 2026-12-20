@@ -306,6 +306,30 @@ manual up / down reorder (Sort is the simpler of the two). Built as BM-7:
   `core/services/save/save.service.ts`'s `getBag` / `setBag`), a schema
   version bump that this child does not make.
 
+**The storage-style grid, and the first half of BM-4 (owner, 2026-12-20).**
+A Discord request (baleon6825, 2026-12-18: "It'd be nice if it was like how
+u see it in the storage") asked for the bag as a grid of tiles. The owner
+chose **A: keep the list, and add each item's sprite to its row** (this
+design's bag row), over a grid, and asked to see it before approving.
+What is built so far is the row's art:
+
+- `app-bag-row` (`shared/components/bag-row/`), display only, inside each
+  row's button on the dungeon Items and Throw pages and the town menu's Bag.
+  The item's `app-item-icon` sits in a square box, and the row's words are
+  the list's own projected spans, so the button, its label, the Sticky
+  marker and the quick slot chip are unchanged. The box is drawn on every
+  row, art or not, so the window's one-row measure still holds.
+- **Behavior (decided): the box is 1em of the row's text, not Q2's 24
+  design px.** Q2 counted 24px art beside 14px text in a line box of 1. The
+  dungeon rows' line box is the font's own 0.625, so at 24/14 of the text
+  they more than doubled (38 to 84 px at 1920x1080, nine rows a page to
+  four). At 1em they grow by two fifths (38 to 54 px, nine rows to six),
+  about Q2's trade, and the town Bag's rows, whose floor is already 26/14 of
+  the text, keep their 78 px. `scripts/capture-bag-rows.cjs` measures both.
+- Left for the rest of BM-4: the item box in place of the info line, the
+  category words, the Use marker in town, a TM's type badge, and the phone's
+  row height in `ui-scale-probe`.
+
 ## §10 Children
 
 Each is one pull request; BM-1 and BM-4 come first, and the rest depend on
@@ -346,3 +370,9 @@ illustrative.
 | `04-team-info.svg` | the Team box Info panel with move rows and the move preview card |
 | `05-phone-portrait.svg` | the Items page in the band sheet on a phone held upright |
 | `06-art-order.svg` | the icons that exist, and the five the order adds |
+
+## Open items
+
+- none (the rest of BM-4 in §9, filed as its own ticket by fleet job 10605
+  on 2026-12-20; the board gives it its number): the item box, the category
+  words, the Use marker, a TM's type badge and the phone's row height.

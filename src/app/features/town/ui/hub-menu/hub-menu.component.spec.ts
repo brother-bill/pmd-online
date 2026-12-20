@@ -22,6 +22,7 @@ import { pullPageTrigger } from '../../../../../testing/fake-gamepad';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { Scenes } from '../../../../shared/enums/scenes';
+import { getItemDef } from '../../../../shared/config/item-registry';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
 import { StatusPanelDialogComponent } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
 import { TeamManagementDialogComponent } from '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
@@ -394,6 +395,45 @@ describe('hub menu — Bag counter', () => {
             expect(counter.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('capacity.bag:7/20');
             expect(counter.querySelector('.sr-only')!.textContent!.trim()).toBe('capacity.aria.bag:7/20');
             expect(root.querySelectorAll('.item-entry')).toHaveLength(3);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+describe('hub menu — Bag rows (doc 85 BM-4)', () => {
+    it("draws each item's sprite beside its name, and the button still reads name and count", async () => {
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            bag: [
+                { itemId: 'oran_berry', qty: 3 },
+                { itemId: 'blast_seed', qty: 1 },
+            ],
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            await fixture.whenStable();
+            const bagRow = () =>
+                [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.hub_menu.bag')!;
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(bagRow().disabled).toBe(false);
+            });
+            bagRow().click();
+            fixture.detectChanges();
+            const rows = [...root.querySelectorAll<HTMLElement>('.item-entry')];
+            expect(rows).toHaveLength(2);
+            rows.forEach((row, i) => {
+                const id = ['oran_berry', 'blast_seed'][i];
+                expect(row.querySelector('app-bag-row .art img')?.getAttribute('src'), id).toContain(
+                    `item/${getItemDef(id)!.texture}.png`,
+                );
+                // The art is aria-hidden with alt="": the name from content is unchanged
+                expect(row.querySelector('app-bag-row .art')?.getAttribute('aria-hidden')).toBe('true');
+            });
+            expect(rows[0].textContent?.replace(/\s+/g, '')).toBe(`${getItemDef('oran_berry')!.name}x3`.replace(/\s+/g, ''));
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();
