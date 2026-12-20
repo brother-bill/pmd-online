@@ -687,6 +687,27 @@ the EoS guild stair is its own style there. A straight strip of the stair
 laid into the alcove looked pasted (fourth round), so the foot is drawn in
 G-3 from the picked variant's stair, as an overlay the hall's scene draws.
 
+**As built (G-3, #6236, fleet job 10547, 2026-12-19).** The foot is
+`feature/district/guild-hall-stair-foot.png`, a 54×154 sheet laid at
+(306, 28) on the hall's painting, cut by
+`scripts/guild-entrance/tile_concepts.py hall` (records
+`review/guild-hall-stair-foot/`) and drawn by `guild-hall-stair-foot.ts`
+over the painting and under everything that stands (`DISTRICT_DEPTHS.patch`).
+Nothing in it is drawn new. Six of H2's earth steps rise north from the
+alcove floor (y 178), not flipped, 30 px wide at the foot and 26 at the head,
+into H2's flat arched opening (x 318 to 343, y 98 to 130) cut into the
+alcove's brick vault. Everything is in the hall's own colors (`HALL_COLORS`):
+the steps' ramp is the alcove floor's earth, and the opening is the painted
+hole's dark beside it. The vault, the roof and the rubble stay the
+painting's. The ladder's reach over the roof goes back to the hall's dark,
+and the roof band and brick behind its rungs are carried across from the
+painting's own columns east of it. Walling the steps with H2's CanyonCamp
+strata read as a pasted slab, so the alcove's own rubble flanks them instead.
+The alcove was already walled off (the map's top 184 px are one collider), so
+the obstacle fixture is unchanged. Until the operator uploads the sheet,
+`GUILD_HALL_STAIR_FOOT.shipped` is `false`, the game never asks for it, and
+the hall shows its ladder as before (`cdn-upload/README.md`).
+
 #### 3.5.5 How it lights at night
 
 Nothing is painted lit. These are the rows the captures used, the same in
@@ -809,7 +830,8 @@ approved concept (§3.5):
 - **The hall** leads up the stairs to the square from its front exit;
   coming down the stairs, or through the Grounds' door, lands on its spawn
   at the stairs' foot. The Travel page's "The Guild" stop lands at the
-  stairs' top.
+  stairs' top. The painted ladder in the hall's alcove gives way to the
+  stairs' foot once its sheet is uploaded (§3.5.4, as built).
 - **The tour (§4).** The square leg gains the stairs as its last stall
   (`story.act1.guild.tour.square.stairs`). The Grounds leg ends on the road
   back down to the square (`tour.grounds.hall` and `tour.grounds.partner`
@@ -1058,10 +1080,12 @@ before G-3 the hall would have no way in.
 
 - #6763 done: the entrance's design, approved 2026-12-15 (H2, natural
   earth, §3.5).
-- #6236 done G-3: the code is built and the square's art is live (§3.6).
-  The ticket closed with the hall's foot left.
-- none (proposed as a fleet ticket by job 10667) The hall's foot
-  (§3.5.4): an overlay drawn from the H2 stair, with its own upload.
+- #6236 done: G-3. The code is built, the square's art is live (§3.6), and
+  the hall's foot is cut and wired behind its published flag (§3.5.4).
+- none (the operator's upload of the hall's foot,
+  `feature/district/guild-hall-stair-foot.png`, then flipping
+  `GUILD_HALL_STAIR_FOOT.shipped`: both are queued in `cdn-upload/README.md`
+  with the file's sha256, and the code waits on them without a 404) §3.5.4.
 - #6944 done: the v5 export carrying the H2 stairwell and the banner, built
   by `scripts/guild-entrance/tile_concepts.py ship` over the live export,
   uploaded after the pmd-online deploy carrying G-3 and live since
