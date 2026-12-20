@@ -16,7 +16,7 @@ import {
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     BASIC_SCROLL_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
-    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS,
+    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
     REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_REGISTER_PENDING, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
     REGIONAL_WILD_COUNT, REGISTER_SECTION_ID, SEAL_TABLE,
@@ -334,7 +334,10 @@ describe('battle calculations', () => {
                     : `×${row.scalar} from level ${rows[i - 1]!.maxLevel + 1}`,
             ),
         );
-        expect(text).toContain(`×${BALANCE.burnPhysicalScalar}`);
+        expect(text).toContain(BURN_WORDS);
+        expect(BURN_WORDS).toContain(`${Math.round(BALANCE.burnDamageScalar * 256)}/256`);
+        expect(BURN_WORDS).toContain('physical or special');
+        expect(BURN_WORDS).toContain('unless it has Guts');
         expect(text).toContain(`The chance is ${Math.round(BALANCE.critRate * 1000) / 10}%`);
         expect(text).toContain(`The Super Luck ability adds ${Math.round(BALANCE.abilities.superLuckCritBonus * 100)} points`);
         expect(STAT_STAGES.rows).toHaveLength(21);

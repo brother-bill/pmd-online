@@ -430,10 +430,13 @@ function statusParams(status: EntityStatus): Record<string, string | number> {
                 turns: BALANCE.statusDot[status.type].everyTurns,
             };
         case 'burn':
+            // The first beat on the next turn (`firstTurn: 1`), as the
+            // poisons'. The cut is 204/256 in EoS, printed to two places
+            // ("about x0.8"), the way a stage multiplier is.
             return {
                 damage: BALANCE.statusDot.burn.damage,
                 turns: BALANCE.statusDot.burn.everyTurns,
-                scalar: BALANCE.burnPhysicalScalar,
+                scalar: round2(BALANCE.burnDamageScalar),
             };
         case 'paralysis':
             return { percent: Math.round(BALANCE.paralysisSkipChance * 100) };

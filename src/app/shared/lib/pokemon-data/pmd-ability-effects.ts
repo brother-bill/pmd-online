@@ -2006,7 +2006,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Guts: {
         name: 'Guts',
-        description: 'While it has a harmful status, its physical hits deal double damage, and a burn does not weaken them.',
+        description: 'While it has a harmful status, its physical hits deal double damage, and a burn does not weaken any of its hits.',
         mechanic: { kind: 'smogonDamage' },
     },
     'Huge Power': {

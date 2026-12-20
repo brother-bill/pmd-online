@@ -9913,7 +9913,7 @@
                 "sleep": "Cannot act until it wakes.",
                 "poison": "{{damage}} HP next turn, then every {{turns}} turns. No natural healing.",
                 "badPoison": "{{damage}} HP next turn, then every {{turns}} turns. No natural healing.",
-                "burn": "{{damage}} HP every {{turns}} turns, and physical moves deal x{{scalar}}.",
+                "burn": "{{damage}} HP next turn, then every {{turns}} turns. Every hit it lands deals about x{{scalar}}.",
                 "paralysis": "{{percent}}% chance to lose the turn.",
                 "freeze": "Cannot act until it thaws.",
                 "confusion": "{{percent}}% chance the chosen action goes somewhere else.",
@@ -10136,7 +10136,7 @@
                         "move-rank": "The move's rank: ×{{factor}} = {{value}}."
                     },
                     "spread": "Random spread: {{base}} × 87.5% to 112.5% is {{low}} to {{high}}. Rounded down, at least 1, the 16 possible rolls run {{min}} to {{max}}, and one is picked at random.",
-                    "burn": "Burn: a physical move does ×{{factor}}, rounded down: {{min}} to {{max}}.",
+                    "burn": "Burn: every hit does ×{{numerator}}/256 (about ×{{factor}}), rounded down: {{min}} to {{max}}.",
                     "tuning": {
                         "wild": "An enemy hitting your team: ×{{factor}}, rounded, at least 1: {{min}} to {{max}}.",
                         "ranged": "An enemy hitting your team from a distance: ×{{factor}}, and ×{{ranged}} more for a ranged move, rounded, at least 1: {{min}} to {{max}}.",

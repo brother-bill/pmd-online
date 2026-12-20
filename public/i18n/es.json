@@ -8109,7 +8109,7 @@
                 "sleep": "No puede actuar hasta que despierte.",
                 "poison": "{{damage}} PS el próximo turno y luego cada {{turns}} turnos. Sin recuperación natural de PS.",
                 "badPoison": "{{damage}} PS el próximo turno y luego cada {{turns}} turnos. Sin recuperación natural de PS.",
-                "burn": "{{damage}} PS cada {{turns}} turnos, y los movimientos físicos hacen ×{{scalar}}.",
+                "burn": "{{damage}} PS el próximo turno y luego cada {{turns}} turnos. Cada golpe que asesta hace alrededor de ×{{scalar}}.",
                 "paralysis": "{{percent}}% de probabilidad de perder el turno.",
                 "freeze": "No puede actuar hasta que se descongele.",
                 "confusion": "{{percent}}% de probabilidad de que la acción elegida vaya a otra parte.",
@@ -8333,7 +8333,7 @@
                         "move-rank": "El rango del movimiento: ×{{factor}} = {{value}}."
                     },
                     "spread": "Variación al azar: {{base}} × del 87,5 % al 112,5 % va de {{low}} a {{high}}. Redondeadas hacia abajo, como mínimo 1, las 16 tiradas posibles van de {{min}} a {{max}}, y se elige una al azar.",
-                    "burn": "Quemadura: un movimiento físico hace ×{{factor}}, redondeado hacia abajo: de {{min}} a {{max}}.",
+                    "burn": "Quemadura: cada golpe hace ×{{numerator}}/256 (alrededor de ×{{factor}}), redondeado hacia abajo: de {{min}} a {{max}}.",
                     "tuning": {
                         "wild": "Un enemigo golpea a tu equipo: ×{{factor}}, redondeado, como mínimo 1: de {{min}} a {{max}}.",
                         "ranged": "Un enemigo golpea a tu equipo a distancia: ×{{factor}}, y ×{{ranged}} más por ser un movimiento a distancia, redondeado, como mínimo 1: de {{min}} a {{max}}.",

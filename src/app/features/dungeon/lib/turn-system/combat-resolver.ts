@@ -41,7 +41,7 @@ import type {
     PMDMove,
     PMDVfxAnchor,
 } from '../../../../shared/lib/pokemon-data';
-import { landedDamage, type LandedDamage } from './landed-damage';
+import { burnWeakens, landedDamage, type LandedDamage } from './landed-damage';
 import {
     onPlayerTeam,
     strikeDamageContext,
@@ -2522,13 +2522,9 @@ export class CombatResolver {
         conditions: StrikeMoveType['conditions'],
         effectType: StrikeMoveType['effectType'],
     ): LandedDamage & { readonly screenScalar: number } {
-        // Burned attackers deal reduced physical damage (any side) — except
-        // Guts holders: its line says a burn does not weaken their physical
-        // hits, and pmd-damage already applies their statused x2 boost.
-        const burnWeakened =
-            move?.category === 'Physical' &&
-            hasStatus(attacker, 'burn') &&
-            !hasActiveAbility(attacker, 'Guts');
+        // A burned attacker's hit is cut, physical or special (any side),
+        // except a Guts holder's (`burnWeakens`).
+        const burnWeakened = burnWeakens(attacker, move);
 
         // Enemy tuning layer (balance.config.ts): enemy → player/ally hits
         // only. Sparring (doc 25 §4) makes an opposing peer's mirror read as

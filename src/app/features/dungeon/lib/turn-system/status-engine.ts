@@ -1354,8 +1354,8 @@ export function isRecovering(entity: DungeonEntity, type: StatusType): boolean {
 /**
  * One damage-over-time rule: `damage` HP on tick `firstTurn` of the state's
  * own counter, then every `everyTurns` ticks after it. Leaving `firstTurn`
- * out puts the first beat on tick `everyTurns`, so burn and nightmare wait a
- * whole period, while the EoS poisons hit at the end of the next turn
+ * out puts the first beat on tick `everyTurns`, so nightmare waits a
+ * whole period, while the EoS poisons and burn hit at the end of the next turn
  * (`BALANCE.statusDot`).
  */
 export interface DotRule {
