@@ -126,6 +126,7 @@ interface Internals {
     stockLoad: Promise<void>;
     purchase: Promise<void>;
     notice(): string;
+    hint(): string;
     money(): number;
     options(): { label: string; value?: string; disabled?: boolean }[];
     onSelected(event: {
@@ -598,5 +599,51 @@ describe('the TM page (crafted materials, 2026-12-10)', () => {
         await ui.pick('tm');
         expect(ui.component.options().find(option => option.value === 'Rest')!.disabled).toBe(true);
         expect(save.patches).toHaveLength(0);
+    });
+
+    it('with nothing to pay in, says what is missing and where each piece is made (2026-12-19)', async () => {
+        const ui = await open(makeSave());
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+
+        // Read off CRAFT_RECIPES (`tmShortfall`): Nails lead to the Iron
+        // Ingot they are made from, and a scroll recipe says so.
+        const expected =
+            `${enText('story.relearner.hint.tm')} You still need: ` +
+            'Plank (Crafting Table with Saw, from 2 × Wood), ' +
+            'Nails (Crafting Table with Hammer, from 1 × Iron Ingot), ' +
+            'Iron Ingot (Anvil with Tongs, from 3 × Iron Ore; recipe from a scroll), ' +
+            'Cloth (Loom, from 4 × Plant Fiber; recipe from a scroll), ' +
+            "Glass (Potter's Wheel, from 3 × Sand; recipe from a scroll). " +
+            'Stations and tools are on the Workshop shelf at Sudowoodo Wares.';
+        expect(ui.component.hint()).toBe(expected);
+        expect((ui.fixture.nativeElement as HTMLElement).querySelector('.hint')!.textContent!.trim()).toBe(expected);
+    });
+
+    it('names only what is short, and nothing once every move can be paid', async () => {
+        const tier1 = await open(
+            makeSave({
+                bag: [
+                    { itemId: 'plank', qty: 5 },
+                    { itemId: 'nails', qty: 5 },
+                    { itemId: 'iron_ingot', qty: 5 },
+                    { itemId: 'cloth', qty: 3 },
+                ],
+            }),
+        );
+        await tier1.pick('roster-1');
+        await tier1.pick('tm');
+        // Charmander's stock reaches tier 3, which wants Glass too.
+        expect(tier1.component.hint()).toBe(
+            `${enText('story.relearner.hint.tm')} You still need: ` +
+                "Glass (Potter's Wheel, from 3 × Sand; recipe from a scroll). " +
+                'Stations and tools are on the Workshop shelf at Sudowoodo Wares.',
+        );
+        TestBed.resetTestingModule();
+
+        const ui = await open(makeSave({ bag: rich() }));
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+        expect(ui.component.hint()).toBe(enText('story.relearner.hint.tm'));
     });
 });

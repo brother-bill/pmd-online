@@ -41,7 +41,7 @@ describe('RescueTurnInService', () => {
         confirm.mockReset();
         pay.mockReset().mockImplementation(async (d, _m, extras) => {
             order.push(`pay ${d.id} ${extras.bonusItem ?? '-'}`);
-            return { itemNames: [], crossed: [], egg: null };
+            return { itemNames: [], crossed: [], egg: null, recruit: null };
         });
         showRankUps.mockReset().mockImplementation(async crossed => { order.push(`rank-ups ${crossed.length}`); });
         drain.mockReset().mockImplementation(async () => { order.push('drain'); });
@@ -185,7 +185,7 @@ describe('RescueTurnInService', () => {
         const turnIn = setup();
         missions = [doc(codeMission())];
         let alive = true;
-        pay.mockImplementation(async () => { alive = false; return { itemNames: [], crossed: [], egg: null }; });
+        pay.mockImplementation(async () => { alive = false; return { itemNames: [], crossed: [], egg: null, recruit: null }; });
         await turnIn.turnInCompleted(() => alive);
         expect(pay).toHaveBeenCalledTimes(1);
         expect(play).not.toHaveBeenCalled();
@@ -197,7 +197,7 @@ describe('RescueTurnInService', () => {
         missions = [doc(codeMission())];
         pay.mockImplementation(async d => {
             missions = missions.map(m => (m.id === d.id ? { ...m, status: 'claimed' } : m));
-            return { itemNames: [], crossed: [], egg: null };
+            return { itemNames: [], crossed: [], egg: null, recruit: null };
         });
         await Promise.all([turnIn.turnInCompleted(() => true), turnIn.turnInCompleted(() => true)]);
         expect(pay).toHaveBeenCalledTimes(1);

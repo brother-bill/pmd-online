@@ -952,3 +952,25 @@ Acceptance: §9 client tests; `pnpm exec eslint .`,
 `pnpm run validate:story-keys`, `pnpm run validate:market-items` green; skip
 Playwright (automated job); every string an i18n key in en/es/ja; report
 `git status --porcelain` in the handoff.
+
+## Open items
+
+- none (marked "later" in §1, with no design) Mail: letters at the Post,
+  and the Rascal mailbox arc that runs through it (doc 20 §4.3).
+- none (marked "later" in §2.3, with no design) Server events as a vault
+  source: Wonder Mail eggs, festival drops, server-minted Pokémon.
+- none (proposed as a fleet ticket by job 10667) §2.3's verification
+  upgrade, the rescue half: a rescue completion carries the rescuer's
+  floor-state hash sequence for the same-seed run, and api-time compares it
+  with the poster's recorded run. The board half waits on doc 21's revisit
+  economy, which was never approved.
+- none (owner parked it 2026-09-28, stability first; doc 19 §4 owns it)
+  `PlayerCardService` and the player card and friends half of the routes
+  row (Definition of done). A player card has since shipped
+  (`features/town/ui/player-card/`).
+- none (bookkeeping; the server half is api-time's and not checked out
+  here) The Definition of done's other unticked rows: entities, routes,
+  Post credits, transactions, safeguards, the five-tab dialog, `square.post`
+  and WCAG. The Post Vault, market, parcels and raid claims are live (the
+  app's CLAUDE.md), and the dialog was rewritten as shipped in #4601
+  (§6.3); nobody re-ticked the rows.

@@ -394,10 +394,20 @@ has both. A species with one gender, or none, keeps its own.
   record (`EggService.markHatched`: dropped without an item, kept as the
   binding with one), then takes the `egg` item out of the bag. A cut-off
   hatch retried lands on the same roster entry.
-- **Behavior (decided): the save's roster origin is `unfiled`.** The save
-  contract's `origin` is a closed enum with no `egg`, and api-time refuses a
-  blob with a value it has not heard of. The register's row says `egg`;
-  the save says what `rosterOriginFor` says for a register `recruit`.
+- **Behavior (decided): the save's roster origin is `egg`, behind a
+  switch.** The save contract's `origin` is a closed enum, and api-time
+  refuses a whole blob with a value it has not heard of, so `egg` was added
+  to it (pmd-contracts' `PmdRosterEntrySchema`) and the client writes it
+  only through `hatchlingRosterOrigin()` (`shared/lib/roster/`), which says
+  `egg` while `BALANCE.eggs.saveOriginEgg` is on and `unfiled` while it is
+  off. It ships off, and is turned on once an api-time carrying that
+  contract is deployed (the same deploy order as `BALANCE.worldCafe`). A
+  register `egg` row coming back to a device that did not send it
+  (`rosterOriginFor`) is filed the same way. Hatchlings saved `unfiled`
+  before then stay `unfiled`: nothing migrates them. The register's row has
+  said `egg` all along. The Box's origin filter does not list `egg`, as it
+  does not list `pond`, `vault` or `gift`; a hatchling's origin line reads
+  `story.register.origin.egg`.
 - **The egg item.** Drawn at the hatch and bound in the record. It is handed
   over through `ItemGrantService` under `<egg id>:item` once the item has a
   registry row (`itemGiven` marks it), at the hatch or at a later hub
@@ -769,17 +779,25 @@ children of EX-8 (#6449), keyed EG-1 to EG-9, as #6567 to #6575.
   Egg on the floor, where it is lost at the run's end like a collapsed one.
   Q1's answer B keeps it so (§2.4).
 - #6572 done EG-6, the hatch (§4, "As built").
-- none (proposed as a fleet ticket by job 10153) The save contract's roster `origin` has no `egg`, so a hatchling is saved as `unfiled` (§4, "As built"). Adding it is a pmd-contracts change that api-time must deploy before any client sends it.
-- #6573 EG-7, the 15 egg items. Part 1 is built (§6, "As built"): the
-  binding test, the exclusive set and its validator, and the dungeon's read
-  of the bindings. Left: EX-1's hook calling `exclusiveBagEntries` and
-  `eggItemHelps`, the set sent on the party channel, and the 15 registry
-  rows as their kinds are wired (five with EX-1, five after EX-4, five
-  after EX-6).
-- #6574 EG-8, the art: drawn and wired with its fallbacks (§4, "As built
-  (EG-8)"). Left: publishing the three files, their attribution rows, and
-  the registry `texture` switched to `Egg_Spotted` for the dungeon floor
-  (`docs/art/eggs/README.md`, Open items).
+- none (proposed as a fleet ticket by job 10670) The save's roster origin
+  `egg` is in pmd-contracts and the client writes it behind
+  `BALANCE.eggs.saveOriginEgg`, which ships off (§4, "As built"). Once an
+  api-time carrying that contract is deployed, turn the switch on and flip
+  the `ships off` case in `egg-hatch.service.spec.ts`.
+- #6573 done EG-7 part 1, the egg items (§6, "As built"): the binding
+  test, the exclusive set and its validator, and the dungeon's read of the
+  bindings. The ticket closed with part 1 only.
+- none (proposed as a fleet ticket by job 10667) EG-7's rest, the 15 egg
+  items (§6, §11): EX-1's bag hook calling `exclusiveBagEntries` and
+  `eggItemHelps`, the `{ item, rosterId }` set sent on the party channel,
+  and the 15 registry rows as their kinds are wired (five with EX-1, five
+  after EX-4, five after EX-6). Waits on EX-1 (doc 88).
+- #6574 done EG-8, the art: drawn and wired with its fallbacks (§4, "As
+  built (EG-8)").
+- none (proposed as a fleet ticket by job 10667) EG-8's rest, the
+  operator's upload step: publish the three files at their keys, add their
+  attribution rows, and switch the registry `texture` to `Egg_Spotted` for
+  the dungeon floor (`docs/art/eggs/README.md`, Open items).
 - #6575 done Q1, a carried Egg on a team collapse (§2.4, §12): the owner
   answered B on 2026-12-14, and EG-9 built it.
 - #6449 EoS's chance for an egg item, the notices EoS lets carry "???", and

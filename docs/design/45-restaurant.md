@@ -2077,7 +2077,13 @@ share — so there is never a reason to quit early.
 
 A chef who **leaves a party mid-run** keeps their bank; it pays at ×1.0 the
 next time they start or join a different run, or after 7 local days.
-Nothing depends on anyone else's client.
+Nothing depends on anyone else's client. The 7 days are checked when a day
+is settled AND when the player walks into the café (the title card,
+`RestaurantRecordsService.payWalkedAwayBanks`), which says what it paid: a
+player who stopped cooking mid-run otherwise never saw that bank again
+(Discord #bugs, 2026-12-18). The day results say the share is held, not in
+the wallet, and what pays it, and the title card's *Continue* row shows what
+the run holds.
 
 **The daily soft cap becomes a Poké budget.** D2's "full pay for five
 services, half after" counted services, and a run is ten of them. It becomes

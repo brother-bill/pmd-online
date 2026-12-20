@@ -111,6 +111,8 @@ describe('Sentry Duty', () => {
     });
 
     it('gives clues vague to exact, with the silhouette on the first text clue', () => {
+        // Charmander and Bulbasaur have footprint cards, and still open on
+        // their type: the card shows beside the silhouette (owner 2026-12-20).
         const clues = cluesFor('Charmander', ['Charmander', 'Cyndaquil', 'Torchic', 'Pikachu']);
         expect(clues.map(c => c.key)).toEqual([
             SENTRY_DUTY_KEYS.typeOne,

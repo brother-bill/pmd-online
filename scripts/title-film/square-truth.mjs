@@ -30,11 +30,13 @@ const browser = await launchBrowser(await loadChromium());
 try {
     const log = line => console.log(line);
     // the contract is fetched as the square builds, so the route must be on
-    // the context before the page loads: every context this browser opens has it
+    // the context before the page loads: every context this browser opens has it.
+    // It is the hashed square-v5.<fnv>.json the CDN's manifest names, or the
+    // fixed square-v5.json when there is none (#7222): both are answered.
     const newContext = browser.newContext.bind(browser);
     browser.newContext = async options => {
         const context = await newContext(options);
-        await context.route('**/feature/hub-world/square-v5/square-v5.json*', route =>
+        await context.route(/\/feature\/hub-world\/square-v5\/square-v5(\.[0-9a-f]{8})?\.json(\?|$)/, route =>
             route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: contract }),
         );
         return context;

@@ -222,6 +222,35 @@ describe('Slip (the Slip Seed)', () => {
         h.statusEngine.clearAll(eater);
         expect(isSlipped(eater)).toBe(false);
     });
+
+    it.each(['heal_seed', 'lum_berry'])(
+        'a %s cures the afflictions and leaves Slip (owner, 2026-12-19, doc 06 §3.12): a walker on water keeps its water',
+        async item => {
+            const { engine, leader } = makeEngine();
+            engine.setSecondaryTerrain('water');
+            // Standing on the water tile, poisoned and Invisible as well.
+            leader.position = { ...WATER };
+            leader.statuses = [status('slip'), status('invisible', 10), status('poison', 99)];
+            const h = harness([item]);
+            expect(await h.handler.useItem(item, leader, h.context)).toBe(true);
+            expect(h.count(item)).toBe(4);
+
+            expect(getStatuses(leader).map(s => s.type)).toEqual(['slip', 'invisible']);
+            expect(isSlipped(leader)).toBe(true);
+            // Still free to stand on the water and to walk back over it.
+            expect(engine.isWalkableFor(leader, WATER)).toBe(true);
+            expect(statusTraversal(leader)).toMatchObject({ water: true, lava: false });
+        },
+    );
+
+    it('a Heal Seed eaten with only Slip on is spent and says nothing happened', async () => {
+        const eater = body('player', { statuses: [status('slip')] });
+        const h = harness(['heal_seed']);
+        expect(await h.handler.useItem('heal_seed', eater, h.context)).toBe(true);
+        expect(h.count('heal_seed')).toBe(4);
+        expect(isSlipped(eater)).toBe(true);
+        expect(h.logged.map(l => l.key)).toContain('dungeon.log.item.ate-nothing');
+    });
 });
 
 describe('Dropeye (the Dropeye Seed)', () => {

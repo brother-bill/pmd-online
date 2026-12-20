@@ -332,7 +332,7 @@ describe('cure-status (berries, Heal Seed, Eyedrop Seed) and doc 07', () => {
     });
 
     it.each(['heal_seed', 'lum_berry'])(
-        'FLEET_TICKET (owner question): %s "Cures every status condition." also strips the eater’s own Protect, Reflect and Safeguard (doc 07 §5: "the one status it names")',
+        '%s "Cures every status condition." cures the afflictions and keeps the eater’s own Protect, Reflect, Safeguard, Slip and Invisible (owner, 2026-12-19, doc 06 §3.12)',
         async item => {
             expect(describeItem(item)).toMatch(/^Cures every status condition\./);
             const eater = body('player', {
@@ -341,15 +341,17 @@ describe('cure-status (berries, Heal Seed, Eyedrop Seed) and doc 07', () => {
                     { type: 'reflect', turnsLeft: 5 },
                     { type: 'protect', turnsLeft: 2 },
                     { type: 'safeguard', turnsLeft: 5 },
+                    { type: 'slip', turnsLeft: -1 },
+                    { type: 'invisible', turnsLeft: 10 },
                 ],
             });
             const h = harness([item]);
             await h.handler.useItem(item, eater, h.context);
-            expect(statusTypes(eater)).toEqual([]);
+            expect(statusTypes(eater)).toEqual(['reflect', 'protect', 'safeguard', 'slip', 'invisible']);
         },
     );
 
-    it('…while the team cures keep those boons (StatusEngine.cureAfflictions, Heal Bell and the rest)', () => {
+    it('…as the team cures keep them (StatusEngine.cureAfflictions, Heal Bell and the rest)', () => {
         const holder = body('player', {
             statuses: [
                 { type: 'poison', turnsLeft: 99 },
@@ -360,12 +362,12 @@ describe('cure-status (berries, Heal Seed, Eyedrop Seed) and doc 07', () => {
         expect(statusTypes(holder)).toEqual(['reflect']);
     });
 
-    it('a Heal Seed with only a boon present is still eaten and strips it (no "nothing happened")', async () => {
+    it('a Heal Seed with only a boon present is still eaten, keeps it and says nothing happened', async () => {
         const eater = body('player', { statuses: [{ type: 'reflect', turnsLeft: 5 }] });
         const h = harness(['heal_seed']);
         expect(await h.handler.useItem('heal_seed', eater, h.context)).toBe(true);
-        expect(statusTypes(eater)).toEqual([]);
-        expect(h.messages.join('\n')).not.toContain('Nothing happened');
+        expect(statusTypes(eater)).toEqual(['reflect']);
+        expect(h.messages.join('\n')).toContain('Nothing happened');
     });
 
     it('doc 07 §1 cure column (corrected): the Heal Seed and the Lum Berry cure every afflicting row', async () => {
@@ -779,7 +781,7 @@ describe('Colosseum consumables (story.colosseum.consumable.* and BALANCE.coloss
         pit: { w: 16, h: 10 },
     };
 
-    it(`Heal Seed "cures its conditions, and heals ${C.healSeedPct}%" — and, unlike the dungeon seed, keeps a Reflect`, () => {
+    it(`Heal Seed "cures its conditions, and heals ${C.healSeedPct}%" — and keeps a Reflect, as the dungeon seed does`, () => {
         const sim = new ColosseumSim(duel, { seed: 1, record: true });
         const r0 = sim.entities.find(e => e.id === 'r0')!;
         r0.stats.hp = 1;

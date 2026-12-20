@@ -37,6 +37,7 @@ const ACTIONS: Readonly<Record<EntityActionType, EntityAction>> = {
     useItem: { type: 'useItem', itemKey: 'elixir', targetId: 'ally-1', targetMove: 'Ember' },
     throwItem: { type: 'throwItem', direction: 'left', itemKey: 'gravelerock', targetPosition: { x: 2, y: 5 } },
     giveItem: { type: 'giveItem', itemKey: 'power_band', targetId: 'ally-1' },
+    placeItem: { type: 'placeItem', itemKey: 'apple_red' },
     takeItem: { type: 'takeItem', itemKey: 'ignored', targetId: 'ally-1' },
     sellItem: { type: 'sellItem', itemKey: 'oran_berry' },
     wait: { type: 'wait' },
@@ -54,6 +55,8 @@ describe('seededLogEntryOf: what an accepted command keeps', () => {
             useItem: { kind: 'action', type: 'useItem', name: 'elixir', target: 'ally-1', targetMove: 'Ember' },
             throwItem: { kind: 'action', type: 'throwItem', direction: 'left', name: 'gravelerock', at: { x: 2, y: 5 } },
             giveItem: { kind: 'action', type: 'giveItem', name: 'power_band', target: 'ally-1' },
+            // No op for a Place in the contracts' table yet: not kept.
+            placeItem: null,
             // The holder's own item comes back, whatever key the menu named.
             takeItem: { kind: 'action', type: 'takeItem', target: 'ally-1' },
             sellItem: { kind: 'action', type: 'sellItem', name: 'oran_berry' },
@@ -74,7 +77,12 @@ describe('seededLogEntryOf: what an accepted command keeps', () => {
     });
 
     it('speaks the log\'s vocabulary: every action type, direction and prompt has its token', () => {
-        expect(Object.keys(ACTIONS).sort()).toEqual(Object.keys(SEEDED_LOG_ACTION_OPS).sort());
+        // Place (Discord 2026-12-17) is the one action type with no op yet:
+        // its op is a `@singularity/pmd-contracts` change, and the recorder
+        // drops it until then. Nothing else may join it.
+        const unlogged: readonly EntityActionType[] = ['placeItem'];
+        expect(Object.keys(ACTIONS).filter(type => !unlogged.includes(type as EntityActionType)).sort())
+            .toEqual(Object.keys(SEEDED_LOG_ACTION_OPS).sort());
         expect([...DIR_ORDER].sort()).toEqual([...SEEDED_LOG_DIRECTIONS].sort());
         const prompts: readonly PlayerYesNoPrompt[] = ['stairs', 'hidden-stairs', 'sealed-stairs', 'leave-mission', 'delivery', 'ally-revive', 'shop-sell'];
         expect(prompts.filter(prompt => !(prompt in SEEDED_LOG_YES_NO_OPS))).toEqual([]);

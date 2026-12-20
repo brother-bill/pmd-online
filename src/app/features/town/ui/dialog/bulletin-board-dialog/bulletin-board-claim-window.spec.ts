@@ -28,6 +28,7 @@ import { DUNGEON_SPAWN_TABLES } from '../../../../dungeon/config/dungeon-spawn-t
 import { EggService, type EggReceipt } from '../../../services/egg.service';
 import type { PmdEgg } from '../../../../../shared/lib/records/egg-records';
 import { noticeEgg } from '../../../lib/eggs/board-egg';
+import { boardRecruit } from '../../../lib/missions/board-recruit';
 
 // The board's EventBus extends Phaser's emitter (see the board's own spec)
 vi.mock('phaser', async () =>
@@ -84,6 +85,9 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
     let loadTables: () => Promise<DungeonSpawnTables>;
     /** The Egg the player already holds, and what handing one over answers. */
     let heldEgg: PmdEgg | null;
+    /** What `SaveService.getMissions` answers; empty unless a test seeds it. */
+    let ledger: PmdMissionDoc[];
+    const addToRoster = vi.fn(async (species: string) => ({ id: 'x', species }));
     const receiveEgg = vi.fn();
 
     beforeEach(async () => {
@@ -95,6 +99,8 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             return DUNGEON_SPAWN_TABLES;
         };
         heldEgg = null;
+        ledger = [];
+        addToRoster.mockClear();
         for (const spy of [completeBoardMission, claimMissionReward, grant, abandonMission, setMissionStatus, expireBoardMissions, receiveEgg]) {
             spy.mockReset();
         }
@@ -123,7 +129,10 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
                     provide: SaveService,
                     useValue: {
                         getProfile: async () => PROFILE,
-                        getMissions: async () => [],
+                        getMissions: async () => ledger,
+                        getRoster: async () => [],
+                        canAddToRoster: async () => true,
+                        addToRoster,
                         expireBoardMissions,
                         abandonMission,
                         setMissionStatus,
@@ -148,7 +157,7 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
                 { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
                 { provide: StoryStateService, useValue: { hasBeat: async () => false, markBeat: async () => undefined } },
                 { provide: ProgressService, useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isCleared: () => false } },
-                { provide: RewardSceneService, useValue: { play: vi.fn() } },
+                { provide: RewardSceneService, useValue: { play: vi.fn(async () => ({ granted: true, accepted: [] })) } },
                 { provide: TownRecordsService, useValue: { seeded: async () => ({}) } },
                 { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
                 {
@@ -424,14 +433,51 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             );
         });
     });
+    describe('a daily rescue notice\'s "???" rescued Pokémon (board-recruit.ts)', () => {
+        /** Today's first notice made a rescue of Togepi, under the first id whose "???" is the rescued Pokémon. */
+        function recruitJob(): PmdMissionDoc {
+            const base = job(TODAY);
+            const mission: Mission = { ...(base.missionJson as unknown as Mission), type: 'rescue', target: 'Togepi' };
+            for (let i = 0; ; i++) {
+                const id = `daily-${TODAY}-r${i}`;
+                if (boardRecruit({ ...mission, id }) !== null) {
+                    return { ...base, id, missionJson: { ...mission, id } } as unknown as PmdMissionDoc;
+                }
+            }
+        }
+
+        it('joins the team at the turn-in, before the pay-once flip, and the receipt says so', async () => {
+            const target = recruitJob();
+            ledger = [target];
+            const notice = await turnIn(target);
+
+            expect(addToRoster).toHaveBeenCalledOnce();
+            expect(addToRoster.mock.calls[0][0]).toBe('Togepi');
+            expect(addToRoster.mock.invocationCallOrder[0]).toBeLessThan(setMissionStatus.mock.invocationCallOrder[0]);
+            expect(notice).toContain('story.board.recruit.joined {"species":"Togepi"}');
+            expect(receiveEgg).not.toHaveBeenCalled();
+        });
+
+        it('shows the same "???" an Egg shows on its row, so the row does not say which', async () => {
+            const target = recruitJob();
+            const instance = await board();
+            instance['missions'].set([target.missionJson as unknown as Mission]);
+            const row = instance['rows']().find(r => r.id === target.id)!;
+            expect(row.mystery).toEqual({ text: 'story.board.egg.mystery', name: 'story.board.egg.mystery-name' });
+        });
+    });
+
     describe('a daily notice\'s "???" Egg (doc 91 §3)', () => {
-        /** Today's first notice, under the first id `boardEgg` says `wanted` for. */
+        /**
+         * Today's first notice, under the first id `boardEgg` says `wanted`
+         * for. One without carries no "???" at all: no rescued Pokémon either.
+         */
         function eggJob(wanted: boolean): PmdMissionDoc {
             const base = job(TODAY);
             const mission = base.missionJson as unknown as Mission;
             for (let i = 0; ; i++) {
                 const id = `daily-${TODAY}-e${i}`;
-                if (boardEgg({ ...mission, id }) === wanted) {
+                if (boardEgg({ ...mission, id }) === wanted && boardRecruit({ ...mission, id }) === null) {
                     return { ...base, id, missionJson: { ...mission, id } } as unknown as PmdMissionDoc;
                 }
             }

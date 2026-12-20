@@ -146,6 +146,31 @@ describe('the move wheel names each spoke with everything its card shows', () =>
     });
 });
 
+describe('each spoke shows its move’s rank (doc 87 §7; player request 2026-12-18)', () => {
+    it('draws the chip and bar, compact, beside the PP, and says the rank in the spoke’s name', () => {
+        const view = render([{ name: 'Tackle', currentPp: 12, maxPp: 35, rankPoints: 32 }]);
+        const meter = view.spoke('up').querySelector('.facts app-move-rank-meter')!;
+        expect(meter).not.toBeNull();
+        expect(meter.classList).toContain('compact');
+        expect(meter.querySelector('.chip')?.textContent?.trim()).toBe('R2');
+        expect(view.visible('up', '.pp')).toBe('12/35');
+        expect(view.name('up')).toBe('Tackle, 12 of 35 PP, Rank 2 of 5, 32 of 50 points');
+        view.close();
+    });
+
+    it('shows no rank without the team’s points, nor on a move that does not rank', () => {
+        const view = render([
+            { name: 'Tackle', currentPp: 12, maxPp: 35 },
+            { name: 'Growl', currentPp: 40, maxPp: 40, rankPoints: 40 },
+        ]);
+        for (const dir of ['up', 'right'] as const) {
+            expect(view.spoke(dir).querySelector('app-move-rank-meter')).toBeNull();
+            expect(view.name(dir)).not.toContain('Rank');
+        }
+        view.close();
+    });
+});
+
 describe('the wheel opened from the phone bar’s More card (doc 69 §7, H10)', () => {
     it('opens latched: releasing Q does not close it, a spoke or Escape does', () => {
         const { host, fixture, close } = render([{ name: 'Tackle', currentPp: 10, maxPp: 10 }]);
