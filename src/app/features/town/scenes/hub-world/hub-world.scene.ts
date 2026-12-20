@@ -382,7 +382,8 @@ import type { GhostLabelView } from '../district/town-peers';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { seededStatus, type PmdSeededRecord } from '../../../../shared/lib/records/seeded-records';
-import { seededGateId, seededModeOfGateId } from '../../../dungeon/lib/seeded-run';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
+import { seededGateId, seededModeOfGateId, seededRunRefusal, seededServerGeneratorLine } from '../../../dungeon/lib/seeded-run';
 import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/generator-version';
 import type { SeededResultData } from '../../../dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component';
 import { DailyCycleService } from '../../../../core/services/daily-cycle/daily-cycle.service';
@@ -5661,7 +5662,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * Solo by rule: nothing is broadcast, and the copies or the preset never
      * touch a team awaiting rescue, so neither the SOS block nor a parked
      * run's offer applies (the Pit's rule). The generator pin's refusal is
-     * said, and nothing is begun.
+     * said, and nothing is begun. A fresh attempt checks it on this device
+     * before the server's open (#7345), so a build ahead of the day's pin
+     * names the day its floors start, and is never told to reload.
      */
     private async launchSeeded(mode: SeededRunMode): Promise<void> {
         // Fetched on the first press, not with the square: the boot closure
@@ -5675,7 +5678,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
             return;
         }
-        const { seededKeyFor, seededResumeOf, seededRunOfAttempt, seededStartOf } = entry;
+        const { seededKeyFor, seededResumeOf, seededRunForKey, seededRunOfAttempt, seededStartOf } = entry;
         const clientKey = seededKeyFor(mode, this.storyClock);
         // An end the server never answered goes again before anything new
         // opens (SR-5). Not awaited: it decides nothing here.
@@ -5710,18 +5713,27 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             const run = seededRunOfAttempt(mode, resumed);
             start = run ? { run, attempt: resumed } : null;
         } else {
+            // The generator pin first, on this device (#7345): a build that
+            // cannot play the key's run says why (an older one reloads, a
+            // newer one names the day its floors start) before anything is
+            // asked of the server, so a signed-in player's open is never
+            // spent on a run this build would refuse.
+            const clientRun = seededRunForKey(mode, clientKey);
+            const local = clientRun ? seededRunRefusal(clientRun, GENERATOR_VERSION) : null;
+            if (local) {
+                await this.saySeededLine(local);
+                return;
+            }
             // Doc 87 §5.2: a signed-in player's attempt is opened on the
             // server and plays its seed; a guest plays the released seed;
             // with no answer it plays as phase 1, never recorded.
             const source = await this.seededAttempts.source(mode);
             if (source.kind === 'refused') {
-                await this.sayStory([
-                    this.storyText(
-                        source.code === 'seeded.daily-spent'
-                            ? 'story.hub.seeded.daily_spent_account'
-                            : 'story.hub.seeded.server_generator',
-                    ),
-                ]);
+                await this.saySeededLine(
+                    source.code === 'seeded.daily-spent'
+                        ? { key: 'story.hub.seeded.daily_spent_account' }
+                        : seededServerGeneratorLine(clientRun, GENERATOR_VERSION),
+                );
                 return;
             }
             start = seededStartOf(mode, clientKey, source);
@@ -5742,8 +5754,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                   : undefined,
         );
         if (refusal) {
-            const params = Object.fromEntries(Object.entries(refusal.params ?? {}).map(([name, value]) => [name, String(value)]));
-            await this.sayStory([this.storyText(refusal.key, params)]);
+            await this.saySeededLine(refusal);
             return;
         }
         if (!resumed) {
@@ -5768,6 +5779,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             }
         }
         void this.changeScene();
+    }
+
+    /** Say a seeded run's line (a refusal, the server's no) in the story box. */
+    private async saySeededLine(line: LogLine): Promise<void> {
+        const params = Object.fromEntries(Object.entries(line.params ?? {}).map(([name, value]) => [name, String(value)]));
+        await this.sayStory([this.storyText(line.key, params)]);
     }
 
     /**
