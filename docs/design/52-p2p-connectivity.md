@@ -771,7 +771,19 @@ endpoint answers.
   still offers **Resume** on a co-op run while the party is live, which
   solo-resumes and broadcasts a competing `runStart`. Ticket 7 hides that
   while a rejoin is in flight. Whether Resume of a co-op run should ever
-  broadcast is a separate question, not answered here.
+  broadcast was a separate question. **Decided (owner, 2026-12-19):** it
+  broadcasts, and the run goes to the party that was in it when it was
+  parked; everyone else gets the normal invite. Built that way: Resume (from
+  the board, the gate or the unfinished-run offer) sends the same `runStart`
+  it always did, and the receiver tells which side it is on from its own
+  save. A member holding its own parked copy of the run (same dungeon and
+  seed, `classifyRejoinFollow`'s `own`) follows on the spot, bag and team
+  included. A member with none gets the Follow / Stay prompt every other town
+  map asks (`TownRunFollow`), in the square too, saying it is a run they were
+  not in and naming the floor (`squareRunStartWay`, `rejoin-follow.ts`). A
+  member with a different run parked there gets the follow's own question
+  (bank and follow, or stay), which is already an invite. A fresh start still
+  takes the square's members on the spot.
 - **The floor host coin flip (§3.3 cause 3) reaches past reloads.** Any cold
   joiner, not only a reloader, can win the election and reset a live floor.
   `floor-rejoin.spec.ts` never tests a joiner that sorts lowest.
