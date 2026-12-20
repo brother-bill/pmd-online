@@ -5116,6 +5116,12 @@
                 "select_hint": "Select mode: press Pokémon to mark them, then Set free.",
                 "select_on": "Select mode on. Pressing a Pokémon marks it to set free.",
                 "select_off": "Select mode off. Marks cleared.",
+                "select_page": "Select this page",
+                "unselect_page": "Unmark this page",
+                "select_page_done": "{{count}} Pokémon on this page marked to set free.",
+                "select_page_done_starred": "{{count}} Pokémon on this page marked to set free. Starred Pokémon were left unmarked: press one to mark it.",
+                "select_page_none": "Nobody on this page is marked at once. Starred Pokémon and the party are marked one by one.",
+                "unselect_page_done": "Marks on this page cleared.",
                 "button_count": "Set free ({{count}})",
                 "refused_leader": "The leader cannot be set free. Make another Pokémon leader first.",
                 "done_stored": "{{count}} Pokémon set free. Held items went to storage: {{items}}."
