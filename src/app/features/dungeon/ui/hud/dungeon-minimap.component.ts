@@ -332,10 +332,14 @@ interface WallLayer {
             [class.small]="size() === 'small'"
             [class.hidden]="size() === 'hidden'">
             <!-- The map is a button (owner 2026-12-04): a click or a tap
-                 walks the leader to that spot, and in HUD focus mode (F6 or
-                 R3, or Shift+M / L3 straight here) the arrows or the d-pad
-                 move a cursor and Enter, Space or A walks to it. mousedown
-                 is cancelled so a click leaves focus with the game, where
+                 walks the leader to that spot. By keyboard or pad it is a
+                 group with an opt-in (doc 86 §2.3, §6 row 3): F6, R3 or a
+                 Tab lands on the map with no cursor, Enter, Space or A
+                 brings the cursor up on the leader, the arrows or the
+                 d-pad move it, Enter, Space or A walks to it, and Escape
+                 or B puts it away again. Shift+M / L3 is the walk key, so
+                 it lands with the cursor already up. mousedown is
+                 cancelled so a click leaves focus with the game, where
                  Space attacks, as the party panel's collapse tab does. -->
             <button
                 type="button"
@@ -346,7 +350,6 @@ interface WallLayer {
                 [attr.aria-label]="t('dungeon.hud.map.label')"
                 aria-describedby="dhud-map-hint"
                 (mousedown)="$event.preventDefault()"
-                (focus)="onMapFocus()"
                 (blur)="cursor.set(null)"
                 (keydown)="onMapKey($event)"
                 (click)="onMapClick($event)">
@@ -544,8 +547,9 @@ export class DungeonMinimapComponent implements OnDestroy {
     readonly walk = output<GridPosition>();
 
     /**
-     * The walk-to cursor, while the map has focus (null otherwise). It starts
-     * on the leader and rests only on explored tiles (`stepMapCursor`).
+     * The walk-to cursor, while the player has opted in to it on the
+     * focused map (null otherwise, doc 86 §2.3). It starts on the leader and
+     * rests only on explored tiles (`stepMapCursor`).
      */
     readonly cursor = signal<GridPosition | null>(null);
 
@@ -627,22 +631,49 @@ export class DungeonMinimapComponent implements OnDestroy {
         return typeof value === 'string' ? value : key;
     }
 
-    /** Focus on the map (HUD focus mode, Shift+M or L3): the cursor starts on the leader. */
-    protected onMapFocus(): void {
-        if (this.blinded() || this.cursor()) return;
+    /**
+     * Opt in to the cursor (doc 86 §2.3): it comes up on the leader. Enter,
+     * Space or A on the focused map with no cursor up, and the overlay's
+     * Shift+M / L3, which is the walk key itself. False when there is
+     * nothing to put it on (blinded, no leader) or it is already up.
+     */
+    optIn(): boolean {
+        if (this.blinded() || this.cursor()) return false;
         const leader = this.store.entities().find(e => e.isPlayer)?.position;
-        if (leader) this.cursor.set({ x: leader.x, y: leader.y });
+        if (!leader) return false;
+        this.cursor.set({ x: leader.x, y: leader.y });
+        return true;
     }
 
     /**
-     * The arrows move the cursor (the d-pad arrives here as arrow keys, from
-     * the overlay's focus pad). Handled, they go no further, so the overlay
-     * does not step to the next control as it does for a plain button.
+     * Opt out: the cursor goes, and focus stays on the map (Escape here,
+     * or the pad's B through the overlay). False when no cursor was up, so
+     * Escape or B goes on to leave HUD focus mode as it does elsewhere.
+     */
+    optOut(): boolean {
+        if (!this.cursor()) return false;
+        this.cursor.set(null);
+        return true;
+    }
+
+    /**
+     * With the cursor up, the arrows move it (the d-pad arrives here as
+     * arrow keys, from the overlay's focus pad) and Escape puts it away.
+     * Handled, they go no further, so the overlay neither steps to the next
+     * control nor leaves focus mode. With no cursor up nothing here is
+     * answered: the arrows do nothing on the map until Enter opts in.
      */
     protected onMapKey(event: KeyboardEvent): void {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key === 'Escape') {
+            if (!this.optOut()) return;
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
         const step = MAP_CURSOR_KEYS[event.key];
         const from = this.cursor();
-        if (!step || !from || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (!step || !from) return;
         event.preventDefault();
         event.stopPropagation();
         const explored = this.explored();
@@ -651,12 +682,14 @@ export class DungeonMinimapComponent implements OnDestroy {
 
     /**
      * A press on the map. A click with no pointer behind it (Enter or Space
-     * on the focused map, or the focus pad's Ⓐ, both `detail` 0) walks to
-     * the cursor; a mouse click or a tap walks to the tile under it. The
-     * leader's own tile is nothing to walk to.
+     * on the focused map, or the focus pad's Ⓐ, both `detail` 0) opts in
+     * to the cursor when it is not up, and walks to it when it is; a mouse
+     * click or a tap walks to the tile under it. The leader's own tile is
+     * nothing to walk to.
      */
     protected onMapClick(event: MouseEvent): void {
         if (this.blinded()) return;
+        if (event.detail === 0 && this.optIn()) return;
         const tile = event.detail === 0 ? this.cursor() : this.tileUnder(event);
         const leader = this.store.entities().find(e => e.isPlayer)?.position;
         if (!tile || (leader && leader.x === tile.x && leader.y === tile.y)) return;
