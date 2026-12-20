@@ -11,15 +11,18 @@ import { ItemUseHandler } from './item-use-handler';
 import { PPTracker } from './pp-tracker';
 import {
     STATUS_META,
+    STATUS_SLOTS,
     StatusEngine,
     curableByWonderTile,
     getStatuses,
     hasAfflictingStatus,
     hasDropeye,
     hasStatus,
+    isInvisibleToEnemies,
     isSlipped,
     statusTraversal,
 } from './status-engine';
+import { describeStatus } from '../status/describe-status';
 import { canEnterTile, traversalOf, type SecondaryTerrainKind } from './terrain-traversal';
 import { createEntityStats } from './entity-stats-factory';
 import { EntityGrid } from './entity-grid';
@@ -287,7 +290,9 @@ describe('Dropeye (the Dropeye Seed)', () => {
             expect(visibleTiles(state({ darkness, lit: true, dropeye: true }), VIEWER).radius, darkness)
                 .toBe(BALANCE.darknessSightTiles[darkness]);
         }
-        // Both at once: Blinker's smaller box.
+        // Both flags at once: Blinker's smaller box. No pair of statuses can
+        // raise both any more (they share a slot, below); the rule stays so
+        // the box never widens if a second source of either ever does.
         expect(visibleTiles(state({ dropeye: true, blinded: true }), VIEWER).radius).toBe(BALANCE.blinkerSightTiles);
         expect(BALANCE.blinkerSightTiles).toBeLessThan(BALANCE.dropeyeSightTiles);
     });
@@ -361,5 +366,114 @@ describe('the Dropeye Seed and the Slip Seed, eaten and thrown', () => {
     it('wear the Eyedrop and Sleep Seeds’ Info text, with "...?" after it', () => {
         expect(describeItem('dropeye_seed')).toBe(`${describeItem('eyedrop_seed').replace(/[.!]$/, '')}...?`);
         expect(describeItem('slip_seed')).toBe(`${describeItem('sleep_seed').replace(/[.!]$/, '')}...?`);
+    });
+});
+
+describe('Explorers of Sky’s one-slot statuses (doc 06 §3.12)', () => {
+    /**
+     * A fresh StatusEngine that remembers what came off and what was drawn,
+     * so a spec can see the replaced state leave the HUD as well as the body.
+     */
+    function slotHarness() {
+        const removed: string[] = [];
+        const drawn: string[][] = [];
+        const engine = new StatusEngine(() => PINNED);
+        engine.onRemoved = (_entity, type) => void removed.push(type);
+        engine.showIndicator = (_entity, statuses) => void drawn.push(statuses.map(s => s.type));
+        const logged: LogLine[] = [];
+        const addMessage = (key: string | LogLine, params?: LogParams) => void logged.push(toLogLine(key, params));
+        return { engine, removed, drawn, logged, addMessage };
+    }
+
+    /** The Status panel's status rows, by id. */
+    const panelRows = (entity: DungeonEntity) =>
+        describeStatus(entity).modifiers.filter(row => row.source === 'status').map(row => row.id);
+
+    const PAIRS = [
+        ['blinker', 'dropeye'],
+        ['dropeye', 'blinker'],
+        ['slip', 'invisible'],
+        ['invisible', 'slip'],
+    ] as const;
+
+    it.each(PAIRS)('%s gives way to %s: only the new one is held, drawn and listed', (first, second) => {
+        const h = slotHarness();
+        const holder = body('player');
+        // Something outside the slot stays put through the swap.
+        holder.statuses = [status('magnetRise', 5)];
+        expect(h.engine.apply(holder, first, h.addMessage)).toBe(true);
+        h.logged.length = 0;
+
+        expect(h.engine.apply(holder, second, h.addMessage)).toBe(true);
+        expect(getStatuses(holder).map(s => s.type)).toEqual(['magnetRise', second]);
+        expect(h.removed).toEqual([first]);
+        expect(h.drawn.at(-1)).toEqual(['magnetRise', second]);
+        expect(panelRows(holder)).toEqual(['status.magnetRise', `status.${second}`]);
+        // The new state's own line is the news; the old one leaves quietly.
+        expect(h.logged.map(line => line.key)).toEqual([`dungeon.log.status.${second}.applied`]);
+    });
+
+    it('the new state runs its own clock, not what was left of the old one', () => {
+        const h = slotHarness();
+        const holder = body('player');
+        holder.statuses = [status('blinker', 1)];
+        h.engine.apply(holder, 'dropeye');
+        const turns = getStatuses(holder)[0]!.turnsLeft;
+        expect(turns).toBeGreaterThanOrEqual(BALANCE.dropeyeTurns.min);
+        expect(turns).toBeLessThanOrEqual(BALANCE.dropeyeTurns.max);
+
+        holder.statuses = [status('slip')];
+        h.engine.apply(holder, 'invisible');
+        expect(getStatuses(holder)).toEqual([expect.objectContaining({ type: 'invisible', turnsLeft: BALANCE.invisibleTurns })]);
+    });
+
+    it('each replacement carries its rule with it: sight, water, being walked past', () => {
+        const h = slotHarness();
+        const holder = body('player');
+        h.engine.apply(holder, 'slip');
+        expect(isSlipped(holder)).toBe(true);
+        h.engine.apply(holder, 'invisible');
+        expect(isSlipped(holder)).toBe(false);
+        expect(isInvisibleToEnemies(holder)).toBe(true);
+        expect(statusTraversal(holder).water).toBe(false);
+        h.engine.apply(holder, 'slip');
+        expect(isInvisibleToEnemies(holder)).toBe(false);
+        expect(statusTraversal(holder).water).toBe(true);
+
+        h.engine.apply(holder, 'blinker');
+        h.engine.apply(holder, 'dropeye');
+        expect(hasStatus(holder, 'blinker')).toBe(false);
+        expect(hasDropeye(holder)).toBe(true);
+    });
+
+    it('the same state again is refused, and keeps the clock it had', () => {
+        const h = slotHarness();
+        const holder = body('player');
+        holder.statuses = [status('dropeye', 12)];
+        expect(h.engine.apply(holder, 'dropeye', h.addMessage)).toBe(false);
+        expect(getStatuses(holder)).toEqual([status('dropeye', 12)]);
+        expect(h.removed).toEqual([]);
+    });
+
+    it('a Dropeye Seed eaten under a Wander Gummi’s Blinker, then a Blinker Seed thrown back', async () => {
+        const eater = body('player');
+        const h = harness(['wander_gummi', 'dropeye_seed']);
+        await h.handler.useItem('wander_gummi', eater, h.context);
+        expect(getStatuses(eater).map(s => s.type)).toEqual(['blinker']);
+        await h.handler.useItem('dropeye_seed', eater, h.context);
+        expect(getStatuses(eater).map(s => s.type)).toEqual(['dropeye']);
+
+        const thrower = body('ally-1', { position: { x: 3, y: 5 } });
+        const back = harness(['blinker_seed'], p => (p.x === 5 && p.y === 5 ? eater : undefined));
+        expect(await back.handler.throwItem('blinker_seed', thrower, back.context)).toBe(true);
+        expect(getStatuses(eater).map(s => s.type)).toEqual(['blinker']);
+    });
+
+    it('every slot is minor statuses only, each in one slot', () => {
+        // A major in a slot would meet the one-major check first; a status in
+        // two slots would take off a state its own slot does not hold.
+        const all = STATUS_SLOTS.flat();
+        expect(new Set(all).size).toBe(all.length);
+        for (const type of all) expect(STATUS_META[type].major, type).toBe(false);
     });
 });

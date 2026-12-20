@@ -1977,6 +1977,37 @@ function isItemImmune(entity: DungeonEntity, type: StatusType): boolean {
 }
 
 /**
+ * Explorers of Sky's one-slot statuses that this table models (doc 06
+ * §3.12). Sky's `statuses` struct (pmdsky-debug) keeps each of these
+ * families in ONE field, so a Pokémon holds at most one of a family, and a
+ * new one written into the field replaces the one already there:
+ *
+ *  - `blinded_class_status`: Blinker, Cross-Eyed, Eyedrops, Dropeye, in
+ *    that order. Cross-Eyed and Eyedrops are not modeled, so the row here
+ *    is Blinker and Dropeye.
+ *  - `invisible_class_status`: Invisible, Transformed, Mobile, Slip, in
+ *    that order. Transformed and Mobile are not modeled, so the row here
+ *    is Invisible and Slip.
+ *
+ * The same status again is still refused (`statusRefused`'s "already up"),
+ * as Sky's inflict routines log "already" for the value the field holds.
+ * A family member that IS refused (an immunity, a boss's block) leaves the
+ * one already there alone. The replaced state comes off quietly: the new
+ * state's own line is the news, as with Nightmare over a sleep.
+ * (Y-Ray Specs blindness is derived from the hand, not a status, so it
+ * sits outside the slot.)
+ */
+export const STATUS_SLOTS: readonly (readonly StatusType[])[] = [
+    ['blinker', 'dropeye'],
+    ['invisible', 'slip'],
+];
+
+/** The one-slot family `type` belongs to (`STATUS_SLOTS`), if any. */
+export function statusSlotOf(type: StatusType): readonly StatusType[] | undefined {
+    return STATUS_SLOTS.find(slot => slot.includes(type));
+}
+
+/**
  * The sleeps a new `type` would take off its holder rather than be refused
  * by. Nightmare is the one major that lands ON a sleeper: a bad dream is
  * something that happens to somebody already asleep, and both of its
@@ -1988,11 +2019,16 @@ function isItemImmune(entity: DungeonEntity, type: StatusType): boolean {
  * reason read the other way round: it takes the sleep (or the drowsiness)
  * OFF, which is how Uproar wakes a room. Being minor, it can never be
  * refused by the one-major check, so only the refusals before it matter.
- * Nothing else in the table supersedes anything.
+ *
+ * The third case is a one-slot family (`STATUS_SLOTS`): Dropeye takes a
+ * Blinker off and Blinker a Dropeye, Slip takes Invisible off and Invisible
+ * Slip. Nothing else in the table supersedes anything.
  */
 function supersededBy(entity: DungeonEntity, type: StatusType): StatusType[] {
     if (type === 'nightmare') return SLEEP_STATUSES.filter(s => s !== 'nightmare' && hasStatus(entity, s));
     if (type === 'sleepless') return SLEEPLESS_BLOCKS.filter(s => hasStatus(entity, s));
+    const slot = statusSlotOf(type);
+    if (slot) return slot.filter(s => s !== type && hasStatus(entity, s));
     return [];
 }
 
@@ -2149,9 +2185,10 @@ export class StatusEngine {
         if (statusRefused(entity, type, source, data, this.getWeather?.(), this.getFloorBodies?.())) return refuse();
 
         entity.statuses ??= [];
-        // Nightmare and Sleepless take the sleep they supersede OFF (see
-        // `supersededBy`), only now that nothing refused them, so a refusal
-        // never costs the victim the sleep it already had.
+        // Nightmare and Sleepless take the sleep they supersede OFF, and a
+        // one-slot status the other member of its slot (see `supersededBy`),
+        // only now that nothing refused them, so a refusal never costs the
+        // holder the state it already had.
         const superseded = supersededBy(entity, type);
         for (const slept of superseded) this.remove(entity, slept);
         if (type === 'sleepless' && superseded.length > 0) {
