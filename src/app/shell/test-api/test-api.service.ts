@@ -4716,6 +4716,14 @@ export class TestApiService implements TestApiHookSink {
                     .sort((a, b) => a.x - b.x || a.y - b.y),
                 claimed: [...this.floorSync.claimedTiles()].sort(),
             }),
+            /**
+             * The rescue and delivery clients standing on this floor, so a
+             * probe can walk the leader up to one and finish a request the
+             * way a player does ("Leave the dungeon?", Discord 2026-12-19).
+             */
+            missionClients: () =>
+                (this.turnEngine?.missionClients() ?? [])
+                    .sort((a, b) => a.x - b.x || a.y - b.y),
 
             /**
              * What THIS client believes about the floor's traps, and what the
