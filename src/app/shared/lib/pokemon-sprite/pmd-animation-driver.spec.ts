@@ -7,6 +7,7 @@ import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-
 import { BALANCE } from '../../config/balance.config';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { PMDAnimationDriver, setPokemonBaseTint } from './pmd-animation-driver';
+import { ENTITY_SHADOW_TINT } from '../../config/entity-shadow.config';
 import { tileToWorld } from '../../config/dungeon-grid/dungeon.config';
 import { dungeonActorDepth, dungeonPropDepth, enableDungeonYSort } from './dungeon-depth';
 import type { Direction8 } from '../../types/grid';
@@ -655,5 +656,74 @@ describe('PMDAnimationDriver, a sheet short of a direction (Farigiraf, 2026-12-1
         driver.setIdle('left');
         expect(sprite.anims.currentAnim!.key).toMatch(/_Sleep_down$/);
         expect(driver.facing).toBe('left');
+    });
+});
+
+describe('PMDAnimationDriver shadow tone (team shadows, owner 2026-12-19)', () => {
+    const FILL = 1;
+    const MULTIPLY = 0;
+
+    it('fills a team shadow yellow on its first play and leaves the body untinted', async () => {
+        const { driver, sprite, shadow, tints } = await setup();
+        const setMode = vi.spyOn(shadow, 'setTintMode');
+        driver.setShadowTone('team');
+        // Still hidden until a play gives it a frame.
+        expect(shadow.visible).toBe(false);
+        driver.setIdle('down');
+        expect(shadow.visible).toBe(true);
+        expect(shadow.tintTopLeft).toBe(ENTITY_SHADOW_TINT.team);
+        expect(shadow.tintMode).toBe(FILL);
+        expect(setMode).toHaveBeenCalledWith(FILL);
+        expect(tints[1]).not.toHaveBeenCalled();
+        expect(sprite.tintMode).toBe(MULTIPLY);
+        // Every later play keeps it: a walk and an attack repaint the same fill.
+        driver.playWalk('left');
+        driver.playAttack('up');
+        expect(shadow.tintTopLeft).toBe(ENTITY_SHADOW_TINT.team);
+        expect(shadow.tintMode).toBe(FILL);
+    });
+
+    it('repaints a shadow already on screen at once, and back to the black multiply', async () => {
+        const { driver, shadow } = await setup();
+        driver.setIdle('down');
+        expect(shadow.tintTopLeft).toBe(0x000000);
+        driver.setShadowTone('team');
+        expect(shadow.tintTopLeft).toBe(ENTITY_SHADOW_TINT.team);
+        expect(shadow.tintMode).toBe(FILL);
+        driver.setShadowTone('plain');
+        expect(shadow.tintTopLeft).toBe(0x000000);
+        expect(shadow.tintMode).toBe(MULTIPLY);
+    });
+
+    it('draws a plain shadow exactly as before: black, and its tint mode never touched', async () => {
+        const { driver, shadow } = await setup();
+        const setMode = vi.spyOn(shadow, 'setTintMode');
+        driver.setShadowTone('plain');
+        driver.setIdle('down');
+        driver.playWalk('right');
+        expect(shadow.tintTopLeft).toBe(ENTITY_SHADOW_TINT.plain);
+        expect(setMode).not.toHaveBeenCalled();
+    });
+
+    it('keeps the tone for the shadow a later initSprites builds', async () => {
+        const { driver, sprite, shadow } = await setup();
+        driver.setShadowTone('team');
+        const replacement = driver.initSprites(50, 60);
+        sprite.destroy(); shadow.destroy();
+        driver.setIdle('down');
+        expect(replacement.shadow.tintTopLeft).toBe(ENTITY_SHADOW_TINT.team);
+        expect(replacement.shadow.tintMode).toBe(FILL);
+    });
+
+    it('fills the whole mask, since a multiply would leave its size rings black, red and green', () => {
+        // The sheet's rings (blue, red, green, a white center pixel; measured on
+        // sprites/0025/0000/Walk-Shadow.png, 2026-12-20) under a yellow MULTIPLY:
+        const multiply = (mask: number, tint: number) =>
+            [16, 8, 0].reduce((out, shift) =>
+                out | ((((mask >> shift) & 0xff) * ((tint >> shift) & 0xff) / 255) << shift), 0);
+        const rings = [0x0000ff, 0xff0000, 0x00ff00, 0xffffff];
+        expect(new Set(rings.map(ring => multiply(ring, ENTITY_SHADOW_TINT.team))).size).toBeGreaterThan(1);
+        // ...while black multiplies every ring to the one black (the plain shadow).
+        expect(new Set(rings.map(ring => multiply(ring, ENTITY_SHADOW_TINT.plain)))).toEqual(new Set([0]));
     });
 });
