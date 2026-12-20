@@ -383,6 +383,8 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
                 : 0,
         destinyBond: s => scoreIfAnyTargetLacks(s, 'destinyBond', BALANCE.aiStatusMoveScore),
         healBlock: undefined,
+        // Throat Chop rides a damaging move only; no status move lays it.
+        throatChop: undefined,
 
         // ─── Doc 83 §3.14: the team guards ───
         // Each turns one kind of move from the team in the room, so each is

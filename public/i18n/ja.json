@@ -8164,7 +8164,8 @@
                 "matBlock": "ほかの ポケモンの こうげきわざを ふせぐ。",
                 "dropeye": "へやの なかでも まわり {{tiles}}マス しか みえない（くらい フロアでは その フロアの みえる はんい）。 マップは みられる。",
                 "slip": "みずの うえを あるける。 マグマや おおあなは わたれない。",
-                "charged": "つぎの でんきタイプの わざの ダメージが x{{scalar}}に なる。"
+                "charged": "つぎの でんきタイプの わざの ダメージが x{{scalar}}に なる。",
+                "throatChop": "おとの わざが つかえない。"
             },
             "vitamin": "ドーピングで +{{amount}}",
             "iq-skills": {
@@ -19737,6 +19738,10 @@
                 "charged": {
                     "applied": "{{name}}は でんきを ためこんだ！",
                     "expired": "{{name}}は ためた でんきを ときはなった！"
+                },
+                "throatChop": {
+                    "applied": "{{name}}は おとの わざを ふうじられた！",
+                    "expired": "{{name}}の のどが もとに もどった。"
                 }
             },
             "move": {
@@ -19757,6 +19762,7 @@
                 "tormented": "{{name}}は いちゃもんを つけられている！ {{move}}を 2かい つづけて つかえない！",
                 "link-moved": "{{second}}は {{first}}の した、{{slot}}ばんめに うごいて れんけつした。",
                 "rank-up": "{{move}}が ランク{{rank}}に なった！",
+                "throat-chopped": "{{name}}は じごくづきで のどを やられている！ {{move}}が つかえない！",
                 "repeat-locked": "{{name}}は {{move}}を 2かい つづけて つかえない！"
             },
             "bag": {
@@ -20214,6 +20220,7 @@
                     "taunt": "ちょうはつ",
                     "terrified": "おびえ",
                     "torment": "いちゃもん",
+                    "throatChop": "じごくづき",
                     "repeatLockout": "さっき つかった"
                 },
                 "locked_aria": {
@@ -20223,6 +20230,7 @@
                     "taunt": "ちょうはつ：こうげきわざしか つかえない",
                     "terrified": "おびえ：へんかわざしか つかえない",
                     "torment": "いちゃもん：2かい つづけて つかえない",
+                    "throatChop": "じごくづき：おとの わざが つかえない",
                     "repeatLockout": "さっき つかった：2かい つづけて つかえない"
                 },
                 "more": "ほかの わざ",
@@ -20420,7 +20428,8 @@
                 "matBlock": "たたみがえし",
                 "dropeye": "かすみめ",
                 "slip": "みずわたり",
-                "charged": "じゅうでん"
+                "charged": "じゅうでん",
+                "throatChop": "じごくづき"
             }
         },
         "name": {

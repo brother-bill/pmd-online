@@ -4218,6 +4218,15 @@ export const BALANCE = {
     gastroAcidTurns: { min: 6, max: 8 },
     destinyBondTurns: 11,
     /**
+     * Throat Chop (doc 83 §3.11, #7114): how long its target cannot use a
+     * sound-based move. No Explorers game has the move, and Rescue Team DX's
+     * row names no length, so this is the main series' 2 turns taken one to
+     * one, as §4.9 takes a stage for a move EoS never had. The clock runs at
+     * the end of each round, so a target struck before it acts loses its
+     * sound moves for that action and its next, as in the main series.
+     */
+    throatChopTurns: 2,
+    /**
      * Roar and Whirlwind (EoS), and Circle Throw and Dragon Tail after a
      * landed hit (Gates to Infinity, Super Mystery Dungeon): the target is
      * blown up to this many tiles straight back, and a wall or a Pokémon it

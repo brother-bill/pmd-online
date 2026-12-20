@@ -1084,6 +1084,23 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.charged.applied'),
         expireMsg: msg('dungeon.log.status.charged.expired'),
     },
+
+    // ─── Throat Chop (doc 83 §3.11, #7114) ───
+    // Laid by a landed Throat Chop. Its holder cannot use a sound-based move
+    // (`isSoundMove`), which `canEntityUseMove` refuses as Heal Block refuses
+    // a heal move, so the menu grays the slot. An affliction: a Wonder Tile,
+    // a Heal Seed or a team cure takes it off.
+    throatChop: {
+        label: 'Throat Chop',
+        glyph: '🤐',
+        // A chop, in the Dark type's blue.
+        icon: 'Fist_DarkBlue.None',
+        major: false,
+        duration: [BALANCE.throatChopTurns, BALANCE.throatChopTurns],
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.throatChop.applied'),
+        expireMsg: msg('dungeon.log.status.throatChop.expired'),
+    },
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -1246,6 +1263,9 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     slip: FREE,
     // Charged powers up a move (`chargedPowerScalar`); it takes no action.
     charged: FREE,
+    // Throat Chop shuts the sound moves through `canEntityUseMove`
+    // (`isThroatChopped`); every other action is left alone.
+    throatChop: FREE,
 };
 
 /**
@@ -1726,6 +1746,15 @@ export function isMuzzled(entity: DungeonEntity): boolean {
  */
 export function isHealBlocked(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'healBlock');
+}
+
+/**
+ * Throat Chop (doc 83 §3.11, #7114): its holder cannot use a sound-based
+ * move. Asked by `canEntityUseMove` with `isSoundMove` (move-support.ts), so
+ * the menu grays the slot and the cast is refused, as Heal Block's are.
+ */
+export function isThroatChopped(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'throatChop');
 }
 
 /**

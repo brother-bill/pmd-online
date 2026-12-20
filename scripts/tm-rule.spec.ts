@@ -49,10 +49,11 @@ const KEPT_BY_THE_RULE: readonly string[] = ['Agility', 'Air Slash', 'Bug Buzz']
  * `pnpm run generate:market-items`), which ship from pmd-shared, so the row
  * lands with that regeneration. #6320's check cleared Ice Spinner and Stored
  * Power on 2026-12-13, and they went on sale with theirs. Crash damage on a
- * miss (#6485) cleared Supercell Slam on 2026-12-14, and the screen break
- * (#7114) cleared Psychic Fangs on 2026-12-19; each waits for its own.
+ * miss (#6485) cleared Supercell Slam on 2026-12-14, the screen break
+ * (#7114) cleared Psychic Fangs on 2026-12-19, and Throat Chop's status
+ * (#7114) cleared Throat Chop the same day; each waits for its own.
  */
-const AWAITING_CONTRACTS: readonly string[] = ['Supercell Slam', 'Psychic Fangs'];
+const AWAITING_CONTRACTS: readonly string[] = ['Supercell Slam', 'Psychic Fangs', 'Throat Chop'];
 
 /** The price Sky gives every TM past TM50, which a Scarlet and Violet disc takes. */
 const SCARLET_VIOLET_PRICE = 6500;
@@ -137,7 +138,6 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
     // Held for doc 83: a check that found a difference, or no check yet
     // (doc 06 section 3.11's Open items).
     const held: Record<string, 'differs'> = {
-        'Throat Chop': 'differs',
         'Alluring Voice': 'differs',
         'Burning Jealousy': 'differs',
         'Grassy Glide': 'differs',
@@ -162,7 +162,7 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
         assert.ok(rows.has(move), move);
     }
     // Those still waiting on the regeneration (#6485's Supercell Slam,
-    // #7114's Psychic Fangs) read `same` too (`AWAITING_CONTRACTS`).
+    // #7114's Psychic Fangs and Throat Chop) read `same` too (`AWAITING_CONTRACTS`).
     const waiting = checkIfReached([...AWAITING_CONTRACTS]);
     for (const move of AWAITING_CONTRACTS) assert.equal(waiting.get(move), 'same', move);
 });
