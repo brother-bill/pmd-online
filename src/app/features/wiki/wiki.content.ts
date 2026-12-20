@@ -3009,7 +3009,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         topics: [
             { title: 'The ladder', paragraphs: [
                 `Rank points come from jobs, side quests, rescues and first clears, and the table below says how many each pays. A job pays when you turn it in at the bulletin board; a finished rescue is turned in for you when you are back in the square. The one thing that takes points away is stealing from a Kecleon shop: ${BALANCE.kecleonTheftRpPenaltyPer100} points for every 100 Poké of loot, rounded up, at most ${BALANCE.kecleonTheftRpPenaltyCap}, and never below zero. Rank changes in town, not during a run.`,
-                'Each rank opens more: a bigger bag, more room in Kangaskhan’s storage, a better chance that a wild Pokémon asks to join, and more stalls at the Trade Post. Reaching a rank also pays its reward once. The ladder table lists all four for every rank.',
+                `Each rank opens more: a bigger bag, more room in Kangaskhan’s storage, a better chance that a wild Pokémon asks to join, and more stalls at the Trade Post. Reaching a rank also pays its reward once: drop below it and climb back, and you get ${BALANCE.rankRepeatReward.qty === 1 ? 'one' : BALANCE.rankRepeatReward.qty} ${getItemDef(BALANCE.rankRepeatReward.itemId)?.name ?? 'item'} instead. The ladder table lists all four for every rank.`,
                 ...(RANK_BADGE_GLYPH.length ? [`${listAnd(RANK_BADGE_GLYPH)} still show an emoji badge.`] : []),
             ], table: RP_SOURCE_TABLE, extraTable: RANK_TABLE },
             { title: 'The bulletin board', bullets: [

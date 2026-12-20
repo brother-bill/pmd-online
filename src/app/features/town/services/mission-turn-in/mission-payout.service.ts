@@ -11,7 +11,8 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import type { NewEgg } from '../../../../shared/lib/records/egg-records';
 import { EggService, type EggReceipt } from '../egg.service';
 import { rankBadgeView } from '../../../../shared/config/rank.config';
-import type { RankTier } from '../../../../shared/config/rank.config';
+import type { RankUp } from '../../../../shared/lib/rank/rank-rewards';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { StoryTextDialogComponent } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 
@@ -26,7 +27,7 @@ export interface MissionPayment {
     /** Item names, in the order paid: the job's own, the SOS offer, a treasure. */
     itemNames: string[];
     /** Rank tiers the RP crossed; their ceremony is `showRankUps`. */
-    crossed: RankTier[];
+    crossed: RankUp[];
     /**
      * What became of the notice's Egg (doc 91 §3.4): in the bag, in the Eggs
      * tab, refused because one is already held, or received before. Null
@@ -172,7 +173,7 @@ export class MissionPayoutService {
         missionId: string,
         reward: { money: number; rp: number; flags: readonly string[] },
         record: PmdMissionClaim,
-    ): Promise<RankTier[] | null> {
+    ): Promise<RankUp[] | null> {
         const claim = await this.save.claimMissionReward(missionId, reward);
         if (!claim) return null;
         if (!(await this.save.setMissionStatus(missionId, 'claimed', record))) return null;
@@ -184,7 +185,7 @@ export class MissionPayoutService {
      * The rank-up ceremony, one story box per tier crossed. Resolves when
      * the last one closes.
      */
-    async showRankUps(crossed: readonly RankTier[]): Promise<void> {
+    async showRankUps(crossed: readonly RankUp[]): Promise<void> {
         const closings = crossed.map(tier => {
             const lines = [
                 this.t('story.board.rank-up.congrats'),
@@ -194,9 +195,13 @@ export class MissionPayoutService {
                 // sentence still names the tier, which is what a screen
                 // reader gets.
                 { text: this.t('story.board.rank-up.now', { rank: tier.name }), badge: rankBadgeView(tier.tier) },
-                tier.rewardMoney > 0
-                    ? this.t('story.board.rank-up.reward', { money: tier.rewardMoney, slots: tier.bagSlots })
-                    : this.t('story.board.rank-up.bag', { slots: tier.bagSlots }),
+                // A tier climbed back into pays its prize once per save
+                // (owner 2026-12-19); the line names the small item instead.
+                tier.repeat
+                    ? this.t('story.board.rank-up.repeat', { item: getItemDef(BALANCE.rankRepeatReward.itemId)?.name ?? BALANCE.rankRepeatReward.itemId, slots: tier.bagSlots })
+                    : tier.rewardMoney > 0
+                        ? this.t('story.board.rank-up.reward', { money: tier.rewardMoney, slots: tier.bagSlots })
+                        : this.t('story.board.rank-up.bag', { slots: tier.bagSlots }),
             ];
             const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData, StoryTextResult>(
                 StoryTextDialogComponent,

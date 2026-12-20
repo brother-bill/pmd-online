@@ -5077,6 +5077,13 @@ export const BALANCE = {
      */
     kecleonTheftRpPenaltyPer100: 2,
     kecleonTheftRpPenaltyCap: 60,
+    /**
+     * A rank tier's money and items are paid once per save (owner
+     * 2026-12-19, Discord #bugs 12-18: steal, drop a tier, climb back, and
+     * the tier paid again). Climbing back into a tier already paid gives
+     * this instead, about an Escape Orb's worth (`rankUpsFor`).
+     */
+    rankRepeatReward: { itemId: 'escape_orb', qty: 1 },
 
     /**
      * White impact flashes: each preset is the NOMINAL length in ms that
