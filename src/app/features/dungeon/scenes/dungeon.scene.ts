@@ -6725,20 +6725,8 @@ export class DungeonScene extends BaseScene {
                 return;
             }
             if (!data.entityId.startsWith('outlaw-')) return;
-            const missionId = data.entityId.slice('outlaw-'.length);
             say('dungeon.log.mission.outlaw-defeated');
-            if (this.session.isActive()) {
-                this.floorSync.reportMissionCompleted(missionId);
-                return;
-            }
-            // Not awaited (a bus handler), but not fire-and-forget either:
-            // the write rides SaveService's mission queue, so a claim at the
-            // board is ordered after it and a late one cannot undo a claim.
-            if (this.ownsMission(missionId)) {
-                void this.saveService.completeMission(missionId, { defeated: true });
-            }
-            this.markMissionObjectiveDone(missionId);
-            this.requestLeave.queue('done');
+            this.settleOutlawDefeat(data.entityId.slice('outlaw-'.length));
         });
 
         this.onBus(AppEvents.MISSION_CLIENT_REACHED, data => {
@@ -6839,48 +6827,7 @@ export class DungeonScene extends BaseScene {
             this.sendTeammateRevive(data.peerId, data.itemKey);
         });
 
-        this.onBus(AppEvents.ITEM_PICKED_UP, data => {
-            // MP first-claim arbitration (doc 10 §2): optimistic + rollback
-            if (this.session.isActive()) {
-                this.floorSync.claimItem(
-                    { x: data.x, y: data.y },
-                    data.itemKey,
-                    data.count,
-                    data.missionId,
-                );
-            }
-            // Owner-routed plan items settle only after the host confirms
-            // the exact physical instance. Solo has no arbitration step.
-            if (data.missionId) {
-                if (!this.session.isActive()) {
-                    this.recordFoundMissionItem(data.missionId, data.itemKey);
-                }
-                return;
-            }
-            // ONE pickup satisfies ONE job (owner, 2026-09-23): the oldest
-            // of ours still wanting this item. It used to mark every
-            // same-item job in the dungeon found, so two Mt. Thunder jobs
-            // were both paid for one item. The scene's copy of the doc is
-            // updated at once, so a second pickup this turn picks the next.
-            const satisfied = missionForPickup(
-                // Owner-aware plan jobs are tied to their staged physical
-                // instance; an ordinary berry cannot satisfy one while
-                // leaving its quest berry free to become extra loot.
-                this.activeMissions.filter(entry => !(entry.ownerPeerIds?.length)),
-                data.itemKey,
-            );
-            if (satisfied) {
-                (this.foundMissionItems ??= new Set<string>()).add(satisfied.mission.id);
-                this.dungeonTurnStore.addMessage('dungeon.log.mission.item-found');
-                satisfied.doc = {
-                    ...satisfied.doc,
-                    progress: { ...satisfied.doc.progress, found: true },
-                };
-                void this.saveService.updateMissionProgress(satisfied.mission.id, {
-                    found: true,
-                });
-            }
-        });
+        this.onBus(AppEvents.ITEM_PICKED_UP, data => this.onItemPickedUp(data));
 
         this.onBus(AppEvents.PLAY_ANIMATION, data => {
             if (!this.player?.sprite) return;
@@ -13420,6 +13367,44 @@ export class DungeonScene extends BaseScene {
         );
     }
 
+    /** The leader picked an item up: its party claim, and any find-item job it satisfies. */
+    private onItemPickedUp(data: EventMap[typeof AppEvents.ITEM_PICKED_UP]): void {
+        // MP first-claim arbitration (doc 10 §2): optimistic + rollback
+        if (this.session.isActive()) {
+            this.floorSync.claimItem(
+                { x: data.x, y: data.y },
+                data.itemKey,
+                data.count,
+                data.missionId,
+            );
+        }
+        // Owner-routed plan items settle only after the host confirms
+        // the exact physical instance. Solo has no arbitration step.
+        if (data.missionId) {
+            if (!this.session.isActive()) {
+                this.recordFoundMissionItem(data.missionId, data.itemKey);
+            }
+            return;
+        }
+        // ONE pickup satisfies ONE job (owner, 2026-09-23): the oldest
+        // of ours still wanting this item. It used to mark every
+        // same-item job in the dungeon found, so two Mt. Thunder jobs
+        // were both paid for one item. The scene's copy of the doc is
+        // updated at once, so a second pickup this turn picks the next.
+        const satisfied = missionForPickup(
+            // Owner-aware plan jobs are tied to their staged physical
+            // instance; an ordinary berry cannot satisfy one while
+            // leaving its quest berry free to become extra loot.
+            this.activeMissions.filter(entry => !(entry.ownerPeerIds?.length)),
+            data.itemKey,
+        );
+        // The same record as a tagged quest item's, "Leave the
+        // dungeon?" included. A solo job's item is staged untagged, so
+        // this is the path every solo find-item takes; it used to write
+        // the evidence here by hand and never ask (Discord 2026-12-19).
+        if (satisfied) this.recordFoundMissionItem(satisfied.mission.id, data.itemKey);
+    }
+
     /** Record exact find-item evidence; terminal collapse removes it again. */
     private recordFoundMissionItem(missionId: string, itemKey: string): void {
         if (this.foundMissionItems?.has(missionId)) return;
@@ -13665,6 +13650,26 @@ export class DungeonScene extends BaseScene {
         if (offerLeave) this.requestLeave.queue('done', missionId);
     }
 
+    /**
+     * An outlaw fell. In a party the host orders the completion for everyone
+     * (`onMissionCompleted`); solo it is settled here, and either way it ends
+     * in "Leave the dungeon?".
+     */
+    private settleOutlawDefeat(missionId: string): void {
+        if (this.session.isActive()) {
+            this.floorSync.reportMissionCompleted(missionId);
+            return;
+        }
+        // Not awaited (a bus handler), but not fire-and-forget either:
+        // the write rides SaveService's mission queue, so a claim at the
+        // board is ordered after it and a late one cannot undo a claim.
+        if (this.ownsMission(missionId)) {
+            void this.saveService.completeMission(missionId, { defeated: true });
+        }
+        this.markMissionObjectiveDone(missionId);
+        this.requestLeave.queue('done', missionId);
+    }
+
     /** Settle an escort's shared arrival; only the mission owner writes the ledger. */
     private settleEscortCompletion(missionId: string): void {
         const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
@@ -13678,7 +13683,7 @@ export class DungeonScene extends BaseScene {
             void this.saveService.completeMission(missionId, { escorted: true });
         }
         this.markMissionObjectiveDone(missionId);
-        this.requestLeave.queue('done');
+        this.requestLeave.queue('done', missionId);
     }
 
     /** Save writes are the mission OWNER's job (doc 10 §2 owner authority). */
@@ -13936,13 +13941,9 @@ export class DungeonScene extends BaseScene {
                     if (multiplayer) {
                         this.pendingEscortCompletions.push(mission.id);
                     } else {
-                        this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-arrived', {
-                            name: mission.client,
-                        });
-                        this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-complete');
-                        void this.saveService.completeMission(mission.id, { escorted: true });
-                        this.markMissionObjectiveDone(mission.id);
-                        this.requestLeave.queue('done');
+                        // The party's ordered arrival and a solo one are
+                        // the same settlement, "Leave the dungeon?" included.
+                        this.settleEscortCompletion(mission.id);
                     }
                     this.allyCarry.delete(escortId);
                 }

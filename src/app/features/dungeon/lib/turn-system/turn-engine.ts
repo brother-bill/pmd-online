@@ -6098,6 +6098,11 @@ export class TurnEngine implements TurnEngineContext {
         return this.dungeonState.getItemLocations();
     }
 
+    /** The mission clients standing on this floor (`__pmdTestApi.missionClients()`). */
+    missionClients(): { x: number; y: number; missionId: string; kind: 'rescue' | 'deliver' }[] {
+        return this.dungeonState.getMissionClientLocations();
+    }
+
     /**
      * This client's traps, revealed or not — the twin of `floorItems` and
      * for the same reason. A trap that sprang, revealed or was SMASHED on
