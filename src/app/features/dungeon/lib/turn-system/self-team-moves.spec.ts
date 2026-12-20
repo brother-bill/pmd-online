@@ -562,12 +562,12 @@ describe('the team cures and heals', () => {
         expect(messages.some(line => line.includes('failed'))).toBe(true);
     });
 
-    it('Heal Pulse heals the teammate it reaches by its share', () => {
+    it('Heal Pulse heals the teammate it reaches by half its max HP, as its line says (owner 2026-12-19)', () => {
         const { leader, ally, context } = team();
         ally.position = { x: 3, y: 2 };
         ally.stats.hp = 1;
         cast(leader, 'Heal Pulse', context);
-        expect(ally.stats.hp).toBe(1 + Math.max(1, Math.floor(ally.stats.maxHp / 4)));
+        expect(ally.stats.hp).toBe(1 + Math.max(1, Math.floor(ally.stats.maxHp / 2)));
     });
 
     it('Healing Wish heals and cures every teammate, then drops its user to 1 HP', () => {
