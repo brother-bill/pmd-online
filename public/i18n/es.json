@@ -17107,7 +17107,6 @@
         },
         "sentry_duty": {
             "clue": {
-                "footprint": "Su huella está en la puerta.",
                 "type_one": "Es de tipo {{type}}.",
                 "type_two": "Es de tipo {{type}} y {{type2}}.",
                 "weight": {
@@ -17139,6 +17138,8 @@
                 "start": "Hacer la guardia",
                 "not_now": "Ahora no",
                 "clues": "Pistas",
+                "footprint": "Huella",
+                "no_footprint": "Sin huella",
                 "choose": "¿Quién está en la puerta?",
                 "ruled_out": "Descartado",
                 "leave": "Dejar la guardia",
