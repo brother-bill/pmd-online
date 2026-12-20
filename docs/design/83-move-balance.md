@@ -231,11 +231,13 @@ The audit's unchecked count is 0.
   Enforcer (no Gastro Acid),
   Double Shock (keeps its Electric type), Expanding Force (no spread on
   Psychic Terrain), Glaive Rush (no Wide Open state), Raging Fury (one strike,
-  no confusion), Shell Trap (no trap) and Spectral Thief (steals no stages).
+  no confusion) and Spectral Thief (steals no stages).
 - **Fixed since** (#7114, 2026-12-19): Blood Moon and Gigaton Hammer, once
   usable every turn, now shut themselves the turn after a use that did not
   fail (§3.8, "Repeat lockout"). Psychic Fangs, which did not break screens,
-  now takes Brick Break's rule (§3.14).
+  now takes Brick Break's rule (§3.14). Shell Trap, once plain damage with no
+  trap, lays the trap that answers a physical hit with its Fire strike
+  (§3.15).
 
 The check also found two EoS moves that play plain damage against their
 Explorers rows, which the audit cannot flag because their names appear in
@@ -928,8 +930,8 @@ resolver dispatches on the field, never on a name
 
 ### 3.15 Counters (path)
 
-- **Members:** Counter, Mirror Coat and Metal Burst (reactive states in
-  `DEFENSIVE_STATUS_MOVES` ~56), Bide, Comeuppance, Beat Up and Fling (all
+- **Members:** Counter, Mirror Coat, Metal Burst and Shell Trap (reactive
+  states in `DEFENSIVE_STATUS_MOVES` ~56), Bide, Comeuppance, Beat Up and Fling (all
   `damageRule: 'resolver'`), Payback, Revenge, Avalanche, Assurance, and the
   callers in `MOVE_CALLERS` (Metronome, Assist, Copycat, Me First).
 - **Power:** what was taken (Counter's reflected damage), the stored damage
@@ -998,6 +1000,53 @@ reactive state two turns at most (`defensiveStatusBossMaxTurns`). The audit
 flags every move that sends back at least the whole hit `KO reflected`
 (Counter, Payback, Mirror Coat, the Bide wait, Comeuppance). Whether to cap
 it is §6(g).
+
+**As built (Shell Trap, #7114, 2026-12-19).** No Mystery Dungeon game has
+Shell Trap. The main series' trap ("if a foe's physical move hits it that
+turn, it blasts every adjacent foe, and otherwise it fails") is the fourth
+reactive state, `shellTrap`, read to this family's rules. Its row in
+`REACTIVE_STATE_RULES` answers with `reply: 'strike'` where the other three
+`reflect`, and the resolver, the AI and the partner scorer branch on that
+field (`answersWithStrike`), never on the move's name (budget 42 holds).
+
+- **Behavior (decided): the trap holds until the user's next turn.** The
+  cast lays it, and it ends as the holder's own next turn starts
+  (`STATUS_META.endsAtOwnTurn`, in `StatusEngine.canAct`), saying it never
+  went off. That is the main series' "that turn" in a dungeon's turn order,
+  where every foe acts between two of the holder's turns. Two turns of the
+  floor's clock (`turns: [2, 2]`) bound it for a holder that never gets a
+  turn: a foe's trap is laid in the foes' phase, and the round ticks once
+  before the leader's next turn can spring it. Not an EoS-style 7 to 12
+  turns: a trap that waited that long would be a Counter that hits harder.
+- **Behavior (decided): one physical hit springs it,** a physical move or the
+  regular attack, from a hostile foe next to the holder that the holder
+  survives: the same gate as Counter's (`reflectDamage`). A special hit, a
+  hit from range and friendly fire leave it standing. One hit spends it.
+- **Behavior (decided): the answer is a calc strike, not flat damage.** The
+  holder uses Shell Trap itself once the strike that sprang it has resolved
+  (`TurnEngine.springTrap`, `answerTraps`, after Dancer's answer): Fire, 150
+  power, through the damage calc, with its flashes, faints and EXP. The cast
+  paid the PP, so the answer pays none. It is the move's own use, not a called
+  one, so it fights at the team's rank and earns its rank point. A holder the
+  hit left unable to act (asleep, frozen, cringing: `losesTurnOutright`, as
+  Dancer reads it) does not answer. The KO-reflected flag does not apply.
+- **Behavior (decided): its reach is the move's own `around-1`,** every foe
+  around the holder, the attacker among them.
+- **Behavior (decided): a party floor lays no trap.** Its strikes are
+  resolved on the floor host and told to the other players as they
+  happened, and the wire has no out-of-turn strike to tell. So on a party
+  floor, and in the Colosseum (whose sim has no engine to spring one, which
+  keeps `simVersion` where it was), Shell Trap is the plain strike on its own
+  turn, as before: `TurnEngineContext.trapsSpring` is true only on a solo
+  floor's engine. The enemy AI and the partner scorer read the same answer,
+  so they weigh it as the trap where it is one (an adjacent foe is worth the
+  setup) and as a strike where it is not.
+- **Tests.** `counter-moves.spec.ts` drives it through the real resolver
+  (the cast, a physical hit and the regular attack springing it, a special
+  hit and a hit from range not, the sprung strike at two foes, the plain
+  strike where traps do not spring, its end at the next turn and on the
+  clock) and through a real `TurnEngine` (a foe's Tackle sprung into the
+  leader's answer, Ember not, a party floor laying none).
 
 ### 3.16 Self-KO and HP cost (rider after the use)
 
