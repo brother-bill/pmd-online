@@ -38,7 +38,8 @@ recommended default. The mockups are SVG files in
   fallbacks that ship first so no child waits on art.
 - **Five owner questions** (§9): a bag Sort command, row height against
   rows per page, the detail box's size, tinting whole rows, and the art
-  order.
+  order. Q2 to Q5 have side-by-side previews captured from the game
+  (2026-12-20).
 
 ## §1 What the lists draw today
 
@@ -270,6 +271,71 @@ place, so changing the answer later is one edit.
 | Q4 | **Tint**: color each move row faintly by its type, as the battle cards are? | No: the type edge and the badge only. Four tinted rows under a gold cursor wash read as noise in a list. | Tint every row like the cards (`TYPE_TINT_SHARE`) |
 | Q5 | **Art**: order the five icons in §6 from PixelLab? | Yes, as §6 and the order file | Keep the vector glyphs for good |
 
+### Previews of Q2 to Q5 (2026-12-20)
+
+The owner asked to see these before deciding (2026-12-19, #7136: "I am
+not sure what this is about. need to see some concept/preview UI"). Each
+picture shows both options side by side, the recommended one on the left,
+at three sizes: a desktop at 1920×1080 cropped to the menu, a phone held
+upright (390×844) and a phone held sideways (844×390). Each picture was
+captured from the game in a browser (the e2e build) on Tiny Woods floor 1.
+The leader is a Charmander set to Ember, Metal Claw, Dragon Breath and
+Smokescreen, with a full bag of 16 stacks.
+
+What is real and what is a stand-in:
+
+- **Real components:** the move rows are BM-1's `app-move-row` and its
+  category glyphs (PR #3077, not merged when these were taken). The item
+  pictures are each item's own sprite (`app-item-icon`), and the full
+  panel is `app-move-details` with its `app-type-chip`.
+- **Stand-ins for children not built:** the compact move box (BM-2), the
+  bag row (BM-4: the sprite is drawn before the name in today's Items
+  row), and the pixel category cells of Q5 (no PixelLab cell is drawn
+  yet).
+- The code that drew them was a throwaway patch over PR #3077 and is not in
+  this pull request. Nothing in the game changes.
+
+**Q2, bag rows.** Measured in the game, today's bag rows are already taller
+than 36 design px at all three sizes. At 1920×1080 the text sets them
+(38 CSS px), and on a phone the 24 CSS px touch floor does. So both options
+show the same rows a page: 9 on the desktop, 5 sideways, 1 upright. The
+"16 a page against 13" in the table above assumed 26 px rows, which the
+game does not draw at these sizes. Here the choice is only the size of the
+art.
+
+![Q2: 24 px item art against 16 px, desktop and phones](85-bag-and-move-lists/q2-bag-row-height.png)
+
+**Q3, the move box.** The compact box fits today's fixed info slot. The
+full panel adds Target and the long range words ("A straight line up to 10
+tiles, stopping at the first Pokémon"). It needs a taller slot: the menu
+grows from 555 to 773 px on the desktop, and on an upright phone the panel
+runs past the bottom of the HUD strip. It also shows the move's PP maximum
+only (12), where the compact box shows the PP left (12/12).
+
+![Q3: the compact move box against the full move details panel](85-bag-and-move-lists/q3-move-box.png)
+
+**Q4, row tint.** BM-1's rows as built, then with its one constant,
+`MOVE_ROW_TINT`, set to `true`. That paints each row in the move card's
+body tint (`typeTint().body`).
+
+![Q4: move rows with the type edge and badge only, against tinted rows](85-bag-and-move-lists/q4-row-tint.png)
+
+**Q5, the icon art.** The left column is NOT PixelLab output. It shows
+16×16 pixel stand-ins made from BM-1's own shapes in the art order's
+colors, with an outline and shading, to show how a 16-pixel cell reads at a
+row's size. The type badges beside them are real PixelLab art
+(`ui/type-icons.png`), the style the order asks for. The bag markers
+(Sticky, Use in town) are not shown, because the bag row that carries them
+is BM-4. The last row of the picture enlarges the desktop rows.
+
+![Q5: pixel stand-ins for the PixelLab cells against the vector glyphs](85-bag-and-move-lists/q5-icon-art.png)
+
+**Seen on an upright phone, under every option:** the dungeon ground menu
+sits in the HUD strip above the log, about 180 CSS px tall. The Moves page
+loses its title off the top, and the Items page shows one row a page
+("Page 3 / 16"). The hub Tab menu moves into the band sheet there (§5), but
+the dungeon ground menu does not.
+
 **Q1 answered (owner, 2026-12-06): Sort**, the recommended option, and no
 manual up / down reorder (Sort is the simpler of the two). Built as BM-7:
 
@@ -346,6 +412,16 @@ illustrative.
 | `04-team-info.svg` | the Team box Info panel with move rows and the move preview card |
 | `05-phone-portrait.svg` | the Items page in the band sheet on a phone held upright |
 | `06-art-order.svg` | the icons that exist, and the five the order adds |
+
+The four PNG previews beside them were captured from the game, not drawn
+(§9, "Previews of Q2 to Q5"):
+
+| File | Shows |
+|---|---|
+| `q2-bag-row-height.png` | Q2: 24 px item art against 16 px, in the dungeon Items page |
+| `q3-move-box.png` | Q3: the compact move box against `app-move-details` |
+| `q4-row-tint.png` | Q4: untinted move rows against tinted ones |
+| `q5-icon-art.png` | Q5: pixel stand-ins for the PixelLab cells against the vector glyphs |
 
 ## §12 Open items
 
