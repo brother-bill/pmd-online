@@ -1,4 +1,4 @@
-import { burnsOnTile, canEnterTile, traversalFor, traversalOf } from './terrain-traversal';
+import { burnsOnTile, canEnterTile, curesBurnOnTile, traversalFor, traversalOf } from './terrain-traversal';
 import { createEntityStats } from './entity-stats-factory';
 
 describe('terrain-traversal', () => {
@@ -60,6 +60,23 @@ describe('terrain-traversal', () => {
         // burn only applies to lava secondary tiles
         expect(burnsOnTile(2, t, 'lava')).toBe(false);
         expect(burnsOnTile(1, t, 'water')).toBe(false);
+    });
+
+    it('water washes a burn off: only a water secondary tile, never lava, a chasm, floor or wall', () => {
+        // #7048 (owner 2026-12-20). EoS reads no mobility for the cure, so
+        // the rule takes no traversal: whoever lands there is cured.
+        expect(curesBurnOnTile(1, 'water')).toBe(true);
+        expect(curesBurnOnTile(1, 'lava')).toBe(false);
+        expect(curesBurnOnTile(1, 'chasm')).toBe(false);
+        expect(curesBurnOnTile(2, 'water')).toBe(false);
+        expect(curesBurnOnTile(0, 'water')).toBe(false);
+        // A tile never both burns and cures, whoever stands on it.
+        for (const types of [['Normal'], ['Water'], ['Fire'], ['Ghost'], ['Normal', 'Flying']]) {
+            const t = traversalFor(types);
+            for (const kind of ['water', 'lava', 'chasm'] as const) {
+                expect(burnsOnTile(1, t, kind) && curesBurnOnTile(1, kind)).toBe(false);
+            }
+        }
     });
 
     it('traversalOf survives stats-less probe objects (grounded default)', () => {

@@ -165,7 +165,7 @@ import {
     isLevelCapped,
 } from '../progression';
 import type { ExperienceCatchUp, RecruitModifiers } from '../progression';
-import { breaksIntoTile, burnsOnTile, canEnterTile, traversalOf, isLavaTile } from './terrain-traversal';
+import { breaksIntoTile, burnsOnTile, canEnterTile, curesBurnOnTile, traversalOf, isLavaTile } from './terrain-traversal';
 import {
     iqXpMultiplier,
     iqQuickHealer,
@@ -2910,6 +2910,10 @@ export class TurnEngine implements TurnEngineContext {
                 }
             }
             this.entityGrid.swapEntities(this.playerAdapter, occupant);
+            // The ally's half of the swap is a step onto the leader's old
+            // tile, and that tile's terrain acts on it (a Water-type partner
+            // traded back onto water is cured of a burn).
+            if (!shopkeeper) this.applyTerrainHazard(occupant, oldPos);
             this.recordShopCheckoutBoundary('movement-commit', 'swap');
             return occupant.executeAction(
                 {
@@ -5496,6 +5500,7 @@ export class TurnEngine implements TurnEngineContext {
             // cosmetic, so the caller may let it play out instead of
             // stalling the round on it.
             const swap = this.commitStep(entity, oldPos, action.targetPosition);
+            this.applyTerrainHazard(entity, action.targetPosition);
             this.announceEscortMove(entity, action.targetPosition, action.direction);
             this.reportShopkeeperSwap(swap);
             this.queueTrapStep(entity, action.targetPosition);
@@ -5507,6 +5512,7 @@ export class TurnEngine implements TurnEngineContext {
 
             if (action.type === 'move' && action.targetPosition) {
                 const swap = this.commitStep(entity, oldPos, action.targetPosition);
+                this.applyTerrainHazard(entity, action.targetPosition);
                 this.announceEscortMove(entity, action.targetPosition, action.direction);
                 this.reportShopkeeperSwap(swap);
                 await this.checkEntityTrap(entity, action.targetPosition);
@@ -6622,12 +6628,20 @@ export class TurnEngine implements TurnEngineContext {
         });
     }
 
-    /** Landing on lava burns non-Fire crossers (PMD rule). */
+    /**
+     * What the tile a step ended on does to the body (EoS
+     * `ActivateTerrainEffects`): lava burns a non-Fire crosser, and water
+     * washes a burn off anyone, a floater included (`curesBurnOnTile`). Run
+     * for the leader's step, every enemy step and every ally step (its own,
+     * or the leader's swap into its tile). No draws: the cure is not a roll.
+     */
     private applyTerrainHazard(entity: DungeonEntity, pos: GridPosition): void {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
         if (!tile) return;
         if (burnsOnTile(tile.type, traversalOf(entity.stats), this.secondaryTerrain)) {
             this.applyStatusToEntity(entity, 'burn');
+        } else if (curesBurnOnTile(tile.type, this.secondaryTerrain)) {
+            this.statusEngine.cure(entity, 'burn', (key, params) => this.addMessage(key, params));
         }
     }
 
