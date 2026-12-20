@@ -3,6 +3,7 @@
  * - Water tiles: Water types, airborne (Flying type / Levitate), Ghost types
  * - Lava tiles: Fire types, airborne, Ghost types — but crossing lava
  *   without being Fire-type burns
+ * - …and landing on water cures a burn, whoever lands there
  * - Chasm tiles: airborne ONLY. A chasm is a hole, not a liquid: there is
  *   nothing to swim in, nothing to be immune to, and a Ghost is no lighter
  *   than anyone else — only something that flies crosses it. (Falling in is
@@ -146,4 +147,21 @@ export function burnsOnTile(
     secondary: SecondaryTerrainKind,
 ): boolean {
     return tileType === 1 && secondary === 'lava' && traversal.burnsOnLava;
+}
+
+/**
+ * True when landing on this tile washes a burn off (owner 2026-12-20, #7048:
+ * water cures a burn, as in Explorers of Sky). Every body is cured, airborne
+ * or not, which is why it takes no traversal: EoS's `ActivateTerrainEffects`
+ * (pret/pmd-sky `asm/overlay_29_022F9744.s` L527-L537, pmdsky-debug
+ * `overlay29.yml` L3670 "healing a burn from water") reads the monster's
+ * mobility only on its lava branch. Off lava, a secondary tile under a
+ * burned monster (`statuses.burn`, monster offset 0xBF) ends the burn, with
+ * no team or mobility check, so a floater over water is cured too.
+ *
+ * Water only, by the owner's call: the same EoS branch also covers a chasm
+ * dungeon's secondary tiles, where only flyers stand, and that is left out.
+ */
+export function curesBurnOnTile(tileType: number, secondary: SecondaryTerrainKind): boolean {
+    return tileType === 1 && secondary === 'water';
 }

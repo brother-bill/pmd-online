@@ -94,7 +94,7 @@ export {
     weatherChipImmune,
     weatherSightRange,
 } from './weather-rules';
-export { canEnterTile, traversalFor, traversalOf, burnsOnTile } from './terrain-traversal';
+export { canEnterTile, traversalFor, traversalOf, burnsOnTile, curesBurnOnTile } from './terrain-traversal';
 export type { SecondaryTerrainKind, TerrainTraversal } from './terrain-traversal';
 export { TileInteractionHandler, TrapType } from './tile-interaction-handler';
 export { TrapEffectHandler } from './trap-effect-handler';
