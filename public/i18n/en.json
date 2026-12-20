@@ -11329,6 +11329,7 @@
                 "locked": "You haven't reached that dungeon yet, so you can't set out for it.",
                 "duplicate": "You already took that rescue on.",
                 "full": "Your job board is full. Finish or abandon one first.",
+                "rescues_full": "You already carry {{count}} rescues, as many as one run can take on. Finish or give one up first.",
                 "expedition": "You have a pending expedition. Finish or abandon it before taking new jobs."
             },
             "redeem": {
@@ -17804,6 +17805,7 @@
                 "rescue-revived": "Your team is safe. Resume the expedition in {{dungeon}} from the Expeditions tab.",
                 "expedition": "You have a pending expedition. Finish or abandon it before taking new jobs.",
                 "full": "You already carry {{count}} missions. Finish or abandon one first.",
+                "rescues-full": "You already carry {{count}} rescues, as many as one run can take on. Finish or give one up first.",
                 "claim-failed": "Could not claim: someone may have beaten you to it.",
                 "rescue-claimed": "Rescue claimed! Enter {{dungeon}}: the floors will match theirs exactly.",
                 "accepted": "Mission accepted! Objectives appear on the target floor.",
@@ -17856,6 +17858,10 @@
                 "received-storage": "You received an Egg! Your bag is full, so it is waiting in the Eggs tab of Kangaskhan Storage. Carry it through a dungeon to help it hatch.",
                 "not-received": "You can carry only one Egg, so this job paid no Egg.",
                 "unreadable": "The Egg on this job couldn't be looked at just now. Check your connection, then turn the job in again."
+            },
+            "recruit": {
+                "joined": "{{species}} was so grateful to be rescued that it joined your team! It's waiting at Kangaskhan Storage.",
+                "roster-full": "{{species}} wanted to join your team, but your roster is full ({{cap}} Pokémon)."
             }
         },
         "turn-in-summary": {

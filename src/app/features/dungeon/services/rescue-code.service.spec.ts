@@ -7,7 +7,7 @@ import type { PmdMissionDoc } from '../../../core/services/database/database.ser
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from './dungeon-run.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
-import { SaveService } from '../../../core/services/save/save.service';
+import { SaveService, type MissionAcceptance } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { RescueOfferEscrowService } from '../../../core/services/save/rescue-offer-escrow.service';
@@ -67,7 +67,7 @@ function harness(
     const states = [...(seed.states ?? [])];
     const missions: Mission[] = [];
     const unlocked = seed.unlocked ?? 104;
-    let acceptResult: 'accepted' | 'full' | 'duplicate' | 'expedition' = 'accepted';
+    let acceptResult: MissionAcceptance = 'accepted';
 
     const db = {
         listRunStates: async () => states.map(s => ({ ...s })),
@@ -261,10 +261,12 @@ describe('taking on a rescue from a code', () => {
     it('passes the save layer’s own refusals straight through', async () => {
         const code = sos();
         const kit = harness();
-        kit.refuseWith('full');
-        const reading = kit.codes.read(code);
-        if (!reading.ok) throw new Error('unreadable');
-        expect(await kit.codes.acceptSosCode(reading)).toBe('full');
+        for (const refusal of ['full', 'rescues-full'] as const) {
+            kit.refuseWith(refusal);
+            const reading = kit.codes.read(code);
+            if (!reading.ok) throw new Error('unreadable');
+            expect(await kit.codes.acceptSosCode(reading)).toBe(refusal);
+        }
     });
 
     it('refuses an all-clear code offered as a job', async () => {
