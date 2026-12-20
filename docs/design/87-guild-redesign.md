@@ -988,7 +988,10 @@ card counts members holding each, and a guild may mark itself "open to new
 players", listed first for accounts under a week old. **Not built, on
 purpose:** a shared bank or storage (a second trade channel outside doc
 28's verified Market), and any ranking from client claims (doc 26 §5); a
-guild card shows only server facts (confirmed rescues, raid claims).
+guild card shows only server facts (rescues, raid claims). The card's
+rescue count (#7037) is every board SOS a member was paid for, those from
+before they joined included, thanked or not; a rescue code never counts,
+and a member who leaves takes their rescues with them.
 
 ### 6.3 Moderation and abuse, from phase 1
 
@@ -1008,7 +1011,7 @@ guild card shows only server facts (confirmed rescues, raid claims).
 |---|---|---|
 | **1. The roll** (ticketed) | Found, invite, apply, join, leave, roles, emblems, the guild card at the hall's Guild Roll; the guild name and tag on the player card | pmd-contracts, api-time, pmd-online |
 | 2. In Zosma | The tag beside a member's alias; a Guild chat channel beside Team and Town (doc 84), the tag stamped from a ticket claim, never from presence | pmd-contracts, pmd-world, api-time |
-| 3. The board | Guild-only SOS beside friends-only; a weekly goal from confirmed rescues and clears, paid in a cosmetic | api-time, pmd-online |
+| 3. The board | Guild-only SOS beside friends-only; a weekly goal from rescues and clears, paid in a cosmetic. The card's rescue count (§6.2, #7037) is not that count: a player can collapse on purpose and rescue themselves from a second account, so it is open to alt accounts. Anything that pays from rescues has to choose a stricter count of its own | api-time, pmd-online |
 
 There is no phase 4: the hall is the Lampkeepers' (Owner). Phases 2 and 3
 are decided after phase 1 has players.
