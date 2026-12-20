@@ -271,3 +271,9 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] Wild recruitment rolls + join/storage flow + ally AI in Ally phase
 - [x] Party of 2 with the collapse flow (the faint cascade was replaced by the leader-faint rule, §4)
 - [x] XP/level/move-learn engines with unit tests
+
+## Open items
+
+- none (nothing left undone: every box in the Definition of done shipped,
+  and the 2026-12-03 odds audit, #5448, holds §2, §3 and §5 to the code in
+  `odds-claims.spec.ts`)

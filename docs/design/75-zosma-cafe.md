@@ -896,3 +896,30 @@ apps: api-time, singularity
 pmd-online doc 75 §5.4. `WorldTicketClaimsSchema` (`libs/pmd-shared/pmd-contracts/src/world.ts:751`) has sub, alias, aud, iat, exp and jti, and no account created-at. Add an optional `ca` (unix seconds, the account's creation time) minted by api-time's `POST /api/pmd/world/ticket`; carry it into the resume claims so a resumed session keeps it; the relay reads it for `WORLD_CAFE_MIN_ACCOUNT_AGE_H` (refusing `vol` and `ask` to a younger account, never the room). Optional in the schema for one deploy, like `auth_at`. Specs: a ticket with and without `ca` parses; a resume carries it. Acceptance: contracts build; api-time lint, typecheck, unit; pmd-world unit.
 FLEET_TICKET_END
 ```
+
+---
+
+## §8 Open items
+
+This doc changed no code. The café it maps was built after it (read in
+`src/` on 2026-12-20); what is below is what is still owed.
+
+- none (built after this doc; its four client tickets carry no id here) The
+  café of §2–§6: the contract's `t: 'cafe'` frames, the relay's café, and on
+  the client `features/restaurant/lib/kitchen/zosma-cafe*.ts`,
+  `services/zosma-cafe*.service.ts`, `ui/dialog/zosma-cafe/`,
+  `shared/config/cafe/cafe-meals.config.ts`, the guest host inputs and the
+  dungeon's café meal.
+- none (built after this doc) §7's account created-at claim: the contract's
+  `WorldTicketClaimsSchema` carries an optional `ca` and pmd-world reads
+  `WORLD_CAFE_MIN_ACCOUNT_AGE_H`. The api-time mint was not readable in this
+  worktree.
+- #4189 Owner question 1, payment (§2.6): pay on serve into a sink, plus a
+  capped crew wage, is the plan's recommendation, not a ruling.
+- none (proposed as a fleet ticket by job 10667) The café's one e2e journey
+  (§6.2) and its test hook (§6.1): `__pmdTestApi.cafeState()` behind
+  `environment.debugHooks`, and `zosma-party.spec.ts`'s two players, one
+  taking the café while the other orders and is served. Neither exists.
+- none (conditional on playtests, not approved) R2, a crew room beside the
+  friend party instead of a crew party (§3.2), only if playtests show crews
+  miss their parties.

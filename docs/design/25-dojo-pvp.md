@@ -919,3 +919,24 @@ rematch), §5.1 (level cap copies), §6's Spar panel, sidebar and results.
   test`, `pnpm run validate:story-keys` green. Skip Playwright (automated
   job).
 - Report `git status --porcelain` in the handoff.
+
+## Open items
+
+- none (proposed as a fleet ticket by job 10667) The dojo prize wall:
+  tickets spent on cosmetics (a dojo headband held-item skin, the mats, the
+  wall and the training dummy as furniture, player-card titles), from
+  `dojoPrizes[]` in `dojo.config.ts` (§2.2). §6 says "the prize wall with
+  ticket costs is not built" (2026-11-18), although the Definition of done
+  ticks "prizes".
+- none (needs an owner call: the shipped ladder is seven belts, white to
+  black, with no rung for them) Belt 5's cameo bouts, one `keeper-<id>`
+  maze per freed Keeper gated on `requiresCleared` (not built), and belt
+  6's `kubfu` maze and `grandmaster` ruleset, which wait on the
+  Kubfu/Urshifu thread (§2.1, §7; the thread is re-scoped under doc 68).
+- none (small, and no plan names a track) `DOJO_BGM` was never added
+  (Definition of done).
+- none (bookkeeping, no build work found) The Definition of done's
+  unticked T5b rows: sparring shipped (Play Together's Spar tab, §6 "As
+  built"; `e2e/tests/dojo-seal.spec.ts` plays a real two-browser spar), and
+  the `square.dojo` keys exist. The §8 checklist and the offline walk were
+  never recorded as verified.

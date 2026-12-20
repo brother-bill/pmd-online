@@ -364,3 +364,12 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] Berry/seed/scarf cure+immunity hooks (lands fully with doc 06, stubs now)
 - [x] Message log + sprite glyphs + HUD chips for every status event
 - [x] Unit tests: immunity matrix, tick math, duration ranges, proc rates (seeded RNG)
+
+## Open items
+
+- none (owner's call, raised by the 2026-12-03 item effects audit) §5's
+  open question: a Heal Seed or a Lum Berry strips the eater's own boons
+  (Protect, Reflect, Safeguard) while the team cures, a nap's payout and the
+  Colosseum's Heal Seed keep them. `item-effects-claims.spec.ts` pins
+  today's behavior until the owner picks a reading; doc 06's #6643 bullet on
+  Slip waits on the same answer.

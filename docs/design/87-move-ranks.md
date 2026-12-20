@@ -430,3 +430,15 @@ same seed, and the bar is a unit spec over its fill and accessible name.
 - Counts in §3 were taken from `PMD_MOVE_DATA` and `@pkmn/dex` gen 9 at
   `52c20b09`: 295 damaging moves in the EoS table, 96 of them with accuracy
   70 to 95, 168 at 100, 24 sure-hit.
+
+## 11. Open items
+
+- none (built 2026-12-12 and 13, so nothing is open) MR-1 to MR-6 (§8):
+  the profile's `moveRanks` field, `BALANCE.moveRanks` and the rank rules,
+  combat, profile v7 and earning, co-op through `CombatSheet.moveRanks`,
+  and the rank chip and exp bar on every move list with the wiki paragraph.
+- none (proposed as a fleet ticket by job 10667) the one layout fact §8
+  gives `ui-scale-probe`'s portrait phone: the rank bar fits a 44px move
+  row. `e2e/tests/ui-scale-probe.spec.ts` has no rank assertion.
+- none (owned by doc 85 §10, BM-1) `app-move-row` hosts the same rank chip
+  and bar when it lands (§7).

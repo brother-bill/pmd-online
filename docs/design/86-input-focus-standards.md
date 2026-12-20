@@ -253,3 +253,28 @@ Found on 2026-12-04 by reading the code. Each is a ticket of its own.
 7. **The battle log** (HUD group `log`, the chat widget): it scrolls with a
    thin game scrollbar as its only sign of more (§2.5). Thin is visible, so
    this is a judgment call for the owner, not a clear breach.
+
+## §7 Open items
+
+The surfaces in §6 were still as described on 2026-12-20. Each is its own
+ticket (§6).
+
+- none (proposed as a fleet ticket by job 10667) the party panel
+  (`party-sidebar`, HUD group `party`) as one Tab stop for its Status,
+  Co-op, mute and collapse controls (§6 item 1, §2.1).
+- none (proposed as a fleet ticket by job 10667) Bag and Menu (HUD group
+  `system`) as one two-button roving toolbar (§6 item 2, §2.1).
+- none (proposed as a fleet ticket by job 10667) the minimap's walk-to
+  cursor behind an Enter / A opt-in (§6 item 3, §2.3).
+- none (proposed as a fleet ticket by job 10667) the requests tracker: a
+  sign of more and a keyboard and pad way to scroll its list (§6 item 4,
+  §2.5, §2.6).
+- none (proposed as a fleet ticket by job 10667) one pull, one meaning: the
+  move wheel refuses an LT or RT pull while a quick slot has focus outside
+  focus mode (§6 item 5, §2.4).
+- none (proposed as a fleet ticket by job 10667) ngx-ui's
+  `LibRovingToolbarDirective` gains a grid mode (Up / Down a row) and
+  paging, so the quick item strip can drop its capture listener (§4 "Lib
+  follow-up", §6 item 6). A `libs/kit` change.
+- none (owner's call, not a clear breach) whether the battle log's thin
+  scrollbar is enough of a sign of more (§6 item 7, §2.5).

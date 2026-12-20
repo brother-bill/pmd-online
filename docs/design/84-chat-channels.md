@@ -320,3 +320,16 @@ Guests have no account and so no friends.
    off is the safer choice for younger players.
 5. **May friends see that you are online?** Recommended: yes, mutual
    friends only, with the same setting turning it off.
+
+## §9 Open items
+
+- none (proposed as a fleet ticket by job 10667) the known limit of step 1
+  (§3.2): a player who holds a world but stands in none of its rooms (a
+  dungeon, home) still sees the Team / Town toggle, and a Town line there
+  reaches only the party while it is tagged Town. Expose the session's
+  `inTownRoom()` as a signal and read it in place of `inWorld()` for the
+  choice and the tag.
+- none (waits for the owner's answers to §8 questions 3 to 5; not approved)
+  step 2, Friends (§4, §6 rows 2a to 2d): the api-time block relation,
+  setting and friend-id read, the relay's `dm` and `friends-online`
+  actions, an ngx-ui segmented control, and the Friends channel in the game.

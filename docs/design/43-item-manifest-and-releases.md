@@ -879,3 +879,34 @@ soon as O-1/O-2 are answered.
   prompt. §4 here is the index over it, plus the items doc 42 does not
   cover (flower colors, the crops, the pipeline gaps, and where the nine
   once-unobtainable rows are awarded).
+
+## 7. Open items
+
+This doc is still a proposal: none of M1–M4, E1, A7 or A8 was approved or
+built (no item manifest, `releases.ts`, calendar or `GET /pmd/calendar`
+exists on 2026-12-20). What did happen: M1b and O-3 (the nine prize rows,
+2026-11-18, §1.3), and A1–A5 through doc 42 (doc 31 §7 counts 0 furniture
+placeholders).
+
+- none (owned by doc 42 §14, proposed there as a fleet ticket) A6 and O1:
+  §4.1's B6, the five animated fill strips, still absent, behind D5's
+  fill-strip exporter (§4.5).
+- none (proposal, not approved: O-1, O-2 and R-1 are open) M1 and M2, the
+  item manifest with its validators, and `introducedIn` with a New items
+  section in the release draft (§2, §5).
+- none (proposal, not approved: C-1 to C-6 are open) M3, M4 and E1, the
+  season/event calendar, availability on Wares, prizes and the Import
+  stall, and the Lantern Festival (§3, §5). Doc 92 lists E1 as waiting on
+  this decision.
+- none (proposal, not approved: W-1 is open) A7, doc 42 §10.2's ten
+  accessories (§4.2).
+- none (proposal, not approved) A8, the 19 flower color strips replacing
+  the runtime petal tint (§4.3).
+- none (operator tooling, proposal, not approved) O2: `crop-decor.py
+  --batch` and the three uncleaned crops `Painting_Hut`, `Window_Round`,
+  `Garland_White` (§4.4, §4.5). `painting_small` got art another way.
+- none (built in another shape, no ticket) O3: every asset script, the
+  manifest emitter included, reads `ASSET_BASE_URL`
+  (`scripts/assets/asset-base.ts`), so the fixture can be emitted from a
+  staging server (§4.5).
+

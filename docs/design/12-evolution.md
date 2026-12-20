@@ -1,6 +1,4 @@
-# 12 — Evolution (DRAFT — M4 design deliverable, README open question 2)
-
-<!-- doc-followups-baseline: 1 -->
+# 12 — Evolution (shipped; was the M4 design deliverable for README question 2)
 
 _Provenance: **written by the owner** (2026-07-04, `3f13967`). Automated jobs have since edited it in place as each part shipped._
 
@@ -160,3 +158,9 @@ a Substitute leader.
 - [x] Level/item/ribbon condition evaluation from dex data (pure, unit-tested) — `evolution.ts`, `evolution.spec.ts`
 - [x] Roster mutation preserving id/slot/xp; stat recompute specs
 - [x] Evolution items + Luminous Ribbon in the doc 06 registry & shop tables
+
+## Open items
+
+- none (nothing left undone: all four Definition of done boxes shipped by
+  2026-09-21, and the later rulings, the item bands of #5498 and the
+  Lycanroc hour swap of #6651, are built as described above)

@@ -749,3 +749,15 @@ Ticket 1 runs from the start.
 - Doc 39 §2.4's 250 ms ack coalescing was never built. Nothing here needs it.
 - The api-time submodule is empty in planning worktrees. It was not needed,
   because the report goes to Sentry.
+
+## §11 Open items
+
+- #537 #538 #539 #540 #544 #551 #553 #541 #543 #545 done: §9's ten tickets
+  (1 to 10, in that order) landed on 2026-09-29/30; the *Landed* notes
+  above record what each settled. The report's entry points and contents
+  changed since (#6942, #6979, §6).
+- none (a known limit the doc records, with no fix proposed) §3.1's last
+  paragraph: the host runs the co-op turn clock only between its own replay
+  effects, so a host whose own scene effect never settles times nobody out.
+- none (owned by doc 39 §2.4, and nothing here needs it) §10's 250 ms ack
+  coalescing, never built.
