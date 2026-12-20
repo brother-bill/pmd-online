@@ -1496,7 +1496,18 @@ export function isPoisoned(entity: DungeonEntity): boolean {
  * statused, don't bother" for the AI.
  */
 export function hasAfflictingStatus(entity: DungeonEntity): boolean {
-    return getStatuses(entity).some(s => !STATUS_META[s.type].beneficial);
+    return getStatuses(entity).some(s => isAffliction(s.type));
+}
+
+/**
+ * The one read of "is this status a harm, not a boon?", per type. What every
+ * whole-body cure takes off: the team cures (`cureAfflictions`) and the two
+ * items whose list is `'all'`, the Heal Seed and the Lum Berry (owner,
+ * 2026-12-19, doc 06 §3.12: cures remove only bad statuses, so Slip,
+ * Invisible, the screens and the rest of the eater's own boons stay).
+ */
+export function isAffliction(type: StatusType): boolean {
+    return !STATUS_META[type].beneficial;
 }
 
 /**
@@ -2641,7 +2652,7 @@ export class StatusEngine {
     cureAfflictions(entity: DungeonEntity, addMessage?: AddMessage): StatusType[] {
         const cured = getStatuses(entity)
             .map(s => s.type)
-            .filter(type => !STATUS_META[type].beneficial);
+            .filter(isAffliction);
         if (cured.length === 0) return [];
         for (const type of cured) {
             this.remove(entity, type);
