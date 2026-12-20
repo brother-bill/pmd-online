@@ -1315,12 +1315,16 @@ Checked against the code on 2026-12-12. The combat work §3.7 records as
 unbuilt is listed here, and (2026-12-13) the two EoS gaps the unchecked-moves
 check found.
 
-- #5461 **Brick Break's screen break** (§3.14). EoS's Explorers row: it
-  shatters the target's Reflect or Light Screen. Here it is plain damage, and
-  Psychic Fangs (doc 83a) takes the same rule once it lands.
-- #5461 **Outrage, Thrash and Petal Dance** (§3.1). EoS's rows: 2 to 5
-  strikes in one use, then the user is confused. Here each is one plain
-  strike, and Raging Fury (doc 83a) takes the same rule once it lands.
+- #5461 done: the parent of this plan's children (§7). It closed with the
+  two gaps below unbuilt, so they are proposed as tickets of their own.
+- none (proposed as a fleet ticket by job 10667) **Brick Break's screen
+  break** (§3.14). EoS's Explorers row: it shatters the target's Reflect or
+  Light Screen. Here it is plain damage, and Psychic Fangs (doc 83a) takes
+  the same rule once it lands.
+- none (proposed as a fleet ticket by job 10667) **Outrage, Thrash and
+  Petal Dance** (§3.1). EoS's rows: 2 to 5 strikes in one use, then the user
+  is confused. Here each is one plain strike, and Raging Fury (doc 83a)
+  takes the same rule once it lands.
 
 - #6484 done **Recoil on the user's max HP** (§3.7, §4.8). The recoil
   block in `combat-resolver.ts` and the ally scorer's estimate in

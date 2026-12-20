@@ -1452,8 +1452,9 @@ Still owed after part 2, each staged on the square or over a painting then, and 
   not count, a build with no server) leaves the authored sky. Under Reduce
   motion an online well is a steady glow halfway to its pulse's peak. It
   is cosmetic: no gate, no beat, nothing on the wire. Doc 13 asks for one
-  light per answerer who played today, and nothing counts that, so
-  players online now stand in for it (Open items). The
+  light per answerer who played today: since 2026-12-16 (#6909) the sky
+  reads api-time's `playedToday`, and the players online now stand in only
+  when it cannot count. The
   `sky-of-wells` painting (gray daytime wells, not the night of lit well
   mouths the line describes) left `STORY_BACKDROPS` on 2026-11-29 and stays
   out; the CDN still serves it.
@@ -1461,7 +1462,8 @@ Still owed after part 2, each staged on the square or over a painting then, and 
   (`vow-2`), as Vow 1 is, asked on the Vow page (`vow: true`,
   `story-vow-page.ts`, beside the story box), the Partner watching. It is
   still the party's vote. The pen is a stand-in, the text crawl's blip
-  (`vowPen`), until #6495 generates the real one.
+  (`vowPen`), until the real one is generated (Open items, "Sound,
+  generated").
 - **Observatory map** (item 2): **since art pass 2 (2026-11-04)** the
   Observatory is a walkable region map (`ObservatoryScene`, the Northern
   Reach's Visit; `feature/region/observatory.png`, drawn after the A3-7a
@@ -2384,7 +2386,7 @@ question in doc 68's Open items (#5072).
 - #6487 done **The Vow UI** (item 13): Vow 2 is asked on the Vow page
   (`story-vow-page.ts`, beside the story box), as Vow 1 is; the screen is
   doc 68 §3.4's. The pen sound is a stand-in, the text crawl's blip
-  (`vowPen`); generating the real one is #6495.
+  (`vowPen`); generating the real one is Open items' "Sound, generated".
 - #6490 done **Story on the quest board** (item 15, A3-4b): the return jobs
   are four board jobs since 2026-12-15 (§14.1, "Return jobs"), and
   Charizard's letter and the OVERDUE charter are board notices with actions
@@ -2402,12 +2404,13 @@ question in doc 68's Open items (#5072).
   (item 7): `feature/set/hideout.png` is not on the CDN yet, so the square
   still tells A3-3b and A3-4a over the `hideout` painting. Once it answers,
   the key comes off `PENDING_UPLOAD` and the set plays with no code change.
-- none (proposed as an api-time ticket by fleet job 10281) **A "played
-  today" count** for the sky of wells (item 12, §9): doc 13 §9 pulses one
-  light per answerer who played today. api-time counts only the players
-  online now (`GET /api/pmd/population`), which the sky uses in its stead;
-  a daily count of distinct players there would let `skyPulses` read it,
-  under the same cap.
+- #6905 #6906 #6907 #6908 #6909 done **A "played today" count** for the
+  sky of wells (item 12, §9): doc 13 §9 pulses one light per answerer who
+  played today. `GET /api/pmd/population` answers `playedToday` (distinct
+  tabs that sent a heartbeat during the game day), and the
+  sky pulses for it, falling back to the players online now when the
+  server cannot count (#6909, 2026-12-16, `sky-of-wells.ts`,
+  `population.ts`).
 - #6494 done **Keeper staging** (items 3, 4, 8, 14): Chime's chain glow and
   Heal Bell moveset, Palkia's arrival (a flash and an unfold), Alakazam cut
   off mid-line, and the square's rare repeat stutter until A3-2a, all built
@@ -2415,7 +2418,10 @@ question in doc 68's Open items (#5072).
 - #6780 done **The act card over the walk home** (item 14): Act 3's card
   opens over Tyranitar walking off the summit painting, not over the
   square, since 2026-12-15 (§14.1, the summit).
-- #6495 **Sound** (item 18): wired since 2026-12-13, not generated. Each
+- #6495 done **Sound, wired** (item 18): since 2026-12-13. The ticket
+  closed with nothing generated; what is left is the next bullet.
+- none (proposed as a fleet ticket by job 10667) **Sound, generated** (item
+  18), with doc 71's and the Vow pen's: each
   loop is a `shipped: false` row in `ambience-registry.ts` with its brief
   and prompt, held under its scene's music (ducked, never replacing it):
   the square skipping, Halfturn and the Observatory through their beats'

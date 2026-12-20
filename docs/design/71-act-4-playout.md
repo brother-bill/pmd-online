@@ -719,10 +719,10 @@ the Partner, Whiscash and whoever this save put on the bank. Nobody walks;
 reduced motion drops the dip, pans and hops, and sets every lantern lit at
 rest. The lanterns on the water are the authored set: the lantern wall, a
 player's own word from a closed list, is designed in
-[doc 92](92-lantern-wall.md), and of its build only the contract has
-landed (#6713); api-time's half (#6714) and the client's (#6715) have not,
-and Open items holds it. This festival is also where the little dance is
-earned as an emote (`act4.festival`, §27).
+[doc 92](92-lantern-wall.md), and its build has landed: the contract
+(#6713), api-time's half (#6714) and the client's (#6715, 2026-12-16).
+This festival is also where the little dance is earned as an emote
+(`act4.festival`, §27).
 
 **A4-4b, "The walk to the gate"** (E, trimmable, the square, the next
 morning; beat `act4.walk`). Doc 13's "the whole town walks the team to the
@@ -1476,7 +1476,7 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       too (2026-12-14, #6705, `emote-bell.ts`): in town, an emote on the
       player's own walker rings the Partner's bell once the hero holds it,
       once as the emote starts, with THE bell's sound (its stand-in until
-      #6495's file ships). Chime's bell rings on nobody, because the
+      its file ships, Open items' "Sound, generated"). Chime's bell rings on nobody, because the
       Partner has no emote of their own in town (§27).
     - **The little dance** (item 9): built 2026-12-14 (#6706, #6708). One
       choreography any species can do (`little-dance.ts`): one stride frame
@@ -1551,8 +1551,8 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       still the authored set. The wall is designed in
       [doc 92](92-lantern-wall.md) (#6712, 2026-12-14): beside the Old
       Well, one lantern per account, one word from a closed list of 40.
-      Its contract is in pmd-contracts (#6713, `lanterns.ts`); api-time's
-      half (#6714) and the client's (#6715) have not landed. The
+      Its contract is in pmd-contracts (#6713, `lanterns.ts`), api-time's
+      half (#6714) and the client's (#6715) landed by 2026-12-16. The
       festival's choral oath box (every portrait in a row, letter by
       letter in unison) was built on 2026-12-14 (#6709,
       `StoryLine.chorus`).
@@ -2173,8 +2173,9 @@ the green one at the Kecleon shop first:
     small" (§17 Q1).
 18. **Pecharunt stands by the Old Well, not at a lantern wall** (A4-7e,
     2026-12-15). §10 puts it "in the square, by the lantern wall", but the
-    server-backed wall of doc 20 §6 is not built (designed in doc 92, which
-    puts it beside the Old Well too; its client is #6715). So it stands on
+    server-backed wall of doc 20 §6 was not built then (designed in doc 92,
+    which puts it beside the Old Well too; its client, #6715, landed
+    2026-12-16). So it stands on
     the verge beside the Old Well
     (`OLD_WELL_POINT`): on v5, the grass between the well and the plaza's
     lantern post, and the lantern it holds is told in the words of each
@@ -2883,7 +2884,8 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   Pecharunt's outro choice (each player's own, `local`), and "Keep it."
   (A4-5c) are asked on the Vow page (`story-vow-page.ts`, beside the story
   box); the screen is doc 68 §3.4's. The pen sound is a stand-in, the text
-  crawl's blip (`vowPen`); generating the real one is #6495.
+  crawl's blip (`vowPen`); generating the real one is doc 70's Open items,
+  "Sound, generated".
 - #6488 done **A party member before the festival** at Pecharunt (§16.1):
   they meet the wild Pecharunt, and their save keeps nothing of the finale.
 - #6490 done **Quests gated on a beat** (item 16): `requires.beat`, and
@@ -2910,8 +2912,10 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   "free", Ogerpon's Hiding floor (three peeks, the boss on the third),
   Phase 1 as three waves, and the hoard visibly lifting, all built
   2026-12-14 (§15 item 20).
-- #6495 **Sound** (items 10, 18): wired since 2026-12-13, not generated.
-  The loops are `shipped: false` rows in `ambience-registry.ts` (Harrowfield,
+- #6495 done **Sound, wired** (items 10, 18): since 2026-12-13. The
+  ticket closed with nothing generated; what is left is the next bullet.
+- none (proposed as a fleet ticket by job 10667, with doc 70's) **Sound,
+  generated** (items 10, 18). The loops are `shipped: false` rows in `ambience-registry.ts` (Harrowfield,
   Lastlight, the walk, the Return and Evensong through their score rows;
   Apple Woods, the Paths, Uproar Forest and the Chasm through their Keeper
   scenes), and the one-shots are `STORY_SFX` (`story-sound.config.ts`): the
@@ -2928,13 +2932,13 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   roll, the road on the Gate map, the walkable guild hall's A4-7a and the
   hill set, all built 2026-12-14, and the lantern wall designed (doc 92);
   §27 lists each with its ticket.
-- #6714 #6715 **The lantern wall's build** (item 8, A4-4a, A4-7e):
+- #6714 #6715 done **The lantern wall's build** (item 8, A4-4a, A4-7e):
   [doc 92](92-lantern-wall.md)'s blocks 12 to 14. Block 12, the contract
-  (#6713), is in pmd-contracts; block 13, api-time's routes, table and
-  sweep (#6714), and block 14, the wall in the square, its picker and
-  panel and the festival's offer (#6715), have not landed. Until they do,
-  both festivals float the authored lanterns and Pecharunt stands by the
-  Old Well with no wall (§21 item 18).
+  (#6713), is in pmd-contracts; block 13, api-time's table, routes and
+  sweep (#6714, `pmd-lantern.entity.ts`), and block 14, the wall in the
+  square, its picker and panel and the festival's offer (#6715,
+  2026-12-16, `square-lantern-wall.ts`, `lantern-dialog.component.ts`),
+  have landed.
 - #6497 **The ambient epilogue** (A4-7e, §10): the Loyal Three at
   Lastlight (Okidogi guarding Kirlia's door). The chalk star, Mewtwo's
   revisit line, Pecharunt in the square (by the Old Well, §21 item 18),

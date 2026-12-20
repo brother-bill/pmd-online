@@ -2843,14 +2843,17 @@ Checked against the code on 2026-12-12. The #3120 children are built
   offers on 2026-12-14.
 - #6468 done **Marowak's "How does this work?" line at the arena** (§10.6,
   the manual's as-built note): built on the run's start step, 2026-12-14.
-- #6469 **The Daily Card as a seeded daily army run** (§14 call 3, v1 phase
-  7).
-- #6470 **Roster mode**: your own Pokémon in the draft (§14 call 4, v1 §5).
-- #6471 **Renown**, cosmetics only, never power (§14 call 5, v1 §1.5).
-- #6472 **Watching a party member's run** (§8 M2), the first multiplayer
-  step: one party action, `colRun`, with its `parse*` validator. Nothing of
-  it is in the code.
-- #6473 **A co-op army** (§8 M3), after spectating.
+- #6469 frozen **The Daily Card as a seeded daily army run** (§14 call 3,
+  v1 phase 7). Parked in the Freezer with the rest of the Colosseum's next
+  steps, #6470 to #6473.
+- #6470 frozen **Roster mode**: your own Pokémon in the draft (§14 call 4,
+  v1 §5).
+- #6471 frozen **Renown**, cosmetics only, never power (§14 call 5, v1
+  §1.5).
+- #6472 frozen **Watching a party member's run** (§8 M2), the first
+  multiplayer step: one party action, `colRun`, with its `parse*`
+  validator. Nothing of it is in the code.
+- #6473 frozen **A co-op army** (§8 M3), after spectating.
 - none (noted, not planned, §8 M4) Versus: army against army, or an async
   ghost army that would need an api-time endpoint.
 

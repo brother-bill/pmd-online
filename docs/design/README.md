@@ -102,11 +102,24 @@ the ticket that holds the work (#6319). A sentence in the middle of §4 saying
 the rest is `deferred` or a `follow-up` is how work got lost before: nobody
 reads a closed design doc looking for it.
 
+- Every design doc here (`docs/design/<name>.md`; not this index, nor a
+  subfolder's attachments) HAS the section, even one that leaves nothing
+  undone: its one bullet says so,
+  `- none (nothing left undone: every row shipped by 2026-11)`. A doc with
+  no section is a doc nobody reads for leftovers again (the missed-work
+  audit of 2026-12-19 found most of its lost work in such docs).
 - Each `## Open items` bullet starts with a ticket id, `#1234` (another
   repository's is `api-time#620`), or with `none (<reason>)` when the work
   needs no ticket, the reason saying why.
-- After its id a bullet may say `done`, or `superseded by #5678`:
+- After its id a bullet may say `done`, `frozen` (the owner parked it in
+  the Freezer), or `superseded by #5678`:
   `- #1234 done: the gate reads the ledger.`
+- When a ticket closes with part of its work unbuilt (a parent closed after
+  part 1), its bullet says `#1234 done: <what was built>`, and the rest gets
+  a bullet of its own under the ticket that holds it now. The sweep
+  (`pnpm run doc-followups:sweep`, against a saved fleet board) flags a
+  bullet still open, or `frozen`, whose ticket has been `done` or `merged`
+  for more than seven days.
 - Anywhere else in the doc, a block (a paragraph, a list item, a table row
   or a heading) holding one of the marker words `phase 2`, `deferred`,
   `follow-up`, `TODO`, `not yet checked` or `open question` names its ticket

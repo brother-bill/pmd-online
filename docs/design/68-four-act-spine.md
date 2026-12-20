@@ -2094,7 +2094,8 @@ half) and the old well ends on the act-complete card. The
   (`story-vow-page.ts`, beside the story box; a keeper choice with
   `vow: true`). It is still the party's vote and records the same answer
   as before. The pen sound is a stand-in, the text crawl's blip
-  (`vowPen` in `ui-sfx.config.ts`); the real one is #6495's to generate.
+  (`vowPen` in `ui-sfx.config.ts`); the real one is still to be generated
+  (doc 70's Open items, "Sound, generated").
 - **Done (item 6): festival chatter** (see below). The festival is never
   pushed, only nudged (`story.campaign.nudge.festival`).
 - **Done (§3.9, #6489; closed by the owner 2026-12-13): story beacons** on
@@ -2849,12 +2850,18 @@ question.
   page written letter by letter and the pen, in `story-vow-page.ts` beside
   the story box. Vows 1 to 3 and "Keep it." (docs 70 and 71) are asked on
   it; what each records is unchanged. The pen sound is a stand-in, the
-  text crawl's blip (`vowPen`); generating the real one is #6495.
-- #6488 **Story in a party, the rest** (§3.8): a host-driven story run in a
+  text crawl's blip (`vowPen`); generating the real one is doc 70's Open
+  items, "Sound, generated".
+- #6488 done **Story in a party** (§3.8): a host-driven story run in a
   party is built (2026-12-15: the Back Lanes chase and the Skyreach climb,
   from the square and the gate), and so is the skip for a key scene a guest
-  has already witnessed (2026-12-14, §3.8). The bullet stays open for the
-  rest of #6488.
+  has already witnessed (2026-12-14, §3.8).
+- none (proposed as a fleet ticket by job 10667) **The missed-objective
+  list on the Story page** (§3.8, "Not built"): a run's floors are the only
+  objectives the page lists today. #6488 closed without it.
+- none (decided, §3.8) Hub scenes (the square, the Landing, the café) play
+  per client from each client's own save, so a guest sees their own; they
+  are never witnessed early, so they offer no skip.
 - #6490 done **The Kecleon board quest** (`kecleon-messages`, item 5c),
   with the dinner gated on it instead of `square.post-intro` (2026-12-14,
   §3.2's built list).
