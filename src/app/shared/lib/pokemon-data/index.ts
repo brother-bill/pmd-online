@@ -198,6 +198,7 @@ export {
     guardHolds,
     PROTECTION_STATES,
     PROTECTION_STATES_BY_NAME,
+    SCREEN_STATES,
 } from './move-rules/protection';
 export {
     EOS_STATUS_MOVE_ACCURACY,
@@ -228,6 +229,7 @@ export {
     COUNTER_EFFECTS,
     REACTIVE_STATE_RULES,
     REACTIVE_STATES,
+    answersWithStrike,
     counterEffect,
     isStoringMove,
     reflectedShare,

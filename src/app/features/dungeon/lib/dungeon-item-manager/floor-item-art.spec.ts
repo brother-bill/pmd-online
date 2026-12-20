@@ -2,7 +2,9 @@ import type { Scene } from 'phaser';
 import MANIFEST from '../../../../../testing/fixtures/objects-manifest.json';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
-import { ITEM_REGISTRY, getItemDef } from '../../../../shared/config/item-registry';
+import { EGG_ART } from '../../../../shared/config/egg-art.config';
+import { EGG_ITEM_ID, ITEM_REGISTRY, getItemDef } from '../../../../shared/config/item-registry';
+import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
 import { itemIconChain } from '../../../../shared/lib/items/item-icon';
 import { FLOOR_ART_STRIP_FRAME, floorArtFit, floorItemArt, floorItemImage } from './floor-item-art';
 
@@ -46,6 +48,22 @@ describe('floorItemArt', () => {
         });
         expect(floorItemArt('oran_berry')).toBeUndefined();
         expect(floorItemArt('no_such_item')).toBeUndefined();
+    });
+
+    it("draws a lookalike's contributed icon on the floor, the bag's head link, and no other item sprite", () => {
+        expect(floorItemArt('oren_berry')).toEqual({
+            key: 'floor-art:item/Berry_Oren.None.png',
+            path: 'item/Berry_Oren.None.png',
+            strip: false,
+        });
+        for (const item of Object.values(ITEM_REGISTRY)) {
+            if (item.category === 'furniture') continue;
+            const icon = item.lookalike?.icon;
+            const art = floorItemArt(item.id);
+            expect(art?.path, item.id).toBe(icon ?? (art ? itemIconChain(item.id)[0]!.path : undefined));
+        }
+        // The Dropeye Seed has no icon of its own: the floor draws its disguise sprite.
+        expect(floorItemArt('dropeye_seed')).toBeUndefined();
     });
 
     it('marks an animated piece as a strip, as the bag does', () => {
@@ -101,6 +119,26 @@ describe('floorItemImage', () => {
         const texture = getItemDef('crate')!.texture;
         expect(floorItemImage(sceneWith({ [texture]: { width: 16, height: 16 } }).scene, 'crate')).toEqual({ key: texture, scale: 1 });
         expect(floorItemImage(sceneWith({}).scene, 'crate')).toBeNull();
+    });
+
+    it("draws a loaded lookalike icon at 1x, and the counterpart's sprite until then", () => {
+        const art = floorItemArt('via_seed')!;
+        const texture = getItemDef('via_seed')!.texture;
+        expect(floorItemImage(sceneWith({ [art.key]: { width: 16, height: 16 }, [texture]: { width: 16, height: 16 } }).scene, 'via_seed'))
+            .toEqual({ key: art.key, scale: 1 });
+        expect(floorItemImage(sceneWith({ [texture]: { width: 16, height: 16 } }).scene, 'via_seed')).toEqual({ key: texture, scale: 1 });
+    });
+
+    it("draws the Egg on a floor from EG-8's own icon, the same file the bag shows", () => {
+        // The floor loads `item/<texture>.png` (`DungeonItemManager`) and draws
+        // the texture by that key; the Egg's is `Egg_Spotted.None`, not PMDO's `Egg.None`.
+        const texture = ITEM_CONFIGS[EGG_ITEM_ID]!.texture;
+        expect(texture).toBe('Egg_Spotted.None');
+        expect(`item/${texture}.png`).toBe(EGG_ART.icon);
+        expect(floorItemArt(EGG_ITEM_ID)).toBeUndefined();
+        const { scene } = sceneWith({ [texture]: { width: 16, height: 16 } });
+        expect(floorItemImage(scene, EGG_ITEM_ID)).toEqual({ key: 'Egg_Spotted.None', scale: 1 });
+        expect(floorItemImage(sceneWith({ 'Egg.None': { width: 16, height: 16 } }).scene, EGG_ITEM_ID)).toBeNull();
     });
 
     it('crops a strip to its first square once, however often it is drawn', () => {

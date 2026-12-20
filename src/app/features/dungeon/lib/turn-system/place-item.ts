@@ -1,6 +1,16 @@
 import { getItemDef, isEggItem } from '../../../../shared/config/item-registry';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
-import type { InventoryItem } from './dungeon-turn.store';
+
+/**
+ * What these rules read of a bag slot. Declared here, not imported as the
+ * store's `InventoryItem`: the store's side imports this file through the
+ * engine, so even a type import closed a cycle (check-import-cycles.mjs).
+ */
+interface BagSlot {
+    itemKey: string;
+    count: number;
+    sticky?: boolean;
+}
 
 /**
  * Place (Discord 2026-12-17, owner 2026-12-19): a bag item goes down on the
@@ -22,7 +32,7 @@ export type PlaceRefusal = 'missing' | 'stuck' | 'egg' | 'stairs' | 'occupied';
 export interface PlaceRequest {
     itemKey: string;
     /** The run bag, as `DungeonTurnStore.inventory()`. */
-    inventory: readonly InventoryItem[];
+    inventory: readonly BagSlot[];
     /** The leader's tile, as `DungeonState.getTileStateAt` reads it. */
     tile: { hasItem?: { pickedUp: boolean }; hasStairs?: object } | undefined;
 }
@@ -44,8 +54,8 @@ export function placeRefusal(req: PlaceRequest): PlaceRefusal | null {
  * #3095) while it is still a loose stack of the item, else the first loose
  * stack of it, or -1.
  */
-export function placeSlotIndex(inventory: readonly InventoryItem[], itemKey: string, picked?: number): number {
-    const loose = (i: InventoryItem | undefined): boolean => !!i && i.itemKey === itemKey && !i.sticky && i.count > 0;
+export function placeSlotIndex(inventory: readonly BagSlot[], itemKey: string, picked?: number): number {
+    const loose = (i: BagSlot | undefined): boolean => !!i && i.itemKey === itemKey && !i.sticky && i.count > 0;
     if (picked !== undefined && loose(inventory[picked])) return picked;
     return inventory.findIndex(loose);
 }

@@ -1,6 +1,6 @@
 # 66 — Loading screens: the curtain over every scene handoff
 
-<!-- doc-followups-baseline: 2 -->
+<!-- doc-followups-baseline: 1 -->
 
 > **Status 2026-10-28: built, concept A (owner's pick, 2026-10-28).** First
 > landed as #1172 and reverted in #1174: build-sites run 40656350368 had 47
@@ -146,10 +146,19 @@ Routes covered (from the spec):
 
 - **Waits before the door.** The square's gate collects party mission offers
   (up to `partyMissionPlanWaitMs`, 6 s), and a rescue claim reads
-  `rescue.listMine()` over HTTP, both on the live square before the handoff.
-  Putting the curtain down there would cover the story-choice box the party
-  starter answers in that wait. Follow-up: a small "Gathering the party…"
-  line on the square, not the curtain.
+  `rescue.listMine()` (and `listOpen()` for a lapsed claim) over HTTP, both
+  on the live square before the handoff. The curtain stays up for neither:
+  it would cover the story-choice box the party starter answers right after
+  the offers come in. Instead the square shows a small "Gathering the
+  party…" line (`story.hub.party_missions.gathering`) in its top-left
+  corner: `GatheringLineService.during` holds it over each wait, it appears
+  only once a wait has lasted the curtain's `indicatorAfterMs` (500 ms), it
+  goes when the last wait settles, and `changeScene` (the handoff starting)
+  and the square's shutdown take it down at once. `GatheringLineComponent`
+  keeps one `role="status"` region in the page, empty when the line is down,
+  so a screen reader hears the words once as they arrive. A starter who
+  carries a rescue claim AND waits on members gets the line twice when the
+  two waits each run long, once per wait.
 - **Pop-in after the card lifts: closed for the Stadium (2026-12-19).** The
   Stadium draws its room synchronously and loads its cast a sheet at a time,
   so the curtain used to lift before the cast arrived. Its `onCreate` now
@@ -225,12 +234,6 @@ under it failed (`colosseum-reload`: "click on colosseum-speed-3 blocked by
 
 ## §7 Open items
 
-- none (proposed as a fleet ticket by job 10667) Waits before the door
-  (§4, known gaps): the square's gate waits up to `partyMissionPlanWaitMs`
-  (6 s) for party mission offers, and a rescue claim reads
-  `rescue.listMine()`, both on the live square with nothing on screen. The
-  fix §4 names is a small "Gathering the party…" line on the square, not the
-  curtain, which would cover the party starter's story-choice box.
 - none (proposed as a fleet ticket by job 10667) Pop-in after the card lifts
   (§4, known gaps): the Stadium (`club.scene.ts`) draws its room in a
   synchronous `onCreate` and spawns its cast after, so the curtain lifts

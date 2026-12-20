@@ -1,7 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { LibGameButtonDirective, LibGameMenuComponent, type LibGameMenuOption, type LibGameMenuSelectEvent } from '@singularity/ngx-ui';
+import {
+    LibGameButtonDirective,
+    LibGameMenuComponent,
+    LibGameMenuRowDirective,
+    type LibGameMenuOption,
+    type LibGameMenuSelectEvent,
+} from '@singularity/ngx-ui';
 
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -19,6 +25,13 @@ import {
     relearnableMoves,
 } from '../../../../dungeon/lib/progression';
 import { MoveDetailsComponent } from '../../../../../shared/components/move-details/move-details.component';
+import { MoveRowComponent } from '../../../../../shared/components/move-row/move-row.component';
+import {
+    moveRowAriaLabel,
+    moveRowFacts,
+    type MoveRowFacts,
+    type MoveRowPp,
+} from '../../../../../shared/components/move-row/move-row-label';
 import type { CraftIngredient } from '../../../../../shared/config/craft-recipes.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { craftCounts, ingredientSpendPlan } from '../../../../../shared/lib/craft-resolver/craft-resolver';
@@ -31,6 +44,7 @@ import {
     tmTutorMoves,
     type TmMaterialSource,
 } from '../../../lib/tm-tutor';
+import { tmLearners, tmOtherLearnersLine, withoutMember, type TmLearners } from '../../../lib/tm-learners';
 
 /**
  * Which stock the counter is showing: each page is one price. `tm` is the
@@ -44,6 +58,24 @@ type Step = 'member' | 'page' | 'move' | 'confirm' | 'forget';
 /** The confirm page's two rows. */
 const TEACH = 'teach';
 const OTHER = 'other';
+
+/**
+ * What a move page's row hands `app-move-row` (doc 85 §3): the move's
+ * registry facts, its PP, the known word and the price.
+ */
+interface RelearnerMoveRow extends MoveRowFacts {
+    readonly name: string;
+    /**
+     * The move's full PP, `now/max` at its max: what a taught move arrives
+     * with, and on the keep-4 page the figure the details box beside it
+     * shows (this counter does not read the member's spent PP).
+     */
+    readonly pp: MoveRowPp;
+    /** "already knows it", or ''. */
+    readonly state: string;
+    /** What it costs on this page ("500 Poké", "5 × Plank, 5 × Nails"), or '' (known, or the keep-4 page). */
+    readonly price: string;
+}
 
 /** Each open counter's details panel gets its own DOM id. */
 let nextDetailsId = 0;
@@ -102,6 +134,14 @@ let nextDetailsId = 0;
  * the row's own label — a price you cannot pay is information, and a row
  * that vanished teaches nothing.
  *
+ * The stock and keep-4 pages draw each move as `app-move-row` (doc 85 §3,
+ * §10): the type badge, the name, the category glyph, power and PP in
+ * columns, with the price (or "already knows it") after the name. The row
+ * is only how it looks; the option keeps its label (typeahead's words) and
+ * gets the row's accessible name, `moveRowAriaLabel` with the price or the
+ * known word as its state. The member, page and confirm pages stay plain
+ * labels.
+ *
  * The keep-4 flow is the game's existing one, asked here instead of in a
  * dungeon: a full moveset means picking what to forget, and backing out of
  * that page charges nothing.
@@ -126,7 +166,14 @@ let nextDetailsId = 0;
     selector: 'app-move-relearner-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, LibGameMenuComponent, MoveDetailsComponent],
+    imports: [
+        LibGameButtonDirective,
+        PmdDialogFrameComponent,
+        LibGameMenuComponent,
+        LibGameMenuRowDirective,
+        MoveDetailsComponent,
+        MoveRowComponent,
+    ],
     host: { '(keydown)': 'onListKey($event)' },
     template: `
         <app-pmd-dialog-frame [label]="t('story.relearner.title')">
@@ -145,12 +192,36 @@ let nextDetailsId = 0;
                         [crossAxisNav]="false"
                         [(activeIndex)]="activeIndex"
                         (selected)="onSelected($event)"
-                        (back)="goBack()" />
+                        (back)="goBack()">
+                        <!-- A move page's row is app-move-row (doc 85 §3);
+                             the option's aria-label says it in words. Every
+                             other page keeps its label. -->
+                        <ng-template [libGameMenuRow]="options()" let-row let-i="index">
+                            @if (moveRows()[i]; as move) {
+                            <app-move-row
+                                [name]="move.name"
+                                [type]="move.type"
+                                [category]="move.category"
+                                [power]="move.power"
+                                [pp]="move.pp"
+                                [state]="move.state">
+                                @if (move.price) {
+                                <span class="price">{{ move.price }}</span>
+                                }
+                            </app-move-row>
+                            } @else {
+                            <span>{{ row.label }}</span>
+                            }
+                        </ng-template>
+                    </lib-game-menu>
                 </div>
 
                 @if (shownMove() !== null) {
                 <div class="details" aria-live="polite" aria-atomic="true">
                     <app-move-details [id]="detailsId" [move]="shownMove()" />
+                    @if (otherLearners(); as line) {
+                    <p class="others">{{ line }}</p>
+                    }
                 </div>
                 }
             </div>
@@ -217,6 +288,15 @@ let nextDetailsId = 0;
                 top: 0;
             }
 
+            /* Who else could be taught the move: a fact about the player's
+               team, in the good-news color the words carry on their own. */
+            .others {
+                margin: 8px 0 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+                color: var(--pmd-ok);
+            }
+
             .notice {
                 margin: 8px 0 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
@@ -238,6 +318,14 @@ let nextDetailsId = 0;
             .purse {
                 opacity: 0.8;
             }
+
+            /* A move row's price, after the name: a step smaller than the
+               name, on one line, at the row's own color (it is read, so no
+               dimming beyond what a greyed row already gets). */
+            .price {
+                font-size: max(var(--ui-text-floor, 0px), 0.86em);
+                white-space: nowrap;
+            }
         `,
     ],
 })
@@ -257,6 +345,15 @@ export class MoveRelearnerDialogComponent {
     private readonly materials = signal<ReadonlyMap<string, number>>(new Map());
 
     private readonly party = signal<PmdRosterEntry[]>([]);
+    /**
+     * The whole roster, party and Friend Areas alike: the TM page names
+     * who ELSE could be taught the move under the cursor (`tm-learners.ts`,
+     * Discord 12-11, owner-approved 2026-12-19).
+     */
+    private readonly roster = signal<PmdRosterEntry[]>([]);
+    /** Who can learn each TM move the page has shown, over `roster`; absent while it is read. */
+    private readonly learners = signal<ReadonlyMap<string, TmLearners>>(new Map());
+    private readonly learnsetCache = new Map<string, Promise<boolean>>();
     private readonly memberId = signal('');
     private readonly page = signal<Page>('relearn');
     /** The stock for the chosen member + page; empty while it loads. */
@@ -276,6 +373,33 @@ export class MoveRelearnerDialogComponent {
 
     constructor() {
         void this.reload();
+        effect(() => {
+            const move = this.page() === 'tm' ? this.shownMove() : null;
+            const roster = this.roster();
+            if (move) untracked(() => this.readLearners(move, roster));
+        });
+    }
+
+    /**
+     * The line under the move's details on the TM page: who else of the
+     * player's Pokémon can learn it. Null on every other page, and on the
+     * keep-4 page, whose moves are the member's own.
+     */
+    protected readonly otherLearners = computed<string | null>(() => {
+        if (this.page() !== 'tm' || this.step() === 'forget') return null;
+        const move = this.shownMove();
+        if (!move) return null;
+        const learners = this.learners().get(move);
+        return tmOtherLearnersLine(learners && withoutMember(learners, this.memberId()), (k, p) => this.t(k, p));
+    });
+
+    private readLearners(move: string, roster: readonly PmdRosterEntry[]): void {
+        if (this.learners().has(move)) return;
+        void tmLearners(move, roster, undefined, this.learnsetCache).then(found => {
+            // A purchase re-reads the roster; an answer over the old one is dropped.
+            if (this.roster() !== roster) return;
+            this.learners.update(map => new Map(map).set(move, found));
+        });
     }
 
     protected t(key: string, params?: object): string {
@@ -293,6 +417,9 @@ export class MoveRelearnerDialogComponent {
         this.money.set(profile.money);
         this.materials.set(craftCounts(bag, storage));
         this.rankTier.set(rankForRp(profile.rankPoints).tier);
+        this.roster.set(roster);
+        // A taught move changes who knows what: every line is read again.
+        this.learners.set(new Map());
         // The active party, leader first — a counter teaches moves to the
         // Pokémon you brought, not to the whole storage box.
         this.party.set(
@@ -332,8 +459,25 @@ export class MoveRelearnerDialogComponent {
                 return (this.member()?.moves ?? []).map(move => ({
                     label: move,
                     value: move,
+                    ariaLabel: this.moveRowAria(this.moveRow(move, '', '')),
                 }));
         }
+    });
+
+    /**
+     * What `app-move-row` draws for each option, by index: a row on the
+     * stock and keep-4 pages, null on every other page and for the stock's
+     * "nothing here" row.
+     */
+    protected readonly moveRows = computed<(RelearnerMoveRow | null)[]>(() => {
+        const step = this.step();
+        const options = this.options();
+        if (step !== 'move' && step !== 'forget') return options.map(() => null);
+        return options.map(option => {
+            const move = option.value;
+            if (!move) return null;
+            return step === 'forget' ? this.moveRow(move, '', '') : this.stockRow(move);
+        });
     });
 
     /**
@@ -404,6 +548,7 @@ export class MoveRelearnerDialogComponent {
                     : this.t('story.relearner.move.row', { move, cost }),
                 value: move,
                 disabled: isKnown || tooDear,
+                ariaLabel: this.moveRowAria(this.stockRow(move)),
             };
         });
         return rows.length
@@ -426,11 +571,46 @@ export class MoveRelearnerDialogComponent {
                     : this.t('story.relearner.move.tm-row', { move, cost: this.materialsLabel(move) }),
                 value: move,
                 disabled: isKnown || !canPayTutor(tmTutorCost(move), this.materials()),
+                ariaLabel: this.moveRowAria(this.stockRow(move)),
             };
         });
         return rows.length
             ? rows
             : [{ label: this.t('story.relearner.move.none'), value: '', disabled: true }];
+    }
+
+    /**
+     * A stock row: the known word for a move the member already has, the
+     * page's price otherwise (Poké, or the TM page's materials).
+     */
+    private stockRow(move: string): RelearnerMoveRow {
+        if (this.member()?.moves.includes(move)) return this.moveRow(move, this.knownWord(move), '');
+        const price =
+            this.page() === 'tm' ? this.materialsLabel(move) : this.t('common_units.poke', { amount: this.cost() });
+        return this.moveRow(move, '', price);
+    }
+
+    private moveRow(name: string, state: string, price: string): RelearnerMoveRow {
+        const full = getPMDMove(name).pp;
+        return { name, ...moveRowFacts(name), pp: { now: full, max: full }, state, price };
+    }
+
+    /**
+     * "already knows it": the known row's line with the move's name taken
+     * off its front, which is where all three packs put it. A translation
+     * that does not open with the name keeps its whole line.
+     */
+    private knownWord(move: string): string {
+        const line = this.t('story.relearner.move.known', { move });
+        return line.startsWith(move) ? line.slice(move.length).replace(/^[\s:：]+/u, '') : line;
+    }
+
+    /** A move row's accessible name (`moveRowAriaLabel`), its state the price or the known word. */
+    private moveRowAria(row: RelearnerMoveRow): string {
+        return moveRowAriaLabel(
+            { ...row, states: [row.state, row.price] },
+            (key, params) => this.t(key, params),
+        );
     }
 
     /** `move`'s price as words: "5 × Plank, 5 × Nails". */

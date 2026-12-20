@@ -162,6 +162,7 @@ export interface MoveMechanicsOverride {
     readonly recharge?: boolean;
     readonly repeatLockout?: boolean;
     readonly guard?: MoveGuard | null;
+    readonly breaksScreens?: boolean;
     readonly swapsBehind?: boolean;
     readonly allyHeal?: number | null;
 }

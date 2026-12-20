@@ -86,13 +86,14 @@ function maxHpRecoil(dex: Move | undefined): readonly number[] | null {
 function todaysValues(name: string) {
     const dex: Move | undefined = pmdGenerations.get(9).moves.get(name);
     const adapted = getPMDMove(name);
-    const multihit = dex?.multihit;
     const id = dex?.id ?? '';
+    // Fury Cutter is one strike in the dex and twice in Explorers (EOS_HITS).
+    const multihit = id === 'furycutter' ? 2 : dex?.multihit;
     const eosEffect = EOS_STAT_STAGES[id]?.effect;
     const isEos = Object.hasOwn(PMD_MOVE_DATA, dex?.id ?? '');
     // The multi-hit ticket's rule (doc 83 §3.1, §4.4): Sky's counts are the
-    // dex's, with Triple Kick rising; a non-EoS count is held to the cap,
-    // and Triple Axel rises too.
+    // dex's but Fury Cutter's, with Triple Kick rising; a non-EoS count is
+    // held to the cap, and Triple Axel rises too.
     const cap = isEos ? Infinity : BALANCE.moveRules.hitCap;
     const rising = dex?.id === 'triplekick' || dex?.id === 'tripleaxel' ? { rising: true } : {};
     return {
@@ -127,12 +128,13 @@ function todaysValues(name: string) {
             const volatileStages = dexSecondary.volatileStatus ? DEX_VOLATILE_STAGES[String(dexSecondary.volatileStatus)] : undefined;
             const secondary = volatileStages ? { chance: dexSecondary.chance, boosts: volatileStages } as typeof dexSecondary : dexSecondary;
             const lays = secondary.volatileStatus ?? secondary.status;
-            const laid = lays ? mapDexStatus(String(lays)) : null;
+            // Throat Chop's bare secondary lays one fixed state (doc 83 §3.11).
+            const laid = id === 'throatchop' ? 'throatChop' : lays ? mapDexStatus(String(lays)) : null;
             const dexPercent = secondary.chance ?? 100;
             // A bare secondary (a chance and nothing to lay) picks a status
             // from the status rule file's list (Tri Attack, Dire Claw).
             const bare = !lays && !secondary.boosts && !secondary.self?.boosts;
-            const laysOneOf = bare ? (RANDOM_STATUS_EFFECTS[id] ?? null) : null;
+            const laysOneOf = bare && !laid ? (RANDOM_STATUS_EFFECTS[id] ?? null) : null;
             // The cringe ticket's rule (#2230) and the status ticket's: an own
             // EoS chance for the status, otherwise the dex's, a cringe held to
             // its cap and, on a move EoS never had, a turn-costing status to

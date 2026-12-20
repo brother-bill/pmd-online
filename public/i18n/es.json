@@ -1058,6 +1058,7 @@
         },
         "hub": {
             "party_missions": {
+                "gathering": "Reuniendo al grupo…",
                 "story_choice": "Tu grupo lleva distintas misiones secundarias aquí. ¿De quién es la misión secundaria que debe avanzar esta expedición?"
             },
             "raid": {
@@ -5441,7 +5442,8 @@
                             "gamepad": "Mantén {{strike}} para subir la franja; suéltalo para bajarla.",
                             "touch": "Mantén pulsado el botón (o cualquier punto del lago) para subir la franja; suelta para bajarla."
                         }
-                    }
+                    },
+                    "hideResult": "Ocultar este mensaje"
                 },
                 "button": {
                     "log": "Registro",
@@ -5742,7 +5744,6 @@
                 "aria": "Movimientos que puede usar {{name}}",
                 "on": "Activado",
                 "off": "Desactivado",
-                "row_aria": "{{move}}, {{state}}",
                 "hint": "{{name}} nunca usa un movimiento desactivado. Con todos desactivados, usa un ataque normal.",
                 "set_off": "{{name}} ya no usará {{move}}.",
                 "set_on": "{{name}} vuelve a poder usar {{move}}."
@@ -7059,6 +7060,17 @@
             },
             "buyback": {
                 "empty": "{{keeper}}: «Hoy no me has vendido nada. Guardo las cinco últimas cosas que me vendas hasta la próxima reposición, y puedes recomprarlas aquí por el doble de lo que pagué.»"
+            },
+            "tm-learners": {
+                "checking": "Comprobando cuáles de tus Pokémon pueden aprenderlo…",
+                "can": "Pueden aprenderlo: {{names}}.",
+                "knows": "Ya lo conocen: {{names}}.",
+                "none": "Ninguno de tus Pokémon puede aprenderlo.",
+                "none-other": "Ninguno de tus otros Pokémon puede aprenderlo.",
+                "separator": ", ",
+                "and-more": "{{names}} y {{more}} más",
+                "cell": "{{count}} de tus Pokémon pueden aprenderlo",
+                "cell-none": "ninguno de tus Pokémon puede aprenderlo"
             }
         },
         "dungeon": {
@@ -7867,7 +7879,8 @@
                 "where": "{{station}}, a partir de {{inputs}}",
                 "where-tools": "{{station}} con {{tools}}, a partir de {{inputs}}",
                 "scroll": "{{where}}; receta de un pergamino"
-            }
+            },
+            "tm-others": "Tus otros Pokémon que pueden aprenderlo: {{names}}."
         },
         "moves": {
             "link": {
@@ -8112,7 +8125,7 @@
                 "safeguard": "No le puede afectar ningún nuevo problema de estado.",
                 "mist": "Los enemigos no pueden bajar sus características.",
                 "leechSeed": "{{damage}} PS para quien lo sembró cada {{turns}} turnos mientras esté cerca.",
-                "curse": "{{damage}} PS cada {{turns}} turnos.",
+                "curse": "Pierde el {{percent}}% de sus PS máximos cada {{turns}} turnos.",
                 "taunt": "Solo movimientos de daño: rechaza cualquier movimiento de estado.",
                 "encore": "Obligado a usar {{move}}.",
                 "infatuation": "{{percent}}% de probabilidad de saltarse el turno.",
@@ -8134,6 +8147,7 @@
                 "counter": "Los movimientos físicos que lo golpean vuelven contra quien los usó.",
                 "mirrorCoat": "Los movimientos especiales de un rival adyacente vuelven contra él.",
                 "metalBurst": "La mitad de cada golpe de un rival adyacente vuelve contra él.",
+                "shellTrap": "Hasta su próximo turno, un golpe físico de un rival adyacente activa su Trampa Coraza contra todos los rivales a su alrededor.",
                 "aquaRing": "Recupera {{heal}} PS cada {{turns}} turnos.",
                 "destinyBond": "Recibe el mismo daño que quien lo vinculó.",
                 "enduring": "Un golpe que lo debilitaría lo deja con 1 PS.",
@@ -8152,7 +8166,8 @@
                 "matBlock": "Rechaza los movimientos que causan daño de otros Pokémon.",
                 "dropeye": "Ve {{tiles}} casillas a su alrededor, incluso en una sala (en un piso oscuro, la distancia de ese piso). El mapa sigue funcionando.",
                 "slip": "Camina sobre el agua. La lava y los abismos siguen cerrados.",
-                "charged": "Su próximo movimiento de tipo Eléctrico causa x{{scalar}} de daño."
+                "charged": "Su próximo movimiento de tipo Eléctrico causa x{{scalar}} de daño.",
+                "throatChop": "No puede usar movimientos de sonido."
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
@@ -8369,7 +8384,7 @@
                 "notesHeading": "Conviene saber",
                 "note": {
                     "ranges": "Un rango significa que cada piso sortea su propio número dentro de él.",
-                    "shopFirst": "Cada piso sortea primero una Tienda de Kecleon, y un piso con tienda nunca tiene Casa Monstruo. Una Casa Monstruo es una sala con sus propios objetos, además de las cantidades de arriba, y también trampas donde el piso pone trampas, así que una sala llena de objetos es la señal. Entra en ella y sus Pokémon caen desde arriba.",
+                    "shopFirst": "Cada piso sortea primero una Tienda de Kecleon, y un piso con tienda nunca tiene Casa Monstruo. Una Casa Monstruo es una sala con sus propios objetos, además de las cantidades de arriba, y algunas trampas propias donde su fila lo indica, así que una sala llena de objetos es la señal. Entra en ella y sus Pokémon caen desde arriba.",
                     "money": "Más o menos el {{percent}}% de lo que hay en el suelo son montones de Poké.",
                     "terrain": "Los lagos y ríos son el agua, la lava o el abismo de la propia mazmorra. Solo sustituyen roca, así que nunca inundan una sala ni el camino a la escalera.",
                     "hiddenStairs": "Nunca hay escalera oculta en el piso anterior a un jefe.",
@@ -8397,6 +8412,7 @@
                     "traps": "Trampas y losas maravilla",
                     "wonderTile": "Losa maravilla extra",
                     "monsterHouse": "Casa Monstruo",
+                    "houseTraps": "Trampas en una Casa Monstruo",
                     "shop": "Tienda de Kecleon",
                     "items": "Objetos y Poké en el suelo",
                     "buried": "Objetos enterrados en las paredes",
@@ -17258,7 +17274,8 @@
                 "loading": "Leyendo la ficha del Gremio…",
                 "founded": "Fundado en {{date}}",
                 "facts": "Registros",
-                "rescues": "Rescates confirmados",
+                "rescues": "Rescates",
+                "rescues-note": "Rescates: cada SOS del tablón por el que un miembro cobró, incluso de antes de unirse. Los códigos de rescate no cuentan.",
                 "raids": "Recompensas de incursión",
                 "roster": "Miembros",
                 "team": "Equipo {{team}}",
@@ -19341,6 +19358,7 @@
                 "switched-places": "¡{{name}} cambió de sitio con {{target}}!",
                 "called-move": "¡El movimiento de {{name}} se convirtió en {{move}}!",
                 "defogged": "¡La protección de {{name}} se disipó!",
+                "screens-broken": "¡{{move}} rompió la barrera de {{name}}!",
                 "grudge": "¡{{name}} guarda rencor!",
                 "healing-wish-cost": "¡{{name}} entregó sus propias fuerzas por su equipo!",
                 "left-at-one-hp": "¡A {{name}} solo le queda 1 PS!",
@@ -19449,6 +19467,7 @@
                 "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}.",
                 "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar.",
                 "dropped-carried": "¡A {{name}} se le cayó {{item}}!",
+                "pay-day-dropped": "¡A {{name}} se le cayeron {{amount}} Poké!",
                 "wild-picked-up": "¡{{name}} recogió {{item}}!"
             },
             "status": {
@@ -19642,6 +19661,11 @@
                     "expired": "El Repr. Metal de {{name}} se desvaneció.",
                     "reflected": "¡El Repr. Metal de {{source}} devolvió el golpe! ¡{{name}} recibió {{amount}} de daño!"
                 },
+                "shellTrap": {
+                    "applied": "¡{{name}} preparó una Trampa Coraza!",
+                    "expired": "La Trampa Coraza de {{name}} no llegó a activarse.",
+                    "sprung": "¡La Trampa Coraza de {{name}} se activó!"
+                },
                 "aquaRing": {
                     "applied": "¡{{name}} se rodeó de un velo de agua!",
                     "expired": "El Acua Aro de {{name}} se desvaneció.",
@@ -19722,6 +19746,10 @@
                 "charged": {
                     "applied": "¡{{name}} está cargado de energía!",
                     "expired": "¡{{name}} libera la energía acumulada!"
+                },
+                "throatChop": {
+                    "applied": "¡{{name}} no puede usar movimientos de sonido!",
+                    "expired": "{{name}} vuelve a tener la garganta libre."
                 }
             },
             "move": {
@@ -19742,6 +19770,7 @@
                 "tormented": "¡{{name}} sufre Tormento! ¡No puede usar {{move}} dos veces seguidas!",
                 "link-moved": "{{second}} pasa a la casilla {{slot}}, debajo de {{first}}, para enlazarse con él.",
                 "rank-up": "¡{{move}} ha subido al Rango {{rank}}!",
+                "throat-chopped": "¡{{name}} sufre Golpe Mordaza! ¡No puede usar {{move}}!",
                 "repeat-locked": "¡{{name}} no puede usar {{move}} dos veces seguidas!"
             },
             "bag": {
@@ -19828,6 +19857,7 @@
                 "raid-all-claimed": "{{name}} hace una reverencia al equipo, pero aquí todos se han ganado ya su confianza esta semana.",
                 "raid-peer-won": "✨ ¡{{name}} eligió a un compañero que aún no se lo había ganado!",
                 "boss-declined": "{{name}} te vio marchar...",
+                "boss-owned-party": "{{name}} quería unirse, pero ya tienes uno. En un grupo, un jefe solo se une a quienes no lo tienen.",
                 "trial-prize": "✨ ¡Prueba {{trial}} superada! ¡{{name}} variocolor fue enviado al almacén!"
             },
             "party": {
@@ -20076,7 +20106,6 @@
                 "place": "Dejar",
                 "give_to": "Dar a…",
                 "unstuck": "Desatascar",
-                "hits-allies": " · alcanza a aliados",
                 "coop": "Conexión",
                 "options": "Opciones",
                 "rest": "Descansar (guardar y salir)",
@@ -20199,6 +20228,7 @@
                     "taunt": "Mofa",
                     "terrified": "Aterrorizado",
                     "torment": "Tormento",
+                    "throatChop": "Golpe Mordaza",
                     "repeatLockout": "Recién usado"
                 },
                 "locked_aria": {
@@ -20208,6 +20238,7 @@
                     "taunt": "Mofa: solo se pueden usar movimientos de daño",
                     "terrified": "Aterrorizado: solo se pueden usar movimientos de estado",
                     "torment": "Tormento: no se puede usar dos veces seguidas",
+                    "throatChop": "Golpe Mordaza: no se pueden usar movimientos de sonido",
                     "repeatLockout": "Recién usado: no se puede usar dos veces seguidas"
                 },
                 "more": "Más",
@@ -20231,7 +20262,12 @@
                     "room": "Sala",
                     "self": "Uno mismo"
                 },
-                "sealed": "Sellado"
+                "sealed": "Sellado",
+                "row": {
+                    "power_aria": "potencia {{power}}",
+                    "linked_next": "enlazado con el siguiente movimiento",
+                    "linked_previous": "enlazado con el movimiento anterior"
+                }
             },
             "party": {
                 "online": "En línea",
@@ -20382,6 +20418,7 @@
                 "counter": "Contraataque",
                 "mirrorCoat": "Manto Espejo",
                 "metalBurst": "Represión Metal",
+                "shellTrap": "Trampa Coraza",
                 "aquaRing": "Acua Aro",
                 "destinyBond": "Mismo Destino",
                 "enduring": "Aguante",
@@ -20400,7 +20437,8 @@
                 "matBlock": "Escudo Tatami",
                 "dropeye": "Vista nublada",
                 "slip": "Caminaguas",
-                "charged": "Cargado"
+                "charged": "Cargado",
+                "throatChop": "Golpe Mordaza"
             }
         },
         "name": {

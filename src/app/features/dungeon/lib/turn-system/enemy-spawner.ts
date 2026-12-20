@@ -376,10 +376,10 @@ export class EnemySpawner {
             )
             .map((pos, i) => {
                 // A secondary tile only ever draws from species that can
-                // LIVE on it — Water types and fliers in water, Fire types
-                // in lava, fliers over a chasm. An empty filtered pool
-                // spawns nothing here (and draws no rng), which is how
-                // "nothing spawns in lava unless Fire" falls out.
+                // LIVE on it — Water types, fliers and Ghosts in water, Fire
+                // types in lava, fliers and Ghosts over a chasm. An empty
+                // filtered pool spawns nothing here (and draws no rng),
+                // which is how "nothing spawns in lava unless Fire" falls out.
                 const tilePool =
                     pos.secondary && options?.secondaryTerrain
                         ? enemyPool.filter(p =>

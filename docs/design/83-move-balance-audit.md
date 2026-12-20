@@ -14,10 +14,10 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 ## Summary
 
-- **751** moves; **435** have an Explorers of Sky row (`PMD_MOVE_DATA`).
+- **752** moves; **435** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **559** are in an enemy, boss or dojo kit; **108** reach a starter or partner by level 20.
 - **226** carry a risk flag: 79 can chain-disable, 128 can one-shot, 34 reach past walls.
-- **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **14** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
+- **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **10** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -34,12 +34,6 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 Grouped by the category ticket under #5461 that owns the fix. Each "no category ticket" row is a candidate under Needs a decision, and Open items names the ticket each row is tracked by.
 
-### counters
-
-| Move | Gap | File | Source |
-|---|---|---|---|
-| Shell Trap | plain damage on its own turn: no trap that answers a physical hit, Counter's family in §3.15 | `src/app/shared/lib/pokemon-data/move-rules/counter.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Shell_Trap_(move)) |
-
 ### fixed, OHKO and HP-based
 
 | Move | Gap | File | Source |
@@ -51,13 +45,6 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 | Move | Gap | File | Source |
 |---|---|---|---|
 | Raging Fury | plain damage: one strike and no confusion, as the EoS moves Outrage, Thrash and Petal Dance play here too | `src/app/shared/lib/pokemon-data/move-rules/multi-hit.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Raging_Fury_(move)) |
-
-### protection
-
-| Move | Gap | File | Source |
-|---|---|---|---|
-| Psychic Fangs | plain damage: the target's Reflect and Light Screen stay, as they do under Brick Break here, an EoS move | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Psychic_Fangs_(move)) |
-| Raging Bull | plain damage: the target's Reflect and Light Screen stay, as they do under Brick Break here, an EoS move | `src/app/features/dungeon/lib/turn-system/combat-resolver.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Raging_Bull_(move)) |
 
 ### range and field
 
@@ -86,7 +73,6 @@ Grouped by the category ticket under #5461 that owns the fix. Each "no category 
 | Core Enforcer | plain damage: no Gastro Acid on the target, whose "already moved this turn" condition needs a dungeon reading | `src/app/shared/lib/pokemon-data/move-rules/status-chance.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Core_Enforcer_(move)) |
 | Glaive Rush | plain damage: the user is never left Wide Open, a state no body here has | `src/app/features/dungeon/lib/turn-system/status-engine.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Glaive_Rush_(move)) |
 | Smack Down | plain damage: no Grounded status | `src/app/shared/lib/pokemon-data/move-rules/status-chance.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Smack_Down_(move)) |
-| Throat Chop | plain damage: no Throat Chop status | `src/app/shared/lib/pokemon-data/move-rules/status-chance.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Throat_Chop_(move)) |
 
 ## Not yet checked against Bulbapedia
 
@@ -102,14 +88,12 @@ None today.
 
 ## Open items
 
-- #5461 The counters category's differences: Shell Trap (plain damage on its own turn: no trap that answers a physical hit, Counter's family in §3.15).
 - #5461 The fixed, OHKO and HP-based category's differences: Rage Fist (plain 50-power damage: the hits its user takes never raise it, and "during the battle" needs a dungeon reading (the floor, or the run)).
 - #5461 The multi-hit category's differences: Raging Fury (plain damage: one strike and no confusion, as the EoS moves Outrage, Thrash and Petal Dance play here too).
-- #5461 The protection category's differences: Psychic Fangs (plain damage: the target's Reflect and Light Screen stay, as they do under Brick Break here, an EoS move), Raging Bull (plain damage: the target's Reflect and Light Screen stay, as they do under Brick Break here, an EoS move).
 - #5461 The range and field category's differences: Expanding Force (one target on Psychic Terrain too: the main series spreads it to every foe, and a move's range here cannot change with the floor).
 - #5461 The self-KO category's differences: Double Shock (plain damage: the user keeps its Electric type and can repeat it, Burn Up's price, which no move here pays).
 - #5461 The stat moves category's differences: Clear Smog (plain damage: the target's stages are not reset), Fell Stinger (plain damage: no Attack rise on a knockout), Spectral Thief (plain damage: no raised stage changes hands).
-- #5461 The status category's differences: Core Enforcer (plain damage: no Gastro Acid on the target, whose "already moved this turn" condition needs a dungeon reading), Glaive Rush (plain damage: the user is never left Wide Open, a state no body here has), Smack Down (plain damage: no Grounded status), Throat Chop (plain damage: no Throat Chop status).
+- #7114 The status category's differences: Core Enforcer (plain damage: no Gastro Acid on the target, whose "already moved this turn" condition needs a dungeon reading), Glaive Rush (plain damage: the user is never left Wide Open, a state no body here has), Smack Down (plain damage: no Grounded status).
 
 ## Every move
 
@@ -185,7 +169,7 @@ None today.
 | Branch Poke |  |   |   | L6 | Grookey, Phantump |   |   | same |
 | Brave Bird | ✓ | recoil-drain | recoil eos, range eos | L31 E14 TM | Blaziken, Corviknight, Corvisquire +17; boss: Tapu Koko |   | KO 53% HP | same |
 | Breaking Swipe |  | stat-stages | side stages rule | L11 TM | Fraxure |   |   | same |
-| Brick Break | ✓ |   | range eos | L24 TM | Breloom, Sneasler |   |   | same |
+| Brick Break | ✓ | protection | range eos, screen break eos | L24 TM | Breloom, Sneasler |   |   | same |
 | Brine | ✓ |   | range eos | L40 E7 TM | Alomomola, Cradily, Cubchoo +12 |   |   | same |
 | Brutal Swing |  | range | range eos | L17 TM | Silicobra, Stufful, Tinkatink +1; boss: Okidogi |   |   | same |
 | Bubble | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L1 | boss: Manaphy, Phione |   |   | same |
@@ -364,7 +348,7 @@ None today.
 | Frost Breath |  |   | range eos | L6 TM | Froslass, Glalie, Snorunt |   |   | same |
 | Frustration | ✓ | fixed-damage | range eos, damage rule override | TM |   |   | KO 78% HP | same |
 | Fury Attack | ✓ | multi-hit | hits eos, range eos | L40 E4 | Arrokuda, Chatot, Nidoran-M +5 |   |   | same |
-| Fury Cutter | ✓ |   | range eos | L57 E8 | Binacle, Dewott, Dwebble +9; dojo: Zangoose | Oshawott |   | same |
+| Fury Cutter | ✓ | multi-hit | hits eos, range eos | L57 E8 | Binacle, Dewott, Dwebble +9; dojo: Zangoose | Oshawott |   | same |
 | Fury Swipes | ✓ | multi-hit | hits eos, range eos | L79 E13 | Binacle, Cubchoo, Drilbur +26; dojo: Sableye | Chimchar, Psyduck | KO 56% HP | same |
 | Fusion Bolt |  |   | range eos | L2 | boss: Zekrom |   |   | same |
 | Fusion Flare |  |   | range eos | L2 |   |   |   |   |
@@ -602,7 +586,7 @@ None today.
 | Psyblade |  |   |   | L1 |   |   |   |   |
 | Psych Up | ✓ |   | accuracy eos, range eos | L29 E36 TM | Aromatisse, Drowzee, Espeon +12 |   |   | same |
 | Psychic | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L107 E2 TM | Alakazam, Ariados, Beheeyem +55; boss: Calyrex, Deoxys +7 |   |   | same |
-| Psychic Fangs |  |   |   | L2 E3 | Bruxish |   |   | differs (protection) |
+| Psychic Fangs |  | protection | screen break rule | L2 E3 | Bruxish |   |   | same |
 | Psychic Noise |  | status-chance |   | TM |   |   |   |   |
 | Psychic Terrain |  | range | range rule | L10 E4 TM | Indeedee, Orbeetle |   |   | same |
 | Psycho Boost | ✓ | stat-stages | self stages eos, range eos | L4 | boss: Deoxys |   | KO 60% HP | same |
@@ -623,7 +607,7 @@ None today.
 | Rage | ✓ |   | accuracy eos, range eos | L3 E10 | Beautifly |   |   | same |
 | Rage Fist |  |   |   | L2 | Primeape |   |   | differs (fixed, OHKO and HP-based) |
 | Rage Powder |  | status-chance | range eos | L12 E4 | Butterfree, Foongus, Paras +3 |   |   | same |
-| Raging Bull |  |   |   | L4 | Tauros |   |   | differs (protection) |
+| Raging Bull |  | protection | screen break rule | L4 | Tauros |   |   | same |
 | Raging Fury |  |   |   | L3 | Gouging Fire, Infernape |   | KO 53% HP | differs (multi-hit) |
 | Rain Dance | ✓ | range | accuracy eos, range eos | L71 TM | Azumarill, Bronzong, Dondozo +31 |   |   | same |
 | Rapid Spin | ✓ |   | range eos, stages chance eos, side stages eos | L47 E19 | Baltoy, Bounsweet, Drilbur +6 | Squirtle |   | same |
@@ -688,7 +672,7 @@ None today.
 | Sheer Cold | ✓ | fixed-damage | accuracy override, range eos, damage rule override | L25 | Abomasnow, Beartic, Cryogonal +10 |   | KO one-hit | same |
 | Shell Side Arm |  | status-chance |   | L1 |   |   |   |   |
 | Shell Smash |  | stat-stages | stages rule, range eos | L26 | Barbaracle, Binacle, Blastoise +13 |   |   | same |
-| Shell Trap |  |   |   | L1 | Turtonator |   | KO 67% HP | differs (counters) |
+| Shell Trap |  | counter |   | L1 | Turtonator |   | KO 67% HP | same |
 | Shelter |  | stat-stages | stages rule | L2 |   |   |   |   |
 | Shift Gear |  | stat-stages | stages rule, range eos | L9 | Cyclizar, Klang, Klink +2 |   |   | same |
 | Shock Wave | ✓ |   | accuracy eos, range eos | L25 E4 TM | Electivire, Electrike, Elekid +2 |   |   | same |
@@ -760,6 +744,7 @@ None today.
 | Sunny Day | ✓ | range | accuracy eos, range eos | L44 TM | Braixen, Cottonee, Delphox +12 |   |   | same |
 | Sunsteel Strike |  |   |   | L1 | boss: Solgaleo |   |   | same |
 | Super Fang | ✓ | fixed-damage | range eos, damage rule override | L25 E4 TM | Bidoof, Bunnelby, Dedenne +8 |   |   | same |
+| Supercell Slam |  | recoil-drain | crash rule | TM |   |   |   |   |
 | Superpower | ✓ | stat-stages | self stages eos, range eos | L60 E10 | Azumarill, Beartic, Bewear +23; boss: Buzzwole, Deoxys +6 |   | KO 53% HP | same |
 | Supersonic | ✓ | status-chance | accuracy eos, range eos | L59 E33 | Exploud, Goldeen, Lickitung +11; dojo: Magnemite | Mudkip |   | same |
 | Surf | ✓ | range | range eos | L24 TM | Eiscue, Milotic, Mudkip +11; boss: Tapu Fini |   | wall room | same |
@@ -795,7 +780,7 @@ None today.
 | Thousand Arrows |  |   |   | L3 |   |   |   |   |
 | Thousand Waves |  |   |   | L3 |   |   |   |   |
 | Thrash | ✓ |   | range eos | L91 E42 | Archen, Archeops, Basculegion +43; boss: Glastrier, Guzzlord +6; dojo: Marowak |   | KO 53% HP | same |
-| Throat Chop |  |   |   | L25 | Slaking, Slakoth, Spidops +4; boss: Chien-Pao, Ting-Lu |   |   | differs (status) |
+| Throat Chop |  | status-chance |   | L25 | Slaking, Slakoth, Spidops +4; boss: Chien-Pao, Ting-Lu |   |   | same |
 | Thunder | ✓ | status-chance | range eos, paralysis chance eos | L42 TM | Ampharos, Dedenne, Electabuzz +17; boss: Miraidon, Thundurus +1 |   | chain paralysis | same |
 | Thunder Cage |  | trapping | trap rule | L1 |   |   | chain immobilized | same |
 | Thunder Fang | ✓ | flinch, status-chance | range eos, paralysis chance eos, cringe chance eos | L41 E33 TM | Electrike, Exploud, Jolteon +1 |   | chain cringe, chain paralysis | same |

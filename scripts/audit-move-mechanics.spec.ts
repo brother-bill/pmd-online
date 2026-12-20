@@ -232,6 +232,8 @@ test('riskFlags flags the counter moves that send back at least the whole hit su
     }
     // Half the hit: never more than the holder had, so no reflected flag.
     assert.ok(!riskFlags('Metal Burst', getMoveMechanics('Metal Burst')).includes('KO reflected'));
+    // Shell Trap answers with a strike through the damage calc, not a share of the hit.
+    assert.ok(!riskFlags('Shell Trap', getMoveMechanics('Shell Trap')).includes('KO reflected'));
     assert.ok(!riskFlags('Tackle', getMoveMechanics('Tackle')).includes('KO reflected'));
 });
 
@@ -342,12 +344,13 @@ test('classify reads the three moves modern learnsets put in an enemy kit (#6785
     // Hawlucha, Primeape and Tauros spawn knowing the three since the dungeon
     // reads modern level-up lists. Flying Press and Freeze-Dry shared one
     // type-effectiveness seam, fixed on 2026-12-16: both are checked and
-    // match, so neither is a candidate any more.
+    // match, so neither is a candidate any more. Raging Bull matches too
+    // since it breaks screens by Brick Break's rule (2026-12-19).
     const differs: Record<string, string | null> = {
         'Flying Press': null,
         'Freeze-Dry': null,
         'Rage Fist': 'fixed-damage',
-        'Raging Bull': 'protection',
+        'Raging Bull': null,
     };
     const usage = new Map<string, MoveUsage>();
     for (const name of Object.keys(differs)) {

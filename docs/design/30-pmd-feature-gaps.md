@@ -60,7 +60,7 @@ three landed 2026-09-28, so two remain._
 | Condition | Status | Evidence |
 |---|---|---|
 | Sleep, Yawning, Burn, Poison, Bad Poison, Paralysis, Frozen, Confusion, Cringe, Petrified, Recharging | done | `turn-system/status-engine.ts:31-148`; `entity-types.ts:12-25` |
-| Wrap / Bound (`immobilized`) | done | G4b, 2026-09-14: the top-level volatile now carries its BINDER (`EntityStatus.data.sourceId`), so `StatusEngine.tick` squeezes for `BALANCE.bindDamage` while it stays adjacent and frees the victim the moment it walks off. A source-less `immobilized` is still the ability version (Arena Trap) and still just times out |
+| Wrap / Bound (`immobilized`) | done | G4b, 2026-09-14: the top-level volatile now carries its BINDER (`EntityStatus.data.sourceId`), so `StatusEngine.tick` squeezes for a share of the victim's max HP (`BALANCE.bindMaxHpFraction`, at least `bindMinDamage`; #7048, 2026-12-20) while it stays adjacent and frees the victim the moment it walks off. A source-less `immobilized` is still the ability version (Arena Trap) and still just times out |
 | Counter / Mirror Coat | done | `entity-types.ts:141` `lastDamageTaken`; resolver 2× |
 | Stat stages 0–20, speed stages (extra turns) | done | `pmd-types.ts`; `turn-engine.ts:505,740` sub-rounds |
 | Belly: deplete, warnings, starvation | done | `turn-engine.ts:1063-1100` |
@@ -177,13 +177,19 @@ and the scene now queues them from the table rather than a literal list.
 
 **Done.** Rivers and lakes generate again; the terrain kind is derived from
 the registry's theme tags (fire → lava, sky/space → chasm, else water) rather
-than a 105th registry column. Chasm joined the traversal rules as a *hole*:
-airborne only, so a Ghost falls in where it would have swum, and falling is
-not modeled — a chasm is simply impassable. Enemy spawns use the shoreline
-(a secondary tile a walkable tile touches; the rest is out in dead rock), and
-a secondary tile only draws from species that can LIVE on it — water holds
-Water types, fliers and Ghosts, lava holds Fire types and nothing else,
-a chasm holds whatever flies. Hidden stairs spawn on a ~5%/floor seeded roll,
+than a 105th registry column. Chasm joined the traversal rules as a *hole*,
+and falling is not modeled — a chasm is simply impassable to anyone who
+cannot cross it. It was airborne only until 2026-12-20; since then Ghost
+types cross it too (owner, #7048 (c)), as in Explorers of Sky, where a
+Ghost's `MOBILITY_INTANGIBLE` stands on every terrain, `TERRAIN_CHASM`
+included (overlay 29's `CannotStandOnTileNoMonsterCheck`, pret/pmd-sky
+`asm/overlay_29_022FF958.s`; the header of `terrain-traversal.ts` cites
+it). Exposed takes a Ghost's walls away, not its chasms. Enemy spawns use
+the shoreline (a secondary tile a walkable tile touches; the rest is out in
+dead rock), and a secondary tile only draws from species that can LIVE on
+it — water holds Water types, fliers and Ghosts, lava holds Fire types and
+nothing else, a chasm holds whatever flies and every Ghost type (generator
+21, `generator-version.ts`). Hidden stairs spawn on a ~5%/floor seeded roll,
 are invisible until you are adjacent (or Stair Sensor / Map Surveyor senses
 them), and offer a one-floor **secret room** that keeps the floor number, so
 its exit makes the ordinary N → N+1 step.

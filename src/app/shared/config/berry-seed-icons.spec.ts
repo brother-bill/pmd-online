@@ -37,9 +37,13 @@ import { itemIconChain } from '../lib/items/item-icon';
  *
  *   - **disguise**: a lookalike wearing its counterpart's sprite, because
  *     looking like that item is its whole point (the Oren Berry is an Oran
- *     Berry in the bag). It is never ordered art of its own.
+ *     Berry in the bag). It is never ordered art of its own. A lookalike a
+ *     player drew a near copy for (painnodanna, 2026-12-16) draws that
+ *     `icon` first, and the counterpart's sprite stays its `texture`, behind
+ *     it in `itemIconChain`; the Dropeye Seed has none and wears the sprite
+ *     alone.
  *
- * The bag, the shops and the dungeon floor all draw this one sprite: none of
+ * The bag, the shops and the dungeon floor all draw the same picture: none of
  * these rows has `objects/` art ahead of it in `itemIconChain`, and the
  * floor reads the same chain (`floor-item-art.ts`), which the first test
  * holds.
@@ -55,6 +59,8 @@ interface IconAuditRow {
     verdict: Verdict;
     /** The art order's row number. Every row that is not `own` has one. */
     order?: number;
+    /** A disguise row's contributed near copy (`lookalike.icon`), drawn ahead of `texture`. */
+    icon?: string;
 }
 
 const AUDIT: Record<string, IconAuditRow> = {
@@ -87,12 +93,12 @@ const AUDIT: Record<string, IconAuditRow> = {
     life_seed: { texture: 'Seed_Blue.None', verdict: 'shared', order: 15 },
     plain_seed: { texture: 'Seed_Brown.None', verdict: 'shared', order: 16 },
 
-    oren_berry: { texture: 'Berry_Oran.None', verdict: 'disguise' },
-    dough_seed: { texture: 'Seed_DarkBlue.None', verdict: 'disguise' },
+    oren_berry: { texture: 'Berry_Oran.None', verdict: 'disguise', icon: 'item/Berry_Oren.None.png' },
+    dough_seed: { texture: 'Seed_DarkBlue.None', verdict: 'disguise', icon: 'item/Seed_Dough.None.png' },
     dropeye_seed: { texture: 'Seed_Blue.None', verdict: 'disguise' },
-    slip_seed: { texture: 'Seed_DarkBlue.None', verdict: 'disguise' },
-    reviser_seed: { texture: 'Seed_Yellow.None', verdict: 'disguise' },
-    via_seed: { texture: 'Seed_DarkBlue.None', verdict: 'disguise' },
+    slip_seed: { texture: 'Seed_DarkBlue.None', verdict: 'disguise', icon: 'item/Seed_Slip.None.png' },
+    reviser_seed: { texture: 'Seed_Yellow.None', verdict: 'disguise', icon: 'item/Seed_Reviser.None.png' },
+    via_seed: { texture: 'Seed_DarkBlue.None', verdict: 'disguise', icon: 'item/Seed_Via.None.png' },
 };
 
 const shelf = Object.values(ITEM_REGISTRY).filter(def => def.category === 'berry' || def.category === 'seed');
@@ -108,7 +114,10 @@ describe('berry and seed icons (the audit, docs/art/orders/2026-12-04-berry-seed
         expect(shelf.map(def => def.id).sort()).toEqual(Object.keys(AUDIT).sort());
         for (const def of shelf) {
             expect({ id: def.id, texture: def.texture }).toEqual({ id: def.id, texture: AUDIT[def.id].texture });
-            expect(itemIconChain(def.id)).toEqual([{ path: `item/${def.texture}.png`, strip: false }]);
+            const icon = AUDIT[def.id].icon;
+            expect({ id: def.id, icon: def.lookalike?.icon }).toEqual({ id: def.id, icon });
+            const sprite = { path: `item/${def.texture}.png`, strip: false };
+            expect(itemIconChain(def.id)).toEqual(icon ? [{ path: icon, strip: false }, sprite] : [sprite]);
         }
     });
 

@@ -2,6 +2,8 @@ import { signal } from '@angular/core';
 import { Subject, concat, defer, map, of } from 'rxjs';
 import { DatabaseService } from '../database/database.service';
 import type { PmdProgress } from '../database/database.service';
+import { FakeLocalCollection, matchesSelector, type MangoQuery } from '../database/database.testing';
+import type { PmdLocalKind } from '../database/database.schema';
 
 /**
  * TEST-ONLY (imported by specs, never by app code): an in-memory database
@@ -19,7 +21,7 @@ type Row = Record<string, unknown>;
 
 /** Enough of RxCollection for SaveService: find/findOne/insert/upsert + doc ops. */
 export class FakeCollection {
-    private readonly rows = new Map<string, Row>();
+    private readonly byId = new Map<string, Row>();
     /** Every write, synchronously — what RxDB's live queries (`$`) hear. */
     private readonly written = new Subject<void>();
 
@@ -30,7 +32,7 @@ export class FakeCollection {
             ...row,
             toJSON: () => ({ ...row }),
             remove: () => {
-                this.rows.delete(String(row[this.primaryKey]));
+                this.byId.delete(String(row[this.primaryKey]));
                 this.written.next();
                 return Promise.resolve();
             },
@@ -39,16 +41,29 @@ export class FakeCollection {
                 this.written.next();
                 return Promise.resolve();
             },
+            // What the modifier returns is stored, whole, as RxDB does.
+            incrementalModify: (modify: (current: Row) => Row) => {
+                const next = { ...modify({ ...row }) };
+                this.byId.set(String(row[this.primaryKey]), next);
+                this.written.next();
+                return Promise.resolve(this.wrap(next));
+            },
         };
     }
 
-    find() {
-        return { exec: () => Promise.resolve([...this.rows.values()].map(r => this.wrap(r))) };
+    /** Every row, for `FakeLocalCollection`'s view (doc 74). */
+    get rows(): Row[] {
+        return [...this.byId.values()];
+    }
+
+    find(query: MangoQuery = {}) {
+        const matched = [...this.byId.values()].filter(r => matchesSelector(r, query.selector));
+        return { exec: () => Promise.resolve(matched.slice(0, query.limit ?? matched.length).map(r => this.wrap(r))) };
     }
 
     findOne(id: string) {
         const read = () => {
-            const row = this.rows.get(id);
+            const row = this.byId.get(id);
             return row ? this.wrap(row) : null;
         };
         return {
@@ -58,24 +73,24 @@ export class FakeCollection {
     }
 
     insert(doc: Row) {
-        this.rows.set(String(doc[this.primaryKey]), { ...doc });
+        this.byId.set(String(doc[this.primaryKey]), { ...doc });
         this.written.next();
         return Promise.resolve(this.wrap(doc));
     }
 
     upsert(doc: Row) {
-        this.rows.set(String(doc[this.primaryKey]), { ...doc });
+        this.byId.set(String(doc[this.primaryKey]), { ...doc });
         this.written.next();
         return Promise.resolve(this.wrap(doc));
     }
 
     get size() {
-        return this.rows.size;
+        return this.byId.size;
     }
 
     /** Every row gone: the database thrown away (`FakeDatabaseService.recreate`). */
     empty(): void {
-        this.rows.clear();
+        this.byId.clear();
     }
 }
 
@@ -125,7 +140,27 @@ export class FakeDatabaseService {
         // it: its rows are promises to another player, not facts about the
         // save being replaced.
         pmdTrades: new FakeCollection('id'),
+        pmdUnlockLedger: new FakeCollection('id'),
+        pmdInstall: new FakeCollection('id'),
+        quizAnswers: new FakeCollection('id'),
     };
+
+    /**
+     * The save's local-only rows (doc 74): a view over the six per-kind
+     * collections above, which is where a spec seeds and reads them.
+     */
+    private readonly pmdLocal = new FakeLocalCollection(
+        Object.fromEntries(
+            ([
+                ['grant', 'pmdPendingGrants'],
+                ['unlock', 'pmdUnlockLedger'],
+                ['transfer', 'pmdFurnitureTransfers'],
+                ['trade', 'pmdTrades'],
+                ['install', 'pmdInstall'],
+                ['quiz', 'quizAnswers'],
+            ] as const).map(([kind, name]) => [kind, this.store[name]]),
+        ) as Record<PmdLocalKind, FakeCollection>,
+    );
 
     /**
      * Read by every restore, registered or not: the home tier sets home
@@ -140,7 +175,7 @@ export class FakeDatabaseService {
 
     /** An extra a test registered stands in for the store's copy, as in `optionalCollection`. */
     collections() {
-        return Promise.resolve({ pmdHome: this.homeFallback, ...this.store, ...this.extras });
+        return Promise.resolve({ pmdHome: this.homeFallback, ...this.store, pmdLocal: this.pmdLocal, ...this.extras });
     }
 
     optionalCollection(name: string) {

@@ -379,7 +379,7 @@ the attacks, 3 for the finishers. It was read off the counter price
 `TM_LIST` since (`tmTier`, "Sky's prices" below).
 
 - *The purple Kecleon's counter*, as before: every TM is in its daily roll.
-  With 258 discs on sale since §3.11's Scarlet and Violet rows (129 before)
+  With 259 discs on sale since §3.11's Scarlet and Violet rows (129 before)
   on a 4–6 row shelf, any one disc is there about one day in fifty.
 - *Dungeons, by depth* (`shared/config/shops/tm-stall.config.ts`). On an
   expedition at DL 10 or deeper, a quarter of the floor's Kecleon stalls are
@@ -610,9 +610,10 @@ below are the ones those settled. **The owner approved it on 2026-12-12:** the
 rule, list size A (all 120), 6,500 a disc, and Heat Wave back as a Scarlet and
 Violet TM rather than the rule's one exception. Build item 1 is built
 (`SCARLET_VIOLET_TM_LIST` in `item-registry.ts`, held to the rule by
-`scripts/tm-rule.spec.ts`), so 258 discs are on sale: §3.10's 129, the 120,
-the six whose checks cleared on 2026-12-13 (build item 2), Heat Wave, and
-Stored Power and Ice Spinner (#6320's checks, on sale since 2026-12-14).
+`scripts/tm-rule.spec.ts`), so 259 discs are on sale: §3.10's 129, the 120,
+the six whose checks cleared on 2026-12-13 (build item 2), Heat Wave,
+Stored Power and Ice Spinner (#6320's checks, on sale since 2026-12-14), and
+Supercell Slam (#6485's crash damage, on sale since 2026-12-19).
 
 ### What is missing
 
@@ -678,8 +679,9 @@ sleeping Pokémon gets no turn here (Sleep Talk's reason).
 classifier finds a gap or an unchecked effect in each, so each would play as
 plain damage today:
 
-- Throat Chop: doc 83 lists the difference (no Throat Chop status), owned by
-  the status category ticket.
+- Throat Chop: doc 83 listed the difference (no Throat Chop status), owned by
+  the status category ticket. Cleared 2026-12-19 by #7114 (below): it now
+  lays the status, and waits for its disc's contract row.
 - Expanding Force, Ice Spinner, Psychic Fangs and Stored Power: on doc 83's
   list of 31 moves to check against Bulbapedia. **Checked 2026-12-13**
   (#6320): Stored Power (+20 power a raised stage) and Ice Spinner (it ends
@@ -687,8 +689,9 @@ plain damage today:
   on sale on 2026-12-14, with pmd-contracts' Trade Post tables regenerated
   for them in pmd-shared (a new disc changes those tables). Expanding Force stays
   held, because it does not spread on Psychic Terrain (the range category).
-  Psychic Fangs stays held too, because it does not break screens (the
-  protection category, with Brick Break).
+  Psychic Fangs was held because it did not break screens; it does since
+  #7114 (2026-12-19, Brick Break's rule) and reads `same`, so it waits only
+  for its disc (`AWAITING_CONTRACTS`).
 - Alluring Voice, Burning Jealousy, Fire Pledge, Grass Pledge, Water Pledge,
   Flip Turn, Grassy Glide, Poltergeist, Supercell Slam, Temper Flare and Tera
   Blast: unchecked when this section was written, and in no doc-83 row,
@@ -707,7 +710,7 @@ plain damage today:
     stats rose that turn; status category, #5461). Grassy Glide (no dash on
     Grassy Terrain, which §4.2 of doc 83 makes of +1 priority; range
     category, #5461). Supercell Slam (no crash damage on a miss, #6485;
-    cleared 2026-12-14, below). Poltergeist (it hits a target that holds no item, where the mainline
+    cleared 2026-12-14 and on sale since 2026-12-19, below). Poltergeist (it hits a target that holds no item, where the mainline
     fails; no category owns it).
 
 The rule needs no second owner decision for these: a held move joins the
@@ -884,6 +887,8 @@ Open item below.
    Stored Power and Ice Spinner joined on 2026-12-14, once #6320's checks
    cleared them, with `market-items.generated.ts` regenerated in pmd-shared
    and the pointer bumped: 129 Scarlet and Violet rows, 258 discs.
+   Supercell Slam joined on 2026-12-19, once crash damage on a miss (#6485)
+   cleared it, the same way: 130 Scarlet and Violet rows, 259 discs.
 2. **The eleven unchecked moves' checks.** Each goes into
    `audit-move-mechanics.reference.ts` with the page it read, Flip Turn into
    the teammate-swap rule, and each move whose row then reads `same` goes
@@ -902,23 +907,31 @@ Open item below.
   #6499, Agility, Air Slash and Bug Buzz stay on sale, and #6508, the board's
   band is left as it is, so every disc here is unique and a 5★ notice's
   reward only.
-- #5461 Expanding Force and Psychic Fangs are held until their range and
-  protection category fixes land (#6320's check of 2026-12-13 found the
-  difference); each joins the list by the rule when its doc-83 row reads
-  `same`.
+- #5461 Expanding Force is held until its range category fix lands
+  (#6320's check of 2026-12-13 found the difference); it joins the list by
+  the rule when its doc-83 row reads `same`.
+- #7114 Psychic Fangs' check reads `same` since its screen break was built
+  (2026-12-19), and it waits for its Scarlet and Violet row as Supercell
+  Slam did: the row, `pnpm run generate:market-items` into pmd-shared and
+  the pointer bump land together, and the name comes out of
+  `AWAITING_CONTRACTS`.
 - #6320 done: Stored Power and Ice Spinner read `same` since #6320 and are
   sold since 2026-12-14: their Scarlet and Violet rows, `pnpm run
   generate:market-items` into pmd-shared and the pointer bump landed
   together, and both names came out of `AWAITING_CONTRACTS`.
-- #5461 Throat Chop is held until the status category gives it its status.
+- #7114 done: Throat Chop reads `same` since it lays the Throat Chop status
+  (2026-12-19, doc 83 §3.11), and it waits for its Scarlet and Violet row the
+  same way as Supercell Slam: the row, `pnpm run generate:market-items` into
+  pmd-shared and the pointer bump land together, and the name comes out of
+  `AWAITING_CONTRACTS`.
 - #5461 Alluring Voice, Burning Jealousy and Grassy Glide are held until
   their status and range category fixes land (the checks of 2026-12-13
   found the difference); each joins the list by the rule when its doc-83
   row reads `same`.
-- #6485 Supercell Slam's check reads `same` since crash damage on a miss
-  was built (2026-12-14), and it waits for its Scarlet and Violet row the
-  same way: the row, `pnpm run generate:market-items` into pmd-shared and
-  the pointer bump land together, and the name comes out of
+- #6485 done: Supercell Slam's check reads `same` since crash damage on a
+  miss was built (2026-12-14), and it is sold since 2026-12-19: its Scarlet
+  and Violet row, `pnpm run generate:market-items` into pmd-shared and the
+  pointer bump landed together, and the name came out of
   `AWAITING_CONTRACTS`.
 - none (no category ticket owns it; a ticket is filed when a kit or disc
   first needs the move) Poltergeist is held: it should fail against a
@@ -988,14 +1001,31 @@ Sky has no identify mechanic, so neither does this game:
 - The pun name is always shown, with the counterpart's icon: each row's
   `texture` is its counterpart's (`berry-seed-icons.spec.ts` audits the
   seeds and the berry as `disguise`).
+- Nine of them draw a subtly different copy of that icon, as Sky draws its
+  lookalikes (2026-12-19): the Oren Berry, Reviser, Via, Dough and Slip
+  Seeds, Gone Pebble, Gravelyrock, Mix Elixir and Wander Gummi. painnodanna,
+  a player, drew them (`docs/art/lookalikes/README.md`). Each is the row's
+  `lookalike.icon`, first in `itemIconChain` and on the floor
+  (`floorItemArt`), with the counterpart's `texture` behind it, so a file
+  that does not load shows the plain disguise. The Dropeye Seed, the Gaggle
+  and Y-Ray Specs, the No-Slip Cap and the Plain Seed have no drawing yet and
+  wear their sprite alone.
 - `describeItem` shows the counterpart's Info text with its last full stop
   turned into "...?". The Gaggle Specs and the No-Slip Cap have no
   counterpart row, so `lookalike.disguise` holds that sentence in our own
   words (no Sky text is copied).
-- The bag's target picker asks what the counterpart asks, and shows its
-  row, refusals included (`item-target.ts`, `LOOKALIKE_TARGETED`). The
-  Gravelyrock and the Gone Pebble imitate ammunition, so they follow their
-  effect: the Gravelyrock picks an eater, the Gone Pebble acts on its user.
+- The dungeon bag wears the counterpart's face (`bagFace` in
+  `item-target.ts`), whatever the lookalike's own effect kind: the same
+  action list (`bagItemActions`), the same "who?", the counterpart's rows
+  with their refusals, and the cursor where the counterpart puts it. The
+  Dropeye Seed asks "who?" as the Eyedrop Seed does, and the Wander Gummi
+  as the Wonder Gummi does; what lands on the pick is the lookalike's own
+  effect. `lookalike-bag-face.spec.ts` sweeps every row with a
+  `lookalike.of`. Two exceptions, both Sky's: the Gravelyrock and the Gone
+  Pebble imitate ammunition, which has no Use, so they keep their own Use
+  and follow their effect (the Gravelyrock picks an eater, the Gone Pebble
+  acts on its user, `LOOKALIKE_TARGETED`). And the Reviser Seed is never
+  offered to a fallen teammate, a list the Reviver Seed opens.
 - The truth (`lookalike.truth`) is the wiki's alone: one "Lookalike items"
   table (`LOOKALIKE_TABLE`), on the items page of both the in-game wiki and
   the static site. No category table lists a lookalike, since there its row
@@ -1092,8 +1122,9 @@ for what the seeds do, and pmdsky-debug's symbol notes for how
   `visibleTiles` takes a `dropeye` flag beside Blinker's: the lit-room rule
   is off, an undarkened or Luminous-lit floor darkens, and the box is the
   floor's own (`darknessSightTiles`), or `BALANCE.dropeyeSightTiles` (Sky's
-  2) on a floor with no darkness. Blinker's smaller box wins when both are
-  on. It is the leader's, as Blinker's sight half is (`TurnEngine.visibleArea`),
+  2) on a floor with no darkness. Blinker's smaller box wins if both flags
+  are ever on, which the one slot below keeps a status pair from doing. It
+  is the leader's, as Blinker's sight half is (`TurnEngine.visibleArea`),
   and the scene mounts its mask for either (`cutsSight`). Sky blacks the
   minimap out for Blinker alone, so Dropeye keeps the map, and the minimap
   needed no change. 40-49 turns (`BALANCE.dropeyeTurns`). Sky keeps
@@ -1107,6 +1138,19 @@ for what the seeds do, and pmdsky-debug's symbol notes for how
   both read it. Sky's 127 turns are its "infinite", so Slip is untimed and
   lasts the floor. It is `beneficial`: a Wonder Tile, the team cures, the
   Heal Seed and Lum Berry, and the AI's "already statused" read all leave it.
+- **One slot each** (2026-12-19). Sky's `statuses` struct (pmdsky-debug)
+  keeps a family in one field: `blinded_class_status` holds Blinker,
+  Cross-Eyed, Eyedrops or Dropeye, and `invisible_class_status` holds
+  Invisible, Transformed, Mobile or Slip. A new one written there replaces
+  the one already there. `STATUS_SLOTS` (status-engine.ts) is the modeled
+  part of that, Blinker with Dropeye and Invisible with Slip, and
+  `supersededBy` takes the old one off when the new one lands, as Nightmare
+  takes a sleep off. The same state again is still refused, a member that
+  is refused leaves the old one alone, and the new one rolls its own length.
+  The replaced state goes quietly (the new one's line is the news), and the
+  HUD and the Status panel show only the one left. A Slip walker on water
+  that turns Invisible loses its Slip, so it can leave the water only onto
+  ground. `lookalike-statuses.spec.ts` covers each direction.
 - **Cures leave boons** (owner, 2026-12-19). A cure removes only bad
   statuses. A Heal Seed or a Lum Berry (the two items whose list is
   `'all'`) takes off every affliction and keeps the eater's own boons:
@@ -1209,11 +1253,18 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
 - #6643 done: a Heal Seed or a Lum Berry leaves Slip and the eater's other
   boons (owner, 2026-12-19: cures remove only bad statuses), "Cures leave
   boons" above.
-- #6643 The bag gives two disguises away: the Eyedrop Seed asks "who?" and
-  the Dropeye Seed (an `apply-status` seed) does not, as the Wonder Gummi
-  asks and the Wander Gummi does not.
-- #6643 Sky's one-slot rules are not modeled: a Blinker and a Dropeye can
-  stand together (Blinker's box wins), and so can Slip and Invisible.
+- #6643 done: the bag gave two disguises away (the Dropeye Seed and the
+  Wander Gummi did not ask "who?"). Every lookalike wears its counterpart's
+  bag face now (`bagFace`, `lookalike-bag-face.spec.ts`).
+- #6643 With a teammate down, Use on a Reviver Seed opens the fallen-teammate
+  list and Use on a Reviser Seed eats it at once, so a co-op player can tell
+  them apart. A body list for the Reviser would route a peer revive the
+  seed cannot perform.
+- #6643 Town's item use still tells the Gummis apart: the Wonder Gummi can
+  be fed to a Pokémon in town (`townUseKind`), the Wander Gummi cannot.
+- #6643 done: Sky's one-slot rules: Dropeye replaces Blinker (and back),
+  and Invisible replaces Slip (and back), under "Dropeye and Slip" above
+  (`STATUS_SLOTS`).
 - #6643 done: where the lookalikes are found (their EoS dungeons' floors,
   the Y-Ray Specs on deep stalls), generator v19, above.
 - #6643 The Plain Seed's own icon, art order row 16.

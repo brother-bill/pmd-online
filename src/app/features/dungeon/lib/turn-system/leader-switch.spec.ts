@@ -1,5 +1,6 @@
 import {
     captureBoard,
+    carriedMega,
     leaderSwitchRefusal,
     repointPartyCarry,
     statsAfterRebuild,
@@ -320,5 +321,39 @@ describe('statsAfterRebuild: the stairs reset, a switch keeps (player report 202
 
         expect(promoted?.board?.position).toEqual({ x: 9, y: 3 });
         expect(allyCarry.get('roster-hero')?.board?.position).toEqual({ x: 5, y: 5 });
+    });
+});
+
+/**
+ * A Mega stays on its member for the expedition (owner, 2026-12-20): a carry
+ * built in a Mega forme rebuilds the member in it, wherever it goes next
+ * (the stairs, the lead, back to the line). The scene's journey is
+ * `mega-leader-switch.spec.ts`; this is the one read of the carry.
+ */
+describe('carriedMega: the Mega a carried member is rebuilt in', () => {
+    const stats = createEntityStats('Charizard', 30);
+
+    it("is the carry's forme while it is the member's own species'", () => {
+        const mega = carriedMega({ species: 'Charizard' }, { megaForme: 'Mega-X' });
+        expect(mega?.megaSpecies).toBe('Charizard-Mega-X');
+        expect(carriedMega({ species: 'Charizard' }, { stats, moves: [], megaForme: 'Mega-Y' } as PartyCarry)?.megaSpecies)
+            .toBe('Charizard-Mega-Y');
+    });
+
+    it("matches the species the dex's loose way (a roster spelling may differ in case or spacing)", () => {
+        expect(carriedMega({ species: 'charizard' }, { megaForme: 'Mega-X' })?.forme).toBe('Mega-X');
+    });
+
+    it('is no Mega for a base carry', () => {
+        expect(carriedMega({ species: 'Charizard' }, {})).toBeUndefined();
+    });
+
+    it("is no Mega for another species' forme, or a forme the species does not have", () => {
+        expect(carriedMega({ species: 'Venusaur' }, { megaForme: 'Mega-X' })).toBeUndefined();
+        expect(carriedMega({ species: 'Croconaw' }, { megaForme: 'Mega' })).toBeUndefined();
+    });
+
+    it("is Rayquaza's Mega from its carry alone, with no stone (Dragon Ascent's)", () => {
+        expect(carriedMega({ species: 'Rayquaza' }, { megaForme: 'Mega' })?.megaSpecies).toBe('Rayquaza-Mega');
     });
 });

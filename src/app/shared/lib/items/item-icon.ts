@@ -1,7 +1,6 @@
 import { FLOWER_STAGE_STRIP_SHEETS } from '../../config/flower-genetics';
 import { getFurnitureDef } from '../../config/furniture-registry';
-import { EGG_ART } from '../../config/egg-art.config';
-import { EGG_ITEM_ID, getItemDef } from '../../config/item-registry';
+import { getItemDef } from '../../config/item-registry';
 import { getSwatchDef } from '../../config/swatch-registry';
 
 /**
@@ -58,8 +57,9 @@ export function itemIconChain(itemId: string): readonly ItemIcon[] {
  * five stages, not sway frames, and its petals are a second sheet, so no one
  * frame of it is the plant. Its seed icon (`itemTexture`) is the picture.
  *
- * The Egg: its own icon (`EGG_ART.icon`, EG-8), with PMDO's sprite, the
- * registry's `texture`, behind it while the CDN does not carry it yet.
+ * A lookalike with a contributed sprite (`ItemDef.lookalike.icon`, doc 06
+ * §3.12): that near copy of its counterpart's sprite, with the counterpart's
+ * own sprite, the registry's `texture`, behind it.
  *
  * Swatches: a SHEET swatch's strip is an `objects/` PNG like any prop's, so
  * frame 0 of it is a fair crop of the fill. An ATLAS swatch has no picture
@@ -69,9 +69,8 @@ export function itemIconChain(itemId: string): readonly ItemIcon[] {
  * not carry yet; those 404 once and fall back, the way their rooms do.
  */
 function ownArt(itemId: string): ItemIcon | undefined {
-    // The Egg's own icon (EG-8), ahead of PMDO's `Egg.None` until the
-    // operator publishes it and the registry's `texture` names it.
-    if (itemId === EGG_ITEM_ID) return { path: EGG_ART.icon, strip: false };
+    const lookalikeIcon = getItemDef(itemId)?.lookalike?.icon;
+    if (lookalikeIcon) return { path: lookalikeIcon, strip: false };
     const furniture = getFurnitureDef(itemId);
     if (furniture) {
         if (furniture.placeholder || !furniture.baseTexture) return undefined;

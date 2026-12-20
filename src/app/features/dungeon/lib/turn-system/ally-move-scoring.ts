@@ -18,7 +18,8 @@
  *   calm keeper, and the tactic's engagement set (`engages`, "Let's go
  *   together") limits the foes that count. Self-KO moves are never candidates (doc 83 §4.5: no order
  *   allows one today), and neither are the moves whose cast is not a strike
- *   (Counter, Bide) or whose damage the resolver works out by name.
+ *   (Counter, Bide, Shell Trap where its trap can be laid) or whose damage
+ *   the resolver works out by name.
  * - **Expected damage.** The mean of `calculatePMDDamage`'s rolls with the
  *   strike's real inputs (`strikeDamageContext`, never a crit), through the
  *   layers the resolver lands it with (burn, screens, floor conditions:
@@ -56,6 +57,7 @@
 import type { Direction8 } from '../../../../shared/types/grid';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
+    answersWithStrike,
     calculatePMDDamage,
     expectedHitCount,
     getMoveMechanics,
@@ -207,7 +209,9 @@ export function estimateStrike(
         move.category === 'Physical' &&
         hasStatus(attacker, 'burn') &&
         !hasActiveAbility(attacker, 'Guts');
-    const screen = screenScalarFor(target, move.category, attacker);
+    // A screen breaker (Brick Break, `breaksScreens`) takes the screens off
+    // before its own hit lands, so it is never halved by them.
+    const screen = !typeless && getMoveMechanics(name).breaksScreens ? 1 : screenScalarFor(target, move.category, attacker);
     const floor = floorConditionDamageScale(conditions, effectType, name, attacker, target);
 
     let total = 0;
@@ -340,6 +344,9 @@ function damagingCandidate(entity: DungeonEntity, moveName: string, context: Tur
     // them out by name, `estimateStrike` declines them, and so they are
     // never an option here.
     if (moveDamageRule(move.id) === 'resolver') return false;
+    // Shell Trap is a strike only where no trap can be laid (doc 83 §3.15);
+    // on a solo floor its cast is the trap, which the status scorer weighs.
+    if (answersWithStrike(moveName) && context.trapsSpring?.() === true) return false;
     if (isSelfKoMove(moveName)) return false;
     return true;
 }

@@ -1,9 +1,11 @@
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { Injectable, inject } from '@angular/core';
 import { DatabaseService, tutorialSkipGrantOwner, type PmdGrantOutcome, type PmdPendingGrant } from '../database/database.service';
+import { localRows } from '../database/local-rows';
 
 /**
- * The owed-grant ledger (pmdPendingGrants) and nothing else.
+ * The owed-grant ledger (`pmdLocal` kind `grant`, the `pmdPendingGrants`
+ * collection until doc 74's switch) and nothing else.
  *
  * Split out from ItemGrantService so SaveService can queue a rank-up prize
  * without injecting the service that injects SaveService back. This half
@@ -72,7 +74,7 @@ export class PendingGrantStore {
     async enqueueOwned(grant: { id: string; itemId: string; qty?: number; source?: string }, owned: () => boolean): Promise<'queued' | 'duplicate' | 'settled'> {
         const qty = Math.max(1, Math.floor(grant.qty ?? 1));
         const collections = await this.db.collections();
-        const existing = await collections.pmdPendingGrants.findOne(grant.id).exec();
+        const existing = await localRows(collections.pmdLocal, 'grant').findOne(grant.id);
         if (!owned()) return 'settled';
         if (existing) return existing.status === 'settled' ? 'settled' : 'duplicate';
         if (tutorialSkipGrantOwner(grant.id) !== null && !(await this.db.tutorialSkipGrantCanEnqueue({ ...grant, qty }))) return 'settled';
@@ -86,13 +88,13 @@ export class PendingGrantStore {
             ...(grant.source ? { source: grant.source } : {}),
         };
         try {
-            await collections.pmdPendingGrants.insert(row);
+            await localRows(collections.pmdLocal, 'grant').insert(row);
         } catch (error) {
             // Two writers raced the same id — the loser reads the winner's
             // row rather than minting a second grant. (The insert is the
             // atomic bound; this branch is the whole reason it is an
             // insert and not an upsert.)
-            const raced = await collections.pmdPendingGrants.findOne(grant.id).exec();
+            const raced = await localRows(collections.pmdLocal, 'grant').findOne(grant.id);
             if (!raced) throw error;
             return raced.status === 'settled' ? 'settled' : 'duplicate';
         }
@@ -107,9 +109,7 @@ export class PendingGrantStore {
      */
     async queued(): Promise<PmdPendingGrant[]> {
         const collections = await this.db.collections();
-        const docs = await collections.pmdPendingGrants
-            .find({ selector: { status: { $in: ['queued', 'delivering'] } } })
-            .exec();
+        const docs = await localRows(collections.pmdLocal, 'grant').find({ status: { $in: ['queued', 'delivering'] } });
         const admitted = await Promise.all(docs.map(async doc =>
             tutorialSkipGrantOwner(doc.id) === null || await this.db.tutorialSkipGrantDeliverable(doc.id) ? doc : null));
         return admitted.filter(doc => doc !== null)
@@ -119,7 +119,7 @@ export class PendingGrantStore {
 
     async get(id: string): Promise<PmdPendingGrant | null> {
         const collections = await this.db.collections();
-        const doc = await collections.pmdPendingGrants.findOne(id).exec();
+        const doc = await localRows(collections.pmdLocal, 'grant').findOne(id);
         return doc ? (doc.toJSON() as PmdPendingGrant) : null;
     }
 
@@ -159,7 +159,7 @@ export class PendingGrantStore {
     ): Promise<boolean> {
         if (tutorialSkipGrantOwner(id) !== null && !(await this.db.tutorialSkipGrantDeliverable(id))) return false;
         const collections = await this.db.collections();
-        const doc = await collections.pmdPendingGrants.findOne(id).exec();
+        const doc = await localRows(collections.pmdLocal, 'grant').findOne(id);
         if (!owned() || !doc || doc.status !== 'queued') return false;
         if (tutorialSkipGrantOwner(id) !== null) {
             // Pin one side even if two recovery instances read queued together.
@@ -175,7 +175,7 @@ export class PendingGrantStore {
     async requeue(id: string, owned?: () => boolean): Promise<void> {
         await this.admit(owned, async admitted => {
             const collections = await this.db.collections();
-            const doc = await collections.pmdPendingGrants.findOne(id).exec();
+            const doc = await localRows(collections.pmdLocal, 'grant').findOne(id);
             if (!admitted() || !doc || doc.status !== 'delivering') return;
             await doc.incrementalPatch({ status: 'queued', outcome: undefined, expectQty: undefined });
         }, undefined);
@@ -198,7 +198,7 @@ export class PendingGrantStore {
         const active = () => !reserved || (owned() && this.db.saveGeneration === generation && this.auth.accountVersion === account && this.auth.isSignedIn() === signedIn);
         if ((reserved && !(await this.db.tutorialSkipGrantDeliverable(id))) || !active()) return false;
         const collections = await this.db.collections();
-        const doc = await collections.pmdPendingGrants.findOne(id).exec();
+        const doc = await localRows(collections.pmdLocal, 'grant').findOne(id);
         if (!active() || !owned() || !doc || (doc.status !== 'queued' && doc.status !== 'delivering')) return false;
         if (reserved) {
             let settled = false;
@@ -225,9 +225,7 @@ export class PendingGrantStore {
      */
     private async prune(keep = PendingGrantStore.TOMBSTONE_LIMIT): Promise<void> {
         const collections = await this.db.collections();
-        const docs = await collections.pmdPendingGrants
-            .find({ selector: { status: 'settled' } })
-            .exec();
+        const docs = await localRows(collections.pmdLocal, 'grant').find({ status: 'settled' });
         if (docs.length <= keep) return;
         const stale = docs
             .map(doc => ({ doc, at: (doc.toJSON() as PmdPendingGrant).settledAt ?? '' }))

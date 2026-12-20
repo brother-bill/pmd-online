@@ -77,7 +77,13 @@ export interface Resolved<T> {
  * chance for it. Each is one draw per landed strike, whatever its chance.
  */
 export interface MoveEffect {
-    /** The status it lays (`mapDexStatus` of the volatile, else the status), or `null` for a stat change. */
+    /**
+     * The status it lays (`mapDexStatus` of the volatile, else the status),
+     * or `null` for a stat change. With no dex `status` or `volatileStatus`
+     * beside it, it is a state the dex lays in an `onHit` (Throat Chop's:
+     * `status-chance.ts`'s `FIXED_STATUS_EFFECTS`), and combat lays it from
+     * here.
+     */
     readonly lays: StatusType | null;
     /** The dex's major status id (`'brn'`, `'par'`), when it has one. */
     readonly status: string | null;
@@ -240,6 +246,8 @@ export interface MoveMechanicFields {
     readonly trap: MoveTrap | null;
     /** `protection.ts`: the guard the move puts up, `null` for none. */
     readonly guard: MoveGuard | null;
+    /** `protection.ts`: a landed hit takes the target's Reflect and Light Screen off first (Brick Break). */
+    readonly breaksScreens: boolean;
     /** `teammate-swap.ts`: once used, the user trades tiles with the teammate right behind it. */
     readonly swapsBehind: boolean;
     /** `ally-heal.ts`: the share of max HP a teammate it reaches is healed instead of hit, `null` for none. */
