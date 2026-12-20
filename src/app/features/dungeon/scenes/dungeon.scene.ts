@@ -5365,8 +5365,14 @@ export class DungeonScene extends BaseScene {
         this.floorWeather.arrive(roll);
     }
 
-    /** This board's own team and the enemies, as the floor's weather reads them. */
+    /**
+     * This board's own team and the enemies, as the floor's weather reads
+     * them. Neutralizing Gas is settled first: the arrival's sky is read
+     * before the turn engine's `run` settles it, and a suppressed body's
+     * Drizzle brings no rain.
+     */
     private floorWeatherBoardVerdicts() {
+        this.turnEngine?.settleNeutralizingGas();
         return weatherSetterVerdicts([...this.ownTeamBodies(), ...(this.turnEngine?.getAllEnemies() ?? [])]);
     }
 
