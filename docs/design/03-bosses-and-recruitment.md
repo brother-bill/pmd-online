@@ -114,13 +114,27 @@ bossRecruitChance = 20%                        // base, per user spec
   beaten on a revisit it always asks to join, and joins shiny (owner,
   2026-12-06, #5810: a boss cannot be rescued, so a failed roll lost the
   shiny for good). The coat is a hash of the shared run seed, so the whole
-  party is asked. The first-clear rule, the one-per-species rule and the
+  party is asked. The first-clear rule, the ownership rule below and the
   roster cap still hold.
 
-- One boss of each species can ever be recruited (they're unique). A
-  recruited boss joins at `bossLevel`, usable like any roster member.
-  Registry marks recruited bosses so the boss floor still runs (fight a
-  "wild echo") but never re-rolls recruitment for an owned species.
+- Owning one already (owner, 2026-12-20, #7036). This covers every
+  single-boss guardian, legendary or not, and changes no reward.
+  - **Solo**, a revisit boss asks even if you already have one of its
+    species, in either coat.
+  - **In a party** (an active session with another entrant in the run,
+    `entrantPeers`, the list the raid pick and the boss HP scaling read), a
+    member who already has one from a boss is not asked, and the log says
+    why (`dungeon.log.recruit.boss-owned-party`). Members without one are
+    asked as before.
+  - "Has one" is `SaveService.hasBossRecruit`: any roster or storage entry of
+    the species marked `isBossRecruit`, raid and Pit prizes included.
+  - The check comes after the shared roll, so the party line only appears
+    when the boss would otherwise have asked; the roll itself stays the
+    shared `bossRecruitRoll`, and only who is asked differs per client
+    (`bossOfferOpen` in `recruitment.ts`). The roster-cap refusal and the
+    confirm come after it.
+- A recruited boss joins at `bossLevel`, usable like any roster member, and
+  is marked `isBossRecruit`. The boss floor still runs on every revisit.
 
 ## §3 Wild recruitment (regular floors)
 
@@ -169,11 +183,19 @@ recruitChance = speciesBase                     // EoS table (gen 1-4 but Arceus
   §4): every acquisition asks `SaveService.canAddToRoster` first and refuses
   with a keyed line naming Set free. The pond also refuses a catch once
   storage holds `BALANCE.rosterStorageCap` (500).
-- **Active party: leader + 1 partner = 2 max in dungeon** (revised
-  2026-07-11 from leader + 2: multiplayer stacks each player's party into
-  one run, and three-mon teams trivialized bosses even solo). Party is
-  edited **only in the hub** (doc 08). Legacy saves with a member in the
-  old slot 2 are demoted to storage on the next party read.
+- **Active party: the leader + up to 2 more = 3 max in dungeon**
+  (`MAX_PARTY_SLOT`, owner 2026-12-19 at the players' request, "why not a
+  three poke team offline?"). It was leader + 1 from 2026-07-11, when
+  multiplayer stacked each player's party into one run and three-mon teams
+  trivialized bosses; party runs have brought only each player's leader
+  since (doc 10 §1), so the cap governs a solo team alone. Leader + 3 was
+  tried on 2026-12-06 and taken back the same day. A boss's HP wall counts
+  every fielded ally on the same path as a party's entrants (`bossCrowd`,
+  `bossHpMultiplier`: 3× + 1.5× a member, so 6× against a solo trio, as
+  against three players), and the floors themselves do not scale with the
+  team, in a party or out of one. Party is edited **only in the hub**
+  (doc 08). A member in a slot past the cap is demoted to storage on the
+  next party read.
 - **The leader's faint ends the run** (revised 2026-07-28, the classic PMD
   rule; `TurnEngine.handlePlayerDown`). A partner fainting is a setback; the
   leader fainting is **team collapse**: run ends, PMD penalty (lose money +
@@ -263,3 +285,9 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] Wild recruitment rolls + join/storage flow + ally AI in Ally phase
 - [x] Party of 2 with the collapse flow (the faint cascade was replaced by the leader-faint rule, §4)
 - [x] XP/level/move-learn engines with unit tests
+
+## Open items
+
+- none (nothing left undone: every box in the Definition of done shipped,
+  and the 2026-12-03 odds audit, #5448, holds §2, §3 and §5 to the code in
+  `odds-claims.spec.ts`)

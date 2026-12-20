@@ -62,8 +62,11 @@ export const LINK_CONTROL_CHANNEL_ID = 1000;
 export const LINK_PROBE_CHANNEL_ID = 1001;
 
 export interface LinkUpkeepSink {
-    /** One step of an ICE restart, as words and counts; `route` once a restart has read one. */
-    report(pc: RTCPeerConnection, detail: string, route?: IceRoute): void;
+    /**
+     * One step of an ICE restart, as words and counts; `route` once a restart
+     * has read one, and `relayProtocol` when that read named the relay's transport.
+     */
+    report(pc: RTCPeerConnection, detail: string, route?: IceRoute, relayProtocol?: PeerLinkStats['relayProtocol']): void;
 }
 
 export interface LinkUpkeepOptions {
@@ -292,7 +295,7 @@ export function upkeepPeerLinks(base: typeof RTCPeerConnection, options: LinkUpk
         private async exchangeRestart(before: PeerLinkStats | null, why: 'start' | 'forced'): Promise<boolean> {
             if (this.signalingState !== 'stable' || this.control?.readyState !== 'open') return false;
             const from = before ? formatRoute(before) : 'unknown';
-            options.sink?.report(this, `${why} from ${from}`, before?.route ?? 'unknown');
+            options.sink?.report(this, `${why} from ${from}`, before?.route ?? 'unknown', before?.relayProtocol);
             this.restartPhase = 'offered';
             let answer: string | null = null;
             try {
@@ -333,7 +336,7 @@ export function upkeepPeerLinks(base: typeof RTCPeerConnection, options: LinkUpk
             if (this.isClosed()) return true;
             const after = await this.readLink();
             const detail = after ? `${from} → ${formatRoute(after)}` : `${from} → unknown`;
-            options.sink?.report(this, detail, after?.route ?? 'unknown');
+            options.sink?.report(this, detail, after?.route ?? 'unknown', after?.relayProtocol);
             return true;
         }
 

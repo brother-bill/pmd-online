@@ -1,7 +1,5 @@
 # 13 — Story & Narrative: *The Answered Wish*
 
-<!-- doc-followups-baseline: 2 -->
-
 _Provenance: **written by the owner** (2026-07-11, `9433083`). Automated jobs have since edited it in place as each part shipped._
 
 **Status (2026-11-03): partly stale.** Current: the thesis (kept by the owner
@@ -911,3 +909,17 @@ scene — who is on stage, what the camera does, which director/stage
 primitives each beat uses, entry/exit music, and the exact flag reads/writes.
 Start with Act 1 (it doubles as the Sprint A implementation spec, doc 14 §7).
 Implementation begins after that pass.
+
+## Open items
+
+- #5348 Translated name tables (§14 rule 5, decision 4): every speaker name
+  is a `species.<slug>` key, with English values in all three languages.
+- none (owned by doc 68, which superseded §6) The eight-act material: §4's
+  arc spans, §5's budget, §6's beat maps, §8's ripple act numbers and vow
+  placements, §10's event list and §16's budget. What of it the campaign
+  still uses is decided act by act in doc 68 and the playout docs.
+- none (owned by doc 61 §5 item 20) A place for the wish at "the old well"
+  (§2, §10): the square has no well.
+- none (idea, no doc plans it) A staged Partner reaction to board
+  wrongness #1 (§6, Act 1 row 6). The dialogue-only "Talk to your partner"
+  reply shipped (#2354, doc 15 A1-8).

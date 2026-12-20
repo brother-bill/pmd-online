@@ -1537,6 +1537,18 @@ describe('parse gate — presence', () => {
         expect(parsePresence(minimal)).not.toHaveProperty('il');
     });
 
+    it('keeps hi, the held item, only as an id the item registry knows (doc 06 §3.12)', () => {
+        expect(parsePresence({ ...minimal, hi: 'gaggle_specs' })?.hi).toBe('gaggle_specs');
+        expect(parsePresence({ ...minimal, hi: '' })?.hi).toBe('');
+        // Not an item this build knows: nothing held, and the heartbeat still arrives.
+        expect(parsePresence({ ...minimal, hi: 'not_an_item' })?.hi).toBe('');
+        expect(parsePresence({ ...minimal, hi: 7 })).toBeNull();
+        expect(parsePresence({ ...minimal, hi: 'x'.repeat(65) })).toBeNull();
+        // An older peer sends none at all, and its heartbeat still parses.
+        expect(parsePresence(minimal)).not.toBeNull();
+        expect(parsePresence(minimal)).not.toHaveProperty('hi');
+    });
+
     it('drops fields it does not know, and never reads an identity off the wire', () => {
         const parsed = parsePresence({
             ...presence,

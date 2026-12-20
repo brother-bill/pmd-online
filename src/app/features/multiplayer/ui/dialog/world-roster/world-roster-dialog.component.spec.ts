@@ -131,8 +131,18 @@ describe('WorldRosterDialogComponent', () => {
         fixture.detectChanges();
         const names = [...root.querySelectorAll('.name')].map(el => el.textContent?.trim());
         expect(names).toEqual(['Quiet Eevee #0001', 'Eternal Dawn', 'Bold Mudkip #0420', 'Calm Squirtle #0007']);
-        expect(root.textContent).not.toContain('Brave Charizard');
         expect(rowOf('Eternal Dawn').textContent).toContain('story.zosma.roster.your-party');
+        // The name Zosma knows them by (their display name) is the row's
+        // second line, under the team name (Discord 2026-12-19); nobody
+        // else's row has one.
+        const shown = [...root.querySelectorAll('.display-name')].map(el => el.textContent?.trim());
+        expect(shown).toEqual(['story.zosma.roster.display-name {"name":"Brave Charizard #4821"}']);
+        expect(rowOf('Eternal Dawn').querySelector('.display-name')).not.toBeNull();
+    });
+
+    it('shows no second line while a party-mate has no team name in hand', async () => {
+        const { root } = await setup();
+        expect(root.querySelector('.display-name')).toBeNull();
     });
 
     it('shows the party tag in words, with the coloured shape as decoration', async () => {

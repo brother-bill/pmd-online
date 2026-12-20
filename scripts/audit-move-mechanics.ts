@@ -491,8 +491,10 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     hpCost: 'HP cost',
     charge: 'charge',
     recharge: 'recharge',
+    repeatLockout: 'repeat lockout',
     trap: 'trap',
     guard: 'guard',
+    breaksScreens: 'screen break',
     swapsBehind: 'teammate swap',
     allyHeal: 'teammate heal',
 };

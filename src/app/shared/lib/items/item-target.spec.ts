@@ -2,6 +2,7 @@ import { BALANCE } from '../../config/balance.config';
 import { getItemDef, ITEM_REGISTRY } from '../../config/item-registry';
 import type { ItemDef } from '../../config/item-registry';
 import {
+    bagFace,
     itemNeedsPartyTarget,
     itemRestoresOneMove,
     moveRestoreRows,
@@ -108,6 +109,37 @@ describe('lookalikes in the target picker', () => {
     ])('%s asks what %s asks', (id, counterpart) => {
         expect(def(id).effect.kind).toBe('lookalike');
         expect(itemNeedsPartyTarget(def(id))).toBe(itemNeedsPartyTarget(def(counterpart)));
+    });
+
+    // The lookalikes whose effect is an ordinary kind (#6643): an
+    // `apply-status` seed or Gummi wears the "who?" of what it imitates,
+    // and its own kind never decides the prompt.
+    it.each([
+        ['dropeye_seed', 'eyedrop_seed', true],
+        ['wander_gummi', 'wonder_gummi', true],
+        ['slip_seed', 'sleep_seed', false],
+    ])('%s asks what %s asks, whatever its own effect kind', (id, counterpart, asks) => {
+        expect(def(id).effect.kind).toBe('apply-status');
+        expect(bagFace(def(id))).toBe(def(counterpart));
+        expect(itemNeedsPartyTarget(def(id))).toBe(asks);
+        expect(itemNeedsPartyTarget(def(counterpart))).toBe(asks);
+    });
+
+    it('a Dropeye Seed offered to clear eyes is refused as an Eyedrop Seed would be', () => {
+        const clear = member();
+        const blinded = member({ statuses: [{ type: 'blinker' }] });
+        for (const who of [clear, blinded]) {
+            expect(partyTargetRow(def('dropeye_seed'), who)).toEqual(partyTargetRow(def('eyedrop_seed'), who));
+            expect(partyTargetRow(def('wander_gummi'), who)).toEqual(partyTargetRow(def('wonder_gummi'), who));
+        }
+        expect(partyTargetRow(def('dropeye_seed'), clear).disabled).toBe(true);
+        expect(partyTargetRow(def('dropeye_seed'), blinded).disabled).toBe(false);
+    });
+
+    it('an item with no counterpart, or only ammunition to imitate, is its own face', () => {
+        for (const id of ['oran_berry', 'gaggle_specs', 'no_slip_cap', 'gravelyrock', 'gone_pebble']) {
+            expect(bagFace(def(id)), id).toBe(def(id));
+        }
     });
 
     it('the Gravelyrock asks for its eater, and the Gone Pebble is its user’s own', () => {

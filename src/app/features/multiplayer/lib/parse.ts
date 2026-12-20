@@ -2906,6 +2906,13 @@ const PRESENCE_OPTIONAL: {
         const raw = text(v);
         return raw === null ? null : (knownAbilityName(raw) ?? '');
     },
+    // The leader's held item id (`PeerPresence.hi`, doc 06 §3.12): one the
+    // item registry knows, or '' (holds nothing). An unknown id reads as
+    // nothing held rather than costing the heartbeat, as `ab` does.
+    hi: v => {
+        const raw = text(v);
+        return raw === null ? null : getItemDef(raw) ? raw : '';
+    },
     shiny: bit,
     // The body's look (`PeerPresence.lk`): alt n, 0 = usual colors. Whether
     // the species has that alt is the drawing's call (`peerSpriteVariant`).

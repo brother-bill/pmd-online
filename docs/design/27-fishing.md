@@ -457,6 +457,13 @@ table. A spec asserts every entry has a sprite and every tier is non-empty.
 
 > **Retired 2026-12-06 (owner): legendaries are never fishable.** See the
 > balance update at the top of this document.
+>
+> Whether the server could ever vouch for this rule's two facts (the rod
+> and the freed Keeper), so that a pond catch could be sealed on the Guild
+> Register, is answered in [doc 63](63-pond-eligibility-evidence.md)
+> (2026-10-16): no server-owned record witnesses either, so pond catches stay
+> unsealed and fail closed (doc 28 §3.1.13), and doc 63 recommends filing no
+> pond implementation ticket.
 
 A legendary or mythical is fishable only when **both** hold:
 
@@ -865,3 +872,17 @@ serializes with them, which is correct):
 - `pnpm exec eslint .`, `tsc --noEmit -p tsconfig.app.json`, `pnpm run test`,
   `pnpm run validate:story-keys` green. Skip Playwright (automated job).
 - Report `git status --porcelain` in the handoff.
+
+## Open items
+
+What the Definition of done above still leaves open, read against the code on
+2026-12-20. Rows it lists that shipped in another shape are noted, not listed
+again: the presence `fs` field is built (three values, not four:
+`PeerPresence.fs`, set by `FishingService`), and `contestSpeciesForDayKey` is a
+pure function in `fishing.config.ts` over the server-preferred day key rather
+than in `pmd-contracts`.
+
+- none (proposed as a fleet ticket by job 10667) Whiscash's story scenes from §10: each of the three lines read aloud as it is found (`square.pond.lines-1/2/3`), and the Super Rod hand-over scene. Today the lines are a counter that marks one `square.pond.lines` beat with a log message, and the Super Rod gate reads that beat (§3).
+- none (proposed as a fleet ticket by job 10667) Fishing in dungeon water (§2.3): `dungeon:<id>` spots with theme-filtered pools and a ground-menu Cast beside a water tile that spends a turn. The water half shipped (dungeons generate water since 2026-11-18). The fishing half is not built.
+- none (retired by the owner's 2026-12-06 balance update: legendaries are never fishable) The `square.pond.manaphy` beat of §10.
+- none (superseded by the 3D lake, doc 44 and #822) The reel and tension keys of §9 (`fishTensionRise`, `fishReelRate`, `fishReelDurationMs` and the rest). The lake runs on `reel-sim.ts` and `BALANCE.fishReel`.

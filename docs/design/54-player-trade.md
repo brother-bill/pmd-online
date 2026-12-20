@@ -867,3 +867,6 @@ The build ships the default for each one. Each answer is a one-row change.
 Checked against the code on 2026-12-13. TR-1…TR-6 are built (the provenance
 note), and the last open item, the invite counting a cutscene as busy
 (#6465), landed that day (§11.5). Nothing in the design is left undone.
+
+- none (nothing left undone: TR-1…TR-6 and #6465 are built, checked
+  against the code on 2026-12-13)

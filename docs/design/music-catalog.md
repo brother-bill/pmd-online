@@ -174,7 +174,8 @@ How a row is chosen (the order the choices were made in):
    tags, guardian and place in the story: calm, cheerful and playful tracks
    early, tense and eerie ones deep in the post-game, and the owner's
    ambience notes where they describe the place ("underwater ambience" for
-   the Water Maze, the lava and fire ambience for Chi-Yu's Golden Chamber).
+   the Water Maze, the hot, bubbling-lava ambience for Solgaleo's Solar
+   Cave).
    The mazes take the three random-dungeon themes.
 
 Only `explore` tracks are offered, so a track the owner's review took off
@@ -347,3 +348,16 @@ the fallback when a timer comes late. The files are not edited.
 `scripts/assets/cdn-keys.json`, refreshed by `pnpm run audit:asset-refs --
 --write`), a `manual` row in `public/asset-attribution/audio.json`, and a
 line in `THIRD_PARTY_NOTICES.md`'s "Generated music".
+
+## Open items
+
+- #5120 Scenes onto the picker: `pickTrack` has no caller in the game yet,
+  so every scene still plays a fixed choice from `music-registry.ts` (The
+  pieces).
+- none (waits for the owner's listening pass) Two tracks the game plays
+  have no description and no uses (`UNDESCRIBED_IN_GAME_WITHOUT_USES` in
+  `music-catalog.spec.ts`: Rescue Team's 1-9 Happiness and 2-2 Training,
+  unused 2), step 4 of "How to add or change a track".
+- none (the owner's review on the Dev tools Music page) The six story points
+  in `STORY_SCORE_OWNER_FLAGGED` whose music the owner called wrong or weak
+  (The story score).

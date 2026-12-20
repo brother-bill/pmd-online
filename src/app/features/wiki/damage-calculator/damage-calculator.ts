@@ -290,7 +290,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
     defenderBody.stats.maxHp = defenderBody.stats.hp = defenderHp;
 
     const pmdMove = getPMDMove(inputs.move);
-    const { hits } = getMoveMechanics(inputs.move);
+    const { hits, breaksScreens } = getMoveMechanics(inputs.move);
     const rule = moveDamageRule(pmdMove.id);
     const attackStage = 10 + clamp(attacker.stage, -STAGE_CHANGE_MAX, STAGE_CHANGE_MAX);
     const defenseStage = 10 + clamp(defender.stage, -STAGE_CHANGE_MAX, STAGE_CHANGE_MAX);
@@ -343,7 +343,8 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         enemyTuning: foeAttacks
             ? { range: pmdMove.range ?? 'front-1', isBoss: inputs.foe === 'boss', isRaidBoss: inputs.foe === 'raid', attackerHpFraction: 1, attackerLevel: attacker.level }
             : null,
-        screenScalar: flat ? 1 : screenScalarFor(defenderBody, pmdMove.category, attackerBody),
+        // A screen breaker (Brick Break) takes the screen off before its hit lands.
+        screenScalar: flat || breaksScreens ? 1 : screenScalarFor(defenderBody, pmdMove.category, attackerBody),
         floorScalar: 1,
     };
     const rolls = engine.damageRolls.map(roll => landedDamage(roll, layers));

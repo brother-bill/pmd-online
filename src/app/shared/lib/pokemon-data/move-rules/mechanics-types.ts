@@ -160,7 +160,9 @@ export interface MoveMechanicsOverride {
     readonly hpCost?: MoveHpCost | null;
     readonly charge?: boolean;
     readonly recharge?: boolean;
+    readonly repeatLockout?: boolean;
     readonly guard?: MoveGuard | null;
+    readonly breaksScreens?: boolean;
     readonly swapsBehind?: boolean;
     readonly allyHeal?: number | null;
 }

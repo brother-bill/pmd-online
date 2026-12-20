@@ -13,7 +13,7 @@ import { EmoteService } from './emote.service';
  * `PLAYED_BEATS` (multiplayer may not import the story feature), and the
  * wheel learns it the moment the beat is written, not on the next boot.
  */
-function setup(beats?: PlayedBeats) {
+function setup(beats?: PlayedBeats, sendEmote: (emoteId: string) => boolean = () => true) {
     const save = {
         getProfile: async () => ({ id: 'main', settings: {} }),
         mutateProfile: async () => null,
@@ -23,7 +23,7 @@ function setup(beats?: PlayedBeats) {
         getFishing: async () => ({ prizesOwned: [] }),
         garden: async () => ({ wild: [] }),
     };
-    const chat = { chatEnabled: signal(true), emoteWheelOpen: signal(false), sendEmote: () => true };
+    const chat = { chatEnabled: signal(true), emoteWheelOpen: signal(false), sendEmote };
     TestBed.configureTestingModule({
         providers: [
             { provide: SaveService, useValue: save },
@@ -81,5 +81,41 @@ describe('EmoteService — the story ladder (doc 71 §15 item 9)', () => {
         await settle();
         expect(emotes.isOwned('anim.little-dance')).toBe(true);
         expect(emotes.ownedDefs().map(def => def.id)).toContain('anim.little-dance');
+    });
+});
+
+/**
+ * The emotes a body does by itself (`idle-emotes.ts`, owner 2026-12-19): the
+ * wheel's own send, bought or not, and nothing owned or slotted because of it.
+ */
+describe('EmoteService — natural emotes (the spin and the nap)', () => {
+    it('sends through ChatService.sendEmote, the wheel\'s path, without owning the row', async () => {
+        const sent: string[] = [];
+        const emotes = setup(undefined, id => (sent.push(id), true));
+        await emotes.refresh();
+        expect(emotes.isOwned('anim.spin')).toBe(false);
+        expect(emotes.play('anim.spin')).toBe(false);
+        expect(sent).toEqual([]);
+
+        expect(emotes.playNatural('anim.spin')).toBe(true);
+        expect(emotes.playNatural('anim.nap')).toBe(true);
+        expect(sent).toEqual(['anim.spin', 'anim.nap']);
+    });
+
+    it('adds nothing to what is owned or to the wheel', async () => {
+        const emotes = setup();
+        await emotes.refresh();
+        const owned = [...emotes.owned()];
+        const slots = [...emotes.slots()];
+        emotes.playNatural('anim.nap');
+        expect([...emotes.owned()]).toEqual(owned);
+        expect([...emotes.slots()]).toEqual(slots);
+    });
+
+    it('refuses an id the registry does not know, and reports the throttle\'s refusal', async () => {
+        const emotes = setup(undefined, () => false);
+        await emotes.refresh();
+        expect(emotes.playNatural('anim.no-such-row')).toBe(false);
+        expect(emotes.playNatural('anim.spin')).toBe(false);
     });
 });

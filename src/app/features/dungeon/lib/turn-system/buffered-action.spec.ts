@@ -44,6 +44,14 @@ describe('buffered action helpers', () => {
         expect(bufferedActionDropLine({ type: 'useItem', itemKey: 'apple_red' }, world())).toBeNull();
     });
 
+    it('names a queued Place and drops it once the item is gone (Discord 2026-12-17)', () => {
+        expect(bufferedActionLabel({ type: 'placeItem', itemKey: 'apple_red' }))
+            .toEqual({ key: 'dungeon.hud.buffer.kind.place', params: { item: 'Apple' } });
+        expect(bufferedActionDropLine({ type: 'placeItem', itemKey: 'apple_red' }, world({ looseCount: () => 0 }))?.key)
+            .toBe('dungeon.log.buffer.dropped-item');
+        expect(bufferedActionDropLine({ type: 'placeItem', itemKey: 'apple_red' }, world())).toBeNull();
+    });
+
     it('never drops an attack for its target: a move is aimed at a tile', () => {
         expect(bufferedActionDropLine({ type: 'attack', moveName: 'Ember' }, world({
             looseCount: () => 0, memberStanding: () => false,

@@ -55,8 +55,8 @@ stairwell redone after the owner's next looks (fleet jobs 9931, 9934 and
   the Dev tools story catalog and the wiki. §4 lists each one.
 - **Sentry Duty (§5):** Sentret's daily game in the hall. Name the visitor
   from four choices, on clues the game already has (type, weight, Friend
-  Area, family, a silhouette). No art blocks it; owned footprint art for a
-  curated pool comes later.
+  Area, family, a silhouette). No art blocks it. Since 2026-12-20 the
+  visitor's footprint card shows beside the silhouette (§5.3).
 - **Player guilds (§6), Owner:** there is no separate guild hall. The
   Lampkeepers' hall is where every player guild is registered: the guild
   roll is the right-hand board on its back wall. Phase 1 is a roll in
@@ -882,8 +882,10 @@ visitors come down the new stairs (§3), which is the same picture.
   The dex has no flavor text and the game ships none, so there is no
   written description clue; writing a thousand of them in three languages
   is not this ticket.
-- **The footprint**, the callback itself, is the first clue for the
-  species that have one (§5.3).
+- **The footprint**, the callback itself, shows beside the silhouette on
+  the same first clue, for the species that have a card (§5.3). The
+  silhouette stays the primary clue, and the footprint, like it, never
+  scores on its own (owner, 2026-12-20).
 - **The visitors:** species the player has met, with sprites (`hasSprite`).
   The wrong choices prefer the same type.
 - **One rewarded run a day**, seeded by the day key and the player
@@ -897,19 +899,37 @@ visitors come down the new stairs (§3), which is the same picture.
 
 ### 5.3 Footprints
 
-Owned art (PixelLab or by hand, CC BY-NC-SA 4.0 like the rest,
-`owned-art.json`) for a curated pool of the 40 to 60 species most players
-meet in the first two acts, each with a written description. The mainline
-footprints are Game Freak's and cover Gens 1 to 5 only
-(`docs/asset-attribution.md`). The art order is ticket G-7
-(`docs/art/orders/2026-12-14-sentry-duty-footprints.md`); wiring the cards
-waits for the art (Open items).
+**Shipped 2026-12-20 (owner decision page, the same day).** The cards are
+the main series' footprint art, Game Freak's, from the Bulbagarden
+Archives, served from our CDN with credits (`THIRD_PARTY_NOTICES.md`, one
+`public/asset-attribution/manual.json` row per file with its file page).
+That supersedes the first plan here, owned art drawn for a curated pool
+with a written description each, and the order's "never traced" line
+(`docs/art/orders/2026-12-14-sentry-duty-footprints.md` says what shipped).
+
+- **The cards**: `feature/sentry-duty/footprints/<dex4>.png`, 32×32,
+  transparent, the print in one brown (`#5c3e24`). The dialog draws the
+  sand card under it (`#d9bf8c` with a `#c9ab74` edge) and shows it at 2×,
+  pixelated, beside the silhouette, captioned "Footprint".
+- **Three kinds of species** (`features/town/lib/sentry-duty/
+  sentry-duty-footprints.ts`): 42 with a print; 7 that float or fly and
+  leave none (Zubat, Geodude, Gastly, Misdreavus, Slugma, Barboach,
+  Woobat), whose card is the bare sand captioned "No footprint", a clue
+  and not missing art; and the rest, no card and no empty slot (Generation
+  VI on has no footprint art: Klefki, Fomantis, Cutiefly, Wooloo, Applin,
+  Chespin, Snom, Binacle, Sandygast; Dwebble's print was a 3×3 dot and was
+  dropped).
+- **Never the answer by another route**: the print is repainted on a
+  canvas into a data URL, as the silhouette is, so its `src` never names
+  the dex number. A print that has not loaded (before the upload, or a
+  failed fetch) shows no card, never the bare sand, which would say the
+  wrong thing about a walker.
 
 ### 5.4 Accessibility
 
-Every clue that scores is text. The silhouette never scores alone, so a
-player who cannot see it loses no points; a footprint scores, and carries
-its written description. The choices are `libGameBtn` cards (keyboard, pad,
+Every clue that scores is text. The silhouette and the footprint card
+never score alone, so a player who cannot see them loses no points; both
+sit in an `aria-hidden` slot beside the first text clue. The choices are `libGameBtn` cards (keyboard, pad,
 touch, Enter and Space), the score and each result go to a `role="status"`
 region, there is no time pressure (doc 26 §8), and reduced motion skips the
 visitor's walk down the stairs.
@@ -1001,7 +1021,7 @@ are decided after phase 1 has players.
 | The two Pelippers, the Wingull | Nothing | SpriteCollab 0279 and Wingull |
 | The Grounds' building | Nothing: PMDO's building is a post office already | `north-v3.png` |
 | The guild entrance | The approved concept (G-2): its pieces cut as sheets with their foot lines and colliders, the station lights' rows (§3.5.5), the hall's foot | The two concepts' v5 exports from real tiles (§3.5.2); the hole in the painting; the v5 station lantern code |
-| Sentry Duty | Nothing at launch; later a footprint card per curated species | Every sprite, the dex data, `habitatOf` |
+| Sentry Duty | Nothing more | Every sprite, the dex data, `habitatOf`, and since 2026-12-20 the footprint cards (§5.3) |
 | Player guilds | Emblem parts: 8 shapes, 12 symbols | Nothing |
 
 ## §8 Questions for the owner
@@ -1038,12 +1058,15 @@ before G-3 the hall would have no way in.
 
 - #6763 done: the entrance's design, approved 2026-12-15 (H2, natural
   earth, §3.5).
-- #6236 G-3: the code is built and the square's art is live (§3.6). Left:
-  the hall's foot (§3.5.4), an overlay drawn from the H2 stair that needs its
-  own upload.
+- #6236 done G-3: the code is built and the square's art is live (§3.6).
+  The ticket closed with the hall's foot left.
+- none (proposed as a fleet ticket by job 10667) The hall's foot
+  (§3.5.4): an overlay drawn from the H2 stair, with its own upload.
 - #6944 done: the v5 export carrying the H2 stairwell and the banner, built
   by `scripts/guild-entrance/tile_concepts.py ship` over the live export,
   uploaded after the pmd-online deploy carrying G-3 and live since
   2026-12-18 (§3.6).
-- none (wiring the Sentry Duty footprint cards is filed once G-7's art is
-  uploaded; the art order says the wiring ticket's shape) §5.3.
+- none (done 2026-12-20: the footprint cards are wired, §5.3; the 42
+  keys wait on `PENDING_UPLOAD` in `scripts/assets/asset-refs.ts` for the
+  owner's cdn.upload job 10702, and the audit names each one to take off
+  once it answers) §5.3.
