@@ -339,8 +339,10 @@
  *     other floors (18's Monster Houses and stairs check), its Pokémon
  *     other moves, its items other items and its deep stalls other wares.
  * 20 — two changes, one version (neither had played when the second
- *     joined; the seeded runs play 20 from 2026-12-23, pmd-contracts'
- *     `SEEDED_GENERATOR_PINS`).
+ *     joined). Shipped in build 2026.12.19+579d11c, but no seeded run ever
+ *     played it: its `SEEDED_GENERATOR_PINS` row said 2026-12-23, so every
+ *     live client refused the days still pinned to 19 (#7345), and the row
+ *     was dropped before its day, as 18 has none; 21 took the day.
  *     Buried items lie only in walls something can open (player report
  *     2026-12-10, owner 2026-12-16: X-Ray Specs showed loot in the floor's
  *     border, which nothing can break). The generator flags `f_item` on any
@@ -369,8 +371,10 @@
  *     floor may promise a buried item or a Monster House a v20 floor does
  *     not have, so it is refused by name.
  * 21 — fewer traps in a Monster House, one trap a floor on DL 9-11, and
- *     Ghost types over chasms (the seeded runs play 21 from 2026-12-24, the
- *     day after 20's first, pmd-contracts' `SEEDED_GENERATOR_PINS`). 20
+ *     Ghost types over chasms (the seeded runs play 21 from 2026-12-23,
+ *     operator 2026-12-20, or 2026-12-21 if its deploy beats that day,
+ *     pmd-contracts' `SEEDED_GENERATOR_PINS`; it was first pinned from
+ *     2026-12-24, the day after 20's, before 20's row was dropped). 20
  *     shipped on 2026-12-19, so these take a version of their own.
  *     A Monster House lays at most `BALANCE.floorHazardsByDL`'s
  *     `houseTrapMax` traps (player report 2026-12-19: six traps in one small
