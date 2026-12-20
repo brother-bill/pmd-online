@@ -69,8 +69,8 @@ export class ShinySightings {
 
     /**
      * Is there a shiny foe on the floor nobody has seen yet? The scene's
-     * per-frame fast path: on the 255 floors in 256 with no shiny at all it
-     * is the only work done, and the sight rule is never asked.
+     * per-frame fast path: on the floors with no shiny at all (nearly every
+     * one) it is the only work done, and the sight rule is never asked.
      */
     anyUnseen(foes: readonly ShinySightCandidate[]): boolean {
         return foes.some(foe => isAnnouncedShiny(foe) && !this.seen.has(sightKey(foe.id)));

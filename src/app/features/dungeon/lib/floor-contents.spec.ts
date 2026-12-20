@@ -130,7 +130,7 @@ describe('a rescued floor: the layout and Pokémon of its seed, fresh items', ()
 
 describe('contentsShinyRoll', () => {
     const rolls = (seed: number, odds: number, n: number) => {
-        const roll = contentsShinyRoll(seed, odds);
+        const roll = contentsShinyRoll(seed, { odds });
         return Array.from({ length: n }, () => roll());
     };
 
@@ -143,28 +143,47 @@ describe('contentsShinyRoll', () => {
     });
 
     it('rolls a legendary at its own odds off the same stream (owner 2026-12-12)', () => {
-        const roll = contentsShinyRoll(9, 0, 1);
+        const roll = contentsShinyRoll(9, { odds: 0, legendaryOdds: 1 });
         expect([roll(false), roll(true), roll(), roll(true)]).toEqual([false, true, false, true]);
         // Defaults: the wild odds, and BALANCE.legendaryShinyChance for a legendary
         const same = (legendary: boolean) => {
             const a = contentsShinyRoll(0x5eed);
-            const b = contentsShinyRoll(0x5eed, BALANCE.shinySpawnChance, BALANCE.legendaryShinyChance);
+            const b = contentsShinyRoll(0x5eed, { odds: BALANCE.shinySpawnChance, legendaryOdds: BALANCE.legendaryShinyChance });
             return Array.from({ length: 4096 }, () => a(legendary) === b(legendary)).every(Boolean);
         };
         expect(same(false)).toBe(true);
         expect(same(true)).toBe(true);
         const hits = (() => {
             const legendary = contentsShinyRoll(0x5eed);
-            return Array.from({ length: 256_000 }, () => legendary(true)).filter(Boolean).length;
+            return Array.from({ length: 1_024_000 }, () => legendary(true)).filter(Boolean).length;
         })();
-        // 500 expected at 1/512; a fair stream lands well inside ±20%.
-        expect(hits).toBeGreaterThan(400);
-        expect(hits).toBeLessThan(600);
+        // 1000 expected at 1/1024 (owner 2026-12-19: the wild rate); a fair
+        // stream lands well inside ±20%.
+        expect(hits).toBeGreaterThan(800);
+        expect(hits).toBeLessThan(1200);
+    });
+
+    it('counts its draws, so the spawner can name the one a shiny took', () => {
+        const roll = contentsShinyRoll(5);
+        expect(roll.drawn).toBe(0);
+        roll();
+        roll(true);
+        expect(roll.drawn).toBe(2);
+    });
+
+    it('rolls a taken draw plain and leaves every other coat where it was (a resume, owner 2026-12-19)', () => {
+        const all = rolls(77, 0.5, 64);
+        const shinyAt = all.flatMap((shiny, draw) => (shiny ? [draw] : []));
+        expect(shinyAt.length).toBeGreaterThan(2);
+        const taken = new Set([shinyAt[0]!, shinyAt[2]!]);
+        const roll = contentsShinyRoll(77, { odds: 0.5, taken });
+        const again = Array.from({ length: 64 }, () => roll());
+        expect(again).toEqual(all.map((shiny, draw) => shiny && !taken.has(draw)));
     });
 
     it('keeps shinies rare: the wild odds, never more', () => {
-        const hits = rolls(0x5eed, BALANCE.shinySpawnChance, 256_000).filter(Boolean).length;
-        // 1000 expected at 1/256; a fair stream lands well inside ±20%.
+        const hits = rolls(0x5eed, BALANCE.shinySpawnChance, 1_024_000).filter(Boolean).length;
+        // 1000 expected at 1/1024; a fair stream lands well inside ±20%.
         expect(hits).toBeGreaterThan(800);
         expect(hits).toBeLessThan(1200);
     });

@@ -97,6 +97,8 @@ interface RosterEntry {
     species: string;
     pos: GridPosition;
     level: number;
+    /** The salted roll's draw that made it shiny (`EnemyEntity.coatDraw`). */
+    coatDraw?: number;
     shiny: boolean;
 }
 
@@ -128,6 +130,7 @@ async function rosterOn(
                 pos: { ...e.position },
                 level: e.stats.level,
                 shiny: e.isShiny === true,
+                ...(e.coatDraw !== undefined ? { coatDraw: e.coatDraw } : {}),
             },
         ]),
     );
@@ -200,7 +203,7 @@ describe('EnemySpawner — a rescue visit rerolls the coats, never the Pokémon'
     const seedRoster = () => rosterOn('solo', SPAWN);
     const salted = (shinyRoll: () => boolean) => rosterOn('solo', SPAWN, undefined, { ...OPTIONS, shinyRoll });
     const withoutCoats = (roster: Record<string, RosterEntry>) =>
-        Object.fromEntries(Object.entries(roster).map(([id, { shiny: _shiny, ...rest }]) => [id, rest]));
+        Object.fromEntries(Object.entries(roster).map(([id, { shiny: _shiny, coatDraw: _draw, ...rest }]) => [id, rest]));
 
     it('deals the same roster whatever the coats come out as', async () => {
         const original = await seedRoster();
@@ -212,9 +215,24 @@ describe('EnemySpawner — a rescue visit rerolls the coats, never the Pokémon'
 
     it('rolls the same coats on every client from the same contents seed', async () => {
         const odds = 0.5;
-        const first = await salted(contentsShinyRoll(0xc0a7, odds));
-        const second = await salted(contentsShinyRoll(0xc0a7, odds));
+        const first = await salted(contentsShinyRoll(0xc0a7, { odds }));
+        const second = await salted(contentsShinyRoll(0xc0a7, { odds }));
         expect(second).toEqual(first);
         expect(withoutCoats(first)).toEqual(withoutCoats(await seedRoster()));
+    });
+
+    it('stamps a shiny with its coat draw, and a resume that took it rolls it plain (owner 2026-12-19)', async () => {
+        const odds = 0.5;
+        const first = await salted(contentsShinyRoll(0xc0a7, { odds }));
+        const shinies = Object.entries(first).filter(([, e]) => e.shiny);
+        expect(shinies.length).toBeGreaterThan(0);
+        expect(shinies.every(([, e]) => Number.isInteger(e.coatDraw))).toBe(true);
+        expect(Object.values(first).filter(e => !e.shiny).every(e => e.coatDraw === undefined)).toBe(true);
+        // The same coat salt again (a resume) with the first shiny knocked out
+        const [takenId, taken] = shinies[0]!;
+        const resumed = await salted(contentsShinyRoll(0xc0a7, { odds, taken: new Set([taken.coatDraw!]) }));
+        expect(resumed[takenId]!.shiny).toBe(false);
+        for (const [id, e] of shinies.slice(1)) expect(resumed[id]).toEqual(e);
+        expect(withoutCoats(resumed)).toEqual(withoutCoats(first));
     });
 });

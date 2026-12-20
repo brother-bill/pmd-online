@@ -1519,8 +1519,8 @@ export class BossFloor {
      * Does the boss in spawn slot `i` (or a crew member rolled under its
      * place in the crew) wear the shiny coat? Pit trials guard SHINY
      * legendaries (guaranteed prize); story bosses roll
-     * BALANCE.shinyBossChance from the run seed under this visit's contents
-     * salt — a pure hash, not the shared rng stream, so every party member
+     * BALANCE.shinyBossChance from the run seed under this visit's coat
+     * salt, which a resume keeps (owner 2026-12-19) — a pure hash, not the shared rng stream, so every party member
      * (who all hold the starter's salt) sees the same coat no matter when
      * their boss floor builds, while a shared expedition code cannot promise
      * one (`floor-contents.ts`, owner 2026-12-10). A legendary story boss

@@ -107,6 +107,14 @@ export interface RunStartPayload {
      */
     contentsSalt?: number;
     /**
+     * The salt the run's shiny COATS roll on, when it is not `contentsSalt`:
+     * a parked run's resume keeps the coats it was parked with (owner
+     * 2026-12-19, epic #85, `DungeonRunService.coatSalt`) while its items
+     * roll again. Absent means the coats roll on `contentsSalt`; a positive
+     * int32 otherwise.
+     */
+    coatSalt?: number;
+    /**
      * Expeditions only: the run's public seed and how `runSeed` came from it
      * (doc 87 §9.2.3). `runSeed` is already the LAYOUT seed, so a follower
      * never asks the server; these only give it the starter's Share seed

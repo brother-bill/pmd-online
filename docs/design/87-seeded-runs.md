@@ -93,7 +93,11 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
   (`rerollFloorContents()`, owner 2026-12-06) the floors keep their layout
   and Pokémon, while the items and shiny coats (`contentsShinyRoll`) roll
   again. A seeded run is a fixed seed plus a **fresh salt for each attempt**.
-  That is the owner's rule with no new mechanism.
+  That is the owner's rule with no new mechanism. Since 2026-12-19 (epic
+  #85) a parked run's resume rolls only its items again: its shiny coats roll
+  on the coat salt it was parked with (`DungeonRunService.coatSalt`,
+  `PmdRunState.coatSalt`), because a reroll on every resume was a shiny farm.
+  A seeded attempt never parks, so this changes nothing here.
 - **The generator has a version** (`GENERATOR_VERSION`, 15 on 2026-12-10 and 16 since 2026-12-12,
   `dungeon-generator/generator-version.ts`), and a change to any floor draw
   bumps it. The same seed under another version builds other floors. Rescue
