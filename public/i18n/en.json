@@ -4925,7 +4925,7 @@
             },
             "acquisition": {
                 "protocol-unsupported": "The Guild Register no longer files recruits from this version of the game. Reload to update; until then, recruits join your team without a seal.",
-                "catalog-mismatch": "The Guild Register's dungeon records have changed since the game loaded. Reload to update; until then, recruits join your team without a seal.",
+                "catalog-mismatch": "The Guild Register's dungeon records don't match this version of the game. For now, recruits join your team without a seal. If the game offers an update, take it.",
                 "dungeon-unknown": "The Guild Register doesn't file recruits from this dungeon. Recruits here join your team without a seal.",
                 "run-day-cap": "The Guild Register has opened all the expedition files it can for you today. Recruits join your team without a seal until tomorrow.",
                 "run-unknown": "The Guild Register has no file for this expedition. This recruit joins your team without a seal.",
