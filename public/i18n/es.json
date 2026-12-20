@@ -3323,6 +3323,12 @@
                 "select_hint": "Modo marcar: pulsa Pokémon para marcarlos y luego Liberar.",
                 "select_on": "Modo marcar activado. Pulsar un Pokémon lo marca para liberarlo.",
                 "select_off": "Modo marcar desactivado. Marcas borradas.",
+                "select_page": "Marcar esta página",
+                "unselect_page": "Desmarcar esta página",
+                "select_page_done": "{{count}} Pokémon de esta página marcados para liberar.",
+                "select_page_done_starred": "{{count}} Pokémon de esta página marcados para liberar. Los Pokémon con estrella no se marcaron: pulsa uno para marcarlo.",
+                "select_page_none": "En esta página no se marca a nadie de una vez. Los Pokémon con estrella y el equipo se marcan uno a uno.",
+                "unselect_page_done": "Marcas de esta página borradas.",
                 "button_count": "Liberar ({{count}})",
                 "refused_leader": "El líder no se puede liberar. Antes, nombra líder a otro Pokémon.",
                 "done_stored": "{{count}} Pokémon liberados. Sus objetos fueron al almacén: {{items}}."
