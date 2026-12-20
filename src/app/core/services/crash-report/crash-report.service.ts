@@ -7,6 +7,7 @@ import {
 import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
+import type { BuildIdentity } from '../build-version/build-identity';
 import { isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import { isMediaPlayInterrupted, isMediaStartRefusal } from '../../boot/boot-sequence';
 import { AppUpdateService, isStaleChunkError, type WorkerFailureReport } from '../app-update/app-update.service';
@@ -96,6 +97,60 @@ export function workerFailureContext(failure: WorkerFailureReport): { tags: Reco
             error: failure.error.slice(0, TAG_VALUE_MAX),
         },
         extra: { error: failure.error, usageMiB: mib(failure.usageBytes), quotaMiB: mib(failure.quotaBytes) },
+    };
+}
+
+/**
+ * Where and how the once-per-device Register catalog mismatch is sent
+ * (`AcquisitionCatalogMismatchService`, #7062).
+ */
+export const CATALOG_MISMATCH_REPORT = { where: 'acquisition', message: 'acquisition catalog mismatch' } as const;
+
+/** How many hex characters of a catalog version a tag carries; `extra` has the whole one. */
+export const CATALOG_TAG_HEX = 12;
+
+/**
+ * What a reload would do about a catalog mismatch, from comparing this tab's
+ * build with the served one: `stale-client` (the server serves another build,
+ * so this tab is the old one), `same-build` (a reload brings the same bundle
+ * and the same catalog, the case #7062 was reported for) or `unknown`.
+ */
+export type CatalogMismatchVerdict = 'stale-client' | 'same-build' | 'unknown';
+
+/** One Register catalog mismatch, as `CrashReportService.reportCatalogMismatch` sends it. */
+export interface CatalogMismatchReport {
+    /** The catalog this bundle carries (`ACQUISITION_CATALOG_VERSION`). */
+    readonly clientCatalog: string;
+    /** The catalog api-time named in its refusal, or null when it named none. */
+    readonly serverCatalog: string | null;
+    readonly running: BuildIdentity;
+    /** The build the server serves now, or null when it could not say. */
+    readonly served: BuildIdentity | null;
+    readonly verdict: CatalogMismatchVerdict;
+}
+
+/** A build's name for a tag: its main bundle, else its version, else `unknown`. */
+function buildTag(build: BuildIdentity | null): string {
+    return build?.main ?? build?.version ?? 'unknown';
+}
+
+/** The report's searchable tags (catalogs cut to {@link CATALOG_TAG_HEX}) and its extra (both catalogs whole). */
+export function catalogMismatchContext(report: CatalogMismatchReport): { tags: Record<string, string>; extra: Record<string, unknown> } {
+    return {
+        tags: {
+            where: CATALOG_MISMATCH_REPORT.where,
+            client_catalog: report.clientCatalog.slice(0, CATALOG_TAG_HEX),
+            server_catalog: report.serverCatalog?.slice(0, CATALOG_TAG_HEX) ?? 'unknown',
+            running_build: buildTag(report.running),
+            served_build: buildTag(report.served),
+            verdict: report.verdict,
+        },
+        extra: {
+            clientCatalog: report.clientCatalog,
+            serverCatalog: report.serverCatalog,
+            running: report.running,
+            served: report.served,
+        },
     };
 }
 
@@ -262,6 +317,8 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *  - The offline shell's worker taken away (`AppUpdateService`, 2026-12-02)
  *    is one warning per build per device, with the worker's own error text
  *    (`reportWorkerFailure`).
+ *  - The Register refusing this build's acquisition catalog (#7062) is one
+ *    warning per device per pair of catalogs (`reportCatalogMismatch`).
  *  - Degradations are sent on a budget (`admitDegradation`, owner
  *    2026-12-03): an `info` one is a breadcrumb, never an event, and an
  *    expected-network kind (`expected-network.ts`) is one event per kind per
@@ -357,6 +414,23 @@ export class CrashReportService extends SharedCrashReportService {
             tags,
             extra,
             fingerprint: [WORKER_FAILURE_REPORT.where, WORKER_FAILURE_REPORT.message, failure.event],
+            level: 'warning',
+        });
+    }
+
+    /**
+     * The Register refused this build's acquisition catalog (#7062): which
+     * two catalogs disagreed, which build this tab runs and which one the
+     * server serves, and so whether a reload could have helped.
+     * `AcquisitionCatalogMismatchService` sends it once per device per pair
+     * of catalogs, so it is a warning and never re-counted here.
+     */
+    reportCatalogMismatch(report: CatalogMismatchReport): void {
+        const { tags, extra } = catalogMismatchContext(report);
+        this.captureMessage(CATALOG_MISMATCH_REPORT.message, {
+            tags,
+            extra,
+            fingerprint: [CATALOG_MISMATCH_REPORT.where, CATALOG_MISMATCH_REPORT.message, report.verdict],
             level: 'warning',
         });
     }

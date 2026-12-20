@@ -22,6 +22,7 @@ import { DEVICE_KEY_BACKEND, MemoryDeviceKeyBackend } from './device-key.store';
 import type { PmdProfile, PmdRosterEntry, PmdTownRecords } from '../database/database.service';
 import type { QueuedAcquisition } from '../../../shared/lib/registry/registry-types';
 import { SAVE_SLOT_POINTER_KEY } from '../save-slots/save-slot-pointer';
+import { AcquisitionCatalogMismatchService } from './acquisition-catalog-mismatch';
 
 /**
  * The wild-recruit acquisition client (doc 28 §3.1, ticket 6). The server is
@@ -61,6 +62,10 @@ function fakeServer() {
         redeemRefusal: null as string | null,
         /** Answer runs with this refusal code instead. */
         runRefusal: null as string | null,
+        /** Extra fields on a run refusal's body (the server's `catalogVersion`, #7062). */
+        runRefusalBody: {} as Record<string, unknown>,
+        /** Answer slots with this refusal body instead. */
+        slotRefusal: null as Record<string, unknown> | null,
         /** Rewrite each slot grant before it is sent. */
         rewriteGrant: (g: AcquisitionSlotGrant): AcquisitionSlotGrant => g,
         /** Rewrite each redemption receipt before it is sent. */
@@ -80,7 +85,7 @@ function fakeServer() {
         calls.push({ path, idempotencyKey, body });
 
         if (path === '/pmd/registry/acquisition/runs') {
-            if (state.runRefusal) return reply(400, { statusCode: 400, message: state.runRefusal });
+            if (state.runRefusal) return reply(400, { statusCode: 400, message: state.runRefusal, ...state.runRefusalBody });
             const existing = idempotencyKey ? runsByKey.get(idempotencyKey) : undefined;
             const run: AcquisitionRunGrant = existing ?? {
                 protocolVersion: 1,
@@ -96,6 +101,7 @@ function fakeServer() {
         }
         const slot = /^\/pmd\/registry\/acquisition\/runs\/([^/]+)\/slots$/.exec(path);
         if (slot) {
+            if (state.slotRefusal) return reply(400, { statusCode: 400, ...state.slotRefusal });
             if (state.slotDelayMs > 0) await new Promise(r => setTimeout(r, state.slotDelayMs));
             const grant = state.rewriteGrant({
                 protocolVersion: 1,
@@ -182,6 +188,7 @@ function setup(roster: PmdRosterEntry[] = [], opts: { signedIn?: boolean } = {})
         saveEpoch: signal(0),
         saveOperations: Promise.resolve(),
     });
+    const catalogMismatch = { noticed: vi.fn(async (_server: string | null) => undefined) };
     const auth = {
         user,
         accountVersion: 0,
@@ -195,12 +202,14 @@ function setup(roster: PmdRosterEntry[] = [], opts: { signedIn?: boolean } = {})
             { provide: DEVICE_KEY_BACKEND, useValue: new MemoryDeviceKeyBackend() },
             { provide: DatabaseService, useValue: database },
             { provide: PmdAuthService, useValue: auth },
+            { provide: AcquisitionCatalogMismatchService, useValue: catalogMismatch },
             answerPmdApiAsSent(request => (server ? server(request) : reply(404, {}))),
         ],
     });
     const save = TestBed.inject(SaveService);
     return {
         registry: TestBed.inject(RegistryService),
+        catalogMismatch,
         save,
         clock: TestBed.inject(ServerClock),
         signOut: () => user.set(null),
@@ -282,6 +291,36 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
                 code: 'acquisition.run-day-cap',
             });
             expect(registry.failure()).toBeNull();
+        });
+
+        it('a catalog mismatch hands the server\'s catalog on (#7062), or null when the body names none', async () => {
+            const server = fakeServer();
+            server.state.runRefusal = 'acquisition.catalog-mismatch';
+            server.state.runRefusalBody = { catalogVersion: 'c'.repeat(64) };
+            const { registry, catalogMismatch } = setup();
+
+            expect(await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: 'k1' })).toEqual({
+                ok: false,
+                reason: 'refused',
+                code: 'acquisition.catalog-mismatch',
+            });
+            expect(catalogMismatch.noticed).toHaveBeenCalledExactlyOnceWith('c'.repeat(64));
+
+            // An api-time from before #7062 names no catalog; a malformed one is not repeated.
+            for (const body of [{}, { catalogVersion: 'not-a-catalog' }]) {
+                catalogMismatch.noticed.mockClear();
+                server.state.runRefusalBody = body;
+                await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: crypto.randomUUID() });
+                expect(catalogMismatch.noticed).toHaveBeenCalledExactlyOnceWith(null);
+            }
+
+            // Any other refusal, or no answer at all, is not a mismatch.
+            catalogMismatch.noticed.mockClear();
+            server.state.runRefusal = 'acquisition.run-day-cap';
+            await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: crypto.randomUUID() });
+            server.state.online = false;
+            await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: crypto.randomUUID() });
+            expect(catalogMismatch.noticed).not.toHaveBeenCalled();
         });
 
         it('carries the bag the run took in, and the save slot it was entered from (#6247)', async () => {
@@ -375,6 +414,23 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
                 species: SPECIES,
             });
             expect(grant).toMatchObject({ species: SPECIES, floor: 2 });
+        });
+
+        it('a slot refused for its catalog hands the server\'s catalog on too (#7062)', async () => {
+            const server = fakeServer();
+            const { registry, catalogMismatch } = setup();
+            const run = await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: 'k' });
+            if (!run.ok) throw new Error('no run');
+            server.state.slotRefusal = {
+                code: 'acquisition.catalog-mismatch',
+                message: 'Catalog mismatch',
+                catalogVersion: 'd'.repeat(64),
+            };
+
+            const slot = await registry.requestSlot({ run: run.grant, floor: 1, species: SPECIES, requestKey: 's' });
+            expect(slot).toEqual({ ok: false, reason: 'refused', code: 'acquisition.catalog-mismatch' });
+            expect(catalogMismatch.noticed).toHaveBeenCalledExactlyOnceWith('d'.repeat(64));
+            expect(registry.failure()).toBeNull();
         });
 
         it('never asks about a species the floor pool cannot hold', async () => {
