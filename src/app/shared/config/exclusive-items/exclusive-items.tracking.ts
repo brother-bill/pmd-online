@@ -83,4 +83,8 @@ export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {
     'Snow Brooch': 'src/app/features/dungeon/lib/exclusive/exclusive-weather-pp-kinds.verified.spec.ts',
     'SkyHigh Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-weather-pp-kinds.verified.spec.ts',
     'Luck Brooch': 'src/app/features/dungeon/lib/exclusive/exclusive-weather-pp-kinds.verified.spec.ts',
+    // EG-7 part 2 (doc 91 §6): the egg item with a mechanic, met by the
+    // engine's own attack path for its bound Pichu only. Yellow Jewel, the
+    // stat case, is EX-1b's above.
+    'Thundershard': 'src/app/features/dungeon/lib/exclusive/exclusive-weather-pp-kinds.verified.spec.ts',
 };

@@ -19,7 +19,7 @@ wording below is this audit's own.
 - Legendary items: **33**, one each, at a fixed floor behind a Key.
 - Egg items: **15**, for the one Pokémon that hatched with it.
 - By rarity: 1★ 256, 2★ 128, 3★ 526.
-- Status: **281** not started, **613** built, **16** verified (the ratchet `EXCLUSIVE_ITEMS_NOT_BUILT` is 281).
+- Status: **281** not started, **612** built, **17** verified (the ratchet `EXCLUSIVE_ITEMS_NOT_BUILT` is 281).
 
 ## How to read the status
 
@@ -1075,7 +1075,7 @@ the item's type, at the EoS floor number.
 
 | Family | Item | ROM id | ★ | Helps | Effect | Source | Status |
 |---|---|---|---|---|---|---|---|
-| Pichu | Thundershard | 456 | 3 | Pichu | moves sometimes use no PP | hatches with Pichu | built |
+| Pichu | Thundershard | 456 | 3 | Pichu | moves sometimes use no PP | hatches with Pichu | verified |
 | Cleffa | Fallen Star | 457 | 3 | Cleffa | foes drop more Treasure Boxes | hatches with Cleffa | not-started |
 | Igglybuff | Fluff Dust | 458 | 3 | Igglybuff | foes drop more Treasure Boxes | hatches with Igglybuff | not-started |
 | Togepi | Egg Shard | 459 | 3 | Togepi | thrown items bounce off | hatches with Togepi | not-started |
