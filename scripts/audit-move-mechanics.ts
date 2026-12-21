@@ -1,5 +1,5 @@
 /**
- * Move mechanics audit (doc 83, parent #5461): every move the game can use,
+ * Move mechanics audit (doc 83, built under #5461): every move the game can use,
  * classified the way combat reads it, with each field's source, who uses
  * it, and its risk flags. Writes `docs/design/83-move-balance-audit.md`.
  *
@@ -429,7 +429,7 @@ export const DOC83_STATUS_CHANCE_CAP = BALANCE.nonEosStatusChanceCap;
 /** Doc 83 §4.4's hit cap, read from where the multi-hit rule reads it. */
 export const DOC83_HIT_CAP = BALANCE.moveRules.hitCap;
 
-/** The category tickets under #5461 that own a gap, by the doc-83 rule file they change. */
+/** The doc-83 category that owns a gap, by the rule file it changes, or none. */
 export type GapOwner = ReferenceOwner;
 
 /** Each owner's name as the audit's headings and bullets say it (lowercase). The open-moves wiki page reads it too. */
@@ -895,7 +895,7 @@ function checkCell(row: MoveRow): string {
 export interface AuditTracking {
     /** Each Needs a decision candidate by dex id, or `UNCHECKED_GROUP` for the unchecked moves without a row. */
     readonly candidates: Readonly<Record<string, Tracking>>;
-    /** The category ticket under #5461 that owns each category's differences. */
+    /** What tracks each category's differences: its open ticket, or the reason it has none. */
     readonly categories: Readonly<Partial<Record<GapOwner, Tracking>>>;
 }
 
@@ -936,7 +936,7 @@ export function renderTracking(rows: readonly MoveRow[], tracking: AuditTracking
     lines.push('## Needs a decision');
     lines.push('');
     lines.push(
-        `The candidates this audit cannot settle by itself: each difference no category ticket under #5461 owns, and each priority move not yet checked against Bulbapedia. Their tracking is \`AUDIT_TRACKING\` in \`${TRACKING_FILE}\`.`,
+        `The candidates this audit cannot settle by itself: each difference no category ticket owns, and each priority move not yet checked against Bulbapedia. Their tracking is \`AUDIT_TRACKING\` in \`${TRACKING_FILE}\`.`,
     );
     lines.push('');
     if (unowned.length + unchecked.length === 0) {
@@ -1019,7 +1019,7 @@ export function renderAudit(rows: readonly MoveRow[], tracking: AuditTracking = 
     lines.push(`- **${rows.length}** moves; **${count(row => row.eos)}** have an Explorers of Sky row (\`PMD_MOVE_DATA\`).`);
     lines.push(`- **${count(row => row.usage.enemies.size + row.usage.bosses.size + row.usage.dojo.size > 0)}** are in an enemy, boss or dojo kit; **${count(row => row.usage.starters.size > 0)}** reach a starter or partner by level 20.`);
     lines.push(`- **${count(row => row.risks.length > 0)}** carry a risk flag: ${count(row => row.risks.some(r => r.startsWith('chain')))} can chain-disable, ${count(row => row.risks.some(r => r.startsWith('KO')))} can one-shot, ${count(row => row.risks.some(r => r.startsWith('wall')))} reach past walls.`);
-    lines.push(`- **${priority.length}** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **${differing.length}** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **${unowned.length}** of them in a way no category ticket under #5461 owns, and **${unchecked.length}** are candidates not yet checked against Bulbapedia.`);
+    lines.push(`- **${priority.length}** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **${differing.length}** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **${unowned.length}** of them in a way no category ticket owns, and **${unchecked.length}** are candidates not yet checked against Bulbapedia.`);
     lines.push('');
     lines.push('## How to read the table');
     lines.push('');
@@ -1034,7 +1034,7 @@ export function renderAudit(rows: readonly MoveRow[], tracking: AuditTracking = 
     lines.push('');
     lines.push('## Differences');
     lines.push('');
-    lines.push('Grouped by the category ticket under #5461 that owns the fix. Each "no category ticket" row is a candidate under Needs a decision, and Open items names the ticket each row is tracked by.');
+    lines.push('Grouped by the doc-83 category that owns the fix. Each "no category ticket" row is a candidate under Needs a decision, and Open items names the ticket each row is tracked by.');
     const owners = [...new Set(differing.flatMap(row => row.gaps.map(gap => gap.owner)))].sort((a, b) =>
         a === 'none' ? -1 : b === 'none' ? 1 : OWNER_LABEL[a].localeCompare(OWNER_LABEL[b], 'en'),
     );
