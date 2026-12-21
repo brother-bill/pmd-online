@@ -71,6 +71,8 @@ function fakeScene() {
         syncDarknessLayer: frameWork.syncDarknessLayer,
         updateTurnClocks: frameWork.updateTurnClocks,
         dungeonTurnStore: { currentWeather: () => null, mapWalkRequest: () => null },
+        // The Mega glow's frame reads the clock (`syncMegaGlows`).
+        time: { now: 0 },
         // The weather's frame asks whether this is a party floor (floor-weather.ts).
         session: { isActive: () => false },
         // The walk-up prompt's frame keeps the ground menu's Stairs row in step;

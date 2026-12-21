@@ -10,8 +10,8 @@ import { BALANCE } from '../../../shared/config/balance.config';
  * is ever generated for them (owner rule: SpriteCollab only). The glow is
  * the code-drawn mark that the body IS Mega.
  *
- * Behind `BALANCE.megaLook.enabled`, off until the owner approves the
- * previews in `docs/design/mega-glow/`.
+ * Behind `BALANCE.megaLook.enabled`, on since the owner approved the previews
+ * in `docs/design/mega-glow/` (2026-12-21).
  *
  * How it stays apart from the two marks a body can already carry:
  * - the shiny sparkle (`shiny-sparkle.ts`) is gold ✦ glyphs, once;

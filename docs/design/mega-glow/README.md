@@ -1,9 +1,8 @@
 # Mega Evolution look: previews
 
-The owner asked for previews first (2026-12-21). The code is
+The owner asked for previews first, and approved these (2026-12-21). The code is
 `src/app/features/dungeon/lib/mega-look.ts`, behind
-`BALANCE.megaLook.enabled`, which is `false`. Nothing here is drawn in the
-game until that flag is turned on.
+`BALANCE.megaLook.enabled`, which is `true`.
 
 | File | What it shows |
 |---|---|
