@@ -1157,6 +1157,16 @@ export function normalizeAccessoryLook(value: unknown): string {
     return formatAccessoryLook(look.ids, look.fit);
 }
 
+/**
+ * `fit` with only the nudges of the slots `ids` wears (as `selectAccessories`
+ * keeps them): what a saved look keeps when its pieces change
+ * (`AppearanceService.set`), for a caller that shows the change before the
+ * save lands (the player card's Edit look).
+ */
+export function wornAccessoryFit(ids: readonly string[], fit: AccessoryFit): AccessoryFit {
+    return wornFit(selectAccessories(ids), fit);
+}
+
 function wornFit(worn: readonly AccessoryDefinition[], fit: AccessoryFit): AccessoryFit {
     const kept: AccessoryFit = {};
     for (const def of worn) {

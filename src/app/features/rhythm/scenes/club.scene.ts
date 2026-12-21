@@ -54,6 +54,7 @@ import { mountSceneChat } from '../../multiplayer/lib/chat/scene-chat-layer';
 import type { SceneChatBody, SceneChatLayer } from '../../multiplayer/lib/chat/scene-chat-layer';
 import type { ChatBubbleManager } from '../../multiplayer/lib/chat/chat-bubbles';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../story/services/story-say.service';
 import { StoryStateService } from '../../story/services/story-state.service';
@@ -587,6 +588,8 @@ export class ClubScene extends BaseScene {
      * applies this; the bind applies to the driver when there is one).
      */
     private accessoryIds: string[] = [];
+    /** The worn slots' saved nudges (parent #7316), beside `accessoryIds` for the same reason. */
+    private accessoryFit: AccessoryFit = {};
 
     constructor() {
         super(Scenes.Club);
@@ -828,6 +831,7 @@ export class ClubScene extends BaseScene {
         this.ghostLayer = undefined;
         this.ghostMirrorSources.clear();
         this.accessoryIds = [];
+        this.accessoryFit = {};
         this.lastPresenceSync = 0;
         this.cones = [];
         this.dancers = [];
@@ -1431,7 +1435,7 @@ export class ClubScene extends BaseScene {
         // dance towards the room.
         player.face('down');
         // Whatever the leader is wearing rides on this body.
-        player.driver?.setAccessories(this.accessoryIds);
+        player.driver?.setAccessories(this.accessoryIds, this.accessoryFit);
         // Your own reflection in the polished floor, like every dancer's —
         // built here, before anything that can throw, because a room where
         // everyone else is mirrored and you are not is worse than no mirrors.
@@ -1494,16 +1498,18 @@ export class ClubScene extends BaseScene {
         // whatever the last leader was wearing on a body that no longer is.
         if (!leader) {
             this.accessoryIds = [];
+            this.accessoryFit = {};
             this.session.updateLocalStatus(wardrobePresence([]));
             return;
         }
         try {
             // Releases itself on this scene's shutdown (`AppearanceService.bind`).
-            await this.appearance.bind(this, leader.id, ids => {
+            await this.appearance.bind(this, leader.id, (ids, fit) => {
                 if (!this.visitActive(visit)) return;
                 this.accessoryIds = ids;
-                this.player?.driver?.setAccessories(ids);
-                this.session.updateLocalStatus(wardrobePresence(ids));
+                this.accessoryFit = fit;
+                this.player?.driver?.setAccessories(ids, fit);
+                this.session.updateLocalStatus(wardrobePresence(ids, fit));
             });
         } catch {
             // A hat that fails to load is not a reason to be standing in the
