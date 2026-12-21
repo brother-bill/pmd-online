@@ -195,13 +195,20 @@ function stationName(recipe: CraftRecipeDef): string {
     return Object.values(FURNITURE_REGISTRY).find(def => def.station === recipe.station)?.label ?? `${recipe.station} station`;
 }
 
+/** How a recipe is learned, by its source. */
+const RECIPE_LEARNED: Readonly<Record<CraftRecipeDef['learn'], string>> = {
+    starter: 'a starter recipe',
+    scroll: 'once its recipe scroll is learned',
+    story: 'once the story teaches its recipe',
+    rank: 'once a rank-up teaches its recipe',
+};
+
 /** Every recipe's output, at its station. */
 function addCraftSources(index: SourceIndex): void {
     for (const recipe of CRAFT_RECIPES) {
         const key =
             recipe.output.kind === 'accessory' ? manifestKey('accessory', recipe.output.id) : registryKey(recipe.output.id);
-        const learned = recipe.learn === 'starter' ? 'a starter recipe' : 'once its recipe scroll is learned';
-        add(index, key, 'craft', `${stationName(recipe)} (${learned})`);
+        add(index, key, 'craft', `${stationName(recipe)} (${RECIPE_LEARNED[recipe.learn]})`);
     }
 }
 

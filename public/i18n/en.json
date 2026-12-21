@@ -1941,6 +1941,8 @@
                 "ready": "Ready",
                 "not-ready": "Not ready",
                 "locked": "Locked: from a recipe scroll",
+                "locked-rank": "Locked: from a rank-up",
+                "locked-story": "Locked: from the story",
                 "many": "{{item}} x{{qty}}",
                 "undiscovered": "Undiscovered {{category}}"
             },
@@ -1962,6 +1964,8 @@
                 "none": "Choose a recipe first.",
                 "loading": "Checking your bag and storage...",
                 "locked": "Learn this recipe from a recipe scroll first.",
+                "locked-rank": "Reach {{rank}} rank to learn this recipe first.",
+                "locked-story": "You learn this recipe as the story goes on.",
                 "tools": "Needs {{tools}}.",
                 "short": "Not enough {{items}}.",
                 "short-item": "{{item}} ({{have}} of {{need}})"
@@ -2001,7 +2005,9 @@
                 "material": "material"
             },
             "learn": {
-                "scroll-haul": "You have not learned this recipe yet. Kecleon's workshop shelf sells its recipe scroll, and a clear in {{biomes}} dungeons can turn one up."
+                "scroll-haul": "You have not learned this recipe yet. Kecleon's workshop shelf sells its recipe scroll, and a clear in {{biomes}} dungeons can turn one up.",
+                "rank": "You have not learned this recipe yet. You learn it on reaching {{rank}} rank.",
+                "story": "You have not learned this recipe yet. You learn it as the story goes on."
             },
             "from": {
                 "line": "Get it: {{sources}}",
@@ -2125,7 +2131,8 @@
                 "cafe-day-10": "Complete day 10 at Spinda's Café",
                 "cafe-remix": "Complete a Remix run at Spinda's Café",
                 "wares": "Sold on the Wardrobe shelf at Sudowoodo Wares",
-                "craft": "Made at the {{station}}, once a recipe scroll teaches you how"
+                "craft": "Made at the {{station}}, once a recipe scroll teaches you how",
+                "craft-story": "Made at the {{station}}, once the story teaches you how"
             },
             "knit-beanie": "Knit bobble hat",
             "feather-headband": "Feather headband",

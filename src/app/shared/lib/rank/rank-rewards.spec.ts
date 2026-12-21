@@ -1,5 +1,5 @@
 import { RANK_TIERS } from '../../config/rank.config';
-import { rankRepeatGrantId, rankTierPaidFlag, rankUpsFor, unrecordedHeldTierFlags } from './rank-rewards';
+import { highestTierReached, rankRepeatGrantId, rankTierPaidFlag, rankUpsFor, unrecordedHeldTierFlags } from './rank-rewards';
 
 /** Tier rewards pay once per save (owner 2026-12-19, Discord #bugs 2026-12-18). */
 describe('rank rewards: once per save', () => {
@@ -37,6 +37,14 @@ describe('rank rewards: once per save', () => {
         expect(unrecordedHeldTierFlags(0, {})).toEqual({});
         expect(unrecordedHeldTierFlags(silver.rpNeeded, {})).toEqual({ [rankTierPaidFlag(2)]: true, [rankTierPaidFlag(3)]: true });
         expect(unrecordedHeldTierFlags(silver.rpNeeded, { [rankTierPaidFlag(2)]: true, [rankTierPaidFlag(3)]: true })).toEqual({});
+    });
+
+    it('remembers the highest tier ever held: today’s, or a paid one from before a theft', () => {
+        expect(highestTierReached(0, {})).toBe(1);
+        expect(highestTierReached(silver.rpNeeded, {})).toBe(3);
+        expect(highestTierReached(bronze.rpNeeded, { [rankTierPaidFlag(2)]: true, [rankTierPaidFlag(3)]: true })).toBe(3);
+        expect(highestTierReached(silver.rpNeeded, { [rankTierPaidFlag(2)]: true, 'some.other-flag': true })).toBe(3);
+        expect(highestTierReached(0, { [rankTierPaidFlag(4)]: false })).toBe(1);
     });
 
     it('keys a repeat reward by tier and award', () => {

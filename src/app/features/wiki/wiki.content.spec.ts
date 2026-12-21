@@ -14,7 +14,7 @@ import {
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
-    BASIC_SCROLL_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
+    BASIC_SCROLL_RECIPES, RANK_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_EOS_SOURCE, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT, RECRUIT_KNOCKOUT_LINE,
@@ -834,6 +834,19 @@ describe('player wiki derived tables', () => {
         for (const name of [...STARTER_RECIPES, ...UNUSED_TOOLS]) expect(name).not.toMatch(/_/);
         for (const row of HAUL_TABLE.rows) for (const cell of row) expect(cell, row[0]).not.toMatch(/_/);
         expect(HAUL_TABLE.rows).toHaveLength(Object.keys(BALANCE.crafting.haul.table).length);
+    });
+
+    it('names every recipe the story and the ranks teach, and only those', () => {
+        const text = prose('crafting');
+        const names = (learn: string) => CRAFT_RECIPES.filter(recipe => recipe.learn === learn)
+            .map(recipe => recipe.output.kind === 'accessory'
+                ? CRAFT_WEARABLE_NAMES[recipe.output.id]
+                : getItemDef(recipe.output.id)!.name);
+        expect(STORY_RECIPES).toEqual(names('story'));
+        expect(text).toContain(`The story teaches you these as it goes on: ${listAnd(STORY_RECIPES)}.`);
+        expect(RANK_RECIPES.map(line => line.split(' at ')[0])).toEqual(names('rank'));
+        expect(RANK_RECIPES.map(line => line.split(' at ')[1])).toEqual(['Bronze', 'Silver', 'Gold', 'Diamond', 'Master']);
+        expect(text).toContain(`Reaching a new rank teaches these: ${listAnd(RANK_RECIPES)}.`);
     });
 
     describe('recipe scrolls by dungeon', () => {
