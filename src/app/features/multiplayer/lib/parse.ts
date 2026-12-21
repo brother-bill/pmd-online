@@ -781,9 +781,10 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     const warp = optional(value['warp'], flag);
     const forme = optional(value['forme'], v => id(v));
     const ability = optional(value['ability'], v => id(v));
+    const statsRose = optional(value['statsRose'], flag);
     if (bad(damage) || bad(heal) || bad(status) || bad(stages) || bad(stocks)) return null;
     if (bad(cured) || bad(belly) || bad(grudge) || bad(warp) || bad(lastMoveFailed) || bad(forme)) return null;
-    if (bad(ability)) return null;
+    if (bad(ability) || bad(statsRose)) return null;
     const out: PeerSelfEffect = {};
     if (damage !== undefined) out.damage = damage;
     if (heal !== undefined) out.heal = heal;
@@ -795,6 +796,7 @@ function selfEffect(value: unknown): PeerSelfEffect | null {
     if (belly !== undefined) out.belly = belly;
     if (grudge === true) out.grudge = true;
     if (warp === true) out.warp = true;
+    if (statsRose === true) out.statsRose = true;
     // Only a forme the battle-formes table names, in its spelling; another
     // label is dropped, as `parseCombatSheet` drops it.
     const knownForme = battleFormeSpecies(forme);
