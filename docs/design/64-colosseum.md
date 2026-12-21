@@ -113,7 +113,11 @@ flow must not put one there next bout (§7 V2).
 - **Kecleon's stall** opens before bouts 3 and 5 (`armyStallBefore`).
 - **A kit's reinforcements** (Call for Backup, the Rescue Team) stop at 6
   (`sideCap`), so a full team gains nothing from them. Whether to drop them
-  from the v2 offers is #3137's call.
+  from the v2 offers is #3137's call. Since #7349 (2026-12-21) the piece
+  text names the cap, the next bout's panel and the kit panel say how many
+  join this bout and who they copy (`reinforceNote`), and the copy is the
+  highest level, then the highest base stat total: on level alone every
+  army member ties, so the copies had always been the starter.
 - **The receipt key moves to `colosseum.run.v3`**, and the first write drops
   `colosseum.run.v2` with v1's. No player ever held either (`playerOpen` is
   off), and a v2 receipt's 8-bout card would otherwise read as corrupt.
