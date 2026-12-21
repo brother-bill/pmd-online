@@ -8,6 +8,7 @@ import {
     input,
     output,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
@@ -34,6 +35,7 @@ import {
     GUILD_FIELD_REFUSAL_KEYS,
     checkGuildName,
     checkGuildTag,
+    type FoundRefusal,
 } from '../../../services/guild-roll/guild-roll.model';
 import { emblemLabel } from '../../guild-emblem/guild-emblem-text';
 import { guildEmblemPairIsLow } from '../../../config/guild-emblem-art';
@@ -172,6 +174,12 @@ interface PartPicker {
             </label>
             <p class="note">{{ t('story.guild_roll.found.open-hint') }}</p>
 
+            <!-- api-time's refusal that is about neither field, right above the
+                 button that was pressed: the dialog's notice is at its top,
+                 out of sight of a long form's foot (in-game report, 2026-12-19). -->
+            <p class="error form-refusal" role="alert">
+                @if (formRefusal(); as why) {<span aria-hidden="true">✖</span> {{ why }}}
+            </p>
             <!-- Inside the form rather than a footer slot: projection reaches
                  only the frame's direct children, and Found has to be this
                  form's submit button. -->
@@ -255,6 +263,10 @@ interface PartPicker {
                 color: #ff9b8f;
             }
 
+            .form-refusal:empty {
+                min-height: 0;
+            }
+
             .keyboard-toggles,
             .actions {
                 display: flex;
@@ -315,6 +327,12 @@ export class GuildFoundFormComponent {
 
     /** A found request is out: the fields are read-only and Found says so. */
     readonly busy = input(false);
+    /**
+     * api-time's last refusal of what this form sent (null: none). One under
+     * a field goes once that field is changed; one beside Found stays until
+     * the next send.
+     */
+    readonly refusal = input<FoundRefusal | null>(null);
     /** The player pressed Found with every field allowed. */
     readonly submitted = output<FoundGuildRequest>();
     readonly cancelled = output<void>();
@@ -344,19 +362,34 @@ export class GuildFoundFormComponent {
     private readonly tagField = viewChild<ElementRef<HTMLInputElement>>('tagField');
     private readonly keys = viewChild<ElementRef<HTMLElement>>('keys');
     private releaseClaim: (() => void) | null = null;
+    /** The refusal the player has since answered by changing its field. */
+    private readonly answered = signal<FoundRefusal | null>(null);
+    private readonly serverRefusal = computed(() => {
+        const refusal = this.refusal();
+        return refusal !== null && refusal !== this.answered() ? refusal : null;
+    });
+    protected readonly formRefusal = computed(() => {
+        const refusal = this.serverRefusal();
+        return refusal !== null && refusal.field === null ? refusal.text : '';
+    });
 
     private readonly nameCheck = computed(() => checkGuildName(this.name()));
     private readonly tagCheck = computed(() => checkGuildTag(this.tag()));
     protected readonly nameRefusal = computed(() => {
         const check = this.nameCheck();
-        if (check.ok || !this.touched().has('name')) return '';
+        if (check.ok || !this.touched().has('name')) return this.serverFieldRefusal('name');
         return this.t(GUILD_FIELD_REFUSAL_KEYS[check.reason], { min: GUILD_LIMITS.nameMinChars, max: GUILD_LIMITS.nameMaxChars });
     });
     protected readonly tagRefusal = computed(() => {
         const check = this.tagCheck();
-        if (check.ok || !this.touched().has('tag')) return '';
+        if (check.ok || !this.touched().has('tag')) return this.serverFieldRefusal('tag');
         return this.t(GUILD_FIELD_REFUSAL_KEYS[check.reason], { min: GUILD_LIMITS.tagMinChars, max: GUILD_LIMITS.tagMaxChars });
     });
+
+    private serverFieldRefusal(field: KeyboardField): string {
+        const refusal = this.serverRefusal();
+        return refusal !== null && refusal.field === field ? refusal.text : '';
+    }
 
     protected readonly previewName = computed(() => {
         const name = this.name().trim() || this.t('story.guild_roll.found.preview-name');
@@ -405,6 +438,13 @@ export class GuildFoundFormComponent {
             }
         });
         inject(DestroyRef).onDestroy(() => this.releaseKeyboardClaim());
+        // A refused name or tag puts focus in its field, as the form's own check does.
+        effect(() => {
+            const field = this.refusal()?.field ?? null;
+            if (field === null) return;
+            untracked(() => this.closeKeyboard(false));
+            queueMicrotask(() => (field === 'name' ? this.nameField() : this.tagField())?.nativeElement.focus());
+        });
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
@@ -439,6 +479,8 @@ export class GuildFoundFormComponent {
         if (field === 'name') this.name.set(value);
         else this.tag.set(value);
         this.touched.update(set => new Set(set).add(field));
+        const refusal = this.refusal();
+        if (refusal?.field === field) this.answered.set(refusal);
     }
 
     protected onInput(field: KeyboardField, event: Event): void {
