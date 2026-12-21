@@ -153,8 +153,10 @@ export const SQUARE_BUILDINGS: readonly SquareBuilding[] = [
  * (owner playtest 2026-11-21). The guild was open air too, out on the
  * crossroads, until Ampharos moved to his own house (owner 2026-11-22,
  * `orangeSE`). The guild's stairs are a hole in the open grass, lit only by
- * their own two lanterns (`square-v5-station-lights.ts`, doc 87 §3.5.5). */
-export const OPEN_AIR_SQUARE_STATIONS: readonly SquareStationKey[] = ['gate', 'board', 'plot', 'stairs'];
+ * their own two lanterns (`square-v5-station-lights.ts`, doc 87 §3.5.5).
+ * Croagunk's Swap Shop stands on open grass with no counter on either
+ * square (doc 88 §5, `square-swap-shop.ts`), lit by the lamps near him. */
+export const OPEN_AIR_SQUARE_STATIONS: readonly SquareStationKey[] = ['gate', 'board', 'plot', 'stairs', 'swapshop'];
 
 /** The film's 23 openings, in its order (`square-night.spec.ts` pins it). */
 export const SQUARE_WINDOW_SEEDS: readonly WindowSeed[] = SQUARE_BUILDINGS.flatMap(building => building.windows);

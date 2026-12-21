@@ -2143,7 +2143,8 @@
                 "team": "Registro del equipo",
                 "guild": "Gremio de los Fareros",
                 "appraisal": "Xatu",
-                "stairs": "El Gremio de los Fareros"
+                "stairs": "El Gremio de los Fareros",
+                "swapshop": "Tienda de trueques"
             },
             "restaurant": {
                 "name": "Café de Spinda",
@@ -2309,6 +2310,61 @@
             },
             "stairs": {
                 "dark": "Escaleras. Bajan. Oscuras hasta el fondo."
+            },
+            "swapshop": {
+                "title": "Tienda de trueques de Croagunk",
+                "lede": "¡Kekeke! Dame objetos exclusivos y te los cambio por uno más raro. Cuentan los de tu bolsa y los del almacén.",
+                "tabs": "Listas de trueques",
+                "tab": {
+                    "named": "Trueques",
+                    "any": "Cinco cualesquiera"
+                },
+                "list": {
+                    "named": "Trueques con objetos que tienes",
+                    "any": "Objetos que se cambian por cinco exclusivos cualesquiera"
+                },
+                "empty": {
+                    "named": "No tienes ninguno de los objetos que piden estos trueques.",
+                    "any": "Ninguno de estos objetos ayuda a un Pokémon de tu equipo."
+                },
+                "row": {
+                    "ready": "Listo",
+                    "not-ready": "Falta algo",
+                    "any": "Cinco cualesquiera"
+                },
+                "stars": {
+                    "1": "1★ (una estrella)",
+                    "2": "2★ (dos estrellas)",
+                    "3": "3★ (tres estrellas)"
+                },
+                "takes": "Pide",
+                "held": "Lo tienes",
+                "missing": "Falta",
+                "any": {
+                    "pay": "Paga con {{need}} objetos exclusivos cualesquiera",
+                    "less": "Un {{item}} menos",
+                    "more": "Un {{item}} más",
+                    "count": "{{chosen}} de {{held}}",
+                    "chosen": "Elegidos: {{count}} de {{need}}",
+                    "none-held": "No tienes objetos exclusivos."
+                },
+                "swap": "Cambiar",
+                "why": {
+                    "none": "Elige un trueque de la lista.",
+                    "loading": "Revisando tu bolsa y el almacén…",
+                    "short": "Falta: {{items}}.",
+                    "picks": "Elige {{need}} objetos para pagar ({{count}} elegidos)."
+                },
+                "announce": {
+                    "bag": "Cambiaste por {{item}}.",
+                    "storage": "Cambiaste por {{item}}. Fue al almacén.",
+                    "owed": "Cambiaste por {{item}}. Aún no hay sitio; te esperará cuando vuelvas al pueblo.",
+                    "declined": "Cambiaste por {{item}} y lo dejaste atrás."
+                },
+                "refused": {
+                    "unknown": "Croagunk no hace ese trueque."
+                },
+                "error": "El trueque no se hizo. Inténtalo de nuevo."
             }
         },
         "daily": {

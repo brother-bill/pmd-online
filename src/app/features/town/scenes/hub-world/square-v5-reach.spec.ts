@@ -15,6 +15,7 @@ import {
     v5GuildStairsColliders, v5GuildStairsDrawn,
 } from './square-guild-stairs';
 import { Scenes } from '../../../../shared/enums/scenes';
+import { SQUARE_V5_SWAP_SHOP, SWAP_SHOP_STATION } from './square-swap-shop';
 
 /**
  * Square v5 is every player's square (owner 2026-10-23), so its stations get
@@ -126,8 +127,9 @@ describe('square v5 (the live contract) walks', () => {
         // The rest are keepers served across a counter or a desk, or posts
         // with their back to a wall, as on the shipped square. Ampharos left
         // this list on 2026-11-22 for his own counter (below): the crossroads
-        // is open ground now.
-        for (const key of ['party', 'visitor']) {
+        // is open ground now. Croagunk's Swap Shop joined it (doc 88 §5): no
+        // counter, on the grass at the top of the south road's east hedge.
+        for (const key of ['party', 'visitor', SWAP_SHOP_STATION]) {
             const station = ALL_STATIONS.find(row => row.key === key)!;
             expect([...REACH.approach(station).octants].sort(), key).toEqual([...OCTANTS].sort());
         }
@@ -137,6 +139,20 @@ describe('square v5 (the live contract) walks', () => {
         for (const target of ALL_STATIONS) {
             expect(REACH.promptSpot(target.key, ALL_STATIONS), `nowhere reachable does the prompt name '${target.key}'`).not.toBeNull();
         }
+    });
+
+    it("stands Croagunk where square-swap-shop.ts puts him on v5, on open ground he is walked into, room to pass either side", () => {
+        const croagunk = LAYOUT.stations.find(station => station.key === SWAP_SHOP_STATION)!;
+        expect(croagunk).toMatchObject(SQUARE_V5_SWAP_SHOP);
+        // Placed from code (`v5Stations`): the live contract names no point for him.
+        expect(CONTRACT.stations[SWAP_SHOP_STATION]).toBeUndefined();
+        expect(REACH.standable(croagunk)).toBe(true);
+        expect(croagunk.swappable).toBe(true);
+        let west = 0;
+        let east = 0;
+        while (REACH.standable({ x: croagunk.x - west - 2, y: croagunk.y })) west += 2;
+        while (REACH.standable({ x: croagunk.x + east + 2, y: croagunk.y })) east += 2;
+        expect(west + east + 2).toBeGreaterThan(24);
     });
 
     it("Ampharos stands behind the counter of the house drawn for him, and nobody is on the crossroads (owner 2026-11-22)", () => {

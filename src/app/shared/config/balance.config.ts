@@ -8590,6 +8590,8 @@ export const BALANCE = {
         party: 40,
         guild: 38,
         visitor: 38,
+        /** Croagunk's Swap Shop on v5, 98 px from Xatu: clear of his 56 (doc 88 §5). */
+        swapshop: 38,
     },
     /**
      * The Dungeon Gate's way out on v5, drawn by `DistrictExitMarkers`
