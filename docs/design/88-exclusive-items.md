@@ -43,10 +43,10 @@ written out in plain words (§2.3). This revision carries those answers._
     (`docs/audit/exclusive-items.md`);
   - a fidelity spec that fails when an implemented item differs from EoS in
     stars, who it helps or effect;
-  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 309 since EX-1c wired
-    the five defensive kinds after EX-1b's `statBoost` and `maxHpBoost`)
-    that fails when an item loses its implementation, and that only goes
-    down;
+  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 281 since EX-1d wired
+    the last of EX-1's ten kinds, after EX-1b's `statBoost` and `maxHpBoost`
+    and EX-1c's five defensive kinds) that fails when an item loses its
+    implementation, and that only goes down;
   - every locked-chamber item's place in this game, computed and checked
     (§5.1).
 - **The first plan's Q1–Q5, re-answered by the rule** (§9):
@@ -365,8 +365,8 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-item-additions.ts` | the Fairy family (§2.5), and `EXCLUSIVE_ITEMS_TABLE`, the 910 rows the tracking reads |
 | `shared/config/exclusive-items/exclusive-chamber-placements.ts` | where each chamber item sits here (§5.1), with its spec |
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
-| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (309), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, and EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`), `EXCLUSIVE_ITEMS_VERIFIED` (eleven: five EX-1b, six EX-1c) |
-| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c), the bag items that give an ability mechanic |
+| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (281), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, and EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`), `EXCLUSIVE_ITEMS_VERIFIED` (sixteen: five EX-1b, six EX-1c, five EX-1d) |
+| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d), the bag items that give an ability mechanic or PP Saver, and `weatherHolds`, the weather rows' test with Clear in it |
 | `shared/lib/items/exclusive-item-helps.ts` | who an item helps (§2.4), the one test the hook and the bag share, and `gameSpeciesName`, EoS's spellings made this game's |
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
 | `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 629 `exclusive` rows (EX-1a, §8) and on no other |
@@ -595,6 +595,72 @@ chokepoint: 211 items, 176 `typeAbsorb`, 19 `statusImmunity`, 11
   afflictions, still takes Reflect and a recharge), Impish Band (a roll that
   crits Machop does not crit it with the Band), Tuft Bow (Growl leaves
   Swablu's Attack) and Silver Veil (a foe striking Lugia pays Pressure's PP).
+### As built (EX-1d, 2026-12-21, parent #7091)
+
+EX-1d wires the last three of EX-1's `exists` kinds: 28 items, 18
+`weatherEvasion` (four of them in Clear), 5 `weatherDoubleStrike` (one in
+Clear: Rayquaza's SkyHigh Veil) and 5 `ppSaver` (Pichu's Thundershard, an
+egg item, among them). **That closes EX-1's kinds**: all ten are in
+`EXCLUSIVE_EFFECT_KINDS_WIRED`, every one of the 629 registry rows EX-1a
+made is built (613) or verified (16), and `EXCLUSIVE_ITEMS_NOT_BUILT` is
+281, the items of the `adapt` and `new` kinds EX-3 to EX-6 build.
+
+- **The weather kinds are EX-1c's path.** `EXCLUSIVE_MECHANIC_KINDS` takes
+  both, so the hook records their items on the grant, and
+  `exclusiveEffectMechanic` gives Sand Veil's mechanic
+  (`{ kind: 'weatherEvasion', weather, stages }`, EoS's +2) and Swift
+  Swim's (`{ kind: 'weatherDoubleStrike', weather }`) with the item's own
+  weather. `abilityEvasionStageBonus` (the hit chance in
+  `strike-inputs.ts`) and `abilityDoubleStrikes` (the leader's and a
+  partner's repeat in `turn-engine.ts`, and a teammate's in
+  `party-strike-resolver.ts`) read them through `mechanicsOf` like an
+  ability's.
+- **Clear.** This game keeps Clear as `weather: null` (`weather-type.ts`),
+  so a `clear` row could never equal the floor's weather. Both readers now
+  test a row with `weatherHolds` (`exclusive-mechanics.ts`): `clear` holds
+  exactly when the floor has no weather (`null`, or `undefined` where
+  `strike-inputs.ts` turned the floor's `null` into an absent field), and
+  any other row holds under its own weather only, as `weather === row`
+  did. No ability has a `clear` row, so no ability's behavior changes.
+  Cloud Nine and Air Lock clear the floor's weather (`resolveWeatherVerdicts`),
+  so a Clear item holds under them, as under EoS's `nullify_weather`.
+- **The repeat's log line names the row that holds.** It used to name the
+  first `weatherDoubleStrike` row whatever the sky, so a body with Swift Swim
+  and Snow Brooch in hail would have printed "Swift Swim".
+  `abilityDoubleStrikeName` returns the first row that holds, and the three
+  repeat sites print it ("Delibird's Snow Brooch let it strike again!"). The
+  key is the one the abilities print (`dungeon.log.ability.strike-again`),
+  so no key was added.
+- **PP Saver.** `ppSaver` is no ability mechanic. Its items ride the same
+  grant record, and `iqPpSaver` (`iq-skills.ts`) answers true for the IQ
+  skill OR the bag (`exclusivePpSaver`). The PP paths already ask it: the
+  leader's cast and a host-resolved chain's PP in `turn-engine.ts`
+  (`spendChainPp`, the owner's PP spent at decision time, doc 55 §4.1) and a
+  partner's (`payEntityMovePp`). No other edit was needed there.
+- **Behavior (decided).**
+  - The IQ skill and the item together give ONE `PP_SAVER_CHANCE` roll,
+    since they answer the same question. A body with neither draws nothing,
+    as before, and a body with either draws once.
+  - As EX-1c's kinds, the weather kinds are not abilities: Gastro Acid and
+    the rest leave them working, and an ability of the same kind answers
+    first (it does not add: Sand Veil and a sandstorm bow are +2, not +4).
+  - A teammate's mirror carries the record (EX-1e), so the floor host reads
+    a mirror's evasion and its second strike off it as it resolves the hit.
+  - The golden replays are unchanged: a body without these items reads
+    what it read and draws what it drew.
+- **Verified** (`EXCLUSIVE_ITEMS_VERIFIED`,
+  `exclusive-weather-pp-kinds.verified.spec.ts`): a real turn engine's bag
+  hook gives the item over a real `DungeonTurnStore` whose weather is set as
+  a floor sets it, each against the same body without it. Damp Bow (a foe's
+  hit chance on Poliwag is lower in the rain, unchanged under a clear sky or
+  the sun), Intuit Bow (Meditite's is lower with no weather, unchanged in the
+  rain or fog, by the same two stages as the rain bow), Snow Brooch (Delibird
+  repeats Tackle in hail for one PP, named by the item even beside Swift
+  Swim, and not in the rain or a clear sky), SkyHigh Veil (Rayquaza repeats
+  with no weather, not in the sun) and Luck Brooch (Togetic's Tackle is free
+  on a roll under the chance and paid over it, draws once as the IQ skill
+  does, once with both, and a Pikachu with the Brooch in the bag pays).
+
 ### As built (EX-1e, 2026-12-21, parent #7091)
 
 EX-1e brings the party's items into the hook (§3 Co-op, §9 Q2; doc 91 §6).

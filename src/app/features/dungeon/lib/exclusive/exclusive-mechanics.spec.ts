@@ -8,23 +8,65 @@ import {
     SELF_LAID_STATUSES,
     exclusiveEffectMechanic,
     exclusiveMechanicsOf,
+    exclusivePpSaver,
+    weatherHolds,
 } from './exclusive-mechanics';
 
 /**
- * The bag's ability mechanics (doc 88 §4, EX-1c), pure: an item's effect in,
- * the `PMDAbilityMechanic` the ability engine runs out, named by the item.
- * The engine's half is `exclusive-defensive-kinds.verified.spec.ts`.
+ * The bag's ability mechanics (doc 88 §4, EX-1c and EX-1d), pure: an item's
+ * effect in, the `PMDAbilityMechanic` the ability engine runs out, named by
+ * the item, and PP Saver read off the same record. The engine's half is
+ * `exclusive-defensive-kinds.verified.spec.ts` and
+ * `exclusive-weather-pp-kinds.verified.spec.ts`.
  */
 describe('exclusive item mechanics', () => {
     const rows = Object.entries(ITEM_REGISTRY).filter(
         ([, item]) => item.exclusive && EXCLUSIVE_MECHANIC_KINDS.has(item.exclusive.effect.kind),
     );
 
-    it('gives every registry row of the five kinds a mechanic of the same kind: 211 items', () => {
-        expect(rows).toHaveLength(211);
-        for (const [id, item] of rows) {
+    it('gives every registry row of the seven ability kinds a mechanic of the same kind: 234 items', () => {
+        const ability = rows.filter(([, item]) => item.exclusive!.effect.kind !== 'ppSaver');
+        expect(ability).toHaveLength(234);
+        for (const [id, item] of ability) {
             expect(exclusiveEffectMechanic(item.exclusive!.effect)?.kind, id).toBe(item.exclusive!.effect.kind);
         }
+    });
+
+    it('records the five PP Saver rows, which are no ability mechanic', () => {
+        const ppSaver = rows.filter(([, item]) => item.exclusive!.effect.kind === 'ppSaver');
+        expect(ppSaver.map(([, item]) => item.name).sort()).toEqual(
+            ['Luck Brooch', 'Magikarp Bow', 'Snub-Cape', 'Solrock Bow', 'Thundershard'],
+        );
+        for (const [id, item] of ppSaver) expect(exclusiveEffectMechanic(item.exclusive!.effect), id).toBeNull();
+    });
+
+    it('gives the weather kinds Sand Veil\'s and Swift Swim\'s mechanics, with the item\'s weather', () => {
+        expect(exclusiveEffectMechanic({ kind: 'weatherEvasion', weather: 'clear', stages: 2 })).toEqual({
+            kind: 'weatherEvasion',
+            weather: 'clear',
+            stages: 2,
+        });
+        expect(exclusiveEffectMechanic({ kind: 'weatherDoubleStrike', weather: 'hail' })).toEqual({
+            kind: 'weatherDoubleStrike',
+            weather: 'hail',
+        });
+    });
+
+    it('holds a `clear` row exactly when the floor has no weather, and every other row under its own', () => {
+        expect(weatherHolds(null, 'clear')).toBe(true);
+        expect(weatherHolds(undefined, 'clear')).toBe(true);
+        for (const weather of ['rain', 'sunny', 'sandstorm', 'hail', 'snow', 'cloudy', 'fog']) {
+            expect(weatherHolds(weather, 'clear'), weather).toBe(false);
+            expect(weatherHolds(weather, weather), weather).toBe(true);
+        }
+        expect(weatherHolds(null, 'rain')).toBe(false);
+        expect(weatherHolds('sunny', 'rain')).toBe(false);
+    });
+
+    it('reads PP Saver off a body\'s grant record', () => {
+        expect(exclusivePpSaver(undefined)).toBe(false);
+        expect(exclusivePpSaver({ exclusiveGrant: { mechanics: ['red_armlet'] } })).toBe(false);
+        expect(exclusivePpSaver({ exclusiveGrant: { mechanics: ['red_armlet', 'luck_brooch'] } })).toBe(true);
     });
 
     it('absorbs a type with Volt Absorb\'s heal, and charges Pressure\'s extra PP', () => {

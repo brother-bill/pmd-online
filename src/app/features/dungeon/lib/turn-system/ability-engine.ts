@@ -29,7 +29,7 @@ import { isEnemy } from './entity-queries';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
 import { abilitiesNeutralized, heldAbilities } from './held-abilities';
-import { exclusiveMechanicsOf } from '../exclusive/exclusive-mechanics';
+import { exclusiveMechanicsOf, weatherHolds } from '../exclusive/exclusive-mechanics';
 
 export { heldAbilities } from './held-abilities';
 
@@ -403,7 +403,7 @@ export function abilityEvasionStageBonus(
 ): number {
     let stages = 0;
     for (const { mechanic } of mechanicsOf(defender)) {
-        if (mechanic.kind === 'weatherEvasion' && weather === mechanic.weather) stages += mechanic.stages;
+        if (mechanic.kind === 'weatherEvasion' && weatherHolds(weather, mechanic.weather)) stages += mechanic.stages;
         if (mechanic.kind === 'confusedEvasion' && confused) stages += mechanic.stages;
     }
     return stages;
@@ -677,15 +677,28 @@ export function abilityRegenIntervalScalar(
 
 /**
  * Chlorophyll / Swift Swim — the holder's attack repeats once in its weather.
- * A move's repeat is a second cast and pays its PP (#5821).
+ * A move's repeat is a second cast and pays its PP (#5821). A bag item's
+ * row can be Clear (EX-1d, `weatherHolds`).
  */
 export function abilityDoubleStrikes(
     attacker: DungeonEntity,
     weather: string | null | undefined,
 ): boolean {
-    return mechanicsOf(attacker).some(
-        h => h.mechanic.kind === 'weatherDoubleStrike' && weather === h.mechanic.weather,
-    );
+    return abilityDoubleStrikeName(attacker, weather) !== undefined;
+}
+
+/**
+ * The ability or bag item that repeats the holder's attack under `weather`,
+ * for the log line, or undefined when none does. The first row that HOLDS,
+ * so a body with Swift Swim and a sunny item is named by the item in sun.
+ */
+export function abilityDoubleStrikeName(
+    attacker: DungeonEntity,
+    weather: string | null | undefined,
+): string | undefined {
+    return mechanicsOf(attacker).find(
+        h => h.mechanic.kind === 'weatherDoubleStrike' && weatherHolds(weather, h.mechanic.weather),
+    )?.name;
 }
 
 /** Pressure — extra PP the ATTACKER pays for striking this defender (0 otherwise). */

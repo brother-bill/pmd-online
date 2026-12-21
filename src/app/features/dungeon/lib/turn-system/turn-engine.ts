@@ -105,7 +105,7 @@ import {
     abilityCommandedPartner,
     abilityDanceCopiers,
     isDanceMove,
-    abilityDoubleStrikes,
+    abilityDoubleStrikeName,
     abilityStakesOut,
     abilityStrikesAgainScale,
     abilityPicksUpOnFloorEntry,
@@ -4899,10 +4899,11 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         if (!cast) return;
-        if (abilityDoubleStrikes(adapter, this.getWeather())) {
+        const doubleStrike = abilityDoubleStrikeName(adapter, this.getWeather());
+        if (doubleStrike !== undefined) {
             this.addMessage('dungeon.log.ability.strike-again', {
                 name: who(adapter),
-                ability: abilityNamed(adapter, 'weatherDoubleStrike'),
+                ability: doubleStrike,
             });
             await this.executeAttackStrike(playerAction, false, true);
             return;
@@ -5233,10 +5234,11 @@ export class TurnEngine implements TurnEngineContext {
         if (!this.running || entity.stats.hp <= 0) return;
         if (entity === this.playerAdapter || entity.isPlayer || !entity.isAlly) return;
         if (entity.isRemotePeer || entity.isDecoy || entity.id.startsWith('escort-')) return;
-        if (!this.isDamagingAttack(action) || !abilityDoubleStrikes(entity, this.getWeather())) return;
+        const doubleStrike = this.isDamagingAttack(action) ? abilityDoubleStrikeName(entity, this.getWeather()) : undefined;
+        if (doubleStrike === undefined) return;
         this.addMessage('dungeon.log.ability.strike-again', {
             name: who(entity),
-            ability: abilityNamed(entity, 'weatherDoubleStrike'),
+            ability: doubleStrike,
         });
         const animDone = entity.executeAction(action, this);
         const hitDelay = entity.getAttackHitDelayMs?.() ?? 0;
