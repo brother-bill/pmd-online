@@ -99,7 +99,7 @@ function makeScene() {
         session: { isActive: () => false, updateLocalStatus: vi.fn() },
         tweens,
         pokemonLoader: { loadPokemon: vi.fn(async () => ({})) },
-        appearance: { get: async () => [], bind: async () => () => undefined },
+        appearance: { getLook: async () => ({ ids: [], fit: {} }), bind: async () => () => undefined },
         mayFieldLocalAllies: () => true,
         findAdjacentFreeTile: vi.fn((at: GridPosition) => ({ x: at.x + 1, y: at.y })),
         firstClearCap: null,

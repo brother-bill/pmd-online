@@ -476,7 +476,7 @@ describe('held items', () => {
             allyCarry: new Map(),
             allyRoster: new Map(),
             pokemonLoader: { loadPokemon: vi.fn(async () => ({})) },
-            appearance: { get: async () => [] },
+            appearance: { getLook: async () => ({ ids: [], fit: {} }) },
             session: { isActive: () => false },
             playerAdapter: { stats: createEntityStats('Charmander', 10), moves: ['Scratch'] },
             turnEngine: undefined,

@@ -25,8 +25,11 @@ to bare. Writes use the profile mutation queue, preserving other settings.
 
 Town/plot/district leaders reapply on scene entry, and hub leader changes read the
 new member's appearance even when the species stays the same. Dungeon leaders
-and allies reapply on floor rebuilds; owned home residents read their saved looks
-on room entry. Visual-driver replacements preserve the
+and allies reapply on floor rebuilds, nudges included: the dungeon leader's
+binding draws its nudges and sends them in presence as one look string
+(`formatAccessoryLook`), and each ally is dressed from `AppearanceService.getLook`
+(`dungeon-own-look.spec.ts`). Owned home residents read their saved looks, nudges
+included, on room entry. Visual-driver replacements preserve the
 current accessories. Saving updates the currently bound leader immediately.
 Only live scene bindings receive updates, and shutdown releases them.
 
@@ -43,16 +46,23 @@ hero, the Partner or a peer's stand-in, and leaves an NPC of the same species
 bare. The look is the actor's, not its species' shared sprite manager's. The
 rig mounts after the stage's feet sort, so a hat follows the body's depth in
 the same frame, and `actorFrames()` reports what each actor wears.
-`HomeResidentSnap.accessories` is the resident's look in a home snapshot
-(`homeResidentSnap` builds one). `sanitizeHomeSnapshot` keeps known catalog ids
-only, one per slot, and reads no more ids than there are slots. A snapshot
-without the field, or with a malformed one, loads bare.
+`HomeResidentSnap.accessories` is the resident's look in a home snapshot, and
+`HomeResidentSnap.fit` its nudges: one pmd-contracts token per nudged slot it
+wears, beside the ids as the look string keeps them (`homeResidentSnap` builds
+both). `sanitizeHomeSnapshot` keeps known catalog ids only, one per slot, and
+reads no more ids than there are slots. It reads the nudges through the
+contract's `parseAccessoryFitTokens`, no more tokens than there are slots, and
+keeps a nudge only for a slot the resident wears. A snapshot without the
+fields, or with malformed ones, loads bare, or with its pieces on their own
+seats when only `fit` is missing.
 api-time's home schema allows a resident only `{ species, shiny }`, so
-`publishableHomeSnapshot` strips the looks before `PUT /pmd/homes/mine`. Only a
-live visit carries them until that schema accepts the field. Each caller has to
-pass the ids in: a cutscene's hero and Partner from their saved appearance, and
-the host's residents into its snapshot. A visited resident is drawn from its
-`accessories`.
+`publishableHomeSnapshot` strips the looks and the nudges before
+`PUT /pmd/homes/mine` (`HomeService.publishNow`). Only a live visit carries them
+until that schema accepts the fields. Each caller has to pass the look in: a
+cutscene's hero and Partner from their saved appearance, and the host's
+residents into its snapshot (`HomeService.buildMine`, from
+`AppearanceService.getLook`). A visited resident is drawn from its snapshot
+(`residentLook`), never from an appearance read on the visitor's device.
 
 ## Try it
 

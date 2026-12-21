@@ -86,7 +86,7 @@ function makeScene(roster: PmdRosterEntry[]) {
         session: { isActive: () => false, updateLocalStatus: vi.fn() },
         tweens: { killTweensOf: vi.fn() },
         pokemonLoader: { loadPokemon: vi.fn(async () => ({})) },
-        appearance: { get: async () => [], bind: async () => () => undefined },
+        appearance: { getLook: async () => ({ ids: [], fit: {} }), bind: async () => () => undefined },
         mayFieldLocalAllies: () => true,
         // A different free tile for each body that walks in beside the leader
         findAdjacentFreeTile: vi.fn((at: GridPosition) => ({ x: at.x + 1, y: at.y + (spawned++) })),
