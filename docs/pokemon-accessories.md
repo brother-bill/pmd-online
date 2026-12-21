@@ -126,6 +126,50 @@ Ordered animation/frame rules apply last and can override any placement field
 (including rotation or `hidden` for individual zero-based frames). Offset
 overrides replace the whole `{x,y}` pair.
 
+### The order a piece is placed in, and the player's nudge (parent #7316)
+
+`resolveAccessoryPose(def, frame, offsets, fit, nudge)` builds a piece's pose
+in this order, every frame the body shows:
+
+1. **The seat**: the slot's seat for this facing, measured on this body or the
+   default one (Seats, below), from the frame's own dot.
+2. **The catalog offset**: the piece's own offset over that seat
+   (`seatedOffset`), with its direction override.
+3. **The frame rules**: the piece's animation and frame rules, which may move,
+   turn, re-layer or hide it on a given frame.
+4. **The player's nudge**: the look's nudge for the piece's slot
+   (`AccessoryFit`, pmd-contracts `accessory-fit.ts`; one per slot, in the
+   look string as one more entry), added last.
+
+Because the nudge comes last, a nudged piece still follows the head frame by
+frame and still sits on each facing's own seat; the nudge only moves it on
+from there. Its parts:
+
+- **x mirrors per facing.** A nudge's `x` is stored as seen from the front.
+  The facings in `ACCESSORY_FIT_RULES.facingsAsStored` (down, down-right,
+  right, up-right) add it as stored; those in `facingsMirrored` (up, up-left,
+  left, down-left) add `-x` (`nudgeOffset`). So in profile a nudge moves the
+  piece forward or back along the snout, the same way on both sides.
+- **y is added as is**, positive down, in every facing.
+- **Rotation is added** to the authored rotation (clockwise degrees).
+- **Layer**: `auto` keeps the placement's own layer for each facing; `front`
+  or `behind` replaces it in every facing.
+- **A hidden placement stays hidden.** The nudge is read only for a pose that
+  is drawn, so it never shows the pendant on a back facing, glasses where
+  `seatedOnly` hides them, or anything during Sleep, Faint or Tumble.
+- **No nudge, no change.** A slot with no nudge (or the default one) draws
+  exactly the pose it drew before nudges existed.
+
+The nudge travels with the look: `PMDAnimationDriver.setAccessories(ids, fit)`
+keeps the worn slots' nudges (`getAccessoryFit()`; a caller that passes ids
+only draws no nudge), `PokemonAccessoryRig` takes it as its last constructor
+argument and re-resolves every pose when `setFit` changes it, and every sprite
+rebuild (the town walker's species swap, a dungeon body's mega or Relic Song
+redraw) copies it onto the new driver with the ids. A cutscene actor keeps it
+on its cast (`spawn(..., { accessories, fit })`, reported by `actorFrames()`),
+and `snapshotFigure` takes a `facing` and a `fit` for the wardrobe preview's
+pictures.
+
 ### Seats: where a slot sits on each body (placement audit, 2026-12-02)
 
 The head dot is not one body part across facings: it is the mouth from the
@@ -152,7 +196,7 @@ a **seat** per facing:
   The script is also the audit: it ranks every body, facing and slot by how far
   the default seat misses, with counts by cause, and draws before/after contact
   sheets (`--sheets`, `--inspect <key>`, `--gallery <keys>`).
-- `resolveAccessoryPose(def, frame, offsets, fit)` is THE placement, for every
+- `resolveAccessoryPose(def, frame, offsets, fit, nudge)` is THE placement, for every
   Phaser body that wears anything (dungeon, town, party ghosts, the café, the
   club, Dev tools' cosmetics preview), through `PokemonAccessoryRig`. The
   dot is still read per frame, so a piece follows the head; the seat moves per
@@ -253,7 +297,7 @@ elsewhere.
 Only equipped bodies allocate a rig: at most two Phaser **Images**, one
 `postupdate` callback, and no animation clocks, duplicate body/shadow sprites,
 network requests or pixel scans. Frame metadata/poses are cached until the
-body frame or its offset data changes. Position, scale, flips, rotation,
+body frame, its offset data, its measured seats or the look's nudge changes. Position, scale, flips, rotation,
 visibility, alpha, camera filter and scroll factors follow the body after its
 movement tween each update. Destroying the body, unequipping or shutting down
 the scene removes the images and listeners. The tiny atlas lives with the

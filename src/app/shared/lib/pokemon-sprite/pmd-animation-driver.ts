@@ -5,7 +5,8 @@ import { isDevMode } from '@angular/core';
 import type { GameObjects, Scene } from 'phaser';
 import { PokemonSpriteManager, isLoopingAnimation } from './pokemon-sprite-manager';
 import { selectAccessories } from '../../config/accessories.config';
-import { PokemonAccessoryRig } from './pokemon-accessory-rig';
+import { PokemonAccessoryRig, sameAccessoryFit, wornAccessoryFit } from './pokemon-accessory-rig';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import type { AccessoryDefinition, OffsetData } from '../sprites/accessory-pose';
 import { hasLiveAnimationFrames, hasLiveTextureFrame } from './animation-lifetime';
 import { PMD_DIRECTIONS, pmdDirIndex } from '../grid/grid-util';
@@ -56,9 +57,14 @@ export function setPokemonBaseTint(sprite: GameObjects.Sprite, tint: number, mod
 export type EmoteHold = number | 'until-moved';
 
 export interface IDungeonAnimationDriver {
-    /** Local visual preview only; returns the supported ids equipped in distinct slots. */
-    setAccessories?(ids: readonly string[]): string[];
+    /**
+     * Local visual preview only; returns the supported ids equipped in
+     * distinct slots. `fit` is the look's player nudges (absent: none).
+     */
+    setAccessories?(ids: readonly string[], fit?: AccessoryFit): string[];
     getAccessories?(): string[];
+    /** The nudges of the worn slots, as `setAccessories` was last given them. */
+    getAccessoryFit?(): AccessoryFit;
     initSprites(
         startWorldX: number,
         startWorldY: number,
@@ -174,6 +180,8 @@ type FallbackState =
 export class PMDAnimationDriver implements IDungeonAnimationDriver {
     private accessoryDefinitions: AccessoryDefinition[] = [];
     private accessoryRig?: PokemonAccessoryRig;
+    /** The worn slots' player nudges (`setAccessories`'s `fit`), normalized. */
+    private accessoryFit: AccessoryFit = {};
     private sprite!: Phaser.GameObjects.Sprite;
     private shadow!: Phaser.GameObjects.Sprite;
     private currentDirection: Direction8 = 'down';
@@ -453,13 +461,34 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         return this.accessoryDefinitions.map(def => def.id);
     }
 
-    setAccessories(ids: readonly string[]): string[] {
+    /**
+     * The worn slots' player nudges, as `setAccessories` keeps them: a copy,
+     * so a sprite rebuild can hand it to the next driver with the ids.
+     */
+    getAccessoryFit(): AccessoryFit {
+        return { ...this.accessoryFit };
+    }
+
+    /**
+     * Wear `ids` (one piece per slot, `selectAccessories`) with `fit`'s
+     * nudges on them. A caller that passes ids only draws the look with no
+     * nudge. A nudge for a slot nothing is worn in is dropped, as
+     * `formatAccessoryLook` drops it. The same pieces with other nudges keep
+     * the rig and re-seat its pieces on the frame already showing.
+     */
+    setAccessories(ids: readonly string[], fit?: AccessoryFit): string[] {
         const definitions = selectAccessories(ids);
+        const wornFit = wornAccessoryFit(definitions, fit);
         if (definitions.length === this.accessoryDefinitions.length &&
             definitions.every((def, index) => def === this.accessoryDefinitions[index])) {
+            if (!sameAccessoryFit(wornFit, this.accessoryFit)) {
+                this.accessoryFit = wornFit;
+                this.accessoryRig?.setFit(wornFit);
+            }
             return this.getAccessories();
         }
         this.accessoryDefinitions = definitions;
+        this.accessoryFit = wornFit;
         this.accessoryRig?.destroy();
         this.accessoryRig = undefined;
         this.mountAccessories();
@@ -476,6 +505,8 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         this.accessoryRig = new PokemonAccessoryRig(
             this.scene, this.sprite, this.accessoryDefinitions,
             (animation, texture) => this.manager?.getFrameOffsetData(animation, texture),
+            undefined,
+            this.accessoryFit,
         );
     }
 
