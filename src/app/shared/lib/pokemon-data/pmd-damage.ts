@@ -27,6 +27,7 @@ import { getPMDMove } from './pmd-move-adapter';
 import { resolveMovePower } from './pmd-move-power';
 import { clampMoveRank, moveRankStep, rankedPower } from './move-ranks';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
+import { splitsRampagePower } from './move-rules/multi-hit';
 import {
     abilityWeightScalar,
     convertedMoveType,
@@ -315,9 +316,11 @@ function computePMDDamage(
     // A move with no rule is the calc's own (its name-keyed rules, Facade's
     // doubling among them, still apply), so it is handed only the power: a
     // rank's, or a damaging move's hand `pmdPower` (Fury Cutter's 20 a
-    // strike, pmd-move-overrides.ts). A Status row's `pmdPower: 0` (Uproar,
-    // Future Sight) is the move card's, never the calc's.
-    const handPower = adapted.category !== 'Status' && PMD_MOVE_OVERRIDES[adapted.id]?.pmdPower !== undefined;
+    // strike, pmd-move-overrides.ts), or a rampage's share of its power
+    // (`rampageStrikePower`, doc 83 §3.1). A Status row's `pmdPower: 0`
+    // (Uproar, Future Sight) is the move card's, never the calc's.
+    const handPower = adapted.category !== 'Status'
+        && (PMD_MOVE_OVERRIDES[adapted.id]?.pmdPower !== undefined || splitsRampagePower(adapted.id));
     const powerOnly = !rule && power !== undefined && (power !== resolved.power || handPower);
     const move = new Move(gen, moveName, {
         // A renamed override prevents Smogon's name-based variable-power

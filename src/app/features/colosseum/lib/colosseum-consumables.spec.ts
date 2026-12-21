@@ -407,9 +407,9 @@ describe('determinism', () => {
         // Alluring Voice, Burning Jealousy and the stat riders, #7114), and
         // at 3c417a39 (2026-12-21: a reinforcement copies the highest base
         // stats among fighters of the top level, not the first, #7349), and
-        // at BATCH11 (2026-12-21: Static, Poison Point and Flame Body
-        // answer a physical hit only, owner's call on #7240): all combat
-        // changes, not token ones.
+        // at c6614ebc (2026-12-21: Static, Poison Point and Flame Body
+        // answer a physical hit only, #7240, and the rampage moves strike
+        // several weaker times, #7188): all combat changes, not token ones.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {
@@ -418,7 +418,7 @@ describe('determinism', () => {
                 h = fnv(h, JSON.stringify(sim.result));
             }
         }
-        expect(h.toString(16).padStart(8, '0')).toBe('00d954c1');
+        expect(h.toString(16).padStart(8, '0')).toBe('2da8e9ab');
     });
 
     it('a token that changes nothing leaves every battle draw where it was', () => {

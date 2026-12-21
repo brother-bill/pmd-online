@@ -17,7 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **755** moves; **435** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **559** are in an enemy, boss or dojo kit; **108** reach a starter or partner by level 20.
 - **226** carry a risk flag: 79 can chain-disable, 128 can one-shot, 34 reach past walls.
-- **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **2** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
+- **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **1** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -33,12 +33,6 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 ## Differences
 
 Grouped by the category ticket under #5461 that owns the fix. Each "no category ticket" row is a candidate under Needs a decision, and Open items names the ticket each row is tracked by.
-
-### multi-hit
-
-| Move | Gap | File | Source |
-|---|---|---|---|
-| Raging Fury | plain damage: one strike and no confusion, as the EoS moves Outrage, Thrash and Petal Dance play here too | `src/app/shared/lib/pokemon-data/move-rules/multi-hit.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Raging_Fury_(move)) |
 
 ### self-KO
 
@@ -60,7 +54,6 @@ None today.
 
 ## Open items
 
-- #5461 The multi-hit category's differences: Raging Fury (plain damage: one strike and no confusion, as the EoS moves Outrage, Thrash and Petal Dance play here too).
 - #5461 The self-KO category's differences: Double Shock (plain damage: the user keeps its Electric type and can repeat it, Burn Up's price, which no move here pays).
 
 ## Every move
@@ -514,7 +507,7 @@ None today.
 | Ominous Wind | ✓ | stat-stages, range | range eos, stages chance eos, side stages eos | E10 | boss: Darkrai |   | wall room | same |
 | Order Up |  |   |   | L1 | Dondozo |   |   | same |
 | Origin Pulse |  |   | range eos | L2 | boss: Kyogre |   |   | same |
-| Outrage | ✓ |   | range eos | L49 E11 TM | Annihilape, Axew, Bagon +21; boss: Enamorus, Eternatus +7 |   | KO 53% HP | same |
+| Outrage | ✓ | multi-hit | hits eos, self-confusion eos, range eos | L49 E11 TM | Annihilape, Axew, Bagon +21; boss: Enamorus, Eternatus +7 |   | KO 100% HP | same |
 | Overdrive |  |   |   | L4 | Toxtricity |   |   | same |
 | Overheat | ✓ | stat-stages | self stages eos, range eos | L19 TM | Chandelure, Cyndaquil, Lampent +8; boss: Chi-Yu, Miraidon +2 |   | KO 56% HP | same |
 | Pain Split | ✓ |   | range eos | L36 E15 TM | Bewear, Chesnaught, Chespin +15 |   |   | same |
@@ -524,7 +517,7 @@ None today.
 | Peck | ✓ |   | range eos | L76 E3 | Arrokuda, Chatot, Dartrix +18; boss: Zapdos | Piplup |   | same |
 | Perish Song | ✓ | range | accuracy override, range eos | L39 E16 | Absol, Altaria, Celebi +6 |   | chain perishSong, wall floor | same |
 | Petal Blizzard |  | range | range eos | L23 TM | Arboliva, Cherrim, Cherubi +8 |   | wall room | same |
-| Petal Dance | ✓ |   | range eos | L21 E3 | Arboliva, Bellossom, Cherrim +10 |   | KO 53% HP | same |
+| Petal Dance | ✓ | multi-hit | hits eos, self-confusion eos, range eos | L21 E3 | Arboliva, Bellossom, Cherrim +10 |   | KO 100% HP | same |
 | Phantom Force |  | deferred |   | L29 TM | Banette, Dhelmise, Dragapult +11; boss: Hoopa |   |   | same |
 | Photon Geyser |  |   |   | L4 | boss: Necrozma |   |   | same |
 | Pin Missile | ✓ | multi-hit | hits eos, range eos | L31 E10 | Ariados, Cacnea, Cacturne +6 |   | KO 78% HP | same |
@@ -579,7 +572,7 @@ None today.
 | Rage Fist |  | fixed-damage | damage rule override | L2 | Primeape |   |   | same |
 | Rage Powder |  | status-chance | range eos | L12 E4 | Butterfree, Foongus, Paras +3 |   |   | same |
 | Raging Bull |  | protection | screen break rule | L4 | Tauros |   |   | same |
-| Raging Fury |  |   |   | L3 | Gouging Fire, Infernape |   | KO 53% HP | differs (multi-hit) |
+| Raging Fury |  | multi-hit | hits rule, self-confusion rule | L3 | Gouging Fire, Infernape |   | KO 100% HP | same |
 | Rain Dance | ✓ | range | accuracy eos, range eos | L71 TM | Azumarill, Bronzong, Dondozo +31 |   |   | same |
 | Rapid Spin | ✓ |   | range eos, stages chance eos, side stages eos | L47 E19 | Baltoy, Bounsweet, Drilbur +6 | Squirtle |   | same |
 | Razor Leaf | ✓ |   | range eos | L64 E13 | Abomasnow, Bellsprout, Bounsweet +10 | Bulbasaur, Chikorita, Turtwig |   | same |
@@ -750,7 +743,7 @@ None today.
 | Thief | ✓ |   | range eos | L4 E1 TM |   |   |   |   |
 | Thousand Arrows |  | status-chance |   | L3 |   |   |   |   |
 | Thousand Waves |  |   |   | L3 |   |   |   |   |
-| Thrash | ✓ |   | range eos | L91 E42 | Archen, Archeops, Basculegion +43; boss: Glastrier, Guzzlord +6; dojo: Marowak |   | KO 53% HP | same |
+| Thrash | ✓ | multi-hit | hits eos, self-confusion eos, range eos | L91 E42 | Archen, Archeops, Basculegion +43; boss: Glastrier, Guzzlord +6; dojo: Marowak |   | KO 60% HP | same |
 | Throat Chop |  | status-chance |   | L25 TM | Slaking, Slakoth, Spidops +4; boss: Chien-Pao, Ting-Lu |   |   | same |
 | Thunder | ✓ | status-chance | range eos, paralysis chance eos | L42 TM | Ampharos, Dedenne, Electabuzz +17; boss: Miraidon, Thundurus +1 |   | chain paralysis | same |
 | Thunder Cage |  | trapping | trap rule | L1 |   |   | chain immobilized | same |

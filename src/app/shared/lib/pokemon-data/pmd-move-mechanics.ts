@@ -22,7 +22,7 @@ import {
     type MoveRuleInput,
     type Resolved,
 } from './move-rules/move-rule';
-import { multiHitRule, resolveHits } from './move-rules/multi-hit';
+import { multiHitRule, resolveConfusesUser, resolveHits } from './move-rules/multi-hit';
 import { protectionRule, resolveBreaksScreens, resolveGuard } from './move-rules/protection';
 import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
 import { recoilDrainRule, resolveCrash, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
@@ -225,6 +225,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
 
     const resolved = {
         hits: resolveHits(input),
+        confusesUser: resolveConfusesUser(input),
         boosts: resolveBoosts(input),
         selfBoosts: resolveSelfBoosts(input),
         stageRider: resolveStageRider(input),
@@ -254,6 +255,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         accuracy: input.accuracy,
         effects: Object.freeze((dex?.secondaries ?? []).map(secondary => effectOf(input, secondary))),
         hits: resolved.hits.value,
+        confusesUser: resolved.confusesUser.value,
         boosts: resolved.boosts.value,
         selfBoosts: resolved.selfBoosts.value,
         stageRider: resolved.stageRider.value,
@@ -282,6 +284,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
     const sources: Readonly<Record<MechanicField, MechanicSource>> = Object.freeze({
         accuracy: accuracySource(id),
         hits: resolved.hits.source,
+        confusesUser: resolved.confusesUser.source,
         boosts: resolved.boosts.source,
         selfBoosts: resolved.selfBoosts.source,
         stageRider: resolved.stageRider.source,

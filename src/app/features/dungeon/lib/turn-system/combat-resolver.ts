@@ -598,6 +598,7 @@ export class CombatResolver {
         if (landed > 0) context.addMessage('dungeon.log.combat.multihit', { count: landed });
         this.applyUseSelfBoosts(attacker, action.moveName!, landed > 0, context);
         this.applyUseSelfStatus(attacker, action.moveName!, landed > 0, context);
+        this.applyUseSelfConfusion(attacker, action.moveName!, landed > 0, context);
     }
 
     /**
@@ -4884,6 +4885,27 @@ export class CombatResolver {
         const { selfStatus } = getMoveMechanics(moveName);
         if (!selfStatus || !landed || attacker.stats.hp <= 0) return;
         context.applyStatusToEntity?.(attacker, selfStatus);
+    }
+
+    /**
+     * A rampage's price (Outrage, Thrash, Petal Dance in Explorers of Sky,
+     * Raging Fury by the same rule: `MoveMechanics.confusesUser`, doc 83
+     * §3.1): once the use is over, its user is confused. Once per use, after
+     * the last strike, and only when one of them landed damage, a knockout
+     * included, as `applyUseSelfBoosts` pays Close Combat's. A user that
+     * fainted mid-use is spared, and one already confused keeps the count it
+     * has (no second line). Through the status engine, so Own Tempo holds,
+     * the length is confusion's own (one draw) and a boss's is halved.
+     */
+    private static applyUseSelfConfusion(
+        attacker: DungeonEntity,
+        moveName: string,
+        landed: boolean,
+        context: TurnEngineContext,
+    ): void {
+        if (!landed || attacker.stats.hp <= 0 || hasStatus(attacker, 'confusion')) return;
+        if (!getMoveMechanics(moveName).confusesUser) return;
+        context.applyStatusToEntity?.(attacker, 'confusion');
     }
 
     /**

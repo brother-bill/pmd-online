@@ -12,6 +12,7 @@ import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-ty
 import { seedGameplayRng, weightedIndex } from '../../../../shared/lib/util/rng';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { recoilDamage } from '../../../../shared/lib/pokemon-data';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import {
     PARTNER_SCENARIOS,
     runPartnerSeeds,
@@ -279,6 +280,37 @@ describe('partner move scoring', () => {
         expect(value('Take Down')).toBeCloseTo(share('Take Down') - recoil / user.stats.maxHp, 10);
         expect(value('Take Down')).toBeLessThan(share('Take Down'));
         expect(value('Body Slam')).toBeCloseTo(share('Body Slam'), 10);
+    });
+
+    it('charges a rampage its self-confusion, unless the partner cannot be confused or already is', () => {
+        expect(expectedStrikes('Outrage')).toBeCloseTo(3.1, 10);
+        const user = body('ally-1', { x: 3, y: 2 }, 'Dragonite', ['Outrage'], 'partner', 30);
+        const option = (context: TurnEngineContext) =>
+            allyDamageOptions(user, context, noFriendlyFire).find(o => o.moveName === 'Outrage');
+        // A foe soft enough that one use is worth more than the price, sturdy
+        // enough that no use knocks it out (no KO bonus).
+        const soft = body('foe-1', { x: 4, y: 2 }, 'Snorlax', ['Tackle'], 'foe', 30);
+        const softRoom = partnerRoom(user, [soft]);
+        const estimate = estimateStrike(user, soft, 'Outrage', softRoom)!;
+        expect(estimate.landed).toBeLessThan(soft.stats.hp);
+        const share = estimate.expected / soft.stats.maxHp;
+        expect(share).toBeGreaterThan(BALANCE.allySelfConfusionCost);
+        expect(option(softRoom)!.value).toBeCloseTo(share - BALANCE.allySelfConfusionCost * estimate.hitChance, 10);
+        user.stats.abilityOverride = 'Own Tempo';
+        expect(option(softRoom)!.value).toBeCloseTo(share, 10);
+        user.stats.abilityOverride = undefined;
+        user.statuses = [{ type: 'confusion', turnsLeft: 5 }];
+        expect(option(softRoom)!.value).toBeCloseTo(share, 10);
+        user.statuses = [];
+
+        // Since the split (doc 83 §3.1) a use is worth about one strong hit,
+        // so on a sturdy foe the price outweighs it and a partner that can be
+        // confused drops the move; one that cannot keeps it.
+        const sturdy = body('foe-2', { x: 4, y: 2 }, 'Snorlax', ['Tackle'], 'foe', 50);
+        const sturdyRoom = partnerRoom(user, [sturdy]);
+        expect(option(sturdyRoom)).toBeUndefined();
+        user.stats.abilityOverride = 'Own Tempo';
+        expect(option(sturdyRoom)!.value).toBeGreaterThan(0);
     });
 });
 

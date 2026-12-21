@@ -9,6 +9,7 @@ import { getCanonMoveRange } from './pmd-canon-ranges';
 import { moveRangeShortKey } from './move-range-tiles';
 import { ruleReach } from './move-rules/range';
 import { eosStatusMoveAccuracy } from './move-rules/status-chance';
+import { rampageStrikePower } from './move-rules/multi-hit';
 import { pmdGenerations as gens } from './pmd-generations';
 import {
     DEFAULT_PARTICLE_FALLBACK,
@@ -225,7 +226,9 @@ function adaptMove(move: Move): PMDMove {
         name: move.name,
         type,
         category,
-        basePower: override?.pmdPower ?? move.basePower,
+        // A hand power wins; a rampage's strike is its share of the dex's
+        // power (`rampageStrikePower`, doc 83 §3.1).
+        basePower: override?.pmdPower ?? rampageStrikePower(move.id, move.basePower),
         // Override, then EoS (the generated sure hit, then the status moves'
         // transcribed accuracy, `move-rules/status-chance.ts`), then the dex.
         accuracy:
