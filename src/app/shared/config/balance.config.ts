@@ -8319,6 +8319,20 @@ export const BALANCE = {
      */
     focusZoomResetMs: 300,
     /**
+     * The page held at scroll 0 (`provideViewportScrollPin`): iOS scrolls it
+     * to keep a focused field above the keyboard and can leave it scrolled
+     * when the keyboard closes (in-game report 2026-12-19, a misclicked chat
+     * field). `settleMs` is the second look after a field lets go, once the
+     * keyboard's closing animation (about 250ms) is over. `keyboardMinPx` is
+     * how much shorter than the page the visual viewport must be to count as
+     * a keyboard being up: Safari's collapsing toolbars move it by well under
+     * this, and the smallest phone keyboard covers well over it.
+     */
+    viewportScrollPin: {
+        settleMs: 350,
+        keyboardMinPx: 120,
+    },
+    /**
      * A bubble's wrap width never exceeds this share of the visible world
      * width, so a raised bubble on a narrow screen wraps to more lines rather
      * than running off the edge (`bubbleWrapWidth`).

@@ -24,6 +24,7 @@ import { provideAudioSettings } from './core/services/audio-settings/audio-setti
 import { provideBuildStampedTranslations } from './shared/providers/build-stamped-translate-loader';
 import { provideDocumentLanguage } from './shared/providers/document-language.provider';
 import { provideFocusZoomReset } from './shared/providers/focus-zoom-reset.provider';
+import { provideViewportScrollPin } from './shared/providers/viewport-scroll-pin.provider';
 import { provideGameLanguage } from './shared/providers/game-language.provider';
 import { BuildVersionService } from './core/services/build-version/build-version.service';
 import { provideOfflineShell } from './core/services/app-update/worker-registration';
@@ -151,6 +152,8 @@ export const appConfig: ApplicationConfig = {
         // fallback-face line box is keyed on :lang() (styles.scss).
         provideDocumentLanguage(),
         provideFocusZoomReset(),
+        // The page back at scroll 0 when iOS leaves it scrolled after the keyboard closes.
+        provideViewportScrollPin(),
         providePmdSoundFx(),
         // The sea at the Landing and the lake at the pond, at master × music, live, let go at every scene visit start (`AmbienceService`).
         provideAmbience(),
