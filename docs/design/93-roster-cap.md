@@ -267,6 +267,11 @@ measured worst case leaves it out.
 **Raising the cap makes this certain for every large collector. It is the
 first thing to fix whatever path is chosen (§6, option A0).**
 
+Fixed by A0 (2026-12-21): the cached attestation stays in the device's
+`pmdTownRecords` and is left out of the save's `townRecords`
+(`townRecordsForSave`), so a new device, or this one after a restore, asks
+api-time for its own.
+
 ### §3.2 Everything keyed on the number
 
 | What | Where | Breaks at | What breaks |
@@ -485,7 +490,7 @@ raised. Whatever raises one decides the other in the same change.
 
 ## Open items
 
-- none (§7 ticket 1, the attestation out of the synced town records: proposed from this doc's pull request; its id goes here once filed)
+- none (§7 ticket 1, the attestation out of the synced town records: built. `townRecordsForSave` (`shared/lib/records/device-only-records.ts`) leaves `attestation` out of the save `buildSaveBlob` sends, out of a restore and out of the content comparison; `save-size.spec.ts` in pmd-contracts pins why with a full attestation at `rosterCap` rows)
 - none (§7 tickets 2 to 4, the at-cap fixes of §5.3: proposed from this doc's pull request)
 - none (§7 ticket 5, pruning the per-Pokémon records on release: proposed from this doc's pull request)
 - none (§7 ticket 6, the production distribution: proposed; it needs the read-only production database, which this job could not reach)

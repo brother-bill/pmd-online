@@ -61,6 +61,7 @@ import { freshOverMature, hasRealProgress, isFreshOverProgress, readFreshOverPro
 import { CLOUD_SAVE_UNREADABLE_NOTICE, CloudSaveUnreadableError } from './cloud-save-unreadable';
 import { blobPlaytime, progressHash, sameSaveContent, sameSaveIgnoringPlaytime, saveContentHash } from './save-content';
 import { samePlaytime } from '../../../shared/lib/records/playtime-records';
+import { townRecordsForSave } from '../../../shared/lib/records/device-only-records';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
 import { isAccountMismatch, isOtherAccount } from './save-account';
@@ -909,9 +910,11 @@ export class SyncService {
         const verifiedBase = readVerifiedBase(this.slot);
 
         // `townRecords` is the contract's opaque field (`z.unknown()`, capped
-        // at `SAVE_LIMITS.townRecordsBytes`), so the whole town-records doc
-        // rides along unchecked and each record is read back through its own
-        // tolerant reader.
+        // at `SAVE_LIMITS.townRecordsBytes`), so the town-records doc rides
+        // along unchecked and each record is read back through its own
+        // tolerant reader. All of it but the device-only fields: the cached
+        // attestation alone outgrew that cap at ~830 sealed Pokémon
+        // (`townRecordsForSave`, doc 93 §3.1).
         const blob: PmdSaveBlob = {
             profile,
             roster,
@@ -920,7 +923,7 @@ export class SyncService {
             progress,
             missions,
             ...(home === undefined ? {} : { home }),
-            ...(townRecords === undefined ? {} : { townRecords }),
+            ...(townRecords === undefined ? {} : { townRecords: townRecordsForSave(townRecords) }),
             ...(runs === null ? {} : { suspendedRuns: runs }),
             // The server's clock where this device has measured it, so a
             // device clock that is off does not stamp its save older or
