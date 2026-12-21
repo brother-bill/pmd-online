@@ -12673,6 +12673,8 @@
                 "pending-outgoing-limit": "Too many outgoing friend requests are pending.",
                 "not-friends": "This player is not on your friend list.",
                 "rate-limited": "Please wait before trying again.",
+                "blocked": "You blocked this player. Unblock them first.",
+                "block-limit": "Your block list is full. Unblock someone first.",
                 "success": "Your friend list has been updated.",
                 "signed-out": "Sign in to manage friends.",
                 "offline": "Could not reach the friends service. Please try again.",
