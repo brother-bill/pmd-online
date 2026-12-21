@@ -427,6 +427,15 @@ export function home3dPieceMesh(
 }
 
 /**
+ * `at` moved in until `half` either side of it lies within `[min, max]`; the
+ * middle when it cannot (a picture wider than the top). Where a picture
+ * lying on a host's top is seated (`Home3dRoom`'s `seatSurfaceModels`).
+ */
+export function home3dWithin(at: number, min: number, max: number, half: number): number {
+    return min + half > max - half ? (min + max) / 2 : Math.min(max - half, Math.max(min + half, at));
+}
+
+/**
  * A panel's edges cut from its picture's border (`home3dPanelGeometry`),
  * once its pixels are in. A picture whose pixels cannot be read (no image,
  * no 2D canvas) keeps the rectangle's four edges: still a panel, and still
@@ -831,6 +840,7 @@ export class Home3dRoom {
                 this.showModel(piece.instanceId);
             }
         }
+        this.seatSurfaceModels();
         this.layShadows();
     }
 
@@ -945,16 +955,33 @@ export class Home3dRoom {
     /**
      * Every surface piece's model onto the top of the model it stands on
      * (a candle on its table), wherever that top came out once the host
-     * was scaled to its footprint. Run whenever a model lands or leaves.
+     * was scaled to its footprint, and every picture lying on a top (a
+     * diary, `Home3dFloorDecal.on`) onto its host's model the same way, or
+     * back on its host's picture's top while none stands. Run whenever a
+     * piece or a model lands or leaves.
      */
     private seatSurfaceModels(): void {
+        const holderOf = (id: string): THREE.Group | null => {
+            let under: THREE.Group | null = null;
+            for (const other of this.models.values()) if (other.spot.instanceId === id && other.holder) under = other.holder;
+            return under;
+        };
         for (const visual of this.models.values()) {
             const host = visual.spot.on;
             if (host === undefined || !visual.holder) continue;
-            let under: THREE.Group | null = null;
-            for (const other of this.models.values()) if (other.spot.instanceId === host && other.holder) under = other.holder;
-            const seat = home3dSeat(visual.spot, under);
+            const seat = home3dSeat(visual.spot, holderOf(host));
             visual.holder.position.set(seat.x, seat.y, seat.z);
+        }
+        for (const { piece, mesh } of this.pieces.values()) {
+            if (piece.kind !== 'floor' || piece.on === undefined) continue;
+            const under = holderOf(piece.on);
+            const top = under && new THREE.Box3().setFromObject(under);
+            // Lying on the top means all of it on the top: its cell's spot, moved in until no edge hangs past one.
+            mesh.position.set(
+                top ? home3dWithin(piece.x, top.min.x, top.max.x, piece.w / 2) : piece.x,
+                top ? top.max.y + HOME_3D.floorLift.rug : piece.y,
+                top ? home3dWithin(piece.z, top.min.z, top.max.z, piece.h / 2) : piece.z,
+            );
         }
     }
 

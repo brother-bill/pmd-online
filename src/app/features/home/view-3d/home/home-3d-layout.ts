@@ -160,6 +160,12 @@ export interface Home3dFloorDecal extends Home3dPieceBase {
      * Its footprint is still its cells: the editor's cell pick finds it.
      */
     readonly pictureless?: true;
+    /**
+     * Lies on this host's top (a `liesFlat` surface row, a diary): placed on
+     * the host's picture's top here, and seated on its model's top by the
+     * room once one stands (`Home3dRoom`'s `seatSurfaceModels`).
+     */
+    readonly on?: string;
 }
 
 /**
@@ -589,6 +595,15 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
         const host = surfaceHostAt(room, { x: item.x, y: item.y });
         const hostDef = host ? defs(host.furnitureId) : undefined;
         const hostBoxTop = hostDef ? boxTopOf(hostDef) : null;
+        if (def.liesFlat) {
+            // Its picture laid flat on the top, on its own cell: a box's real top, or a card's line (as below).
+            const cell = footprintCentre(grid, def, item);
+            const hostBox = host && hostDef && hostBoxTop === null ? propDrawBox(hostDef, host, ORIGIN) : null;
+            const topPx = hostDef && hostBoxTop !== null
+                ? boxStandingPx(hostDef, hostBoxTop)
+                : hostBox ? (hostBox.h - hostBox.feet) * HOME_3D.surfaceTopFraction : 0;
+            return { ...shared, kind: 'floor', x: cell.x, y: topPx * HOME_3D_WORLD_PER_PX + HOME_3D.floorLift.rug, z: cell.z, on: host?.instanceId };
+        }
         if (hostDef && hostBoxTop !== null) {
             // A box has a real top: stand on it, on the item's own cell.
             const cell = footprintCentre(grid, def, item);

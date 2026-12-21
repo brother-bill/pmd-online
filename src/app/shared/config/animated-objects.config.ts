@@ -54,8 +54,7 @@ export const ANIMATED_OBJECTS: Record<string, AnimatedObject> = {
     'Flowers_Tropical_3.Flip': { fps: 4, loop: true },
     'Flowers_Tropical_4.Flip': { fps: 4, loop: true },
     'Flowers_Tropical_5.Flip': { fps: 4, loop: true },
-    // The assembly signpost's lamp, and its winter twin (the square's post,
-    // and the `winter_assembly` yard piece).
+    // The assembly signpost's lamp, and its winter twin.
     'Assembly.Flip': { fps: 4, loop: true },
     'Assembly_Snow.Flip': { fps: 4, loop: true },
     // Water: the pond's shimmer ring.

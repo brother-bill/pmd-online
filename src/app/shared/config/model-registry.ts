@@ -333,9 +333,6 @@ export const MODEL_REGISTRY = {
     'winter_candy_cane': shipped('winter_candy_cane', 0.63, 0.5),
     'winter_pine': shipped('winter_pine', 0.67, 0.5),
     'winter_snowman': shipped('winter_snowman', 0.48, 0.46),
-    // The snowy assembly post (doc 30 A6) has no model yet: until one ships,
-    // its slot's placeholder is its own card, the lamp's strip playing on it.
-    'winter_assembly': placeholder('winter_assembly'),
     'crafting_table': shipped('crafting_table', 0.69, 0.373),
     'anvil': shipped('anvil', 0.67, 0.432),
     'potters_wheel': shipped('potters_wheel', 0.75, 0.379),

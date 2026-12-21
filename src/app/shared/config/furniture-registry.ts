@@ -213,6 +213,14 @@ export interface FurnitureDef extends ObjectConfig {
      */
     view3d?: 'card' | 'box' | 'turnaround';
     /**
+     * A `surface` row whose art is a thing LYING on its host's top (a book,
+     * doc 30 A6's diaries): the 3D views lay its picture flat on that top,
+     * a decal on its own cell, never a card standing up (`furniture3dKind`
+     * makes it a floor decal). A standing card of a book seen from above
+     * floated over the table's back corner (operator, 2026-12-21).
+     */
+    liesFlat?: true;
+    /**
      * Display px of the TOP face at the top of the picture (doc 58 §2.3): the
      * 3D box samples `[0, boxTop)` for its top and the rest, down to `feet`,
      * for its front. Half px steps, like `feet`. Declared, never derived — the
@@ -599,8 +607,8 @@ const LABELS: Record<string, string> = {
     tent_riolu: 'Riolu Tent', tent_shinx: 'Shinx Tent', tent_squirtle: 'Squirtle Tent',
     tent_torchic: 'Torchic Tent', tent_totodile: 'Totodile Tent', tent_treecko: 'Treecko Tent',
     tent_turtwig: 'Turtwig Tent', cafe_juice_press: 'Juice Press', tile_signal: 'Signal Tile',
-    // The diaries and the snowy assembly post (doc 30 A6).
-    diary_green: 'Green Diary', diary_purple: 'Purple Diary', winter_assembly: 'Snowy Assembly Post',
+    // The diaries (doc 30 A6).
+    diary_green: 'Green Diary', diary_purple: 'Purple Diary',
     // Flower craft pieces (2026-11-18, docs/art/orders/2026-11-18-flower-craft-art.md):
     // two looks of each, made from picked blooms.
     bouquet_vase: 'Vase Bouquet', bouquet_wrapped: 'Wrapped Bouquet',
@@ -4963,6 +4971,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         feet: 2,
         layer: 'surface',
+        liesFlat: true,
         rotations: 1,
         interact: 'read',
         category: 'tables',
@@ -4976,6 +4985,7 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         footprint: { w: 1, h: 1 },
         feet: 2,
         layer: 'surface',
+        liesFlat: true,
         rotations: 1,
         interact: 'read',
         category: 'tables',
@@ -4984,25 +4994,6 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         shopWeight: 4,
         tint: 0x8a5ab0,
         itemTexture: 'Orb_Purple.None',
-    }),
-    // The assembly post in snow (doc 30 A6): the square's gathering post
-    // (`hub-ambient-props.ts`) in its winter coat, lamp swinging, as a yard
-    // piece beside the rest of the winter set. Two cells wide at the sheet's
-    // own 32 px, overhanging upward.
-    animatedProp('winter_assembly', 'Assembly_Snow.Flip', {
-        art: { w: 32, h: 32 },
-        footprint: { w: 2, h: 1 },
-        feet: 2,
-        layer: 'object',
-        rotations: 1,
-        outdoors: true,
-        yardOnly: true,
-        category: 'outdoor',
-        size: 'medium',
-        source: 'wares',
-        shopWeight: 3,
-        tint: 0xd8e4f0,
-        itemTexture: 'Stick_White.None',
     }),
 
     // ─── flower craft pieces (2026-11-18) ───
