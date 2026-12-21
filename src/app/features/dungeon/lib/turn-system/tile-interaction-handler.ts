@@ -87,6 +87,12 @@ export interface DeliveryOffer {
  * with stairs never springs a trap. Pure logic, no Phaser.
  */
 export class TileInteractionHandler {
+    /**
+     * The pay-up sheet has been asked since the leader last stood on a
+     * Kecleon carpet (`checkLeaderTile`): it opens once per departure.
+     */
+    private checkoutAsked = false;
+
     constructor(
         private readonly dungeonState: DungeonStateManager,
         private readonly store: DungeonTurnStore,
@@ -178,10 +184,22 @@ export class TileInteractionHandler {
         // (`?.` on the store's own methods, like the `stats?` tolerance
         // above: spec harnesses hand this handler partial store stubs, and a
         // shop-less floor must not be the thing that makes them throw.)
+        //
+        // ONCE per departure: the sheet a step off the carpet opened is not
+        // opened again until the leader has been back on it. A ware that
+        // cannot go back (thrown, eaten, glued down by a Sticky Trap) stays
+        // on the ledger after the sheet's Put back, and asking again on
+        // every later step skipped every tile the leader walked onto: no
+        // pickup, no stairs, no trap, anywhere on the floor (player report,
+        // 2026.12.18: a thrown ware fell off the carpet, and after that
+        // nothing could be picked up at all). What is still owed then is
+        // settled as the ledger always was: theft on leaving the floor.
         const onCarpet = this.dungeonState.isShopTileAt(pos.x, pos.y);
         this.store.setOnShopCarpet?.(onCarpet);
+        if (onCarpet) this.checkoutAsked = false;
         const unpaid = this.store.unpaidItems?.() ?? [];
-        if (!onCarpet && unpaid.length > 0 && !this.store.shopHostile?.()) {
+        if (!onCarpet && !this.checkoutAsked && unpaid.length > 0 && !this.store.shopHostile?.()) {
+            this.checkoutAsked = true;
             return { type: 'shop-checkout' };
         }
 

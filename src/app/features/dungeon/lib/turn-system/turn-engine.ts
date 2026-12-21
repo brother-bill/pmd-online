@@ -1464,6 +1464,14 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage('dungeon.log.shop.short');
         }
         this.announceShopReturn(putBackShopItems(this.store, this.dungeonState));
+        // What could not go back (thrown, eaten, stuck in the bag) is still
+        // his, and the sheet is not asked again until the next departure
+        // from the carpet, so say so now rather than leave a silent Put back.
+        for (const entry of this.store.unpaidItems()) {
+            this.addMessage('dungeon.log.shop.still-owed', {
+                item: getItemDef(entry.itemKey)?.name ?? entry.itemKey,
+            });
+        }
     }
 
     /** Wares that went back on the carpet: drawn, logged, and told to the host's ledger. */
