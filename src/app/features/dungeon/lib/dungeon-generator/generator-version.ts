@@ -379,8 +379,8 @@
  *     floor may promise a buried item or a Monster House a v20 floor does
  *     not have, so it is refused by name.
  * 21 — fewer traps in a Monster House, one trap a floor on DL 9-11, and
- *     Ghost types over chasms (the seeded runs play 21 from 2026-12-23,
- *     operator 2026-12-20, or 2026-12-21 if its deploy beats that day,
+ *     Ghost types over chasms (the seeded runs play 21 from 2026-12-22,
+ *     the game day after its deploy, operator 2026-12-20,
  *     pmd-contracts' `SEEDED_GENERATOR_PINS`; it was first pinned from
  *     2026-12-24, the day after 20's, before 20's row was dropped). 20
  *     shipped on 2026-12-19, so these take a version of their own.
