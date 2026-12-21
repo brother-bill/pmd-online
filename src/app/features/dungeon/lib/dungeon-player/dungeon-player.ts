@@ -322,6 +322,12 @@ export class DungeonPlayer {
     private rotationGrid?: Phaser.GameObjects.Graphics;
     private zKey?: Phaser.Input.Keyboard.Key;
     private prevGamepadY = false;
+    /** Ⓨ (or the touch deck's Y) is holding the lock: it went down on a gameplay frame and is still down. */
+    private padFaceHeld = false;
+    /** A face key (Z / C / R) is holding the lock. */
+    private keyFaceHeld = false;
+    /** The face keys, for `pollFaceHolds` (a reset key emits no `up`). */
+    private faceKeys: Phaser.Input.Keyboard.Key[] = [];
     private prevGamepadA = false;
     private runHeld = false;
     private lastDiagonalTime = 0;
@@ -534,25 +540,13 @@ export class DungeonPlayer {
                     let gamepadAttack = false;
                     /** Ⓐ is down this frame, for the Wait chord's hold. */
                     let padAHeld = false;
+                    this.pollFaceHolds(gamepad, uiCaptured);
                     if (gamepad && uiCaptured) {
                         // Menu owns the pad: keep edge-detection state current so
-                        // the button that closes the menu can't fire an attack or
-                        // rotation on the frame input returns to gameplay.
+                        // the button that closes the menu can't fire an attack
+                        // on the frame input returns to gameplay.
                         this.prevGamepadA = padButtonPressed(gamepad, LibGamepadButton.A);
-                        this.prevGamepadY = padButtonPressed(gamepad, FACE_IN_PLACE_BUTTON);
                     } else if (gamepad) {
-                        const yPressed = padButtonPressed(gamepad, FACE_IN_PLACE_BUTTON);
-                        if (yPressed && !this.prevGamepadY) {
-                            this.rotationLocked = true;
-                            this.drawRotationGrid();
-                            this.drawRotationHighlight();
-                            this.cycleFaceEnemy();
-                        } else if (!yPressed && this.prevGamepadY) {
-                            this.rotationLocked = false;
-                            this.clearRotationOverlay();
-                        }
-                        this.prevGamepadY = yPressed;
-
                         const aPressed = padButtonPressed(gamepad, LibGamepadButton.A);
                         padAHeld = aPressed;
                         gamepadAttack = aPressed && !this.prevGamepadA;
@@ -1460,6 +1454,61 @@ export class DungeonPlayer {
         this.rotationHighlight.strokeRect(worldX, worldY, this.TILE_SIZE, this.TILE_SIZE);
     }
 
+    /**
+     * The face-in-place holds' release, read as a LEVEL every frame, menu or
+     * not, pad or none (in-game report 2026.12.19: "Holding Y let me stuck,
+     * I can't move anymore").
+     *
+     * Ⓨ's down edge still starts the hold only on a frame gameplay owns, so
+     * a Y pressed inside a menu (the item wheel's top slot, the move wheel's
+     * up) never turns into a lock when the menu closes. Its release, though,
+     * is honored wherever it happens. It used to be read only on a frame with
+     * no menu up, so a Y let go while the move wheel, a floor card, a message
+     * or a dialog owned input was banked as "up" and never cleared the lock:
+     * the leader could only turn, with no step, swing or wait, until Y was
+     * pressed and let go again. A pad that disappears mid-hold reads as
+     * released too (`activeGamepad()` null).
+     *
+     * The keys' hold (Z / C / R) is event-driven, and Phaser's
+     * `KeyboardPlugin.resetKeys` (on a window blur, a scene pause or sleep)
+     * zeroes `Key.isDown` with no `up` event: a hold whose keys all read up is
+     * let go here.
+     */
+    private pollFaceHolds(gamepad: Gamepad | null, uiCaptured: boolean): void {
+        const yPressed = padButtonPressed(gamepad, FACE_IN_PLACE_BUTTON);
+        if (yPressed && !this.prevGamepadY && !uiCaptured) {
+            this.padFaceHeld = true;
+            this.startFaceHold();
+        } else if (!yPressed && this.padFaceHeld) {
+            this.padFaceHeld = false;
+            this.endFaceHold();
+        }
+        this.prevGamepadY = yPressed;
+
+        if (this.keyFaceHeld && !this.faceKeys?.some(key => key.isDown)) {
+            this.keyFaceHeld = false;
+            this.endFaceHold();
+        }
+    }
+
+    /** A hold (a key or Ⓨ) went down: lock, draw, and turn to the next foe in sight. */
+    private startFaceHold(): void {
+        this.rotationLocked = true;
+        this.drawRotationGrid();
+        this.drawRotationHighlight();
+        this.cycleFaceEnemy();
+    }
+
+    /**
+     * A hold let go: unlock unless the other hold is still down. The HUD
+     * toggle is a level the update loop re-asserts right after.
+     */
+    private endFaceHold(): void {
+        if (this.padFaceHeld || this.keyFaceHeld) return;
+        this.rotationLocked = false;
+        this.clearRotationOverlay();
+    }
+
     private clearRotationOverlay(): void {
         this.rotationHighlight?.clear();
         this.rotationGrid?.clear();
@@ -1478,6 +1527,8 @@ export class DungeonPlayer {
      */
     resetTargeting(): void {
         this.rotationLocked = false;
+        this.padFaceHeld = false;
+        this.keyFaceHeld = false;
         this.targetCycleIndex = 0;
         this.queuedFaceEnemy = false;
         this.clearRotationOverlay();
@@ -1923,18 +1974,20 @@ export class DungeonPlayer {
         // (Z sits under the left hand's movement keys).
         const startRotation = (_key: unknown, event?: KeyboardEvent) => {
             if (event?.repeat) return;
-            this.rotationLocked = true;
-            this.drawRotationGrid();
-            this.drawRotationHighlight();
-            this.cycleFaceEnemy();
+            this.keyFaceHeld = true;
+            this.startFaceHold();
         };
         const endRotation = () => {
-            this.rotationLocked = false;
-            this.clearRotationOverlay();
+            // Another of the keys still down keeps the hold.
+            if (this.faceKeys.some(key => key.isDown)) return;
+            this.keyFaceHeld = false;
+            this.endFaceHold();
         };
         this.zKey = kb?.addKey(FACE_IN_PLACE_KEYS[0]);
+        this.faceKeys = [];
         for (const keyName of FACE_IN_PLACE_KEYS) {
             const key = kb?.addKey(keyName);
+            if (key) this.faceKeys.push(key);
             bindKey(key, 'down', startRotation as (...args: unknown[]) => void);
             bindKey(key, 'up', endRotation);
         }
