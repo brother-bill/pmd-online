@@ -18145,11 +18145,13 @@
                 },
                 "wait": "Esperando a que {{names}} siga leyendo…",
                 "stopWatching": "Dejar de verla",
+                "stopPadHint": "START: dejar de verla",
                 "unreadable": "La historia de {{name}} no se puede mostrar en tu partida.",
                 "neverStarted": "La historia de {{name}} no empezó.",
                 "noCast": "Las historias se juegan cuando ya tienes compañero.",
                 "closing": {
                     "line": "Esa fue la historia de {{name}}.",
+                    "stopped": "Dejaste de ver la historia de {{name}}.",
                     "done": "Listo",
                     "report": "Denunciar esta historia"
                 }

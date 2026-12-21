@@ -1493,7 +1493,14 @@ this section left a choice open, the build chose:
   got there. Directions are not held. The wait shows the party's waiting
   notice (`PartySceneWaitService`, "Waiting for … to read on…"), which offers
   Stop watching past `partyWaitLeaveAfterMs`. A guest behind the host is
-  never held. After the host's `end` (or its link going), a guest still
+  never held.
+- **Stop watching in the box** (2026-12-21). While a guest reads, every line
+  of its box carries Stop watching, a button with the pad's START beside it
+  (`PackPartyHooks.leave`, the box's `StorySceneSkip` slot, one object for
+  the sitting so the box is reused between batches). Pressed, the box
+  closes, the host hears `decline`, and the sitting ends there: no later
+  line of that batch, no direction, and no wait for a party vote's verdict
+  (`PackPartyHooks.left`). The host's box carries nothing. After the host's `end` (or its link going), a guest still
   reading plays on to the host's last step and stops there.
 - **Premises** are the host's: it answers them in its box as when playing
   alone, and `start` carries the answers, which every guest plays with.
@@ -1523,6 +1530,9 @@ this section left a choice open, the build chose:
   nobody watched (`story.ledger.stories.result.nobody`).
 - **Report** is offered in the guest's box when the sitting ends ("That was
   *Team*'s story", Done or Report this story), to a signed-in guest only.
+  A guest who pressed Stop watching (in the box or on the notice) gets the
+  same box at once, saying "You stopped watching *Team*'s story", so Report
+  is one press past Stop watching at any line.
   It files a player report with the `story` reason, which pmd-contracts
   gained for this (`PLAYER_REPORT_REASONS`), and `story <hash>` in the note.
   A party member is named by their world id, as a world stranger is, so a
@@ -1822,5 +1832,5 @@ first rewrite of a line already marks the suggestions it leaves behind.
 
 - none (the build work is the PS-0 to PS-14 tickets filed 2026-12-13 under #6274, named by id in §11)
 - none (the design-approval gate stays on #6275 for the owner; PS-14 is not started until the owner approves §10's sharing)
-- none (not filed by PS-12's job, which proposes it as a ticket: Report and Stop watching inside the story box while a guest reads, rather than only when the sitting ends or a wait passes its bound, §9.1)
+- none (built 2026-12-21: Stop watching on every line of a guest's box, and Report in the box it closes into, §9.1)
 - none (not filed by PS-12's job, which proposes it as a ticket: api-time accepting the `story` report reason, its pmd-shared pin moved, and the admin inspector naming it, §9.1)
