@@ -5,6 +5,8 @@ import { openSaveDatabase } from './open-save-database';
 import { noLock, saveTestStorage, uniqueDbName } from './save-database.testing';
 import { SAVE_SCHEMA_FIXTURE, type SaveSchemaFixtureEntry } from './save-schema.fixture';
 import { schemaFingerprint } from './schema-fingerprint';
+import type { PmdLocalCollection } from './local-rows';
+import { LOCAL_KINDS, LOCAL_SAMPLES, SAVE_SAMPLES, insertLocalSample, localSampleRow } from './save-samples.testing';
 
 /**
  * What a returning player does the day a schema version ships: a save written
@@ -40,202 +42,16 @@ type Doc = Record<string, unknown>;
 type PreviousSchema = NonNullable<SaveSchemaFixtureEntry['previous']>['schema'];
 
 /**
- * One document per collection, carrying every field today's schema declares.
- * The previous version's save gets it with the fields that version did not
- * have yet taken out — a save from back then simply could not hold them.
- * A new collection needs a row here; the spec says so.
+ * The documents each collection's case writes, carrying every field today's
+ * schema declares (`save-samples.testing.ts`): one per collection, and one
+ * per kind for `pmdLocal` (doc 74 §7.4). The previous version's save gets
+ * them with the fields that version did not have yet taken out — a save
+ * from back then simply could not hold them. A new collection needs a row
+ * there, a new `pmdLocal` kind one in `LOCAL_SAMPLES`; the spec says so.
  */
-const SAMPLES: Record<string, Doc> = {
-    quizAnswers: {
-        id: 'q1_1727000000000',
-        questionId: 'q1',
-        selectedOption: 2,
-        timestamp: '2026-01-02T03:04:05.000Z',
-    },
-    pmdProgress: {
-        id: 'main',
-        highestUnlockedIndex: 4,
-        clearedIds: ['tiny-woods', 'thunderwave-cave'],
-        unlockedIds: ['tiny-woods', 'thunderwave-cave', 'mt-steel'],
-        arrivedRegionIds: ['treasure-town'],
-        firstClearedAt: { 'tiny-woods': '2026-01-03T00:00:00.000Z' },
-        updatedAt: '2026-01-04T00:00:00.000Z',
-    },
-    pmdProfile: {
-        id: 'main',
-        teamName: 'Team Returning',
-        quizCompletedAt: '2026-01-01T00:00:00.000Z',
-        quizNature: 'brave',
-        money: 1234,
-        bankMoney: 5000,
-        deedPurchase: {},
-        rankPoints: 321,
-        storyFlags: { metWigglytuff: true },
-        story: { arc: 'guild', beats: { joined: true } },
-        heroRosterId: 'hero-1',
-        partnerRosterId: 'partner-1',
-        settings: { musicVolume: 0.4, language: 'en', reducedMotion: false },
-        activityTickets: {},
-        updatedAt: '2026-01-05T00:00:00.000Z',
-    },
-    pmdRoster: {
-        id: 'hero-1',
-        species: 'pikachu',
-        dexNo: 25,
-        level: 12,
-        xp: 3400,
-        moves: ['thunder-shock', 'quick-attack', 'growl'],
-        pp: [20, 25, 30],
-        moveLinks: [true, false],
-        heldItem: 'oran-berry',
-        heldItemSticky: false,
-        partySlot: 0,
-        isBossRecruit: false,
-        shiny: false,
-        iq: 40,
-        gender: 'M',
-        statBoosts: { atk: 1 },
-        origin: 'quiz',
-        vaultId: '00000000-0000-4000-8000-000000000001',
-        recruitedAt: '2026-01-01T00:00:00.000Z',
-        registered: true,
-        registeredAt: '2026-01-02T00:00:00.000Z',
-        favorite: true,
-        forme: 'Pirouette',
-        iqSkillsOff: ['Gap Prober', 'Item Catcher'],
-    },
-    pmdTownRecords: {
-        id: 'main',
-        tickets: { dojo: 2 },
-        ticketDay: { dojo: { day: '2026-01-05', earned: 1 } },
-        quickChatUnlocked: ['hello'],
-        mutedPeers: ['peer-x'],
-        chatOptIn: true,
-        fishing: { log: {} },
-        dojo: { belts: {} },
-        yard: { tickets: 1 },
-        daily: { coinFlip: { day: '2026-01-05' } },
-        home: { sleptDay: '2026-01-04' },
-        shopRefreshes: { dateUtc: '2026-01-05', counts: { items: 1 } },
-        shopSales: { dateUtc: '2026-01-05', sold: { items: { '0': { 'oran-berry': 1 } } } },
-        restaurant: { xp: 10 },
-        wardrobe: { owned: ['toque'] },
-        crafting: { v: 1, known: ['plank-shelf'] },
-        playtime: { devices: { 'device-a': 3600 } },
-        eggs: {
-            v: 1,
-            eggs: [{ id: 'mission:d1:egg', species: 'Pichu', gender: 'M', floor: 3, receivedAt: null, place: 'bag', steps: 12, state: 'waiting', rosterId: null, itemId: null, hatchedAt: null }],
-        },
-        pendingRegistrations: [],
-        pendingReleases: [],
-        pendingRunReports: [],
-        pendingPrizes: [],
-        collectedIds: ['vault-1'],
-        attestation: null,
-        updatedAt: '2026-01-05T00:00:00.000Z',
-    },
-    pmdBag: { itemId: 'oran-berry', qty: 5, stickyQty: 1 },
-    pmdStorage: { itemId: 'apple', qty: 40, lockedQty: 2 },
-    pmdMissions: {
-        id: 'mission-1',
-        boardDate: '2026-01-05',
-        missionJson: { kind: 'rescue', target: 'caterpie' },
-        status: 'claimed',
-        progress: { found: true },
-        acceptedAt: '2026-01-05T01:00:00.000Z',
-        claim: { at: '2026-01-05T03:00:00.000Z', via: 'board', money: 120, rp: 10, rewardItemIds: ['oran_berry'] },
-    },
-    pmdPendingGrants: {
-        id: 'mission:mission-1:reward',
-        itemId: 'reviver-seed',
-        qty: 1,
-        source: 'mission',
-        status: 'queued',
-        createdAt: '2026-01-05T02:00:00.000Z',
-    },
-    pmdUnlockLedger: {
-        id: '00000000-0000-4000-8000-000000000002',
-        kind: 'dungeon',
-        unlockId: 'mt-steel',
-        occurredAt: '2026-01-05T03:00:00.000Z',
-        snapshot: { clearedIds: ['tiny-woods'] },
-        status: 'queued',
-    },
-    pmdFurnitureTransfers: {
-        id: 'furniture:to-home:inst-1',
-        itemId: 'straw-bed',
-        direction: 'to-home',
-        instanceId: 'inst-1',
-        expectOwned: 0,
-        status: 'open',
-        createdAt: '2026-01-05T04:00:00.000Z',
-    },
-    pmdTrades: {
-        id: 'AAAAAAAAAAAAAAAAAAAAAA',
-        role: 'requester',
-        phase: 'escrowed',
-        h: 123456789,
-        out: [['oran-berry', 3]],
-        in: [['apple', 2]],
-        expectOut: { 'oran-berry': 2 },
-        outTaken: true,
-        peerKey: 'BBBBBBBBBBB',
-        peerName: 'Teddiursa',
-        peerSpecies: 'teddiursa',
-        createdAt: 1767585600000,
-        settledAt: null,
-    },
-    pmdInstall: {
-        id: 'main',
-        installId: '6f1c2a9e-0b7d-4d8e-9a3f-2c5e7b1d4a60',
-        createdAt: '2026-11-02T12:00:00.000Z',
-        sentAt: null,
-    },
-    pmdHome: {
-        id: 'main',
-        tier: 1,
-        visibility: 'friends',
-        terrain: 'meadow',
-        house: 'tent',
-        seededTerrains: ['meadow'],
-        rooms: [{ id: 'main', placed: [] }],
-        placed: [],
-        residents: ['partner-1'],
-        updatedAt: '2026-01-05T05:00:00.000Z',
-    },
-    pmdRunState: {
-        id: 'tiny-woods',
-        dungeonId: 'tiny-woods',
-        runSeed: 12345,
-        floorNumber: 3,
-        belly: 80,
-        inventory: [{ itemKey: 'apple', count: 1 }],
-        party: [{ rosterId: 'hero-1', hp: 30, maxHp: 35, pp: [20, 25, 30] }],
-        turnCount: 120,
-        turnsOnFloor: 14,
-        shopHostile: false,
-        shopTheftValue: 0,
-        status: 'active',
-        rescueJobId: null,
-        rescueRewardItem: null,
-        rescueCode: null,
-        mode: 'story',
-        lootedTiles: ['3,4'],
-        money: 50,
-        raidWeekKey: '2026-W01',
-        publicSeed: 12345,
-        layoutSource: 'offline',
-        storyGuest: {
-            id: 'story-guest-tyranitar',
-            level: 30,
-            hp: 88,
-            maxHp: 104,
-            moves: ['crunch', 'rock-slide'],
-            pp: [15, 10],
-            moveLinks: [false],
-        },
-        updatedAt: '2026-01-05T06:00:00.000Z',
-    },
+const SAMPLES: Record<string, Doc[]> = {
+    ...Object.fromEntries(Object.entries(SAVE_SAMPLES).map(([collection, doc]) => [collection, [doc]])),
+    pmdLocal: LOCAL_KINDS.map(kind => localSampleRow(kind) as unknown as Doc),
 };
 
 /**
@@ -265,12 +81,18 @@ const AS_PREVIOUSLY_WRITTEN: Record<string, (doc: Doc) => Doc> = {
     },
 };
 
-/** The sample as a save written with `schema` could have held it. */
-function docFor(collection: string, schema: PreviousSchema): Doc {
-    const doc = Object.fromEntries(
-        Object.entries(SAMPLES[collection]).filter(([key]) => key in schema.properties),
-    );
-    return AS_PREVIOUSLY_WRITTEN[`${collection} v${schema.version}`]?.(doc) ?? doc;
+/** The samples as a save written with `schema` could have held them. */
+function docsFor(collection: string, schema: PreviousSchema): Doc[] {
+    return SAMPLES[collection].map(sample => {
+        const doc = Object.fromEntries(Object.entries(sample).filter(([key]) => key in schema.properties));
+        return AS_PREVIOUSLY_WRITTEN[`${collection} v${schema.version}`]?.(doc) ?? doc;
+    });
+}
+
+/** The field a schema keys its documents by: `id`, or a composite key's own field (`pmdLocal`'s `key`). */
+function primaryPath(schema: { primaryKey: unknown }): string {
+    const key = schema.primaryKey;
+    return typeof key === 'string' ? key : (key as { key: string }).key;
 }
 
 function identityStrategies(version: number): Record<number, (doc: Doc) => Doc> {
@@ -278,10 +100,10 @@ function identityStrategies(version: number): Record<number, (doc: Doc) => Doc> 
 }
 
 /**
- * Write `doc` into `collection` exactly as the previous build did: a database
+ * Write `docs` into `collection` exactly as the previous build did: a database
  * holding that version's schema, closed again the way a closed tab leaves it.
  */
-async function writeWithPreviousBuild(name: string, collection: string, schema: PreviousSchema, doc: Doc) {
+async function writeWithPreviousBuild(name: string, collection: string, schema: PreviousSchema, docs: Doc[]) {
     const old = await createRxDatabase({ name, storage: saveTestStorage(), multiInstance: false });
     await old.addCollections({
         [collection]: {
@@ -294,7 +116,7 @@ async function writeWithPreviousBuild(name: string, collection: string, schema: 
             autoMigrate: false,
         },
     });
-    await old.collections[collection].insert(doc);
+    await old.collections[collection].bulkInsert(docs);
     await old.close();
 }
 
@@ -324,14 +146,40 @@ describe("save migrations: the previous version of every save opens with today's
         expect(stale).toEqual([]);
     });
 
-    it('every collection has a sample document', () => {
-        expect(Object.keys(creators).filter(collection => !SAMPLES[collection])).toEqual([]);
+    it('every collection has a sample document, and pmdLocal one per kind', () => {
+        expect(Object.keys(creators).filter(collection => !SAMPLES[collection]?.length)).toEqual([]);
+        // pmdLocalSchema's sub-objects are its kinds; the orphan is the fold's, not a kind.
+        const kinds = Object.keys(creators['pmdLocal'].schema.properties).filter(field => !['key', 'kind', 'ref', 'orphan'].includes(field));
+        expect(Object.keys(LOCAL_SAMPLES).sort()).toEqual(kinds.sort());
+    });
+
+    it('pmdLocal v0: one row per kind is written and read back through localRows on today\'s build', async () => {
+        // No previous version yet, so no case below: this is the sample
+        // set the first pmdLocal bump will migrate (doc 74 §7.4).
+        const name = uniqueDbName('rt-pmdLocal');
+        const database = await openSaveDatabase({
+            name,
+            storage: saveTestStorage(),
+            collections: saveCollections(logger) as unknown as Record<string, RxCollectionCreator>,
+            lock: noLock,
+            multiInstance: false,
+        });
+        try {
+            const pmdLocal = database.collections['pmdLocal'] as unknown as PmdLocalCollection;
+            for (const kind of LOCAL_KINDS) await insertLocalSample(pmdLocal, kind);
+            const stored = (await database.collections['pmdLocal'].find().exec()).map(doc => doc.toJSON() as Doc);
+            expect(stored.sort((a, b) => String(a['key']).localeCompare(String(b['key'])))).toEqual(
+                [...SAMPLES['pmdLocal']].sort((a, b) => String(a['key']).localeCompare(String(b['key']))),
+            );
+        } finally {
+            await database.close();
+        }
     });
 
     it.each(CASES)('$label: opens, migrates and reads back intact', async ({ collection, previous }) => {
         const name = uniqueDbName(`rt-${collection}`);
-        const doc = docFor(collection, previous);
-        await writeWithPreviousBuild(name, collection, previous, doc);
+        const docs = docsFor(collection, previous);
+        await writeWithPreviousBuild(name, collection, previous, docs);
 
         const reset: unknown[] = [];
         const database = await openSaveDatabase({
@@ -345,14 +193,16 @@ describe("save migrations: the previous version of every save opens with today's
         try {
             const current = database.collections[collection];
             expect(await current.migrationNeeded()).toBe(false);
-            const found = await current.findOne(String(doc[previous.primaryKey])).exec();
-            expect(found, 'the document survived the migration').not.toBeNull();
-            const expected = MIGRATED[collection]?.(doc) ?? doc;
-            expect(found!.toJSON()).toEqual(expected);
-            // ...and invents no field the previous build did not write: a
-            // v18 run row comes back with no `storyGuest`, which is what
-            // tells the scene the row was parked before v19 (bug #7010).
-            expect(Object.keys(found!.toJSON()).sort()).toEqual(Object.keys(expected).sort());
+            for (const doc of docs) {
+                const found = await current.findOne(String(doc[primaryPath(previous)])).exec();
+                expect(found, 'the document survived the migration').not.toBeNull();
+                const expected = MIGRATED[collection]?.(doc) ?? doc;
+                expect(found!.toJSON()).toEqual(expected);
+                // ...and invents no field the previous build did not write: a
+                // v18 run row comes back with no `storyGuest`, which is what
+                // tells the scene the row was parked before v19 (bug #7010).
+                expect(Object.keys(found!.toJSON()).sort()).toEqual(Object.keys(expected).sort());
+            }
             expect(reset).toEqual([]);
         } finally {
             await database.close();

@@ -87,6 +87,13 @@ export class FloorProperties {
     secondary_terrain_river_attempts?: readonly number[];
 
     itemless_monster_house_chance = 0; //Chance that a monster house will be itemless
+    /**
+     * PMD Online: the most traps a Monster House lays among its items
+     * (`BALANCE.floorHazardsByDL`'s `houseTrapMax`, generator 21). Each pick
+     * still spends its item-or-trap draw; a trap pick past the cap lays
+     * nothing. Omitted, the house lays as Explorers of Sky does (no cap).
+     */
+    monster_house_trap_max?: number;
     hidden_stairs_type: HiddenStairsType = HiddenStairsType.HIDDEN_STAIRS_NONE;
     hidden_stairs_spawn_chance = 0;
 }

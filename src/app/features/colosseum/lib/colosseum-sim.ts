@@ -8,17 +8,20 @@ import { rollConfusedDirection } from '../../dungeon/lib/turn-system/confusion-r
 import { EnemyAI } from '../../dungeon/lib/turn-system/enemy-ai';
 import { EntityGrid } from '../../dungeon/lib/turn-system/entity-grid';
 import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
+import { noteStageRaises } from '../../dungeon/lib/turn-system/stats-rose';
 import type { LogLine, LogParams } from '../../../shared/lib/log-line/log-line';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from '../../dungeon/lib/turn-system/entity-types';
 import type { StatusType } from '../../../shared/types/status';
 import type { GridPosition } from '../../../shared/types/grid';
 import { getPMDMove } from '../../../shared/lib/pokemon-data';
 import { PPTracker } from '../../dungeon/lib/turn-system/pp-tracker';
+import { isSoundMove } from '../../dungeon/lib/turn-system/move-support';
 import {
     STATUS_META,
     StatusEngine,
     disabledMove,
     encoredMove,
+    isThroatChopped,
     tauntBlocksMove,
     terrifiedBlocksMove,
     repeatLockoutBlocksMove,
@@ -330,6 +333,16 @@ export class ColosseumSim {
     private readonly turnLimit: number;
     private claimed: Set<string> | null = null;
     private turnNumber = 0;
+    /**
+     * Core Enforcer (doc 83 §3.11): the turn each fighter last used a move
+     * or the regular attack on (`noteActed`), as the turn engine's record.
+     */
+    private readonly actedOnTurn = new Map<string, number>();
+    /**
+     * Alluring Voice and Burning Jealousy (doc 83 §3.11, #7114): the turn
+     * each fighter's stats last rose, by id, as the dungeon's engine keeps it.
+     */
+    private readonly statsRoseOnTurn = new Map<string, number>();
     private strikeCount = 0;
     private log: ColosseumEvent[] = [];
     /** The turn's attacker reactions, beside `log` (never in it: the fingerprint hashes the log). */
@@ -980,6 +993,7 @@ export class ColosseumSim {
                     Object.fromEntries(effect.stats.map(stat => [stat, effect.delta])),
                     [],
                 );
+                noteStageRaises(this.context, entity, stages);
                 return Object.keys(stages).length > 0 ? { id, stages } : null;
             }
             case 'reviver': {
@@ -1055,6 +1069,9 @@ export class ColosseumSim {
         if (entity.stats.sealedMoves?.includes(moveName)) return false;
         if (tormentBlocksMove(entity, moveName) || disabledMove(entity) === moveName) return false;
         if (repeatLockoutBlocksMove(entity, moveName)) return false;
+        // Throat Chop shuts the sound moves, as the dungeon's gate does
+        // (`TurnEngine.moveLockReason`, doc 83 §3.11).
+        if (isThroatChopped(entity) && isSoundMove(moveName)) return false;
         let category: string | undefined;
         try {
             category = getPMDMove(moveName).category;
@@ -1095,7 +1112,15 @@ export class ColosseumSim {
             canMoveTo: (_entity, pos) => this.canMoveTo(pos),
             isWalkable: pos => this.inPit(pos),
             getTurnNumber: () => this.turnNumber,
+            // Core Enforcer: strikes resolve one at a time in initiative
+            // order, so "already moved this turn" reads as on a floor.
+            noteActed: entity => {
+                this.actedOnTurn.set(entity.id, this.turnNumber);
+            },
+            hasActedThisTurn: entity => this.actedOnTurn.get(entity.id) === this.turnNumber,
             getPhase: () => 'enemy',
+            noteStatsRose: entity => void this.statsRoseOnTurn.set(entity.id, this.turnNumber),
+            statsRoseThisTurn: entity => this.statsRoseOnTurn.get(entity.id) === this.turnNumber,
             // Silent, except that a recorded strike hears which ability a
             // reaction came from (`ColosseumReaction.ability`).
             addMessage: (key, params) => this.heard(key, params),

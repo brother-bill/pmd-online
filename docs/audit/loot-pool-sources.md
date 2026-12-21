@@ -430,8 +430,7 @@ wording.
 
 - **Key:** `{ theme, band, dungeonId | null, floor }`. The theme is the
   loot theme of the run's dungeon's **first** `themeTag` (the §3 table the
-  owner approved). It is read the way `secondaryTerrainFor` reads the tags:
-  a run with no tags (a debug floor, or the dojo if it has none) gets the
+  owner approved). A run with no tags (a debug floor, or the dojo if it has none) gets the
   `neutral` theme, whose multipliers are all 1. The band comes from the
   run's dungeon level, so the Pit's band climbs with `pitDungeonLevel`. A
   raid or a story run uses the tags its def carries. `dungeonId` and

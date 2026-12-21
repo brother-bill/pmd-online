@@ -2,6 +2,7 @@ import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import { MAX_LEVEL } from '../../../shared/types/pokemon';
 import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { TOWN_LOOK_SETTING, townLookIdOf, type TownLook } from './town-look';
+import { FREED_RECORDS_PRUNED_FLAG, dropOrphanRecords, orphanRecordKeys, withoutFreedRecords } from './freed-pokemon-records';
 import { Injectable, inject, isDevMode } from '@angular/core';
 import type { ArrivedAs, Mission, PmdMissionClaim, PmdSaveBlob, Withdrawal } from '@singularity/pmd-contracts';
 import { gameDayKey, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
@@ -138,6 +139,8 @@ import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 import { checkNickname, type NicknameCheck } from '../../../shared/lib/team/pokemon-nickname';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
+import { localRows } from '../database/local-rows';
+import type { PmdLocalKind } from '../database/database.schema';
 import { blobSuspendedRuns, mergeSuspendedRuns, suspendedRunKey } from './suspended-runs';
 import { withUniqueItemRows } from './blob-item-rows';
 import { LoggerService } from '../logger/logger.service';
@@ -304,6 +307,20 @@ const OPAQUE_EXTRA_COLLECTIONS = {
 } as const;
 
 type OpaqueExtraKey = keyof typeof OPAQUE_EXTRA_COLLECTIONS;
+
+/**
+ * The `pmdLocal` kinds `resetSave` wipes (doc 74 §4.4): the in-flight
+ * ledgers, which describe the save being thrown away. Listed by kind, never
+ * "every kind but", so a kind added later is wiped only once somebody says so.
+ */
+export const RESET_WIPES_LOCAL_KINDS: readonly PmdLocalKind[] = ['grant', 'unlock', 'transfer', 'trade'];
+
+/**
+ * The `pmdLocal` kinds `resetSave` keeps: this install's id (starting a new
+ * save is the same install, #3524) and the quiz answers, as the two
+ * collections were kept before the switch.
+ */
+export const RESET_KEEPS_LOCAL_KINDS: readonly PmdLocalKind[] = ['install', 'quiz'];
 
 /**
  * Single choke point for all save writes (doc 09 §1) so the M5 server-sync
@@ -1466,7 +1483,42 @@ export class SaveService {
             await doc.remove();
             outcome.freed.push(entry);
         }
+        // What the profile held for each of them goes too: the accessories
+        // it wore and its camp plea (`freed-pokemon-records.ts`). Kept, they
+        // grew both records with every Pokémon ever had, toward the
+        // contract's key limit.
+        const freedIds = outcome.freed.map(entry => entry.id);
+        if (freedIds.length > 0) {
+            await this.mutateProfile(current => ({ patch: withoutFreedRecords(current, freedIds) ?? {}, result: null }));
+        }
         return outcome;
+    }
+
+    /**
+     * Drop the per-Pokémon profile keys a save already holds for Pokémon no
+     * longer on its roster (`freed-pokemon-records.ts`): the ones
+     * `removeFromRoster` left behind before it cleaned up after itself. Once
+     * per save, stamped with `FREED_RECORDS_PRUNED_FLAG`; called on hub
+     * entry. A save with no roster yet (before the quiz) is left unstamped.
+     *
+     * The profile is read before the roster on purpose (`orphanRecordKeys`).
+     * Returns how many keys it dropped.
+     */
+    async pruneFreedPokemonRecords(): Promise<number> {
+        const profile = await this.getProfile();
+        if (profile.storyFlags[FREED_RECORDS_PRUNED_FLAG]) return 0;
+        const roster = await this.getRoster();
+        if (roster.length === 0) return 0;
+        const keys = orphanRecordKeys(profile, new Set(roster.map(entry => entry.id)));
+        return this.mutateProfile(current => {
+            if (current.storyFlags[FREED_RECORDS_PRUNED_FLAG]) return { patch: {}, result: 0 };
+            const dropped = dropOrphanRecords(current, keys);
+            const count =
+                keys.settings.filter(key => key in (current.settings ?? {})).length +
+                keys.storyFlags.filter(key => key in current.storyFlags).length;
+            const storyFlags = { ...(dropped?.storyFlags ?? current.storyFlags), [FREED_RECORDS_PRUNED_FLAG]: true };
+            return { patch: { ...(dropped?.settings ? { settings: dropped.settings } : {}), storyFlags }, result: count };
+        });
     }
 
     /**
@@ -4087,7 +4139,10 @@ export class SaveService {
      * flight would let that mutation's upsert resurrect the save just wiped.
      *
      * Local frozen runs are wiped with the profile, before new review work
-     * is admitted. The quiz-answer collection is left alone.
+     * is admitted. Of the local-only rows (`pmdLocal`, doc 74 §4.4) the
+     * ledgers go (`RESET_WIPES_LOCAL_KINDS`) and the install id and quiz
+     * answers stay (`RESET_KEEPS_LOCAL_KINDS`), by kind: a new kind is in
+     * neither list until somebody decides, and a spec fails until then.
      */
     resetSave(): Promise<void> {
         return this.db.replaceSave(() => this.resetLocalSave());
@@ -4099,10 +4154,18 @@ export class SaveService {
             { find(): { exec(): Promise<{ remove(): Promise<unknown> }[]> } } | undefined
         >;
 
+        // A name this build does not open is a wipe that did not happen, not
+        // one to skip: the four ledgers left `pmdLocal`'s place unwiped in
+        // silence the day their collections became its kinds (doc 74).
         const wipe = async (name: string) => {
             const collection = collections[name];
-            if (!collection) return;
+            if (!collection) throw new Error(`resetSave: the save has no ${name} collection to wipe`);
             const docs = await collection.find().exec();
+            await Promise.all(docs.map(d => d.remove()));
+        };
+        const { pmdLocal } = await this.db.collections();
+        const wipeKind = async (kind: PmdLocalKind) => {
+            const docs = await localRows(pmdLocal, kind).find();
             await Promise.all(docs.map(d => d.remove()));
         };
 
@@ -4117,15 +4180,12 @@ export class SaveService {
             'pmdStorage',
             'pmdMissions',
             'pmdProgress',
-            'pmdPendingGrants',
-            'pmdUnlockLedger',
-            'pmdFurnitureTransfers',
-            'pmdTrades',
             'pmdHome',
             'pmdTownRecords',
         ]) {
             await wipe(name);
         }
+        for (const kind of RESET_WIPES_LOCAL_KINDS) await wipeKind(kind);
     }
 
     // ─── money ───

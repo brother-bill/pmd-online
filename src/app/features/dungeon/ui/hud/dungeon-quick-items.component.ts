@@ -5,6 +5,7 @@ import {
     DestroyRef,
     ElementRef,
     afterNextRender,
+    afterRenderEffect,
     computed,
     inject,
     output,
@@ -209,12 +210,16 @@ import {
             </button>
             <span class="page-count" aria-hidden="true">{{ t('dungeon.hud.items.page', { page: page() + 1, total: pageCount() }) }}</span>
         </div>
-        <div class="system" data-hud-group="system">
+        <!-- Bag and Menu are ONE stop (doc 86 §2.1, §6 row 2): a roving
+             toolbar of two, Left and Right between them (settleSystemStop
+             keeps the one stop when an emptied bag disables Bag). -->
+        <div #system class="system" data-hud-group="system" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.system_aria')">
             <button
                 type="button"
                 libGameBtn
                 variant="secondary"
                 class="sys bag"
+                libRovingToolbarItem
                 [disabled]="bagEmpty()"
                 [attr.aria-label]="bagHint(t(bagEmpty() ? 'dungeon.hud.items.bag_empty_aria' : 'dungeon.hud.items.bag_aria', { count: bagCount() }))"
                 [title]="bagHint(bagEmpty() ? t('dungeon.hud.items.bag_empty') : t('dungeon.hud.items.bag'))"
@@ -229,6 +234,7 @@ import {
                 libGameBtn
                 variant="secondary"
                 class="sys menu"
+                libRovingToolbarItem
                 (mousedown)="$event.preventDefault()"
                 (click)="openMenu.emit()">
                 <app-hud-icon class="glyph" name="menu" />
@@ -541,6 +547,7 @@ export class DungeonQuickItemsComponent {
     private readonly dir = inject(Directionality, { optional: true });
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly strip = viewChild.required<ElementRef<HTMLElement>>('strip');
+    private readonly system = viewChild.required<ElementRef<HTMLElement>>('system');
 
     protected readonly INPUT_ACTIONS = INPUT_ACTIONS;
 
@@ -582,6 +589,27 @@ export class DungeonQuickItemsComponent {
             rightToLeft: () => this.dir?.value === 'rtl',
         });
         afterNextRender(() => destroyRef.onDestroy(swipe.attach(this.strip().nativeElement)));
+        afterRenderEffect(() => {
+            this.bagEmpty();
+            this.settleSystemStop();
+        });
+    }
+
+    /**
+     * Bag and Menu stay ONE Tab stop whatever the bag holds. The roving
+     * toolbar leaves a disabled item's tabindex alone, so a Bag that was the
+     * stop when the bag ran out would leave the pair with none (F6 and Tab
+     * would skip it), and a Bag the toolbar never saw enabled (its native 0)
+     * would come back as a second stop when the bag fills. A disabled Bag
+     * is therefore out of the order, and Menu is the stop while it is.
+     */
+    private settleSystemStop(): void {
+        const box = this.system().nativeElement;
+        const bag = box.querySelector<HTMLButtonElement>('.sys.bag');
+        const menu = box.querySelector<HTMLButtonElement>('.sys.menu');
+        if (!bag?.disabled || !menu) return;
+        bag.tabIndex = -1;
+        menu.tabIndex = 0;
     }
 
     protected t(key: string, params?: object): string {

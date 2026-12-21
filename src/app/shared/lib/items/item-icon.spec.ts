@@ -4,7 +4,9 @@ import { realFramesPerRow } from '../../../../testing/objects-manifest-stills';
 import { FLOWER_STAGE_STRIP_SHEETS } from '../../config/flower-genetics';
 import { FURNITURE_REGISTRY } from '../../config/furniture-registry';
 import { EGG_ART } from '../../config/egg-art.config';
-import { EGG_ITEM_ID, getItemDef } from '../../config/item-registry';
+import { EGG_ITEM_ID, ITEM_REGISTRY, getItemDef, isLookalike } from '../../config/item-registry';
+import { EXCLUSIVE_ITEM_ART, exclusiveItemTexture } from '../../config/exclusive-item-art.config';
+import { exclusiveItemId } from '../../config/exclusive-items/exclusive-item-id';
 import { SWATCH_LIST } from '../../config/swatch-registry';
 import { hasItemIcon, itemIconChain } from './item-icon';
 
@@ -64,6 +66,27 @@ describe('itemIconChain', () => {
         expect(itemIconChain(EGG_ITEM_ID).some(icon => icon.path === 'item/Egg.None.png')).toBe(false);
     });
 
+    it("draws a lookalike from its contributed icon, with its counterpart's sprite behind it", () => {
+        const drawn = Object.values(ITEM_REGISTRY).filter(def => def.lookalike?.icon);
+        expect(drawn.map(def => def.id).sort()).toEqual([
+            'dough_seed', 'gone_pebble', 'gravelyrock', 'mix_elixir', 'oren_berry',
+            'reviser_seed', 'slip_seed', 'via_seed', 'wander_gummi',
+        ]);
+        expect(itemIconChain('oren_berry')).toEqual([
+            { path: 'item/Berry_Oren.None.png', strip: false },
+            { path: 'item/Berry_Oran.None.png', strip: false },
+        ]);
+        for (const def of drawn) {
+            expect(def.lookalike!.icon, def.id).toMatch(/^item\/[A-Za-z0-9_]+\.None\.png$/);
+            expect(def.lookalike!.icon, def.id).not.toBe(`item/${def.texture}.png`);
+        }
+        // A lookalike nobody drew keeps its disguise sprite alone.
+        const undrawn = Object.values(ITEM_REGISTRY).filter(def => isLookalike(def) && !def.lookalike?.icon);
+        expect(undrawn.map(def => def.id).sort()).toEqual(['dropeye_seed', 'gaggle_specs', 'no_slip_cap', 'yray_specs']);
+        for (const def of undrawn) expect(itemIconChain(def.id)).toEqual([{ path: `item/${def.texture}.png`, strip: false }]);
+        expect(itemIconChain('plain_seed')).toEqual([{ path: `item/${getItemDef('plain_seed')!.texture}.png`, strip: false }]);
+    });
+
     it('has nothing for an id the registry does not know', () => {
         expect(itemIconChain('no_such_item')).toEqual([]);
         expect(hasItemIcon('no_such_item')).toBe(false);
@@ -117,4 +140,46 @@ describe('itemIconChain', () => {
         }
         expect(checked).toBeGreaterThan(50);
     });
+
+    /*
+     * An exclusive item (doc 88 §8 EX-7.3) has no art of its own beyond the
+     * item sprite its row names, and that row's `texture` comes from the
+     * art table (`exclusive-item-art.spec.ts`). So its whole chain is the
+     * table's key: nothing under its bag id (furniture, a swatch, the Egg)
+     * may put another picture ahead of it. Until EX-1 builds a row, a
+     * stand-in drawn the way the guard holds it to is put in place for the
+     * read and taken out again.
+     */
+    it("ends an exclusive item's chain at its table key, the only link", () => {
+        let checked = 0;
+        for (const art of EXCLUSIVE_ITEM_ART) {
+            const id = exclusiveItemId(art.name);
+            // A bag id another row already holds is the guard's list, not this.
+            if (ITEM_REGISTRY[id] && ITEM_REGISTRY[id].exclusive?.eosName !== art.name) continue;
+            expect(withExclusiveRow(art.name, () => itemIconChain(id)), art.name).toEqual([
+                { path: art.key, strip: false },
+            ]);
+            checked++;
+        }
+        expect(checked).toBeGreaterThan(900);
+        expect(withExclusiveRow('Red Silk', () => itemIconChain('red_silk'))).toEqual([
+            { path: 'item/Silk_Red.None.png', strip: false },
+        ]);
+    });
 });
+
+/**
+ * Reads with the exclusive item's registry row in place: the real one once
+ * EX-1 has built it, else a stand-in whose `texture` is the table's, as the
+ * guard holds every real row to.
+ */
+function withExclusiveRow<T>(eosName: string, read: () => T): T {
+    const id = exclusiveItemId(eosName);
+    if (ITEM_REGISTRY[id]) return read();
+    ITEM_REGISTRY[id] = { ...getItemDef('oran_berry')!, id, name: eosName, texture: exclusiveItemTexture(eosName) };
+    try {
+        return read();
+    } finally {
+        Reflect.deleteProperty(ITEM_REGISTRY, id);
+    }
+}

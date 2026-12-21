@@ -42,6 +42,7 @@ import { makeElementsVisible } from '../../../../../../testing/fakes/offset-pare
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
 import { SEEDED_DAILY_ID } from '../../../lib/seeded-run';
+import { SEEDED_BUILD_GENERATOR, seededGeneratorStatus, seededRunForKey } from '../../../lib/seeded-entry';
 import { defineCampaign } from '../../../../story/lib/campaign';
 import { clearStoryCampaigns, registerStoryCampaign } from '../../../../story/lib/campaign-registry';
 import { installBuiltInStoryCampaigns } from '../../../../story/lib/campaigns';
@@ -120,6 +121,13 @@ describe('SetOutDialogComponent', () => {
     let journalRows: StoryJournalRow[] = [];
     /** The seeded runs' record (doc 87 §4.4): none played unless a test says so. */
     let seeded: PmdSeededRecord = {};
+    /**
+     * The build's seeded generator (`SEEDED_BUILD_GENERATOR`): the one
+     * 2026-11-05 and 2026-W45 are pinned to, so the seeded rows read as a
+     * build that plays them whatever today's pins say (#7345).
+     */
+    const SPEC_DAY_GENERATOR = seededRunForKey('daily', '2026-11-05')!.generatorVersion;
+    let seededGenerator = SPEC_DAY_GENERATOR;
     const openJournal = vi.fn(async (_section?: string) => undefined);
     const outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
     /** The on-demand spawn tables (#4924), stood in: loaded unless a test says otherwise. */
@@ -145,6 +153,7 @@ describe('SetOutDialogComponent', () => {
         waitingRuns = [];
         journalRows = [];
         seeded = {};
+        seededGenerator = SPEC_DAY_GENERATOR;
         openJournal.mockClear();
         localStorage.removeItem('pmd:gate-notices-only');
         localStorage.removeItem('pmd:gate-money-warn-snoozed-until');
@@ -260,6 +269,7 @@ describe('SetOutDialogComponent', () => {
                 },
                 { provide: HANDBOOK, useValue: { openJournal } },
                 { provide: TownRecordsService, useValue: { seeded: async () => seeded } },
+                { provide: SEEDED_BUILD_GENERATOR, useFactory: () => seededGenerator },
             ],
         });
         service = TestBed.inject(DialogService);
@@ -529,6 +539,23 @@ describe('SetOutDialogComponent', () => {
             expect(pane().querySelector('[data-set-out-event="seeded-daily"]')!.textContent).toContain(
                 enInstant('set_out.seeded.panel.resume', { floor: 12 }),
             );
+        });
+
+        it('a build on a newer generator than the day\'s says why on the row and the panel, never open (#7345)', async () => {
+            onServerDay('2026-11-05T15:30:00Z', '2026-11-05', '2026-W45');
+            seededGenerator = SPEC_DAY_GENERATOR + 1;
+            const why = seededGeneratorStatus(enInstant, 'daily', '2026-11-05', seededGenerator);
+            expect(why).not.toBeNull();
+            await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            expect(row(/daily descent/i).textContent).toContain(why!);
+            expect(row(/daily descent/i).textContent).not.toContain(enText('set_out.seeded.status.open'));
+            row(/daily descent/i).click();
+            await settle();
+            const panel = pane().querySelector<HTMLElement>('[data-set-out-event="seeded-daily"]')!;
+            expect(panel.querySelector('[data-set-out-event-status]')!.textContent).toContain(why!);
+            expect(panel.textContent).not.toMatch(/reload/i);
         });
 
         it('opened for the Daily Descent (the board\'s notice), it starts on Events with that row under the cursor', async () => {

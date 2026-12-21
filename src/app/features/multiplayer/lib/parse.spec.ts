@@ -26,6 +26,7 @@ import { parsePresenceStatuses } from './party-status';
 import { TEAM_NAME_MAX_LENGTH } from '../../../shared/lib/team/team-name';
 import type { FloorEventBody, FloorIntent } from './protocol';
 import { MOVE_VIA_MAX } from './protocol';
+import { MISSION_MAX_TARGET_FLOOR } from '@singularity/pmd-contracts';
 import type { TableEvent, TableIntentEnvelope, TableSnapshot } from './seq-table';
 import { initialTableState } from './seq-table';
 import { DOJO_DEFAULT_RULESET } from './dojo-ruleset';
@@ -904,6 +905,14 @@ describe('parse gate — runStart', () => {
         }
     });
 
+    it('passes a resume\'s kept coat salt on the same rule (owner 2026-12-19)', () => {
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 5, coatSalt: 12345 })?.coatSalt).toBe(12345);
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 5 })).not.toHaveProperty('coatSalt');
+        for (const bad of [0, -5, 1.5, 0x80000000, '7', null, Number.NaN]) {
+            expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 5, coatSalt: bad })).toBeNull();
+        }
+    });
+
     it('passes an expedition’s public seed and its source as a pair (doc 87 §9.2.3)', () => {
         expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 9, publicSeed: -7, layoutSource: 'salted' })).toEqual({
             dungeonId: 'tiny-woods',
@@ -958,10 +967,17 @@ describe('parse gate — runStart', () => {
         })).toBeNull();
     });
 
+    it('passes a mission as deep as the schema allows (a rescue from a deep floor)', () => {
+        const deep = { ...mission, targetFloor: MISSION_MAX_TARGET_FLOOR };
+        expect(MISSION_MAX_TARGET_FLOOR).toBe(99);
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, missions: [deep] })?.missions).toEqual([deep]);
+    });
+
     it('refuses a mission list that is not a list of missions', () => {
         for (const missions of [
             'all of them',
-            [{ ...mission, targetFloor: 99 }],
+            [{ ...mission, targetFloor: MISSION_MAX_TARGET_FLOOR + 1 }],
+            [{ ...mission, targetFloor: 0 }],
             [{ ...mission, type: 'mint-me-an-item' }],
             [{ ...mission, reward: { money: -1, rp: 0 } }],
             [null],

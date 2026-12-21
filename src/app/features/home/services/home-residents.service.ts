@@ -6,6 +6,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { clampHomeTier } from '../../../shared/config/home.config';
 import { furnitureSetsIn } from '../lib/furniture-sets';
 import { resolveRoomEffects } from '../lib/room-effects';
+import { speciesVariantKey } from '../../story/lib/story-script';
 import type { RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { FurnitureSetId } from '../config/furniture-sets.config';
 import type { RoomMood } from '../../../shared/config/room-effects.config';
@@ -121,7 +122,7 @@ export class HomeResidentsService {
     /**
      * One line, chosen by the day key so moods rotate without any code
      * (doc 22 §7). Species variants follow doc 13 §13: the caller tries
-     * `<key>.species_<slug>` first and falls back to the plain key.
+     * `<key>_species_<slug>` first and falls back to the plain key.
      */
     lineKey(
         entry: PmdRosterEntry,
@@ -146,7 +147,7 @@ export class HomeResidentsService {
     }
 
     speciesVariantKey(key: string, species: string): string {
-        return `${key}.species_${species.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+        return speciesVariantKey(key, species);
     }
 }
 

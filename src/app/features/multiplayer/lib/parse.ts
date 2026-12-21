@@ -647,6 +647,9 @@ const sheetMoveRanks = (value: unknown): number[] | undefined =>
     Array.isArray(value) ? value.slice(0, MAX_MOVES).map(sheetMoveRank) : undefined;
 const stockpileCount = (value: unknown): number | null =>
     clampedInt(value, 0, PMD_VARIABLE_DAMAGE.maxStockpile);
+/** Rage Fist's hits: more than the power reads changes nothing, so they clamp there. */
+const hitsTakenCount = (value: unknown): number | null =>
+    clampedInt(value, 0, PMD_VARIABLE_DAMAGE.hitsTakenMaxHits);
 
 /**
  * The attacker's body (`CombatSheet`). Labels must be labels and lists must
@@ -709,6 +712,8 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     const iq = optional(raw['iq'], sheetStat);
     const stockpile = optional(raw['stockpile'], stockpileCount);
     const lastMoveFailed = optional(raw['lastMoveFailed'], flag);
+    const hitsTaken = optional(raw['hitsTaken'], hitsTakenCount);
+    const statsRose = optional(raw['statsRose'], flag);
     const pp = optional(raw['pp'], v =>
         list(v, MAX_MOVES, entry => {
             if (!isRecord(entry)) return null;
@@ -719,7 +724,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     );
     const moveRanks = sheetMoveRanks(raw['moveRanks']);
     if (bad(moves) || bad(moveLinks) || bad(charging) || bad(lastDamageTaken)) return null;
-    if (bad(iq) || bad(stockpile) || bad(lastMoveFailed) || bad(pp)) return null;
+    if (bad(iq) || bad(stockpile) || bad(lastMoveFailed) || bad(hitsTaken) || bad(statsRose) || bad(pp)) return null;
     const sheet: CombatSheet = {};
     for (const [key, value] of Object.entries({ ...labels, ...numbers })) {
         if (value !== undefined) (sheet as Record<string, unknown>)[key] = value;
@@ -753,6 +758,8 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     if (iq !== undefined) sheet.iq = iq;
     if (stockpile !== undefined) sheet.stockpile = stockpile;
     if (lastMoveFailed === true) sheet.lastMoveFailed = true;
+    if (hitsTaken) sheet.hitsTaken = hitsTaken;
+    if (statsRose === true) sheet.statsRose = true;
     if (pp !== undefined) sheet.pp = pp;
     if (moveRanks !== undefined) sheet.moveRanks = moveRanks;
     return sheet;
@@ -2342,7 +2349,8 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
  * it (a host on an older build) parses exactly as it always did.
  * `contentsSalt` is a positive int32 when present (`freshContentsSalt`);
  * anything else refuses the run start, because a follower that rolled
- * other contents than the party's would play a different floor.
+ * other contents than the party's would play a different floor. So is
+ * `coatSalt` (a resume's kept coats), on the same rule.
  *
  * `publicSeed` (an int32) and `layoutSource` (`LAYOUT_SOURCES`) travel as a
  * pair (doc 87 §9.2.3): one without the other, or an `'offline'` word whose
@@ -2357,6 +2365,7 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const partyVoteVersion = optional(raw['partyVoteVersion'], v => int(v, 0, 255));
     const floor = optional(raw['floor'], v => int(v, 1, Number.MAX_SAFE_INTEGER));
     const contentsSalt = optional(raw['contentsSalt'], v => int(v, 1, 0x7fffffff));
+    const coatSalt = optional(raw['coatSalt'], v => int(v, 1, 0x7fffffff));
     const raidWeekKey = optional(raw['raidWeekKey'], v => id(v));
     const missions = optional(raw['missions'], missionList);
     const plan = optional(raw['missionPlan'], missionPlan);
@@ -2368,13 +2377,14 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (dungeonId === null || runSeed === null) return null;
     if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
     if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
-    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
+    if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(coatSalt) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
     if (runId !== undefined) payload.runId = runId;
     if (partyVoteVersion !== undefined) payload.partyVoteVersion = partyVoteVersion;
     if (floor !== undefined) payload.floor = floor;
     if (contentsSalt !== undefined) payload.contentsSalt = contentsSalt;
+    if (coatSalt !== undefined) payload.coatSalt = coatSalt;
     if (publicSeed !== undefined && layoutSource !== undefined) {
         payload.publicSeed = publicSeed;
         payload.layoutSource = layoutSource;

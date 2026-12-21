@@ -1058,6 +1058,7 @@
         },
         "hub": {
             "party_missions": {
+                "gathering": "Reuniendo al grupo…",
                 "story_choice": "Tu grupo lleva distintas misiones secundarias aquí. ¿De quién es la misión secundaria que debe avanzar esta expedición?"
             },
             "raid": {
@@ -1203,7 +1204,16 @@
                         "keyboard": "Mantén {{sprint}} y pulsa {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
                         "gamepad": "Mantén {{sprint}} y pulsa {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo.",
                         "touch": "Mantén pulsado el botón {{sprint}} de la pantalla y toca {{attack}} para esperar un turno sin moverte ni atacar. Si mantienes los dos, descansas turno tras turno hasta tener los PS al máximo o ver a un enemigo."
-                    }
+                    },
+                    "enemy-near_species_charmander": "Mi cola parpadea. Hay un enemigo cerca. Quédate conmigo y fíjate en qué casilla pisas.",
+                    "enemy-near_species_squirtle": "Hay un enemigo cerca. Genial. Genial, genial, genial. Quédate conmigo y fíjate en qué casilla pisas.",
+                    "enemy-near_species_cyndaquil": "¡Fuuum! Perdón, hierba. Hay un enemigo cerca. Quédate conmigo y fíjate en qué casilla pisas.",
+                    "enemy-near_species_treecko": "Hay un enemigo cerca. Me da igual. …No me da igual. Quédate conmigo y fíjate en qué casilla pisas.",
+                    "enemy-near_species_torchic": "Hay un enemigo cerca. Me esponjo para parecer más alto. Quédate conmigo y fíjate en qué casilla pisas.",
+                    "enemy-near_species_mudkip": "Me hormiguea la aleta. Hay un enemigo cerca. Quédate conmigo y fíjate en qué casilla pisas.",
+                    "enemy-near_species_chimchar": "Hay un enemigo cerca. A que no llegas antes que yo. …Mejor quédate conmigo y fíjate en qué casilla pisas.",
+                    "enemy-near_species_shinx": "Veo a través de estos arbustos. Más o menos. Hay un enemigo cerca. Quédate conmigo y fíjate en qué casilla pisas.",
+                    "enemy-near_species_riolu": "Chis. Estoy escuchando. Hay un enemigo cerca. Quédate conmigo y fíjate en qué casilla pisas."
                 },
                 "room": {
                     "child-found": "¡Ah, hola! ¿Habéis venido a ayudarme a terminar?",
@@ -1281,7 +1291,9 @@
             },
             "alakazam": {
                 "react": {
-                    "1": "¡Es el Equipo Alakazam! ¡EL Equipo Alakazam! ¡Rango Oro! No vienen hasta aquí por NADA."
+                    "1": "¡Es el Equipo Alakazam! ¡EL Equipo Alakazam! ¡Rango Oro! No vienen hasta aquí por NADA.",
+                    "storage": "Mm. El Equipo Alakazam. Rango Oro. Su expediente está en el estante de arriba.",
+                    "bank": "El Equipo Alakazam. Rango Oro, y guardan su dinero conmigo. …Sí. Eso lo arreglé yo mismo."
                 },
                 "walk": {
                     "1": "…Este es el pueblo\ndel Bosque Diminuto.\nHm. Qué modesto.",
@@ -1345,7 +1357,18 @@
                     "1": "Vuestra acreditación: [item]una Insignia de Farero[/item]. El tablón de fuera publica los trabajos. Aceptad encargos. Mantened las cosas encendidas. Volved a casa."
                 },
                 "board": {
-                    "1": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! ¡Vamos, he visto uno de manzanas!"
+                    "1": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! ¡Vamos, he visto uno de manzanas!",
+                    "1_species_bulbasaur": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! ¡He visto uno de manzanas! Pronóstico: ¡soleado!",
+                    "1_species_charmander": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! ¡Mi cola dice que sí! ¡He visto uno de manzanas!",
+                    "1_species_pikachu": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! Estoy tranquilísimo. Chisp. ¡He visto uno de manzanas!",
+                    "1_species_chikorita": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! Ese huele a manzanas. ¡Me lo pido!",
+                    "1_species_totodile": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! He mordido la esquina. Es de verdad. ¡He visto uno de manzanas!",
+                    "1_species_torchic": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! Estoy que ardo. En sentido figurado. Y un poco literal. ¡Manzanas!",
+                    "1_species_turtwig": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! Primero, las manzanas. ¿Lo demás? Dale una estación.",
+                    "1_species_chimchar": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! A que no los lees más rápido que yo. ¡Manzanas! ¡Ja!",
+                    "1_species_piplup": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! No estoy dando saltitos. Soy digno. ¡Manzanas!",
+                    "1_species_riolu": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! No finjas que no te hace ilusión. Tu aura dice lo contrario. ¡Manzanas!",
+                    "1_species_phanpy": "¡El tablón! ¡Trabajos! ¡Para NOSOTROS! ¡Rodando! ¡He visto uno de manzanas!"
                 },
                 "tour": {
                     "ask": "Antes de los formularios: sois nuevos en el pueblo. ¿Os enseño los alrededores de camino al gremio? No está lejos. Intentaré no gritar.",
@@ -1552,7 +1575,19 @@
                     "1": "Algo brilla donde estaba el Guardián… ({{money}} Poké)"
                 },
                 "after": {
-                    "1": "…¿Nos acaba de poner deberes?"
+                    "1": "…¿Nos acaba de poner deberes?",
+                    "1_species_bulbasaur": "…¿Nos acaba de poner deberes? Ese plan lo califico de nublado.",
+                    "1_species_squirtle": "…¿Nos acaba de poner deberes? Genial. Genial, genial, genial.",
+                    "1_species_pikachu": "…¿Nos acaba de poner deberes? No tenía miedo. Chisp.",
+                    "1_species_chikorita": "…¿Nos acaba de poner deberes? Ese plan olía a corteza mojada.",
+                    "1_species_cyndaquil": "…¿Nos acaba de poner… ¡Fuuum! ¿Deberes? Perdón, suelo.",
+                    "1_species_totodile": "…¿Nos acaba de poner deberes? ¿Los muerdo? ¿Para comprobarlo?",
+                    "1_species_treecko": "…¿Nos acaba de poner deberes? Me da igual. …No me da igual. Importa.",
+                    "1_species_mudkip": "…¿Nos acaba de poner deberes? Me hormiguea la aleta. Eso nunca es bueno.",
+                    "1_species_turtwig": "…¿Nos acaba de poner deberes? Dale una estación. Ya me pondré.",
+                    "1_species_piplup": "…¿Nos acaba de poner deberes? ¿Perdona?",
+                    "1_species_shinx": "…¿Nos acaba de poner deberes? Lo he calado. Más o menos.",
+                    "1_species_phanpy": "…¿Nos acaba de poner deberes? Le echaría un chorro, pero es un Mewtwo."
                 }
             },
             "lugia": {
@@ -1856,6 +1891,15 @@
                         "1": "Una cosa más. Mis dos hermanos pasaron por aquí presumiendo de que habían ganado. Ninguno ganó. Llevo la cuenta desde antes de que esto fuera un desierto. Van empatados.",
                         "2": "Y un viejo granjero dice que le debo un favor. Tiene razón. Hoy en día todo se olvida muy deprisa. Me alegro de que eso no se olvidara."
                     }
+                },
+                "tiny-woods": {
+                    "intro": {
+                        "2": "¡Soy {{species}}! Guardián de este lugar y su director ejecutivo"
+                    },
+                    "snap": {
+                        "4": "¡SILENCIO, socio no solicitado! ¡¿OSAS PROFANAR ESTE LUGAR?!",
+                        "5": "PAGARÁS POR TU INSOLENCIA. A PLAZOS"
+                    }
                 }
             }
         },
@@ -2028,7 +2072,7 @@
                 "hint": "Hay una parcela registrada a nombre del gremio: Formulario 9-A, “vivienda, intención de”. Nadie presentó nunca la segunda página. Persian la presenta el día que el gremio acoge a un equipo nuevo; entonces el camino del oeste es tuyo. Firmado: Chansey",
                 "open": "La parcela está despejada y delimitada, cielo: al final del camino del oeste, saliendo recto de la plaza. Tu tienda ya está montada en ella.",
                 "closed": "Una cuerda cruza la verja, y un cartel desgastado: REGISTRADA, PENDIENTE DE… el resto se ha borrado. Chansey, archivando: “La escritura la entrega Persian, cielo, y solo lo hace cuando el gremio ha acogido a tu equipo como es debido. Después de tu ingreso, entonces.”",
-                "soon": "Chansey: “Este tablón es solo la copia del pueblo, cielo. La parcela está al final del camino del oeste. Sal de la plaza hacia el oeste, la verja está abierta. Ahora mismo hay en ella: tu tienda, el poste para visitar a otros equipos y hierba que ya admite muebles. Las paredes vienen de Persian: una escritura de cabaña, comprada en el banco con dinero ahorrado allí, es la primera estancia que puedes decorar por dentro. Formulario 9-A, página dos, presentado.”",
+                "soon": "Chansey: “Tu parcela está al final del camino del oeste, cielo: ya tiene tu tienda, un poste para visitar a otros equipos y hierba que admite muebles. Las paredes son la escritura de cabaña de Persian, comprada en el banco con dinero ahorrado allí; Formulario 9-A, página dos, presentado.”",
                 "notice": "AVISO: Se libera una (1) parcela para vivienda. HABRÁ papeleo correcto de por medio. Firmado: Chansey"
             },
             "appraisal": {
@@ -2066,17 +2110,17 @@
             "townsfolk": {
                 "lotad": {
                     "1": "Junto al puente la corriente es suave. Floto río arriba, floto río abajo, y otra vez arriba. Así es la vida.",
-                    "2": "Siempre se cae algo del puente. Manzanas, sobre todo. Una vez, una tarta entera de baya Aranja.",
+                    "2": "Siempre se cae algo del puente. Una vez, una tarta entera de baya Aranja. Espero la siguiente. Así es la vida.",
                     "3": "Río arriba el agua está más fría. Baja desde las colinas, más allá del camino del norte."
                 },
                 "sentret": {
                     "1": "Vigilo el camino del oeste. ¡Nada se me escapa! ...Salvo las siestas. Las siestas sí se me escapan.",
-                    "2": "Los hermanos Kecleon abren antes de que nadie se despierte. Nunca he conseguido llegar antes que ellos.",
+                    "2": "Los hermanos Kecleon han abierto antes que yo OTRA VEZ. ¡Nada se me escapa! …Salvo los hermanos Kecleon.",
                     "3": "¿Ves el hueco en la valla, al oeste? Ahí empieza un camino. Alguien debería recordar adónde lleva."
                 },
                 "starly": {
                     "1": "Desde esta valla se ve toda la plaza. ¡Todo el mundo va siempre con prisa a alguna parte!",
-                    "2": "Los árboles de ese bosquecillo amurallado son más viejos que el pueblo. No se puede posar nadie en ellos. Lo comprobé.",
+                    "2": "Los árboles del bosquecillo son más viejos que el pueblo, y nadie puede posarse en ellos. Quiero hablar con esa norma. ¡Pío! Perdón. La costumbre.",
                     "3": "¡Pío! Perdón. La costumbre."
                 },
                 "pachirisu": {
@@ -2088,12 +2132,12 @@
                 },
                 "buizel": {
                     "1": "¿Te vas de expedición? La puerta de la mazmorra está aquí mismo, camino abajo. Te echaría una carrera, pero acabo de comer.",
-                    "2": "Una vez intenté hacer largos en el foso del norte. Resulta que al pueblo le gusta el foso en calma.",
+                    "2": "Al pueblo le gusta el foso en calma. Montaría una buena ola de protestas, pero acabo de comer.",
                     "3": "Chansey dice que un buen equipo pasa por el Registro antes de salir. Siempre quiero hacerlo y siempre se me pasa."
                 },
                 "shroomish": {
                     "1": "Bajo estos setos se está fresquito y húmedo. Perfecto, la verdad. ¡Pero no me pises!",
-                    "2": "El bosque al sur de aquí no se acaba nunca. Allí crecen cosas que no crecen en ningún otro sitio.",
+                    "2": "Otra vez sol. Qué grosero. El bosque del sur se queda con toda la lluvia. ¡Pero no me pises!",
                     "3": "Cuando llueve, Kangaskhan me deja esperar junto a su almacén. Es así de amable."
                 },
                 "cultivator": {
@@ -3279,6 +3323,12 @@
                 "select_hint": "Modo marcar: pulsa Pokémon para marcarlos y luego Liberar.",
                 "select_on": "Modo marcar activado. Pulsar un Pokémon lo marca para liberarlo.",
                 "select_off": "Modo marcar desactivado. Marcas borradas.",
+                "select_page": "Marcar esta página",
+                "unselect_page": "Desmarcar esta página",
+                "select_page_done": "{{count}} Pokémon de esta página marcados para liberar.",
+                "select_page_done_starred": "{{count}} Pokémon de esta página marcados para liberar. Los Pokémon con estrella no se marcaron: pulsa uno para marcarlo.",
+                "select_page_none": "En esta página no se marca a nadie de una vez. Los Pokémon con estrella y el equipo se marcan uno a uno.",
+                "unselect_page_done": "Marcas de esta página borradas.",
                 "button_count": "Liberar ({{count}})",
                 "refused_leader": "El líder no se puede liberar. Antes, nombra líder a otro Pokémon.",
                 "done_stored": "{{count}} Pokémon liberados. Sus objetos fueron al almacén: {{items}}."
@@ -6347,7 +6397,8 @@
             },
             "kecleon-stones": {
                 "1": "Megapiedras. Muy raras, muy pesadas y no a ochenta. Aquí nada está a ochenta.",
-                "2": "Mis hermanos no las venden. Mis hermanos no pueden ni levantarlas."
+                "2": "Mis hermanos no las venden. Mis hermanos no pueden ni levantarlas.",
+                "3": "¿Una baya? ¿Muy rara? No. ¿Muy pesada? No. El siguiente."
             },
             "persian-chansey-filing": {
                 "1": "Chansey. Has archivado los recibos de los faroles del gremio en la F.",
@@ -6417,12 +6468,12 @@
                 "2": "Le dije que es una promesa con una puerta. Lo apuntó."
             },
             "wobbuffet-job": {
-                "1": "Yo no te digo quién eres. Te lo pregunto. Ese es todo mi trabajo.",
-                "2": "Xatu se lo dice. Eso no es el trabajo. Eso es el final del trabajo."
+                "1": "Yo no te digo quién eres. Te lo pregunto. Ese es todo mi trabajo, ¿no?",
+                "2": "Xatu se lo dice. Entonces, ¿qué queda por preguntar?"
             },
             "wobbuffet-unasked": {
-                "1": "Nunca nadie me ha preguntado quién soy.",
-                "2": "…Respondería. Tendría que pensarlo. Pero respondería."
+                "1": "Nunca nadie me ha preguntado quién soy. ¿Por qué será?",
+                "2": "…Respondería. Tendría que pensarlo. ¿Esperarías?"
             },
             "munchlax-tell": {
                 "1": "Yo no me delato. Todos dicen que se me nota. No se me nota.",
@@ -6488,16 +6539,17 @@
             },
             "sudowoodo-tree": {
                 "1": "…Frus, frus. Ha sido el viento. Aquí no hay más que un árbol normal que vende sillas.",
-                "2": "Todas las sillas de mi estante son de madera de verdad. Yo también. Pregunta a quien quieras. Pero sin regadera."
+                "2": "Todas las sillas de mi estante son de madera de verdad. Yo también. Pregunta a quien quieras. Pero sin regadera.",
+                "3": "…Frus, frus. Otra vez el viento. Deja la regadera, por favor."
             },
             "smeargle-brushstrokes": {
-                "1": "Cada piedra y cada hoja de este recinto es una pincelada, si miras con la atención suficiente."
+                "1": "Cada piedra de este recinto es una pincelada. Algunas son mías. Firmado, Smeargle."
             },
             "smeargle-xatu": {
                 "1": "Estoy pintando de memoria la casa de Xatu. Hasta de memoria me devuelve la mirada. Distrae muchísimo."
             },
             "smeargle-dusk": {
-                "1": "Al atardecer toda la hilera de puestos se vuelve dorada. Vivo para esa hora."
+                "1": "Al atardecer, toda la hilera de puestos se vuelve dorada durante once minutos. Yo necesito doce. Firmado, Smeargle."
             },
             "smeargle-studio": {
                 "1": "¿Un estilo nuevo? Pasa por el mostrador. Pinto gratis. Firmado, Smeargle."
@@ -6545,6 +6597,9 @@
                 "2": "Setenta y cinco.",
                 "3": "…Ochenta, entonces.",
                 "4": "Vale."
+            },
+            "munchlax-fence": {
+                "1": "La valla ha vuelto a ganar. La valla hace trampas. Al mejor de cinco, valla."
             }
         },
         "grant": {
@@ -8109,7 +8164,7 @@
                 "sleep": "No puede actuar hasta que despierte.",
                 "poison": "{{damage}} PS el próximo turno y luego cada {{turns}} turnos. Sin recuperación natural de PS.",
                 "badPoison": "{{damage}} PS el próximo turno y luego cada {{turns}} turnos. Sin recuperación natural de PS.",
-                "burn": "{{damage}} PS cada {{turns}} turnos, y los movimientos físicos hacen ×{{scalar}}.",
+                "burn": "{{damage}} PS el próximo turno y luego cada {{turns}} turnos. Cada golpe que asesta hace alrededor de ×{{scalar}}.",
                 "paralysis": "{{percent}}% de probabilidad de perder el turno.",
                 "freeze": "No puede actuar hasta que se descongele.",
                 "confusion": "{{percent}}% de probabilidad de que la acción elegida vaya a otra parte.",
@@ -8124,7 +8179,7 @@
                 "safeguard": "No le puede afectar ningún nuevo problema de estado.",
                 "mist": "Los enemigos no pueden bajar sus características.",
                 "leechSeed": "{{damage}} PS para quien lo sembró cada {{turns}} turnos mientras esté cerca.",
-                "curse": "{{damage}} PS cada {{turns}} turnos.",
+                "curse": "Pierde el {{percent}}% de sus PS máximos cada {{turns}} turnos.",
                 "taunt": "Solo movimientos de daño: rechaza cualquier movimiento de estado.",
                 "encore": "Obligado a usar {{move}}.",
                 "infatuation": "{{percent}}% de probabilidad de saltarse el turno.",
@@ -8146,6 +8201,7 @@
                 "counter": "Los movimientos físicos que lo golpean vuelven contra quien los usó.",
                 "mirrorCoat": "Los movimientos especiales de un rival adyacente vuelven contra él.",
                 "metalBurst": "La mitad de cada golpe de un rival adyacente vuelve contra él.",
+                "shellTrap": "Hasta su próximo turno, un golpe físico de un rival adyacente activa su Trampa Coraza contra todos los rivales a su alrededor.",
                 "aquaRing": "Recupera {{heal}} PS cada {{turns}} turnos.",
                 "destinyBond": "Recibe el mismo daño que quien lo vinculó.",
                 "enduring": "Un golpe que lo debilitaría lo deja con 1 PS.",
@@ -8164,7 +8220,10 @@
                 "matBlock": "Rechaza los movimientos que causan daño de otros Pokémon.",
                 "dropeye": "Ve {{tiles}} casillas a su alrededor, incluso en una sala (en un piso oscuro, la distancia de ese piso). El mapa sigue funcionando.",
                 "slip": "Camina sobre el agua. La lava y los abismos siguen cerrados.",
-                "charged": "Su próximo movimiento de tipo Eléctrico causa x{{scalar}} de daño."
+                "charged": "Su próximo movimiento de tipo Eléctrico causa x{{scalar}} de daño.",
+                "throatChop": "No puede usar movimientos de sonido.",
+                "wideOpen": "Hasta su próximo turno, todos los movimientos contra él aciertan y causan x{{scalar}} de daño.",
+                "grounded": "Retenido en el suelo: los movimientos de tipo Tierra lo alcanzan."
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
@@ -8262,7 +8321,7 @@
                 "reset": "Volver al primer piso de un jugador nuevo",
                 "result": "Resultado",
                 "steps": "Paso a paso",
-                "not-counted": "No se cuentan aquí: habilidades de CI, PS bajos, problemas de estado distintos de la quemadura ni efectos del piso. Un movimiento que falla no hace nada.",
+                "not-counted": "No se cuentan aquí: habilidades de CI, PS bajos, problemas de estado distintos de la quemadura, Desprotegido o el derribo ni efectos del piso. Un movimiento que falla no hace nada.",
                 "error": "No se pudo calcular este enfrentamiento. Prueba otro movimiento.",
                 "summary": {
                     "matchup": "{{attacker}} de nivel {{attackerLevel}} ({{attackerTypes}}) usa {{move}} ({{moveType}}) contra {{defender}} de nivel {{defenderLevel}} ({{defenderTypes}}).",
@@ -8333,7 +8392,7 @@
                         "move-rank": "El rango del movimiento: ×{{factor}} = {{value}}."
                     },
                     "spread": "Variación al azar: {{base}} × del 87,5 % al 112,5 % va de {{low}} a {{high}}. Redondeadas hacia abajo, como mínimo 1, las 16 tiradas posibles van de {{min}} a {{max}}, y se elige una al azar.",
-                    "burn": "Quemadura: un movimiento físico hace ×{{factor}}, redondeado hacia abajo: de {{min}} a {{max}}.",
+                    "burn": "Quemadura: cada golpe hace ×{{numerator}}/256 (alrededor de ×{{factor}}), redondeado hacia abajo: de {{min}} a {{max}}.",
                     "tuning": {
                         "wild": "Un enemigo golpea a tu equipo: ×{{factor}}, redondeado, como mínimo 1: de {{min}} a {{max}}.",
                         "ranged": "Un enemigo golpea a tu equipo a distancia: ×{{factor}}, y ×{{ranged}} más por ser un movimiento a distancia, redondeado, como mínimo 1: de {{min}} a {{max}}.",
@@ -8348,7 +8407,8 @@
                         "no-effect": "{{move}} no afecta a {{defender}}, así que el golpe no hace nada.",
                         "absorbed": "{{ability}} de {{defender}} absorbe {{move}}, así que el golpe no hace nada.",
                         "wonder-guard": "Superguarda de {{defender}} detiene todo golpe que no sea supereficaz, así que este no hace nada."
-                    }
+                    },
+                    "wide-open": "{{defender}} está desprotegido: ×{{factor}}, redondeado hacia abajo: de {{min}} a {{max}}."
                 },
                 "type": {
                     "normal": "Normal",
@@ -8371,7 +8431,9 @@
                     "fairy": "Hada",
                     "stellar": "Astral",
                     "unknown": "???"
-                }
+                },
+                "wide-open": "El defensor está desprotegido (usó Asalto Espadón)",
+                "grounded": "El defensor está derribado (lo golpeó Antiaéreo)"
             },
             "floorGeneration": {
                 "intro": "Cada piso se crea de nuevo a partir de su semilla al llegar. Esta tabla se lee del propio generador de pisos del juego, así que cambia cuando cambia el juego. El nivel de una mazmorra es su nivel recomendado.",
@@ -8381,7 +8443,7 @@
                 "notesHeading": "Conviene saber",
                 "note": {
                     "ranges": "Un rango significa que cada piso sortea su propio número dentro de él.",
-                    "shopFirst": "Cada piso sortea primero una Tienda de Kecleon, y un piso con tienda nunca tiene Casa Monstruo. Una Casa Monstruo es una sala con sus propios objetos, además de las cantidades de arriba, y también trampas donde el piso pone trampas, así que una sala llena de objetos es la señal. Entra en ella y sus Pokémon caen desde arriba.",
+                    "shopFirst": "Cada piso sortea primero una Tienda de Kecleon, y un piso con tienda nunca tiene Casa Monstruo. Una Casa Monstruo es una sala con sus propios objetos, además de las cantidades de arriba, y algunas trampas propias donde su fila lo indica, así que una sala llena de objetos es la señal. Entra en ella y sus Pokémon caen desde arriba.",
                     "money": "Más o menos el {{percent}}% de lo que hay en el suelo son montones de Poké.",
                     "terrain": "Los lagos y ríos son el agua, la lava o el abismo de la propia mazmorra. Solo sustituyen roca, así que nunca inundan una sala ni el camino a la escalera.",
                     "hiddenStairs": "Nunca hay escalera oculta en el piso anterior a un jefe.",
@@ -8409,6 +8471,7 @@
                     "traps": "Trampas y losas maravilla",
                     "wonderTile": "Losa maravilla extra",
                     "monsterHouse": "Casa Monstruo",
+                    "houseTraps": "Trampas en una Casa Monstruo",
                     "shop": "Tienda de Kecleon",
                     "items": "Objetos y Poké en el suelo",
                     "buried": "Objetos enterrados en las paredes",
@@ -10389,22 +10452,22 @@
         "quest": {
             "whismur-lost-sibling": {
                 "intro": {
-                    "1": "Whismur: “M-mi hermanito se metió en el Bosque Diminuto persiguiendo una baya…”",
-                    "2": "Whismur: “La banda de Bidoof anda revuelta desde que la derrotasteis. ¡Por favor, traed a mi hermanito a casa!”"
+                    "1": "Whismur: “M-m-mi hermanito se metió en el Bosque Diminuto persiguiendo una baya. ¡Y AHORA SE HA PERDIDO! P-perdón.”",
+                    "2": "Whismur: “L-la banda de Bidoof anda revuelta desde que la derrotasteis. ¡TRAED A MI HERMANITO A CASA! P-perdón. Por favor.”"
                 },
                 "outro": {
-                    "1": "Whismur: “¡Lo habéis encontrado! ¡Gracias, gracias!”",
+                    "1": "Whismur: “¡L-lo habéis encontrado! ¡GRACIAS! P-perdón. Gracias.”",
                     "2": "La familia Whismur lo celebra. La fama de vuestro equipo se extiende."
                 }
             },
             "whismur-frosty-echo": {
                 "intro": {
-                    "1": "Whismur: “Mi hermanito jura que oyó cantar a un pájaro gigante sobre el Bosque Helado…”",
-                    "2": "Whismur: “Algo brillante cayó por donde pasó volando. ¿Podríais encontrarlo por nosotros?”"
+                    "1": "Whismur: “M-mi hermanito jura que oyó CANTAR a un pájaro gigante sobre el Bosque Helado…”",
+                    "2": "Whismur: “A-algo BRILLANTE cayó por donde pasó volando. ¿P-podríais encontrarlo por nosotros?”"
                 },
                 "outro": {
-                    "1": "Whismur: “¡Un amuleto con forma de pluma! Qué bonito…”",
-                    "2": "Whismur: “Quedaos la recompensa. Os habéis ganado un amigo para toda la vida.”"
+                    "1": "Whismur: “¡Un amuleto con f-forma de pluma! ¡QUÉ BONITO! P-perdón. Qué bonito…”",
+                    "2": "Whismur: “Q-quedaos la recompensa. Os habéis ganado un AMIGO PARA TODA LA VIDA.”"
                 }
             },
             "poochyena-outlaw": {
@@ -10419,11 +10482,11 @@
             },
             "torchic-blaze-walk": {
                 "intro": {
-                    "1": "Torchic: “¡Quiero ver la cima donde ardió Moltres! Pero si voy solo, acabaré asado…”",
-                    "2": "Torchic: “Acompañadme a subir el Monte Ígneo. Prometo no retrasaros. Mucho.”"
+                    "1": "Torchic: “¡Quiero ver la cima donde ardió Moltres! Si voy solo, acabaré asado, pero no tengo miedo. …Mucho.”",
+                    "2": "Torchic: “Acompañadme a subir el Monte Ígneo. Prometo no retrasaros. …Mucho.”"
                 },
                 "outro": {
-                    "1": "Torchic: “¡La cima! ¡Las brasas! ¡No lo olvidaré jamás!”",
+                    "1": "Torchic: “¡La cima! ¡Las brasas! No lo olvidaré jamás. …Mucho. ¡No, jamás!”",
                     "2": "Torchic vuelve a casa pavoneándose con el doble de brillo. Vuestro rango crece con la historia."
                 }
             },
@@ -17270,7 +17333,8 @@
                 "loading": "Leyendo la ficha del Gremio…",
                 "founded": "Fundado en {{date}}",
                 "facts": "Registros",
-                "rescues": "Rescates confirmados",
+                "rescues": "Rescates",
+                "rescues-note": "Rescates: cada SOS del tablón por el que un miembro cobró, incluso de antes de unirse. Los códigos de rescate no cuentan.",
                 "raids": "Recompensas de incursión",
                 "roster": "Miembros",
                 "team": "Equipo {{team}}",
@@ -19343,6 +19407,7 @@
                 "speed-slow-faded": "¡{{name}} ya no se mueve tan lento!",
                 "mega-ended": "{{name}} ya no es {{forme}}: se le quitó la megapiedra.",
                 "mega-evolved": "¡{{name}} megaevolucionó en {{forme}}!",
+                "mega-no-art": "{{forme}} aún no tiene sprite, así que {{name}} conserva el aspecto de {{species}}.",
                 "forme-changed": "¡{{name}} cambió a su {{forme}}!",
                 "bide-storing": "¡{{name}} está acumulando energía!",
                 "beat-up": "¡{{name}} llamó a su equipo! ¡Acudieron {{count}}!",
@@ -19364,6 +19429,7 @@
                 "psyched-up": "¡{{name}} copió los cambios de características de {{target}}!",
                 "spite": "¡{{move}} de {{name}} perdió todos sus PP!",
                 "stages-inverted": "¡Los cambios de características de {{name}} se invirtieron!",
+                "stages-stolen": "¡{{name}} robó las mejoras de características de {{target}}!",
                 "stages-swapped": "¡{{name}} intercambió sus cambios de características con {{target}}!",
                 "stats-reset": "¡Se eliminaron los cambios de características de {{name}}!",
                 "teleported": "¡{{name}} se teletransportó!",
@@ -19462,6 +19528,7 @@
                 "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}.",
                 "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar.",
                 "dropped-carried": "¡A {{name}} se le cayó {{item}}!",
+                "pay-day-dropped": "¡A {{name}} se le cayeron {{amount}} Poké!",
                 "wild-picked-up": "¡{{name}} recogió {{item}}!"
             },
             "status": {
@@ -19655,6 +19722,11 @@
                     "expired": "El Repr. Metal de {{name}} se desvaneció.",
                     "reflected": "¡El Repr. Metal de {{source}} devolvió el golpe! ¡{{name}} recibió {{amount}} de daño!"
                 },
+                "shellTrap": {
+                    "applied": "¡{{name}} preparó una Trampa Coraza!",
+                    "expired": "La Trampa Coraza de {{name}} no llegó a activarse.",
+                    "sprung": "¡La Trampa Coraza de {{name}} se activó!"
+                },
                 "aquaRing": {
                     "applied": "¡{{name}} se rodeó de un velo de agua!",
                     "expired": "El Acua Aro de {{name}} se desvaneció.",
@@ -19735,6 +19807,18 @@
                 "charged": {
                     "applied": "¡{{name}} está cargado de energía!",
                     "expired": "¡{{name}} libera la energía acumulada!"
+                },
+                "throatChop": {
+                    "applied": "¡{{name}} no puede usar movimientos de sonido!",
+                    "expired": "{{name}} vuelve a tener la garganta libre."
+                },
+                "wideOpen": {
+                    "applied": "¡{{name}} ha quedado desprotegido!",
+                    "expired": "{{name}} ya no está desprotegido."
+                },
+                "grounded": {
+                    "applied": "¡{{name}} cayó al suelo!",
+                    "expired": "{{name}} puede volver a elevarse."
                 }
             },
             "move": {
@@ -19755,6 +19839,7 @@
                 "tormented": "¡{{name}} sufre Tormento! ¡No puede usar {{move}} dos veces seguidas!",
                 "link-moved": "{{second}} pasa a la casilla {{slot}}, debajo de {{first}}, para enlazarse con él.",
                 "rank-up": "¡{{move}} ha subido al Rango {{rank}}!",
+                "throat-chopped": "¡{{name}} sufre Golpe Mordaza! ¡No puede usar {{move}}!",
                 "repeat-locked": "¡{{name}} no puede usar {{move}} dos veces seguidas!"
             },
             "bag": {
@@ -20177,7 +20262,8 @@
                 "page": "{{page}}/{{total}}",
                 "page_quick": "Ranuras rápidas {{from}} a {{to}}, página {{page}} de {{total}}",
                 "page_bag": "Resto de la bolsa, página {{page}} de {{total}}",
-                "page_hint": "{{label}} ({{key}} o {{pad}})"
+                "page_hint": "{{label}} ({{key}} o {{pad}})",
+                "system_aria": "Bolsa y menú"
             },
             "leader": {
                 "aria": "{{name}}, tú"
@@ -20212,6 +20298,7 @@
                     "taunt": "Mofa",
                     "terrified": "Aterrorizado",
                     "torment": "Tormento",
+                    "throatChop": "Golpe Mordaza",
                     "repeatLockout": "Recién usado"
                 },
                 "locked_aria": {
@@ -20221,6 +20308,7 @@
                     "taunt": "Mofa: solo se pueden usar movimientos de daño",
                     "terrified": "Aterrorizado: solo se pueden usar movimientos de estado",
                     "torment": "Tormento: no se puede usar dos veces seguidas",
+                    "throatChop": "Golpe Mordaza: no se pueden usar movimientos de sonido",
                     "repeatLockout": "Recién usado: no se puede usar dos veces seguidas"
                 },
                 "more": "Más",
@@ -20263,7 +20351,10 @@
                 "fold": "Encargos",
                 "none": "No has aceptado encargos. El tablón de la plaza tiene algunos.",
                 "title": "Encargos {{done}}/{{taken}}",
-                "title_aria": "Encargos: {{done}} de {{taken}} cumplidos"
+                "title_aria": "Encargos: {{done}} de {{taken}} cumplidos",
+                "scroll_up": "Desplazar los encargos hacia arriba",
+                "scroll_down": "Desplazar los encargos hacia abajo",
+                "scroll_hint": "Hay más encargos de los que caben: las flechas o la cruceta desplazan la lista."
             },
             "side": {
                 "aria": "Equipo",
@@ -20302,7 +20393,7 @@
             },
             "map": {
                 "label": "Mapa del piso: camina a un punto",
-                "hint": "Haz clic o toca un punto para caminar hasta él. O mueve el cursor con las flechas o la cruceta y pulsa Intro, Espacio o Ⓐ para caminar hasta allí. Esc o Ⓑ vuelve.",
+                "hint": "Haz clic o toca un punto para caminar hasta él. O pulsa Intro, Espacio o Ⓐ para mostrar el cursor, muévelo con las flechas o la cruceta y vuelve a pulsar Intro, Espacio o Ⓐ para caminar hasta allí. Esc o Ⓑ quita el cursor.",
                 "cursor": "{{where}}: {{what}}",
                 "joiner": ", ",
                 "east": "{{n}} al este",
@@ -20400,6 +20491,7 @@
                 "counter": "Contraataque",
                 "mirrorCoat": "Manto Espejo",
                 "metalBurst": "Represión Metal",
+                "shellTrap": "Trampa Coraza",
                 "aquaRing": "Acua Aro",
                 "destinyBond": "Mismo Destino",
                 "enduring": "Aguante",
@@ -20418,7 +20510,10 @@
                 "matBlock": "Escudo Tatami",
                 "dropeye": "Vista nublada",
                 "slip": "Caminaguas",
-                "charged": "Cargado"
+                "charged": "Cargado",
+                "throatChop": "Golpe Mordaza",
+                "wideOpen": "Desprotegido",
+                "grounded": "Derribado"
             }
         },
         "name": {
@@ -20538,6 +20633,9 @@
             "refuse": {
                 "daily-generator": "Esta versión juega otra edición del Descenso diario de hoy (gen {{build}}; la de hoy es gen {{run}}), así que sus pisos saldrían distintos. Recarga para actualizar.",
                 "weekly-generator": "Esta versión juega otra edición de la Prueba semanal de esta semana (gen {{build}}; la de esta semana es gen {{run}}), así que sus pisos saldrían distintos. Recarga para actualizar.",
+                "daily-generator-newer": "El Descenso diario de hoy todavía se juega con los pisos anteriores (gen {{run}}), y esta versión crea pisos nuevos (gen {{build}}), así que no puede jugar la partida de hoy. Sus pisos empiezan con el Descenso diario del {{date}}.",
+                "weekly-generator-newer": "La Prueba semanal de esta semana todavía se juega con los pisos anteriores (gen {{run}}), y esta versión crea pisos nuevos (gen {{build}}), así que no puede jugar la de esta semana. Sus pisos empiezan con la Prueba semanal de la semana del {{date}}.",
+                "newer-undated": "Esta partida todavía se juega con los pisos anteriores (gen {{run}}), y esta versión crea pisos nuevos (gen {{build}}), así que no puede jugarla. Ninguna partida con los pisos de esta versión tiene fecha todavía.",
                 "unknown-dungeon": "Esta versión no conoce una de las mazmorras de la partida ({{dungeon}}), así que no puede crear sus pisos. Recarga para actualizar."
             },
             "give-up": {
@@ -21366,7 +21464,11 @@
                 "in_progress": "Intento en curso: S{{floor}}",
                 "played": "Jugado hoy: S{{floor}} · {{time}}",
                 "weekly_best": "Mejor de la semana: S{{floor}} · {{time}}",
-                "weekly_none": "Ningún intento terminado esta semana"
+                "weekly_none": "Ningún intento terminado esta semana",
+                "older": "Esta versión está desactualizada para esta partida. Recarga para actualizar",
+                "newer_daily": "La partida de hoy usa los pisos anteriores. Esta versión juega desde el {{date}}",
+                "newer_weekly": "La partida de esta semana usa los pisos anteriores. Esta versión juega desde la semana del {{date}}",
+                "newer_undated": "Esta partida usa los pisos anteriores. Los pisos de esta versión aún no tienen fecha"
             },
             "panel": {
                 "heading_daily": "Sobre el Descenso diario",

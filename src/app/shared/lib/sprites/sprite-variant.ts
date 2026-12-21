@@ -71,10 +71,14 @@ export type MegaRule =
     /** Cutscenes, menus, the evolution scene: the base forme, whatever it holds. */
     | 'never'
     /**
-     * The forme its own held stone gives. No dungeon body uses it: only the
-     * leader Mega Evolves (owner, 2026-12-04), and a party ally holding its
-     * stone stays in its base forme. Town uses it for the leader's look: it
-     * walks the town as that forme, visual only (owner, 2026-12-04).
+     * The forme its own held stone gives. No dungeon body uses it: holding
+     * the stone is not being Mega. A dungeon body is Mega only after the
+     * "Mega Evolve" action, which is the leader's, and it stays Mega as an
+     * ally after a leader switch (owner, 2026-12-20; its coat is spread in
+     * from its carry, never read off the stone). A partner that never led
+     * stays in its base forme whatever it holds. Town uses it for the
+     * leader's look: it walks the town as that forme, visual only (owner,
+     * 2026-12-04).
      */
     | 'held-stone'
     /**
@@ -396,4 +400,24 @@ export function drawnVariantId(
     const standIn = base !== undefined && base !== manifest.default_variant && !want?.form;
     const asked = standIn ? { ...want, form: base.split('/')[0] } : want;
     return pickSpriteVariant(manifestVariants(manifest), asked)?.id ?? base;
+}
+
+/**
+ * Whether `manifest` draws the Mega `want.mega` ('Mega', 'Mega-X', 'Mega-Y')
+ * in art of its own: the variant `drawnVariantId` picks for it is a Mega
+ * by its NAME (`variantTraits`), never by the CDN's flags. False when it
+ * falls back to the base species, as Mega Charizard Y and Mega Scizor do
+ * (`mega-sprite-sets.spec.ts`, the `no mega art` rows), which is what the
+ * dungeon log's `mega-no-art` line says out loud (#7348).
+ *
+ * A shiny whose Mega has only plain art still counts as drawn: it wears the
+ * plain Mega, so its look does change.
+ */
+export function drawsMegaArt(
+    manifest: SpriteVariantManifest,
+    want: { mega: string; shiny?: boolean },
+): boolean {
+    const id = drawnVariantId(manifest, { mega: want.mega, ...(want.shiny ? { shiny: true } : {}) });
+    const drawn = id === undefined ? undefined : manifest.variants[id];
+    return drawn !== undefined && variantTraits(drawn.metadata).mega;
 }

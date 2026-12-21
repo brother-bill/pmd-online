@@ -515,7 +515,7 @@ export const pmdStorageSchema = {
  * were already flushed from the device that made them, and the ones that were
  * not are that device's to deliver.
  */
-export const pmdUnlockLedgerSchema = {
+const pmdUnlockLedgerSchema = {
     version: 0,
     primaryKey: 'id',
     type: 'object',
@@ -582,7 +582,7 @@ export const pmdUnlockLedgerSchema = {
  * api-time redeploy to carry it), because a pending grant is an in-flight
  * UI transaction, not durable player property.
  */
-export const pmdPendingGrantSchema = {
+const pmdPendingGrantSchema = {
     version: 0,
     primaryKey: 'id',
     type: 'object',
@@ -654,7 +654,7 @@ export const pmdPendingGrantSchema = {
  * Local-only, like the grant ledger: an in-flight transfer is not durable
  * player property and never enters the sync blob.
  */
-export const pmdFurnitureTransferSchema = {
+const pmdFurnitureTransferSchema = {
     version: 0,
     primaryKey: 'id',
     type: 'object',
@@ -732,7 +732,7 @@ export const pmdFurnitureTransferSchema = {
  * the sync blob. An in-flight hand-over is not durable player property, and
  * pmd-contracts would need an api-time redeploy to carry it.
  */
-export const pmdTradeSchema = {
+const pmdTradeSchema = {
     version: 0,
     primaryKey: 'id',
     type: 'object',
@@ -817,7 +817,7 @@ export const pmdTradeSchema = {
  * restore onto a second device must not make it the first device's install.
  * `resetSave` keeps it as well: starting a new save is the same install.
  */
-export const pmdInstallSchema = {
+const pmdInstallSchema = {
     version: 0,
     primaryKey: 'id',
     type: 'object',
@@ -984,7 +984,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 19,
+    version: 20,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1173,6 +1173,20 @@ export const pmdRunStateSchema = {
                 moveLinks: { type: 'array', maxItems: 3, items: { type: 'boolean' } },
             },
             required: ['id', 'level', 'hp', 'maxHp', 'moves', 'pp'],
+        },
+        /** The salt the run's shiny coats rolled on (v20, owner 2026-12-19):
+         *  a resume rolls them on it again. Absent = parked before it. */
+        coatSalt: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 2147483647,
+        },
+        /** Coat draws on the parked floor whose shiny was knocked out (v20):
+         *  they come back plain on the resume. Absent = none. */
+        coatsTaken: {
+            type: 'array',
+            maxItems: 256,
+            items: { type: 'integer', minimum: 0, maximum: 100000 },
         },
         updatedAt: {
             type: 'string',
@@ -1475,7 +1489,21 @@ export const pmdHomeSchema = {
     required: ['id'],
 };
 
-export const quizAnswerSchema = {
+/**
+ * The personality quiz's raw answers, one row per answer. Written on every
+ * answer and never read; kept because deleting player data is the owner's
+ * call (doc 74 §9 Q2).
+ *
+ * RETIRED as a collection (doc 74), like the five local-only schemas above:
+ * `pmdLocal` kind `quiz` stores these rows now, and its sub-schema is this
+ * schema's `properties` and `required`. None of the six is exported, and
+ * none is registered again: a save from before the switch still holds them,
+ * and the fold (`saveFolds()`) reads each one there under the schema RxDB
+ * stored for it, not under this copy. Their version and primary key are
+ * kept so the code says what those saves hold; the generator's retired
+ * section (`RETIRED_SAVE_SCHEMAS`) is what the specs build such a save from.
+ */
+const quizAnswerSchema = {
     version: 1,
     primaryKey: 'id',
     type: 'object',
@@ -1506,9 +1534,11 @@ export type PmdLocalKind = 'grant' | 'unlock' | 'transfer' | 'trade' | 'install'
 
 /**
  * Local-only rows (doc 74 §4.2): never in the sync blob, one kind per former
- * collection. NOT registered yet: `saveCollections()` still opens the six
- * collections it replaces, and the switch (doc 74 §8, ticket 2) moves the
- * stores onto it through `localRows` (`local-rows.ts`).
+ * collection. Registered by `saveCollections()` in place of the six
+ * collections it replaces (`RETIRED_SAVE_COLLECTIONS`), whose rows the fold
+ * (`saveFolds()`) moves here on a save's first open by this build. Every
+ * store reads and writes it through `localRows` (`local-rows.ts`), the only
+ * writer: nothing in this schema ties a row's `kind` to its sub-object.
  *
  * Each row is stored verbatim under its kind, with its own `id` included
  * (`ref === row.id`), so `doc.toJSON()[kind]` is exactly today's
@@ -1519,8 +1549,10 @@ export type PmdLocalKind = 'grant' | 'unlock' | 'transfer' | 'trade' | 'install'
  * ISO string on grants and transfers, epoch ms on trades) and on names (the
  * unlock row's own `kind`).
  *
- * The sub-schemas are the six collections' own `properties` and `required`,
- * the same objects, so the two cannot drift apart before the switch.
+ * The sub-schemas are the six retired collections' own `properties` and
+ * `required`, the same objects, so every row a pre-merge save holds files
+ * under its kind (`database.schema.spec.ts` holds them to the fixture's
+ * retired section).
  *
  * A new local-only record is a new kind: a sub-schema here and therefore a
  * version bump, whose strategy switches on `doc.kind` and returns the other

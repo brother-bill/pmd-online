@@ -247,7 +247,7 @@ describe('generateReachableFloor', () => {
         let floors = 0;
         const stranded: string[] = [];
         for (const def of DUNGEON_REGISTRY) {
-            const kind = secondaryTerrainFor(def.themeTags);
+            const kind = secondaryTerrainFor(def.tileset);
             const walker = traversalFor(['Normal']);
             for (let floor = 1; floor <= 2; floor++) {
                 const seed = floorSeedFrom(def.index * 0x9e37, floor);

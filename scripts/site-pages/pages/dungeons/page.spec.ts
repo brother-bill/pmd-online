@@ -11,9 +11,15 @@ import {
 import { parseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
 import { spaLinkTargets } from '../../core/site.ts';
+import { pages as itemPages } from '../items/page.ts';
 import { pages as pokemonPages } from '../pokemon/page.ts';
 import { englishWords, pages as wikiSectionPages, sectionPath } from '../wiki-sections/page.ts';
-import { pages } from './page.ts';
+import { dungeonFloorLoot } from '../../../../src/app/features/wiki/lib/floor-loot.ts';
+import { lootChance, lootItemName } from '../../../../src/app/features/wiki/wiki-floor-loot.content.ts';
+import { floorItemTileOdds } from '../../../../src/app/shared/lib/items/treasure-rates.ts';
+import { POKE_MONEY_ITEM_ID } from '../../../../src/app/shared/config/item-registry.ts';
+import { BALANCE } from '../../../../src/app/shared/config/balance.config.ts';
+import { FLOOR_LOOT_PATH, SIGNATURE_KIND, floorLootRows, itemPagePath, pages } from './page.ts';
 import { DUNGEONS_PATH, mergeBands, percent, speciesPath, speciesSlug, wikiData } from './wiki-data.ts';
 
 test('one page per registry dungeon, plus the hub under the wiki contents', () => {
@@ -109,6 +115,47 @@ test('a dungeon page shows the floor settings of the band its dungeon level fall
         assert.ok(section.querySelector(`a[href="${sectionPath(FLOOR_GENERATION_SECTION_ID)}"]`), `${dungeon.path} links the table`);
     }
     assert.ok(seen.size > 1, 'the quest spans more than one band');
+});
+
+test('a dungeon page lists what its floors lay, with the floor builder’s odds, and links the loot page', async () => {
+    const all = [...pages(), ...wikiSectionPages(), ...itemPages()];
+    const site = createSiteContext(all, await spaLinkTargets());
+    assert.ok(site.has(FLOOR_LOOT_PATH), 'the loot section has a page');
+    let split = 0;
+    for (const dungeon of wikiData().dungeons) {
+        const loot = dungeonFloorLoot(dungeon.def);
+        const rows = floorLootRows(loot);
+        // Every column is one run of floors, and its chances are the draw's: they add up to 1.
+        loot.ranges.forEach((range, i) => {
+            const sum = rows.reduce((total, row) => total + row.odds[i], 0);
+            assert.ok(Math.abs(sum - 1) < 1e-9, `${dungeon.def.id} ${range.from}-${range.to} sums to ${sum}`);
+            for (const row of rows) {
+                if (row.itemId === POKE_MONEY_ITEM_ID) assert.equal(row.odds[i], BALANCE.moneyPileChance);
+                else assert.ok(Math.abs(row.odds[i] - floorItemTileOdds(row.itemId, range.key)) < 1e-12, `${dungeon.def.id} ${row.itemId}`);
+            }
+        });
+        if (loot.ranges.length > 1) split++;
+        const doc = parseHtml(renderPage(all.find(p => p.path === dungeon.path)!, site, { stylesheet: '/s.css' }));
+        const section = doc.querySelector('section[aria-labelledby="floor-items"]')!;
+        assert.ok(section, dungeon.path);
+        const trs = [...section.querySelectorAll('tbody tr')];
+        assert.deepEqual(trs.map(tr => text(tr.children[0])), rows.map(row => lootItemName(row.itemId)), dungeon.path);
+        trs.forEach((tr, r) => {
+            assert.equal(tr.children.length, 2 + loot.ranges.length, dungeon.path);
+            assert.deepEqual([...tr.children].slice(2).map(text), rows[r].odds.map(lootChance), `${dungeon.path} ${rows[r].itemId}`);
+            const path = itemPagePath(rows[r].itemId);
+            assert.equal(tr.querySelector('a')?.getAttribute('href'), path ?? undefined, `${dungeon.path} ${rows[r].itemId}`);
+        });
+        // Most common first.
+        const best = rows.map(row => Math.max(...row.odds));
+        for (let i = 1; i < best.length; i++) assert.ok(best[i] <= best[i - 1], `${dungeon.path} row ${i}`);
+        for (const range of loot.ranges) {
+            for (const id of range.signatures) assert.equal(rows.find(row => row.itemId === id)?.kind, SIGNATURE_KIND, `${dungeon.path} ${id}`);
+            for (const row of range.lookalikes) assert.ok(text(section).includes(lootItemName(row.itemId)), `${dungeon.path} ${row.itemId}`);
+        }
+        assert.ok(section.querySelector(`a[href="${FLOOR_LOOT_PATH}"]`), `${dungeon.path} links the loot page`);
+    }
+    assert.ok(split > 0, 'some dungeon changes its loot partway down, so its table has a column per run of floors');
 });
 
 const text = (node: Element | null | undefined) => (node?.textContent ?? '').replace(/\s+/g, ' ').trim();

@@ -308,6 +308,40 @@ describe('TurnCredentialsService (doc 52 §2.4)', () => {
         noFetch();
     });
 
+    describe('ensureFresh, before a lost link is re-paired (doc 49 §7.2 item 5)', () => {
+        it('asks for nothing while the set is short of its refresh point', async () => {
+            await currentAnswered();
+            await expect(service.ensureFresh()).resolves.toBe('fresh');
+            noFetch();
+        });
+
+        it('fetches a set past its refresh point on a page whose timers were frozen, and the room gets it', async () => {
+            await currentAnswered();
+            const seen: TurnCredentials[] = [];
+            const stop = service.watch(set => seen.push(set));
+            // A page the browser froze in the background: the clock moved, no timer ran.
+            vi.setSystemTime(Date.now() + SAMPLE_TURN.ttlSeconds * 1000 * 0.9);
+            const fresh = { ...SAMPLE_TURN, credential: 'cmVwYWly' };
+            const outcome = service.ensureFresh();
+            answerTurn({ body: fresh });
+            await expect(outcome).resolves.toBe('refreshed');
+            expect(seen).toEqual([fresh]);
+            stop();
+        });
+
+        it('keeps the old set while it is valid when the fetch fails, and says when there is none', async () => {
+            await currentAnswered();
+            vi.setSystemTime(Date.now() + SAMPLE_TURN.ttlSeconds * 1000 * 0.9);
+            const kept = service.ensureFresh();
+            answerTurn({ status: 503, body: {} });
+            await expect(kept).resolves.toBe('kept');
+            vi.setSystemTime(Date.now() + SAMPLE_TURN.ttlSeconds * 1000 * 0.2);
+            const none = service.ensureFresh();
+            failTurn();
+            await expect(none).resolves.toBe('none');
+        });
+    });
+
     it('asks api-time for nothing while nobody watches', async () => {
         await currentAnswered();
         await vi.advanceTimersByTimeAsync(SAMPLE_TURN.ttlSeconds * 1000 * 2);

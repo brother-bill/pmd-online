@@ -13,6 +13,7 @@ import type {
     MoveMechanicsOverride,
     MoveSelfKo,
     MoveTrap,
+    StageRider,
     StageSteps,
 } from './mechanics-types';
 
@@ -27,6 +28,7 @@ export type {
     MoveMechanicsOverride,
     MoveSelfKo,
     MoveTrap,
+    StageRider,
     StageSteps,
 } from './mechanics-types';
 
@@ -77,7 +79,13 @@ export interface Resolved<T> {
  * chance for it. Each is one draw per landed strike, whatever its chance.
  */
 export interface MoveEffect {
-    /** The status it lays (`mapDexStatus` of the volatile, else the status), or `null` for a stat change. */
+    /**
+     * The status it lays (`mapDexStatus` of the volatile, else the status),
+     * or `null` for a stat change. With no dex `status` or `volatileStatus`
+     * beside it, it is a state the dex lays in an `onHit` (Throat Chop's:
+     * `status-chance.ts`'s `FIXED_STATUS_EFFECTS`), and combat lays it from
+     * here.
+     */
     readonly lays: StatusType | null;
     /** The dex's major status id (`'brn'`, `'par'`), when it has one. */
     readonly status: string | null;
@@ -89,6 +97,13 @@ export interface MoveEffect {
      * `RANDOM_STATUS_EFFECTS`), or `null`. `lays` is `null` for one.
      */
     readonly laysOneOf: readonly StatusType[] | null;
+    /**
+     * The status lands only on a target whose stats rose this turn (Alluring
+     * Voice's confusion, Burning Jealousy's burn: `status-chance.ts`'s
+     * `STATS_ROSE_STATUS_EFFECTS`, doc 83 §3.11). The chance is still drawn
+     * on every landed hit, raised target or not.
+     */
+    readonly whenStatsRose: boolean;
     /** Stages laid on the target, in steps (`stat-stages.ts`). */
     readonly boosts: StageSteps | null;
     /** Stages laid on the user, in steps (`stat-stages.ts`). */
@@ -202,10 +217,18 @@ export interface MoveMechanicFields {
     readonly boosts: StageSteps | null;
     /** `stat-stages.ts`: the move's own `self.boosts`, in steps (no turn-system file reads it yet). */
     readonly selfBoosts: StageSteps | null;
+    /** `stat-stages.ts`: Clear Smog's reset, Spectral Thief's theft, Fell Stinger's knockout rise. `null` for none. */
+    readonly stageRider: StageRider | null;
     /** `status-chance.ts`: the dex's top-level major status (a status move's). */
     readonly status: string | null;
     /** `status-chance.ts`: the dex's top-level volatile (Wrap's trap, Confuse Ray's confusion). */
     readonly volatileStatus: string | null;
+    /**
+     * `status-chance.ts`: the state a damaging move's landed hit lays on its
+     * own user, the dex's `self.volatileStatus` mapped (Glaive Rush's Wide
+     * Open). `null` for none. A recharge is `recharge`'s, not this.
+     */
+    readonly selfStatus: StatusType | null;
     /**
      * `recoil-drain.ts`: after a hit that dealt damage, the user takes this
      * share of its own MAX HP, at least 1 (`recoilDamage`; Take Down, Brave
@@ -252,6 +275,12 @@ export interface MoveMechanicFields {
     readonly swapsBehind: boolean;
     /** `ally-heal.ts`: the share of max HP a teammate it reaches is healed instead of hit, `null` for none. */
     readonly allyHeal: number | null;
+    /**
+     * `status-chance.ts`: the state a landed hit lays on a target that has
+     * already used a move this turn (Core Enforcer's Gastro Acid, doc 83
+     * §3.11), `null` for none.
+     */
+    readonly movedTargetStatus: StatusType | null;
 }
 
 /** What each rule file exports: which moves its category holds (doc 83 §3). */
