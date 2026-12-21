@@ -3033,7 +3033,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Where Eggs come from', paragraphs: [
-                `Some daily jobs on the bulletin board show a “???” reward. About ${percent(EGG_BOARD_CHANCE)} of daily jobs carry an Egg, at any rank. Story jobs and rescues never do. On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” is the Pokémon you bring home instead: it joins your team when you turn the job in, and waits at Kangaskhan Storage.`,
+                `Some daily jobs on the bulletin board show a “???” reward. About ${percent(EGG_BOARD_CHANCE)} of daily jobs carry an Egg, at any rank. Story jobs and rescues never do. On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” is the Pokémon you bring home instead: once the job is turned in, it asks to join your team.`,
                 'The Pokémon inside is chosen from the base forms of the Pokémon on the floor the job is on, never a legendary, a mythical or Kecleon. Everyone who takes that job gets the same Pokémon.',
                 'A job on an odd floor gives a male and a job on an even floor gives a female, where the Pokémon can be either.',
             ], difference: 'The same as Explorers of Sky, where Eggs are the reward of jobs listed as “???”. Spinda’s Café has no Juice Bar here, so there are no café Eggs.' },
@@ -3148,6 +3148,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/story/config/story-quests.ts',
             'src/app/features/dungeon/services/rescue.service.ts',
             'src/app/features/town/lib/missions/board-recruit.ts',
+            'src/app/features/town/services/mission-turn-in/board-recruit-offer.service.ts',
             'src/app/features/dungeon/lib/request-leave-offer.ts',
             'src/app/features/dungeon/lib/rescue-reward/rescue-reward.ts',
             'src/app/features/dungeon/services/rescue-code.service.ts',
@@ -3164,7 +3165,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'The bulletin board', bullets: [
                 'A new board comes every day at 2 AM US Eastern, the same for every player, online or not.',
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
-                `On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” reward is the Pokémon you rescue: it joins your team when you turn the job in, at the level of the floor you found it on, and waits at Kangaskhan Storage. With a full roster it cannot join, and the job pays the rest. Other players’ rescues and rescue codes never do this, because those are real teams.`,
+                `On about ${percent(BOARD.rescueRecruitChance)} of the daily rescue jobs that carry no Egg, the “???” reward is the Pokémon you rescue. The job pays as usual, and once its turn-in is over, the Pokémon asks to join your team, at the level of the floor you found it on. Say yes and it waits at Kangaskhan Storage; say no and it goes home, and that Pokémon does not ask again. With a full roster it tells you it would have liked to join, and does not ask. Other players’ rescues and rescue codes never do this, because those are real teams.`,
                 'An escort joins your team on the first floor and walks in beside your leader on every floor, in a party too. Keep it on its feet until the floor it asks for.',
                 `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run. At most ${BOARD.maxAcceptedRescues} of them can be other players’ rescues, so one run rescues ${BOARD.maxAcceptedRescues} teams at most.`,
                 'When a job is done in the dungeon, you are asked whether to leave. A finished job’s reward is yours either way; a found item still has to get out of the dungeon with you. Leaving brings your bag home, as an Escape Orb does.',
