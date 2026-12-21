@@ -6,7 +6,7 @@ import { AppEvents, EventBus } from '../../../../../shared/events';
 import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import { fakeDatabaseService } from '../../../../../core/services/database/database.testing';
 import type { RescueJob } from '../../../../dungeon/services/rescue.service';
-import { RESCUE_REWARD_RP, rescueJobToMission } from '../../../../dungeon/services/rescue.service';
+import { rescueJobToMission, rescueRewardRp } from '../../../../dungeon/services/rescue.service';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { onTestFinished, vi } from 'vitest';
@@ -1378,7 +1378,7 @@ describe('BulletinBoardDialogComponent', () => {
         const accepted = acceptMission.mock.calls[0][0] as Mission;
         expect(accepted.reward.item).toBeUndefined();
         expect(accepted.reward.bonusItem).toBeUndefined();
-        expect(accepted.reward.rp).toBe(RESCUE_REWARD_RP);
+        expect(accepted.reward.rp).toBe(rescueRewardRp(accepted.targetFloor));
     });
 
     it.each([
@@ -1465,7 +1465,7 @@ describe('BulletinBoardDialogComponent', () => {
         await settle();
         expect(h.claimOutcome).toHaveBeenCalledExactlyOnceWith(77);
         const accepted = acceptMission.mock.calls[0][0] as Mission;
-        expect(accepted.reward.rp).toBe(RESCUE_REWARD_RP);
+        expect(accepted.reward.rp).toBe(rescueRewardRp(accepted.targetFloor));
         expect(accepted.reward.item === undefined).toBe(rewardClaimed);
     });
 

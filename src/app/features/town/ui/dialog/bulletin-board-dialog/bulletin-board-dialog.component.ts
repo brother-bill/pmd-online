@@ -55,13 +55,14 @@ import type { StoryQuestDef } from '../../../../story/config/story-quests';
 import { rankForRp } from '../../../../dungeon/lib/progression';
 import { DatabaseService } from '../../../../../core/services/database/database.service';
 import {
-    RESCUE_REWARD_RP,
     RescueService,
     rescueJobToMission,
     rescueJobIdFrom,
     rescueMissionAsPaid,
     rescueOfferPaid,
     rescuePointsWithheld,
+    rescueRewardRp,
+    rescueTargetFloor,
 } from '../../../../dungeon/services/rescue.service';
 import type { RescueCompletionResult, RescueJob } from '../../../../dungeon/services/rescue.service';
 import { rescueRewardClaimed, rescuersOnTheWay, rescueSosTimeLeft, sortRescueJobs } from '../../../../dungeon/services/rescue-board-order';
@@ -999,7 +1000,6 @@ export class BulletinBoardDialogComponent {
     protected readonly holdingEgg = signal(false);
     private readonly auth = inject(PmdAuthService);
 
-    protected readonly rescueRp = RESCUE_REWARD_RP;
     protected readonly signedIn = this.auth.isSignedIn;
     /** False in the community build: no live rescue board, only the codes. */
     private readonly online = inject(ONLINE_FEATURES);
@@ -1179,7 +1179,7 @@ export class BulletinBoardDialogComponent {
             detail: this.t('story.board.rescue-job.detail', {
                 dungeon: this.dungeonName(job.dungeonId),
                 floor: job.floor,
-                rp: this.rescueRp,
+                rp: rescueRewardRp(rescueTargetFloor(job.dungeonId, job.dungeonIndex, job.floor)),
             }) + onTheWay + this.expiryDetail(job),
             bonus: pointsOnly ? '' : this.bonusLabel(rescueOfferPaid(job)),
             rewardNote: pointsOnly ? this.t('story.board.rescue-job.reward-claimed')
