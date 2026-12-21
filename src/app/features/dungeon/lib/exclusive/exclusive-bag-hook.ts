@@ -16,8 +16,10 @@
  *     `egg`) goes through `eggItemHelps` with the owner's set (doc 91 §6).
  *
  * The input is a set of `ExclusiveBagEntry`, the shape the party channel
- * carries, so the party's sets (EX-1e) can be handed in without changing it.
- * Today it is the player's own set (`exclusiveBagEntries`).
+ * carries. Solo it is the player's own set (`exclusiveBagEntries`); in a
+ * party (EX-1e) it is that set with every other player's non-egg items
+ * added (`exclusiveSetFor`), so an egg item is still read only from its
+ * owner's set.
  *
  * Pure and deterministic: no RNG draw, no Angular, no save. Gastro Acid,
  * Mold Breaker and Klutz do not touch it (decided, doc 88 §8 EX-1b).

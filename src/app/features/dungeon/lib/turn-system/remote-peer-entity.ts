@@ -9,6 +9,7 @@ import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data/pmd
 import type { CombatSheet } from '../../../multiplayer/lib/protocol';
 import { resetTravelSpeed } from './travel-speed';
 import { parsePresenceStatuses } from '../../../multiplayer/lib/party-status';
+import { EXCLUSIVE_GRANT_STATS, type ExclusiveGrant } from '../exclusive/exclusive-bag-hook';
 
 /**
  * Sprite-less grid marker mirroring a remote teammate (doc 10 §2): it makes
@@ -262,6 +263,30 @@ export function applyPeerPresenceToMirror(
     }
 }
 /**
+ * What the party's bag gives a teammate's mirror (EX-1e, doc 88 §3 Co-op),
+ * worked out by the turn engine's one hook from the owner's side
+ * (`TurnEngine.syncExclusiveGrants`), kept as the mirror's
+ * `stats.exclusiveGrant` RECORD only. The numbers are the owner's to apply
+ * to its own body, and presence (`atk`/`def`/`spa`/`spd`, `maxHp`) and the
+ * combat sheet carry them here already, so moving them again would count
+ * the grant twice. What reads the record is a hit the floor host resolves:
+ * the capped sheet's rebuild (`applyCombatSheet`), which builds the body
+ * from its species and so has to add the bag's max HP back, and each
+ * non-stat kind as it is wired. Returns whether the record changed.
+ */
+export function recordMirrorExclusiveGrant(mirror: RemotePeerEntity, grant: ExclusiveGrant): boolean {
+    const kept: Partial<Record<keyof ExclusiveGrant, number>> = {};
+    for (const stat of EXCLUSIVE_GRANT_STATS) {
+        if (grant[stat]) kept[stat] = grant[stat];
+    }
+    const next = Object.keys(kept).length > 0 ? kept : undefined;
+    const had = mirror.stats.exclusiveGrant;
+    if (EXCLUSIVE_GRANT_STATS.every(stat => (had?.[stat] ?? 0) === (next?.[stat] ?? 0))) return false;
+    mirror.stats.exclusiveGrant = next;
+    return true;
+}
+
+/**
  * The forme a peer says its body is in (presence `fm`, `CombatSheet.
  * formeSpecies`), as the mirror keeps it: one of the mirror's own species'
  * formes the battle-formes table names, in the table's spelling, or
@@ -370,7 +395,8 @@ export interface CombatSheetFold {
  * above it, or above the body's own `levelCap`, resolves AT the cap, and the
  * six stats and max HP are then rebuilt at that level (keeping the HP
  * fraction) rather than trusted, because they were the uncapped body's: the
- * species at the cap, plus the body's flat bonuses and its stat trade.
+ * species at the cap, plus the body's flat bonuses and its stat trade, and
+ * the bag's max HP from the mirror's record (`recordMirrorExclusiveGrant`).
  */
 export function applyCombatSheet(
     mirror: RemotePeerEntity,
@@ -413,6 +439,10 @@ export function applyCombatSheet(
         }
         rebuilt.iqSkills = sheet.iqSkills ?? stats.iqSkills;
         if (rebuilt.iqSkills) applyIqStatTrades(rebuilt);
+        // The bag's max HP (EX-1e): the four stats above already hold its
+        // share through `combatBonuses`, max HP has no such record, so it
+        // comes from the mirror's own (`recordMirrorExclusiveGrant`).
+        rebuilt.maxHp += stats.exclusiveGrant?.maxHp ?? 0;
         stats.maxHp = rebuilt.maxHp;
         stats.hp = Math.round(rebuilt.maxHp * Math.max(0, Math.min(1, fraction)));
         stats.atk = rebuilt.atk;

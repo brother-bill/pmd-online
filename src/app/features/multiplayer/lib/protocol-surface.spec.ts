@@ -366,6 +366,36 @@ describe('multiplayer surface (pinned protocol growth)', () => {
     });
 });
 
+describe('the exclusive set wire (EX-1e, doc 88 §3 Co-op)', () => {
+    it('is one party action, inside the transport name limit, read through the parse gate', async () => {
+        const { EXCLUSIVE_SET_ACTION } = await import('./protocol');
+        expect(EXCLUSIVE_SET_ACTION).toBe('exSet');
+        expect(new TextEncoder().encode(EXCLUSIVE_SET_ACTION).length).toBeLessThanOrEqual(12);
+        const source = readFileSync(join(SRC, 'features/multiplayer/services/party-session.service.ts'), 'utf8');
+        // Made once, in the party room, and parsed before anything keeps it.
+        expect(source.match(/makeAction<ExclusiveSetPayload>\(EXCLUSIVE_SET_ACTION\)/g)).toHaveLength(1);
+        expect(source).toMatch(/const message = parseExclusiveSetMessage\(payload\);/);
+        // …and its set goes through `parseExclusiveBagSet`, refused whole.
+        const parse = readFileSync(join(SRC, 'features/multiplayer/lib/parse.ts'), 'utf8');
+        const reader = parse.slice(parse.indexOf('export function parseExclusiveSetMessage'));
+        expect(reader.slice(0, reader.indexOf('\n}\n'))).toMatch(/parseExclusiveBagSet\(raw\['set'\]\)/);
+    });
+
+    it('is party-only: never a world action, never a presence field', async () => {
+        const { WORLD_ACTIONS, WORLD_PRESENCE_KEYS } = await import('@singularity/pmd-contracts');
+        const worldActions = Object.values(WORLD_ACTIONS).flatMap(phase => Object.keys(phase));
+        expect(worldActions).toContain('presence');
+        expect(worldActions).not.toContain('exSet');
+        expect([...WORLD_PRESENCE_KEYS].some(key => /excl|exSet/i.test(String(key)))).toBe(false);
+        const source = readFileSync(join(SRC, 'features/multiplayer/services/party-session.service.ts'), 'utf8');
+        const payload = source.slice(
+            source.indexOf('interface PresencePayload'),
+            source.indexOf('interface TableHelloPayload'),
+        );
+        expect(payload).not.toMatch(/exclusive|exSet/i);
+    });
+});
+
 describe('reusable party vote wire', () => {
     it('pins one broadcast action within the transport name limit', async () => {
         const { VOTE_ACTIONS } = await import('./party-vote');
