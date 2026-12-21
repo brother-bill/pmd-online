@@ -9,7 +9,9 @@ comparison of approaches and a prototype screenshot or numbers BEFORE
 anything is built. **Nothing under `src/` is changed.** The evidence is
 `scripts/spinda-spots-prototype.ts`, the contact sheets beside this file in
 `spinda-spots/`, and the numbers that script wrote to
-`spinda-spots/numbers.json`. The code was read at pmd-online `2c05809a0`._
+`spinda-spots/numbers.json`. The code was read at pmd-online `2c05809a0`.
+The painter of §10.1 was built on 2026-12-21 (§12), and since then the
+prototype draws its sheets with it._
 
 ## 1. The answer in short
 
@@ -251,6 +253,10 @@ From one 32-bit seed (`spotsOf`):
 
 ## 6. The approaches, with numbers
 
+The table below is the prototype's painter, as the owner approved it on.
+Since 2026-12-21 `numbers.json` carries the shipping kernel's bench
+instead (§12).
+
 Paint time was measured in headless Chromium (Playwright's build 1223) on
 a real 2D canvas: decode the atlas PNG, draw it, read it back, paint, and
 put it back. Each figure is the median of 9 runs after a discarded warm-up
@@ -470,9 +476,57 @@ The overlay (C) and the shader (B) are not built. The seed rules of §7,
 the portraits of §8 and the order of §10 stand as written; the trades of
 §9 stay outside this plan.
 
+## 12. The painter as built (2026-12-21)
+
+§10.1 is built, in `src/app/shared/lib/sprites/spinda-spots/`: one pure
+module with no Phaser, three.js or DOM import. `paintSpotFrames` paints a
+seed's spots on a sheet's frames, and `eraseSpotFrames` erases the stock
+spots and paints none. `paintSpotPortrait` paints one portrait. All of them
+write into the RGBA pixels in place. A frame with no head dot is left as
+the stock art, and so is any seed outside 1..0xFFFFFFFF (§7's 0 included).
+`scripts/spinda-spots-prototype.ts` now imports it, so the sheets beside
+this file come from shipping code. What the build changed from the
+prototype:
+
+- **Every frame's head is placed, not just the turned ones.** The head dot
+  is the mouth, and it slides about inside the face as Spinda wobbles.
+  Idle's DOWN dot moves 4 px between frames 0 and 1 while the head hardly
+  moves, so an ellipse ridden on the dot alone sat 4 px off the head on most
+  frames. `scripts/emit-spinda-spot-map.ts` matches each frame's head
+  against its heading's Idle frame 0, where `SPINDA_HEAD` was measured, and
+  writes all 562 frames of the town and dungeon sets into
+  `spinda-spot-map.generated.ts`, as a heading and a head center from the
+  dot.
+- **A heading belongs to a drawing.** The 562 frames are 50 drawings, reused
+  across animations and rows. The reviewed data is six drawings that stand
+  in a row other than their own (`REVIEWED_DRAWINGS`). The emitter gives
+  every frame its drawing's heading, and fails on a drawing that shows in
+  two rows with no reviewed heading. This corrects §4.3's table in one
+  place. The drawing at Walk down-right frames 2, 3 and 6 is the same
+  drawing as the right row's frames 2 and 3, which §4.3 calls down-right.
+  Its down-left twin is the down-left reference itself (Idle frame 0 of
+  row 7). So those frames keep their own diagonal rows instead of turning
+  to the front view, and Idle's right and left rows turn as well (frame 1
+  to the diagonal, frame 8 to the back three-quarter view, and the
+  diagonal rows' frames 5 and 6 to the profile). Shoot, Charge, Attack's
+  lunge, Double and Hurt keep to their rows.
+- **Portraits:** a face row for each of the 16 emotions, and spot radii at
+  0.75 of the sprite's (`PORTRAIT_SPOT_SCALE`). The shiny portrait's mid and
+  dark fur are its own (`#ddc98b`, `#c3c483`). The prototype erased a shiny
+  portrait's spots to the normal coat's fur. The altcolor portraits and the
+  altcolor shiny sprites have ramp rows too, and the emitter checks every
+  ramp against the CDN's art.
+- **Paint time** for the dungeon set, erase and paint for one seed, in the
+  same Chromium bench: **6.3 ms** unthrottled and **28.4 ms** at 4×, the
+  largest atlas 6.4 ms (Double), against §6's 14.9 ms, 62.1 ms and 15.5 ms.
+  A flood fill now starts only inside the head's box.
+- **Known limit:** Hurt and Sleep roll the head, and the model has no roll,
+  so their spots sit on an upright head inside the rolled one. The erase is
+  clean on both.
+
 ## Open items
 
-- #7054 build ticket 1, the shared painter and the 0327 tables with their reviewed per-frame headings (§10.1): proposed from this doc; its own id goes here once filed
+- #7054 done, build ticket 1, the shared painter and the 0327 tables with their reviewed per-frame headings (§10.1): built on 2026-12-21 (§12)
 - #7054 build ticket 2, the roster `spotSeed`, schema v17 and the seed rules of §7 (§10.2): proposed from this doc
 - #7054 build ticket 3, Phaser's painted and repacked copy, and wild seeds (§10.3): proposed from this doc
 - #7054 build ticket 4, presence `sp`, then Zosma (§10.4): proposed from this doc
