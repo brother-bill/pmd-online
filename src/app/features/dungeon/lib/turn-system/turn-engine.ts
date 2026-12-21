@@ -62,7 +62,7 @@ import {
 } from './entity-queries';
 import { onPlayerTeam } from './strike-inputs';
 import { DungeonPathfinder } from './dungeon-pathfinder';
-import type { AbilityField, ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
+import type { AbilityField, ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStats, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import {
@@ -191,7 +191,7 @@ import { wholeFloorTiles } from './whole-floor-tiles';
 import { addCombatBonus, reformStats } from './entity-stats-factory';
 import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
-import type { DungeonTurnStore, UnpaidItem } from './dungeon-turn.store';
+import type { DungeonTurnStore, InventoryItem, UnpaidItem } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { takesMoveSwitches } from './ally-move-switch';
@@ -265,6 +265,9 @@ import { megaHoldHint, megaHoldLogLine } from '../mega-floor-hint';
 import { bellyWarningLevel, type BellyWarningLevel } from './belly-warning';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
 import type { PlayerInput } from './player-input';
+import { exclusiveBagEntries, type EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
+import { exclusiveGrants, type ExclusiveTeamMember } from '../exclusive/exclusive-bag-hook';
+import { applyExclusiveGrant } from '../exclusive/exclusive-grant';
 
 /**
  * The two log keys this file says most often (doc 30 §1.7). Named so a
@@ -445,6 +448,27 @@ export interface TurnPacingReport {
 export type LeaveAnswer = boolean | null;
 
 export type WorldPhaseScope = 'all' | 'shared' | 'personal';
+
+/**
+ * What the bag hook needs from the scene (doc 88 §3, EX-1b): the player's
+ * egg item bindings (`CARRIED_EGG.itemBindings()`), and who a team body is.
+ */
+export interface ExclusiveBagSource {
+    readonly bindings: readonly EggItemBinding[];
+    /**
+     * The roster id of a team body (null for one that is nobody's: an
+     * escort client, a story guest, a fresh recruit), or null as the whole
+     * answer when the player's set does not reach that body here.
+     */
+    member(body: DungeonEntity): { rosterId: string | null } | null;
+}
+
+/** One team body as `syncExclusiveGrants` last saw it. */
+interface ExclusiveSeenBody {
+    readonly body: DungeonEntity;
+    readonly stats: EntityStats;
+    readonly species: string;
+}
 
 export class TurnEngine implements TurnEngineContext {
     private running = false;
@@ -629,6 +653,15 @@ export class TurnEngine implements TurnEngineContext {
      * can never leave a stale or doubled bonus behind.
      */
     recruitRankBonus = 0;
+
+    /**
+     * Where the bag's exclusive items reach (doc 88 §3, EX-1b), set by the
+     * scene for a dungeon run or boss floor, or null where they do nothing
+     * (a dojo bout, a bare engine). `syncExclusiveGrants` reads it.
+     */
+    private exclusiveBag: ExclusiveBagSource | null = null;
+    /** The bag and team the grants were last worked out for (`syncExclusiveGrants`). */
+    private exclusiveSeen: { inventory: readonly InventoryItem[]; team: readonly ExclusiveSeenBody[] } | null = null;
 
     /**
      * Multiplayer combat-lock gate (doc 10 §3): when set and false, the
@@ -1814,6 +1847,10 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.pendingPpRestore.clear();
 
+        // The bag's exclusive items on the team as the floor begins (doc 88
+        // §3), before anything reads a stat this floor.
+        this.syncExclusiveGrants();
+
         // Neutralizing Gas before anything an ability does as the floor
         // begins (Pickup, Screen Cleaner, the terrain setters and the rest),
         // so a suppressed body's does nothing. A leader switch is the same
@@ -1881,6 +1918,9 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
 
         while (this.running && this.store.dungeonActive()) {
+            // The bag hook (doc 88 §3): whatever the last round did to the
+            // bag or the team is on the bodies before the leader acts.
+            this.syncExclusiveGrants();
             // A Monster House that sprang on the last turn: its wave lands
             // before anyone acts again (`waitForHouseWave`, bounded).
             if (this.houseWaveLanding) {
@@ -2877,6 +2917,68 @@ export class TurnEngine implements TurnEngineContext {
         const amount = payDayPile(() => this.dungeonState.rollMoneyPile(gameplayRng));
         if (!this.scatterItem(POKE_MONEY_ITEM_ID, candidate.position, false, amount)) return;
         this.addMessage('dungeon.log.item.pay-day-dropped', { name: who(defeated), amount });
+    }
+
+    /**
+     * Turn the bag hook on for this floor (doc 88 §3, EX-1b), or off with
+     * null. The scene sets it for a dungeon run and a boss floor, and leaves
+     * a dojo bout without it.
+     */
+    setExclusiveBag(source: ExclusiveBagSource | null): void {
+        this.exclusiveBag = source;
+        this.exclusiveSeen = null;
+    }
+
+    /**
+     * The bag hook (doc 88 §3, EX-1b): the bag's exclusive items, worked out
+     * for the team by `exclusiveGrants` and put on each body with a sign
+     * (`applyExclusiveGrant`), the way a held item's bonus goes on and comes
+     * off. The ONE path: it runs as the floor starts (the run's first floor,
+     * the stairs, a leader switch's rebuild) and before every turn anyone
+     * takes, so a bag change or a member joining (a recruit, a revive, an
+     * escort client, a body a switch stood up) is on the team before the
+     * next swing. The store makes a new `inventory` array on every change, so
+     * a bag and team it has already seen cost one comparison. No RNG.
+     *
+     * Its team is this client's own bodies: the leader and the allies on the
+     * grid, never a teammate's mirror, whose owner applies their own. A
+     * sticky pile does not work from the bag, as in Explorers of Sky.
+     */
+    syncExclusiveGrants(): void {
+        const source = this.exclusiveBag;
+        if (!source) return;
+        const inventory = this.store.inventory();
+        const bodies = [this.playerAdapter as DungeonEntity, ...this.entityGrid.getAllAllies()].filter(
+            body => !body.isRemotePeer,
+        );
+        const seen = this.exclusiveSeen;
+        if (
+            seen &&
+            seen.inventory === inventory &&
+            seen.team.length === bodies.length &&
+            seen.team.every(
+                (was, i) => was.body === bodies[i] && was.stats === bodies[i].stats && was.species === bodies[i].speciesName,
+            )
+        ) {
+            return;
+        }
+        this.exclusiveSeen = {
+            inventory,
+            team: bodies.map(body => ({ body, stats: body.stats, species: body.speciesName })),
+        };
+        const team: (ExclusiveTeamMember & { body: DungeonEntity })[] = [];
+        for (const body of bodies) {
+            const member = source.member(body);
+            if (member) team.push({ id: body.id, species: body.speciesName, rosterId: member.rosterId, body });
+        }
+        const set = exclusiveBagEntries(
+            inventory.filter(slot => slot.count > 0 && !slot.sticky).map(slot => slot.itemKey),
+            source.bindings,
+            team.flatMap(member => (member.rosterId === null ? [] : [member.rosterId])),
+        );
+        const grants = exclusiveGrants(set, team);
+        // A body the set no longer reaches gives back what it was given.
+        for (const body of bodies) applyExclusiveGrant(body.stats, grants.get(body.id) ?? {});
     }
 
     /**
@@ -5509,6 +5611,9 @@ export class TurnEngine implements TurnEngineContext {
         },
     ): Promise<void> {
         const deferMoveAnim = opts?.deferMoveAnim;
+        // The bag hook (doc 88 §3): the leader's action, or the last body's,
+        // may have changed the bag or the team.
+        this.syncExclusiveGrants();
         // Never act while fainted (removal may still be pending this phase)
         if (entity.stats.hp <= 0) return;
         if (!this.statusEngine.canAct(entity, (key, params) => this.addMessage(key, params))) {

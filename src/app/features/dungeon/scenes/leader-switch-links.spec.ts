@@ -87,6 +87,8 @@ function makeScene(roster: PmdRosterEntry[]) {
         tweens: { killTweensOf: vi.fn() },
         pokemonLoader: { loadPokemon: vi.fn(async () => ({})) },
         appearance: { get: async () => [], bind: async () => () => undefined },
+        // No hatched Egg binds an item (the bag hook, doc 88 §3).
+        carriedEgg: { itemBindings: async () => [] },
         mayFieldLocalAllies: () => true,
         // A different free tile for each body that walks in beside the leader
         findAdjacentFreeTile: vi.fn((at: GridPosition) => ({ x: at.x + 1, y: at.y + (spawned++) })),

@@ -3980,7 +3980,12 @@ export class DungeonScene extends BaseScene {
               }
             : undefined;
 
-        // The allies and the enemy pool are loads too
+        // The player's egg item bindings, for the bag hook (doc 88 §3, doc 91
+        // §6). A save that cannot answer binds nothing: its egg items help
+        // nobody this floor, and every other exclusive item still works.
+        const exclusiveBindings = await this.carriedEgg.itemBindings().catch(() => []);
+
+        // The allies, the enemy pool and the bindings are loads too
         if (superseded()) return;
 
         /**
@@ -4003,6 +4008,12 @@ export class DungeonScene extends BaseScene {
             this.dungeonState,
         );
         if (continuesFloor) this.turnEngine.continueFloor();
+        // The bag's exclusive items (doc 88 §3, EX-1b): every dungeon floor
+        // and boss floor, escort clients included, but never a dojo bout or
+        // a spar, whose fighters are the ruleset's.
+        this.turnEngine.setExclusiveBag(
+            this.run.isDojo() ? null : { bindings: exclusiveBindings, member: body => this.exclusiveMember(body) },
+        );
         // Move ranks (doc 87 §3.4): the run's ledger earns on this engine,
         // and a floor the party just walked onto earns its per-floor share
         // afresh (a leader switch is the same floor, so it does not).
@@ -5128,6 +5139,9 @@ export class DungeonScene extends BaseScene {
         // of the intro. Only on the arrival, never a mid-fight rebuild.
         if (bossArrival && !this.run.isTutorial?.()) this.floorWeather.arrive(null);
 
+        // The bag's exclusive items go on the fresh spawn first, so a saved HP
+        // is read against the max HP it was saved under (doc 88 §3).
+        this.turnEngine.syncExclusiveGrants();
         // Resumed runs re-apply saved party HP/PP over the fresh spawn (doc 09 §1)
         this.applySavedVitals();
 
@@ -10244,6 +10258,23 @@ export class DungeonScene extends BaseScene {
     }
 
     /** Flat held-item stat bonuses (Power Band etc., doc 06 §3.5), never a Klutz holder's. */
+    /**
+     * Who a team body is to the bag hook (`ExclusiveBagSource.member`): the
+     * leader and a roster ally by roster id (an ally's body id IS its roster
+     * id), anyone else (a story guest, a fresh recruit) as nobody's.
+     *
+     * A party run's escort client is left out until the party's sets reach
+     * the floor host (EX-1e): its max HP crosses floors in the shared carry
+     * (`floorSync.carriedEscort`) without the record of what the bag gave it,
+     * so a grant would be added again on every floor.
+     */
+    private exclusiveMember(body: DungeonEntity): { rosterId: string | null } | null {
+        if (body.isPlayer) return { rosterId: this.leaderEntry?.id ?? null };
+        if (this.allyRoster.has(body.id)) return { rosterId: body.id };
+        if (body.id.startsWith('escort-') && this.session.isActive()) return null;
+        return { rosterId: null };
+    }
+
     private applyHeldBonuses(entity: { heldItem?: string | null; stats: EntityStats }): void {
         const held = heldBonuses(entity);
         if (!held) return;
