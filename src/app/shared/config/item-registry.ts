@@ -803,9 +803,14 @@ const SCARLET_VIOLET_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][
     // Generation 7.
     ['Psychic Terrain', 'stat', 'Psychic', 1, 6500],
     ['Stomping Tantrum', 'phys', 'Ground', 2, 6500],
+    // Throat Chop, Psychic Fangs, Grassy Glide, Expanding Force, Burning
+    // Jealousy and Alluring Voice passed their doc-83 checks on 2026-12-19
+    // (#7114) and went on sale with the contract regeneration.
+    ['Throat Chop', 'phys', 'Dark', 2, 6500],
     ['Liquidation', 'phys', 'Water', 2, 6500],
     ['High Horsepower', 'phys', 'Ground', 2, 6500],
     ['Lunge', 'phys', 'Bug', 2, 6500],
+    ['Psychic Fangs', 'phys', 'Psychic', 2, 6500],
     ['Pollen Puff', 'spec', 'Bug', 2, 6500],
     ['Solar Blade', 'phys', 'Grass', 3, 6500],
     // Generation 8.
@@ -813,11 +818,14 @@ const SCARLET_VIOLET_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][
     ['Body Press', 'phys', 'Fighting', 2, 6500],
     ['Lash Out', 'phys', 'Dark', 2, 6500],
     ['Skitter Smack', 'phys', 'Bug', 2, 6500],
+    ['Grassy Glide', 'phys', 'Grass', 2, 6500],
     ['Dual Wingbeat', 'phys', 'Flying', 2, 6500],
     ['Scale Shot', 'phys', 'Dragon', 2, 6500],
     ['Scorching Sands', 'spec', 'Ground', 2, 6500],
     ['Breaking Swipe', 'phys', 'Dragon', 2, 6500],
+    ['Expanding Force', 'spec', 'Psychic', 2, 6500],
     ['Flip Turn', 'phys', 'Water', 2, 6500],
+    ['Burning Jealousy', 'spec', 'Fire', 2, 6500],
     ['Triple Axel', 'phys', 'Ice', 2, 6500],
     ['Meteor Beam', 'spec', 'Rock', 3, 6500],
     ['Steel Beam', 'spec', 'Steel', 3, 6500],
@@ -830,6 +838,7 @@ const SCARLET_VIOLET_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][
     ['Pounce', 'phys', 'Bug', 2, 6500],
     ['Temper Flare', 'phys', 'Fire', 2, 6500],
     ['Psychic Noise', 'spec', 'Psychic', 2, 6500],
+    ['Alluring Voice', 'spec', 'Fairy', 2, 6500],
     ['Ice Spinner', 'phys', 'Ice', 2, 6500],
     ['Upper Hand', 'phys', 'Fighting', 2, 6500],
     ['Hard Press', 'phys', 'Steel', 2, 6500],
