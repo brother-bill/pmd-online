@@ -3,7 +3,7 @@ import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-
 import type { FakePhaserScene } from '../../../../testing/phaser-scene.fake';
 import { spriteVariantFor } from '../sprites/sprite-variant';
 import type { OffsetData } from '../sprites/accessory-pose';
-import { FRAMES_PER_ROW, installCanvasTextures } from './canvas-textures.fixture';
+import { FRAME_PX, FRAMES_PER_ROW, installCanvasTextures } from './canvas-textures.fixture';
 import type { CanvasTextures } from './canvas-textures.fixture';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { spindaCoatOfVariant, spottedAtlasKey, stockAtlasKey } from './spotted-atlas';
@@ -179,8 +179,83 @@ describe('PokemonSpriteManager: a spotted Spinda paints atlases of its own', () 
         expect(manager.hasAnimationLoaded('Walk')).toBe(true);
         const copy = scene.canvas.canvases.get(painted('Walk', 11))!;
         expect(copy.drawn).toBe(1);
-        expect(copy.painted).toBeNull();
         expect(copy.frames.size).toBe(8 * FRAMES_PER_ROW);
+        // Repacked, but every pixel is the stock fur: nothing painted, nothing blank.
+        expect(copy.frames.get('Walk-Anim_000_000.png')!.cutWidth).toBe(FRAME_PX);
+        const colors = new Set<number>();
+        for (let i = 0; i < copy.pixels.length; i += 4) {
+            if (copy.pixels[i + 3]) colors.add((copy.pixels[i] << 16) | (copy.pixels[i + 1] << 8) | copy.pixels[i + 2]);
+        }
+        expect([...colors]).toEqual([FUR]);
+    });
+
+    it('paints one atlas a task, and makes the animations only after the last', async () => {
+        const scene = spindaScene();
+        let release!: () => void;
+        const yieldTask = vi.fn(() => new Promise<void>(resolve => { release = resolve; }));
+        vi.stubGlobal('scheduler', { yield: yieldTask });
+        try {
+            scene.fake.deferLoads(true);
+            const manager = new PokemonSpriteManager(scene.fake.scene, SPINDA);
+            let done = false;
+            const ready = manager.initialize({ spots: 21 }).then(() => { done = true; });
+            scene.fake.flush();
+            await vi.waitFor(() => expect(yieldTask).toHaveBeenCalledTimes(1));
+
+            // Walk painted in the loader's task; Idle waits for the next one.
+            expect(scene.fake.scene.textures.exists(painted('Walk', 21))).toBe(true);
+            expect(scene.fake.scene.textures.exists(painted('Idle', 21))).toBe(false);
+            // No animation yet, so no body can show a frame before its spots.
+            expect(scene.fake.liveAnimKeys().some(key => key.includes(':spots:'))).toBe(false);
+            expect(manager.hasAnimationLoaded('Walk')).toBe(true);
+            expect(done).toBe(false);
+
+            release();
+            await ready;
+            expect(scene.fake.scene.textures.exists(painted('Idle', 21))).toBe(true);
+            expect(scene.fake.scene.anims.exists(manager.getAnimationKey('Idle', 'down'))).toBe(true);
+            expect(scene.fake.scene.anims.exists(manager.getAnimationKey('Walk', 'down'))).toBe(true);
+            expect(yieldTask).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('stops painting when destroyed between two atlases, and frees what it painted', async () => {
+        const scene = spindaScene();
+        let release!: () => void;
+        vi.stubGlobal('scheduler', { yield: () => new Promise<void>(resolve => { release = resolve; }) });
+        try {
+            scene.fake.deferLoads(true);
+            const manager = new PokemonSpriteManager(scene.fake.scene, SPINDA);
+            const ready = manager.initialize({ spots: 22 });
+            scene.fake.flush();
+            await vi.waitFor(() => expect(release).toBeTypeOf('function'));
+            expect(scene.fake.scene.textures.exists(painted('Walk', 22))).toBe(true);
+
+            manager.destroy();
+            release();
+            await ready;
+            expect(scene.fake.scene.textures.exists(painted('Walk', 22))).toBe(false);
+            expect(scene.fake.scene.textures.exists(painted('Idle', 22))).toBe(false);
+            expect(scene.canvas.canvases.has(painted('Idle', 22))).toBe(false);
+            expect(scene.fake.liveAnimKeys().some(key => key.includes(':spots:'))).toBe(false);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('paints a single atlas in the loader\'s own task, with no wait', async () => {
+        const scene = spindaScene();
+        const yieldTask = vi.fn(() => Promise.resolve());
+        vi.stubGlobal('scheduler', { yield: yieldTask });
+        try {
+            const manager = await spinda(scene, 23, ['Walk']);
+            expect(manager.hasAnimationLoaded('Walk')).toBe(true);
+            expect(yieldTask).not.toHaveBeenCalled();
+        } finally {
+            vi.unstubAllGlobals();
+        }
     });
 
     it('waits for the offsets before painting, so the stock spots never show first', async () => {

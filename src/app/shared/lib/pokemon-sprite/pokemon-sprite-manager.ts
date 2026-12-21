@@ -13,7 +13,7 @@ import type { SpriteFaultReason } from './sprite-fallback';
 import type { PokemonVariant, AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
 import { isLoopingAnimation } from './looping-animation';
 import { isSpotSeed } from '../sprites/spot-seed';
-import { paintSpottedAtlas, spindaCoatOfVariant, spottedAtlasKey, stockAtlasKey } from './spotted-atlas';
+import { nextPaintTask, paintSpottedAtlas, spindaCoatOfVariant, spottedAtlasKey, stockAtlasKey } from './spotted-atlas';
 
 // The looping rule lives in its own Phaser-free file, so a 3D chunk reads it too.
 export { isLoopingAnimation };
@@ -58,7 +58,7 @@ export class PokemonSpriteManager {
      * A Spinda's spot seed (`SpriteVariant.spots`, doc 94 §7), set by
      * `initialize`, or undefined for the stock art. With one, each Anim atlas
      * still loads under its plain key, and the body draws from a painted copy
-     * of it (`spottedAtlasKey`, `paintSpots`); shadows and offsets stay the
+     * of it (`spottedAtlasKey`, `afterSpots`); shadows and offsets stay the
      * stock atlas's, shared with the plain coat.
      */
     private spots: number | undefined;
@@ -495,14 +495,13 @@ export class PokemonSpriteManager {
             (this.scopedAnimations ? [...this.scopedAnimations] : undefined);
         const names = this.scopedNames(variantId, animationSet);
         this.queueAnimationFiles(variantId, names);
-        return this.runLoad('variant', variantId, () => {
+        return this.runLoad('variant', variantId, () => this.afterSpots(variantId, names, () => {
             this.loadedVariants.add(variantId);
             this.currentVariant = variantId;
             this.parseAnimationData(variantId);
-            this.paintSpots(variantId, names);
             this.createAnimations(variantId);
             this.notifyVariantChange();
-        });
+        }));
     }
 
     /**
@@ -552,11 +551,10 @@ export class PokemonSpriteManager {
             // the upgrade with it.
             if (this.scopedAnimations) for (const n of missing) this.scopedAnimations.add(n);
             this.queueAnimationFiles(variantId, missing);
-            const load = this.runLoad('animations', variantId, () => {
+            const load = this.runLoad('animations', variantId, () => this.afterSpots(variantId, missing, () => {
                 this.parseAnimationData(variantId);
-                this.paintSpots(variantId, missing);
                 this.createAnimations(variantId, missing);
-            }).finally(() => {
+            })).finally(() => {
                 for (const n of missing) this.pendingAnimations.delete(`${variantId}:${n}`);
             });
             for (const n of missing) this.pendingAnimations.set(`${variantId}:${n}`, load);
@@ -572,7 +570,7 @@ export class PokemonSpriteManager {
      * game teardown), and the loader drops its completion listeners on it, so
      * the pass settles on either event rather than waiting on its requests.
      */
-    private runLoad(phase: string, variant: string, complete: () => void): Promise<void> {
+    private runLoad(phase: string, variant: string, complete: () => void | Promise<void>): Promise<void> {
         const requests = this.queuedRequests.splice(0);
         const pass = ++this.diagnosticPass;
         this.diagnosticPasses.set(pass, { phase, variant });
@@ -597,7 +595,12 @@ export class PokemonSpriteManager {
                 try {
                     if (this.destroyed) resolve();
                     else if (error) reject(error);
-                    else { complete(); resolve(); }
+                    else {
+                        // A spotted Spinda's pass paints one atlas a task, and settles after the last.
+                        const painting = complete();
+                        if (painting) painting.then(resolve, reject);
+                        else resolve();
+                    }
                 } catch (failure) { reject(failure); }
             };
             const cancel = () => finish();
@@ -956,32 +959,66 @@ export class PokemonSpriteManager {
 
     /**
      * Paint a spotted Spinda's copy of each of `animNames`' Anim atlases
-     * that is in and not painted yet (`paintSpottedAtlas`), from its own
-     * `offset_data`, in the coat of the sheet it came from. Called once the
-     * pass that loaded them has settled, before the animations are made, so
-     * a body never shows the stock spots first.
+     * that is in and not painted yet (`spotJobs`), then run `then`, which
+     * makes the animations. So a body never shows the stock spots first.
+     *
+     * One atlas a task (doc 94 §6.1): the first paints at once, and each
+     * further one after `nextPaintTask`, so a dungeon Spinda's eight never
+     * hold the main thread in one piece. A pass with at most one to paint,
+     * and every other species, runs `then` in the same task, as before, and
+     * returns nothing. A manager destroyed between two paints stops there:
+     * the copies it painted are held keys, freed with it.
      */
-    private paintSpots(variantId: string, animNames: readonly string[]): void {
+    private afterSpots(variantId: string, animNames: readonly string[], then: () => void): Promise<void> | undefined {
+        const jobs = this.spotJobs(variantId, animNames);
+        if (jobs.length <= 1) {
+            jobs[0]?.();
+            then();
+            return undefined;
+        }
+        return (async () => {
+            jobs[0]();
+            for (const job of jobs.slice(1)) {
+                await nextPaintTask();
+                if (this.destroyed) return;
+                job();
+            }
+            then();
+        })();
+    }
+
+    /**
+     * One paint per Anim atlas of `animNames` that is loaded and has no
+     * painted copy yet (`paintSpottedAtlas`), from its own `offset_data`, in
+     * the coat of the sheet it came from. None for a manager with no seed.
+     */
+    private spotJobs(variantId: string, animNames: readonly string[]): (() => void)[] {
         const seed = this.spots;
-        if (seed === undefined) return;
+        if (seed === undefined) return [];
+        const jobs: (() => void)[] = [];
         for (const animName of new Set(animNames)) {
             if (!this.animEntry(variantId, animName)?.files.Anim) continue;
             const source = this.animSource(variantId, animName);
             const stock = this.getAnimKey(animName, source);
-            const offsets: unknown = this.scene.cache.json.get(this.getOffsetKey(animName, source));
-            try {
-                paintSpottedAtlas(this.scene.textures, stock, spottedAtlasKey(stock, seed), {
-                    animation: animName,
-                    seed,
-                    coat: spindaCoatOfVariant(source),
-                    offsets: Array.isArray(offsets) ? offsets as OffsetData : undefined,
-                });
-            } catch (error) {
-                // One sheet that could not be copied must not fail the whole
-                // load: the driver falls back from an animation it cannot play.
-                console.error(`Spinda spots: could not paint ${stock}`, error);
-            }
+            const painted = spottedAtlasKey(stock, seed);
+            if (this.scene.textures.exists(painted) || !this.scene.textures.exists(stock)) continue;
+            jobs.push(() => {
+                const offsets: unknown = this.scene.cache.json.get(this.getOffsetKey(animName, source));
+                try {
+                    paintSpottedAtlas(this.scene.textures, stock, painted, {
+                        animation: animName,
+                        seed,
+                        coat: spindaCoatOfVariant(source),
+                        offsets: Array.isArray(offsets) ? offsets as OffsetData : undefined,
+                    });
+                } catch (error) {
+                    // One sheet that could not be copied must not fail the whole
+                    // load: the driver falls back from an animation it cannot play.
+                    console.error(`Spinda spots: could not paint ${stock}`, error);
+                }
+            });
         }
+        return jobs;
     }
 
     private getShadowKey(animName: string, variantId: string): string {
