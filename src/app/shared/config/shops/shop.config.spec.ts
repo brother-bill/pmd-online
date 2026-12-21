@@ -434,17 +434,19 @@ describe('swatchShelf (doc 22 §5.3)', () => {
         expect(swatchShelf(new Set([dungeon.id]), fit).map(row => row.itemKey)).toEqual([sheet.id]);
     });
 
-    it('never shelves a retired animated swatch, which still sells back as an item (#7148 item 5)', () => {
+    it('never shelves a retired wall, which still sells back as an item, and shelves the still floors (#7148 item 5)', () => {
         const retired = SWATCH_LIST.filter(s => s.retired);
-        expect(retired.length).toBe(5);
-        const cleared = new Set(retired.map(s => s.dungeonId));
+        const still = SWATCH_LIST.filter(s => s.stillTile);
+        expect(retired.length).toBe(2);
+        expect(still.length).toBe(3);
+        const cleared = new Set([...retired, ...still].map(s => s.dungeonId));
         const shelf = swatchShelf(cleared, allFine).map(row => row.itemKey);
-        expect(shelf.length).toBeGreaterThan(0);
         for (const def of retired) {
             expect(shelf, def.id).not.toContain(def.id);
             expect(ITEM_CONFIGS[def.id], def.id).toBeDefined();
             expect(SHOP_PRICING[def.id]?.sellPrice, def.id).toBe(BALANCE.swatchSellPrice);
         }
+        for (const def of still) expect(shelf, def.id).toContain(def.id);
     });
 });
 

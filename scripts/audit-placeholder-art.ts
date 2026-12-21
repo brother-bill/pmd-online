@@ -13,7 +13,7 @@
  *      doc 22 §8) — none since `floor_tiles` got its art on 2026-11-18;
  *   2. every sheet key the app NAMES that `objects/manifest.json` does not
  *      list — checked against the animated swatch strips the registry offers
- *      (`SHEET_SWATCH_ROWS`; the retired ones are not waiting on art), the
+ *      (`SHEET_SWATCH_ROWS`; the retired walls and the still floors wait on no art), the
  *      structures' default interior sheets (`home-style.config.ts`), the
  *      starter tents (`starter-home.config.ts`)
  *      and `SHADOW_SHEET`, the drop shadow every
@@ -168,8 +168,9 @@ function scanItemTextures(source: string): string[] {
  * The sheet-backed swatch rows (doc 31 §2.2). `SHEET_SWATCH_ROWS` is a flat
  * array of object literals, so each `slug:` starts a row and the three fields
  * the ledger wants follow it before the next one does. Only that array:
- * `RETIRED_SHEET_SWATCH_ROWS` is never offered, so it waits on no art
- * (owner 2026-12-19, #7148 item 5).
+ * `RETIRED_SHEET_SWATCH_ROWS` (two walls, never offered) and
+ * `STILL_FLOOR_SWATCH_ROWS` (three floors whose still tile is their art)
+ * wait on no strip (owner 2026-12-21, #7148 item 5).
  */
 function scanSwatchSheets(source: string): SheetLedgerInput[] {
     const block = source.match(/SHEET_SWATCH_ROWS: readonly SheetSwatchRow\[\] = \[([\s\S]*?)\n\];/)?.[1];

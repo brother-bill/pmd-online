@@ -680,12 +680,14 @@ furniture row in the catalog has real art.
 
 ## 8. Batch 6 — the five animated fill strips (5 sheet rows)
 
-> **Dropped (owner, 2026-12-19, #7148 item 5).** None of these strips was
-> ever exported, and the five swatches are retired: `swatch-registry.ts`
-> keeps them in `RETIRED_SHEET_SWATCH_ROWS`, never offered, so a room
-> already wearing one draws its still atlas tile as before. Before and
-> after: `docs/art/home-surfaces/dropped/`. Nothing below is wanted unless
-> the owner brings a strip back as a new offered row.
+> **Not wanted (owner, 2026-12-19, narrowed 2026-12-21, #7148 item 5).** None
+> of these strips was ever exported, and none is coming: new wall textures
+> come from an asset pack instead. The two walls are retired
+> (`RETIRED_SHEET_SWATCH_ROWS` in `swatch-registry.ts`, never offered; a room
+> already wearing one draws its still tile as before). The three floors stay
+> on offer as named still floors (`STILL_FLOOR_SWATCH_ROWS`): each draws its
+> dungeon's still floor tile, which is its art. How they all looked before:
+> `docs/art/home-surfaces/dropped/before.png`.
 
 These are **not furniture** and they are not really a generation job. They are
 doc 31 §2.2's "batch 2" swatch rows: `swatch-registry.ts` already declares

@@ -11,7 +11,9 @@
  *  - the dome (tier 2) and the hut (tier 3), bare, so each room wears its
  *    structure's default wall and floor: the four `Wall_Home_*` /
  *    `Floor_Home_*` keys, which no picker lists;
- *  - the plain house (tier 2), owning the five animated swatches and two
+ *  - the plain house (tier 2), owning the five swatches named for a strip
+ *    that never came (owner 2026-12-21: the two walls retire, the three
+ *    floors stay as still tiles) and two
  *    that are on the CDN (tidepool, signal) for contrast. `before` shoots
  *    the Bag's "Wall & floor" list, then the room with each of the five
  *    applied in turn (walls over the house's own floor, then floors under
@@ -248,8 +250,8 @@ async function sheet(browser, title, intro, pickerHtml, cellsHtml) {
         );
         out = await sheet(
             browser,
-            'AFTER: the five animated swatches leave the picker and the Wares shelf',
-            'The five are no longer offered. A room that already wears one keeps drawing it; owned copies stay in the bag and sell back. The dome and the hut draw the same tiles as before, now as their art rather than as a stand-in.',
+            'AFTER: the two animated walls leave the picker and the Wares shelf; the floors stay',
+            'Crystal Cave Glow and Steam Cave Vents are no longer offered. A room that already wears one keeps drawing it; owned copies stay in the bag and sell back. The three floors stay offered, drawn with their dungeon still tile. The dome and the hut draw the same tiles as before, now as their art rather than as a stand-in.',
             pickerHtml,
             worn + styleCells,
         );

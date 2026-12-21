@@ -28,7 +28,7 @@ import type {
     SheetLedgerInput,
 } from '../../../../shared/lib/gallery/placeholder-art';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
-import { SWATCH_LIST } from '../../../../shared/config/swatch-registry';
+import { SWATCH_LIST, awaitsStrip } from '../../../../shared/config/swatch-registry';
 import { SHADOW_SHEET } from '../../../../shared/lib/home-draw/furniture-draw';
 import { heroHouseSheets, starterTentSheets } from '../../../../shared/config/home/house-registry';
 import { homeStyleSheets } from '../../../../shared/config/home/home-style.config';
@@ -152,9 +152,9 @@ export class AssetGalleryService {
      */
     placeholderRows(): PlaceholderRow[] {
         const live = new Set(this.sheets.list('objects').map(sheet => sheet.key));
-        // A retired swatch is not waiting on art (the audit does not list it).
+        // A retired wall or a still floor waits on no art (the audit agrees).
         const sheetRows: SheetLedgerInput[] = SWATCH_LIST.flatMap(def =>
-            def.art.kind === 'sheet' && !def.retired
+            def.art.kind === 'sheet' && awaitsStrip(def)
                 ? [
                       {
                           id: def.id,

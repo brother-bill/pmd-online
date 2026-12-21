@@ -373,6 +373,6 @@ the pieces §3 names in the dump.
 
 - #1519 done: the Flowers v2 strips drawn and the 19 models posed, the "next ticket" §2.4 names.
 - none (proposed as a fleet ticket by job 10667) The first-seed sources of §2.4 other than the shop: `FlowerFirstSeed` kinds `dungeon`, `fishing`, `resident` and `story` in `flower-species.config.ts`. Only `shop` is wired, so the twelve new breeds can only be reached through a gift, a trade or the Dev tools.
-- #7148 done: the nine stand-ins §7 listed (four wallpapers, five floors) were dropped by the owner on 2026-12-19; before and after in `docs/art/home-surfaces/dropped/`.
+- #7148 done: the nine stand-ins §7 listed are gone from it (owner 2026-12-19, narrowed 2026-12-21). The two animated walls are retired from the picker; the three named floors stay on offer, drawn with their dungeon's still tile; the dome's and the hut's wall and floor name their still tile as their art. Before: `docs/art/home-surfaces/dropped/before.png`.
 - none (operator-side, in `~/pokemon-assets`, outside this repository) D5's pipeline changes (§4).
 - none (parked by the owner; doc 22 §3.3 owns the autotiler) The 47-rule autotiler for square rooms (§4, "Parked").
