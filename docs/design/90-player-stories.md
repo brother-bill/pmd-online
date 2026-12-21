@@ -1532,7 +1532,9 @@ this section left a choice open, the build chose:
   *Team*'s story", Done or Report this story), to a signed-in guest only.
   A guest who pressed Stop watching (in the box or on the notice) gets the
   same box at once, saying "You stopped watching *Team*'s story", so Report
-  is one press past Stop watching at any line.
+  is one press past Stop watching at any line. Report is never a button of
+  its own beside the reading (owner, 2026-12-21): the box stays one action,
+  and nobody is asked to read on to report.
   It files a player report with the `story` reason, which pmd-contracts
   gained for this (`PLAYER_REPORT_REASONS`), and `story <hash>` in the note.
   A party member is named by their world id, as a world stranger is, so a
