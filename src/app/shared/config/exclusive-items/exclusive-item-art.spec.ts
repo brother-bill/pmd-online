@@ -35,14 +35,12 @@ describe('exclusive registry rows and the art table (doc 88 §8 EX-7)', () => {
     /*
      * A row that is not the exclusive item, already under its bag id
      * (`exclusiveItemId`), would draw its own sprite there, and the item
-     * could not land under that id. EX-1 renames one side of each; until
-     * then they are named here, and the list only shrinks.
+     * could not land under that id. EX-1a renamed the one there was: EoS's
+     * Chansey-line Lucky Charm is `chansey_lucky_charm` (`ID_TAKEN` in
+     * `exclusive-item-id.ts`), since the garden's Lucky Charm had the id
+     * first. The list only shrinks.
      */
-    const TAKEN_BAG_IDS: Readonly<Record<string, string>> = {
-        // EoS's Chansey-line 2-star item, and this game's garden trinket
-        // (2026-11-18), crafted from a Lucky Clover and carried for a breed.
-        lucky_charm: 'Lucky Charm',
-    };
+    const TAKEN_BAG_IDS: Readonly<Record<string, string>> = {};
 
     it('leaves no other row under an exclusive bag id but the ones named', () => {
         const taken = EXCLUSIVE_ITEM_ART.flatMap(art => {

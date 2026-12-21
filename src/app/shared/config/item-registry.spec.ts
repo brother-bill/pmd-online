@@ -21,7 +21,7 @@ import {
 } from './item-registry';
 import { isVaultEligible } from '@singularity/pmd-contracts';
 import { EXCLUSIVE_ITEMS_TABLE } from './exclusive-items/exclusive-item-additions';
-import { EXCLUSIVE_ITEM_DEFS, EXCLUSIVE_ROW_KINDS, exclusiveItemTexture } from './exclusive-items/exclusive-item-defs';
+import { EXCLUSIVE_ITEM_DEFS, EXCLUSIVE_ROW_KINDS } from './exclusive-items/exclusive-item-defs';
 import { exclusiveItemId } from './exclusive-items/exclusive-item-id';
 import { isTradeable } from '../lib/items/item-trade';
 import { NEUTRAL_LOOT_KEY, floorLootPool } from '../lib/items/floor-loot-pool';
@@ -592,11 +592,11 @@ describe('Explorers of Sky exclusive items (doc 88 §3, §6, EX-1a)', () => {
         }
     });
 
-    it('wears a CDN icon by its shape until EX-7\'s art', () => {
-        expect(exclusiveItemTexture('Grass Silk')).toBe('Silk_White.None');
-        expect(exclusiveItemTexture('Tyro-Card')).toBe('Tag_White.None');
-        expect(exclusiveItemTexture('Thundershard')).toBe('Tag_White.None');
-        expect(ITEM_REGISTRY['grass_silk'].texture).toBe('Silk_White.None');
+    it('wears EoS\'s own look from the art table (EX-7), not a stand-in', () => {
+        // Every row is held to the table in `exclusive-item-art.spec.ts`;
+        // these name a few so a change of look reads in this file too.
+        expect(ITEM_REGISTRY['grass_silk'].texture).toBe('Silk_Grass.None');
+        expect(ITEM_REGISTRY['thundershard'].texture).toBe('Crystal_Yellow.None');
     });
 
     it('says what it does and whom it helps, in our words, and that it does nothing yet', () => {
