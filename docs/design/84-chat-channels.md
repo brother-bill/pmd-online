@@ -406,12 +406,16 @@ else.
 **Behavior (decided):**
 
 - **Per account, on this device only.** The history is stored in the
-  browser's IndexedDB under the signed-in account's id. It is never pushed
+  browser's localStorage under the signed-in account's id
+  (`pmd.dm.<userId>`, `lib/dm/dm-history.ts`, #7269). It is never pushed
   by `SyncService`, never part of the cloud save, and never sent to
   api-time or the relay. Another account signed in on the same browser
-  never sees it, and a guest has none. It is not a new save collection (the
-  13-collection cap, doc 74); the client ticket picks a `pmdLocal` kind or a
-  store of its own.
+  never sees it, and a guest has none. It is not a save collection (the
+  13-collection cap, doc 74) nor a `pmdLocal` kind, which would put it in
+  the save. At its bounds (below), every line a full 140 characters, one
+  account's history is at most about 650 thousand characters of JSON, well
+  inside localStorage's quota; a write the quota refuses costs that line
+  and nothing else.
 - **What is kept:** the lines of each conversation, both directions,
   each with its time, the sender, and whether it was delivered. A line
   answered `unreachable` is kept marked as not delivered. Quick Chat is kept

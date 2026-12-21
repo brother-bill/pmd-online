@@ -24,6 +24,8 @@ import {
     WORLD_TOWN_ROOMS,
     WORLD_CHAT_TEXT_MAX_CHARS,
     WORLD_CARD_TOKEN_MAX_CHARS,
+    WORLD_FRIENDS_FRAME_MAX_BYTES,
+    WORLD_FRIENDS_TOKEN_MAX_CHARS,
     WorldCafeClientFrameSchema,
     WorldCardClientFrameSchema,
     WorldCardServerFrameSchema,
@@ -396,6 +398,34 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             expect(byteLength(answer)).toBeLessThanOrEqual(WORLD_MAX_FRAME_BYTES);
             socket.raw(answer);
             await expect(token).resolves.toBe(widest);
+            await room.leave();
+        });
+
+        it('fits the friends frame and the direct message WorldRoom really sends into frames the relay parses (doc 84)', async () => {
+            const socket = new FakeWorldSocket();
+            const room = new WorldRoom({
+                url: 'wss://world.test',
+                getTicket: () => Promise.resolve('ticket'),
+                build: 'test',
+                createSocket: () => socket,
+            });
+            await vi.waitFor(() => expect(socket.onopen).not.toBeNull());
+            socket.open();
+            socket.frame({ t: 'welcome', self: 'me', world: { id: 'zosma', name: 'Zosma', capacity: 50 }, resume: 'r.tok' });
+            // The widest token the contract allows: past an ordinary frame, inside the friends frame's own cap.
+            const token = 'x'.repeat(WORLD_FRIENDS_TOKEN_MAX_CHARS);
+            expect(room.sendFriends(token, true)).toBe(true);
+            const friends = JSON.stringify(socket.framesOf('friends')[0]);
+            expect(byteLength(friends)).toBeGreaterThan(WORLD_MAX_FRAME_BYTES);
+            expect(byteLength(friends)).toBeLessThanOrEqual(WORLD_FRIENDS_FRAME_MAX_BYTES);
+            expect(parseWorldClientFrame(friends)).toEqual({ t: 'friends', token, open: 1 });
+            // The widest free text a chat line carries, in two-byte characters, to the longest account id.
+            const to = '9'.repeat(64);
+            const d = { k: 't', p: '', t: 'é'.repeat(WORLD_CHAT_TEXT_MAX_CHARS), ts: 1_727_600_000_000, seq: 99_999 };
+            expect(room.sendDm(to, d)).toBe(true);
+            const dm = JSON.stringify(socket.framesOf('dm')[0]);
+            expect(byteLength(dm)).toBeLessThanOrEqual(WORLD_MAX_FRAME_BYTES);
+            expect(parseWorldClientFrame(dm)).toEqual({ t: 'dm', to, d });
             await room.leave();
         });
 
