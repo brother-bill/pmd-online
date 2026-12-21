@@ -1230,9 +1230,12 @@ export class DungeonPlayer {
         const oldShadow = this.shadow;
         old?.off('animationcomplete', this.onAnimationComplete, this);
 
-        driver.setAccessories?.(this.animationDriver?.getAccessories?.() ?? []);
+        // The look's nudges come along with its pieces (parent #7316).
+        driver.setAccessories?.(this.animationDriver?.getAccessories?.() ?? [], this.animationDriver?.getAccessoryFit?.());
         // A mega evolution mid-nap is still asleep in its new body.
         driver.setAsleep?.(this.asleep);
+        // The leader always stands on the team's shadow (entity-shadow.config.ts).
+        driver.setShadowTone?.('team');
         this.animationDriver = driver;
         const worldX = old?.x ?? tileToWorld(this.currentGridPosition.x);
         const worldY = old?.y ?? tileToWorld(this.currentGridPosition.y);
@@ -1253,6 +1256,8 @@ export class DungeonPlayer {
         const worldY = tileToWorld(this.currentGridPosition.y);
 
         if (this.animationDriver) {
+            // The leader always stands on the team's shadow (entity-shadow.config.ts).
+            this.animationDriver.setShadowTone?.('team');
             const { sprite, shadow } = this.animationDriver.initSprites(worldX, worldY);
             this.sprite = sprite;
             this.shadow = shadow;

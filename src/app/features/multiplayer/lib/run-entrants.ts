@@ -72,6 +72,20 @@ export function spawnRankIds(
 }
 
 /**
+ * The crowd a boss faces beyond the leader, the `extraMembers` of
+ * `bossHpMultiplier`: the allies fielded on this screen plus the run's other
+ * entrants. It is one count for both kinds of body, so a solo leader with
+ * two partners (`MAX_PARTY_SLOT`, owner 2026-12-19) meets the same wall as a
+ * party of three players, each bringing only their leader (doc 10 §1).
+ * `peers` is null off a party session. Never a member who stayed in town,
+ * and never `peersOnFloor`, which is racy at staggered arrivals and would
+ * give each client a different boss max HP (`run-entrants.ts`' header).
+ */
+export function bossCrowd(fieldedAllies: number, peers: readonly EntrantPresence[] | null): number {
+    return fieldedAllies + (peers ? entrantPeers(peers).length : 0);
+}
+
+/**
  * A boss's max-HP multiplier for the crowd it faces: `extraMembers` is every
  * body beyond the leader — fielded allies plus the run's other entrants.
  * Swarm gimmicks (Bidoof/Meltan ×4) rely on numbers, not stat walls. Raid

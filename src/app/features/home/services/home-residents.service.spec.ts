@@ -218,7 +218,7 @@ describe('HomeResidentsService (doc 22 §7)', () => {
     it('names a species variant per doc 13 §13', () => {
         const { service } = setup();
         expect(service.speciesVariantKey('story.home.resident.fond.1', 'Mr. Mime')).toBe(
-            'story.home.resident.fond.1.species_mr-mime',
+            'story.home.resident.fond.1_species_mr-mime',
         );
     });
 

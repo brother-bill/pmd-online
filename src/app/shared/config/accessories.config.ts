@@ -1,3 +1,10 @@
+import {
+    ACCESSORY_FIT_RULES,
+    ACCESSORY_FIT_SLOTS,
+    formatAccessoryFitTokens,
+    parseAccessoryFitTokens,
+    type AccessoryFit,
+} from '@singularity/pmd-contracts';
 import { DEFAULT_SLOT_SEATS } from '../lib/sprites/accessory-pose';
 import type { AccessoryDefinition, AccessoryFrameRule, AccessorySlot } from '../lib/sprites/accessory-pose';
 import type { Direction8 } from '../types/grid';
@@ -1111,8 +1118,62 @@ export function parseAccessoryIds(value: unknown): string[] {
     return selectAccessories(value.split(',')).map(def => def.id);
 }
 
-// The whole catalogue is an upper bound even for duplicate-slot input.
-const ACCESSORY_WIRE_MAX_LENGTH = ACCESSORIES.map(def => def.id).join(',').length;
+/**
+ * The look string read whole: the worn ids, as `parseAccessoryIds` reads
+ * them, and each worn slot's cosmetic nudge (pmd-contracts
+ * `accessory-fit.ts`). A legacy string has no nudge; a nudge for a slot with
+ * nothing worn in it is dropped.
+ */
+export interface AccessoryLook {
+    ids: string[];
+    fit: AccessoryFit;
+}
+
+/** `profile.settings["accessories:<rosterId>"]`, or presence's `accessories`, read whole. */
+export function parseAccessoryLook(value: unknown): AccessoryLook {
+    const ids = parseAccessoryIds(value);
+    if (typeof value !== 'string' || ids.length === 0) return { ids, fit: {} };
+    return { ids, fit: wornFit(selectAccessories(ids), parseAccessoryFitTokens(value.split(','))) };
+}
+
+/**
+ * The look string for `ids` wearing `fit`: the worn ids (as
+ * `selectAccessories` keeps them), then a token per nudged slot. The nudge of
+ * a slot with no worn piece is dropped, so emptying a slot clears its nudge
+ * while swapping the piece in it keeps it. At most two entries a slot.
+ */
+export function formatAccessoryLook(ids: readonly string[], fit: AccessoryFit): string {
+    const worn = selectAccessories(ids);
+    return [...worn.map(def => def.id), ...formatAccessoryFitTokens(wornFit(worn, fit))].join(',');
+}
+
+function wornFit(worn: readonly AccessoryDefinition[], fit: AccessoryFit): AccessoryFit {
+    const kept: AccessoryFit = {};
+    for (const def of worn) {
+        const slotFit = fit[def.slot];
+        if (slotFit) kept[def.slot] = slotFit;
+    }
+    return kept;
+}
+
+/** The longest fit tokens there are: every slot at the far end of every range. */
+const LONGEST_FIT_TOKENS = formatAccessoryFitTokens(
+    Object.fromEntries(
+        ACCESSORY_FIT_SLOTS.map(slot => [
+            slot,
+            {
+                x: ACCESSORY_FIT_RULES.x.min,
+                y: ACCESSORY_FIT_RULES.y.min,
+                rotation: ACCESSORY_FIT_RULES.rotation.min,
+                layer: 'behind',
+            },
+        ]),
+    ),
+);
+
+// The whole catalogue is an upper bound even for duplicate-slot input; a
+// nudged look adds at most one token per slot.
+const ACCESSORY_WIRE_MAX_LENGTH = [...ACCESSORIES.map(def => def.id), ...LONGEST_FIT_TOKENS].join(',').length;
 
 export function accessorySettingsKey(rosterId: string): string {
     return `accessories:${rosterId}`;

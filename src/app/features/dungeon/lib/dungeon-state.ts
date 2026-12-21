@@ -1047,6 +1047,18 @@ export class DungeonStateManager {
         }
     }
 
+    /** Where each mission client stands (a test probe's read, doc 05). */
+    getMissionClientLocations(): { x: number; y: number; missionId: string; kind: 'rescue' | 'deliver' }[] {
+        const clients: { x: number; y: number; missionId: string; kind: 'rescue' | 'deliver' }[] = [];
+        this.tileStates.forEach((state, key) => {
+            const client = state.hasMissionClient;
+            if (!client) return;
+            const [x, y] = key.split(',').map(Number);
+            clients.push({ x, y, missionId: client.missionId, kind: client.kind });
+        });
+        return clients;
+    }
+
     // Item-related methods
     getItemLocations(): ItemTypeTest[] {
         const locations: ItemTypeTest[] = [];

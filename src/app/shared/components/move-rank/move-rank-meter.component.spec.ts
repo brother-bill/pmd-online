@@ -36,11 +36,12 @@ describe('MoveRankMeterComponent (doc 87 §7)', () => {
         translate.use('en');
     });
 
-    function render(points: number, opts: { meter?: boolean; label?: string } = {}): HTMLElement {
+    function render(points: number, opts: { meter?: boolean; label?: string; compact?: boolean } = {}): HTMLElement {
         const fixture = TestBed.createComponent(MoveRankMeterComponent);
         fixture.componentRef.setInput('progress', moveRankProgress(points));
         if (opts.meter !== undefined) fixture.componentRef.setInput('meter', opts.meter);
         if (opts.label !== undefined) fixture.componentRef.setInput('label', opts.label);
+        if (opts.compact !== undefined) fixture.componentRef.setInput('compact', opts.compact);
         fixture.detectChanges();
         return fixture.nativeElement as HTMLElement;
     }
@@ -62,6 +63,16 @@ describe('MoveRankMeterComponent (doc 87 §7)', () => {
         expect((el.querySelector('.fill') as HTMLElement).style.width).toBe('100%');
         expect(text(el, '.max-word')).toBe('Max');
         expect(el.classList).toContain('max');
+    });
+
+    it('compact (the move cards, the wheel): the same chip and bar, no "Max" word, and the words still say Max', () => {
+        const el = render(MOVE_RANK_POINTS_CAP, { compact: true });
+        expect(el.classList).toContain('compact');
+        expect(text(el, '.chip')).toBe('R5');
+        expect((el.querySelector('.fill') as HTMLElement).style.width).toBe('100%');
+        expect(el.querySelector('.max-word')).toBeNull();
+        expect(text(el, '.sr-only')).toBe(', Rank 5 of 5, Max');
+        expect(render(32).classList).not.toContain('compact');
     });
 
     it('in a focused row, hides what it draws and puts its numbers in hidden words the row\'s name takes up', () => {

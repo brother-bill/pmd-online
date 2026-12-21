@@ -31,6 +31,7 @@ describe('spar combatant reset', () => {
         player.stats.lastMoveUsed = 'Dig';
         player.stats.lastMoveFailed = true;
         player.stats.lastDamageTaken = { physical: 20 };
+        player.stats.hitsTaken = 4;
         player.stats.protectGuard = { streak: 3, lastTurn: 10 };
         player.stats.practiceSwinger = { atk: 1, spAtk: 1, turns: 2 };
         player.stats.waryRetreat = true;
@@ -44,7 +45,7 @@ describe('spar combatant reset', () => {
         expect(player.stats.statStages).toEqual(DEFAULT_PMD_STAT_STAGES);
         expect(player.stats.travelSpeed).toBe(1);
         for (const key of ['charging', 'sealedMoves', 'grudge', 'lastMoveUsed', 'lastMoveFailed', 'lastDamageTaken',
-            'protectGuard', 'practiceSwinger', 'waryRetreat'] as const) {
+            'hitsTaken', 'protectGuard', 'practiceSwinger', 'waryRetreat'] as const) {
             expect(player.stats[key]).toBeUndefined();
         }
         expect(player.stats.level).toBe(25);

@@ -1,6 +1,6 @@
 # 10 — Multiplayer (Trystero + RxDB)
 
-<!-- doc-followups-baseline: 2 -->
+<!-- doc-followups-baseline: 1 -->
 
 _Provenance: written by the owner (2026-07-05, `ade57a0`); §2.1, §2.2 and the
 2026-07 reconciliations were added by automated jobs against shipped code._
@@ -562,16 +562,19 @@ just barely out-heals the weather. Specs: `world-phase-scope.spec.ts`,
   peer→host is the one unreliable hop, so every
   intent carries a per-sender seq and is resent every 2s until the host's
   ordered watermark acknowledges it, with a bounded give-up (10 tries)
-  that requests a snapshot. The player-facing banner/refund policy remains
-  follow-up scope. Note *why* this needs its own bullet: the
+  that requests a snapshot. The player-facing side is built too (doc 39
+  §2.12): the "Syncing…" / "Reconnecting…" chip (2026-10-07) and the refund
+  of a Reviver Seed (2026-11-18) or a thrown or dropped item (#6482,
+  2026-12-15) whose intent never reached the host. Note *why* this needs its own bullet: the
   state hash is a **downstream** detector and structurally cannot see an
   upstream loss — a lost intent is an event that was never issued, so
   every client agrees on the hash while only the sender's local engine
   disagrees. The host also acknowledges intents it REFUSES, so a refusal
   stops being indistinguishable from a dropped packet.
   The floor now has one outbox and one watermark; the former per-kind
-  claim/defeat/faint/stairs/trap retry loops are gone. Table and dojo-lobby
-  delivery remain outside this floor implementation. Measurements are in
+  claim/defeat/faint/stairs/trap retry loops are gone. The table channel and
+  the dojo lobby got their own sequenced delivery on 2026-09-28 (doc 39
+  §2.10, §2.11). Measurements are in
   `records/audit/2026-09-25-coop-intent-delivery.md`.
 - Trystero signaling infra unreachable: MP button degrades gracefully to
   "multiplayer unavailable"; the game is fully playable solo offline.
@@ -693,10 +696,10 @@ faint ends the run there.
 
 ## Definition of done (M8)
 
-_Checked 2026-09-21 against the code. Every box below shipped in its
-original scope; the two that doc 39 (PR #240/#242) has since ADDED a
-requirement to are marked partial, with the outstanding half named. The list
-is kept for the record rather than as a work queue._
+_Checked 2026-09-21 against the code; the two boxes doc 39 (PR #240/#242)
+added a requirement to were re-checked on 2026-12-20. The list is kept for
+the record rather than as a work queue; what is still undone is under Open
+items below._
 
 - [x] RNG audit → seeded streams everywhere (landed back in M2 —
       `shared/lib/util/rng.ts`, one seeded draw per call)
@@ -704,11 +707,15 @@ is kept for the record rather than as a work queue._
       (`party-session.service.ts`, `share-code.ts`, `party-sidebar.component.ts`)
 - [x] Shared-seed floor sync; optimistic free-roam movement
       (`floor-sync.service.ts`, `runStart` payload)
-- [~] Host arbitration: intents/events, item first-claim, enemy turns —
-      **shipped** (`floor-host.ts`; the claim ledger is `floor-item-ledger`,
-      #227). **Outstanding:** doc 39's *sequenced, acknowledged* intents.
-      The channel works; it is not yet reliable, and that is the one box on
-      this list whose scope grew after it was met.
+- [x] Host arbitration: intents/events, item first-claim, enemy turns
+      (`floor-host.ts`; the claim ledger is `floor-item-ledger`, #227), and
+      since doc 39 the **sequenced, acknowledged** intents that box's scope
+      grew to include: the floor channel's per-sender seq, ordered
+      watermark, dedupe and bounded resend (2026-09-25), the table channel
+      and the dojo lobby (2026-09-28), the sync chip (2026-10-07), `move`
+      superseded with `via` (#6481, 2026-12-14) and the give-up refunds
+      (Reviver Seed 2026-11-18, thrown and dropped items #6482 2026-12-15).
+      Doc 39's header and Open items have the detail.
 - [x] ~~Room~~ combat lock/join/leave/end protocol with turn timer —
       shipped as **danger-scoped derived** combat + a 60s round timer
       (§2.1 4b, §3). The room-scoped version was never built and should not be.
@@ -719,13 +726,34 @@ is kept for the record rather than as a work queue._
       costs.
 - [~] Sim tests: two headless clients replay identical event logs to
       identical state hashes — **shipped** (`floor-sim.spec.ts`,
-      `table-sim.spec.ts`, `combat-replay.golden.spec.ts`). **Outstanding:**
-      the same replay over a **LOSSY intent channel** (doc 39 §4 step 9),
-      which is exactly the scenario a reliable-transport assumption hides —
-      so the existing sims cannot fail on it.
+      `table-sim.spec.ts`, `combat-replay.golden.spec.ts`). The same walk
+      over a **lossy intent channel** (doc 39 §4 step 9) is built as well
+      (`__pmdTestApi.setIntentLoss`, `scripts/mp-two-clients.mjs
+      --intent-loss`, 2026-12-14), and had its first run on 2026-12-19:
+      `--intent-loss 30` and `--kill-host --intent-loss 20` both passed,
+      twice each (doc 39 §9). No workflow runs it yet (#6483).
 
-**Not done, tracked elsewhere:** reliable peer→host intents (doc 39 — the
-design is agreed as of PR #242, but nothing is built and there is no
-implementation ticket; audit F6 is the finding); per-enemy pathing is not
-host-replicated (cosmetic drift); two-context MP e2e is untested in CI
-because Trystero needs public relays.
+A real two-browser party is in the e2e suite now: `dojo-seal.spec.ts`
+pairs two contexts over WebRTC through a loopback Nostr relay and TURN
+server (CLAUDE.md), so it no longer needs the public relays.
+
+## Open items
+
+- #6483 The lossy-channel scenario as a deploy-gate check (doc 39 §4 step
+  9, the Sim tests box above): both halves are built and had their first
+  run on 2026-12-19 (both scenarios passed, doc 39 §9), but no workflow
+  runs them yet.
+- none (owner's call, flagged in §4 with no decision) The host-migration
+  rollback note: the owner's "the floor resets to last snapshot, note in
+  UI" has no UI note anywhere. Either write it (a new `dungeon.log.*` key)
+  or drop the claim.
+- #1627 #1632 The region matrix of §2 ("Signaling, ICE and region
+  latency"): production join times and the share of relayed pairs are
+  unmeasured. #1627 adds the telemetry and #1632 reads it (doc 49 §7.2,
+  which owns the work).
+- none (accepted cosmetic drift, no plan) Per-enemy pathing is not
+  host-replicated, so an enemy's walk can drift between clients until the
+  next event or snapshot corrects it.
+- none (idea, not in the launch slice) RxDB P2P replication for slow shared
+  docs, such as explored-map fog or a session loot ledger (§2, "Where RxDB
+  fits").

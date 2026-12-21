@@ -15,10 +15,11 @@ merge on first login).
 Extend `database.schema.ts` (today: `quizAnswers` only):
 
 (Corrected 2026-10-12: the plan's seven collections became FOURTEEN, all
-`pmd`-prefixed except `quizAnswers`. The list is `saveCollections()`
-(`core/services/database/database.service.ts:601`) and its typed twin
-`DatabaseCollections` (`database.service.ts:568`); the schemas are in
-`database.schema.ts`. The table below is today's.)
+`pmd`-prefixed except `quizAnswers`. Corrected again 2026-12-20: TEN since
+doc 74's switch. The list is `saveCollections()` in
+`core/services/database/database.service.ts` and its typed twin
+`DatabaseCollections` beside it; the schemas are in `database.schema.ts`.
+The table below is today's.)
 
 | Collection | Contents |
 |---|---|
@@ -31,24 +32,23 @@ Extend `database.schema.ts` (today: `quizAnswers` only):
 | `pmdRunState` (one doc per parked activity, id = dungeonId — `saveRunState`, `database.service.ts:1044`; was a singleton) | mid-dungeon quicksave: dungeonId, seed, floor, party HP/PP/belly, inventory, turn count, park/rescue fields — written on floor advance; enables resume + powers collapse/rescue posts |
 | `pmdTownRecords` (singleton doc) | town-feature records (doc 19): tickets, chat prefs, daily rows, restaurant, wardrobe, crafting … — local-only, not in the sync blob yet |
 | `pmdHome` (singleton doc) | the player's home (doc 22 §4): tier, visibility, terrain, house, rooms, placed furniture, residents |
-| `pmdPendingGrants` | owed item grants, written before they are credited so a reload cannot lose one — local-only |
-| `pmdUnlockLedger` | outbox of progression unlocks, flushed to api-time on sync — local-only |
-| `pmdFurnitureTransfers` | in-flight furniture moves between bag/storage and the home (doc 22 §5.4) — local-only |
-| `pmdTrades` | the player-trade ledger (doc 54 §4.1) — local-only |
-| `quizAnswers` | (exists) raw quiz answers |
-| `pmdInstall` (singleton doc) | this install's random id, posted to api-time once (#3524) — local-only |
+| `pmdLocal` (doc 74) | the local-only rows, never in the sync blob, one kind each, read and written through `localRows(pmdLocal, kind)` (`local-rows.ts`): `grant` (owed item grants, written before they are credited so a reload cannot lose one), `unlock` (outbox of progression unlocks, flushed to api-time on sync), `transfer` (in-flight furniture moves between bag/storage and the home, doc 22 §5.4), `trade` (the player-trade ledger, doc 54 §4.1), `install` (this install's random id, posted to api-time once, #3524) and `quiz` (raw quiz answers) |
 
-(2026-11-06: fifteen with `pmdInstall`. [Doc 74](74-save-collection-merge.md)
-proposes folding the six local-only rows above, the four ledgers,
-`pmdInstall` and `quizAnswers`, into one `pmdLocal` collection, so the save
-opens within rxdb 17's free-tier cap of 13. Draft until the operator
-approves it; this table is today's until it lands.)
+(2026-11-06: fifteen with `pmdInstall`. 2026-12-20: ten.
+[Doc 74](74-save-collection-merge.md) folded the six local-only
+collections, `pmdPendingGrants`, `pmdUnlockLedger`, `pmdFurnitureTransfers`,
+`pmdTrades`, `pmdInstall` and `quizAnswers`, into `pmdLocal`'s six kinds, so
+the save opens within rxdb 17's free-tier cap of 13. A save from before is
+folded on its first open (`saveFolds()`, run by `openSaveDatabase`). The
+cap is a spec (`save-collection-cap.spec.ts`): a new local-only record is a
+new `pmdLocal` kind, and those six names are never registered again.)
 
 The database is opened ONLY through `openSaveDatabase`
-(`core/services/database/open-save-database.ts:252`, called from
-`DatabaseService.initDatabase`, `database.service.ts:825`): one tab at a time
-under a Web Lock, a stale migration ERROR reset before the collections open,
-and each collection migrated in turn. A failed open is
+(`core/services/database/open-save-database.ts`, called from
+`DatabaseService.initDatabase`): one tab at a time under a Web Lock, a stale
+migration ERROR reset before the collections open, each collection migrated
+in turn, and then the retired collections folded into `pmdLocal` (doc 74
+§5). A failed open is
 `DatabaseService.openFailure` (`database.service.ts:800`), which the recovery
 dialog (`SaveDatabaseFailureDialogComponent`) shows.
 
@@ -190,3 +190,13 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] `pmd` module in api-time with the 4 entities + endpoints, migration created
 - [x] Login → restore/push flow incl. fork prompt; guest → account link merge
 - [x] Origin allowlisted; e2e smoke: save, wipe IndexedDB, restore (`e2e/tests/persistence.spec.ts`). **The LOGIN leg is not covered** — Google sign-in cannot be driven headlessly, so the signed-in fork-resolution path has unit coverage only
+
+## Open items
+
+- none (built 2026-12-20 by doc 74's switch) Folding the local-only
+  collections into one `pmdLocal` collection so the save fits rxdb 17's
+  free-tier cap of 13 (§1). The rxdb 17 bump it makes possible is doc 74's
+  own open item, under #7231.
+- none (Google sign-in cannot be driven headlessly) The login leg of the
+  save round trip in `e2e/tests/persistence.spec.ts`: the signed-in
+  fork-resolution path has unit coverage only (Definition of done, last box).

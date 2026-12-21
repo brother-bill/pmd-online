@@ -314,6 +314,22 @@ describe('HubWorldPlayer teardown', () => {
         f.player.destroy();
     });
 
+    it('dresses the new body in the old one\'s pieces and nudges after a species replacement', async () => {
+        const f = mount();
+        await initialized(f);
+        const fit = { hat: { x: 2, y: -1, rotation: 5, layer: 'front' as const } };
+        const old = f.player.driver!;
+        vi.spyOn(old, 'getAccessories').mockReturnValue(['straw-hat']);
+        vi.spyOn(old, 'getAccessoryFit').mockReturnValue(fit);
+        const dress = vi.spyOn(PMDAnimationDriver.prototype, 'setAccessories').mockImplementation(ids => [...ids]);
+        await f.player.switchPokemon('0001');
+        expect(f.player.driver).not.toBe(old);
+        expect(dress).toHaveBeenCalledExactlyOnceWith(['straw-hat'], fit);
+        expect(dress.mock.contexts[0]).toBe(f.player.driver);
+        dress.mockRestore();
+        f.player.destroy();
+    });
+
     it('re-fits the feet box when the species swap brings a new frame', async () => {
         // The bug this guards (`walker-body.ts`): both physics setups typed
         // `setOffset(8,16)`, which is only the feet of a 32×32 frame. The
@@ -518,6 +534,56 @@ describe('HubWorldPlayer sprint', () => {
 });
 
 /**
+ * The spin's stop (`idle-emotes.ts`, owner 2026-12-19): a run in circles turns
+ * into a spin, and the keys still held from the circling must not walk on the
+ * next frame, or the walk would end the spin at once.
+ */
+describe('HubWorldPlayer holdUntilReleased', () => {
+    function lastSpeed(f: ReturnType<typeof mount>): number {
+        const setVelocity = (f.player.sprite.body as unknown as { setVelocity: Mock }).setVelocity;
+        const [vx, vy] = setVelocity.mock.lastCall as [number, number];
+        return Math.hypot(vx, vy);
+    }
+
+    it('stands still with the keys held, until every direction is let go; the next press walks', async () => {
+        const f = mount();
+        await initialized(f);
+        const playWalk = vi.spyOn(PMDAnimationDriver.prototype, 'playWalk');
+        f.key.isDown = true;
+        f.events.emit('update');
+        expect(f.player.isMoving).toBe(true);
+
+        f.player.holdUntilReleased();
+        playWalk.mockClear();
+        f.events.emit('update');
+        f.events.emit('update');
+        expect(lastSpeed(f)).toBe(0);
+        expect(f.player.isMoving).toBe(false);
+        expect(playWalk).not.toHaveBeenCalled();
+
+        f.key.isDown = false;
+        f.events.emit('update');
+        expect(f.player.isMoving).toBe(false);
+
+        f.key.isDown = true;
+        f.events.emit('update');
+        expect(f.player.isMoving).toBe(true);
+        expect(lastSpeed(f)).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 6);
+        expect(playWalk).toHaveBeenCalled();
+    });
+
+    it('rests the body through setIdle, which a held emote survives', async () => {
+        const f = mount();
+        await initialized(f);
+        const setIdle = vi.spyOn(PMDAnimationDriver.prototype, 'setIdle');
+        f.key.isDown = true;
+        f.player.holdUntilReleased();
+        f.events.emit('update');
+        expect(setIdle).toHaveBeenCalled();
+    });
+});
+
+/**
  * Camera-relative walking on the 3D camp (doc 77 §6, W1): the walker turns
  * its key and stick vector by `inputYaw`, its own field, before the unit
  * clamp and the facing. `walk-input-yaw.spec.ts` has the rotation's
@@ -592,6 +658,62 @@ describe('HubWorldPlayer input yaw', () => {
         f.events.emit('update');
         const [vx, vy] = lastVelocity(f);
         expect(Math.hypot(vx, vy)).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 9);
+    });
+});
+
+/**
+ * The controller the player last touched (#7314): an idle device at a
+ * lower index (a virtual pad driver, a wheel, a headset) used to be the
+ * one gameplay read, so the walker stood still while the menus answered.
+ */
+describe('HubWorldPlayer on the second controller', () => {
+    function pad(index: number, axes: readonly number[]): Gamepad {
+        return {
+            id: `pad-${index}`,
+            index,
+            connected: true,
+            mapping: 'standard',
+            timestamp: 0,
+            axes,
+            buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+        } as unknown as Gamepad;
+    }
+
+    function lastVelocity(f: ReturnType<typeof mount>): [number, number] {
+        const setVelocity = (f.player.sprite.body as unknown as { setVelocity: Mock }).setVelocity;
+        return setVelocity.mock.lastCall as [number, number];
+    }
+
+    const original = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
+    let pads: Gamepad[] = [];
+
+    afterEach(() => {
+        if (original) Object.defineProperty(navigator, 'getGamepads', original);
+        else Reflect.deleteProperty(navigator, 'getGamepads');
+    });
+
+    it('walks on the second pad\'s stick while pad 0 sits idle', async () => {
+        // ONE function over a list that changes: the touch state hangs off it.
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
+        const f = mount();
+        await initialized(f);
+
+        pads = [pad(0, [0, 0, 0, 0]), pad(1, [0, 0, 0, 0])];
+        f.events.emit('update');
+        expect(lastVelocity(f)).toEqual([0, 0]);
+
+        pads = [pad(0, [0, 0, 0, 0]), pad(1, [1, 0, 0, 0])];
+        f.events.emit('update');
+        expect(lastVelocity(f)[0]).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 6);
+        expect(lastVelocity(f)[1]).toBe(0);
+
+        // Held there, frame after frame: still walking on pad 1.
+        f.events.emit('update');
+        expect(lastVelocity(f)[0]).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 6);
+
+        pads = [pad(0, [0, 0, 0, 0]), pad(1, [0, 0, 0, 0])];
+        f.events.emit('update');
+        expect(lastVelocity(f)).toEqual([0, 0]);
     });
 });
 

@@ -209,4 +209,63 @@ describe('ground menu — the run bag (doc 30 §1.4)', () => {
             targetId: 'player',
         });
     });
+
+    describe('the stack picked is the stack spent (player report 2026-12-17)', () => {
+        it('Use on the x1 of 100 Oran Berries sends that row, and the store spends it', () => {
+            const view = render(store => {
+                store.addToInventory('oran_berry', 100);
+            });
+            view.openBag();
+            const rows = view.rowsNamed(/oran berry/i);
+            expect(rows.map(row => row.getAttribute('aria-label'))).toEqual([
+                'Oran Berry, 99',
+                'Oran Berry, 1',
+            ]);
+            rows[1].click();
+            view.fixture.detectChanges();
+            view.click('Use');
+
+            expect(view.submitAction).toHaveBeenCalledWith({
+                type: 'useItem',
+                itemKey: 'oran_berry',
+                bagIndex: 1,
+            });
+            // The engine's half: the index chooses the stack the spend comes
+            // off, and the bag is left as one full stack.
+            view.store.chooseStack('oran_berry', 1);
+            view.store.removeFromInventory('oran_berry');
+            expect(view.store.inventory()).toEqual([{ itemKey: 'oran_berry', count: 99 }]);
+        });
+
+        it('Throw on the second of two Power Bands sends that row', () => {
+            const view = render(store => {
+                store.addToInventory('power_band', 1);
+                store.addToInventory('oran_berry', 3);
+                store.addToInventory('power_band', 1);
+            });
+            view.openBag();
+            const bands = view.rowsNamed(/power band/i);
+            expect(bands).toHaveLength(2);
+            bands[1].click();
+            view.fixture.detectChanges();
+            view.click('Throw');
+
+            expect(view.submitAction).toHaveBeenCalledWith({
+                type: 'throwItem',
+                itemKey: 'power_band',
+                bagIndex: 2,
+            });
+        });
+
+        it('an item with one stack sends no index: there was nothing to choose', () => {
+            const view = render(store => {
+                store.addToInventory('oran_berry', 5);
+            });
+            view.openBag();
+            view.click(/oran berry/i);
+            view.click('Use');
+
+            expect(view.submitAction).toHaveBeenCalledWith({ type: 'useItem', itemKey: 'oran_berry' });
+        });
+    });
 });

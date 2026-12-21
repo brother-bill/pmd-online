@@ -23,6 +23,7 @@ import type {
     RescueCodeResultOf,
 } from '../../../services/rescue-code.service';
 import { DUNGEON_REGISTRY, dungeonName, type DungeonDef } from '../../../../../shared/config/dungeon-registry';
+import { BOARD } from '../../../../../shared/config/balance.config';
 import {
     RESCUE_CODE_ALPHABET,
     RESCUE_CODE_LENGTH,
@@ -724,7 +725,7 @@ export class RescueCodeDialogComponent {
                     });
                     return;
                 }
-                this.notice.set(this.t(ACCEPT_NOTICES[outcome]));
+                this.notice.set(this.t(ACCEPT_NOTICES[outcome], { count: BOARD.maxAcceptedRescues }));
                 return;
             }
             case 'a-ok': {
@@ -824,6 +825,7 @@ const ACCEPT_NOTICES: Record<Exclude<AcceptSosOutcome, 'accepted'>, string> = {
     locked: 'story.rescue_code.accept.locked',
     duplicate: 'story.rescue_code.accept.duplicate',
     full: 'story.rescue_code.accept.full',
+    'rescues-full': 'story.rescue_code.accept.rescues_full',
     expedition: 'story.rescue_code.accept.expedition',
 };
 

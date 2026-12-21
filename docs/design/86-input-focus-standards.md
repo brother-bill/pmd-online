@@ -1,7 +1,5 @@
 # 86. Input and focus standards: one stop per group, the same keys everywhere
 
-<!-- doc-followups-baseline: 2 -->
-
 _Provenance: **a standard the owner and the operator agreed** (2026-12-04,
 from the owner's request to improve the dungeon HUD's quick item bar "and
 write down the game's input and focus standards so every list and HUD group
@@ -9,8 +7,9 @@ behaves the same way on keyboard, gamepad, mouse and touch"). §2 is that
 agreement, written down. §3 to §5 apply it, and the quick item strip (§4)
 is the first surface built to it (fleet job 8048; unpaged by #6105 and
 paged again, the quick slots first, on 2026-12-10, see §4). The choices that job
-made are marked **Behavior (decided)**. §6 lists the surfaces that do not
-conform yet. It is a list, not fixes._
+made are marked **Behavior (decided)**. §6 lists the surfaces that did not
+conform on 2026-12-04, each with its verdict from the re-check of
+2026-12-19._
 
 The rules sit on top of the monorepo's WCAG 2.2 AA bar
 (`guidelines/PROJECT.md`) and the app's "Accessibility and controls"
@@ -207,8 +206,8 @@ three kinds of cell, focus back on the slot or the bag stack after Back by
 key and pad), `dungeon-ground-menu-quick.spec.ts` (Quick slot… and the
 choose mode by keyboard, pad and pointer, and the bag's slot mark).
 
-**Lib follow-up (not done here, `libs/kit` is out of this ticket's
-scope):** a grid mode (Up / Down a row) belongs in ngx-ui's
+**Left to ngx-ui (`libs/kit` is out of this ticket's scope; Open items,
+below):** a grid mode (Up / Down a row) belongs in ngx-ui's
 `LibRovingToolbarDirective`, which would let the strip drop its capture
 listener.
 
@@ -226,30 +225,109 @@ listener.
 8. Are new keys in `input-bindings.config.ts` with hints from
    `controls-labels.ts` (§2.8)?
 
-## §6 Surfaces that do not conform yet (a list, not fixes)
+## §6 Surfaces that did not conform (found 2026-12-04, settled 2026-12-19)
 
-Found on 2026-12-04 by reading the code. Each is a ticket of its own.
+Found on 2026-12-04 by reading the code. Re-checked on 2026-12-19 (fleet
+job 10536, from the missed-work audit of that day) by walking each surface
+by keyboard and by pad in unit specs on the real components (F6, Tab, the
+arrows, Home / End, PageUp / PageDown, and the focus pad's d-pad, A, B, LT
+and RT), not from screenshots. Commit 64bb4903b (2026-12-12, "every HUD
+control reachable by Tab; roving") had made every HUD control reachable and
+the team column one stop, but rows 1 and 2 still broke §2.1 after it. Each
+row's verdict:
 
-1. **The party panel** (`party-sidebar`, HUD group `party`): its Status,
-   Co-op, mute toggles and collapse tab are plain buttons, each its own Tab
-   stop (§2.1). The pad reaches them only through `stepInHudGroup`'s
-   fallback, which steps Tab order when nobody answers an arrow.
-2. **Bag and Menu** (HUD group `system`): two buttons, two Tab stops
-   (§2.1). A two-button roving toolbar would make it one.
-3. **The minimap** (HUD group `map`): the arrows move its walk-to cursor as
-   soon as it has focus, with no Enter / A opt-in (§2.3). It is safe today
-   only because focus mode holds the walker's keys.
-4. **The requests tracker** (HUD group `requests`): its list scrolls inside
-   the card (`overflow: hidden auto`) with no arrows or count to say there
-   is more (§2.5), and its only focusable control is the fold button, so a
-   keyboard or pad cannot scroll the list (§2.6).
-5. **The move wheel and a focused strip outside focus mode:** the wheel
-   opens on a held LT or RT and refuses only in focus mode, the ground menu
-   or a dialog. If a slot gets focus some other way (a screen reader moving
-   focus, a Tab from the page), one pull would both page the strip and open
-   the wheel (§2.4: one pull, one meaning).
-6. **`libRovingToolbar` itself** (ngx-ui): no Up/Down for a toolbar laid
-   out as a grid, and no paging (§4, lib follow-up).
-7. **The battle log** (HUD group `log`, the chat widget): it scrolls with a
-   thin game scrollbar as its only sign of more (§2.5). Thin is visible, so
-   this is a judgment call for the owner, not a clear breach.
+1. **The party panel** (`party-sidebar`, HUD group `party`). **Fixed** (job
+   10536). The whole panel is ONE vertical `libRovingToolbar` (the
+   overlay's `.side-wrap`, named Party): Status, Co-op and Forfeit, the
+   leader's card, each teammate's card and a peer's mute toggle, and the
+   collapse tab are its items. Up and Down step and wrap at the ends (§3),
+   Home and End go to the ends, Left and Right are not its keys, and the
+   d-pad and A do the same through the focus pad. The team column is a
+   named group inside it, no longer a toolbar of its own (two toolbars
+   would answer one arrow twice). `stepInHudGroup`'s Tab-order fallback is
+   left for the chat panel's head and footer. Specs:
+   `hud-input-standard.spec.ts` (row 1), `party-sidebar.component.spec.ts`.
+2. **Bag and Menu** (HUD group `system`). **Fixed** (job 10536). A roving
+   toolbar of two (Bag and menu), one stop, Left and Right between them.
+   An empty bag disables Bag, and the toolbar leaves a disabled item's
+   tabindex alone, so `settleSystemStop` makes Menu the stop while Bag is
+   disabled; a refilled Bag is no second stop. Specs:
+   `hud-input-standard.spec.ts` (row 2), `quick-items.spec.ts`.
+3. **The minimap** (HUD group `map`). **Fixed** (job 10536). F6, R3 or Tab
+   lands on the map with no cursor and the arrows do nothing there. Enter,
+   Space or A opts in (the cursor comes up on the leader), the arrows or
+   the d-pad move it, Enter, Space or A walks to it, and Escape or B puts
+   it away and keeps focus on the map; the next Escape or B leaves focus
+   mode. Shift+M / L3 is the walk key itself, so it lands with the cursor
+   already up. The map's hint says so in all three packs. Specs:
+   `hud-input-standard.spec.ts` (row 3), `dungeon-minimap.component.spec.ts`.
+4. **The requests tracker** (HUD group `requests`). **Fixed** (job 10536).
+   While the list holds more than fits, the title row draws ▲ and ▼,
+   each disabled (never hidden) at its end (§2.5); they are pointer
+   controls (tabindex -1, mousedown canceled) like the quick strip's ‹ ›.
+   The group's one stop stays the fold button: from it Up and Down scroll
+   a row, Home and End to the ends, and PageUp / PageDown or LT / RT a
+   card's height (`appPmdPager`). An end leaves the key unanswered, so the
+   pad's step goes on. The fold button names the keys to a screen reader
+   (`scroll_hint`). The arithmetic is `shared/lib/input/scroll-step.ts`.
+   Specs: `dungeon-mission-tracker.component.spec.ts`, `scroll-step.spec.ts`.
+5. **The move wheel and a focused strip outside focus mode.** **Fixed**
+   (job 10536). Both wheels open on a held LT or RT only when no page owner
+   holds focus (`PageOwnerService.active()`), in focus mode or out of it,
+   so a pull with focus in the quick strip, the requests card or the
+   battle log pages that and opens nothing (§2.4: one pull, one meaning).
+   With focus back on the game the triggers open the wheels again. Specs:
+   `dungeon-item-wheel.component.spec.ts` (both wheels),
+   `dungeon-move-wheel.component.spec.ts`.
+6. **`libRovingToolbar` itself** (ngx-ui). **Not fixed here, by the
+   ticket's rule:** a change to `libs/kit/ngx-ui` is that library's lane.
+   It still has no Up / Down for a toolbar laid out as a grid and no
+   paging (the quick strip keeps its capture listener, §4). The re-check
+   found two more of its gaps, each worked around in the app where it
+   bit: an item that turns disabled keeps its tabindex (row 2's
+   `settleSystemStop`), and when a re-render inserts items, the first new
+   button (native tabindex 0) takes the stop from the item that holds
+   focus (row 1's fold redraws the cards; the panel stays one stop, but
+   Tab back in lands on a card, not the tab). Open items, below.
+7. **The battle log** (HUD group `log`, the chat widget). **Partly fixed**
+   (job 10536). The re-check found a clear breach under the judgment call:
+   at rest no row is a control, and the pad's d-pad reaches the log as a
+   synthesized arrow, which scrolls nothing, so a pad could not read back
+   up the log (§2.6). The log now scrolls itself at rest: the arrows a
+   line, Home and End to its ends, PageUp / PageDown and LT / RT a page
+   (`appPmdPager`), an end left unanswered. Spec:
+   `chat-widget.component.spec.ts` ("at rest, the arrows, Home, End and a
+   page scroll the log"). Whether the thin game scrollbar is enough of a
+   sign of more (§2.5) stays the owner's call, unchanged; Open items, below.
+
+## §7 Open items
+
+The surfaces in §6 were still as described on 2026-12-20 on `main`, when
+job 10667 proposed a fleet ticket for each. Rows 1 to 5 were built on this
+branch by job 10536 (§6 says how), so those five proposals are done here and
+can be closed; rows 6 and 7 stay open.
+
+- none (proposed as a fleet ticket by job 10667; built by job 10536, §6
+  row 1) the party panel (`party-sidebar`, HUD group `party`) as one Tab
+  stop for its Status, Co-op, mute and collapse controls (§2.1).
+- none (proposed as a fleet ticket by job 10667; built by job 10536, §6
+  row 2) Bag and Menu (HUD group `system`) as one two-button roving toolbar
+  (§2.1).
+- none (proposed as a fleet ticket by job 10667; built by job 10536, §6
+  row 3) the minimap's walk-to cursor behind an Enter / A opt-in (§2.3).
+- none (proposed as a fleet ticket by job 10667; built by job 10536, §6
+  row 4) the requests tracker: a sign of more and a keyboard and pad way to
+  scroll its list (§2.5, §2.6).
+- none (proposed as a fleet ticket by job 10667; built by job 10536, §6
+  row 5) one pull, one meaning: neither wheel opens on an LT or RT pull
+  while a page owner (a quick slot, the requests card, the log) has focus
+  (§2.4).
+- none (proposed as fleet tickets by jobs 10667 and 10536, ngx-ui's lane; no
+  id yet) `LibRovingToolbarDirective` gains a grid mode (Up / Down a row)
+  and paging, so the quick item strip can drop its capture listener (§4,
+  §6 row 6), keeps the focused item as the stop across a re-render, and
+  drops a disabled item from the order. When it lands, `settleSystemStop`
+  goes too. A `libs/kit` change.
+- none (the owner's judgment, not a clear breach; asked on 2026-12-19)
+  whether the battle log's thin scrollbar is enough of a sign of more, or
+  it gets arrows or a count like the requests card (§6 row 7, §2.5).

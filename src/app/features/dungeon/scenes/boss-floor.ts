@@ -36,6 +36,7 @@ import type { BossArenaBackdropObservation } from '../lib/boss/boss-arena-backdr
 import { arenaFloorRect, arenaSlotsAround, buildBossArena } from '../lib/boss/boss-arena-builder';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
 import { bossAlwaysShiny, storyBossShiny, storyBossShinyChance } from '../lib/boss/boss-variant';
+import { SHINY_SIGHTING_SFX } from '../config/shiny-sighting-sfx.config';
 import { CrewTells, crewSpares } from '../lib/boss/crew-tells';
 import type { CrewTell } from '../../story/config/story-runs.config';
 import { isEnemy } from '../lib/turn-system/entity-queries';
@@ -79,7 +80,7 @@ import type { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loade
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import type { DungeonStateManager } from '../lib/dungeon-state';
 import { runFloorLootKey } from '../lib/run-loot-key';
-import { bossRecruitChance, bossRecruitRoll, rankForRp } from '../lib/progression';
+import { bossOfferOpen, bossRecruitChance, bossRecruitRoll, rankForRp } from '../lib/progression';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
 import { keeperCastOf, keeperSceneAnimations, keeperShapeAnimations, keeperStageAnimationsOf } from './cutscene-assets';
@@ -104,7 +105,7 @@ import { iqMoneyMultiplier } from '../lib/turn-system/iq-skills';
 import { bossStoryRewardOwed } from '../lib/boss-story-reward';
 import type { SecretRoom } from '../lib/secret-room/secret-room-builder';
 import { assignArenaSlots } from '../../multiplayer/lib/mp-spawn';
-import { bossHpMultiplier, entrantPeers, runEntrants, scaledBossMaxHp } from '../../multiplayer/lib/run-entrants';
+import { bossCrowd, bossHpMultiplier, entrantPeers, runEntrants, scaledBossMaxHp } from '../../multiplayer/lib/run-entrants';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import type { StoryMomentKind } from '../../story/lib/campaign';
 import type { DueStoryBeat } from '../../story/lib/story-director';
@@ -1262,14 +1263,12 @@ export class BossFloor {
         const level = this.host.run.bossLevel();
         const isSwarm = (def.boss.count ?? 1) > 1;
         // The wall scales with the crowd it faces: allies fielded plus the
-        // run's other entrants (doc 50 §7a.5) — never a member who stayed in
-        // town, and deliberately not peersOnFloor, which is racy at staggered
-        // arrivals and would give each client a different boss max-HP (a
-        // desync in a kill-mirrored fight). `run-entrants.ts` says why the
-        // dungeon-presence set is the one every client agrees on.
-        const extraMembers =
-            grid.getAllAllies().length +
-            (this.host.session.isActive() ? entrantPeers(this.host.session.peers()).length : 0);
+        // run's other entrants (doc 50 §7a.5, `bossCrowd`), so a solo team of
+        // three meets the wall a party of three players does.
+        const extraMembers = bossCrowd(
+            grid.getAllAllies().length,
+            this.host.session.isActive() ? this.host.session.peers() : null,
+        );
         const isRaid = this.host.run.isRaid();
         // An opening boss's EoS scale belongs to its dungeon's own run, not a
         // story descent through it (which has a level of its own).
@@ -1379,6 +1378,10 @@ export class BossFloor {
             // The coat the revisit offer reads (`maybeRecruitBoss`): only a
             // single guardian can ask, and that is spawn 0.
             if (i === 0) this.guardianShiny = bossShiny;
+            // A shiny boss is announced as the fight opens, with the wild
+            // shiny's cue (`DungeonScene.watchShinySightings`): fetched now,
+            // so its sound lands on the sparkle.
+            if (bossShiny) this.host.battleSfx.preload(SHINY_SIGHTING_SFX.key);
             // A boss fights with its real kit (getBossMoveset above), and
             // that kit is what its sprite has to be able to play — a
             // guardian rendering a frozen frame mid-fight is the failure
@@ -1516,8 +1519,8 @@ export class BossFloor {
      * Does the boss in spawn slot `i` (or a crew member rolled under its
      * place in the crew) wear the shiny coat? Pit trials guard SHINY
      * legendaries (guaranteed prize); story bosses roll
-     * BALANCE.shinyBossChance from the run seed under this visit's contents
-     * salt — a pure hash, not the shared rng stream, so every party member
+     * BALANCE.shinyBossChance from the run seed under this visit's coat
+     * salt, which a resume keeps (owner 2026-12-19) — a pure hash, not the shared rng stream, so every party member
      * (who all hold the starter's salt) sees the same coat no matter when
      * their boss floor builds, while a shared expedition code cannot promise
      * one (`floor-contents.ts`, owner 2026-12-10). A legendary story boss
@@ -3559,15 +3562,18 @@ export class BossFloor {
     }
 
     /**
-     * Boss revisit recruitment (doc 03 §2): 20% base, unique per species. A
-     * shiny guardian skips the roll and always asks, and joins in its shiny
-     * coat (owner, 2026-12-06, #5810): a boss cannot be rescued, so a failed
-     * roll lost the shiny for good. Still a revisit only, still one per
-     * species, still refused on a full roster.
+     * Boss revisit recruitment (doc 03 §2): 20% base. A shiny guardian skips
+     * the roll and always asks, and joins in its shiny coat (owner,
+     * 2026-12-06, #5810): a boss cannot be rescued, so a failed roll lost the
+     * shiny for good. Still a revisit only, still refused on a full roster.
+     *
+     * Owning one already (owner, 2026-12-20, #7036): solo, the boss asks
+     * anyway, in either coat. In a party, a member who already has one is
+     * not asked and the log says why, and the members without one are. The
+     * roll stays shared; only who is asked differs per client.
      */
     async maybeRecruitBoss(def: DungeonDef): Promise<void> {
         if ((def.boss.count ?? 1) > 1) return; // swarm gimmicks aren't recruitable
-        if (await this.host.saveService.hasBossRecruit(def.boss.species)) return;
         const shiny = this.guardianShiny;
         const profile = await this.host.saveService.getProfile();
         const leader = await this.host.saveService.getLeader();
@@ -3581,6 +3587,18 @@ export class BossFloor {
         // The coat is the same hash on every screen too, so a shiny asks
         // everyone.
         if (!shiny && bossRecruitRoll(this.host.run.runSeed(), def.id) >= bossRecruitChance(mods)) return;
+
+        // Checked after the roll, so the line below only appears when the
+        // boss would otherwise have asked. "In a party" is the run's
+        // entrants, the list the raid pick and the boss HP scaling read.
+        const inParty = this.host.session.isActive() && entrantPeers(this.host.session.peers()).length > 0;
+        const owned = await this.host.saveService.hasBossRecruit(def.boss.species);
+        if (!bossOfferOpen({ owned, inParty })) {
+            this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.boss-owned-party', {
+                name: def.boss.species,
+            });
+            return;
+        }
 
         // Roster cap (doc 28 §4). Refused BEFORE the offer, and the offer is
         // not consumed: declining writes nothing, so a boss that couldn't fit

@@ -11,7 +11,7 @@ import { secondaryTerrainFor } from '../../config/secondary-terrain.config';
 /**
  * Secondary terrain generation (doc 30 §1.3), the half of the feature that
  * lives in the generator: rivers and lakes exist, they are the kind the
- * dungeon's theme says they are, and turning them on did not cost the
+ * floor's tileset says they are, and turning them on did not cost the
  * floor-progression guarantee.
  *
  * That last one — the stairs stay reachable on foot with water on, across
@@ -190,25 +190,12 @@ describe('secondary terrain generation', () => {
     });
 });
 
-describe('secondaryTerrainFor (theme → terrain)', () => {
-    it('maps the registry themes onto the three PMD terrains', () => {
-        expect(secondaryTerrainFor(['fire', 'cave'])).toBe('lava');
-        expect(secondaryTerrainFor(['sky'])).toBe('chasm');
-        expect(secondaryTerrainFor(['space', 'ruin'])).toBe('chasm');
-        expect(secondaryTerrainFor(['forest'])).toBe('water');
-        expect(secondaryTerrainFor([])).toBe('water');
-        expect(secondaryTerrainFor(undefined)).toBe('water');
-    });
-
-    it('fire wins over sky — a volcano is lava, never a hole', () => {
-        // Mt. Blaze is ['fire','mountain']; the ordering matters for any
-        // dungeon that ever picks up both tags.
-        expect(secondaryTerrainFor(['sky', 'fire'])).toBe('lava');
-    });
-
-    it('every registry dungeon resolves to a real terrain kind', () => {
+describe('secondaryTerrainFor (tileset → terrain)', () => {
+    it('every registry floor resolves to a real terrain kind, a deeper section included', () => {
         for (const def of DUNGEON_REGISTRY) {
-            expect(['water', 'lava', 'chasm']).toContain(secondaryTerrainFor(def.themeTags));
+            for (const tileset of [def.tileset, ...(def.tilesetSections ?? []).map(s => s.tileset)]) {
+                expect(['water', 'lava', 'chasm']).toContain(secondaryTerrainFor(tileset));
+            }
         }
     });
 });

@@ -269,7 +269,7 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         }
         case 'weatherDoubleStrike':
-            out.push(WEATHER_WORDS[mechanic.weather], /leads a player's team/, /for the one PP the move costs/);
+            out.push(WEATHER_WORDS[mechanic.weather], /is on a player's team, as the leader or a partner/, /for the one PP the move costs/);
             break;
         case 'weatherCure':
         case 'weatherRegen':
@@ -650,6 +650,19 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
                 /a copied Intrepid Sword raises its Attack as it arrives/,
                 /does not change the floor's weather/,
                 /such as Trace, Receiver, Illusion or Wonder Guard/,
+            );
+            break;
+        case 'suppressOtherAbilities':
+            // Neutralizing Gas (#7033): the reach, who is spared, when it
+            // ends, the floor's weather and terrain, and the party floor.
+            out.push(
+                /^While it is anywhere on the floor, the abilities of every other Pokémon there, on both sides, do nothing/,
+                /Its own abilities still work/,
+                /such as Stance Change, Schooling or Disguise/,
+                /When it faints or leaves the floor, the others' abilities work again at once/,
+                /weather and terrain abilities, such as Drizzle or Electric Surge, set nothing/,
+                /the weather and terrain already there stay/,
+                /On a party floor/,
             );
             break;
         case 'highestStatBoost':

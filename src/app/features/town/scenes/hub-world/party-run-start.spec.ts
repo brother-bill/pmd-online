@@ -2,11 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import type { Mission } from '@singularity/pmd-contracts';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import type { MissionOfferCollection } from '../../../multiplayer/services/party-session.service';
+import { BALANCE } from '../../../../shared/config/balance.config';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { RASCAL_CHASE_ID, STORY_RUNS } from '../../../story/config/story-runs.config';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
-import { startPartyRun, type PartyRunStartDeps } from './party-run-start';
+import { GatheringLineService } from '../../services/gathering-line.service';
+import { saltExtras, startPartyRun, type PartyRunStartDeps } from './party-run-start';
 
 /**
  * The run's ONE first-clear cap, from the starter's side (doc 55 §4.7,
@@ -89,10 +91,26 @@ describe('startPartyRun — one first-clear cap per run', () => {
         await startPartyRun(deps(true, {}), DEF.id, { floor: 3 });
         expect(sent[1].extras.contentsSalt).toBe(run.contentsSalt());
         expect(sent[1].extras.contentsSalt).toBeGreaterThan(0);
+        expect(sent[1].extras.coatSalt).toBeUndefined();
+        // A parked run's resume keeps its coats apart (owner 2026-12-19):
+        // the start carries that salt too.
+        run.setCoatSalt(0x51a7);
+        await startPartyRun(deps(true, {}), DEF.id, { floor: 3 });
+        expect(sent[2].extras.coatSalt).toBe(0x51a7);
+        expect(sent[2].extras.contentsSalt).toBe(run.contentsSalt());
+        run.setCoatSalt(null);
         // An authored run has none, and the start says nothing.
         run.setContentsSalt(null);
         await startPartyRun(deps(true, {}), DEF.id);
-        expect(sent[2].extras.contentsSalt).toBeUndefined();
+        expect(sent[3].extras.contentsSalt).toBeUndefined();
+        expect(sent[3].extras.coatSalt).toBeUndefined();
+    });
+
+    it('saltExtras names the coat salt only when it is not the contents salt', () => {
+        expect(saltExtras({ contentsSalt: () => 5, coatSalt: () => 5 })).toEqual({ contentsSalt: 5 });
+        expect(saltExtras({ contentsSalt: () => 5, coatSalt: () => 9 })).toEqual({ contentsSalt: 5, coatSalt: 9 });
+        expect(saltExtras({ contentsSalt: () => null, coatSalt: () => null })).toEqual({});
+        expect(saltExtras({ contentsSalt: () => 5 })).toEqual({ contentsSalt: 5 });
     });
 
     it('a veteran starter with an uncleared member caps everyone, the starter included', async () => {
@@ -173,6 +191,66 @@ describe('startPartyRun — one first-clear cap per run', () => {
         // Freed mid-run: a rejoiner is no longer told to stage it.
         run.settleFloorBeat('act3.corsola-bound');
         expect(run.describeForParty(12)?.storyFloors).toEqual([]);
+    });
+});
+
+// The square's "Gathering the party…" line (doc 66 §4): held over the
+// members' offers, which can take `partyMissionPlanWaitMs`, and down before
+// anything after them (the story choice, the run start) happens.
+describe('startPartyRun — the gathering line', () => {
+    let run: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        run = TestBed.inject(DungeonRunService);
+        run.startRun(DEF, 4242);
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    function deps(gathering: GatheringLineService, collect: Promise<MissionOfferCollection>, seen: string[]): PartyRunStartDeps {
+        return {
+            session: {
+                supportsPartyVotes: () => true,
+                collectMissionOffers: () => collect,
+                broadcastRunStart: () => {
+                    seen.push(`broadcast, line ${gathering.visible() ? 'up' : 'down'}`);
+                },
+            },
+            answer: { acceptedMissions: async () => [], isCleared: async () => true },
+            run,
+            gathering,
+            chooseStory: async () => undefined,
+        };
+    }
+
+    it('is held while the offers are collected, and down before the run start goes out', async () => {
+        vi.useFakeTimers();
+        try {
+            const gathering = TestBed.inject(GatheringLineService);
+            const during = vi.spyOn(gathering, 'during');
+            let answer!: (collection: MissionOfferCollection) => void;
+            const collect = new Promise<MissionOfferCollection>(resolve => (answer = resolve));
+            const seen: string[] = [];
+            const started = startPartyRun(deps(gathering, collect, seen), DEF.id);
+
+            await vi.advanceTimersByTimeAsync(BALANCE.partyMissionPlanWaitMs - 1);
+            expect(during).toHaveBeenCalledWith(collect);
+            expect(gathering.visible()).toBe(true);
+
+            answer({ offers: [{ peerId: 'me', missions: [] }], membersCleared: true });
+            await started;
+            expect(seen).toEqual(['broadcast, line down']);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('is never raised for a story run, which asks no member for offers', async () => {
+        const gathering = TestBed.inject(GatheringLineService);
+        const during = vi.spyOn(gathering, 'during');
+        await startPartyRun(deps(gathering, new Promise(() => undefined), []), RASCAL_CHASE_ID);
+        expect(during).not.toHaveBeenCalled();
     });
 });
 

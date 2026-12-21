@@ -1,11 +1,22 @@
+import { bossFormeId, bossFormeOf } from './boss/boss-phases';
+
 /**
- * WHEN A WILD SHINY IS FIRST SEEN ON A FLOOR (owner 2026-12-06, Discord
- * #chat: "shinies are hard to spot on the floor").
+ * WHEN A SHINY FOE IS FIRST SEEN ON A FLOOR (owner 2026-12-06, Discord
+ * #chat: "shinies are hard to spot on the floor"; bosses too since
+ * 2026-12-19, Discord: "Add shiny message for boss battles as well").
  *
  * The recruit rate stays as it is; the fix is noticing. The first time the
- * leader can SEE a wild shiny on a floor, the scene plays one cue: a sparkle
+ * leader can SEE a shiny foe on a floor, the scene plays one cue: a sparkle
  * off its sprite, a sound and a log line ("A shiny X appeared!"). Once per
  * Pokémon per floor, so walking in and out of its room does not repeat it.
+ *
+ * A shiny boss gets the same cue, every boss the same way: a story boss
+ * that rolled the coat, and the Pit trial's or the weekly raid's, which is
+ * shiny every time (a sparkle on the prize the gate promised). The scene
+ * hands a boss in only once its intro is over, so the cue lands as the
+ * fight opens, never under the cutscene. A `phases` boss's later formes
+ * are the same Pokémon (`sightKey`), so a forme change does not announce
+ * it again; each wave of a crew is a Pokémon of its own and does.
  *
  * "Can see" is not a new rule. It is Z-targeting's (`canTarget`,
  * `visibility/target-sight.ts`): the darkness mask, then adjacency, the room
@@ -19,7 +30,8 @@
  *
  * Multiplayer: local presentation, like the darkness mask (authority bucket
  * 0). Each client cues off its own leader's sight and nothing goes on the
- * wire; the shiny flag it reads is already the host's.
+ * wire; the shiny flag it reads is already the host's (a boss's coat is the
+ * shared run seed's, `boss-variant.ts`).
  */
 
 /** What the tracker reads off a foe: a live enemy or a snapshot both fit. */
@@ -27,22 +39,24 @@ export interface ShinySightCandidate {
     readonly id: string;
     readonly isShiny?: boolean;
     readonly isAlly: boolean;
-    /** A boss floor's own: a pit or raid boss is shiny every time, so it is not news. */
-    readonly isBoss?: boolean;
     /** A calm shopkeeper (the purple Kecleon wears a shiny coat by design). */
     readonly isPassive?: boolean;
     readonly stats: { readonly hp: number };
 }
 
-/** A wild shiny this cue is about: alive, hostile, not a boss, not a shopkeeper. */
-export function isWildShiny(foe: ShinySightCandidate): boolean {
-    return (
-        foe.isShiny === true &&
-        !foe.isAlly &&
-        foe.isBoss !== true &&
-        foe.isPassive !== true &&
-        foe.stats.hp > 0
-    );
+/** A shiny this cue is about: alive, hostile (a wild one or a boss), not a shopkeeper. */
+export function isAnnouncedShiny(foe: ShinySightCandidate): boolean {
+    return foe.isShiny === true && !foe.isAlly && foe.isPassive !== true && foe.stats.hp > 0;
+}
+
+/**
+ * Who a foe IS for the once-per-floor rule: its id, except that a `phases`
+ * boss's later forme (`boss-0-forme-1`) is the guardian it changed from
+ * (`boss-0`), so the change does not announce the same Pokémon twice.
+ */
+export function sightKey(id: string): string {
+    const forme = bossFormeOf(id);
+    return forme && forme.forme > 0 ? bossFormeId(forme.slot, 0) : id;
 }
 
 export class ShinySightings {
@@ -54,24 +68,25 @@ export class ShinySightings {
     }
 
     /**
-     * Is there a wild shiny on the floor nobody has seen yet? The scene's
-     * per-frame fast path: on the 255 floors in 256 with no shiny at all it
-     * is the only work done, and the sight rule is never asked.
+     * Is there a shiny foe on the floor nobody has seen yet? The scene's
+     * per-frame fast path: on the floors with no shiny at all (nearly every
+     * one) it is the only work done, and the sight rule is never asked.
      */
     anyUnseen(foes: readonly ShinySightCandidate[]): boolean {
-        return foes.some(foe => isWildShiny(foe) && !this.seen.has(foe.id));
+        return foes.some(foe => isAnnouncedShiny(foe) && !this.seen.has(sightKey(foe.id)));
     }
 
     /**
-     * Of the foes the leader can see right now, the wild shinies seen for the
+     * Of the foes the leader can see right now, the shinies seen for the
      * first time on this floor, in the order given. Each is marked seen, so
      * the next call does not return it again.
      */
     sight<T extends ShinySightCandidate>(visible: readonly T[]): T[] {
         const firsts: T[] = [];
         for (const foe of visible) {
-            if (!isWildShiny(foe) || this.seen.has(foe.id)) continue;
-            this.seen.add(foe.id);
+            const key = sightKey(foe.id);
+            if (!isAnnouncedShiny(foe) || this.seen.has(key)) continue;
+            this.seen.add(key);
             firsts.push(foe);
         }
         return firsts;
@@ -79,6 +94,6 @@ export class ShinySightings {
 
     /** Has this foe already had its cue on this floor? */
     hasSeen(id: string): boolean {
-        return this.seen.has(id);
+        return this.seen.has(sightKey(id));
     }
 }

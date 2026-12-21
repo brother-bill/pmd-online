@@ -18,6 +18,7 @@ import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, copyFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { APP_DIR, CACHE_DIR, CAPTURE_DIR, CDN, ffmpegBin, run } from './lib.mjs';
+import { liveSquareV5Files } from '../lib/square-v5-live.mjs';
 
 const refresh = process.argv.includes('--refresh');
 /**
@@ -307,7 +308,9 @@ async function main() {
     // the square the game on main draws. The film takes the repo's whenever
     // the two differ; its sheets still come from the CDN (a sheet the repo's
     // contract names that is not there yet fails below, by name).
-    const cdnV5 = await fetchTo(`${SQUARE_V5}/square-v5.json`, { json: true, optional: true });
+    // The live contract is the hashed name its manifest gives (#7222); a
+    // hashed file never changes, so the disk cache may keep it.
+    const cdnV5 = await fetchTo(`${SQUARE_V5}/${(await liveSquareV5Files(CDN)).contract}`, { json: true, optional: true });
     const repoV5File = join(APP_DIR, 'src', 'testing', 'fixtures', 'square-v5.json');
     const repoV5 = existsSync(repoV5File) ? JSON.parse(readFileSync(repoV5File, 'utf-8')) : null;
     const sameContract = repoV5 && cdnV5 && JSON.stringify(repoV5) === JSON.stringify(cdnV5);
