@@ -560,5 +560,6 @@ and the DOM read `SpriteVariant.spots` in their own tickets.
 - #7054 build ticket 3, Phaser's painted and repacked copy, and wild seeds (§10.3): proposed from this doc
 - #7054 build ticket 4, presence `sp`, then Zosma (§10.4): proposed from this doc
 - #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): proposed from this doc
+- #7054 done, build ticket 5's emote preview strip: a seeded Spinda's row 0 is painted into an object URL per seed, coat and animation, freed with `EmotePreviewArtService`, the stock sheet on any failure (2026-12-21); three.js and the portraits remain under the bullet above
 - #7054 trades keep the pattern (§9): not in this plan; filed only if the owner wants it
 - #7054 done, the owner's approval of §6.5's approach: approach A, 2026-12-20 (§11)
