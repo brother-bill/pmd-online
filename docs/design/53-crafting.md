@@ -509,16 +509,20 @@ Ownership is read from the bag **and** storage, as the can's is
 - **Bulk materials:** Wood, Plant Fiber **and Leather** (`WORKSHOP_MATERIALS`),
   Leather because no dungeon hauls it. A bundle row carries `bundle` on its
   `ShopStockEntry`, and the bag-cap check asks for the whole bundle.
-- **Scrolls:** a daily ROTATION, `BALANCE.crafting.workshopScrolls` (3) a day,
-  walked like the Wardrobe shelf's (the two share `rotation()`), with known
-  recipes dropped after the roll. One `scrollPrice` (250): recipe rows carry no
-  band. A scroll row's id is `scroll:<recipeId>`. The rotation covers EVERY
-  scroll recipe, so it is the scroll source each one has
-  (`shop.config.spec.ts` walks one cycle and sees them all). The content
-  ticket raised it to 5 a day when §10's pieces took the pool from 24 scroll
-  recipes to 55, which keeps a cycle near eleven days rather than nineteen.
-  v2's 126 scroll recipes made that cycle about twenty-six days, and its
-  wired art order's 198 make it about forty (§15).
+- **Scrolls:** a daily ROTATION, 8 a day today (`WARES_CONFIG.scrollsPerDay`
+  in pmd-contracts' `wares.ts`, which api-time rolls the shelf from; it began
+  as the client's `BALANCE.crafting.workshopScrolls`, 3 a day), walked like
+  the Wardrobe shelf's (the two share `rotation()`), with known recipes
+  dropped after the roll. One `scrollPrice` (250): recipe rows carry no band.
+  A scroll row's id is `scroll:<recipeId>`. The rotation covers EVERY scroll
+  recipe, so it is the scroll source each one has (`shop.config.spec.ts`
+  walks one cycle and sees them all). The content ticket raised it to 5 a day
+  when §10's pieces took the pool from 24 scroll recipes to 55, which kept a
+  cycle near eleven days rather than nineteen. v2's 126 scroll recipes made
+  that cycle about twenty-six days, and its wired art order's 198 about forty
+  (§15). On 2026-12-21, with the shelf paging and about 219 scroll recipes,
+  it went to 8 a day, so a cycle is about twenty-eight days rather than
+  forty-four.
 - **Ownership** of the table reads bag, storage and every placed room
   (`isFurniturePlaced`); a tool reads bag and storage.
 - **Every station, not just the table (2026-10-05, §13 Q2).** The shelf
@@ -1430,10 +1434,14 @@ least six and two kinds of thing:
   Wardrobe-shelf pieces left their counters for their recipes. Each of the 14
   now names its recipe in `earnedBy` (`craft:<id>`), so the wardrobe says
   which station makes it.
-- `BALANCE.crafting.workshopScrolls` stays 5, so a shelf cycle is about
-  forty days with the art order wired. Eight was tried and overflowed the Workshop shelf's first
-  page of twelve cells, so raising it waits on that shelf paging. Haul
-  discovery (§2.1) still teaches themed scrolls on clears.
+- The shelf's scroll count (`BALANCE.crafting.workshopScrolls` then,
+  `WARES_CONFIG.scrollsPerDay` in pmd-contracts' `wares.ts` since api-time
+  rolls the Wares stock) stayed 5 here, so a shelf cycle was about forty
+  days with the art order wired. Eight was tried and overflowed the Workshop
+  shelf's first page of twelve cells, so raising it waited on that shelf
+  paging. The shelf has paged its tiles since 2026-11-20, and the count is 8
+  since 2026-12-21 (§2.3). Haul discovery (§2.1) still teaches themed
+  scrolls on clears.
 
 **New art** for statues, decorations, cosmetics and power-ups was ordered in
 `docs/art/orders/2026-11-18-crafting-art-order.md` and is now wired: 51 craft-only
@@ -1461,9 +1469,11 @@ but CR-8 landed (see the provenance note).
   trophies at rank-ups (`docs/art/orders/2026-11-18-crafting-art-order.md`
   rows 9 to 19 and 43). Neither source exists, so those recipes are scrolls
   for now.
-- none (proposed as a fleet ticket by job 10667) Page the Kecleon workshop
-  shelf, then raise `BALANCE.crafting.workshopScrolls` above 5 (§15: eight
-  overflowed the shelf's first page of twelve cells).
+- none (done 2026-12-21 by fleet job 11029) Page the Kecleon workshop
+  shelf, then raise the daily scroll count above 5 (§15: eight overflowed
+  the shelf's first page of twelve cells). The shelf has paged its tiles
+  since 2026-11-20, and `WARES_CONFIG.scrollsPerDay` (pmd-contracts'
+  `wares.ts`) is 8; players see 8 once api-time pins that pmd-shared.
 - none (proposed as a fleet ticket by job 10667) Take the craft-gated pieces
   off Kecleon Imports (§13 Q2): the owner's 2026-10-05 ruling took them off
   the Wares counter, but Imports can still stock them; the doc calls it a
