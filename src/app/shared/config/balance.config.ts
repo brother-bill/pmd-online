@@ -758,6 +758,17 @@ export const BALANCE = {
      */
     partyPingPoorMs: 300,
     /**
+     * The counted paired outcome (doc 49 §7.6.4 (b), `paired-outcomes.ts`):
+     * a join attempt's first link is counted in the daily summary once
+     * `pairedOutcomeRttSamples` of its game pings have answered (their median
+     * is its round-trip bucket), or `pairedOutcomeWaitMs` after it paired,
+     * or when the link, the party or the page ends first, with the pings it
+     * has (`none` with none). Three pings are fifteen seconds at
+     * `partyPingProbeMs`. Not balance.
+     */
+    pairedOutcomeRttSamples: 3,
+    pairedOutcomeWaitMs: 30_000,
+    /**
      * How many entries the multiplayer event log keeps (doc 51 §5,
      * `MpEventLogService`). The oldest goes first; a report carries what
      * is left.

@@ -33,6 +33,7 @@ import {
     type TallyStorage,
 } from './foreign-reports';
 import { ALWAYS_SENT_WHERES, expectedNetworkKind, sentFromEveryDevice, type ExpectedNetworkKind } from './expected-network';
+import { deviceRegion, isPairedOutcome, type PairedOutcome } from './paired-outcomes';
 import { RecentErrorRing, type RecentClientError } from './recent-errors';
 
 export type { RecentClientError } from './recent-errors';
@@ -477,6 +478,21 @@ export class CrashReportService extends SharedCrashReportService {
     }
 
     /**
+     * One party join attempt's first link, counted in today's tally under
+     * its route, account and round-trip bucket, with this browser's
+     * time-zone continent added here (`paired-outcomes.ts`, doc 49
+     * §7.6.4 (b)). Never an event: the counts ride on the daily summary, and
+     * a facts object with any value off its enum is dropped. The first
+     * record of a later day may send the earlier day's summary.
+     */
+    countPairedOutcome(facts: Omit<PairedOutcome, 'region'>): void {
+        const outcome: PairedOutcome = { route: facts.route, account: facts.account, rtt: facts.rtt, region: deviceRegion() };
+        if (!isPairedOutcome(outcome)) return;
+        const summary = this.foreignTally.recordPaired(outcome, Date.now());
+        if (summary) this.sendDailySummary(summary);
+    }
+
+    /**
      * The save database closed under the tab (#3123), found by a write that
      * failed (`via: 'write'`, `at` the write's `where`) or by Dexie's own
      * event (`DatabaseService`). The first marks the save closed, which stops
@@ -838,14 +854,21 @@ export class CrashReportService extends SharedCrashReportService {
 
     /**
      * An earlier day's tally, as one sampled info event grouped as one issue:
-     * the foreign errors dropped and the expected-network degradations
-     * counted. Outside the session bound.
+     * the foreign errors dropped, the expected-network degradations counted
+     * and the party links paired (`extra.paired`, only on a day that paired
+     * one). Outside the session bound.
      */
     private sendDailySummary(summary: ForeignSummary): void {
         this.captureMessage(foreignSummaryMessage(summary), {
             level: 'info',
             tags: { where: FOREIGN_SUMMARY_WHERE, day: summary.day, sample_rate: String(summary.sampleRate) },
-            extra: { count: summary.count, reasons: summary.reasons, sample: summary.sample, network: summary.network },
+            extra: {
+                count: summary.count,
+                reasons: summary.reasons,
+                sample: summary.sample,
+                network: summary.network,
+                ...(summary.paired ? { paired: summary.paired } : {}),
+            },
             fingerprint: [FOREIGN_SUMMARY_WHERE],
         });
     }
