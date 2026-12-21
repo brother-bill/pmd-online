@@ -113,7 +113,7 @@ function makeParty(leader: PmdRosterEntry, ...partners: PmdRosterEntry[]) {
         },
         tweens: { killTweensOf: vi.fn() },
         pokemonLoader: { loadPokemon },
-        appearance: { get: async () => [], bind: async () => () => undefined },
+        appearance: { getLook: async () => ({ ids: [], fit: {} }), bind: async () => () => undefined },
         mayFieldLocalAllies: () => true,
         findAdjacentFreeTile: vi.fn((at: GridPosition) => ({ x: at.x + 1, y: at.y })),
         firstClearCap: null,

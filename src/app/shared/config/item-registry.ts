@@ -221,8 +221,8 @@ type LookalikeDisguise =
       }
     | {
           /**
-           * The item it imitates, which this game does not have (Goggle
-           * Specs, No-Stick Cap): its name for the wiki's "Looks like".
+           * The item it imitates, which this game does not have (the
+           * No-Stick Cap): its name for the wiki's "Looks like".
            */
           looksLike: string;
           /** That item's Info text, written in our own words (no Explorers of Sky text). */
@@ -302,8 +302,11 @@ export type ItemCategoryId =
  * `buried` is the one family with no walked-to form: an item buried in a
  * wall is never on the map without a held item that reveals it, explored
  * ground or not, because walking past a wall does not show what is in it.
+ * `traps` is half like it (the Goggle Specs, doc 06 §3.14): a trap the floor
+ * has given up shows on walked-to ground as before, and one nobody has
+ * found shows only while the leader's reveals include `traps`.
  */
-export type MinimapReveal = 'items' | 'foes' | 'buried';
+export type MinimapReveal = 'items' | 'foes' | 'buried' | 'traps';
 
 const NO_REVEALS: readonly MinimapReveal[] = [];
 
@@ -347,6 +350,20 @@ export interface HeldBonuses {
      * a hearty café meal's and Gluttony's (#6317, Explorers of Sky's index).
      */
     bellyDrainSteps?: number;
+    /**
+     * Scope Lens (doc 06 §3.14): added to the holder's crit chance on its own
+     * attacks (`BALANCE.scopeLensCritBonus`). Read by
+     * `CombatResolver`'s crit roll through `heldBonuses()`, so Klutz turns it
+     * off. It moves the threshold of the one draw and draws nothing more.
+     */
+    critBonus?: number;
+    /**
+     * Weather Band (doc 06 §3.14): the floor's weather chip (sandstorm, hail,
+     * snow) passes the holder by, as a Rock type's sandstorm does. Read by
+     * the turn engine's `chipImmune` and the status panel through
+     * `heldBonuses()`, so Klutz turns it off.
+     */
+    weatherProof?: true;
     /**
      * Gaggle Specs (a lookalike, doc 06 §3.12): foes pick the Pokémon
      * holding it as their target before anyone else, below a decoy and
@@ -1654,8 +1671,8 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // X-Ray Specs: PMD's own item, and PMD's own reading of it — the
         // Explorers/Rescue Team text is "see the location of items and
         // Pokémon on the map", so `items` and `foes` and nothing else.
-        // Traps are deliberately absent: those are Goggle Specs' job in the
-        // source game, a separate item this lane is not writing. Stairs are
+        // Traps are deliberately absent: those are the Goggle Specs' job, in
+        // the source game and here (`goggle_specs`, below). Stairs are
         // absent too, and that one is OURS rather than PMD's — the hidden
         // staircase (doc 30 §1.3) only enters `minimapStairs` once it has
         // actually been seen, and a held item that launders a secret the
@@ -1710,6 +1727,30 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // of that color was free; the Pierce Band wears a belt too).
         def({ id: 'stamina_band', name: 'Stamina Band', category: 'held', texture: 'Belt_LightBlue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { bellyDrainSteps: BALANCE.staminaBandBellyDrainSteps }, shopWeight: 0, floorLoot: true, lootWeight: 1, maxPerStock: 1 }),
         def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Bow_Fuschia.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: { xpFromDamage: 1 }, shopWeight: 1, maxPerStock: 1 }),
+        // ─── Discord's held-item pass (doc 06 §3.14, owner 2026-12-19) ───
+        // Three Explorers of Sky held items players asked for: the Goggle
+        // Specs first, then the Scope Lens and the Weather Band. The Mobile
+        // Scarf is held by the owner (a Ghost already walks through walls
+        // here), and the Heal Ribbon waits on that call.
+        //
+        // Counter only, like the Specs above: `stallWeight: 0` keeps all three
+        // off the dungeon stalls, whose stock is drawn from the floor seed, so
+        // no seeded floor's stall moves and the generator keeps its version.
+        //
+        // Goggle Specs: the leader holding them sees every trap on the floor
+        // on the minimap, found or not, explored ground or not. The map only:
+        // the floor still hides the trap, and stepping on it still springs
+        // it. That is the line the Gaggle Specs have shown as the Goggle
+        // Specs' Info text since 2026-12-15. They wear the light-blue Specs,
+        // the icon the Gaggle Specs borrowed for them.
+        def({ id: 'goggle_specs', name: 'Goggle Specs', article: 'some', category: 'held', texture: 'Specs_LightBlue.None', buyPrice: 1800, sellPrice: 550, effect: { kind: 'held' }, held: { revealsOnMap: ['traps'] }, shopWeight: 1, stallWeight: 0, maxPerStock: 1 }),
+        // Scope Lens: the holder lands critical hits more often. The CDN has
+        // no lens, so it wears the yellow scarf, which no other row does.
+        def({ id: 'scope_lens', name: 'Scope Lens', article: 'a', category: 'held', texture: 'Scarf_Yellow.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { critBonus: BALANCE.scopeLensCritBonus }, shopWeight: 1, stallWeight: 0, maxPerStock: 1 }),
+        // Weather Band: sandstorm, hail and snow do not hurt the holder. Every
+        // band color is taken, so it wears the white belt, as the Pierce and
+        // Stamina Bands wear belts.
+        def({ id: 'weather_band', name: 'Weather Band', category: 'held', texture: 'Belt_White.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { weatherProof: true }, shopWeight: 1, stallWeight: 0, maxPerStock: 1 }),
         // Evolution catch-all (design doc 12): stands in for stones/trade/
         // friendship conditions at the Luminous Spring; consumed on use
         def({ id: 'luminous_ribbon', name: 'Luminous Ribbon', category: 'held', texture: 'Bow_Silver.None', buyPrice: 5000, sellPrice: 1500, effect: { kind: 'none' }, shopWeight: 1 }),
@@ -1868,13 +1909,15 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // Gone Pebble ammunition that can also be used from the bag
         // (`isThrowOnlyItem`).
         //
-        // Goggle Specs and the No-Stick Cap are not in this game, so the
-        // Gaggle Specs and the No-Slip Cap borrow the nearest CDN icon no
-        // other row wears (the light-blue Specs; the gray crown, the only
-        // headwear on the CDN) and their counterparts' Info text is written
-        // here in our own words (`disguise`).
+        // The No-Stick Cap is not in this game, so the No-Slip Cap borrows the
+        // nearest CDN icon no other row wears (the gray crown, the only
+        // headwear on the CDN) and its counterpart's Info text is written
+        // here in our own words (`disguise`). The Gaggle Specs did the same
+        // until the Goggle Specs arrived (doc 06 §3.14): they now wear the
+        // Goggle Specs' row, icon and Info text, as every other lookalike
+        // wears its counterpart's.
         def({ id: 'dough_seed', name: 'Dough Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 0, sellPrice: 20, effect: { kind: 'lookalike', variant: 'dough' }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'doom_seed', icon: 'item/Seed_Dough.None.png', truth: 'Eaten in a dungeon, it scatters more Poké across the next floor. In Aegis Cave it does nothing.' } }),
-        def({ id: 'gaggle_specs', name: 'Gaggle Specs', article: 'some', category: 'held', texture: 'Specs_LightBlue.None', buyPrice: 0, sellPrice: 350, effect: { kind: 'held' }, held: { foesTargetFirst: true }, shopWeight: 0, stallWeight: 0, maxPerStock: 1, lookalike: { looksLike: 'Goggle Specs', disguise: 'Held: shows the traps on a floor on the map, even where you have not been.', truth: 'Foes go after the Pokémon holding it before anyone else.' } }),
+        def({ id: 'gaggle_specs', name: 'Gaggle Specs', article: 'some', category: 'held', texture: 'Specs_LightBlue.None', buyPrice: 0, sellPrice: 350, effect: { kind: 'held' }, held: { foesTargetFirst: true }, shopWeight: 0, stallWeight: 0, maxPerStock: 1, lookalike: { of: 'goggle_specs', truth: 'Foes go after the Pokémon holding it before anyone else.' } }),
         def({ id: 'gone_pebble', name: 'Gone Pebble', category: 'throwable', texture: 'Rock_Gray.None', buyPrice: 0, sellPrice: 2, effect: { kind: 'lookalike', variant: 'sob-endure' }, throwable: { damage: 10, range: 5, arc: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'geo_pebble', icon: 'item/Rock_Gone.None.png', truth: 'Used from the bag, it moves its user to tears, and then the user Endures: a hit that would knock it out leaves it at 1 HP. Thrown, it deals 10 damage, lobbed over walls like a rock.' } }),
         def({ id: 'gravelyrock', name: 'Gravelyrock', category: 'food', texture: 'Rock_Brown.None', buyPrice: 50, sellPrice: 5, effect: { kind: 'lookalike', variant: 'species-iq', species: ['Sudowoodo', 'Bonsly'], iq: 10, belly: 11, maxBellyRaise: 5 }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'gravelerock', icon: 'item/Rock_Gravely.None.png', truth: 'Any Pokémon can eat it: it restores 11 belly, and eaten with the Belly full it raises max Belly by 5 for the rest of the expedition. A Sudowoodo or a Bonsly that eats it also gains 10 IQ.' } }),
         def({ id: 'mix_elixir', name: 'Mix Elixir', category: 'drink', texture: 'Medicine_Purple.None', buyPrice: 250, sellPrice: 25, effect: { kind: 'lookalike', variant: 'species-pp', species: ['Linoone'] }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'max_elixir', icon: 'item/Medicine_Mix.None.png', truth: 'Restores all PP for every move, but only for a Linoone. Any other Pokémon drinks it for nothing.' } }),
@@ -2067,7 +2110,7 @@ export function isExclusiveItem(itemId: string): boolean {
 
 /**
  * Minimap marker families the holder of `heldItemId` sees through unexplored
- * ground. Empty for everyone who is not wearing X-Ray Specs.
+ * ground. Empty for everyone who is not wearing X-Ray or Goggle Specs.
  *
  * This is a RULE, not a redraw: the minimap asks it once per render and
  * threads the answer through a single visibility predicate, so "what do the
@@ -2146,7 +2189,7 @@ export function isLookalikeFamily(item: Pick<ItemDef, 'id' | 'lookalike'> | unde
     return item !== undefined && (item.lookalike !== undefined || item.id === PLAIN_SEED_ITEM_ID);
 }
 
-/** The registry row a lookalike imitates, when this game has it (not the Gaggle Specs' or the No-Slip Cap's). */
+/** The registry row a lookalike imitates, when this game has it (not the No-Slip Cap's). */
 export function lookalikeCounterpart(item: Pick<ItemDef, 'lookalike'> | undefined): ItemDef | undefined {
     const disguise = item?.lookalike;
     return disguise && 'of' in disguise ? getItemDef(disguise.of) : undefined;
@@ -2251,6 +2294,7 @@ export const REVEAL_WORDS: Record<MinimapReveal, string> = {
     items: 'items',
     foes: 'Pokémon',
     buried: 'buried items',
+    traps: 'traps',
 };
 
 /** "a", "a and b", "a, b and c". */
@@ -2456,6 +2500,8 @@ export function describeItem(itemId: string): string {
         if (h.bellyDrainSteps !== undefined && h.bellyDrainSteps < 0) {
             bits.push('the leader holding it gets hungry more slowly');
         }
+        if (h.critBonus) bits.push('lands critical hits more often');
+        if (h.weatherProof) bits.push('sandstorm, hail and snow do not hurt it');
         if (bits.length > 0) parts.push(`Held: ${bits.join('; ')}.`);
     }
 

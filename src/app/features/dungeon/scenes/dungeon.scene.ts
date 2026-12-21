@@ -32,6 +32,7 @@ import {
 import type { SealDeclaration } from '../../multiplayer/lib/dojo-seal';
 import { overheadStackFor } from '../../multiplayer/lib/chat/overhead-stack';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
+import { formatAccessoryLook } from '../../../shared/config/accessories.config';
 import {
     DungeonFloorEntryService,
     type DungeonLoadRecoveryActions,
@@ -110,6 +111,7 @@ import {
     PlayerEntityAdapter,
     EnemySpawner,
     spawnMovesetFor,
+    wildSpotSeed,
     DungeonTurnStore,
     EnemyEntity,
     RemotePeerEntity,
@@ -3627,9 +3629,12 @@ export class DungeonScene extends BaseScene {
         this.releaseAppearance?.();
         if (this.leaderEntry) {
             const player = this.player;
-            this.releaseAppearance = await this.appearance.bind(this, this.leaderEntry.id, ids => {
-                player.driver?.setAccessories?.(ids);
-                this.session.updateLocalStatus({ accessories: ids.join(',') });
+            // The look with its nudges (parent #7316): drawn on the leader and
+            // sent in presence as one look string, so a teammate's ghost of
+            // this leader wears them too (`party-presence.ts`).
+            this.releaseAppearance = await this.appearance.bind(this, this.leaderEntry.id, (ids, fit) => {
+                player.driver?.setAccessories?.(ids, fit);
+                this.session.updateLocalStatus({ accessories: formatAccessoryLook(ids, fit) });
             });
         } else {
             this.session.updateLocalStatus({ accessories: '' });
@@ -3980,7 +3985,12 @@ export class DungeonScene extends BaseScene {
               }
             : undefined;
 
-        // The allies and the enemy pool are loads too
+        // The player's egg item bindings, for the bag hook (doc 88 §3, doc 91
+        // §6). A save that cannot answer binds nothing: its egg items help
+        // nobody this floor, and every other exclusive item still works.
+        const exclusiveBindings = await this.carriedEgg.itemBindings().catch(() => []);
+
+        // The allies, the enemy pool and the bindings are loads too
         if (superseded()) return;
 
         /**
@@ -4003,6 +4013,12 @@ export class DungeonScene extends BaseScene {
             this.dungeonState,
         );
         if (continuesFloor) this.turnEngine.continueFloor();
+        // The bag's exclusive items (doc 88 §3, EX-1b): every dungeon floor
+        // and boss floor, escort clients included, but never a dojo bout or
+        // a spar, whose fighters are the ruleset's.
+        this.turnEngine.setExclusiveBag(
+            this.run.isDojo() ? null : { bindings: exclusiveBindings, member: body => this.exclusiveMember(body) },
+        );
         // Move ranks (doc 87 §3.4): the run's ledger earns on this engine,
         // and a floor the party just walked onto earns its per-floor share
         // afresh (a leader switch is the same floor, so it does not).
@@ -5128,6 +5144,9 @@ export class DungeonScene extends BaseScene {
         // of the intro. Only on the arrival, never a mid-fight rebuild.
         if (bossArrival && !this.run.isTutorial?.()) this.floorWeather.arrive(null);
 
+        // The bag's exclusive items go on the fresh spawn first, so a saved HP
+        // is read against the max HP it was saved under (doc 88 §3).
+        this.turnEngine.syncExclusiveGrants();
         // Resumed runs re-apply saved party HP/PP over the fresh spawn (doc 09 §1)
         this.applySavedVitals();
 
@@ -9750,6 +9769,8 @@ export class DungeonScene extends BaseScene {
         moves: string[];
         position: GridPosition;
         shiny?: boolean;
+        /** A wild Spinda's spot seed (`DungeonEntity.spotSeed`): the recruit keeps its spots. */
+        spotSeed?: number;
     }): Promise<'party' | 'storage' | null> {
         // Roster cap (doc 28 §4): asked BEFORE the offer, so a full
         // roster never turns into a Pokémon that agreed to join and then
@@ -9783,6 +9804,7 @@ export class DungeonScene extends BaseScene {
             : await this.saveService.addToRoster(recruit.species, recruit.level, {
                   moves: recruit.moves,
                   shiny: recruit.shiny === true,
+                  ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
                   origin: 'wild',
               });
         const placement = await this.placeWildRecruit(entry, recruit.position);
@@ -9898,12 +9920,13 @@ export class DungeonScene extends BaseScene {
      */
     private async joinGrantedRecruit(
         grant: AcquisitionSlotGrant,
-        recruit: { level: number; moves: string[] },
+        recruit: { level: number; moves: string[]; spotSeed?: number },
     ): Promise<PmdRosterEntry> {
         try {
             return (await this.guildRegistry.acceptGrant(grant, {
                 level: recruit.level,
                 moves: recruit.moves,
+                ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
             })).entry;
         } catch (error) {
             const caught = (await this.saveService.getRoster()).find(
@@ -10062,7 +10085,8 @@ export class DungeonScene extends BaseScene {
         setIqSkillsOff(stats, entry.iqSkillsOff);
         // Roster gender for Infatuation (see the leader's copy of this line).
         stats.gender = entry.gender;
-        const accessoryIds = await this.appearance.get(entry.id);
+        // What it wears, nudges and all (parent #7316).
+        const look = await this.appearance.getLook(entry.id);
         // The floor went while the sprite loaded: this ally is nobody's now.
         if (this.entityGrid !== grid) return false;
         // The tile was picked BEFORE the sprite load above — anything else
@@ -10076,7 +10100,7 @@ export class DungeonScene extends BaseScene {
         }
 
         const driver = new PMDAnimationDriver(this, manager);
-        driver.setAccessories(accessoryIds);
+        driver.setAccessories(look.ids, look.fit);
         const ally = new EnemyEntity(
             entry.id,
             entry.species,
@@ -10244,6 +10268,23 @@ export class DungeonScene extends BaseScene {
     }
 
     /** Flat held-item stat bonuses (Power Band etc., doc 06 §3.5), never a Klutz holder's. */
+    /**
+     * Who a team body is to the bag hook (`ExclusiveBagSource.member`): the
+     * leader and a roster ally by roster id (an ally's body id IS its roster
+     * id), anyone else (a story guest, a fresh recruit) as nobody's.
+     *
+     * A party run's escort client is left out until the party's sets reach
+     * the floor host (EX-1e): its max HP crosses floors in the shared carry
+     * (`floorSync.carriedEscort`) without the record of what the bag gave it,
+     * so a grant would be added again on every floor.
+     */
+    private exclusiveMember(body: DungeonEntity): { rosterId: string | null } | null {
+        if (body.isPlayer) return { rosterId: this.leaderEntry?.id ?? null };
+        if (this.allyRoster.has(body.id)) return { rosterId: body.id };
+        if (body.id.startsWith('escort-') && this.session.isActive()) return null;
+        return { rosterId: null };
+    }
+
     private applyHeldBonuses(entity: { heldItem?: string | null; stats: EntityStats }): void {
         const held = heldBonuses(entity);
         if (!held) return;
@@ -12367,11 +12408,14 @@ export class DungeonScene extends BaseScene {
             const guise = isKecleonShopEnemy(spawn.enemyId)
                 ? undefined
                 : wildIllusionGuise(spawn.species, engine.spawnPool(), seeded?.movesetSeed, spawn.enemyId);
+            // A Spinda's spots (doc 94 §7): the host's seed, derived from the
+            // same floor seed and id (`wildSpotSeed`), so none rides the wire.
+            const spotSeed = wildSpotSeed(spawn.species, spawn.enemyId, seeded);
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
                 guise ? getPMDSpriteInfo(guise.species).spriteId : sprite.spriteId,
                 guise ? guise.species : spawn.species,
-                { shiny: spawn.shiny, animations: animationsForMoves(moves) },
+                { shiny: spawn.shiny, spots: spotSeed, animations: animationsForMoves(moves) },
             );
             if (!manager) {
                 this.enemyBodyRetryAt.set(spawn.enemyId, Date.now() + BALANCE.enemyBodyRetryMs);
@@ -12413,6 +12457,7 @@ export class DungeonScene extends BaseScene {
                 moves,
             );
             enemy.isShiny = spawn.shiny;
+            if (spotSeed !== undefined) enemy.spotSeed = spotSeed;
             if (spawn.enemyId === KECLEON_SHOPKEEPER_ID) {
                 enemy.isPassive = !this.dungeonTurnStore.shopHostile();
             }

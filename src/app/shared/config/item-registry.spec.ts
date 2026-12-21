@@ -431,7 +431,7 @@ describe('the Specs (doc 06 §3.7–§3.8)', () => {
             for (const def of Object.values(ITEM_REGISTRY)) {
                 expect(
                     (def.held?.revealsOnMap ?? []).filter(
-                        r => r !== 'items' && r !== 'foes' && r !== 'buried',
+                        r => r !== 'items' && r !== 'foes' && r !== 'buried' && r !== 'traps',
                     ),
                     def.id,
                 ).toEqual([]);
@@ -599,11 +599,14 @@ describe('Explorers of Sky exclusive items (doc 88 §3, §6, EX-1a)', () => {
         expect(ITEM_REGISTRY['thundershard'].texture).toBe('Crystal_Yellow.None');
     });
 
-    it('says what it does and whom it helps, in our words, and that it does nothing yet', () => {
+    it('says what it does and whom it helps, in our words, and that an unwired one does nothing yet', () => {
+        // `statBoost` works from the bag since EX-1b, so the Silk says nothing more.
         expect(describeItem('grass_silk')).toBe(
-            'An exclusive item. It works from your bag and is never held: it helps every Grass-type Pokémon on the team (Sp. Atk +10, Sp. Def +7). Its effect is not in the game yet.',
+            'An exclusive item. It works from your bag and is never held: it helps every Grass-type Pokémon on the team (Sp. Atk +10, Sp. Def +7).',
         );
         expect(describeItem('thundershard')).toContain('only the Pichu it hatched with');
+        // `ppSaver` is not wired yet.
+        expect(describeItem('thundershard')).toContain('Its effect is not in the game yet.');
         expect(describeItem('chansey_lucky_charm')).toContain('Blissey, Chansey and Happiny on the team');
     });
 });
@@ -634,9 +637,11 @@ describe('the lookalikes (doc 06 §3.12, #6643)', () => {
             const counterpart = lookalikeCounterpart(item);
             if (counterpart) expect(item.texture, item.id).toBe(counterpart.texture);
         }
-        // The two whose counterpart is not in this game wear a Specs or
-        // headwear icon no other row wears.
-        for (const id of ['gaggle_specs', 'no_slip_cap']) {
+        // The one whose counterpart is not in this game wears a headwear
+        // icon no other row wears. The Gaggle Specs did too until the Goggle
+        // Specs arrived (doc 06 §3.14), and now wear theirs.
+        expect(lookalikeCounterpart(byId('gaggle_specs'))?.id).toBe('goggle_specs');
+        for (const id of ['no_slip_cap']) {
             expect(lookalikeCounterpart(byId(id)), id).toBeUndefined();
             const others = Object.values(ITEM_REGISTRY).filter(item => item.id !== id && item.texture === byId(id).texture);
             expect(others, id).toEqual([]);
@@ -654,7 +659,7 @@ describe('the lookalikes (doc 06 §3.12, #6643)', () => {
             }
         }
         expect(describeItem('oren_berry')).toMatch(/^Restores 100 HP\./);
-        expect(describeItem('gaggle_specs')).toBe('Held: shows the traps on a floor on the map, even where you have not been...?');
+        expect(describeItem('gaggle_specs')).toBe('Give it to a team member to carry. Held: shows traps on the map, even where you have not been...?');
         expect(describeItem('no_slip_cap')).toBe('Held: keeps items from turning sticky...?');
         expect(describeItem(PLAIN_SEED_ITEM_ID)).toContain('no special effect');
     });

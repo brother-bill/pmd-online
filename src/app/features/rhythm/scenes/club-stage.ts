@@ -10,7 +10,8 @@
 import type { ClubFloorDef, SpotlightDef } from '../config/rhythm.config';
 import { CLUB_PULSE, DEFAULT_CHART_ID } from '../config/rhythm.config';
 import { Scenes } from '../../../shared/enums/scenes';
-import { selectAccessories } from '../../../shared/config/accessories.config';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
+import { formatAccessoryLook } from '../../../shared/config/accessories.config';
 import {
     SHADOW_DEPTH_GAP,
     WALKER_FEET_DY,
@@ -79,14 +80,16 @@ export function starLobbyLine(
  * field was never written by anybody — the local avatar changed hat and every
  * other client went on drawing the old one, or none.
  *
- * The same normalisation the wire applies on arrival (`parseAccessoryIds`),
+ * The same normalisation the wire applies on arrival (`parseAccessoryLook`),
  * applied before it leaves: a room that broadcasts an id the catalogue does
  * not have, or two hats, is a room whose peers all render something else. An
  * empty list is the meaningful "nothing, deliberately" — see the no-leader
- * branch in `ClubScene.bindWardrobe`.
+ * branch in `ClubScene.bindWardrobe`. `fit` is the look's saved nudges
+ * (parent #7316): a token goes after the ids for each worn slot nudged, and a
+ * slot with nothing worn sends none (`formatAccessoryLook`).
  */
-export function wardrobePresence(ids: readonly string[]): { accessories: string } {
-    return { accessories: selectAccessories(ids).map(def => def.id).join(',') };
+export function wardrobePresence(ids: readonly string[], fit: AccessoryFit = {}): { accessories: string } {
+    return { accessories: formatAccessoryLook(ids, fit) };
 }
 
 /**

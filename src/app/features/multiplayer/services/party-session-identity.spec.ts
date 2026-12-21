@@ -83,6 +83,8 @@ describe('party presence — a leader change re-announces the identity', () => {
         registered?: boolean;
         shiny?: boolean;
         heldItem?: string | null;
+        id?: string;
+        spotSeed?: number;
     } | null;
     let rankPoints: number;
     let teamName: string;
@@ -217,6 +219,32 @@ describe('party presence — a leader change re-announces the identity', () => {
         await sender.reannounceIdentity();
         await settle();
         expect(seen()?.tm).toBe('');
+    });
+
+    it("carries a Spinda leader's spot seed, so teammates see its own pattern; any other leader sends 0", async () => {
+        const rooms = partyBus();
+        const sender = await connect();
+        const receiver = await connect();
+        await settle();
+
+        const seen = () => receiver.peers().find(p => p.peerId === rooms[0].peerId);
+        // A Pikachu leader has no spots to send.
+        expect(seen()?.sp).toBe(0);
+        expect(sender.localPresence().sp).toBe(0);
+
+        leader = { species: 'Spinda', level: 20, id: 'spinda-1', spotSeed: 0x9e3779b9 };
+        await sender.reannounceIdentity();
+        await settle();
+        expect(seen()).toMatchObject({ species: 'Spinda', sp: 0x9e3779b9 });
+        expect(rooms[0].actions.get('presence')!.send).toHaveBeenCalledWith(
+            expect.objectContaining({ species: 'Spinda', sp: 0x9e3779b9 }),
+        );
+
+        // A non-Spinda carrying a stray seed still sends 0: only a Spinda wears spots.
+        leader = { species: 'Pikachu', level: 12, id: 'pika', spotSeed: 42 };
+        await sender.reannounceIdentity();
+        await settle();
+        expect(seen()).toMatchObject({ species: 'Pikachu', sp: 0 });
     });
 
     it('draws the Town look in town and the leader in a dungeon; level and seal stay the leader\'s', async () => {

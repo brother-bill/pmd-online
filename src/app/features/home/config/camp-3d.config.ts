@@ -1084,7 +1084,15 @@ export const CAMP_3D = {
      * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
      * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
      * that draws grass on a camp that grows it).
-     * Measured 179,182 B (2026-12-13, #6142: the yard editor's fit past the
+     * Measured 179,058 B (2026-12-21, #7054: a seeded Spinda's spots in the
+     * 3D sheets, `PmdSpriteSheets`'s seed in its cache key and a dynamic
+     * import of the painter, `pmd-sprite-spots.ts`, and the billboards'
+     * swap on a new seed. `main` measured 179,182 B and the branch
+     * 179,271 B; paid for by `StageSetCamera`'s config check leaving the
+     * constructor for its spec, which runs it over every caller's config,
+     * all of them constants, and by `PmdSpriteSheets`'s unread `isDisposed`; 142 B under
+     * this ceiling);
+     * 179,182 B (2026-12-13, #6142: the yard editor's fit past the
      * walk's zoom, `StageSetCamera`'s `fitMaxDistance`, for the 19×19 yard;
      * 179,232 B with a runtime check of it, which went to the camp's spec
      * instead to fit, 18 B under this ceiling);

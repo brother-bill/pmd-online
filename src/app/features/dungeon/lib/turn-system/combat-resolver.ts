@@ -3191,12 +3191,14 @@ export class CombatResolver {
         // a sure one (Wicked Blow, Surging Strikes) at 1, which the same one
         // draw always lands. The regular attack has the flat rate.
         // Merciless makes every hit on a poisoned target a sure one, the
-        // same way.
+        // same way. A held Scope Lens adds its bonus beside the IQ skills'
+        // and the abilities' (`heldBonuses`, so Klutz turns it off).
         const critRate = critAssured(attacker) || (abilityCritsPoisoned(attacker) && isPoisoned(target))
             ? 1
             : (typeless ? BALANCE.critRate : moveBaseCritRate(moveName)) +
               iqCritBonus(attacker, effectType, target.stats.types) +
-              abilityCritBonus(attacker);
+              abilityCritBonus(attacker) +
+              (heldBonuses(attacker)?.critBonus ?? 0);
         // Under Set Damage the crit is still drawn, so the stream keeps its
         // shape, and then counts for nothing.
         const isCritical =
