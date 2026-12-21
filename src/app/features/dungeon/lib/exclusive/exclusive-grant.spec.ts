@@ -58,4 +58,29 @@ describe('applyExclusiveGrant', () => {
         expect(applyExclusiveGrant(copy, { atk: 5, maxHp: 10 })).toBe(false);
         expect(copy).toEqual(stats);
     });
+
+    it('records the mechanic items as they are (EX-1c), keeping the same array while they stay the same', () => {
+        const stats = createEntityStats('Scizor', 10);
+        const before = { ...stats };
+        expect(applyExclusiveGrant(stats, { mechanics: ['red_armlet'] })).toBe(true);
+        expect(stats.exclusiveGrant).toEqual({ mechanics: ['red_armlet'] });
+        // No stat moves for a mechanic.
+        expect([stats.atk, stats.def, stats.maxHp, stats.combatBonuses]).toEqual([
+            before.atk,
+            before.def,
+            before.maxHp,
+            before.combatBonuses,
+        ]);
+        const recorded = stats.exclusiveGrant?.mechanics;
+
+        expect(applyExclusiveGrant(stats, { mechanics: ['red_armlet'] })).toBe(false);
+        // A stat change beside the same items keeps the recorded array.
+        expect(applyExclusiveGrant(stats, { atk: 5, mechanics: ['red_armlet'] })).toBe(true);
+        expect(stats.exclusiveGrant?.mechanics).toBe(recorded);
+
+        expect(applyExclusiveGrant(stats, { atk: 5 })).toBe(true);
+        expect(stats.exclusiveGrant).toEqual({ atk: 5 });
+        applyExclusiveGrant(stats, {});
+        expect(stats.exclusiveGrant).toBeUndefined();
+    });
 });

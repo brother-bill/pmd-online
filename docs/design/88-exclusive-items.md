@@ -43,9 +43,10 @@ written out in plain words (§2.3). This revision carries those answers._
     (`docs/audit/exclusive-items.md`);
   - a fidelity spec that fails when an implemented item differs from EoS in
     stars, who it helps or effect;
-  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 520 since EX-1b wired
-    `statBoost` and `maxHpBoost`) that fails when an item loses its
-    implementation, and that only goes down;
+  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 309 since EX-1c wired
+    the five defensive kinds after EX-1b's `statBoost` and `maxHpBoost`)
+    that fails when an item loses its implementation, and that only goes
+    down;
   - every locked-chamber item's place in this game, computed and checked
     (§5.1).
 - **The first plan's Q1–Q5, re-answered by the rule** (§9):
@@ -364,8 +365,8 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-item-additions.ts` | the Fairy family (§2.5), and `EXCLUSIVE_ITEMS_TABLE`, the 910 rows the tracking reads |
 | `shared/config/exclusive-items/exclusive-chamber-placements.ts` | where each chamber item sits here (§5.1), with its spec |
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
-| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (520), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`), `EXCLUSIVE_ITEMS_VERIFIED` (five, EX-1b) |
-| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body) |
+| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (309), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, and EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`), `EXCLUSIVE_ITEMS_VERIFIED` (eleven: five EX-1b, six EX-1c) |
+| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c), the bag items that give an ability mechanic |
 | `shared/lib/items/exclusive-item-helps.ts` | who an item helps (§2.4), the one test the hook and the bag share, and `gameSpeciesName`, EoS's spellings made this game's |
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
 | `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 629 `exclusive` rows (EX-1a, §8) and on no other |
@@ -526,6 +527,74 @@ is 520.
 - **Overlap with doc 91.** Doc 91 §13 lists "EX-1's hook calling
   `exclusiveBagEntries` and `eggItemHelps`" under EG-7 (#6573). That part is
   built here.
+
+### As built (EX-1c, 2026-12-21, parent #7091)
+
+EX-1c wires the five defensive `exists` kinds through the ability engine's
+chokepoint: 211 items, 176 `typeAbsorb`, 19 `statusImmunity`, 11
+`critImmunity`, 4 `extraPpCost` and 1 `statDropImmunity`.
+`EXCLUSIVE_ITEMS_NOT_BUILT` is 309.
+
+- **The hook names the items.** `exclusiveGrants` adds a `mechanics` list
+  to each member's grant: the registry ids, in id order, of the items whose
+  kind is one of the five (`EXCLUSIVE_MECHANIC_KINDS`). `applyExclusiveGrant`
+  records it on `EntityStats.exclusiveGrant` beside the stats, as it is,
+  since nothing in the stats moves for a mechanic; it keeps the same array
+  while the items stay the same. The record rides the same carries as
+  EX-1b's (the stairs, a leader switch).
+- **The mechanics.** `exclusive-mechanics.ts` turns each item's effect into
+  the `PMDAbilityMechanic` the ability engine already runs:
+  - `typeAbsorb` is `{ kind: 'typeAbsorb', moveType, heal: true }`, Volt
+    Absorb's heal.
+  - `critImmunity` is Battle Armor's, and `statDropImmunity` is Clear
+    Body's (every stat).
+  - `extraPpCost` is Pressure's, with its `extra`
+    (`BALANCE.abilities.pressureExtraPp`).
+  - `statusImmunity` maps EoS's names onto `StatusType`. Sleep is sleep and
+    Yawn, as Insomnia. Disable and infatuation are the statuses of those
+    names. Seal (Spiritomb's Shadow Veil) maps to nothing, because this game
+    has no Seal status: the immunity is built and never fires, and EX-6 maps
+    it when `counterStatus` adds Seal.
+- **The chokepoint.** `mechanicsOf` (`ability-engine.ts`) appends the bag's
+  mechanics after the body's abilities, each named by its item, so
+  `abilityAbsorbs`, `abilityBlocksStatus`, `abilityBlocksCrit`,
+  `abilityBlocksStatDrop` and `abilityExtraPpCost` read them with no change,
+  and the existing log lines name the item ("Scizor's Red Armlet absorbed
+  the attack!", "Altaria's Tuft Bow prevents stat loss!"). A refused status
+  and a refused critical hit print what they printed before. No line read
+  wrong with an item's name, so no key was added.
+- **Behavior (decided).**
+  - An exclusive item is not an ability. Its mechanics sit outside
+    `activeAbilities`, so Gastro Acid, Mold Breaker (and the moves that
+    ignore abilities) and Neutralizing Gas leave them working.
+  - No swap or copy moves them. Trace, Receiver and Wandering Spirit take
+    from `activeAbilities`, Mummy and Lingering Aroma give their own
+    ability, the swap door reads `heldAbilities`, and an ability swap's
+    `abilityOverride` replaces the abilities, not the bag. Skill Swap and
+    Role Play are withheld moves (`move-support.ts`); whatever builds them
+    reads the same two.
+  - An ability of the same kind answers first, since the bag's come after.
+    Two sources of one kind do not add up (one Pressure is one extra PP).
+  - `all` (Mew's Life Ring, Regigigas's Ancient Ring) is every affliction in
+    `STATUS_META` but the three a body lays on itself as its own move's
+    cost: Hyper Beam's recharge, Glaive Rush's Wide Open and Rest's nap.
+    Otherwise the ring would make Hyper Beam free and Rest fail. The list
+    is written out in `EXCLUSIVE_ALL_STATUSES`, because the status table's
+    module imports the ability engine, and `exclusive-mechanics.spec.ts`
+    holds it to the table, so a new affliction fails it until listed.
+  - No RNG draw: the crit roll is drawn as before, and a body without these
+    items reads exactly what it read. Both golden replays are unchanged.
+- **Verified** (`EXCLUSIVE_ITEMS_VERIFIED`,
+  `exclusive-defensive-kinds.verified.spec.ts`): a real turn engine's bag
+  hook gives the item, then a real `CombatResolver` strike or
+  `StatusEngine.apply` meets it, each against the same body without it.
+  Red Armlet (Scizor heals off Wing Attack and still takes Tackle, under
+  Gastro Acid, against Mold Breaker and after an ability swap, and Trace
+  copies Scizor's ability rather than the item), Wool Bow (Mareep refuses
+  sleep and Yawn, still takes confusion), Life Ring (Mew refuses six
+  afflictions, still takes Reflect and a recharge), Impish Band (a roll that
+  crits Machop does not crit it with the Band), Tuft Bow (Growl leaves
+  Swablu's Attack) and Silver Veil (a foe striking Lugia pays Pressure's PP).
 
 ## §9 The first plan's questions, answered by the rule
 

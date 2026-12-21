@@ -15,6 +15,9 @@
  * - Max HP: `maxHp` and `hp` go up together (`applyPermanentBoosts`' rule).
  *   A body that is down stays at 0 HP, so a grant never stands anyone up.
  *   Coming off, `hp` is held to the new maximum.
+ * - The items whose effect is an ability mechanic (EX-1c) are recorded as
+ *   they are, with nothing to add or take away: `mechanicsOf` in
+ *   `ability-engine.ts` reads them off the record (`exclusiveMechanicsOf`).
  */
 import { addCombatBonus } from '../turn-system/combat-bonus';
 import type { EntityStats } from '../turn-system/entity-types';
@@ -27,7 +30,7 @@ import { EXCLUSIVE_GRANT_STATS, type ExclusiveGrant } from './exclusive-bag-hook
 export function applyExclusiveGrant(stats: EntityStats, grant: ExclusiveGrant): boolean {
     const had = stats.exclusiveGrant ?? {};
     let changed = false;
-    const kept: Partial<Record<keyof ExclusiveGrant, number>> = {};
+    const kept: NonNullable<EntityStats['exclusiveGrant']> = {};
     for (const stat of EXCLUSIVE_GRANT_STATS) {
         const amount = grant[stat] ?? 0;
         if (amount) kept[stat] = amount;
@@ -43,6 +46,16 @@ export function applyExclusiveGrant(stats: EntityStats, grant: ExclusiveGrant): 
             addCombatBonus(stats, stat, delta);
         }
     }
+    const mechanics = grant.mechanics ?? [];
+    if (mechanics.length > 0) kept.mechanics = mechanics;
+    // The same items keep the same array, so the ability engine's cache of
+    // what they give (`exclusiveMechanicsOf`) stays good.
+    if (!sameItems(had.mechanics ?? [], mechanics)) changed = true;
+    else if (had.mechanics) kept.mechanics = had.mechanics;
     if (changed) stats.exclusiveGrant = Object.keys(kept).length > 0 ? kept : undefined;
     return changed;
+}
+
+function sameItems(a: readonly string[], b: readonly string[]): boolean {
+    return a.length === b.length && a.every((item, i) => item === b[i]);
 }

@@ -58,4 +58,18 @@ describe('exclusiveGrants', () => {
         const grants = exclusiveGrants([{ item: 'scizor_wing' }], [member('escort-1', 'Scyther', null)]);
         expect(grants.get('escort-1')).toEqual({ atk: 5 });
     });
+
+    it('names the items whose effect is an ability mechanic (EX-1c), in id order, beside the stats', () => {
+        const team = [member('scizor', 'Scizor'), member('bulba', 'Bulbasaur')];
+        const grants = exclusiveGrants(
+            [{ item: 'scizor_wing' }, { item: 'red_armlet' }, { item: 'grass_silk' }, { item: 'red_armlet' }],
+            team,
+        );
+        expect(grants.get('scizor')).toEqual({ atk: 5, mechanics: ['red_armlet'] });
+        // Bulbasaur is helped by the Silk and by no mechanic item.
+        expect(grants.get('bulba')).toEqual({ spAtk: 10, spDef: 7 });
+
+        const legend = exclusiveGrants([{ item: 'silver_veil' }, { item: 'flying_silk' }], [member('lugia', 'Lugia')]);
+        expect(legend.get('lugia')?.mechanics).toEqual(['silver_veil']);
+    });
 });

@@ -29,6 +29,7 @@ import { isEnemy } from './entity-queries';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import { indefiniteTrap } from '../../../../shared/lib/items/indefinite-item';
 import { abilitiesNeutralized, heldAbilities } from './held-abilities';
+import { exclusiveMechanicsOf } from '../exclusive/exclusive-mechanics';
 
 export { heldAbilities } from './held-abilities';
 
@@ -123,11 +124,23 @@ export function activeAbility(entity: DungeonEntity): string | undefined {
     return activeAbilities(entity)[0];
 }
 
+/**
+ * Every mechanic this body has right now: its working abilities' (slot
+ * order), then what the bag's exclusive items give it (doc 88 §4, EX-1c:
+ * `exclusiveMechanicsOf`, each named by its item). The bag's come AFTER, so
+ * an ability of the same kind answers first, and outside `activeAbilities`:
+ * an exclusive item is not an ability, so Gastro Acid, Mold Breaker and
+ * Neutralizing Gas leave it working (decided, doc 88 §8 EX-1c). What a swap
+ * or a copy takes is read off `heldAbilities` / `activeAbilities` (Trace,
+ * Receiver, Wandering Spirit), and Mummy gives the ability that fired, so an
+ * item's mechanic never moves to another body.
+ */
 function mechanicsOf(entity: DungeonEntity): HeldMechanic[] {
     const out: HeldMechanic[] = [];
     for (const name of activeAbilities(entity)) {
         for (const mechanic of getPMDAbilityMechanics(name)) out.push({ name, mechanic });
     }
+    for (const granted of exclusiveMechanicsOf(entity.stats)) out.push(granted);
     return out;
 }
 
