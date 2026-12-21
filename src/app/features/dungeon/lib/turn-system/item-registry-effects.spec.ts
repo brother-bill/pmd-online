@@ -523,6 +523,14 @@ describe('item registry — every effect kind behaves as documented', () => {
         expect(h.messages.join(' ')).toMatch(/hatch/i);
     });
 
+    it('exclusive: refuses use, keeps the item and says it works from the bag (doc 88 §3)', async () => {
+        const item = firstOfKind('exclusive');
+        const entity = makeEntity();
+        const h = makeHarness([item.id], entity);
+        expect(await h.handler.useItem(item.id, entity, h.context)).toBe(false);
+        expect(h.messages.join(' ')).toMatch(/works from the bag/);
+    });
+
     it('revive: refuses direct use with an explanation (auto-trigger only)', async () => {
         const item = firstOfKind('revive');
         const entity = makeEntity();

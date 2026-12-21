@@ -84,6 +84,8 @@ import { FRIEND_AREAS_SECTION, FRIEND_AREAS_SECTION_ID } from './wiki-friend-are
 import { FLOOR_LOOT_SECTION, FLOOR_LOOT_SECTION_ID } from './wiki-floor-loot.content';
 import { EGG_BOARD_CHANCE, EGG_HATCH_SLACK_MINUTES } from '@singularity/pmd-contracts';
 import { EOS_EXCLUSIVE_ITEMS } from '../../shared/config/exclusive-items/eos-exclusive-items.generated';
+import { exclusiveItemId } from '../../shared/config/exclusive-items/exclusive-item-id';
+import { EXCLUSIVE_EFFECT_KINDS_WIRED } from '../../shared/config/exclusive-items/exclusive-items.tracking';
 import { SHOPS_SECTION, SHOPS_SECTION_ID, TM_TUTOR_PRICE_WORDS } from './wiki-shops.content';
 import { tmShortfall } from '../town/lib/tm-tutor';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
@@ -1061,6 +1063,28 @@ export const KEY_BOX_TABLE = itemTable('Keys, deposit boxes and the Link Box', i
 export const MATERIAL_TABLE = itemTable('Crafting materials', i => i.category === 'material');
 export const TOOL_TABLE = itemTable('Tools', i => i.category === 'tool');
 
+/**
+ * Which egg items a hatchling hands over now (doc 91 §6, doc 88 §8 EX-1a):
+ * those with a registry row reach the bag at the hatch, the rest wait for
+ * theirs, and none does anything until the engine reads its effect from
+ * the bag (`EXCLUSIVE_EFFECT_KINDS_WIRED`). Read off the registry, so the
+ * page moves with each ticket that adds rows or wires a kind.
+ */
+const EGG_ITEMS_IN_GAME: string = (() => {
+    const rows = EOS_EXCLUSIVE_ITEMS.filter(row => row.group === 'egg');
+    const inGame = rows.filter(row => getItemDef(exclusiveItemId(row.name)) !== undefined);
+    const idle = inGame.filter(row => !EXCLUSIVE_EFFECT_KINDS_WIRED.has(row.effect.kind));
+    const lines: string[] = [];
+    if (inGame.length === 0) {
+        lines.push('These items are not in the game yet, so a hatchling’s item waits and reaches your bag once they are.');
+    } else {
+        lines.push(`The ${listAnd(inGame.map(row => row.name))} reach your bag when their Pokémon hatches.`);
+        if (inGame.length < rows.length) lines.push('The others are not in the game yet, so a hatchling’s item waits and reaches your bag once it is.');
+        if (idle.length > 0) lines.push(`What ${idle.length === inGame.length ? 'they do' : `the ${listAnd(idle.map(row => row.name))} do`} is not in the game yet either: until it is, they only wait in the bag.`);
+    }
+    return lines.join(' ');
+})();
+
 /** Every lookalike tile odd a floor can have, in percent: the measured figures and the assumed one. */
 const LOOKALIKE_PERCENTS: readonly number[] = [
     BALANCE.floorLoot.lookalikes.assumedTileOdds,
@@ -1441,6 +1465,7 @@ const CATEGORY_PHRASE: Readonly<Record<ItemCategoryId, string>> = {
     key: 'Keys and Link Boxes',
     box: 'deposit boxes',
     egg: 'Eggs',
+    exclusive: 'exclusive items',
 };
 
 export const TRADE_YES = (Object.keys(TRADE_CATEGORY_RULES) as ItemCategoryId[])
@@ -3013,7 +3038,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Signed in, the Guild Register files it as it hatches, and its coat is the Register’s. A guest’s hatchling, or one the Register cannot file, has a wild recruit’s chance of being shiny.',
             ], difference: 'The same as Explorers of Sky: level 1 and egg moves from Explorers of Sky’s own lists. Pokémon newer than Explorers of Sky use the mainline lists, and hatch only if they have an egg move.' },
             { title: 'Egg items', paragraphs: [
-                `${listAnd(EOS_EXCLUSIVE_ITEMS.filter(row => row.group === 'egg').map(row => row.family))} can hatch holding an item made for them, about ${percent(BALANCE.eggs.itemChance)} of the time. A female of a Pokémon that can be male or female never brings one. The item is made to help only the Pokémon it hatched with. These items are not in the game yet, so a hatchling’s item waits and reaches your bag once they are.`,
+                `${listAnd(EOS_EXCLUSIVE_ITEMS.filter(row => row.group === 'egg').map(row => row.family))} can hatch holding an item made for them, about ${percent(BALANCE.eggs.itemChance)} of the time. A female of a Pokémon that can be male or female never brings one. The item is made to help only the Pokémon it hatched with, and works from the bag. ${EGG_ITEMS_IN_GAME}`,
             ], difference: 'Explorers of Sky gives no number for this chance, so it is set here.' },
         ],
     },

@@ -7056,7 +7056,8 @@
                 "tm": "MT",
                 "tool": "Herramienta",
                 "wallpaper": "Papel pintado",
-                "egg": "Huevo"
+                "egg": "Huevo",
+                "exclusive": "Objeto exclusivo"
             },
             "title": {
                 "items": "Tienda de Kecleon",
@@ -19530,6 +19531,7 @@
                 "tunnel-nothing": "No hay ningún muro delante que {{item}} pueda atravesar.",
                 "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}.",
                 "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar.",
+                "exclusive": "{{item}} funciona desde la bolsa. No se puede usar, equipar ni arrojar.",
                 "dropped-carried": "¡A {{name}} se le cayó {{item}}!",
                 "pay-day-dropped": "¡A {{name}} se le cayeron {{amount}} Poké!",
                 "wild-picked-up": "¡{{name}} recogió {{item}}!"

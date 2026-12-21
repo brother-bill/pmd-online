@@ -28,7 +28,9 @@ export const EXCLUSIVE_ITEMS_NOT_BUILT = 910;
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when
  * its bag hook lands (doc 88 §8, EX-1 and after); a registry row whose kind
- * is not here is not built, and the spec says so.
+ * is not here is not built, and the spec says so. EX-1a gave EX-1's ten
+ * kinds their 629 registry rows (`EXCLUSIVE_ITEM_DEFS`) and wired none, so
+ * this is still empty and every item still counts as not built.
  */
 export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([]);
 
