@@ -2,6 +2,7 @@ import { bellyDrainScale, floorMaxBelly, linkedChainBellyCost } from './max-bell
 import { rollFaintSong } from './faint-song';
 import { isPayDay, payDayPile } from './pay-day';
 import type { WallBreakOptions } from '../wall-break/wall-break';
+import type { SeededModifierId } from '@singularity/pmd-contracts';
 import {
     cafeMealBellyDrainSteps,
     cafeMealXpMultiplier,
@@ -7617,6 +7618,25 @@ export class TurnEngine implements TurnEngineContext {
 
     setFaintSongChance(songChance: number): void {
         this.faintSongChance = Number.isFinite(songChance) && songChance > 0 ? Math.min(1, songChance) : 0;
+    }
+
+    /**
+     * The week's omen the run is played under (doc 95 §1.3, RM-2), or null
+     * outside a Weekly Trial or before the first omen week. Set by the scene
+     * as each floor starts (`DungeonRunService.seededModifier`). It changes
+     * nothing yet: each omen is a guarded branch on this value where its
+     * effect already runs (Trawl in the floor-entry sequence, RM-3;
+     * Hallucination in the spawner and the floor reveal, RM-4).
+     */
+    private seededModifierId: SeededModifierId | null = null;
+
+    setSeededModifier(modifier: SeededModifierId | null): void {
+        this.seededModifierId = modifier;
+    }
+
+    /** The run's omen (`setSeededModifier`), or null. */
+    seededModifier(): SeededModifierId | null {
+        return this.seededModifierId;
     }
 
     /** Well rested's max-belly bonus (doc 58 §4.2, item 5). 0 = not rested. */

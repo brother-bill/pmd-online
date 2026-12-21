@@ -38,7 +38,15 @@ import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
 import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
 import { doughSeedWorksIn } from '../lib/floor-dressing';
-import { SEEDED_REFUSAL_KEYS, SEEDED_RUN_ID, seededKit, seededRampFloor, seededRunRefusal, seededSegmentDef } from '../lib/seeded-run';
+import {
+    SEEDED_REFUSAL_KEYS,
+    SEEDED_RUN_ID,
+    seededKit,
+    seededModifier,
+    seededRampFloor,
+    seededRunRefusal,
+    seededSegmentDef,
+} from '../lib/seeded-run';
 import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
@@ -444,6 +452,12 @@ export class DungeonRunService implements RunInPlay {
     readonly isPit = computed(() => this._pitFloor() > 0);
     /** A Daily Descent or a Weekly Trial (doc 87 §4.1, `startSeededRun`). */
     readonly isSeeded = computed(() => this._seeded() !== null);
+    /**
+     * The week's omen this run is played under (doc 95 §1.3, RM-2:
+     * `seededModifier`), or null outside a Weekly Trial or before the first
+     * omen week. The scene hands it to the engine as the floor starts.
+     */
+    readonly seededModifier = computed(() => seededModifier(this._seeded()));
     readonly isTutorial = computed(() => this._tutorial());
     readonly isRaid = computed(() => this._raidWeekKey() !== null);
     readonly isDojo = computed(() => this._dojoBoutId() !== null || this._sparring() !== null);

@@ -77,6 +77,7 @@ import { openIssueReport } from '../../../../core/dialogs/issue-report.dialog';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
 import { dungeonName } from '../../../../shared/config/dungeon-registry';
 import { sharedSeedFor } from '../../lib/share-seed';
+import { seededOmenRunInfo } from '../../lib/seeded-omen';
 import type { SharedSeed } from '../../lib/share-seed';
 import { openShareSeed } from '../dialog/share-seed-dialog/share-seed-dialog.component';
 import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
@@ -521,6 +522,11 @@ export const DUNGEON_BAG_ART_PX = 16;
                  menu (a growing info line shifted rows under the cursor and
                  hover-looped between two entries) -->
             <div class="menu-info">{{ infoText() }}</div>
+            } @else if (runInfo()) {
+            <!-- The run's own line on the top page (doc 95 §1.4): a Weekly
+                 Trial's omen, by name. It never changes with the cursor, so
+                 it cannot shift the rows under it. -->
+            <div class="menu-info run-info">{{ runInfo() }}</div>
             }
         </div>
         }
@@ -1440,9 +1446,26 @@ export class DungeonGroundMenuComponent {
         }
     });
 
+    /**
+     * The top page's run line (doc 95 §1.4, RM-2): "Weekly Trial · Omen:
+     * Trawl" while a Weekly Trial with an omen is played, '' in every other
+     * run. Words, never an icon alone.
+     */
+    protected readonly runInfo = computed(() => {
+        // Optional: a stand-in run service (a spec's) may not carry it.
+        const omen = this.runService.isActive() ? (this.runService.seededModifier?.() ?? null) : null;
+        return omen ? seededOmenRunInfo((key, params) => this.t(key, params), omen) : '';
+    });
+
     /** The list's accessible name: its title, or who the orders are for. */
     protected readonly listLabel = computed(() => {
         switch (this.menuState()) {
+            case 'main': {
+                // The run line is outside the list, so the list's name
+                // carries it too: a screen reader hears the omen with the menu.
+                const info = this.runInfo();
+                return info ? this.t('dungeon.seeded.modifier.menu_label', { title: this.listTitle(), info }) : this.listTitle();
+            }
             case 'tactics':
                 return this.t('story.party.tactics.aria', { name: this.selectedMemberName() });
             case 'ally-moves':
