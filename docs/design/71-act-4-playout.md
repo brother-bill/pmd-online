@@ -2886,8 +2886,8 @@ the owner kept it on 2026-12-19 (doc 68's Open items, #5072).
   Pecharunt's outro choice (each player's own, `local`), and "Keep it."
   (A4-5c) are asked on the Vow page (`story-vow-page.ts`, beside the story
   box); the screen is doc 68 §3.4's. The pen sound is a stand-in, the text
-  crawl's blip (`vowPen`); generating the real one is doc 70's Open items,
-  "The Vow pen's sound".
+  crawl's blip (`vowPen`), until the real one, generated 2026-12-21, is
+  uploaded (doc 70's Open items, "The Vow pen's sound").
 - #6488 done **A party member before the festival** at Pecharunt (§16.1):
   they meet the wild Pecharunt, and their save keeps nothing of the finale.
 - #6490 done **Quests gated on a beat** (item 16): `requires.beat`, and

@@ -12,6 +12,17 @@ Waiting (2026-12-20), each for the same key on the bucket:
   `pnpm run encode:mp3 -- --from-cdn` from the rip's own Ogg of each key.
   Both are on `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`), which comes
   back off once they answer 200. Until then a throw is silent, as it was.
+- `sound/menu/VowPen.mp3` (3,384 bytes, sha256
+  `1f67087523e724fe41034ef04b8c535d88b1b2e5dd9e221048b332aa1ef7a1bc`,
+  waiting since 2026-12-21): the Vow page's pen, one nib stroke per written
+  letter (doc 68 §3.4). It is an original ElevenLabs take, cut, mastered and
+  encoded as `VOW_PEN_SOUND` in `src/app/shared/config/ui-sfx.config.ts`
+  records. The key answered 404 on 2026-12-21: it is new and needs no purge.
+  The game never asks for it before the flip. After the upload, set
+  `VOW_PEN_SOUND.shipped` to `true`, run
+  `pnpm run audit:asset-refs -- --write`, and add the file's row to
+  `public/asset-attribution/audio.json`. Until then the pen plays the text
+  crawl's blip.
 - `feature/district/guild-hall-stair-foot.png` (54×154, sha256
   `4c542736dd8f51b668a15512c023c11776341063c60bdb4670f5c149996f755c`): the
   stairs' foot in the guild hall (doc 87 §3.5.4, #6236). It is NOT in this

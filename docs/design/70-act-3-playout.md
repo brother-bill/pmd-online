@@ -1462,8 +1462,8 @@ Still owed after part 2, each staged on the square or over a painting then, and 
   (`vow-2`), as Vow 1 is, asked on the Vow page (`vow: true`,
   `story-vow-page.ts`, beside the story box), the Partner watching. It is
   still the party's vote. The pen is a stand-in, the text crawl's blip
-  (`vowPen`), until the real one is generated (Open items, "The Vow
-  pen's sound").
+  (`vowPen`), until the real one, generated 2026-12-21, is uploaded (Open
+  items, "The Vow pen's sound").
 - **Observatory map** (item 2): **since art pass 2 (2026-11-04)** the
   Observatory is a walkable region map (`ObservatoryScene`, the Northern
   Reach's Visit; `feature/region/observatory.png`, drawn after the A3-7a
@@ -2386,8 +2386,8 @@ the owner kept it on 2026-12-19 (doc 68's Open items, #5072).
 - #6487 done **The Vow UI** (item 13): Vow 2 is asked on the Vow page
   (`story-vow-page.ts`, beside the story box), as Vow 1 is; the screen is
   doc 68 §3.4's. The pen sound is a stand-in, the text crawl's blip
-  (`vowPen`); generating the real one is Open items' "The Vow pen's
-  sound".
+  (`vowPen`) until the real one, generated 2026-12-21, is uploaded (Open
+  items' "The Vow pen's sound").
 - #6490 done **Story on the quest board** (item 15, A3-4b): the return jobs
   are four board jobs since 2026-12-15 (§14.1, "Return jobs"), and
   Charizard's letter and the OVERDUE charter are board notices with actions
@@ -2437,7 +2437,12 @@ the owner kept it on 2026-12-19 (doc 68's Open items, #5072).
   track as music, which would replace A3-7e's score), and the town's
   evening through the door of dusk (A3-2a) plays no loop mid-scene by
   design: Evensong's own beat holds that loop.
-- none (not one of #6495's 24 sounds; to be filed as its own ticket) **The
-  Vow pen's sound** (item 13): the Vow page's pen still plays the text
-  crawl's blip (`vowPen`, `sound/menu/Speak.mp3` in `ui-sfx.config.ts`)
-  as a stand-in, and no brief or generated file exists for it yet.
+- none (not one of #6495's 24 sounds; generated 2026-12-21, waiting on the
+  owner's upload) **The Vow pen's sound** (item 13): the nib is made, one
+  95 ms stroke cut from an ElevenLabs take and mastered beside the text
+  crawl's blip. Its brief, how it was cut and its sha256 are in
+  `VOW_PEN_SOUND` (`ui-sfx.config.ts`), and the file waits in
+  `cdn-upload/sound/menu/VowPen.mp3`. Until it is uploaded and the row says
+  `shipped: true`, the pen plays the text crawl's blip
+  (`sound/menu/Speak.mp3`) as a stand-in, and the game never asks for the
+  new key.

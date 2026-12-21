@@ -2094,8 +2094,9 @@ half) and the old well ends on the act-complete card. The
   (`story-vow-page.ts`, beside the story box; a keeper choice with
   `vow: true`). It is still the party's vote and records the same answer
   as before. The pen sound is a stand-in, the text crawl's blip
-  (`vowPen` in `ui-sfx.config.ts`); the real one is still to be generated
-  (doc 70's Open items, "Sound, generated").
+  (`vowPen` in `ui-sfx.config.ts`), until its own nib ships: generated
+  2026-12-21 and waiting on the upload (`VOW_PEN_SOUND`; doc 70's Open
+  items, "The Vow pen's sound").
 - **Done (item 6): festival chatter** (see below). The festival is never
   pushed, only nudged (`story.campaign.nudge.festival`).
 - **Done (§3.9, #6489; closed by the owner 2026-12-13): story beacons** on
@@ -2853,8 +2854,8 @@ this is what the design still leaves undone.
   page written letter by letter and the pen, in `story-vow-page.ts` beside
   the story box. Vows 1 to 3 and "Keep it." (docs 70 and 71) are asked on
   it; what each records is unchanged. The pen sound is a stand-in, the
-  text crawl's blip (`vowPen`); generating the real one is doc 70's Open
-  items, "Sound, generated".
+  text crawl's blip (`vowPen`), until the real one, generated 2026-12-21,
+  is uploaded (doc 70's Open items, "The Vow pen's sound").
 - #6488 done **Story in a party** (§3.8): a host-driven story run in a
   party is built (2026-12-15: the Back Lanes chase and the Skyreach climb,
   from the square and the gate), and so is the skip for a key scene a guest
