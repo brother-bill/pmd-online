@@ -8,7 +8,7 @@ import {
 } from '../../config/ui-scale.config';
 import { RANK_TIERS } from '../../config/rank.config';
 import { MOVE_CATEGORY_GLYPHS } from '../move-row/move-category-icon.component';
-import { BAG_ROW_ART_PX, BAG_ROW_HEIGHT_PX } from '../../config/list-rows.config';
+import { BAG_ROW_ART_PX } from '../../config/list-rows.config';
 import { ITEM_BOX_ART_PX, ITEM_BOX_LINES } from '../bag-row/item-box.component';
 import { INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
@@ -202,44 +202,38 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
         expect(MENU).not.toMatch(/\.menu-(?:title|item|info)\s*\{[^}]*padding/);
     });
 
-    it('gives every list page one row height, and the bag the bag row’s (doc 85 §4, Q2)', () => {
+    it('gives the list pages and the bag one row height', () => {
         // Under line-height: normal a label with a fallback glyph stood
         // taller than its neighbors, and the bag's rows were twice the list
-        // pages' (owner playtest 2026-11-22). The list pages still share one
-        // row; the bag's rows are the bag row's height since doc 85 put the
-        // item's sprite on them, never under the list pages' floor, and
-        // exact, so the window measures one height for every row.
+        // pages' (owner playtest 2026-11-22). The bag rows carry the item's
+        // sprite since doc 85 §4, and still keep the list pages' height
+        // (owner question Q2, 2026-12-20: nine items a page).
         expect(MENU).toMatch(/--lib-game-menu-item-min-height:\s*var\(--pmd-ground-row-h\);/);
         expect(MENU).toMatch(/--lib-game-menu-item-line-height:\s*var\(--pmd-ground-row-line\);/);
-        expect(MENU).toMatch(
-            /\.menu-scroll \.menu-item\s*\{[^}]*height:\s*max\(var\(--pmd-bag-row-h\), var\(--pmd-ground-row-h\)\);[^}]*line-height:\s*var\(--pmd-ground-row-line\);/,
-        );
-        // The height is list-rows.config's, the one place Q2 changes, set on
-        // both panels as --pmd-bag-row-h.
-        for (const menu of [MENU, HUB]) {
-            expect(menu).toContain('rowTypeLength(BAG_ROW_HEIGHT_PX)');
-            expect(menu).toContain('[style.--pmd-bag-row-h]="bagRowHeight"');
-        }
-        expect(HUB).toMatch(/\.pane\.bag \.menu-scroll \.menu-item\s*\{[^}]*height:\s*var\(--pmd-bag-row-h\);/);
-        // A finger's 44px in the band sheet (doc 85 §5).
-        expect(HUB).toMatch(/\.ground-menu\.sheet \.pane\.bag \.menu-scroll \.menu-item\s*\{[^}]*height:\s*max\(44px, var\(--pmd-bag-row-h\)\);/);
-        // The row's art is the config's too.
-        expect(BAG_ROW).toContain('rowTypeLength(BAG_ROW_ART_PX)');
+        expect(MENU).toMatch(/\.menu-scroll \.menu-item\s*\{[^}]*min-height:\s*var\(--pmd-ground-row-h\);[^}]*line-height:\s*var\(--pmd-ground-row-line\);/);
+        // The dungeon bag's sprite box is list-rows.config's, the one place
+        // Q2 changes; the town Bag's is the text's size (no artPx).
+        expect(MENU).toContain('[artPx]="bagArtPx"');
+        expect(MENU).toContain('bagArtPx = BAG_ROW_ART_PX');
+        expect(HUB).not.toContain('[artPx]');
         // The lib applies the token to its rows.
         expect(read('libs/kit/ngx-ui/src/lib/styles/components/_game-menu.scss')).toMatch(
             /line-height:\s*var\(--lib-game-menu-item-line-height,\s*normal\)/,
         );
     });
 
-    it('fits the sprite and the label inside the bag row, less the row’s padding', () => {
-        // Both lengths are at the row's 14px type (x --ui-font-scale), the
-        // padding is the panel's raw design px: 6px over and under.
-        const pad = number(PANEL, /\n\.menu-item\s*\{[^}]*padding:\s*(\d+)px \d+px/, 'row padding') * 2;
-        for (const fontScale of [1, fs]) {
-            const row = BAG_ROW_HEIGHT_PX * fontScale;
-            expect(BAG_ROW_ART_PX * fontScale).toBeLessThanOrEqual(row - pad);
-            expect(0.625 * 14 * fontScale).toBeLessThanOrEqual(row - pad);
-        }
+    it('fits the dungeon bag’s sprite box under the row’s line box, so the rows keep their height (Q2)', () => {
+        // The line box is the font's 0.625 of the row's 14px type, times the
+        // design space's font scale; the box is a fixed 16 design px.
+        expect(BAG_ROW_ART_PX).toBeLessThanOrEqual(0.625 * 14 * fs);
+        // A TM's badge and a marker's glyph stand under it too, or that one
+        // row grows (a 0.8em badge made the TM rows 46 px among 38s, measured
+        // on the e2e build 2026-12-21), and the window measures one row.
+        const em = (name: string) => number(BAG_ROW, new RegExp(`${name}:\\s*([\\d.]+)em`), name);
+        expect(em('--type-icon-size')).toBeLessThanOrEqual(0.625);
+        expect(em('--type-icon-pixel-size')).toBeLessThanOrEqual(0.625);
+        const markWord = number(BAG_ROW, /\.mark\s*\{[^}]*font-size:\s*max\(var\([^)]*\),\s*([\d.]+)em\)/, 'marker word');
+        expect(em('--bag-mark-icon-size') * markWord).toBeLessThanOrEqual(0.625);
     });
 
     it('keeps the item box one fixed height for every item, with room for its sprite', () => {

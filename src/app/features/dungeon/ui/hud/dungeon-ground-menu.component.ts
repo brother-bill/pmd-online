@@ -106,7 +106,7 @@ import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.c
 import { ItemBoxComponent } from '../../../../shared/components/bag-row/item-box.component';
 import { bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
 import type { TmLearnerNames } from '../../../../shared/components/bag-row/bag-row-label';
-import { BAG_ROW_HEIGHT_PX, rowTypeLength } from '../../../../shared/config/list-rows.config';
+import { BAG_ROW_ART_PX } from '../../../../shared/config/list-rows.config';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import {
@@ -345,7 +345,7 @@ function groundRow(
         @if (menuState() !== 'closed') {
         <!-- A pointer convenience: Escape / B close the menu. -->
         <div class="ground-menu-backdrop" aria-hidden="true" (click)="dismissMenu()"></div>
-        <div class="ground-menu lib-game-focus-strong" data-hud-obstacle [style.--pmd-bag-row-h]="bagRowHeight">
+        <div class="ground-menu lib-game-focus-strong" data-hud-obstacle>
             @if (menuState() === 'items' || menuState() === 'throw') {
             <div class="menu-title counted">
                 {{ bagTitle() }}
@@ -394,12 +394,15 @@ function groundRow(
                             <!-- The bag row (doc 85 §4): the sprite, the name,
                                  a TM's type badge, the Sticky marker (a lock
                                  AND its word, never colour alone, WCAG 1.4.1)
-                                 and the count. Never Usable here: town only. -->
+                                 and the count. Never Usable here: town only.
+                                 The sprite in a fixed 16px box, under the
+                                 text's line, so the rows keep nine a page. -->
                             <app-bag-row
                                 [itemId]="item.itemKey"
                                 [name]="getItemName(item.itemKey)"
                                 [count]="item.count"
-                                [sticky]="!!item.sticky">
+                                [sticky]="!!item.sticky"
+                                [artPx]="bagArtPx">
                                 <!-- In a quick slot (owner playtest 2026-12-10):
                                      the slot's number in words on a chip, never
                                      color alone, and in the row's name too. The
@@ -614,15 +617,16 @@ function groundRow(
                 padding: 0;
             }
 
-            /* The bag's rows (doc 85 §4): the bag row's height
-               (--pmd-bag-row-h, BAG_ROW_HEIGHT_PX in list-rows.config.ts,
-               owner question Q2), never under the list pages' floor, and
-               the list pages' line box. Exact, not a floor: every row the
-               same height is what the window's measure needs (doc 29
-               §6.1). */
+            /* The bag's rows: the list pages' height (the .ground-menu
+               tokens above), so paging into Items does not double every
+               row. Each carries its item's sprite in a 16px box (bagArtPx,
+               doc 85 §4, owner question Q2), under the text's line box, so
+               the rows keep that height: nine a page at 1920x1080. Uniform
+               still, which the window's measure needs: the box is on every
+               row. */
             .menu-scroll .menu-item {
                 box-sizing: border-box;
-                height: max(var(--pmd-bag-row-h), var(--pmd-ground-row-h));
+                min-height: var(--pmd-ground-row-h);
                 line-height: var(--pmd-ground-row-line);
             }
 
@@ -863,10 +867,12 @@ export class DungeonGroundMenuComponent {
     });
 
     /**
-     * The bag rows' height (doc 85 §4, owner question Q2): `BAG_ROW_HEIGHT_PX`
-     * at the row's type, set on the panel as `--pmd-bag-row-h`.
+     * The bag rows' sprite box, in design px (doc 85 §4, owner question Q2,
+     * 2026-12-20: "16 px item art, keeping 9 items a page in the dungeon").
+     * Under the text's 0.625 line box, so a row stays the Actions page's
+     * height.
      */
-    protected readonly bagRowHeight = rowTypeLength(BAG_ROW_HEIGHT_PX);
+    protected readonly bagArtPx = BAG_ROW_ART_PX;
     /** The item box's id, which the bag's cursor row is described by. */
     protected readonly itemBoxId = `dungeon-item-box-${nextItemBoxId++}`;
     protected readonly describeItem = describeItem;

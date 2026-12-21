@@ -4,7 +4,6 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../core/services/asset.service';
 import { describeItem, tmItemId } from '../../config/item-registry';
-import { rowTypeLength } from '../../config/list-rows.config';
 import { APP_ROOT } from '../../../../testing/ui-font-metrics';
 import { TypeIconSheetService } from '../type-icon/type-icon-sheet.service';
 import { ITEM_BOX_ART_PX, ITEM_BOX_LINES, ItemBoxComponent } from './item-box.component';
@@ -76,7 +75,7 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
     it('draws its sprite at ITEM_BOX_ART_PX (48 design px)', () => {
         const { box } = render({ itemId: 'oran_berry', name: 'Oran Berry' });
         expect(ITEM_BOX_ART_PX).toBe(48);
-        expect(box.style.getPropertyValue('--item-box-art')).toBe(rowTypeLength(ITEM_BOX_ART_PX));
+        expect(box.style.getPropertyValue('--item-box-art')).toBe('48px');
     });
 
     it('shows a TM’s move: its type chip, category and power, then who can learn it', () => {

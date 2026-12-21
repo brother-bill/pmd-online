@@ -55,7 +55,6 @@ import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/
 import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
 import { ItemBoxComponent } from '../../../../shared/components/bag-row/item-box.component';
 import { bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
-import { BAG_ROW_HEIGHT_PX, rowTypeLength } from '../../../../shared/config/list-rows.config';
 import { learnerNamesOf, tmLearners, type TmLearners } from '../../lib/tm-learners';
 import { rankForRp } from '../../../dungeon/lib/progression';
 import { rowSlotsUsed, type SlotRow } from '../../../../shared/lib/items/item-stacking';
@@ -384,8 +383,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         <!-- In place over the canvas, or on a portrait phone a sheet in the
              band under it (PmdBandSheetDirective; the class docblock). -->
         <ng-template [appPmdBandSheet]="sheet()">
-        <div #panel class="ground-menu lib-game-focus-strong" data-screen-notice-avoid data-hud-obstacle [class.sheet]="sheet()"
-            [style.--pmd-bag-row-h]="bagRowHeight">
+        <div #panel class="ground-menu lib-game-focus-strong" data-screen-notice-avoid data-hud-obstacle [class.sheet]="sheet()">
             @if (sheet()) {
             <!-- The deck's B is under the sheet, so the sheet carries its
                  own way out: Back on a sub-page, Close on the main page. -->
@@ -648,7 +646,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                  destroys it and the next entry starts on row 1 with no reset
                  call. -->
             @if (browsing()) {
-            <div class="pane" [class.short]="menuState() === 'moves'" [class.bag]="menuState() === 'items'">
+            <div class="pane" [class.short]="menuState() === 'moves'">
                 <ul
                     class="menu-scroll"
                     [appPmdCursorList]="entries()"
@@ -817,21 +815,6 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 }
             }
 
-            /* The Bag's rows (doc 85 §4): the bag row's height
-               (--pmd-bag-row-h, BAG_ROW_HEIGHT_PX in list-rows.config.ts,
-               owner question Q2), exact, so every row is the one height the
-               window measured. A finger's 44 real px on a touch screen. */
-            .pane.bag .menu-scroll .menu-item {
-                height: var(--pmd-bag-row-h);
-                min-height: 0;
-            }
-
-            @media (hover: none) and (pointer: coarse) {
-                .pane.bag .menu-scroll .menu-item {
-                    height: max(var(--pmd-bag-row-h), calc(44px / var(--ui-scale, 1)));
-                }
-            }
-
             /* One line, panned rather than ellipsed (appAutoScrollLine,
                which owns the overflow): a hub station's name is the only
                thing distinguishing one menu row from the next, and the row
@@ -867,15 +850,11 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 min-height: 0;
             }
 
-            /* The Bag in the sheet (doc 85 §5): rows a finger's 44px at
-               least, and the row's count and markers no smaller than the
-               sheet's 14px floor. */
+            /* The Bag in the sheet (doc 85 §5): its rows are the sheet's
+               44px rows (pmd-menu-panel.scss), and the row's count and
+               markers are no smaller than the sheet's 14px floor. */
             .ground-menu.sheet {
                 --bag-row-small-min: calc(14px * var(--ui-font-scale, 1));
-            }
-
-            .ground-menu.sheet .pane.bag .menu-scroll .menu-item {
-                height: max(44px, var(--pmd-bag-row-h));
             }
 
             /* The rail's chevrons are the only way to page a windowed list
@@ -1212,11 +1191,6 @@ export class HubMenuComponent {
         return `${detail} — ${describeMove(entry.key, t)}`;
     });
 
-    /**
-     * The bag rows' height (doc 85 §4, owner question Q2): `BAG_ROW_HEIGHT_PX`
-     * at the row's type, set on the panel as `--pmd-bag-row-h`.
-     */
-    protected readonly bagRowHeight = rowTypeLength(BAG_ROW_HEIGHT_PX);
     /** The item box's id, which the Bag's cursor row is described by. */
     protected readonly itemBoxId = `hub-item-box-${nextItemBoxId++}`;
     protected readonly describeItem = describeItem;

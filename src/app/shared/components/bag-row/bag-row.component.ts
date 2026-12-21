@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { BAG_ROW_ART_PX, rowTypeLength } from '../../config/list-rows.config';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
 import { TypeIconComponent } from '../type-icon/type-icon.component';
 import { BagMarkIconComponent } from './bag-mark-icon.component';
@@ -8,8 +7,7 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
 
 /**
  * One bag stack as a list row (doc 85 §4), display only. Left to right: the
- * item's own sprite (`app-item-icon`) in a square box `BAG_ROW_ART_PX` wide
- * (owner question Q2), the name (registry English, `lang="en"` until
+ * item's own sprite (`app-item-icon`) in a square box (`artPx`, below), the name (registry English, `lang="en"` until
  * #5348), a TM's move type badge, the markers, each a glyph AND a word
  * (Sticky; Usable, in town only), the host's own marks, then the count.
  *
@@ -29,10 +27,20 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
  *
  * ## Look
  *
- * Every length but the art is in `em` off the row's font, so it fits design
- * space (the dungeon ground menu and the hub panel, `--ui-font-scale`) and
- * the band sheet alike. The art is `BAG_ROW_ART_PX` at the row's 14 px type
- * (`rowTypeLength`). A host whose sheet needs bigger small text sets
+ * Every length but a fixed art box is in `em` off the row's font, so it
+ * fits design space (the dungeon ground menu and the hub panel,
+ * `--ui-font-scale`) and the band sheet alike. The art's box is `artPx`
+ * when the host gives one, and otherwise the row's font size (1em):
+ *
+ * - **The dungeon bag: `BAG_ROW_ART_PX`, 16 design px** (owner question
+ *   Q2, answered 2026-12-20). Under the text's 0.625 line box, so its rows
+ *   keep the list pages' height and nine a page at 1920x1080.
+ * - **The town Bag: 1em.** Its rows' floor is already 26/14 of the text, so
+ *   a sprite the text's size leaves them at 78 px and four a page.
+ *
+ * The box is drawn on every row, so every row on a page is one height and
+ * the windowed list's `pageSize="auto"` still fits whole rows (doc 29
+ * §6.1). A host whose sheet needs bigger small text sets
  * `--bag-row-small-min` (the hub's band sheet: 14 px). No focus or hover
  * style: the host control has those.
  */
@@ -44,7 +52,7 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
     host: {
         class: 'bag-row',
         '[attr.data-item]': 'itemId()',
-        '[style.--bag-row-art]': 'artSize',
+        '[style.--bag-row-art]': 'artSize()',
     },
     template: `
         <span class="art" aria-hidden="true"><app-item-icon [itemId]="itemId()" /></span>
@@ -69,16 +77,20 @@ import { BAG_ROW_KEYS, bagTmFacts } from './bag-row-label';
                 gap: 0.3em;
                 flex: 1 1 auto;
                 min-width: 0;
-                --type-icon-size: 0.8em;
-                --type-icon-pixel-size: 0.8em;
-                --bag-mark-icon-size: 0.9em;
+                /* Every glyph stands under the dungeon rows' 0.625 line box
+                   (UI_FONT_LINE_HEIGHT), so a TM's badge or a marker never
+                   makes its row taller than the rest: 0.6em of the row for
+                   the badge, 0.75 of the marker's 0.8em word for its glyph. */
+                --type-icon-size: 0.6em;
+                --type-icon-pixel-size: 0.6em;
+                --bag-mark-icon-size: 0.75em;
             }
 
             .art {
                 display: inline-flex;
                 flex: none;
-                width: var(--bag-row-art);
-                height: var(--bag-row-art);
+                width: var(--bag-row-art, 1em);
+                height: var(--bag-row-art, 1em);
             }
 
             .art app-item-icon {
@@ -143,10 +155,15 @@ export class BagRowComponent {
     readonly sticky = input(false);
     /** The item can be used or given in town, which only a town host knows. */
     readonly townUse = input(false);
+    /** A fixed side for the sprite's box, in px (the dungeon bag's 16); none: the text's size. */
+    readonly artPx = input<number | null>(null);
 
     private readonly trans = inject(TranslationService);
     protected readonly keys = BAG_ROW_KEYS;
-    protected readonly artSize = rowTypeLength(BAG_ROW_ART_PX);
+    protected readonly artSize = computed(() => {
+        const px = this.artPx();
+        return px === null ? null : `${px}px`;
+    });
     protected readonly tm = computed(() => bagTmFacts(this.itemId()));
 
     /** The game's one translator, as every menu around the row reads it. */

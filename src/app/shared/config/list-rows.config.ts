@@ -14,24 +14,12 @@
 export const MOVE_ROW_TINT = false;
 
 /**
- * The bag row's art and height (doc 85 §4), owner question Q2 (doc 85 §9):
- * the item's sprite at 24 px in a 36 px row (the recommended default, built
- * until the owner answers), or 16 px art in today's 26 px row (the
- * alternative). One pair of constants, so the answer is one edit.
- *
- * Both are lengths at the row's 14 px type, the unit the hub Bag already
- * states its 26 px row in: `x var(--ui-font-scale)` in design space (the
- * dungeon ground menu and the hub panel), and real px in the band sheet on
- * a phone held upright, which sets the font scale to the magnification and
- * floors the row at 44 px. Every row on a page is the same height, so the
- * windowed list's `pageSize="auto"` still fits whole rows (doc 29 §6.1).
+ * The dungeon bag row's sprite box, in design px (doc 85 §4, owner question
+ * Q2, answered 2026-12-20: "16 px item art, keeping 9 items a page in the
+ * dungeon"). A fixed side, not a multiple of the text: it sits under the
+ * dungeon rows' 0.625 line box (`UI_FONT_LINE_HEIGHT`), so the Items and
+ * Throw rows keep the list pages' 38 px and nine a page at 1920x1080. The
+ * same box as #7040's `DUNGEON_BAG_ART_PX`. The town Bag passes none and
+ * draws the sprite at the text's size (1em), its rows unchanged.
  */
-export const BAG_ROW_ART_PX = 24;
-
-/** The bag row's height, at the row's 14 px type (see `BAG_ROW_ART_PX`). */
-export const BAG_ROW_HEIGHT_PX = 36;
-
-/** A length at the row's type, as CSS: `px` x the context's font scale. */
-export function rowTypeLength(px: number): string {
-    return `calc(${px}px * var(--ui-font-scale, 1))`;
-}
+export const BAG_ROW_ART_PX = 16;

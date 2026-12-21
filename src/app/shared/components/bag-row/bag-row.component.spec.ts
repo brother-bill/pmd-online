@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../core/services/asset.service';
 import { tmItemId } from '../../config/item-registry';
-import { BAG_ROW_ART_PX, rowTypeLength } from '../../config/list-rows.config';
+import { BAG_ROW_ART_PX } from '../../config/list-rows.config';
 import { TypeIconSheetService } from '../type-icon/type-icon-sheet.service';
 import { BagRowComponent } from './bag-row.component';
 
@@ -13,7 +13,7 @@ import { BagRowComponent } from './bag-row.component';
     imports: [BagRowComponent],
     template: `
         <button type="button" [attr.aria-disabled]="sticky() ? 'true' : null">
-            <app-bag-row [itemId]="itemId()" [name]="name()" [count]="count()" [sticky]="sticky()" [townUse]="townUse()">
+            <app-bag-row [itemId]="itemId()" [name]="name()" [count]="count()" [sticky]="sticky()" [townUse]="townUse()" [artPx]="artPx()">
                 <span class="host-mark">Slot 2</span>
             </app-bag-row>
         </button>
@@ -25,6 +25,7 @@ class HostComponent {
     readonly count = signal(3);
     readonly sticky = signal(false);
     readonly townUse = signal(false);
+    readonly artPx = signal<number | null>(null);
 }
 
 const WORDS: Record<string, string> = {
@@ -63,10 +64,15 @@ describe('BagRowComponent (doc 85 §4)', () => {
         expect(row.querySelector('.marks .host-mark')!.textContent).toBe('Slot 2');
     });
 
-    it('sizes the sprite from list-rows.config (owner question Q2)', () => {
+    it('sizes the sprite to the text by default (the town Bag), with no inline size', () => {
         const { row } = render();
-        expect(row.style.getPropertyValue('--bag-row-art')).toBe(rowTypeLength(BAG_ROW_ART_PX));
+        expect(row.style.getPropertyValue('--bag-row-art')).toBe('');
         expect(row.dataset['item']).toBe('oran_berry');
+    });
+
+    it('sizes the sprite to a host’s fixed px: the dungeon bag’s 16 (owner question Q2)', () => {
+        const { row } = render(host => host.artPx.set(BAG_ROW_ART_PX));
+        expect(row.style.getPropertyValue('--bag-row-art')).toBe('16px');
     });
 
     it('marks a Sticky pile with the lock glyph AND its word, inside a row the host leaves aria-disabled', () => {

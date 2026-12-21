@@ -677,6 +677,10 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
                 'grass_gummi',
                 TM,
             ]);
+            // The town Bag's sprite is the text's size: no fixed box (owner question Q2).
+            for (const row of rows) {
+                expect(row.querySelector<HTMLElement>('app-bag-row')!.style.getPropertyValue('--bag-row-art')).toBe('');
+            }
             // The town Use marker: on what town can use, never on the berry,
             // and said in the row's name too.
             expect(rows.map(row => !!row.querySelector('.mark.town'))).toEqual([false, true, true]);

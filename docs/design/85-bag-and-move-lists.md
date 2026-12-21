@@ -207,10 +207,11 @@ The choices made while building it:
   (`aria-describedby` on that row). On the item's submenu pages it is shown
   but not referenced: `lib-game-menu` has no way to point its options at a
   description yet (Open items).
-- The lengths are at the row's 14 px type, the unit the hub Bag already
-  states its 26 px row in (`calc(36px * var(--ui-font-scale, 1))`,
-  `rowTypeLength` in `list-rows.config.ts`), so the art, the row and the
-  box's 48 px sprite keep the mockups' proportion to the text.
+- The art's sizes are Q2's answer (§9): the dungeon Items and Throw rows
+  draw the sprite in a fixed 16 design px box (`BAG_ROW_ART_PX` in
+  `list-rows.config.ts`, `app-bag-row`'s `artPx`), and the town Bag at the
+  text's size (1em, no `artPx`). Neither page's rows change height. The
+  item box's sprite is a fixed 48 design px (`ITEM_BOX_ART_PX`).
 
 ## §5 Phones and the screen-space rules
 
@@ -302,6 +303,16 @@ place, so changing the answer later is one edit.
 | Q4 | **Tint**: color each move row faintly by its type, as the battle cards are? | No: the type edge and the badge only. Four tinted rows under a gold cursor wash read as noise in a list. | Tint every row like the cards (`TYPE_TINT_SHARE`) |
 | Q5 | **Art**: order the five icons in §6 from PixelLab? | Yes, as §6 and the order file | Keep the vector glyphs for good |
 
+**Q2 answered (owner, 2026-12-21): 16 px item art, keeping nine items a
+page in the dungeon**, not 24 px art in 36 px rows. The dungeon Items and
+Throw pages draw the sprite in a fixed 16 design px box (`BAG_ROW_ART_PX`
+in `list-rows.config.ts`, passed as `app-bag-row`'s `artPx`), the same box
+as #7040's `DUNGEON_BAG_ART_PX`. It sits under the text's 0.625 line box,
+so the rows keep the list pages' 38 px and nine a page at 1920x1080. The
+town Bag keeps its rows and draws the sprite at the text's size (1em), as
+#7040 leaves it: 78 px rows, four a page. The page sizes that led to the
+answer:
+
 **Q2, the real page sizes (BM-4, 2026-12-20).** The table's "13 rows a
 page instead of 16" took the pane as 432 px of 26 px rows at a font scale of 1.
 Design space's font scale is 3 (`UI_DESIGN_FONT_SCALE`), and the hub Bag
@@ -314,8 +325,7 @@ build at 1920x1080 (2026-12-20: 108 px rows in a 358 px list, ten stacks
 over 3 pages in the hub and 4 in the dungeon). The figures for today's
 rows are arithmetic from the stylesheets; the portrait phone's figure is
 `bm4-probe`. The alternative (16 px art in today's rows)
-keeps today's page sizes. Either is one edit to `BAG_ROW_ART_PX` and
-`BAG_ROW_HEIGHT_PX`.
+keeps today's page sizes, and is what the owner chose.
 
 **Q1 answered (owner, 2026-12-06): Sort**, the recommended option, and no
 manual up / down reorder (Sort is the simpler of the two). Built as BM-7:
@@ -417,8 +427,6 @@ illustrative.
 - none (proposed as a fleet ticket by job 10823) an `aria-describedby` for
   `lib-game-menu`'s options in `libs/ngx-ui`, so the dungeon item's submenu
   pages can point at the item box as the bag list does (§4 "Built").
-- none (waits for the owner's answer to §9 Q2, with the page sizes in §9)
-  the bag row's art and height.
 - none (proposed as a fleet ticket by job 10667) BM-5, the Team box Info
   panel's move rows with `appMovePreview` and matchup badges (§10).
 - none (proposed as a fleet ticket by job 10667) BM-6, `app-move-row` in

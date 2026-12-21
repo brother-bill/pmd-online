@@ -167,6 +167,10 @@ describe('ground menu — the run bag (doc 30 §1.4)', () => {
         const host = view.fixture.nativeElement as HTMLElement;
         const rows = [...host.querySelectorAll<HTMLButtonElement>('.item-entry')];
         expect(rows.map(row => row.querySelector('app-bag-row')?.getAttribute('data-item'))).toEqual(['oran_berry', tm]);
+        // The sprite in a fixed 16px box, so the rows keep nine a page (owner question Q2, 2026-12-20).
+        for (const row of rows) {
+            expect(row.querySelector<HTMLElement>('app-bag-row')!.style.getPropertyValue('--bag-row-art')).toBe('16px');
+        }
         // Never the town marker in a dungeon.
         expect(host.querySelector('app-bag-row .mark.town')).toBeNull();
         // The TM row: its move's type badge, and the type in its name.

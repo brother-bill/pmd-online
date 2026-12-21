@@ -1,13 +1,16 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { rowTypeLength } from '../../config/list-rows.config';
 import { moveCategoryKey } from '../move-details/move-details.component';
 import { moveRowPower } from '../move-row/move-row-label';
 import { ItemIconComponent } from '../item-icon/item-icon.component';
 import { TypeChipComponent } from '../type-chip/type-chip.component';
 import { bagTmFacts, itemCategoryWordKey } from './bag-row-label';
 
-/** The box's sprite, at the row's 14 px type (doc 85 §4: 48 design px). */
+/**
+ * The box's sprite, in design px (doc 85 §4: 48 design px). A fixed side,
+ * as the dungeon bag row's 16 (owner question Q2, 2026-12-20): about one
+ * and a half lines of the box's text at the default size.
+ */
 export const ITEM_BOX_ART_PX = 48;
 
 /**
@@ -177,7 +180,7 @@ export class ItemBoxComponent {
     readonly townHint = input('');
 
     private readonly trans = inject(TranslationService);
-    protected readonly artSize = rowTypeLength(ITEM_BOX_ART_PX);
+    protected readonly artSize = `${ITEM_BOX_ART_PX}px`;
     protected readonly categoryKey = computed(() => itemCategoryWordKey(this.itemId()));
     protected readonly tm = computed(() => bagTmFacts(this.itemId()));
     /** The power, or null for a Status move or one with no power of its own. */
