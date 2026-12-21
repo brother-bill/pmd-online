@@ -1381,6 +1381,18 @@ describe('parse gate — presence', () => {
         for (const lk of [-1, 10, 1.5, '1', null]) expect(parsePresence({ ...minimal, lk }), String(lk)).toBeNull();
     });
 
+    it('carries the Spinda spot seed sp (a 32-bit word, 0 = none), absent from an older peer', () => {
+        expect(parsePresence({ ...minimal, sp: 0 })?.sp).toBe(0);
+        expect(parsePresence({ ...minimal, sp: 1 })?.sp).toBe(1);
+        expect(parsePresence({ ...minimal, sp: 0x12345678 })?.sp).toBe(0x12345678);
+        expect(parsePresence({ ...minimal, sp: 0xffffffff })?.sp).toBe(0xffffffff);
+        expect(parsePresence(minimal)).not.toHaveProperty('sp');
+        // Out of range, not a whole number or not a number is a malformed heartbeat.
+        for (const sp of [-1, 0x100000000, 1.5, Number.NaN, Infinity, '7', null, true, {}, [3]]) {
+            expect(parsePresence({ ...minimal, sp }), String(sp)).toBeNull();
+        }
+    });
+
     it('reads the heading hd and the elevation z, and leaves both out for an older peer (doc 73)', () => {
         const pose = { ...minimal, x: 412.25, y: 96.75, z: 12.5, hd: 225, dir: 'up-right' };
         expect(parsePresence(pose)).toEqual(pose);
