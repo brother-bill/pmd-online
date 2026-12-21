@@ -18146,11 +18146,13 @@
                 },
                 "wait": "{{names}}が読み進めるのを待っています…",
                 "stopWatching": "見るのをやめる",
+                "stopPadHint": "START: 見るのをやめる",
                 "unreadable": "{{name}}の物語はこのゲームでは見られません。",
                 "neverStarted": "{{name}}の物語は始まりませんでした。",
                 "noCast": "パートナーができると、物語を遊べます。",
                 "closing": {
                     "line": "{{name}}の物語でした。",
+                    "stopped": "{{name}}の物語を見るのをやめました。",
                     "done": "とじる",
                     "report": "この物語を報告する"
                 }

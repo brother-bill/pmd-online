@@ -19458,11 +19458,13 @@
                 },
                 "wait": "Waiting for {{names}} to read on…",
                 "stopWatching": "Stop watching",
+                "stopPadHint": "START: stop watching",
                 "unreadable": "{{name}}'s story cannot be shown in your game.",
                 "neverStarted": "{{name}}'s story did not start.",
                 "noCast": "A story plays once you have a partner.",
                 "closing": {
                     "line": "That was {{name}}'s story.",
+                    "stopped": "You stopped watching {{name}}'s story.",
                     "done": "Done",
                     "report": "Report this story"
                 }
