@@ -336,7 +336,7 @@ describe('a party member that copies or steals stages (doc 55, doc 83 §3.11)', 
             { kind: 'strike', direction: 'right', moveName, sheet, hitDelayMs: 0, animMs: 0 },
         );
         if (typeof outcome === 'string') throw new Error(`refused: ${outcome}`);
-        return { self: outcome.self, noted, mirror: world.mirror };
+        return { self: outcome.self ?? {}, noted, mirror: world.mirror };
     }
 
     /** The member's own engine applies `self` to its leader: does its next sheet say it rose? */
