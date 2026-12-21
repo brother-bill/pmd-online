@@ -1,4 +1,4 @@
-import { selectAccessories } from '../../../../shared/config/accessories.config';
+import { selectAccessories, type AccessoryLook } from '../../../../shared/config/accessories.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { KitchenPhase, KitchenState } from '../../lib/kitchen/kitchen-machine';
 
@@ -17,14 +17,20 @@ export const GOLDEN_TOQUE = 'golden-toque';
 const SERVICE_PHASES: ReadonlySet<KitchenPhase> = new Set<KitchenPhase>(['countdown', 'service', 'lastOrders']);
 
 /**
- * The chef's look in `phase`. `worn` is their wardrobe (their presence, for
- * a peer); `golden` — they own the golden toque, which they then wear
- * instead of the white one.
+ * The chef's look in `phase`. `worn` is their wardrobe with its nudges
+ * (their presence, for a peer); `golden` — they own the golden toque, which
+ * they then wear instead of the white one. The nudges stay with their slots
+ * (nudges are per slot, never per piece), so a toque in the hat slot sits
+ * where the chef nudged their own hat.
  */
-export function chefLook(phase: KitchenPhase, worn: readonly string[], golden: boolean): string[] {
-    const own = selectAccessories(worn);
-    if (!SERVICE_PHASES.has(phase)) return own.map(def => def.id);
-    return [...own.filter(def => def.slot !== 'hat').map(def => def.id), golden ? GOLDEN_TOQUE : CHEF_TOQUE];
+export function chefLook(phase: KitchenPhase, worn: AccessoryLook, golden: boolean): AccessoryLook {
+    const own = selectAccessories(worn.ids);
+    const fit = { ...worn.fit };
+    if (!SERVICE_PHASES.has(phase)) return { ids: own.map(def => def.id), fit };
+    return {
+        ids: [...own.filter(def => def.slot !== 'hat').map(def => def.id), golden ? GOLDEN_TOQUE : CHEF_TOQUE],
+        fit,
+    };
 }
 
 /**

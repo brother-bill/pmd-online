@@ -34,7 +34,7 @@ import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
 import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
 import { ONLINE_PLAY_GATE } from '../../../core/services/online/online-play-gate';
 import { clockSettled } from './nostr-clock';
-import { parseAccessoryIds } from '../../../shared/config/accessories.config';
+import { normalizeAccessoryLook } from '../../../shared/config/accessories.config';
 import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, isDevMode, signal, untracked, type Provider } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '../../../../environments/environment';
@@ -1901,7 +1901,7 @@ export class PartySessionService {
             const next = new Map(this._peers());
             next.set(context.peerId, {
                 ...parsed,
-                accessories: parseAccessoryIds(parsed.accessories).join(','),
+                accessories: normalizeAccessoryLook(parsed.accessories),
                 peerId: context.peerId, lastSeen: Date.now(),
             });
             this._peers.set(next);
@@ -2949,7 +2949,7 @@ export class PartySessionService {
                 next ??= new Map(current);
                 next.set(peerId, {
                     ...parsed,
-                    accessories: parseAccessoryIds(parsed.accessories).join(','),
+                    accessories: normalizeAccessoryLook(parsed.accessories),
                     peerId,
                     // The relay tick's place on its grid, not our receive time.
                     lastSeen: at,
@@ -3555,7 +3555,7 @@ export class PartySessionService {
         } else if (patch.dir !== undefined && isDirection8(patch.dir)) {
             next.hd = dir8ToHeading(patch.dir);
         }
-        next.accessories = parseAccessoryIds(next.accessories).join(',');
+        next.accessories = normalizeAccessoryLook(next.accessories);
         if (next.location !== 'zone') next.zoneId = '';
         // Doc 69 §8.1: a dungeon id only underground, a place key only above.
         if (next.location !== 'dungeon' || !isPresenceSlug(next.dungeonId)) next.dungeonId = '';

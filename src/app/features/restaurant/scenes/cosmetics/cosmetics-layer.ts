@@ -1,3 +1,4 @@
+import { formatAccessoryLook, type AccessoryLook } from '../../../../shared/config/accessories.config';
 import type { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { KitchenState } from '../../lib/kitchen/kitchen-machine';
 import type { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
@@ -10,8 +11,11 @@ export interface CosmeticsDeps {
     self: number;
     /** A chef's animation driver, or null while their sheet loads (or if it never does). */
     chefDriver(index: number): PMDAnimationDriver | null;
-    /** What a chef wears in the wardrobe: the local wardrobe for `self`, a peer's presence otherwise. */
-    chefWears(index: number): readonly string[];
+    /**
+     * What a chef wears in the wardrobe, with its slot nudges: the local
+     * wardrobe for `self`, a peer's presence otherwise.
+     */
+    chefWears(index: number): AccessoryLook;
     /** The LOCAL player's owned set: read for the golden toque, granted to at `ended`. */
     ownership: Pick<WardrobeOwnershipService, 'load' | 'owned' | 'grantMilestone'>;
 }
@@ -53,12 +57,12 @@ export class CosmeticsLayer implements KitchenLayer {
         const worn = this.deps.chefWears(index);
         const golden = index === this.deps.self
             ? this.deps.ownership.owned().has(GOLDEN_TOQUE)
-            : worn.includes(GOLDEN_TOQUE);
-        const ids = chefLook(state.phase, worn, golden);
-        const look = ids.join(',');
+            : worn.ids.includes(GOLDEN_TOQUE);
+        const next = chefLook(state.phase, worn, golden);
+        const look = formatAccessoryLook(next.ids, next.fit);
         const last = this.dressed.get(index);
         if (last?.driver === driver && last.look === look) return;
-        driver.setAccessories(ids);
+        driver.setAccessories(next.ids, next.fit);
         this.dressed.set(index, { driver, look });
     }
 

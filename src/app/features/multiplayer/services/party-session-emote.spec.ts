@@ -215,6 +215,13 @@ describe('party hub move broadcast', () => {
         }
         deliver('gold-pendant,ribbon-hat,straw-hat');
         expect(receiver.peers()[0].accessories).toBe('straw-hat,gold-pendant');
+        // The nudge tokens are kept, normalized (parent #7316): an unworn
+        // slot's token and a malformed one go, an out-of-range one is clamped.
+        deliver('gold-pendant,hat_9_0_b,face_1_1,hat_x,straw-hat');
+        expect(receiver.peers()[0].accessories).toBe('straw-hat,gold-pendant,hat_6_0_b');
+        gapLater();
+        sender.updateLocalStatus({ accessories: 'straw-hat,neck_1_1,hat_1_2' });
+        expect(receiver.peers()[0].accessories).toBe('straw-hat,hat_1_2');
         expect(rooms[0].actions.get('intent')!.send).not.toHaveBeenCalled();
         expect(rooms[0].actions.get('event')!.send).not.toHaveBeenCalled();
     });
