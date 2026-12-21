@@ -6913,6 +6913,11 @@
                 "heldBlocked": "{{item}}が{{pokemon}}にくっついている！ はがれない。キレイだまを さがそう。",
                 "cantDeposit": "ガルーラ：「それはバッグにくっついてるよ！ キレイだまを さがしておいで。」"
             },
+            "exclusive": {
+                "marker": "バッグで ききめ",
+                "helps": "ききめがある：{{names}}。",
+                "helps_nobody": "この チームには ききめがない。"
+            },
             "target": {
                 "title": "{{item}}をだれに つかう？",
                 "you": "（じぶん）",

@@ -12,6 +12,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGameCountComponent, LibGamepadService, LibGamepadButton, LibKeyActivation } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -47,7 +48,16 @@ import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-g
 import { WorldConfigService } from '../../../multiplayer/services/world-config.service';
 import { rosterStatusSubject } from '../../../dungeon/lib/status/describe-status';
 import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
-import { describeItem } from '../../../../shared/config/item-registry';
+import { describeItem, isExclusiveItem } from '../../../../shared/config/item-registry';
+import { CARRIED_EGG } from '../../../../core/services/town-ledger/carried-egg';
+import { exclusiveBagEntries, type EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
+import {
+    EXCLUSIVE_BAG_GLYPH,
+    EXCLUSIVE_BAG_KEYS,
+    exclusiveHelpsLine,
+    teamHelpedBy,
+} from '../../../../shared/lib/items/exclusive-team-helps';
+import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 import { describeMove, moveRankDetail, moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
 import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
@@ -81,6 +91,8 @@ interface MenuEntry {
     aside: string;
     /** A move's rank chip and exp bar (doc 87 §7); none for an item or a move that does not rank. */
     rank?: MoveRankProgress;
+    /** An exclusive item (doc 88 §6): its row carries the "works from the bag" marker. */
+    exclusive?: boolean;
 }
 
 /**
@@ -650,6 +662,15 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                             (pointerenter)="hoverRow($event, list, slot.index)"
                             (click)="activate(entry)">
                             <span class="item-name" appAutoScrollLine>{{ entry.label }}</span>
+                            <!-- An exclusive item works from the bag (doc 88
+                                 §6): glyph AND word. The button takes its name
+                                 from its content, so the word joins it and the
+                                 glyph stays out. Doc 85's app-bag-row (BM-4)
+                                 carries this marker over when it replaces
+                                 these rows. -->
+                            @if (entry.exclusive) {
+                            <span class="exclusive-mark"><span aria-hidden="true">{{ exclusiveGlyph }}</span> {{ t(exclusiveMarkKey) }}</span>
+                            }
                             <!-- A move's rank (doc 87 §7). The button takes
                                  its name from its content, so the meter's
                                  hidden words join it. -->
@@ -777,6 +798,16 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                may not grow a second line without breaking the window. */
             .item-name {
                 min-width: 0;
+                white-space: nowrap;
+            }
+
+            /* Works from the bag (doc 88 §6): the word carries it, the
+               info color is the second signal. */
+            .exclusive-mark {
+                flex: none;
+                margin-left: 6px;
+                color: var(--pmd-info);
+                font-size: calc(11px * var(--ui-font-scale, 1));
                 white-space: nowrap;
             }
 
@@ -1033,6 +1064,38 @@ export class HubMenuComponent {
      */
     protected readonly party = signal<PmdRosterEntry[]>([]);
 
+    /** The save's egg item bindings (doc 91 §6), read with the bag on open. */
+    private readonly eggBindings = signal<EggItemBinding[]>([]);
+    private readonly carriedEgg = inject(CARRIED_EGG);
+    private readonly doc = inject(DOCUMENT);
+
+    /** The "works from the bag" marker (doc 88 §6): its glyph, always beside its word. */
+    protected readonly exclusiveGlyph = EXCLUSIVE_BAG_GLYPH;
+    protected readonly exclusiveMarkKey = EXCLUSIVE_BAG_KEYS.marker;
+
+    /**
+     * The player's exclusive set as the bag hook would build it for this
+     * team (`exclusiveBagEntries`): what an egg item's binding is read from.
+     */
+    private readonly exclusiveSet = computed(() =>
+        exclusiveBagEntries(
+            this.bag().map(row => row.itemId),
+            this.eggBindings(),
+            this.party().map(member => member.id),
+        ),
+    );
+
+    /**
+     * "Helps: …" for an exclusive item (doc 88 §6): the members of the team
+     * the item helps, by the bag hook's own test (`teamHelpedBy`), named as
+     * the Team page names them.
+     */
+    private exclusiveHelps(itemId: string): string {
+        const team = this.party().map(member => ({ rosterId: member.id, species: member.species, member }));
+        const names = teamHelpedBy(itemId, team, this.exclusiveSet()).map(({ member }) => this.nameOf(member));
+        return exclusiveHelpsLine(names, (key, params) => this.t(key, params), documentLocale(this.doc));
+    }
+
     /**
      * The Travel row: the map we stand on can fast travel right now
      * (`HubMenuService.canTravel`), read when the menu opens, like the rest
@@ -1107,6 +1170,7 @@ export class HubMenuComponent {
                 key: item.itemId,
                 label: this.getItemName(item.itemId),
                 aside: `x${item.qty}`,
+                exclusive: isExclusiveItem(item.itemId),
             }));
         }
         if (this.menuState() === 'moves') {
@@ -1138,6 +1202,9 @@ export class HubMenuComponent {
             const detail = moveRankDetail(entry.key, this.rankPoints()[moveRankKey(entry.key)] ?? 0, t);
             return `${detail} — ${describeMove(entry.key, t)}`;
         }
+        // Who an exclusive item helps comes FIRST, as a usable item's cue
+        // does, so the 4-line box never clips it (doc 88 §6).
+        if (entry.exclusive) return `${this.exclusiveHelps(entry.key)} ${describeItem(entry.key)}`;
         // A usable item says so FIRST, so the 4-line box never clips the cue.
         if (!isTownUsable(entry.key)) return describeItem(entry.key);
         const cue = isTownGiveable(entry.key) ? 'story.town_use.menu_hint_give' : 'story.town_use.menu_hint';
@@ -1412,10 +1479,13 @@ export class HubMenuComponent {
     /** Bag/rank/moves snapshot on open — the hub mutates them via dialogs. */
     private async refreshData(): Promise<void> {
         try {
-            const [profile, bag, party] = await Promise.all([
+            const [profile, bag, party, bindings] = await Promise.all([
                 this.save.getProfile(),
                 this.save.getBag(),
                 this.save.getParty(),
+                // Egg items help only the Pokémon they hatched with (doc 91
+                // §6). A save that cannot answer binds nothing.
+                this.carriedEgg.itemBindings().catch((): EggItemBinding[] => []),
             ]);
             const leader = party.find(member => member.partySlot === 0);
             const rank = rankForRp(profile.rankPoints);
@@ -1429,6 +1499,7 @@ export class HubMenuComponent {
             this.moves.set(leader?.moves ?? []);
             this.rankPoints.set(moveRankPointsOf(profile.moveRanks));
             this.party.set(party);
+            this.eggBindings.set(bindings);
         } catch {
             /* menu still opens; lists stay empty */
         }
