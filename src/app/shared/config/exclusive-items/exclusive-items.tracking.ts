@@ -23,20 +23,33 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
  * more items than this are unbuilt (an implementation was removed, or the
  * source table grew) and when fewer are (lower it to the new count).
  */
-export const EXCLUSIVE_ITEMS_NOT_BUILT = 910;
+export const EXCLUSIVE_ITEMS_NOT_BUILT = 520;
 
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when
  * its bag hook lands (doc 88 §8, EX-1 and after); a registry row whose kind
  * is not here is not built, and the spec says so. EX-1a gave EX-1's ten
- * kinds their 629 registry rows (`EXCLUSIVE_ITEM_DEFS`) and wired none, so
- * this is still empty and every item still counts as not built.
+ * kinds their 629 registry rows (`EXCLUSIVE_ITEM_DEFS`). EX-1b built the bag
+ * hook (`features/dungeon/lib/exclusive/`) and wired its two stat kinds:
+ * 390 items, 360 `statBoost` (the Fairy family's two among them) and 30
+ * `maxHpBoost` (four of them egg items).
  */
-export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([]);
+export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
+    'statBoost',
+    'maxHpBoost',
+]);
 
 /**
  * Built items checked in play, by source name, with the spec that checks
  * each one (a path from the app root). The spec fails on a name that is not
  * built or a path that does not exist.
  */
-export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {};
+export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {
+    // EX-1b: a representative of each case the bag hook decides, driven
+    // through a real turn engine.
+    'Grass Silk': 'src/app/features/dungeon/lib/exclusive/exclusive-bag-hook.engine.spec.ts',
+    'Grass Dust': 'src/app/features/dungeon/lib/exclusive/exclusive-bag-hook.engine.spec.ts',
+    'Scizor Wing': 'src/app/features/dungeon/lib/exclusive/exclusive-bag-hook.engine.spec.ts',
+    'Leafy Tie': 'src/app/features/dungeon/lib/exclusive/exclusive-bag-hook.engine.spec.ts',
+    'Yellow Jewel': 'src/app/features/dungeon/lib/exclusive/exclusive-bag-hook.engine.spec.ts',
+};

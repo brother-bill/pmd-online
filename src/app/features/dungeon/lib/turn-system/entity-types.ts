@@ -381,6 +381,17 @@ export interface EntityStats {
      * and held.
      */
     combatBonuses?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef', number>>;
+    /**
+     * What the bag's exclusive items give this body now (doc 88 §3, EX-1b),
+     * already IN the stats it names (`atk`…`spDef` and `combatBonuses`,
+     * `maxHp`). Written only by `applyExclusiveGrant`, which applies the bag
+     * hook's answer as a difference from this record: applying twice is a
+     * no-op, and an item leaving the bag comes off exactly. It sits on the
+     * stats it changed, so a carry that copies them (the stairs, a leader
+     * switch, `reformStats`) copies it too, and a body rebuilt from its
+     * species has neither. Absent when the bag gives nothing.
+     */
+    exclusiveGrant?: Partial<Record<'atk' | 'spAtk' | 'def' | 'spDef' | 'maxHp', number>>;
     /** Terrain rules derived from types/ability (terrain-traversal.ts);
      *  lazily backfilled for stats resumed from older snapshots. */
     traversal?: TerrainTraversal;
