@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import * as THREE from 'three';
+
 import { FISHING_ANIMATIONS, LAKE_FLYER_ANIMATIONS } from '../../config/sprite-animation-sets';
+import { FIXTURE_H, FIXTURE_OFFSETS, FIXTURE_W, fixturePixels } from '../sprites/spinda-spots/spinda-spots.fixture';
+import { SPINDA_SPRITE_RAMPS, type SpindaCoat } from '../sprites/spinda-spots/spinda-spots';
 import { frameRect, PmdSpriteSheets, readPixelsOnCpu, resolveAnimationSet, type SheetImage } from './pmd-sprite-sheets';
 
 /**
@@ -184,6 +188,152 @@ describe('PmdSpriteSheets', () => {
     it('rejects when the standing role cannot be played at all', async () => {
         const { sheets } = fakeCdn();
         await expect(sheets.load('0025', ['Throw-nothing'])).rejects.toThrow(/cannot play/);
+    });
+});
+
+/**
+ * A Spinda (0327) and a Pikachu on one fake CDN, both drawn as the painter's
+ * fixture Spinda (`spinda-spots.fixture.ts`): one Idle frame per row, eight
+ * rows, the head dot on the DOWN row only. So any pixel that changes was the
+ * painter's, and only the seed and the species decide whether it ran.
+ */
+function spotCdn() {
+    const sheetW = FIXTURE_W;
+    const sheetH = FIXTURE_H * 8;
+    const spindaAnim = {
+        frame_width: FIXTURE_W,
+        frame_height: FIXTURE_H,
+        frame_count: 1,
+        durations: [30],
+        files: { Anim: { image: 'Idle-Anim.png', json: 'Idle-Anim.json' }, offset_data: 'Idle-Offsets-Data.json' },
+    };
+    const manifestOf = (id: string, name: string) => ({
+        id,
+        name,
+        default_variant: '0000',
+        variants: {
+            '0000': { metadata: { id: '0000', name: '0000', path: 'normal', is_shiny: false }, animations: { Idle: spindaAnim } },
+            '0001': { metadata: { id: '0001', name: 'Shiny', path: 'shiny', is_shiny: true }, animations: { Idle: spindaAnim } },
+        },
+    });
+    const fetchJson = vi.fn(async (url: string) => {
+        const path = url.slice(CDN.length + 1);
+        if (path === 'sprites/0327/manifest.json') return manifestOf('0327', 'Spinda');
+        if (path === 'sprites/0025/manifest.json') return manifestOf('0025', 'Pikachu');
+        if (path.endsWith('Idle-Offsets-Data.json')) return [{ direction: 0, frames: [FIXTURE_OFFSETS] }];
+        if (path.endsWith('Idle-Anim.json')) {
+            const frames: Record<string, { frame: { x: number; y: number; w: number; h: number } }> = {};
+            for (let row = 0; row < 8; row++) {
+                frames[`Idle-Anim_${String(row).padStart(3, '0')}_000.png`] = { frame: { x: 0, y: row * FIXTURE_H, w: FIXTURE_W, h: FIXTURE_H } };
+            }
+            return { frames };
+        }
+        throw new Error(`404 ${url}`);
+    });
+    const coatOf = (url: string): SpindaCoat => (url.includes('/shiny/') ? 'shiny' : 'normal');
+    /** The stock sheet in a coat: the fixture stacked eight rows high. */
+    const stock = (coat: SpindaCoat) => {
+        const frame = fixturePixels(coat);
+        const sheet = new Uint8ClampedArray(sheetW * sheetH * 4);
+        for (let row = 0; row < 8; row++) sheet.set(frame, row * frame.length);
+        return sheet;
+    };
+    const loadImage = vi.fn(async (url: string) => ({ width: sheetW, height: sheetH, url }) as unknown as SheetImage);
+    const readPixels = vi.fn((image: SheetImage, rect: { x: number; y: number; w: number; h: number }) => {
+        const sheet = stock(coatOf((image as unknown as { url: string }).url));
+        const data = new Uint8ClampedArray(rect.w * rect.h * 4);
+        for (let y = 0; y < rect.h; y++) {
+            const from = ((rect.y + y) * sheetW + rect.x) * 4;
+            data.set(sheet.subarray(from, from + rect.w * 4), y * rect.w * 4);
+        }
+        return { data, w: rect.w, h: rect.h };
+    });
+    const sheets = new PmdSpriteSheets({ resolveUrl: rel => `${CDN}/${rel}`, fetchJson, loadImage, readPixels });
+    return { sheets, stock, sheetW, sheetH, fetchJson };
+}
+
+/** The pixels a sheet's texture uploads, image row 0 first (a `DataTexture` is stored bottom row first). */
+function uploaded(texture: THREE.Texture, w: number, h: number): Uint8Array | null {
+    if (!(texture instanceof THREE.DataTexture)) return null;
+    const data = texture.image.data as Uint8Array;
+    const out = new Uint8Array(data.length);
+    for (let y = 0; y < h; y++) out.set(data.subarray(y * w * 4, (y + 1) * w * 4), (h - 1 - y) * w * 4);
+    return out;
+}
+
+function differing(a: ArrayLike<number>, b: ArrayLike<number>): number {
+    let n = 0;
+    for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2] || a[i + 3] !== b[i + 3]) n++;
+    return n;
+}
+
+describe('PmdSpriteSheets: a Spinda\'s spots (doc 94 §10.5)', () => {
+    const SEED = 0x2c5e91a7;
+
+    it('gives each seed its own cache entry, and the stock sheet its own', async () => {
+        const { sheets, fetchJson } = spotCdn();
+        const a = await sheets.load('327', ['Idle'], { spots: SEED });
+        const b = await sheets.load('327', ['Idle'], { spots: 0x13572468 });
+        const stock = await sheets.load('327', ['Idle']);
+        expect(new Set([a, b, stock]).size).toBe(3);
+        expect(await sheets.load('0327', ['Idle'], { spots: SEED })).toBe(a);
+        expect(fetchJson.mock.calls.filter(([u]) => u.endsWith('manifest.json')).length).toBe(3);
+    });
+
+    it('uploads the painted pixels for a seeded Spinda: the head changes, the rows without a head dot do not', async () => {
+        const { sheets, stock, sheetW, sheetH } = spotCdn();
+        const idle = (await sheets.load('0327', ['Idle'], { spots: SEED })).animations.get('Idle')!;
+        const pixels = uploaded(idle.texture, sheetW, sheetH);
+        expect(pixels).not.toBeNull();
+        const before = stock('normal');
+        const frameBytes = FIXTURE_W * FIXTURE_H * 4;
+        expect(differing(pixels!.subarray(0, frameBytes), before.subarray(0, frameBytes))).toBeGreaterThan(0);
+        // Rows 1..7 carry no head dot in the fixture's offsets: stock art, byte for byte.
+        expect(differing(pixels!.subarray(frameBytes), before.subarray(frameBytes))).toBe(0);
+        // The upload is the image's size, read the way an image texture is.
+        expect(idle.imageSize).toEqual({ w: sheetW, h: sheetH });
+        expect(idle.texture.magFilter).toBe(THREE.NearestFilter);
+        expect(idle.texture.colorSpace).toBe(THREE.NoColorSpace);
+    });
+
+    it('paints two seeds differently, and in the drawn coat\'s ramps', async () => {
+        const { sheets, stock, sheetW, sheetH } = spotCdn();
+        const pixelsOf = async (opts: { spots: number; shiny?: boolean }) =>
+            uploaded((await sheets.load('0327', ['Idle'], opts)).animations.get('Idle')!.texture, sheetW, sheetH)!;
+        const a = await pixelsOf({ spots: SEED });
+        const b = await pixelsOf({ spots: 0x13572468 });
+        expect(differing(a, b)).toBeGreaterThan(0);
+        // The shiny sheet is painted in the shiny ramps: every pixel the paint changed is one of its shades.
+        const shiny = await pixelsOf({ spots: SEED, shiny: true });
+        const shinyStock = stock('shiny');
+        expect(differing(shiny, shinyStock)).toBeGreaterThan(0);
+        const shades = new Set([...SPINDA_SPRITE_RAMPS.shiny.fur, ...SPINDA_SPRITE_RAMPS.shiny.spot]);
+        for (let i = 0; i < shiny.length; i += 4) {
+            if (shiny[i] === shinyStock[i] && shiny[i + 1] === shinyStock[i + 1] && shiny[i + 2] === shinyStock[i + 2]) continue;
+            expect(shades.has((shiny[i] << 16) | (shiny[i + 1] << 8) | shiny[i + 2])).toBe(true);
+        }
+        // ...and they are not the normal coat's spots.
+        expect(differing(shiny, a)).toBeGreaterThan(0);
+    });
+
+    it('leaves the stock pixels for a Spinda with no seed, and for any other species with one', async () => {
+        const { sheets } = spotCdn();
+        const plain = (await sheets.load('0327', ['Idle'])).animations.get('Idle')!;
+        expect(plain.texture).not.toBeInstanceOf(THREE.DataTexture);
+        const pikachu = await sheets.load('0025', ['Idle'], { spots: SEED });
+        expect(pikachu.animations.get('Idle')!.texture).not.toBeInstanceOf(THREE.DataTexture);
+        // A seed on another species is not part of its key: one sheet either way.
+        expect(await sheets.load('0025', ['Idle'])).toBe(pikachu);
+        // Nor is a value that is not a seed (0 is SpriteCollab's own art).
+        expect(await sheets.load('0327', ['Idle'], { spots: 0 })).toBe(await sheets.load('0327', ['Idle']));
+    });
+
+    it('frees a painted texture on dispose as it frees the others', async () => {
+        const { sheets } = spotCdn();
+        const idle = (await sheets.load('0327', ['Idle'], { spots: SEED })).animations.get('Idle')!;
+        const spy = vi.spyOn(idle.texture, 'dispose');
+        sheets.dispose();
+        expect(spy).toHaveBeenCalled();
     });
 });
 

@@ -1,7 +1,12 @@
+import { relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { APP_ROOT, appSourceFiles, appSourceText } from '../../../../testing/app-sources';
+import { MODEL_VIEWER } from '../../../features/dev-tools/config/model-viewer.config';
+import { FISHING_3D } from '../../../features/fishing/config/fishing-3d.config';
+import { CAMP_3D } from '../../../features/home/config/camp-3d.config';
 import { STAGE_SET_CAMERA, STAGE_SET_MAX_AZIMUTH, type StageSetCameraConfig } from '../../config/stage-set-camera.config';
-import { STAGE_SET_MIN_CINEMATIC_PITCH, StageSetCamera, type StageSetCameraOptions } from './stage-set-camera';
+import { STAGE_SET_MIN_CINEMATIC_PITCH, StageSetCamera, validateStageSetCameraConfig, type StageSetCameraOptions } from './stage-set-camera';
 
 const C = STAGE_SET_CAMERA;
 const FRAME = 1 / 60;
@@ -37,20 +42,56 @@ describe('StageSetCamera — the config', () => {
         expect(cam.step(0, null).dist).toBe(C.maxDistance);
     });
 
+    const validate = (config: StageSetCameraConfig) => () => validateStageSetCameraConfig(config);
+
     it('refuses a stop wider than ±π/4', () => {
-        expect(() => camera({ config: withStops([-0.4, 0, Math.PI / 4 + 1e-6], 0) })).toThrow(RangeError);
-        expect(() => camera({ config: withStops([-Math.PI], -Math.PI) })).toThrow(RangeError);
-        expect(() => camera({ config: withStops([0, Math.PI], 0) })).toThrow(RangeError);
-        expect(() => camera({ config: withStops([-STAGE_SET_MAX_AZIMUTH, STAGE_SET_MAX_AZIMUTH]) })).not.toThrow();
+        expect(validate(withStops([-0.4, 0, Math.PI / 4 + 1e-6], 0))).toThrow(RangeError);
+        expect(validate(withStops([-Math.PI], -Math.PI))).toThrow(RangeError);
+        expect(validate(withStops([0, Math.PI], 0))).toThrow(RangeError);
+        expect(validate(withStops([-STAGE_SET_MAX_AZIMUTH, STAGE_SET_MAX_AZIMUTH]))).not.toThrow();
     });
 
     it('refuses no stops, unsorted stops, a start off the stops and inverted distances', () => {
-        expect(() => camera({ config: withStops([], 0) })).toThrow(RangeError);
-        expect(() => camera({ config: withStops([0.4, 0, -0.4], 0) })).toThrow(RangeError);
-        expect(() => camera({ config: withStops([0, 0], 0) })).toThrow(RangeError);
-        expect(() => camera({ config: withStops([-0.4, 0.4], 0) })).toThrow(RangeError);
-        expect(() => camera({ config: { ...C, minDistance: 10, maxDistance: 5 } })).toThrow(RangeError);
-        expect(() => camera({ config: withStops([Number.NaN], Number.NaN) })).toThrow(RangeError);
+        expect(validate(withStops([], 0))).toThrow(RangeError);
+        expect(validate(withStops([0.4, 0, -0.4], 0))).toThrow(RangeError);
+        expect(validate(withStops([0, 0], 0))).toThrow(RangeError);
+        expect(validate(withStops([-0.4, 0.4], 0))).toThrow(RangeError);
+        expect(validate({ ...C, minDistance: 10, maxDistance: 5 })).toThrow(RangeError);
+        expect(validate(withStops([Number.NaN], Number.NaN))).toThrow(RangeError);
+    });
+
+    /**
+     * The check the constructor no longer runs (the camp's chunk had no room
+     * for it, `camp-3d-chunk.spec.ts`, 2026-12-21): every config a view
+     * passes is a constant, so it is checked here, once. A new caller fails
+     * the second test until its config is listed in the first.
+     */
+    const SHIPPED: Readonly<Record<string, StageSetCameraConfig>> = {
+        'CAMP_3D.camera': CAMP_3D.camera,
+        'FISHING_3D.camera': FISHING_3D.camera,
+        'MODEL_VIEWER.camera': MODEL_VIEWER.camera,
+        STAGE_SET_CAMERA,
+    };
+
+    it('passes every shipped config', () => {
+        for (const [name, config] of Object.entries(SHIPPED)) {
+            expect(validate(config), name).not.toThrow();
+        }
+    });
+
+    it('lists the config of every StageSetCamera the app builds', () => {
+        const unlisted: string[] = [];
+        for (const file of appSourceFiles('src/app', { extensions: ['.ts'] })) {
+            const source = appSourceText(file);
+            for (const call of source.matchAll(/new StageSetCamera\(\{([^}]*)\}/g)) {
+                const config = /\bconfig:\s*([\w.]+)/.exec(call[1])?.[1] ?? 'STAGE_SET_CAMERA';
+                if (!(config in SHIPPED)) unlisted.push(`${relative(APP_ROOT, file)}: ${config}`);
+            }
+            const calls = source.match(/new StageSetCamera\(/g)?.length ?? 0;
+            const read = [...source.matchAll(/new StageSetCamera\(\{[^}]*\}/g)].length;
+            if (calls !== read) unlisted.push(`${relative(APP_ROOT, file)}: a StageSetCamera built from something other than an options literal`);
+        }
+        expect(unlisted).toEqual([]);
     });
 });
 
