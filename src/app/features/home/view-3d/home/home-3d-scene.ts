@@ -40,7 +40,7 @@ import { seatItemAt } from '../../lib/home-interact';
 import { MODEL_FILE, PmdModelLibrary, type PmdModelLibraryDeps } from '../../../../shared/lib/three/pmd-model-library';
 import type { OrbitPose } from '../../../../shared/lib/three/pmd-orbit-camera';
 import { PmdSpriteSheets, type PmdAnimationSheet } from '../../../../shared/lib/three/pmd-sprite-sheets';
-import { ParticleFlipbook, particleSheetPath, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
+import { particleSheetPath, type ParticleFlipbook, type ParticleFlipbookSheet } from '../../../../shared/lib/three/particle-flipbook';
 import type { StagePost } from '../../../../shared/lib/three/stage-post';
 import type * as StagePostChunk from '../../../../shared/lib/three/stage-post';
 import { createStageRenderer, ThreeStage, webglGpuRenderer, type ThreeStageBench } from '../../../../shared/lib/three/three-stage';
@@ -1344,18 +1344,21 @@ export class Home3dScene {
         if (!ambience || !sheet || !key) return;
         const playing: { readonly key: string; readonly sheet: string; flipbook: ParticleFlipbook | null } = { key, sheet: sheet.key, flipbook: null };
         this.ambience = playing;
-        void this.textures.image(particleSheetPath(sheet)).then(
-            texture => {
+        // The flipbook rides the emotes' chunk (`loadEmotes`), fetched beside the sheet's picture.
+        void Promise.all([this.textures.image(particleSheetPath(sheet)), this.loadEmotes()]).then(
+            ([texture, chunk]) => {
                 if (this.disposed || this.ambience !== playing) return;
-                playing.flipbook = this.ambienceFlipbook(sheet, texture, ambience, layout);
+                playing.flipbook = this.ambienceFlipbook(chunk.ParticleFlipbook, sheet, texture, ambience, layout);
                 this.stage.scene.add(playing.flipbook.mesh);
             },
             () => undefined,
         );
     }
 
-    private ambienceFlipbook(sheet: ParticleFlipbookSheet, texture: THREE.Texture, ambience: RoomAmbience, layout: RoomLayout): ParticleFlipbook {
-        const flipbook = new ParticleFlipbook(sheet, texture, {
+    private ambienceFlipbook(
+        Flipbook: typeof Home3dEmoteChunk.ParticleFlipbook, sheet: ParticleFlipbookSheet, texture: THREE.Texture, ambience: RoomAmbience, layout: RoomLayout,
+    ): ParticleFlipbook {
+        const flipbook = new Flipbook(sheet, texture, {
             name: 'home-3d-ambience',
             worldPerPx: HOME_3D_WORLD_PER_PX * AMBIENCE_SCALE[ambience],
             loop: true,

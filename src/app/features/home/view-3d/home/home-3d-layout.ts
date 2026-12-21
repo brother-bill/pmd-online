@@ -595,20 +595,12 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
         const host = surfaceHostAt(room, { x: item.x, y: item.y });
         const hostDef = host ? defs(host.furnitureId) : undefined;
         const hostBoxTop = hostDef ? boxTopOf(hostDef) : null;
-        if (def.liesFlat) {
-            // Its picture laid flat on the top, on its own cell: a box's real top, or a card's line (as below).
-            const cell = footprintCentre(grid, def, item);
-            const hostBox = host && hostDef && hostBoxTop === null ? propDrawBox(hostDef, host, ORIGIN) : null;
-            const topPx = hostDef && hostBoxTop !== null
-                ? boxStandingPx(hostDef, hostBoxTop)
-                : hostBox ? (hostBox.h - hostBox.feet) * HOME_3D.surfaceTopFraction : 0;
-            return { ...shared, kind: 'floor', x: cell.x, y: topPx * HOME_3D_WORLD_PER_PX + HOME_3D.floorLift.rug, z: cell.z, on: host?.instanceId };
-        }
+        let card: Home3dCard | null = null;
         if (hostDef && hostBoxTop !== null) {
             // A box has a real top: stand on it, on the item's own cell.
             const cell = footprintCentre(grid, def, item);
             const top = boxStandingPx(hostDef, hostBoxTop) * HOME_3D_WORLD_PER_PX;
-            return {
+            card = {
                 ...shared,
                 kind: 'card',
                 x: cell.x,
@@ -621,15 +613,14 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
                     w: cardAcross(shared.w, def, item), d: rotatedFootprint(def, item.rot).h * HOME_3D.cellWorld,
                 },
             };
-        }
-        if (host && hostDef) {
+        } else if (host && hostDef) {
             const hostBox = propDrawBox(hostDef, host, ORIGIN);
             const hostFeet = ground(grid, hostBox.x, hostBox.y - hostBox.feet);
             const hostHeight = (hostBox.h - hostBox.feet) * HOME_3D_WORLD_PER_PX;
             const top = hostHeight * HOME_3D.surfaceTopFraction;
             const z = hostFeet.z + HOME_3D.surfaceNudge;
             const across = cardAcross(shared.w, def, item);
-            return {
+            card = {
                 ...shared,
                 kind: 'card',
                 x: feet.x,
@@ -641,6 +632,12 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
                 shadow: { x: feet.x, y: top, z, w: across, d: across * HOME_3D.contactShadow.flatDepthShare },
             };
         }
+        // A thing lying on the top (`liesFlat`, a diary): its picture laid flat at that top, where the card would
+        // stand, and seated on the host's model by the room once one stands (`Home3dFloorDecal.on`).
+        if (card && def.liesFlat) {
+            return { ...shared, kind: 'floor', x: card.x, y: card.shadow!.y! + HOME_3D.floorLift.rug, z: card.z, on: host!.instanceId };
+        }
+        if (card) return card;
     }
 
     let shadow: Home3dCard['shadow'] = null;
