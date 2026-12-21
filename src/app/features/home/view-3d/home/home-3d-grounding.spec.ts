@@ -274,6 +274,21 @@ describe('a picture lying on a top (the diary)', () => {
         room.dispose();
     });
 
+    it('lies on the same top a modeled surface piece beside it stands on (a candle on that table): the shared seat was right, the diary was not', async () => {
+        const table = place(getFurnitureDef('table')!, { x: 2, y: 2 });
+        const diary = { ...place(getFurnitureDef('diary_purple')!, { x: 2, y: 2 }), layer: 'surface' as const };
+        const candle = { ...place(getFurnitureDef('candle')!, { x: 3, y: 2 }), layer: 'surface' as const };
+        const room = await stand([table, diary, candle]);
+        const top = worldBox(room, table.instanceId).max.y;
+        const lit = room.modelSupports().find(each => each.instanceId === candle.instanceId);
+        expect(lit?.host).toBe(table.instanceId);
+        expect(Math.abs(lit!.base - top)).toBeLessThanOrEqual(TOLERANCE);
+        expect(drawn(room, diary.instanceId).min.y - top).toBeCloseTo(HOME_3D.floorLift.rug, 6);
+        // Side by side on the top, the diary on the left: neither drawn into the other's cell.
+        expect(drawn(room, diary.instanceId).max.x).toBeLessThanOrEqual(worldBox(room, candle.instanceId).getCenter(new THREE.Vector3()).x);
+        room.dispose();
+    });
+
     it.each(diaries.map(def => [def.id, def] as const))('%s: on every host\'s top, first cell and last, and on its picture\'s top with no model', async (_id, def) => {
         for (const hostDef of hosts) {
             const host = place(hostDef, { x: 4, y: 3 });

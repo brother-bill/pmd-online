@@ -470,6 +470,8 @@ export class Home3dScene {
      * none: no ambience named, no sheet for it, or Reduce Motion.
      */
     private ambience: { readonly key: string; readonly sheet: string; flipbook: ParticleFlipbook | null } | null = null;
+    /** The last ambience's sheet and chunk, until both landed or one failed (`ambienceSettled`). */
+    private ambienceLoading: Promise<void> | null = null;
     private disposed = false;
     /** The garden's day the beds are drawn on (`options.gardenDay`, then each frame's). */
     private gardenDay: string | undefined;
@@ -918,6 +920,11 @@ export class Home3dScene {
         return this.emotesLoading ?? Promise.resolve();
     }
 
+    /** Settles once the room's ambience sheet and the chunk its flipbook rides landed or failed; at once with none asked for. */
+    ambienceSettled(): Promise<void> {
+        return this.ambienceLoading ?? Promise.resolve();
+    }
+
     /** Settles once the outline's chunk landed or failed; at once with none asked for. */
     outlineSettled(): Promise<void> {
         return this.outlineLoading ?? Promise.resolve();
@@ -1345,7 +1352,7 @@ export class Home3dScene {
         const playing: { readonly key: string; readonly sheet: string; flipbook: ParticleFlipbook | null } = { key, sheet: sheet.key, flipbook: null };
         this.ambience = playing;
         // The flipbook rides the emotes' chunk (`loadEmotes`), fetched beside the sheet's picture.
-        void Promise.all([this.textures.image(particleSheetPath(sheet)), this.loadEmotes()]).then(
+        this.ambienceLoading = Promise.all([this.textures.image(particleSheetPath(sheet)), this.loadEmotes()]).then(
             ([texture, chunk]) => {
                 if (this.disposed || this.ambience !== playing) return;
                 playing.flipbook = this.ambienceFlipbook(chunk.ParticleFlipbook, sheet, texture, ambience, layout);

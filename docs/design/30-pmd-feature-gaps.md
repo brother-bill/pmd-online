@@ -850,7 +850,13 @@ Asset track (A1 is the seam every other asset ticket needs):
   floor decal laid there): a standing card of a book seen from above floated
   over the table's back corner in the operator's look at it. The room seats
   it on the host model's top, moved in until no edge hangs past it
-  (`seatSurfaceModels`, `home3dWithin`). It plays the same runs: the plot
+  (`seatSurfaceModels`, `home3dWithin`). Every other surface row has a
+  shipped model the room already seats on its host's top (a candle beside
+  the diary on that table stands on the same top), so the diary, the one
+  surface row without a model, was the fault and not the shared seat. The
+  operator's room re-shot: `docs/art/diary-on-table-3d-2026-12-21.jpg`
+  (tier 1, the table at 2,2 with the green diary at 2,2 and a candle at
+  3,2). It plays the same runs: the plot
   scene lists an `opening` effect on the piece while the log is up and a
   `closing` one for the strip's span after (`WalkEffectKind`), and
   `Home3dStrips.step` reads them through `usedStripFrameAt`, the frame rule

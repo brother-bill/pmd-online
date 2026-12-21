@@ -634,8 +634,11 @@ export function home3dPiece(room: RoomLayout, item: PlacedItem, defs: Home3dDefL
         }
         // A thing lying on the top (`liesFlat`, a diary): its picture laid flat at that top, where the card would
         // stand, and seated on the host's model by the room once one stands (`Home3dFloorDecal.on`).
-        if (card && def.liesFlat) {
-            return { ...shared, kind: 'floor', x: card.x, y: card.shadow!.y! + HOME_3D.floorLift.rug, z: card.z, on: host!.instanceId };
+        if (def.liesFlat) {
+            if (card) return { ...shared, kind: 'floor', x: card.x, y: card.shadow!.y! + HOME_3D.floorLift.rug, z: card.z, on: host!.instanceId };
+            // No host under it (a layout the editor would refuse): it still lies, on the floor of its own cell.
+            const cell = footprintCentre(grid, def, item);
+            return { ...shared, kind: 'floor', x: cell.x, y: HOME_3D.floorLift.rug, z: cell.z };
         }
         if (card) return card;
     }
