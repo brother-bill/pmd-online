@@ -150,6 +150,10 @@
             "count": 5,
             "reason": "dev-only: developer tools"
         },
+        "src/app/features/dev-tools/ui/debug-menu/debug-asset-map.component.ts": {
+            "count": 1,
+            "reason": "dev-only: developer tools"
+        },
         "src/app/features/dev-tools/ui/debug-menu/debug-garden-panel.component.ts": {
             "count": 20,
             "reason": "dev-only: developer tools"
