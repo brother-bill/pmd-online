@@ -1,7 +1,9 @@
 # 95. Run modifiers on the Weekly Trial: Hallucination and Trawl first
 
-_Provenance: **a design for the owner to approve; nothing built** (fleet
-job 10618, 2026-12-20, epic #85). The player request is painnodanna's "Run
+_Provenance: **a design approved by the owner on 2026-12-21, with the
+recommended answer to every question in §7; nothing built** (written by
+fleet job 10618 on 2026-12-20, epic #85; the decisions recorded by fleet job
+10939 on 2026-12-21). The player request is painnodanna's "Run
 Modifiers" thread on Discord (2026-12-10): nine "ribbons", each with one
 upside and at least one downside, written to go with seeded weekly runs.
 the_pelipper_from_pmd added a balance read in the same thread. The owner
@@ -13,8 +15,8 @@ abilities and seeded-run rules the game already has (§3, §4), and every
 place it reuses one of them is named. The code was read at pmd-online
 `b8f700b74` on 2026-12-20. This job could not read the Discord thread
 itself, only the ticket's summary of it, so each modifier's rules here are
-this job's reading of its name and summary. They are marked as proposals,
-and §7 asks the owner to confirm them._
+this job's reading of its name and summary. The owner approved them as
+written on 2026-12-21 (§7)._
 
 ## §0 In one screen
 
@@ -24,11 +26,11 @@ and §7 asks the owner to confirm them._
 - **What:** each game week names one modifier beside its preset. Everyone
   playing that week plays it. The gate row, the event panel, the floor
   banner and the result line all name it.
-- **Hallucination** (proposed): every wild Pokémon looks like another
+- **Hallucination:** every wild Pokémon looks like another
   Pokémon from its floor until a hit takes HP off it. This is the game's
   **Illusion** ability, applied to every wild body. In return, each floor's
   layout is revealed on arrival, which is the **Luminous Orb**'s effect.
-- **Trawl** (proposed): on arrival, every item lying on the floor comes to
+- **Trawl:** on arrival, every item lying on the floor comes to
   the leader, as Explorers of Sky's **Trawl Orb** does. The leader keeps
   **one** of them, and the rest are gone.
 - **No co-op work.** The Weekly Trial is solo (doc 87 §4.1). §5 says what
@@ -38,8 +40,10 @@ and §7 asks the owner to confirm them._
   pmd-contracts, so the server derives it the same way it derives the
   preset (§2).
 - **The name "Ribbon" is taken.** Ribbons are held items here (Joy Ribbon,
-  Luminous Ribbon, the Sun and Lunar Ribbons, the keepsake Ribbon). §1.2
-  proposes another word.
+  Luminous Ribbon, the Sun and Lunar Ribbons, the keepsake Ribbon), so
+  players read **"Omen"** (§1.2, decided 2026-12-21).
+- **The order:** Trawl from the first modifier week, Hallucination the week
+  after, then the two alternate (§1.3, decided 2026-12-21).
 
 ## §1 The frame every modifier shares
 
@@ -77,21 +81,22 @@ and §7 asks the owner to confirm them._
 `docs/audit/belly-costs.md` names more (Diet Ribbon, Heal Ribbon). A run rule called a ribbon would read as an item
 the team could hold.
 
-- **Proposed: "Omen".** For example, "This week's omen: Trawl", or
+- **Decided (owner, 2026-12-21): "Omen".** For example, "This week's omen: Trawl", or
   "Hallucination omen". The word appears nowhere in the English pack or the
   item registry today.
-- **Alternative: "Twist"**, which is free in the pack, but the Twist Band
-  shares it.
-- The code calls it a `SeededModifier` whatever the owner picks. Player text
+- The alternative was "Twist", which is free in the pack, but the Twist
+  Band shares it.
+- The code calls it a `SeededModifier`. Player text
   is keyed in en, es and ja (`seeded.modifier.*`), as all player text is.
 
-### §1.3 Where it lives (proposal)
+### §1.3 Where it lives
 
 - **pmd-contracts `seeded-gen.ts`:**
   - `SeededModifierId`, a union that starts as
     `'hallucination' | 'trawl'`.
   - `SEEDED_WEEKLY_MODIFIERS`: the rotation, with the first modifier week
-    (`fromWeek`) and the ids in order.
+    (`fromWeek`) and the ids in order, `['trawl', 'hallucination']`: Trawl
+    on the first week, Hallucination the week after (§7 Q5).
   - `SeededWeek.modifier`, filled by `seededWeekFor`.
 
   The definition stays pure and shared, so the client (offline) and
@@ -139,7 +144,7 @@ the team could hold.
 
 ## §3 Hallucination
 
-### §3.1 The rule (proposal)
+### §3.1 The rule
 
 - **Downside:** every wild Pokémon looks like another Pokémon, drawn evenly
   from its floor's spawn table, its own species included. So a body that
@@ -159,7 +164,7 @@ the team could hold.
 | Sprites | The guise is a species on the floor's own table, which the floor already loads | No extra sprite load. This is Illusion's existing property, not a new rule |
 | The team's own Pokémon | Illusion never disguises a player's team to that player | Unchanged. Only wild bodies wear a guise |
 | Kecleon and the Bazaar keeper | Shopkeepers are spawned apart (`isKecleonShopEnemy`) | **Never disguised.** An attack on a shopkeeper the player took for a wild Pokémon would be a theft fight no one chose, and that cannot be undone |
-| Allies' move choice | Ally AI (`ally-move-scoring.ts`) reads the target's real types under Illusion today | Unchanged: allies are not fooled. The omen is about what the **player** sees, and the tactics the player set still play well. §7 Q3 asks whether the owner wants allies fooled too |
+| Allies' move choice | Ally AI (`ally-move-scoring.ts`) reads the target's real types under Illusion today | Unchanged: allies are not fooled (§7 Q3). The omen is about what the **player** sees, and the tactics the player set still play well |
 | The revealed map | **Luminous Orb / Wonder Orb** (`room-effect: 'reveal-map'`, `item-use-handler.ts`): every tile marked explored, and on a darkness floor the floor stays lit | **Reused.** The same store calls (`markExplored(wholeFloorTiles(...))`, `lightFloor`) run as the floor begins. They are moved into a small helper both callers use. A Luminous Orb used on such a floor still works, and it does nothing new |
 | Cross-Eyed | Explorers of Sky's condition in which a Pokémon's view of others is scrambled. The owner decided on 2026-09-28 (doc 30 §1.1) that it **stays unbuilt**, because nothing in the game produces it | **Not reopened.** Hallucination adds no `StatusType` and no Cross-Eyed badge. It is Illusion, applied by a run rule. `UNMODELLED_STATUSES` in the wiki stays as it is |
 
@@ -175,7 +180,7 @@ the team could hold.
 
 ## §4 Trawl
 
-### §4.1 The rule (proposal)
+### §4.1 The rule
 
 - **Upside:** as a floor begins, every item lying on it comes to the leader.
   There is no walking for loot, and the player sees the whole floor's items
@@ -190,7 +195,7 @@ the team could hold.
     their own door);
   - items buried in walls (they are in the wall, not on the floor);
   - Poké piles (they never go in the bag, so "keep one" means nothing for
-    them; they stay where they lie).
+    them; they stay where they lie, §7 Q4).
 - **Only on arrival.** Items that turn up later on the floor (a foe's drop,
   a broken wall's buried item, a thrown item that lands) behave as they do
   today.
@@ -247,28 +252,36 @@ against first:
 - **Meteor:** painnodanna based it on the Deoxys floors in Rescue Team. It
   needs its own floor rule, which probably means a generator change.
 
-## §7 Questions for the owner
+## §7 Questions for the owner (all answered 2026-12-21)
 
-1. **The word.** "Omen" (recommended), "Twist", or another word. "Ribbon" is
-   taken by held items (§1.2).
-2. **Hallucination's upside.** The revealed layout (recommended: it reuses
-   the Luminous Orb, and it gives the player a reason to like the omen). The
-   alternative is EXP from damage dealt for the whole team, which is the Joy
-   Ribbon's held effect (`xpFromDamage`) applied to everyone. The levels
-   would only last for the run.
-3. **Are allies fooled too?** No (recommended): the omen is about what the
-   player sees, and ally tactics keep working. The alternative is that ally
-   AI scores moves against the guise's types, which is a change in
+The owner approved the doc on 2026-12-21 with **the recommended answer to
+every question**. The alternatives are kept for the record.
+
+1. **The word.** **Decided: "Omen".** "Ribbon" is taken by held items
+   (§1.2). The alternative was "Twist".
+2. **Hallucination's upside.** **Decided: the revealed layout**, which
+   reuses the Luminous Orb and gives the player a reason to like the omen.
+   The alternative was EXP from damage dealt for the whole team, the Joy
+   Ribbon's held effect (`xpFromDamage`) applied to everyone, its levels
+   lasting only for the run.
+3. **Are allies fooled too?** **Decided: no.** The omen is about what the
+   player sees, and ally tactics keep working. The alternative was ally AI
+   scoring moves against the guise's types, a change in
    `ally-move-scoring.ts`.
-4. **Trawl's Poké piles.** They stay on the floor (recommended, since they
-   are not bag items). The alternative is that they are gathered and paid
-   out in full, outside the one pick.
-5. **Which comes first.** Trawl first (recommended: it is the bigger change
-   to how a floor plays, and it builds the floor-items operation the Trawl
-   Orb also lacked), then Hallucination the following week. The alternative
-   is both rotating from the same `fromWeek`.
+4. **Trawl's Poké piles.** **Decided: they stay on the floor**, since they
+   are not bag items. The alternative was gathering them and paying them out
+   in full, outside the one pick.
+5. **Which comes first.** **Decided: Trawl first**, as the bigger change to
+   how a floor plays and the one that builds the floor-items operation the
+   Trawl Orb also lacked. Hallucination plays the following week, and the
+   two alternate from there (§1.3). The alternative was both rotating from
+   the same `fromWeek` with no order between them.
 
-## §8 Tickets (proposed, filed once the owner approves this doc)
+## §8 Tickets
+
+Approved with the doc on 2026-12-21. Proposed by fleet job 10939 in its
+final message as fleet tickets keyed `rm-1` to `rm-4`; they have no ids
+yet (Open items).
 
 | # | Ticket | Where | After |
 |---|---|---|---|
@@ -279,7 +292,5 @@ against first:
 
 ## Open items
 
-- none (this doc is the design step the ticket asked for; RM-1 to RM-4 are
-  filed once the owner approves it and answers §7): the build of §8.
-- none (the owner's call, §7 Q1 to Q5): the word, Hallucination's upside,
-  allies, Poké piles, and the order.
+- none (proposed by fleet job 10939 on 2026-12-21 as fleet tickets `rm-1`
+  to `rm-4`, ids not yet assigned): the build of §8, RM-1 to RM-4.
