@@ -1,18 +1,22 @@
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import type Phaser from 'phaser';
 import { HUB_NPC_ANIMATIONS } from '../../config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../pokemon-data';
 import type { SpriteVariant } from '../sprites/sprite-variant';
+import type { Direction8 } from '../../types/grid';
 import { PMDAnimationDriver } from './pmd-animation-driver';
 import type { PokemonLoaderService } from './pokemon-loader.service';
 
 /**
- * A species standing still facing down, wearing what it wears, as a picture
- * the DOM can show (parent #4541: the player card).
+ * A species standing still facing down (or `facing`), wearing what it
+ * wears, nudged as it is nudged, as a picture the DOM can show (parent
+ * #4541: the player card; parent #7316: the wardrobe preview, one picture
+ * per facing).
  *
  * Only Phaser draws accessories (`PokemonAccessoryRig`, hung off a
  * `PMDAnimationDriver` body), so a card that wants a peer's Pokémon in its
  * hat cannot build that out of a portrait. This asks a scene for it: an
- * off-screen driver on Idle facing `down`, the accessories pushed, body and
+ * off-screen driver on Idle facing `down` (or the request's facing), the accessories pushed, body and
  * accessories drawn into a throwaway `DynamicTexture` and exported as a PNG
  * data URL. Every object it made is destroyed before it returns, in the same
  * tick it made them, so none of them ever reaches a camera's frame.
@@ -29,6 +33,10 @@ export interface FigureSnapshotRequest {
     variant?: SpriteVariant;
     /** What it wears: `parseAccessoryIds(peer.accessories)` for a peer. */
     accessories?: readonly string[];
+    /** The way it faces on Idle; `down` by default. */
+    facing?: Direction8;
+    /** The look's player nudges: `parseAccessoryLook(peer.accessories).fit` for a peer. Absent is none. */
+    fit?: AccessoryFit;
 }
 
 /** Clear pixels around the figure, so a hat's edge is never cut by the export. */
@@ -40,7 +48,8 @@ let snapshotSerial = 0;
 type FigurePart = Phaser.GameObjects.Sprite | Phaser.GameObjects.Image;
 
 /**
- * Resolve to a PNG data URL of `request.species` facing down in its
+ * Resolve to a PNG data URL of `request.species` facing `request.facing`
+ * (down by default) in its
  * accessories, or `null` when no picture can be made: the sheet did not load,
  * the scene closed while it loaded, the body has no frame of its own
  * species, or the renderer cannot draw into a texture (a headless game).
@@ -79,7 +88,7 @@ export async function snapshotFigure(
     const { sprite, shadow } = driver.initSprites(0, 0);
     let texture: Phaser.Textures.DynamicTexture | null = null;
     try {
-        driver.setIdle('down');
+        driver.setIdle(request.facing ?? 'down');
         // A substitute or a placeholder is not this species: the portrait
         // fallback is the truer picture.
         if (!driver.hasIntendedFrame()) return null;
@@ -87,7 +96,7 @@ export async function snapshotFigure(
         // half a texel off on a sheet with an odd frame width.
         sprite.setPosition(sprite.displayOriginX, sprite.displayOriginY);
         // Dressed after the move: the rig places each piece as it mounts.
-        driver.setAccessories(request.accessories ?? []);
+        driver.setAccessories(request.accessories ?? [], request.fit);
         const parts: FigurePart[] = [sprite, ...driver.accessoryImages().filter(image => image.visible)];
         // A card is drawn in daylight, whatever hour the town is at: the
         // town lighting tints the body and each piece the moment they register.

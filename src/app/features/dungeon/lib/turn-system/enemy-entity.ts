@@ -855,7 +855,8 @@ export class EnemyEntity implements DungeonEntity {
         const oldShadow = this.shadow;
         if (!old?.scene) return;
         this.clearPendingIdle();
-        driver.setAccessories?.(this.animationDriver.getAccessories?.() ?? []);
+        // The look's nudges come along with its pieces (parent #7316).
+        driver.setAccessories?.(this.animationDriver.getAccessories?.() ?? [], this.animationDriver.getAccessoryFit?.());
         driver.setShadowTone?.(this.ally ? 'team' : 'plain');
         const { sprite, shadow } = driver.initSprites(old.x, old.y);
         this.animationDriver = driver;

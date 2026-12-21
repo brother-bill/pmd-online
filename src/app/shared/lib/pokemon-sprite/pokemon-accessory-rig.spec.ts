@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import type Phaser from 'phaser';
 import { vi } from 'vitest';
 import { ACCESSORIES } from '../../config/accessories.config';
@@ -40,8 +41,8 @@ function rigScene() {
     const readOffsets = vi.fn(() => offsets);
     let fit: CosmeticBodyFit | undefined;
     const readFit = vi.fn(() => fit);
-    const mount = (defs = [ACCESSORIES[0]]) => new PokemonAccessoryRig(
-        scene as unknown as Phaser.Scene, body as unknown as Phaser.GameObjects.Sprite, defs, readOffsets, readFit,
+    const mount = (defs = [ACCESSORIES[0]], nudge?: AccessoryFit) => new PokemonAccessoryRig(
+        scene as unknown as Phaser.Scene, body as unknown as Phaser.GameObjects.Sprite, defs, readOffsets, readFit, nudge,
     );
     return {
         scene, body, events, images, mount, readOffsets, readFit,
@@ -300,5 +301,65 @@ describe('PokemonAccessoryRig', () => {
         expect(f.scene.cache.json.get).toHaveBeenLastCalledWith('Walk_Offsets_0025_0001');
         expect(manager.getFrameOffsetData('Walk', 'Walk_Anim_0001_0000')).toBeUndefined();
         expect(f.scene.cache.json.get).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('PokemonAccessoryRig with a player nudge (parent #7316)', () => {
+    it('draws the nudge from its constructor, and re-seats every piece the moment it changes', () => {
+        const f = rigScene();
+        // Head (15,14), hat (0,-5), origin (16,20), scale 2 → (98, 178) with no nudge.
+        const rig = f.mount([ACCESSORIES[0]], { hat: { x: 2, y: -1, rotation: 0, layer: 'auto' } });
+        const image = f.images[0];
+        expect(image.setPosition).toHaveBeenLastCalledWith(102, 176);
+        // The same frame, a new nudge: re-resolved at once, not on the next frame change.
+        rig.setFit({ hat: { x: -1, y: 0, rotation: 15, layer: 'behind' } });
+        expect(image.setPosition).toHaveBeenLastCalledWith(96, 178);
+        expect(image.setRotation).toHaveBeenLastCalledWith(15 * Math.PI / 180);
+        expect(image.setDepth).toHaveBeenLastCalledWith(accessoryDepth(10, 'behind'));
+        expect(rig.fit).toEqual({ hat: { x: -1, y: 0, rotation: 15, layer: 'behind' } });
+        // Facing up, x is mirrored: one px the other way.
+        f.body.frame = { name: 'Walk-Anim_004_001.png' };
+        f.events.emit('postupdate');
+        expect(image.setPosition).toHaveBeenLastCalledWith(100, 174);
+        // No nudge again: back where the piece sits with none.
+        rig.setFit(undefined);
+        expect(image.setPosition).toHaveBeenLastCalledWith(98, 174);
+        expect(rig.fit).toEqual({});
+    });
+
+    it('holds a nudge to the contract\'s rules, and does nothing for the same nudge again', () => {
+        const f = rigScene();
+        const rig = f.mount([ACCESSORIES[0]], { hat: { x: 40, y: -0.4, rotation: 7, layer: 'sideways' as 'auto' } });
+        expect(rig.fit).toEqual({ hat: { x: 6, y: 0, rotation: 5, layer: 'auto' } });
+        const calls = f.images[0].setPosition.mock.calls.length;
+        rig.setFit({ hat: { x: 6, y: 0, rotation: 5, layer: 'auto' } });
+        expect(f.images[0].setPosition.mock.calls.length).toBe(calls);
+    });
+
+    it('keeps the rig when only the nudge changes, and hands the nudge to the next driver\'s pieces', () => {
+        const f = rigScene();
+        const scene = f.scene as unknown as Phaser.Scene;
+        const manager = new PokemonSpriteManager(scene, '0025');
+        const driver = new PMDAnimationDriver(scene, manager);
+        driver.initSprites(0, 0);
+        driver.setAccessories(['straw-hat', 'gold-pendant'], {
+            hat: { x: 1, y: 0, rotation: 0, layer: 'auto' },
+            // Nothing is worn in the face slot: its nudge is dropped.
+            face: { x: 3, y: 0, rotation: 0, layer: 'auto' },
+        });
+        expect(driver.getAccessoryFit()).toEqual({ hat: { x: 1, y: 0, rotation: 0, layer: 'auto' } });
+        expect(f.images).toHaveLength(2);
+        driver.setAccessories(['straw-hat', 'gold-pendant'], { neck: { x: 0, y: 2, rotation: 0, layer: 'front' } });
+        expect(f.images).toHaveLength(2);
+        expect(f.images.every(image => image.destroy.mock.calls.length === 0)).toBe(true);
+        expect(driver.getAccessoryFit()).toEqual({ neck: { x: 0, y: 2, rotation: 0, layer: 'front' } });
+        // Ids only: the look is drawn with no nudge.
+        driver.setAccessories(['straw-hat', 'gold-pendant']);
+        expect(driver.getAccessoryFit()).toEqual({});
+        // The copy is the driver's to keep.
+        driver.setAccessories(['straw-hat'], { hat: { x: 2, y: 0, rotation: 0, layer: 'auto' } });
+        const copy = driver.getAccessoryFit();
+        delete copy.hat;
+        expect(driver.getAccessoryFit()).toEqual({ hat: { x: 2, y: 0, rotation: 0, layer: 'auto' } });
     });
 });
