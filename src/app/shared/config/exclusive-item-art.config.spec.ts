@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
     EXCLUSIVE_ITEM_ADDITION_LOOKS,
     EXCLUSIVE_ITEM_ART,
+    EXCLUSIVE_ITEM_ART_PENDING,
     EXCLUSIVE_ITEM_LOOKS,
     exclusiveItemTexture,
     textureOf,
@@ -108,5 +109,7 @@ describe('exclusive item art (doc 88 §8 EX-7)', () => {
         const missing = keys.filter(key => !cdnKeys.has(key));
         expect(new Set(pending)).toEqual(new Set(missing));
         expect(pending).toHaveLength(missing.length);
+        // The game's own copy, read by the Dev tools asset map's Exclusive tab.
+        expect(EXCLUSIVE_ITEM_ART_PENDING).toEqual(new Set(missing));
     });
 });
