@@ -838,8 +838,27 @@ Asset track (A1 is the seam every other asset ticket needs):
   `Assembly_Snow`, which are rated but mounted nowhere.
   _Status 2026-11-18:_ the plumbing half is done. Furniture `interact` verbs
   are dispatched: `home-interact.ts` (doc 31 §2.3, ticket D2) picks the piece
-  and its verb, and the plot scene has one dispatcher keyed on it. The
-  `Diary_*` journal prop itself is still unbuilt.
+  and its verb, and the plot scene has one dispatcher keyed on it.
+  _Status 2026-12-21:_ A6 is closed. **The diary is built**: two Kecleon
+  wares rows, `diary_green` and `diary_purple`, each a `surface` piece on
+  a table's top whose `read` verb opens the Team Log. Each draws its
+  `Diary_*_Opening` strip, rated `onUse` in `ANIMATED_OBJECTS`: shut at
+  rest, it plays forward as the log opens, holds open while the log is up,
+  and plays backward as the log closes. The Closing strips are the Opening
+  ones reversed (Purple pixel for pixel, Green's first two frames off by a
+  few pixels), so neither view loads a second sheet. The 3D room plays the
+  same runs. The plot scene lists an `opening` effect on the piece while
+  the log is up and a `closing` one for the strip's span after
+  (`WalkEffectKind`), and `Home3dStrips.step` reads them through
+  `usedStripFrameAt`, the frame rule the 2D sprite follows too
+  (`usedStripFrame`, `animated-prop.ts`). Under Reduce Motion both views show
+  the open and the shut book at once. **`Assembly_Snow` is mounted** as
+  the `winter_assembly` yard piece ("Snowy Assembly Post", wares), its lamp
+  playing in the 2D yard and on its card in the 3D camp. Its model slot is
+  a placeholder until a model ships (§6). **`Tile_Signal` was already
+  mounted** when the audit of 2026-12-19 called it unmounted: crafting v2
+  (2026-11-18) gave it the `tile_signal` row, beside the floor swatch and
+  the Trigger trap that draw it.
 - ~~**A7** `bg/` becomes a first-class category once its manifest is
   published: the weather overlays load through `SheetLoaderService` like
   everything else and A3's filename table + load-time slicer are deleted.~~
@@ -920,7 +939,8 @@ dungeon with a proposal attached (`records/handoffs/2026-09-21-darkness-floors.m
 
 ## 6. Open items
 
-- none (proposed as a fleet ticket by job 10667) The `Diary_*` journal prop of A6 (§5): a furniture row on the `Diary_Green` / `Diary_Purple` opening and closing strips (`animated-objects.config.ts` already rates them) whose `read` verb opens the Team Log. The verb dispatcher it waited on shipped (doc 31 §2.3, D2), and the prop is still unbuilt.
+- none (built 2026-12-21, §5 A6) The `Diary_*` journal prop of A6: the `diary_green` and `diary_purple` rows open the Team Log, and their strip opens and shuts with it in 2D and in the 3D room.
+- none (proposed as a fleet ticket by job 11008) A 3D model for the `winter_assembly` yard piece (§5 A6): its `MODEL_REGISTRY` slot is a `placeholder`, so the camp draws its animated card, the one outdoor object row without a shipped model.
 - none (owner's call, parked in §5: which floors are dark) Darkness is built and off: every `DungeonDef` ships with no `darkness`, and the proposal of which 22 dungeons to darken waits on the owner (§1.3).
 - none (owner decision 2026-09-28: parked, stability first) The wand / Wonder Orb item family (§1.4, §5).
 - none (owned by doc 16 §SOS) The mission-type taxonomy for the board, the unbuilt half of rescue codes (§1.5).

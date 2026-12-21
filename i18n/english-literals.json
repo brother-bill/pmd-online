@@ -703,8 +703,8 @@
             "reason": "dev-only 11: palette entry name, read only by the dev-tools material audit (audit-plan.ts)"
         },
         "src/app/shared/config/furniture-registry.ts": {
-            "count": 344,
-            "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
+            "count": 347,
+            "reason": "data-known 347: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
             "count": 394,
