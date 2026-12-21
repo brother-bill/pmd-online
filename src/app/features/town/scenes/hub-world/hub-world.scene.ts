@@ -332,6 +332,7 @@ import {
     GUILD_STAIRS_STATION,
     guildStairsLampHeld,
 } from './square-guild-stairs';
+import { SWAP_SHOP_STATION } from './square-swap-shop';
 import {
     loadVignetteBell,
     playVignetteBell,
@@ -1383,6 +1384,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             case GUILD_STAIRS_STATION:
                 await this.useGuildStairs();
                 return;
+            // Croagunk's Swap Shop (doc 88 §5, EX-2): exclusive items in, a
+            // rarer one out. Lazily imported like the register: the dialog and
+            // the swap tables are nothing the title screen needs.
+            case SWAP_SHOP_STATION: {
+                this.dialogBusy = true;
+                const { SwapShopDialogComponent } = await import(
+                    '../../ui/dialog/swap-shop-dialog/swap-shop-dialog.component'
+                ).finally(() => (this.dialogBusy = false));
+                if (this.scene.isActive()) this.openSimpleDialog(SwapShopDialogComponent);
+                return;
+            }
         }
     }
 

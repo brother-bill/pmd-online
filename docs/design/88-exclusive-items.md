@@ -348,7 +348,7 @@ Four of these needed more than a hook:
 | Locked chamber at a fixed floor, Key needed | 17 Silks, 33 legend items, the Pixie Silk | Sealed chambers exist (doc 30 §1.3.3). None of the ten EoS dungeons can hold its items here, so each goes by §5.1's rule |
 | "???" reward on a 5★+ job, when the client's species has no 1★ item | 17 Dusts | Daily notices of 5★ exist (chain index > 85). Built like `boardTreasure`: client-side, chosen by the notice id, grant id `mission:<id>:exclusive`. The species rule reads the notice's client (`CLIENT_SPECIES`) |
 | Treasure Box, appraised (foes drop them) | 220 species 1★ | A Treasure Box item of its own, which Xatu appraises beside the deposit boxes (built, §8 EX-4a). A foe the team knocks out on an expedition leaves one 2% of the time (built, §8 EX-4b). A Collector's 4% deposit box is a roll of its own beside it. A `boxDropUp` egg item doubles the Treasure Box's chance for its own Pokémon's knockouts (built, §8 EX-4c) |
-| Croagunk's Swap Shop, named inputs | 263 | A Croagunk counter in the square with EoS's recipes, inputs only (§9 Q4) |
+| Croagunk's Swap Shop, named inputs | 264 | A Croagunk counter in the square with EoS's recipes, inputs only (§9 Q4) |
 | Croagunk's Swap Shop, any five | 340 | The same counter. Any five exclusive items buy one, from the families the player's team can use, as in EoS |
 | Hatched from an Egg | 15 | The game hatches no eggs yet: EX-8 (§11.1) |
 | Special Episode | 1 (Sun Scarf, also any-five) | No Special Episodes; the swap is enough |
@@ -1530,6 +1530,117 @@ number where the two sources differ:
   (`EXCLUSIVE_ITEM_EXP_BOOST`). The table was kept, as for the Speed Scarf
   (§11.2).
 
+### Plan (EX-2, #7092, 2026-12-21)
+
+EX-2 is Croagunk's Swap Shop (§2.3, §5): the rules, the counter and the
+keeper, built in three parts the way EX-1 was:
+
+- **EX-2a: the rules and the swap itself.** Every recipe comes from the
+  source table. A swap spends from the bag and storage in one write, and the
+  item is owed before the inputs leave, as at the crafting bench.
+- **EX-2b: the counter dialog.**
+- **EX-2c: Croagunk's station in the square.**
+
+Planning turned up three things EoS does that this doc did not say. The
+sources are Bulbapedia's Swap Shop page, read through search excerpts, and
+community guides; Serebii's page does not cover them. The owner answered
+all three on 2026-12-21, each from what this doc already said:
+
+- **A fee: none** (§9 Q4, "the inputs only"). EoS's sources give 150 Poké per
+  swap. That is a known difference from EoS, recorded in §11.2.
+- **The any-five list: every single 3★ item that helps a Pokémon on the
+  current team** (§5). EoS instead offers a few "specials" each day, more
+  often for the Pokémon on the previous day's expedition, and no source we
+  can read gives the count or the weights.
+- **Where: in the square** (§5). EoS keeps its Swap Shop on the guild's lowest
+  floor. The owner asked for one spot on each square painting, clear of
+  doors, paths, spawn points and the stands already there, with a preview
+  picture of each before merge.
+
+### As built (EX-2a, 2026-12-21, #7092)
+
+- **The recipes.** `SWAP_RECIPES` (`features/town/lib/swap-shop/swap-shop.ts`)
+  has one swap for each `swap` or `swap-any` source in `EXCLUSIVE_ITEMS_TABLE`:
+  266 named swaps (EoS's 264 and the Fairy Gem's and Pixie Globe's) and 340
+  any-five swaps. Nothing is written by hand. `swap-shop.spec.ts` holds the
+  swap rule on every recipe: two 1★ items for a 2★, the pair and the 2★ for
+  a 3★, and five for a single 3★. It also checks that no legend or egg item
+  is ever an output. (§5's table said 263 named swaps until this count; the table has 264.)
+- **What is offered.** A swap is offered only when this build has a registry
+  row for its output and for each named input (`offeredSwaps`). An item
+  without a row cannot be held or handed over. Today that is the swaps of
+  EX-1's ten kinds: 104 two-item swaps, 63 three-item swaps and 191 any-five
+  items. The Gems and Globes join when EX-3 gives them rows, with no edit
+  here.
+- **Who it helps.** `swapHelpsTeam` asks the bag hook's own test
+  (`exclusiveItemHelps`) whether an output helps one of the team's species.
+  It is what decides §5's any-five list.
+- **The payment.** `swapPlan` spends one copy of each named input, or
+  exactly the five copies picked for an any-five swap. The five may be any
+  exclusive items, any stars, and the same item more than once (each copy
+  is its own item, §6). An ordinary item is refused. Which copies count is
+  the crafting bench's rule (`ingredientSpendPlan`): a bag copy unless it is
+  stuck, then storage, locked copies included. EoS lists the bag and
+  storage together at the counter.
+- **The swap.** `SwapShopService.swap(outputId, { picks })` follows the same
+  three steps as `CraftingService`: check, then pay with one
+  `SaveService.spendItems` write that queues the ledger row
+  (`swap:<item>:<nonce>`, source `swap`) before the first removal, then
+  deliver through `ItemGrantService`. A refusal writes nothing. Of two
+  racing swaps, only one pays. A failed delivery leaves the item owed for
+  the next drain.
+- **Nothing to trade yet.** Until EX-3 and EX-4 no 1★ item can be found,
+  so the wiki and the item manifest still leave the swap items out. The
+  ratchet does not move: a status counts a registry row and a wired kind,
+  and EX-2 adds neither.
+
+### As built (EX-2b and EX-2c, 2026-12-21, #7092)
+
+- **The counter** (`SwapShopDialogComponent`,
+  `features/town/ui/dialog/swap-shop-dialog/`) has two tabs:
+  - **Swaps** lists the named swaps whose inputs the bag and storage hold at
+    least one of, so the list shows what the player can work towards, not
+    all 266. Each input says Held or Missing.
+  - **Any five** lists every offered single 3★ item that helps a Pokémon on
+    the team (`SaveService.getParty`). The detail pane lists every
+    exclusive item the player holds, with a - and a + to choose copies, and
+    "Chosen: n of 5".
+  - The detail pane gives the item's stars in words ("2★ (two stars)"), whom
+    it helps on the team, what it does (the item's Info text) and why Swap
+    is refused.
+  - It follows the crafting dialog's control model. Pressing a row moves
+    focus to Swap, and pressing Swap swaps, so a mis-tap never spends an
+    item.
+  - Swap and the picker's ends use `aria-disabled` with a visible reason,
+    never `disabled`.
+  - The pane is the dialog's one scroll region beside its windowed list, and
+    Swap stays below it.
+  - Its words are `story.square.swapshop.*` in all three packs. The square
+    opens it lazily, as it does the Team Register: it is nothing the title
+    screen needs.
+- **Croagunk** (`square-swap-shop.ts`, station `swapshop`) stands on open grass
+  on both paintings. He is walked into (`swappable`), approachable from every
+  side, and his prompt reads "Swap Shop":
+  - **v5** (every player's square): (564, 450), the grass at the top of the
+    south road's east hedge, under the plaza's south-east lamp, west of
+    Xatu's dome. He is placed from code (`v5Stations`), as the guild's
+    stairs are, because the contract is authored outside this repository.
+  - **5327** (the fallback): (476, 176), the north road's west verge. That
+    painting draws the v5 strip as a narrow sand lane to Xatu's counter, and
+    its only open grass is the two verges of the north road.
+  - **His prompt reach is 38 px** (`BALANCE.squarePromptReachPx.swapshop`),
+    so his zone and Xatu's 56 px one, 98 px away, do not overlap
+    (`square-prompt-zones.spec.ts`).
+  - **The lamp beside him on v5 reaches 80 px** (`SQUARE_V5_LAMP_REACH`) so he
+    is lit at night like every keeper. At its 54 px he read a third of his
+    day art.
+  - **No presence anchor.** His two points are on opposite sides of the
+    plaza, and pairing them dragged the field: Starly and Pecharunt left
+    their v5 spots. The anchors around him place a peer standing at him.
+- **The previews** are the owner's (`scripts/capture-swap-shop.cjs`): one
+  still per square by day and the counter open, in the records
+  (`records/review/swap-shop/`).
+
 ## §9 The first plan's questions, answered by the rule
 
 | # | Question | Answered by fidelity | What changes from 2026-12-10 |
@@ -1537,7 +1648,7 @@ number where the two sources differ:
 | Q1 | The set | All 906 EoS items and the Fairy family, delivered in waves and tracked to the last one | was 18 type families plus Scizor, with a starter wave later; now EoS's whole set, every species line and legend, and 18 type families again because the owner added Fairy after mainline (§2.5) |
 | Q2 | Whose team a bag helps in co-op | The whole team, other players' Pokémon included. EoS has no co-op, but rule 3 says an escort client, a Pokémon the player does not own, is helped because it is on the team. So being on the team is the test, not ownership. Copies across players are one item (rule 2) | was the bag owner's Pokémon only; now the team, and the item names cross the wire |
 | Q3 | Lost on a faint | Like any item (rule 4): the collapse cut | unchanged |
-| Q4 | Swap cost | Croagunk's Swap Shop (rule 5), EoS's recipes, the inputs only | was a crafting recipe costing a crystal shard or stardust; the crafting tie-in is dropped |
+| Q4 | Swap cost | Croagunk's Swap Shop (rule 5), EoS's recipes, the inputs only. EoS also charges 150 Poké a swap; the owner kept the inputs only (2026-12-21, §11.2) | was a crafting recipe costing a crystal shard or stardust; the crafting tie-in is dropped |
 | Q5 | Trading | Off the market: EoS has no player market for them | unchanged |
 
 Also changed:
@@ -1623,6 +1734,12 @@ built.
   83). The other 34 items of EX-6c agree with the ROM.
 - none (settled in the item's own build ticket, EX-6 to EX-8) **Names.** Serebii calls Value Ruff "Playful Ruff". The table keeps the
   wiki's names, which come with ROM ids.
+
+- none (owner's decision, 2026-12-21: a known difference, kept) **The
+  Swap Shop's fee and its daily specials** (EX-2). EoS charges 150 Poké a
+  swap and lists only a few any-five "specials" a day. This game charges the
+  inputs only (§9 Q4) and lists every any-five item that helps the team
+  (§5).
 
 ### 11.3 Co-op
 
