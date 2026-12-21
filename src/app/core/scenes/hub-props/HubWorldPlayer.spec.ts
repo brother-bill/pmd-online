@@ -314,6 +314,22 @@ describe('HubWorldPlayer teardown', () => {
         f.player.destroy();
     });
 
+    it('dresses the new body in the old one\'s pieces and nudges after a species replacement', async () => {
+        const f = mount();
+        await initialized(f);
+        const fit = { hat: { x: 2, y: -1, rotation: 5, layer: 'front' as const } };
+        const old = f.player.driver!;
+        vi.spyOn(old, 'getAccessories').mockReturnValue(['straw-hat']);
+        vi.spyOn(old, 'getAccessoryFit').mockReturnValue(fit);
+        const dress = vi.spyOn(PMDAnimationDriver.prototype, 'setAccessories').mockImplementation(ids => [...ids]);
+        await f.player.switchPokemon('0001');
+        expect(f.player.driver).not.toBe(old);
+        expect(dress).toHaveBeenCalledExactlyOnceWith(['straw-hat'], fit);
+        expect(dress.mock.contexts[0]).toBe(f.player.driver);
+        dress.mockRestore();
+        f.player.destroy();
+    });
+
     it('re-fits the feet box when the species swap brings a new frame', async () => {
         // The bug this guards (`walker-body.ts`): both physics setups typed
         // `setOffset(8,16)`, which is only the feet of a 32×32 frame. The
