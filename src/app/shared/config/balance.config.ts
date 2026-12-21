@@ -3329,6 +3329,22 @@ export const BALANCE = {
      * reduced motion nothing moves: one ✦ fades up over the sprite, holds
      * and fades out (`glint*Ms`), well under three changes a second.
      */
+    /**
+     * The Mega Evolution's look on a floor (owner 2026-12-21, `mega-look.ts`):
+     * a burst on every Mega Evolution and a glow on a body whose Mega has no
+     * sprite of its own. `enabled` stays false until the owner approves the
+     * previews (`docs/design/mega-glow/`); with it off nothing is drawn and
+     * nothing else changes. Sizes are shares of the body's frame height
+     * (`radiusOfHeight`). The glow breathes from `minAlpha` to `maxAlpha` and
+     * back every `pulseMs` (held at the middle under reduced motion). The
+     * burst runs `ms`, or `stillMs` as one fading ring under reduced motion.
+     */
+    megaLook: {
+        enabled: false as boolean,
+        radiusOfHeight: 0.38,
+        glow: { minAlpha: 0.55, maxAlpha: 0.95, pulseMs: 1800 },
+        burst: { ms: 650, stillMs: 700 },
+    },
     shinySighting: {
         stars: 8,
         fontPx: 16,
