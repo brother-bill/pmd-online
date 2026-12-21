@@ -21904,6 +21904,7 @@
             "plot": "Unlock the plot (campsite)",
             "deeds": "Buy every home deed (→ yard)",
             "furniture": "Grant every furniture piece",
+            "exclusiveItems": "Grant a test set of exclusive items",
             "swatches": "Grant starter wall / floor swatches",
             "gardenKit": "Grant flower beds + watering can",
             "plant": "Plant a starter garden (needs the plot open)",

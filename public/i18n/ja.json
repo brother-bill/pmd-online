@@ -21634,6 +21634,7 @@
         "home": {
             "advanceDay": "庭の時間を1日進める",
             "deeds": "家の権利書をすべて買う（→ 庭）",
+            "exclusiveItems": "テスト用の専用道具をもらう",
             "furniture": "家具をすべてもらう",
             "furniture3d": "3Dの家具",
             "gardenGrewHours": "育成中の花壇{{beds}}つを、サーバー時間で{{hours}}時間育てました",
