@@ -6956,6 +6956,27 @@
                 "label": "Ordenar",
                 "done": "Bolsa ordenada.",
                 "already": "La bolsa ya está en orden."
+            },
+            "category": {
+                "food": "Comida",
+                "berry": "Baya",
+                "seed": "Semilla",
+                "orb": "Orbe",
+                "drink": "Bebida",
+                "held": "Objeto equipado",
+                "tm": "MT",
+                "throwable": "Objeto arrojadizo",
+                "key": "Objeto clave",
+                "box": "Caja",
+                "furniture": "Mueble",
+                "material": "Material",
+                "tool": "Herramienta",
+                "egg": "Huevo",
+                "exclusive": "Exclusivo"
+            },
+            "row": {
+                "town": "Usable",
+                "town_aria": "se puede usar en el pueblo"
             }
         },
         "shop": {

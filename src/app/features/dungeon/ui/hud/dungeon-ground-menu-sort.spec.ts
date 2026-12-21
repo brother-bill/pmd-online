@@ -82,7 +82,7 @@ function render(fill: (store: InstanceType<typeof DungeonTurnStore>) => void) {
         fixture.detectChanges();
     }
     const rows = () => [...host().querySelectorAll<HTMLElement>('.item-entry')];
-    const rowNames = () => rows().map(row => row.querySelector('.item-name')!.textContent!.trim().toLowerCase());
+    const rowNames = () => rows().map(row => row.querySelector('app-bag-row .name')!.textContent!.trim().toLowerCase());
     const sortButton = () => host().querySelector<HTMLButtonElement>('[data-testid="bag-sort"]');
     const bagKeys = () => store.inventory().map(stack => stack.itemKey);
     return { fixture, store, pad, announce, key, click, rows, rowNames, sortButton, bagKeys };

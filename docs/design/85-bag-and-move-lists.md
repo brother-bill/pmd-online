@@ -181,6 +181,46 @@ move's type chip, category and power, and who in the party can learn it
 lists read now. Nothing about what a bag holds, its slot count (doc 57 §3)
 or its order changes, unless the owner picks Sort (Q1).
 
+**Built (BM-4, fleet job 10823):** `shared/components/bag-row/`:
+`app-bag-row`, `app-item-box`, `app-bag-mark-icon` (the vector lock and
+star, `BAG_MARK_ORDER` ready for BM-8's strip) and `bag-row-label.ts`
+(`ITEM_CATEGORY_WORD_KEYS`, `bagTmFacts`, `bagRowAriaLabel`, and the TM
+learner line the purple counter and the box now share). The dungeon ground
+menu's Items and Throw pages and the hub Bag draw the row; the box takes the
+info line's place there and on the item's own submenu pages (actions, quick
+slot, give, use). Restore PP, the shops and storage are unchanged (§8.7).
+The choices made while building it:
+
+- **Behavior (decided):** the box is five lines of the info line's type
+  tall (`ITEM_BOX_LINES`), one more than the four-line info line, so a TM in
+  town has a line each for its name and category, its description, its
+  move, who can learn it and the town cue. It is still one fixed height for
+  every item. The name, the TM line, the learners and the cue are one line
+  each with an ellipsis; the description takes whole lines of what is left.
+- **Behavior (decided):** the row words are "Stuck" (today's marker word)
+  and "Usable" for the town marker; the row's accessible name adds the TM's
+  type and then "usable in town". The box's town cue is today's
+  `story.town_use.menu_hint` / `menu_hint_give` sentence, not a new one.
+- **Behavior (decided):** the row keeps every marker the lists had
+  before it: Sticky (the lock and "Stuck"), an exclusive item's "works
+  from the bag" (doc 88 §6: its glyph beside the word, the word in the
+  row's `aria-label`, read off the registry so both menus mark the same
+  rows) and the dungeon's quick slot chip (#6105, projected after the
+  markers). The exclusive item's "Helps: …" line, which led the info line,
+  is the box's line right under the name.
+- **Behavior (decided):** the learners line is the purple counter's
+  (`story.shop.tm-learners.*`): who in the party can learn the disc, then
+  who already knows it, or "Checking…" while the learnset is read.
+- **Behavior (decided):** the box describes the bag list's cursor row
+  (`aria-describedby` on that row). On the item's submenu pages it is shown
+  but not referenced: `lib-game-menu` has no way to point its options at a
+  description yet (Open items).
+- The art's sizes are Q2's answer (§9): the dungeon Items and Throw rows
+  draw the sprite in a fixed 16 design px box (`BAG_ROW_ART_PX` in
+  `list-rows.config.ts`, `app-bag-row`'s `artPx`), and the town Bag at the
+  text's size (1em, no `artPx`). Neither page's rows change height. The
+  item box's sprite is a fixed 48 design px (`ITEM_BOX_ART_PX`).
+
 ## §5 Phones and the screen-space rules
 
 ![The Items page on a portrait phone, proposed](85-bag-and-move-lists/05-phone-portrait.svg)
@@ -336,6 +376,30 @@ loses its title off the top, and the Items page shows one row a page
 ("Page 3 / 16"). The hub Tab menu moves into the band sheet there (§5), but
 the dungeon ground menu does not.
 
+**Q2 answered (owner, 2026-12-21): 16 px item art, keeping nine items a
+page in the dungeon**, not 24 px art in 36 px rows. The dungeon Items and
+Throw pages draw the sprite in a fixed 16 design px box (`BAG_ROW_ART_PX`
+in `list-rows.config.ts`, passed as `app-bag-row`'s `artPx`), the same box
+as #3114's `DUNGEON_BAG_ART_PX`, which it replaced. It sits under the text's 0.625 line box,
+so the rows keep the list pages' 38 px and nine a page at 1920x1080. The
+town Bag keeps its rows and draws the sprite at the text's size (1em), as
+#3114 left it: 78 px rows, four a page. The page sizes that led to the
+answer:
+
+**Q2, the real page sizes (BM-4, 2026-12-20).** The table's "13 rows a
+page instead of 16" took the pane as 432 px of 26 px rows at a font scale of 1.
+Design space's font scale is 3 (`UI_DESIGN_FONT_SCALE`), and the hub Bag
+already states its row as `26px x --ui-font-scale`, so on a 1920x1080
+screen the pane (432 design px, less the page rail's ~72) held about 4 hub
+rows of 78 and about 9 dungeon rows of 38 (the dungeon's rows are the list
+pages' 0.625 line box, not 26 px). The default as built, 36 px at the row's
+type, is 108 design px: 3 rows a page in both menus, measured on the e2e
+build at 1920x1080 (2026-12-20: 108 px rows in a 358 px list, ten stacks
+over 3 pages in the hub and 4 in the dungeon). The figures for today's
+rows are arithmetic from the stylesheets; the portrait phone's figure is
+`bm4-probe`. The alternative (16 px art in today's rows)
+keeps today's page sizes, and is what the owner chose.
+
 **Q1 answered (owner, 2026-12-06): Sort**, the recommended option, and no
 manual up / down reorder (Sort is the simpler of the two). Built as BM-7:
 
@@ -381,24 +445,27 @@ What is built so far is the row's art:
 
 - `app-bag-row` (`shared/components/bag-row/`), display only, inside each
   row's button on the dungeon Items and Throw pages and the town menu's Bag.
-  The item's `app-item-icon` sits in a square box, and the row's words are
-  the list's own projected spans, so the button, its label, the Sticky
-  marker and the quick slot chip are unchanged. The box is drawn on every
-  row, art or not, so the window's one-row measure still holds.
+  The item's `app-item-icon` sits in a square box. The box is drawn on every
+  row, art or not, so the window's one-row measure still holds. (#3114
+  projected the list's own words into it; the second half of BM-4, §4
+  "Built", gave the row its own name, markers and count, and kept the Sticky
+  marker, the exclusive item's marker, doc 88 §6, and the quick slot chip.)
 - **Q2 answered (owner, 2026-12-20): 16 px sprites, nine items a page, in
   the dungeon bag.** The previews of #3114 put the sprite at the text's
   size (1em), which took the dungeon rows from 38 to 54 px at 1920x1080,
   nine rows a page to six. The owner chose neither that nor Q2's 24 px. The
   dungeon Items and Throw pages draw the sprite in a fixed 16 design px box
-  (`DUNGEON_BAG_ART_PX`, passed as `app-bag-row`'s `artPx`). It sits under
+  (`BAG_ROW_ART_PX` in `list-rows.config.ts` since the second half, which
+  replaced `DUNGEON_BAG_ART_PX`; `app-bag-row`'s `artPx`). It sits under
   the text's 0.625 line box, so the rows keep their 38 px and nine a page.
 - **The town Bag keeps the text-sized box** (1em, `app-bag-row`'s default),
   as the owner's answer left it. Its rows' floor is already 26/14 of the
   text, so the sprite leaves them at 78 px and four a page.
   `scripts/capture-bag-rows.cjs` measures both pages.
-- Left for the rest of BM-4 (§12): the item box in place of the info
-  line, the category words, the Use marker in town, a TM's type badge, and
-  the phone's row height in `ui-scale-probe`.
+- The rest of BM-4 is built (§4 "Built"): the item box in place of the
+  info line, the category words, the Use marker in town and a TM's type
+  badge. The phone's row height in `ui-scale-probe` is `bm4-probe` (Open
+  items).
 
 ## §10 Children
 
@@ -468,12 +535,14 @@ wiki's pictures in `public/wiki-media/` do:
   words (§3, §10).
 - none (proposed as a fleet ticket by job 10667) BM-3, the hub Moves page
   on `app-move-row`, with PP and brackets (§10).
-- none (proposed as a fleet ticket by job 10667, and again by job 10605)
-  BM-4, `app-bag-row` and the item box with category word keys, on the
-  dungeon Items and Throw pages, the hub Bag and the TM facts and learners
-  (§4, §5, §10). The row's sprite is built (§9, "The storage-style grid");
-  left: the item box, the category words, the Use marker in town, a TM's
-  type badge and the phone's row height.
+- none (built by fleet job 10823, see §4 "Built") BM-4, `app-bag-row` and
+  the item box with category word keys, on the dungeon Items and Throw
+  pages, the hub Bag and the TM facts and learners (§4, §5, §10).
+- none (proposed as a fleet ticket, `bm4-probe`) the bag row's height on
+  `ui-scale-probe`'s portrait phone, the browser half of §5.
+- none (proposed as a fleet ticket by job 10823) an `aria-describedby` for
+  `lib-game-menu`'s options in `libs/ngx-ui`, so the dungeon item's submenu
+  pages can point at the item box as the bag list does (§4 "Built").
 - none (proposed as a fleet ticket by job 10667) BM-5, the Team box Info
   panel's move rows with `appMovePreview` and matchup badges (§10).
 - none (proposed as a fleet ticket by job 10667) BM-6, `app-move-row` in
