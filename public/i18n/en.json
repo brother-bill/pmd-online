@@ -5248,6 +5248,7 @@
             },
             "notice": {
                 "leader": "{{name}} is now the leader.",
+                "leader_town_look": "{{name}} is now the leader. In town you still look like {{look}}, your Town look. To change that, open {{look}}'s menu here and choose “{{end}}”.",
                 "joined": "{{name}} joined the party.",
                 "party-full": "The party is full (leader + {{count}}).",
                 "stored": "{{name}} is resting in storage.",
