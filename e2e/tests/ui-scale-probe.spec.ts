@@ -139,11 +139,15 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   scrolling, before and after a pick adds the waiting line
  *   (`expectPartyChoiceFits`).
  *   In the square it opens the town menu's Bag by a tap, a band sheet on
- *   a phone held upright, over three arranged stacks (a TM among them), and holds
- *   each row at least `UI_TOUCH_TARGET_PX` tall and the sheet to the phone
- *   floors at its 14px text floor (doc 85 §5, `helpers/phone-floors.ts`'s
- *   `BAND_SHEET`). The row's height arithmetic is the stylesheet's; what
- *   only a browser shows is whether the row's art and markers beat it.
+ *   a phone held upright, over twelve arranged stacks (a TM among them, and
+ *   more than a page), and holds each row at least `UI_TOUCH_TARGET_PX`
+ *   tall and the sheet to the phone floors at its 14px text floor (doc 85
+ *   §5, `helpers/phone-floors.ts`'s `BAND_SHEET`). The row's height
+ *   arithmetic is the stylesheet's; what only a browser shows is whether
+ *   the row's art and markers beat it. Then one key press, and the floors
+ *   again with the key caps a touch player never sees (Sort's S, the list's
+ *   PgUp/PgDn cue), which drew at 11.9 and 11.6px before the sheet floored
+ *   them.
  *   On the floor it holds the quick slots (doc 69 §7): upright, one row of
  *   four between its page arrows, each a finger's 44 CSS px with Bag and
  *   Menu, paged from slots 1-4 to 5-8 and back; on its side (where the log
@@ -1567,12 +1571,27 @@ test.describe('portrait phone, 390x844', () => {
         // canvas, and its Bag's rows grow with their art (doc 85 §4): each
         // row a finger's 44 CSS px, and no text in the sheet under its 14px,
         // the count, the TM's type badge and the Usable marker included.
+        // Twelve stacks, more than the sheet's page holds, so the list pages
+        // and its PgUp/PgDn cue has something to draw for the keyboard below.
         await page.evaluate(() =>
             (window as any).__pmdTestApi.arrange(async () => {
                 const api = (window as any).__pmdTestApi;
                 await api.addToBag('oran_berry', 3);
                 await api.addToBag('reviver_seed', 1);
                 await api.addToBag('tm_dig', 1);
+                for (const id of [
+                    'pecha_berry',
+                    'chesto_berry',
+                    'sitrus_berry',
+                    'big_apple',
+                    'max_elixir',
+                    'escape_orb',
+                    'blast_seed',
+                    'sleep_seed',
+                    'heal_seed',
+                ]) {
+                    await api.addToBag(id, 1);
+                }
             }),
         );
         const bagMenu = await openHubMenu(page);
@@ -1607,6 +1626,17 @@ test.describe('portrait phone, 390x844', () => {
         expect(
             await phoneFloorFaultLines(page, 'portrait phone, the Bag', BAND_SHEET),
             'the Bag in the band sheet: 44px targets, no text under 14px',
+        ).toEqual([]);
+        // The same sheet driven by keys (a phone with a keyboard or a pad):
+        // one press, and the key caps draw, Sort's and the list's cue on both
+        // sides of the pager. They are text in the sheet, so they are held to
+        // its 14px too.
+        await page.keyboard.press('ArrowDown');
+        const keyCaps = bagMenu.locator('lib-game-glyph').filter({ hasText: /\S/ });
+        await expect(keyCaps, 'by keys the Bag draws Sort\'s key cap and the pager\'s PgUp and PgDn').toHaveCount(3);
+        expect(
+            await phoneFloorFaultLines(page, 'portrait phone, the Bag by keys', BAND_SHEET),
+            'the Bag in the band sheet by keys: no key cap under 14px',
         ).toEqual([]);
         // Back to the main page, then Close: the sheet's own buttons, since
         // it covers the deck's B.
