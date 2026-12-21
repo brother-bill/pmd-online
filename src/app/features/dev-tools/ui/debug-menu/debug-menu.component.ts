@@ -36,13 +36,14 @@ import { HomeDeedsService } from '../../../home/services/home-deeds.service';
 import { GardenService } from '../../../home/services/garden.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { WATERING_CAN_ID } from '../../../../shared/config/item-registry';
+import { ITEM_REGISTRY, WATERING_CAN_ID } from '../../../../shared/config/item-registry';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import { SWATCH_LIST } from '../../../../shared/config/swatch-registry';
 import { HOME_TIERS, PLOT_GRANT_BEAT } from '../../../../shared/config/home.config';
 import { RANK_TIERS } from '../../../../shared/config/rank.config';
 import { poolUsage } from '../../../../shared/lib/items/storage-pools';
+import { exclusiveGrantSet } from '../../lib/exclusive-grant/exclusive-grant-set';
 import { DebugAssetMapComponent } from './debug-asset-map.component';
 import { DebugAssetGalleryComponent } from './debug-asset-gallery.component';
 import { DebugZoneBrowserComponent } from './debug-zone-browser.component';
@@ -475,6 +476,15 @@ export const HUB_TOGGLES: readonly HubToggle[] = [...DUNGEON_TOGGLES, ...MAPS_TO
                     </button>
                     <button type="button" libGameBtn variant="secondary" (click)="run('Furniture granted', grantFurniture)">
                         {{ t('devTools.home.furniture') }}
+                    </button>
+                    <!-- Exclusive items have no source until EX-2 to EX-5 (#7091). -->
+                    <button
+                        type="button"
+                        libGameBtn
+                        variant="secondary"
+                        data-testid="grant-exclusive-items"
+                        (click)="run('Exclusive items granted', grantExclusiveItems)">
+                        {{ t('devTools.home.exclusiveItems') }}
                     </button>
                     <button type="button" libGameBtn variant="secondary" (click)="run('Swatches granted', grantSwatches)">
                         {{ t('devTools.home.swatches') }}
@@ -1593,6 +1603,19 @@ export class DebugMenuComponent {
      */
     protected readonly grantFurniture = (): Promise<string> =>
         this.grantEach(Object.keys(FURNITURE_REGISTRY), 'furniture');
+
+    /**
+     * A small fixed set of exclusive items (doc 88 §8 EX-1g, parent #7091):
+     * one per EX-1 effect kind, the Grass family and Scizor's line, read
+     * from the registry's `exclusive` rows (`exclusiveGrantSet`). Players
+     * have no way to get one until EX-2 to EX-5, so this is how a tester
+     * puts them in a bag. The label carries the count asked for, and
+     * `grantEach`'s line says where each went.
+     */
+    protected readonly grantExclusiveItems = (): Promise<string> => {
+        const ids = exclusiveGrantSet(ITEM_REGISTRY);
+        return this.grantEach(ids, `${ids.length} exclusive items`);
+    };
 
     /**
      * A bounded starter set of wallpapers and floors, not the catalogue:
