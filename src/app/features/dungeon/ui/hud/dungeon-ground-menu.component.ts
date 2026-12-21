@@ -472,6 +472,7 @@ function groundRow(
                 class="ground-rows"
                 [options]="rows()"
                 [ariaLabel]="listLabel()"
+                [activeDescribedBy]="boxItemKey() ? itemBoxId : null"
                 [activeIndex]="selectedIndex()"
                 (activeIndexChange)="onCursor($event)"
                 [chosenIndex]="chosenTactic()"
@@ -525,8 +526,8 @@ function groundRow(
             @if (boxItemKey(); as key) {
             <!-- The item box (doc 85 §4) in the info line's place on the bag
                  pages and the item's own submenus: fixed height, following
-                 the cursor as the info line does, and the bag row's
-                 description (aria-describedby). -->
+                 the cursor as the info line does, and the cursor row's
+                 description on all of them (aria-describedby). -->
             <app-item-box
                 class="menu-info item-box"
                 [attr.id]="itemBoxId"
@@ -885,7 +886,7 @@ export class DungeonGroundMenuComponent {
      * 1920x1080, nine a page to six.
      */
     protected readonly bagArtPx = BAG_ROW_ART_PX;
-    /** The item box's id, which the bag's cursor row is described by. */
+    /** The item box's id, which the cursor row is described by (the bag's, and the item submenus'). */
     protected readonly itemBoxId = `dungeon-item-box-${nextItemBoxId++}`;
     protected readonly describeItem = describeItem;
 

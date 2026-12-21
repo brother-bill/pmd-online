@@ -212,9 +212,10 @@ The choices made while building it:
   (`story.shop.tm-learners.*`): who in the party can learn the disc, then
   who already knows it, or "Checking…" while the learnset is read.
 - **Behavior (decided):** the box describes the bag list's cursor row
-  (`aria-describedby` on that row). On the item's submenu pages it is shown
-  but not referenced: `lib-game-menu` has no way to point its options at a
-  description yet (Open items).
+  (`aria-describedby` on that row), and the cursor row of the item's
+  submenu pages (its actions, its quick slot, who gets it, who uses it)
+  through `lib-game-menu`'s `activeDescribedBy`. The revive list keeps its
+  info line and points at nothing.
 - The art's sizes are Q2's answer (§9): the dungeon Items and Throw rows
   draw the sprite in a fixed 16 design px box (`BAG_ROW_ART_PX` in
   `list-rows.config.ts`, `app-bag-row`'s `artPx`), and the town Bag at the
@@ -540,9 +541,10 @@ wiki's pictures in `public/wiki-media/` do:
   pages, the hub Bag and the TM facts and learners (§4, §5, §10).
 - none (proposed as a fleet ticket, `bm4-probe`) the bag row's height on
   `ui-scale-probe`'s portrait phone, the browser half of §5.
-- none (proposed as a fleet ticket by job 10823) an `aria-describedby` for
-  `lib-game-menu`'s options in `libs/ngx-ui`, so the dungeon item's submenu
-  pages can point at the item box as the bag list does (§4 "Built").
+- none (built by fleet job 11034, see §4 "Built") an `aria-describedby` for
+  `lib-game-menu`'s active option (`activeDescribedBy` in `libs/kit`'s
+  ngx-ui), so the dungeon item's submenu pages point at the item box as the
+  bag list does.
 - none (proposed as a fleet ticket by job 10667) BM-5, the Team box Info
   panel's move rows with `appMovePreview` and matchup badges (§10).
 - none (proposed as a fleet ticket by job 10667) BM-6, `app-move-row` in

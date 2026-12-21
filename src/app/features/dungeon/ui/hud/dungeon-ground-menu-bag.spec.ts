@@ -233,6 +233,56 @@ describe('ground menu — the run bag (doc 30 §1.4)', () => {
         expect(box().dataset['item']).toBe(tm);
     });
 
+    it('points the cursor row of every item submenu at the item box (doc 85 §4)', () => {
+        const view = render(store => {
+            store.addToInventory('oran_berry', 3);
+            store.syncEntities([
+                store.playerEntity()!,
+                {
+                    id: 'ally-1', speciesName: 'Squirtle', pokemonId: '0007', isPlayer: false,
+                    isAlly: true, position: { x: 2, y: 1 }, moves: ['Tackle'], statuses: [],
+                    heldItem: null, stats: createEntityStats('Squirtle', 10),
+                } as never,
+            ]);
+        });
+        const host = view.fixture.nativeElement as HTMLElement;
+        const rows = () => [...host.querySelectorAll<HTMLElement>('.lib-game-menu-item')];
+        /** The page is a submenu showing the box, and its cursor row, alone, is described by it. */
+        const expectDescribed = (page: string) => {
+            const box = host.querySelector<HTMLElement>('app-item-box')!;
+            expect(box?.dataset['item'], page).toBe('oran_berry');
+            expect(rows().length, page).toBeGreaterThan(1);
+            const described = rows().filter(row => row.hasAttribute('aria-describedby'));
+            expect(described, page).toHaveLength(1);
+            expect(described[0].getAttribute('aria-describedby'), page).toBe(box.id);
+            expect(described[0].matches('.active'), page).toBe(true);
+        };
+
+        // No box on the main page, so nothing to point at
+        view.key('Escape');
+        expect(host.querySelector('app-item-box')).toBeNull();
+        expect(rows().some(row => row.hasAttribute('aria-describedby'))).toBe(false);
+
+        view.click('Items');
+        view.click(/oran berry/i);
+        expectDescribed('item-action');
+        view.key('ArrowDown');
+        expect(rows()[1].hasAttribute('aria-describedby')).toBe(true);
+        expectDescribed('item-action, one row down');
+
+        for (const [action, page] of [
+            ['Use', 'use-target'],
+            ['Give', 'give-target'],
+            ['Quick slot…', 'quick-slot'],
+        ] as const) {
+            view.click(action);
+            expect(rows().some(row => row.textContent?.trim() === 'Throw'), page).toBe(false);
+            expectDescribed(page);
+            view.key('Escape');
+            expectDescribed(`item-action, back from ${page}`);
+        }
+    });
+
     it('titles Items with slots used out of the cap, and a pickup moves it', () => {
         const view = render(store => {
             // Two rows' worth of berries is two slots, a held item is one
