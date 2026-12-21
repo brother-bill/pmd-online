@@ -16,7 +16,7 @@ import { AssetService } from '../../../core/services/asset.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DebugToolsService } from '../../../features/dev-tools/services/debug-tools.service';
-import { AudioSettingsDialogComponent } from '../../../features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { SettingsDialogComponent } from '../../../features/settings/ui/dialog/settings-dialog/settings-dialog.component';
 import { MusicService } from '../../../core/services/music/music.service';
 import { GraphicsNoticeService } from '../../../core/services/graphics-notice/graphics-notice.service';
 import { GiftService } from '../../../core/services/grant/gift.service';
@@ -106,7 +106,7 @@ export class MainMenuScene extends BaseScene {
                 action: () => {
                     this.playSfx('menuClick');
                     // The account tab's player card shows the leader's portrait.
-                    this.afterDex('main-menu/settings', () => this.dialogService.open(AudioSettingsDialogComponent));
+                    this.afterDex('main-menu/settings', () => this.dialogService.open(SettingsDialogComponent));
                 },
             },
         ];

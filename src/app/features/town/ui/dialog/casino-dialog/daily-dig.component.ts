@@ -18,7 +18,8 @@ import { TownRecordsService } from '../../../../../core/services/town-ledger/tow
 import { DAILY_DIG, DAILY_DIG_UI } from '../../../../../shared/config/daily-dig.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
-import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
+import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
+import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import {
     WhackMachine,
     digSchedule,
@@ -32,6 +33,9 @@ import { hashString } from '@singularity/pmd-contracts';
 
 /** What the panel is showing right now. */
 type DigPhase = 'loading' | 'ready' | 'countdown' | 'playing' | 'done';
+
+/** Whose face each mole shows. */
+const MOLE_SPECIES: Readonly<Record<MoleKind, string>> = { diglett: 'Diglett', dugtrio: 'Dugtrio' };
 
 /** One rendered hole. `mole` is null when nothing is up. */
 interface Hole {
@@ -435,7 +439,6 @@ export class DailyDigComponent {
     private readonly save = inject(SaveService);
     private readonly sync = inject(SyncService);
     private readonly grants = inject(ItemGrantService);
-    private readonly portraits = inject(PortraitLoaderService);
     private readonly trans = inject(TranslationService);
     private readonly soundFx = inject(LibSoundFxService);
     private readonly destroyRef = inject(DestroyRef);
@@ -455,7 +458,8 @@ export class DailyDigComponent {
     protected readonly countdown = signal(0);
     private readonly potItem = signal('');
     private readonly potMoney = signal(0);
-    private readonly portraitUrls = signal(new Map<MoleKind, string>());
+    /** The two moles' faces (`SpeciesArtCache`); a missing one leaves the glyph. */
+    private readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
 
     private board: DigSchedule = digSchedule(0);
     protected readonly bands = signal(
@@ -487,7 +491,7 @@ export class DailyDigComponent {
     constructor() {
         this.destroyRef.onDestroy(() => this.stopClock());
         void this.load();
-        void this.loadPortraits();
+        void this.art.load(Object.values(MOLE_SPECIES).map(species => speciesPortrait(species)));
     }
 
     /**
@@ -720,20 +724,7 @@ export class DailyDigComponent {
     }
 
     protected portraitUrl(mole: MoleKind): string | undefined {
-        return this.portraitUrls().get(mole);
-    }
-
-    /** Best-effort art; a missing portrait leaves the glyph in place. */
-    private async loadPortraits(): Promise<void> {
-        const species: Record<MoleKind, string> = { diglett: 'Diglett', dugtrio: 'Dugtrio' };
-        await Promise.all(
-            (Object.keys(species) as MoleKind[]).map(async kind => {
-                // No portrait: the glyph stays.
-                const url = await loadSpeciesPortraitUrl(this.portraits, speciesPortrait(species[kind]));
-                if (!url || this.destroyRef.destroyed) return;
-                this.portraitUrls.update(map => new Map(map).set(kind, url));
-            }),
-        );
+        return this.art.url(speciesPortrait(MOLE_SPECIES[mole])) ?? undefined;
     }
 
     private tierLine(tier: string, itemId: string | null, money: number): string {

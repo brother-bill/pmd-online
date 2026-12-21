@@ -46,7 +46,7 @@ async function reloadsInto(page: Page, act: () => Promise<void>): Promise<void> 
  */
 async function openSettings(page: Page) {
     await page.getByRole('option', { name: /^settings$/i }).click();
-    const settings = page.locator('app-audio-settings-dialog');
+    const settings = page.locator('app-settings-dialog');
     await settings.getByRole('tab', { name: 'Account', exact: true }).click();
     await expect(settings.locator('app-save-slots-section')).toBeVisible();
     return settings;

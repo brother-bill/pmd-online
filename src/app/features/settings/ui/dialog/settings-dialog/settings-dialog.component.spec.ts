@@ -26,7 +26,7 @@ import { ControlsDialogComponent } from '../controls-dialog/controls-dialog.comp
 import { CreditsDialogComponent } from '../../../../../shared/components/dialog/credits-dialog/credits-dialog.component';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { PAGE_RELOAD } from '../../../../../shared/lib/page/page-reload';
-import { AudioSettingsDialogComponent } from './audio-settings-dialog.component';
+import { SettingsDialogComponent } from './settings-dialog.component';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { SaveSlotsService } from '../../../services/save-slots.service';
 import { saveFileStub, saveSlotsStub } from '../../../services/save-slots.testing';
@@ -110,7 +110,7 @@ function configureSettings(
     });
     // The Minecraft row talks to api-time on its own (`minecraft-link-row.component.spec.ts`);
     // here its requests would reach the HttpTestingController the account tests answer call by call.
-    TestBed.overrideComponent(AudioSettingsDialogComponent, {
+    TestBed.overrideComponent(SettingsDialogComponent, {
         remove: { imports: [MinecraftLinkRowComponent] },
         add: { imports: [MinecraftLinkRowStubComponent] },
     });
@@ -139,7 +139,7 @@ function onTab(tab: SettingsTab): void {
 
 /** The strip's tab for `tab`, in the open Settings. */
 function tabButton(tab: SettingsTab): HTMLButtonElement {
-    return document.querySelector<HTMLButtonElement>(`app-audio-settings-dialog [role="tab"][id$="-tab-${tab}"]`)!;
+    return document.querySelector<HTMLButtonElement>(`app-settings-dialog [role="tab"][id$="-tab-${tab}"]`)!;
 }
 
 /** Click a tab in the open Settings, as a pointer would, and let it render. */
@@ -162,7 +162,7 @@ describe('Settings Always daytime', () => {
         settings = TestBed.inject(UiSettingsService);
         dialogs = TestBed.inject(DialogService);
         onTab('interface');
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
         box = document.querySelector<HTMLInputElement>('#always-daytime-toggle')!;
     });
@@ -263,7 +263,7 @@ describe('Settings Quick slots use instantly', () => {
         settings = TestBed.inject(UiSettingsService);
         dialogs = TestBed.inject(DialogService);
         onTab('controls');
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
         box = document.querySelector<HTMLInputElement>('#quick-slots-instant-toggle')!;
     });
@@ -320,7 +320,7 @@ describe('Settings Warn before moves that hit my team', () => {
         settings = TestBed.inject(UiSettingsService);
         dialogs = TestBed.inject(DialogService);
         onTab('controls');
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
         box = document.querySelector<HTMLInputElement>('#warn-friendly-fire-toggle')!;
     });
@@ -376,7 +376,7 @@ describe('Settings Chat Show / Hide', () => {
         settings = TestBed.inject(UiSettingsService);
         dialogs = TestBed.inject(DialogService);
         onTab('interface');
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
     }
 
@@ -443,7 +443,7 @@ describe('Settings Reset chat position and size', () => {
         settings = TestBed.inject(UiSettingsService);
         dialogs = TestBed.inject(DialogService);
         onTab('interface');
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await stable();
     }
 
@@ -543,7 +543,7 @@ describe('Settings screen options', () => {
         settings = TestBed.inject(UiSettingsService);
         dialogs = TestBed.inject(DialogService);
         onTab(tab);
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
     }
 
@@ -685,9 +685,9 @@ describe('Settings has no developer section', () => {
         TestBed.overrideProvider(DEV_TOOLS_WITHOUT_FLAG, { useValue: true });
         expect(TestBed.inject(DebugToolsService).canUseDevTools()).toBe(true);
         dialogs = TestBed.inject(DialogService);
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
-        expect(document.querySelector('app-audio-settings-dialog')).not.toBeNull();
+        expect(document.querySelector('app-settings-dialog')).not.toBeNull();
         // On no tab: each is built only while it is up, so each is looked at.
         for (const tab of SETTINGS_TABS) {
             await showTab(tab);
@@ -718,7 +718,7 @@ describe('Settings Language', () => {
         settings = TestBed.inject(UiSettingsService);
         dialogs = TestBed.inject(DialogService);
         onTab('interface');
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
     }
 
@@ -875,7 +875,7 @@ describe('Settings rows: Up/Down walk, Left/Right adjust', () => {
         } });
         dialogs = TestBed.inject(DialogService);
         onTab('audio');
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
     });
 
@@ -959,7 +959,7 @@ describe('Settings Mute when the tab is in the background', () => {
         } });
         dialogs = TestBed.inject(DialogService);
         onTab('audio');
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
         box = document.querySelector<HTMLInputElement>('#mute-in-background-toggle')!;
     });
@@ -1029,13 +1029,13 @@ describe('Settings keeps one height across its tabs', () => {
     let events: Subject<{ type: string; action: string }>;
     let dialogs: DialogService;
 
-    const frame = (): HTMLElement => document.querySelector<HTMLElement>('app-audio-settings-dialog app-pmd-dialog-frame')!;
+    const frame = (): HTMLElement => document.querySelector<HTMLElement>('app-settings-dialog app-pmd-dialog-frame')!;
 
     beforeEach(async () => {
         events = new Subject();
         configureSettings(vi.fn(), events);
         dialogs = TestBed.inject(DialogService);
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
     });
 
@@ -1053,12 +1053,12 @@ describe('Settings keeps one height across its tabs', () => {
             await showTab(tab);
             expect(frame().classList.contains('settings-wide'), tab).toBe(true);
             expect(frame().classList.contains('scroll-child'), tab).toBe(true);
-            expect(document.querySelector('app-audio-settings-dialog [role="tabpanel"]')!.hasAttribute('data-pmd-scroll-region'), tab).toBe(true);
+            expect(document.querySelector('app-settings-dialog [role="tabpanel"]')!.hasAttribute('data-pmd-scroll-region'), tab).toBe(true);
         }
     });
 
     it("sizes that layout to the frame's own viewport cap, and leaves phone fill mode alone", () => {
-        const source = readFileSync('src/app/features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component.ts', 'utf8');
+        const source = readFileSync('src/app/features/settings/ui/dialog/settings-dialog/settings-dialog.component.ts', 'utf8');
         const frameSource = readFileSync('src/app/shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component.ts', 'utf8');
         const rule = /app-pmd-dialog-frame\.settings-wide:not\(\.pmd-frame-fill\)\s*\{\s*height:\s*([^;]+);\s*\}/.exec(source);
         expect(rule).not.toBeNull();
@@ -1081,7 +1081,7 @@ describe('Settings Change controls', () => {
         configureSettings(registerAction, events);
         dialogs = TestBed.inject(DialogService);
         onTab('controls');
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
         button = document.querySelector<HTMLButtonElement>('button.change-controls')!;
     });
@@ -1110,7 +1110,7 @@ describe('Settings Change controls', () => {
         expect(open.mock.calls[0][0]).toBe(ControlsDialogComponent);
         expect(document.querySelector('app-controls-dialog')).not.toBeNull();
         // Settings is still mounted underneath, so closing Controls lands back in it.
-        expect(document.querySelector('app-audio-settings-dialog')).not.toBeNull();
+        expect(document.querySelector('app-settings-dialog')).not.toBeNull();
         expect(document.querySelectorAll('.pmd-dialog-pane')).toHaveLength(2);
     });
 
@@ -1144,7 +1144,7 @@ describe('Settings Credits', () => {
         configureSettings(registerAction, events);
         dialogs = TestBed.inject(DialogService);
         onTab('help');
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
         button = document.querySelector<HTMLButtonElement>('button.credits-open')!;
     });
@@ -1177,7 +1177,7 @@ describe('Settings Credits', () => {
         document.querySelector<HTMLButtonElement>('app-credits-dialog [data-pmd-frame-close]')!.click();
         await TestBed.inject(ApplicationRef).whenStable();
         expect(document.querySelector('app-credits-dialog')).toBeNull();
-        expect(document.querySelector('app-audio-settings-dialog')).not.toBeNull();
+        expect(document.querySelector('app-settings-dialog')).not.toBeNull();
     });
 
     it('is in the d-pad walk and A activates it', async () => {
@@ -1211,7 +1211,7 @@ describe('Settings Discord', () => {
         registerAction = vi.fn();
         configureSettings(registerAction, events);
         dialogs = TestBed.inject(DialogService);
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
         link = document.querySelector<HTMLAnchorElement>('[data-testid="settings-discord-link"]')!;
     });
@@ -1254,7 +1254,7 @@ describe('Settings private sign-in methods', () => {
     const twitch: AuthIdentity = { ...google, provider: 'twitch', displayName: 'Streamer', email: null };
     let events: Subject<{ type: string; action: string }>;
     let dialogs: DialogService;
-    let settings: AudioSettingsDialogComponent;
+    let settings: SettingsDialogComponent;
     let account: {
         accountVersion: number;
         isSignedIn: ReturnType<typeof signal<boolean>>;
@@ -1280,7 +1280,7 @@ describe('Settings private sign-in methods', () => {
         await TestBed.inject(ApplicationRef).whenStable();
     };
     const unlinkButtons = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>('.identity-list button')];
-    const linkButton = (provider: string): HTMLButtonElement | undefined => [...document.querySelectorAll<HTMLButtonElement>('app-audio-settings-dialog button')]
+    const linkButton = (provider: string): HTMLButtonElement | undefined => [...document.querySelectorAll<HTMLButtonElement>('app-settings-dialog button')]
         .find(button => button.textContent?.trim() === `Link ${provider}` || button.getAttribute('aria-label') === `Link ${provider}`);
 
     beforeEach(async () => {
@@ -1297,7 +1297,7 @@ describe('Settings private sign-in methods', () => {
         TestBed.overrideProvider(PmdAuthService, { useValue: account });
         TestBed.overrideProvider(BrobotTransferService, { useValue: transfer });
         dialogs = TestBed.inject(DialogService);
-        settings = dialogs.open(AudioSettingsDialogComponent).componentInstance!;
+        settings = dialogs.open(SettingsDialogComponent).componentInstance!;
         await settle();
     });
 
@@ -1379,7 +1379,7 @@ describe('Settings private sign-in methods', () => {
         legacy!.click();
         await settle();
         expect(transfer.startTwitchLink).toHaveBeenCalledOnce();
-        expect(document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')?.textContent).toBe('transfer.link.start.offline');
+        expect(document.querySelector('app-settings-dialog .chat-hint[role=status]')?.textContent).toBe('transfer.link.start.offline');
     });
     it('gates Google identity linking and retains transfer linking when Twitch sign-in is disabled', async () => {
         account.identities.set([google]);
@@ -1389,7 +1389,7 @@ describe('Settings private sign-in methods', () => {
         linkButton('Twitch')!.click();
         await settle();
         expect(transfer.startTwitchLink).toHaveBeenCalledOnce();
-        expect(document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')?.textContent).toBe('transfer.link.start.offline');
+        expect(document.querySelector('app-settings-dialog .chat-hint[role=status]')?.textContent).toBe('transfer.link.start.offline');
         account.identities.set([twitch]);
         account.googleLinkAvailable.set(false);
         await settle();
@@ -1436,7 +1436,7 @@ describe('Settings private sign-in methods', () => {
                 await settle();
                 expect(document.activeElement).toBe(button);
                 expect(unlinkButtons()).toHaveLength(2);
-                const status = document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')!;
+                const status = document.querySelector('app-settings-dialog .chat-hint[role=status]')!;
                 expect(status.getAttribute('aria-live')).toBe('polite');
                 expect(status.textContent).toContain(en.accountMethods[key]);
             }
@@ -1452,7 +1452,7 @@ describe('Settings private sign-in methods', () => {
         document.querySelector<HTMLButtonElement>('app-confirm-dialog button')!.click();
         await settle();
         expect(document.activeElement?.id).toBe('signin-methods-title');
-        expect(document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')?.textContent).toContain('Twitch unlinked.');
+        expect(document.querySelector('app-settings-dialog .chat-hint[role=status]')?.textContent).toContain('Twitch unlinked.');
         expect(unlinkButtons()[0].disabled).toBe(true);
     });
 
@@ -1486,7 +1486,7 @@ describe('Settings private sign-in methods', () => {
         }
     });
     it('puts the Minecraft row straight after the Twitch one', () => {
-        const row = document.querySelector('app-audio-settings-dialog app-minecraft-link-row')!;
+        const row = document.querySelector('app-settings-dialog app-minecraft-link-row')!;
         const before: string[] = [];
         for (let node = row.previousElementSibling; node; node = node.previousElementSibling) {
             if (node.matches('h2')) before.push(node.textContent!.trim());
@@ -1526,7 +1526,7 @@ describe('Settings private sign-in methods', () => {
         http.expectOne('/api/auth/current-user').flush(oldAccount);
         await actual.sessionReady;
         dialogs = TestBed.inject(DialogService);
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         http.expectOne('/api/auth/providers').flush({ google: true, twitch: true });
         await settle();
         // Cookie flows need no bearer-redemption readiness flag.
@@ -1563,11 +1563,11 @@ describe('Settings private sign-in methods', () => {
             expect(actual.user()?.id).toBe(userId);
             expect(actual.identities()).toEqual([google, twitch]);
             expect(unlinkButtons()[0].getAttribute('aria-disabled')).toBe('true');
-            expect(document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')?.textContent).toBe('');
+            expect(document.querySelector('app-settings-dialog .chat-hint[role=status]')?.textContent).toBe('');
             currentRequest.flush({ ...nextAccount, identities: [twitch] });
             await settle();
             expect(actual.identities()).toEqual([twitch]);
-            expect(document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')?.textContent).toBe('Google unlinked.');
+            expect(document.querySelector('app-settings-dialog .chat-hint[role=status]')?.textContent).toBe('Google unlinked.');
             http.verify();
         } finally {
             if (!oldSettled) oldRequest.flush(oldAccount);
@@ -1594,7 +1594,7 @@ describe('Settings private sign-in methods', () => {
         account.identities.set([google]);
         release(action === 'unlink' ? 'unlinked' : 'offline');
         await settle();
-        expect(document.querySelector('app-audio-settings-dialog .chat-hint[role=status]')?.textContent).toBe('');
+        expect(document.querySelector('app-settings-dialog .chat-hint[role=status]')?.textContent).toBe('');
     });
     it('does not unlink a different account after replacement while confirmation is open', async () => {
         unlinkButtons()[1].click();
@@ -1624,11 +1624,11 @@ describe('Settings tabs', () => {
         expect(registration).toBeDefined();
         events.next({ type: 'down', action: registration![0] });
     };
-    const panel = (): HTMLElement => document.querySelector<HTMLElement>('app-audio-settings-dialog [role="tabpanel"]')!;
+    const panel = (): HTMLElement => document.querySelector<HTMLElement>('app-settings-dialog [role="tabpanel"]')!;
     const selected = (): string | undefined =>
-        document.querySelector('app-audio-settings-dialog [role="tab"][aria-selected="true"]')?.id.replace(/^.*-tab-/, '');
+        document.querySelector('app-settings-dialog [role="tab"][aria-selected="true"]')?.id.replace(/^.*-tab-/, '');
     const open = async (): Promise<void> => {
-        dialogs.open(AudioSettingsDialogComponent);
+        dialogs.open(SettingsDialogComponent);
         await TestBed.inject(ApplicationRef).whenStable();
     };
 
@@ -1649,7 +1649,7 @@ describe('Settings tabs', () => {
     });
 
     it('is one labelled tablist of six, Account first, and opens on it', () => {
-        const list = document.querySelector('app-audio-settings-dialog [role="tablist"]')!;
+        const list = document.querySelector('app-settings-dialog [role="tablist"]')!;
         expect(list.getAttribute('aria-label')).toBe('story.settings.tabs.label');
         const tabs = [...list.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
         expect(tabs.map(tab => tab.id.replace(/^.*-tab-/, ''))).toEqual([...SETTINGS_TABS]);
@@ -1729,7 +1729,7 @@ describe('Settings tabs', () => {
         const open = vi.spyOn(dialogs, 'open').mockReturnValue(undefined as never);
         const action = document.querySelector<HTMLButtonElement>('[data-testid="settings-account-action"]')!;
         // jsdom measures no frame, so the dialog keeps its wide layout: the rail.
-        expect(document.querySelector('app-audio-settings-dialog [role="tablist"]')?.getAttribute('aria-orientation')).toBe('vertical');
+        expect(document.querySelector('app-settings-dialog [role="tablist"]')?.getAttribute('aria-orientation')).toBe('vertical');
         tabButton('account').focus();
         // Right leaves the rail for the panel beside it; Up comes back.
         pad(LibGamepadButton.DPAD_RIGHT);
@@ -1752,7 +1752,7 @@ describe('Settings tabs', () => {
 
     it('reads the Controls reference from the pack, bindings for the device in hand', async () => {
         await showTab('controls');
-        const list = document.querySelector('app-audio-settings-dialog ul.controls')!;
+        const list = document.querySelector('app-settings-dialog ul.controls')!;
         expect(list.getAttribute('aria-label')).toBe('Control reference');
         const rows = () =>
             [...list.querySelectorAll('li')].map(li => [

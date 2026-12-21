@@ -23,7 +23,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
+import { SETTINGS_DIALOG } from '../../../../core/dialogs/settings.dialog';
 import { StatusPanelDialogComponent } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
 import { TeamManagementDialogComponent } from '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
 import { WorldRosterDialogComponent } from '../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
@@ -1416,7 +1416,7 @@ describe('hub menu — Settings', () => {
             for (let i = 0; i < 5; i++) key('ArrowDown');
             expect(row()?.classList).toContain('selected');
             key('Enter');
-            expect(openDialog).toHaveBeenLastCalledWith(AUDIO_SETTINGS_DIALOG);
+            expect(openDialog).toHaveBeenLastCalledWith(SETTINGS_DIALOG);
             expect(root.querySelector('.ground-menu')).toBeNull();
             pad.next({ type: 'down', action: 'hubMenuToggle' });
             pad.next({ type: 'down', action: 'hubMenuUp' });
@@ -1428,7 +1428,7 @@ describe('hub menu — Settings', () => {
             key('Escape');
             row()!.click();
             expect(openDialog).toHaveBeenCalledTimes(3);
-            expect(openDialog).toHaveBeenLastCalledWith(AUDIO_SETTINGS_DIALOG);
+            expect(openDialog).toHaveBeenLastCalledWith(SETTINGS_DIALOG);
             await fixture.whenStable();
         } finally {
             fixture.destroy();

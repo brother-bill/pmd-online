@@ -61,7 +61,7 @@ import {
     type GameLanguage,
     isGameLanguage,
 } from '../../../../../shared/config/language.config';
-import { AUDIO_SETTINGS_DIALOG } from '../../../../../core/dialogs/audio-settings.dialog';
+import { SETTINGS_DIALOG } from '../../../../../core/dialogs/settings.dialog';
 import { injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
 
@@ -99,7 +99,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
  * `change` event); touch drags the thumb.
  */
 @Component({
-    selector: 'app-audio-settings-dialog',
+    selector: 'app-settings-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
@@ -1060,11 +1060,11 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
         `,
     ],
 })
-export class AudioSettingsDialogComponent {
-    static readonly dialogKey = AUDIO_SETTINGS_DIALOG;
+export class SettingsDialogComponent {
+    static readonly dialogKey = SETTINGS_DIALOG;
 
     protected readonly inputDevice = inject(InputDeviceService);
-    protected readonly dialogRef = injectDialogRef(AUDIO_SETTINGS_DIALOG);
+    protected readonly dialogRef = injectDialogRef(SETTINGS_DIALOG);
     private readonly tabMemory = inject(SettingsTabMemory);
 
     /**
@@ -1556,9 +1556,9 @@ export class AudioSettingsDialogComponent {
     }
 }
 
-/** `AUDIO_SETTINGS_DIALOG` is this component. Provided once, in `app.config.ts`. */
-export function provideAudioSettingsDialog(): Provider {
-    return provideDialog(AudioSettingsDialogComponent);
+/** `SETTINGS_DIALOG` is this component. Provided once, in `app.config.ts`. */
+export function provideSettingsDialog(): Provider {
+    return provideDialog(SettingsDialogComponent);
 }
 
 /** One row of the Controls reference: the action's name, and a binding per device (null: none there). */
