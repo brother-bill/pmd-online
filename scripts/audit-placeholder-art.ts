@@ -12,9 +12,10 @@
  *   1. every furniture row with no `baseTexture` (the labelled primitives,
  *      doc 22 §8) — none since `floor_tiles` got its art on 2026-11-18;
  *   2. every sheet key the app NAMES that `objects/manifest.json` does not
- *      list — checked against the doc 31 §2.2 batch-2 swatch strips waiting
- *      on the D5 exporter, the structures' default interior sheets
- *      (`home-style.config.ts`), the starter tents (`starter-home.config.ts`)
+ *      list — checked against the animated swatch strips the registry offers
+ *      (`SHEET_SWATCH_ROWS`; the retired walls and the still floors wait on no art), the
+ *      structures' default interior sheets (`home-style.config.ts`), the
+ *      starter tents (`starter-home.config.ts`)
  *      and `SHADOW_SHEET`, the drop shadow every
  *      standing prop sits on. These never 404: `SheetLoaderService` only requests keys
  *      its manifest carries, so they fall back in silence;
@@ -166,7 +167,10 @@ function scanItemTextures(source: string): string[] {
 /**
  * The sheet-backed swatch rows (doc 31 §2.2). `SHEET_SWATCH_ROWS` is a flat
  * array of object literals, so each `slug:` starts a row and the three fields
- * the ledger wants follow it before the next one does.
+ * the ledger wants follow it before the next one does. Only that array:
+ * `RETIRED_SHEET_SWATCH_ROWS` (two walls, never offered) and
+ * `STILL_FLOOR_SWATCH_ROWS` (three floors whose still tile is their art)
+ * wait on no strip (owner 2026-12-21, #7148 item 5).
  */
 function scanSwatchSheets(source: string): SheetLedgerInput[] {
     const block = source.match(/SHEET_SWATCH_ROWS: readonly SheetSwatchRow\[\] = \[([\s\S]*?)\n\];/)?.[1];
@@ -191,7 +195,7 @@ function scanSwatchSheets(source: string): SheetLedgerInput[] {
             fallback: 'draws its static atlas twin',
         });
     }
-    if (rows.length < 6) stale(`only ${rows.length} sheet swatch rows found`);
+    if (rows.length < 3) stale(`only ${rows.length} sheet swatch rows found`);
     return rows;
 }
 
@@ -210,14 +214,15 @@ function scanShadowSheet(source: string): SheetLedgerInput {
 
 /**
  * The structures' default interior sheets (ticket #1583): every
- * `sheet: 'Floor_Home_…'` / `'Wall_Home_…'` in `HOME_STYLES`. Two per style,
- * four styles; fewer means the file changed shape under the scan.
+ * `sheet: 'Floor_Home_…'` / `'Wall_Home_…'` in `HOME_STYLES`. Two per style
+ * for the tent and the house (the dome and the hut draw atlas tiles and name
+ * no sheet since 2026-12-19); fewer means the file changed shape under the scan.
  */
 function scanHomeStyleSheets(source: string): SheetLedgerInput[] {
     const sheets = [
         ...source.matchAll(/\bsheet:\s*'((?:Floor|Wall)_Home_[A-Za-z]+\.None)'/g),
     ].map(m => m[1]);
-    if (sheets.length < 8) stale(`only ${sheets.length} home style sheets in ${HOME_STYLE_SRC}`);
+    if (sheets.length < 4) stale(`only ${sheets.length} home style sheets in ${HOME_STYLE_SRC}`);
     return homeStyleSheetRows(sheets);
 }
 
