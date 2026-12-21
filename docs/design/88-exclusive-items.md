@@ -512,8 +512,8 @@ is 520.
   it, and it draws no RNG: both golden replays are unchanged. A sticky pile
   does not work from the bag, as in Explorers of Sky. A party run's escort
   client is left out for now: its max HP crosses floors in the shared carry
-  without the record, so a grant would be added on every floor. EX-1e, which
-  brings the party's sets to the floor host, takes it in. A dungeon Kecleon
+  without the record, so a grant would be added on every floor. EX-1e
+  brought the party's sets in and left the escort out too (§11.3). A dungeon Kecleon
   refuses exclusive items (EX-1a), so the only ways out of the bag in a run
   are putting one down, a Trip Trap and the collapse cut (and a swap, once
   EX-2 builds the Swap Shop).
@@ -595,6 +595,69 @@ chokepoint: 211 items, 176 `typeAbsorb`, 19 `statusImmunity`, 11
   afflictions, still takes Reflect and a recharge), Impish Band (a roll that
   crits Machop does not crit it with the Band), Tuft Bow (Growl leaves
   Swablu's Attack) and Silver Veil (a foe striking Lugia pays Pressure's PP).
+### As built (EX-1e, 2026-12-21, parent #7091)
+
+EX-1e brings the party's items into the hook (§3 Co-op, §9 Q2; doc 91 §6).
+Every compatible Pokémon on the team is helped, the other players' included,
+and copies held by two players are one item.
+
+- **On the wire: a message, not a presence field.** `exSet`
+  (`EXCLUSIVE_SET_ACTION`, `ExclusiveSetPayload` in `protocol.ts`) carries the
+  player's set and the roster id of its leader. Presence goes out every
+  100 ms and a set is up to 128 entries that change a few times a run, so the
+  weather's precedent (presence `wab`, a short string read every tick) did not
+  fit. The set is broadcast when it changes (`publishExclusiveSet` sends
+  nothing for a recompute that finds the same set) and sent, targeted, to a
+  peer as it joins or rejoins (`onPeerJoin`). It is party-only: not in
+  `WORLD_ACTIONS` or `WORLD_PRESENCE_KEYS` (`protocol-surface.spec.ts`).
+- **On receive.** `parseExclusiveSetMessage` reads the set through
+  `parseExclusiveBagSet` and refuses the whole message on one bad entry.
+  `PartyExclusiveSets` (`multiplayer/lib/party-exclusive-set.ts`, pure) keeps
+  each peer's last set and drops it as the peer leaves. An empty set is kept
+  as no set, so an older peer that sends nothing reads the same as an empty
+  bag.
+- **Who counts.** `PartySessionService.runExclusiveSets` returns the peers
+  whose presence stands in a dungeon, the same one as this player's when
+  both say which. A player who went back to town stops helping without
+  having to send anything.
+- **Into the hook.** `exclusiveSetFor(own, others)` is the set the hook reads
+  for one player's bodies: that player's own set whole, plus every other
+  player's non-egg items. An egg entry is the one with a `rosterId`, so a
+  peer's egg entry never goes in (doc 91 §6: roster ids are unique only
+  within one save), and a peer's egg item sent without one is a name no egg
+  test matches. `TurnEngine.syncExclusiveGrants` reads the party through
+  `ExclusiveBagSource.party`, tells the session this player's own set through
+  `publish`, and adds the party's sets to the key it caches on.
+- **Each screen applies the grant to its own bodies.** Those bodies own their
+  stats, and presence (`atk`/`def`/`spa`/`spd`, `maxHp`) and the combat sheet
+  already carry the granted numbers to the mirrors.
+- **The mirrors.** Each screen gives a teammate's mirror the record of the
+  same grant by the same rule, worked out from the owner's side (the owner's
+  set whole, everyone else's non-egg items, its leader's roster id for the
+  egg test): `recordMirrorExclusiveGrant` in `remote-peer-entity.ts`. It
+  sets `stats.exclusiveGrant` and moves no stat, because moving the numbers
+  as well would count the grant twice. The floor host is the reader: a
+  capped sheet (`applyCombatSheet`) rebuilds the body from its species, and
+  adds the bag's max HP back from the record (the four stats come back
+  through `combatBonuses`). Each non-stat kind will read the same record
+  when EX-6 wires it.
+- **Behavior (decided).** A party run's escort client is still left out
+  (§11.3). Its max HP crosses floors in the shared carry
+  (`EscortLiveState`) without the record of what the bag gave it, so a
+  grant would be added again on every floor. Taking it in means carrying
+  that record in the shared state, which is in the floor hash and the
+  snapshot.
+- **Verified.** `party-exclusive-set.spec.ts` (the union and the per-owner egg
+  rule), `exclusive-bag-hook.spec.ts` (the union through the hook),
+  `exclusive-bag-hook.engine.spec.ts` (a guest's Grass Silk raises the host
+  leader's stats, one copy across players adds nothing, a guest's item
+  comes off as its set changes, another player's egg item never helps, the
+  player's own set is what gets published, and a host mirror carries a guest
+  Pokémon's grants with its numbers left to presence),
+  `remote-peer-entity.spec.ts` (the record and the capped sheet's max HP),
+  `parse-exclusive-bag.spec.ts` (a malformed set refused whole) and
+  `party-session-exclusive-set.spec.ts` (sent on change, on a join and a
+  rejoin, dropped on leave, read only in the same dungeon).
 
 ## §9 The first plan's questions, answered by the rule
 
@@ -682,3 +745,12 @@ built.
   stars.
 - none (settled in the item's own build ticket, EX-6 to EX-8) **Names.** Serebii calls Value Ruff "Playful Ruff". The table keeps the
   wiki's names, which come with ROM ids.
+
+### 11.3 Co-op
+
+- #7091 **The party escort client.** The bag hook still skips it in a party
+  run (`DungeonScene.exclusiveMember`), as EX-1b and EX-1e left it: its max
+  HP crosses floors in `EscortLiveState` without the record of what the bag
+  gave it. The fix carries `exclusiveGrant` in the shared escort carry (the
+  floor hash and the snapshot with it), and then every screen can apply the
+  party's non-egg items to it, since the union is the same on every screen.

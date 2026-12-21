@@ -1,4 +1,4 @@
-import type { ZonePresenceFields } from './protocol';
+import type { ExclusiveSetPayload, ZonePresenceFields } from './protocol';
 import { MAX_VOTE_OPTIONS } from './party-vote';
 import type { MeshMember } from './party-mesh';
 import type { PartyVoteMessage } from './party-vote';
@@ -2716,6 +2716,20 @@ export function parseExclusiveBagSet(raw: unknown): ExclusiveBagEntry[] | null {
         if (item === null || bad(rosterId)) return null;
         return rosterId === undefined ? { item } : { item, rosterId };
     });
+}
+
+/**
+ * A peer's `exSet` message (EX-1e, `ExclusiveSetPayload`): its set, through
+ * `parseExclusiveBagSet` and refused WHOLE when the set is (one bad entry
+ * spends the message, never a part of it), and its leader's roster id, a
+ * label. Anything else in the record is dropped.
+ */
+export function parseExclusiveSetMessage(raw: unknown): ExclusiveSetPayload | null {
+    if (!isRecord(raw)) return null;
+    const set = parseExclusiveBagSet(raw['set']);
+    const leader = optional(raw['leader'], v => id(v));
+    if (set === null || bad(leader)) return null;
+    return leader === undefined ? { set } : { set, leader };
 }
 
 // ─── friend plots (doc 22 §6.4) ───

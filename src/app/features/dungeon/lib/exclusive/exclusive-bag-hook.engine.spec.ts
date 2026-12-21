@@ -7,7 +7,9 @@ vi.mock('phaser', async () =>
 );
 
 import { TestBed } from '@angular/core/testing';
-import { TurnEngine, type ExclusiveBagSource } from '../turn-system/turn-engine';
+import { TurnEngine, type ExclusiveBagSource, type PartyMemberExclusiveSet } from '../turn-system/turn-engine';
+import { RemotePeerEntity } from '../turn-system/remote-peer-entity';
+import type { ExclusiveBagEntry } from '../../../../shared/lib/items/exclusive-bag-set';
 import { EntityGrid } from '../turn-system/entity-grid';
 import { createEntityStats } from '../turn-system/entity-stats-factory';
 import { DungeonTurnStore } from '../turn-system/dungeon-turn.store';
@@ -42,6 +44,12 @@ function fixture(opts: {
     /** false: the scene left the hook off (a dojo bout). */
     hook?: boolean;
     leaderStats?: EntityStats;
+    /** The other players' sets (EX-1e), read on every sync. */
+    party?: () => PartyMemberExclusiveSet[];
+    /** Told this player's own set (EX-1e). */
+    publish?: (set: readonly ExclusiveBagEntry[], leader: string | null) => void;
+    /** Teammates' mirrors standing on the grid. */
+    mirrors?: RemotePeerEntity[];
 }) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({});
@@ -100,6 +108,7 @@ function fixture(opts: {
         grid.add(ally);
         allies.set(spec.id, ally);
     });
+    for (const mirror of opts.mirrors ?? []) grid.add(mirror);
     const engine: TurnEngine = new TurnEngine(
         store,
         grid,
@@ -125,6 +134,8 @@ function fixture(opts: {
     const source: ExclusiveBagSource = {
         bindings: opts.bindings ?? [],
         member: body => ({ rosterId: body.isPlayer ? LEADER_ROSTER_ID : body.id }),
+        ...(opts.party ? { party: opts.party } : {}),
+        ...(opts.publish ? { publish: opts.publish } : {}),
     };
     if (opts.hook !== false) engine.setExclusiveBag(source);
     return { engine, store, player, allies };
@@ -312,5 +323,118 @@ describe('the exclusive bag hook in a dungeon run (doc 88 §3, EX-1b)', () => {
             await next.engine.run();
             expect(vitals(next.player.stats)).toEqual(withItems);
         }
+    });
+});
+
+/**
+ * The co-op set (EX-1e, doc 88 §3 Co-op, §9 Q2): the other players' sets come
+ * in through `ExclusiveBagSource.party` (the party channel's
+ * `runExclusiveSets`), this player's goes out through `publish`, and a
+ * teammate's mirror is given the record of the grant its owner applies.
+ */
+describe('the exclusive bag hook in a party dungeon (EX-1e)', () => {
+    it('raises the host leader\'s stats with a guest\'s Grass Silk, and one copy across players adds nothing', async () => {
+        const guest: PartyMemberExclusiveSet = { peerId: 'guest', set: [{ item: 'grass_silk' }], leader: 'guest-lead' };
+        const f = fixture({ leader: 'Bulbasaur', party: () => [guest] });
+        const before = vitals(f.player.stats);
+
+        await f.engine.run();
+
+        expect(vitals(f.player.stats)).toEqual({ ...before, spAtk: before.spAtk + 10, spDef: before.spDef + 7 });
+        expect(f.player.stats.exclusiveGrant).toEqual({ spAtk: 10, spDef: 7 });
+
+        const both = fixture({ leader: 'Bulbasaur', party: () => [guest] });
+        const bothBefore = vitals(both.player.stats);
+        both.store.addToInventory('grass_silk', 1);
+        await both.engine.run();
+        expect(vitals(both.player.stats)).toEqual({
+            ...bothBefore,
+            spAtk: bothBefore.spAtk + 10,
+            spDef: bothBefore.spDef + 7,
+        });
+    });
+
+    it('takes a guest\'s item off when its set changes or the guest leaves', async () => {
+        let party: PartyMemberExclusiveSet[] = [{ peerId: 'guest', set: [{ item: 'grass_silk' }], leader: null }];
+        const f = fixture({
+            leader: 'Bulbasaur',
+            party: () => party,
+            actions: [{ type: 'wait' }, { type: 'wait' }],
+        });
+        const before = vitals(f.player.stats);
+        let sawSilk = false;
+        const wait = f.player.waitForAction;
+        f.player.waitForAction = () => {
+            // First prompt: the Silk is on. Then the guest goes.
+            if (!sawSilk) {
+                sawSilk = f.player.stats.spAtk === before.spAtk + 10;
+                party = [];
+            }
+            return wait();
+        };
+
+        await f.engine.run();
+
+        expect(sawSilk).toBe(true);
+        expect(vitals(f.player.stats)).toEqual(before);
+        expect(f.player.stats.exclusiveGrant).toBeUndefined();
+    });
+
+    it('never helps a member with another player\'s egg item, even under a roster id two saves share', async () => {
+        const f = fixture({
+            leader: 'Charmander',
+            allies: [{ id: 'elekid-1', species: 'Elekid' }],
+            party: () => [{ peerId: 'guest', set: [{ item: 'yellow_jewel', rosterId: 'elekid-1' }], leader: 'elekid-1' }],
+        });
+        const max = ally(f, 'elekid-1').stats.maxHp;
+
+        await f.engine.run();
+
+        expect(ally(f, 'elekid-1').stats.maxHp).toBe(max);
+    });
+
+    it('publishes this player\'s own set and leader, never the party\'s union', async () => {
+        const publish = vi.fn();
+        const f = fixture({
+            leader: 'Bulbasaur',
+            allies: [{ id: 'elekid-1', species: 'Elekid' }],
+            bindings: [{ itemId: 'yellow_jewel', rosterId: 'elekid-1' }],
+            party: () => [{ peerId: 'guest', set: [{ item: 'white_silk' }], leader: null }],
+            publish,
+        });
+        f.store.addToInventory('grass_silk', 1);
+        f.store.addToInventory('yellow_jewel', 1);
+
+        await f.engine.run();
+
+        expect(publish).toHaveBeenLastCalledWith(
+            [{ item: 'grass_silk' }, { item: 'yellow_jewel', rosterId: 'elekid-1' }],
+            LEADER_ROSTER_ID,
+        );
+    });
+
+    it('gives a guest Pokémon\'s mirror the record of its grants and leaves its numbers to presence', async () => {
+        // The guest's leader is a Chikorita (Grass) and an Elekid bound to
+        // its owner's Yellow Jewel; the host holds the Grass Silk.
+        const chikorita = new RemotePeerEntity('guest-a', 'Chikorita', 10, { x: 30, y: 30 });
+        const elekid = new RemotePeerEntity('guest-b', 'Elekid', 10, { x: 34, y: 30 });
+        const numbers = [vitals(chikorita.stats), vitals(elekid.stats)];
+        const f = fixture({
+            leader: 'Charmander',
+            mirrors: [chikorita, elekid],
+            party: () => [
+                { peerId: 'guest-a', set: [], leader: 'chiko-1' },
+                { peerId: 'guest-b', set: [{ item: 'yellow_jewel', rosterId: 'elekid-9' }], leader: 'elekid-9' },
+            ],
+        });
+        f.store.addToInventory('grass_silk', 1);
+
+        await f.engine.run();
+
+        expect(chikorita.stats.exclusiveGrant).toEqual({ spAtk: 10, spDef: 7 });
+        expect(elekid.stats.exclusiveGrant).toEqual({ maxHp: 10 });
+        // Presence and the combat sheet carry the owner's granted numbers;
+        // the host moving them too would count the grant twice.
+        expect([vitals(chikorita.stats), vitals(elekid.stats)]).toEqual(numbers);
     });
 });

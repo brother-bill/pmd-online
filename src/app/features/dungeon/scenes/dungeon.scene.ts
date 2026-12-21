@@ -4015,9 +4015,18 @@ export class DungeonScene extends BaseScene {
         if (continuesFloor) this.turnEngine.continueFloor();
         // The bag's exclusive items (doc 88 §3, EX-1b): every dungeon floor
         // and boss floor, escort clients included, but never a dojo bout or
-        // a spar, whose fighters are the ruleset's.
+        // a spar, whose fighters are the ruleset's. In a party the other
+        // players' sets come in and ours goes out on the party channel
+        // (EX-1e); solo the session has no sets and keeps ours for later.
         this.turnEngine.setExclusiveBag(
-            this.run.isDojo() ? null : { bindings: exclusiveBindings, member: body => this.exclusiveMember(body) },
+            this.run.isDojo()
+                ? null
+                : {
+                      bindings: exclusiveBindings,
+                      member: body => this.exclusiveMember(body),
+                      party: () => this.session.runExclusiveSets(),
+                      publish: (set, leader) => this.session.publishExclusiveSet(set, leader),
+                  },
         );
         // Move ranks (doc 87 §3.4): the run's ledger earns on this engine,
         // and a floor the party just walked onto earns its per-floor share
@@ -10273,10 +10282,10 @@ export class DungeonScene extends BaseScene {
      * leader and a roster ally by roster id (an ally's body id IS its roster
      * id), anyone else (a story guest, a fresh recruit) as nobody's.
      *
-     * A party run's escort client is left out until the party's sets reach
-     * the floor host (EX-1e): its max HP crosses floors in the shared carry
-     * (`floorSync.carriedEscort`) without the record of what the bag gave it,
-     * so a grant would be added again on every floor.
+     * A party run's escort client is left out (doc 88 §11.3, still so after
+     * EX-1e brought the party's sets in): its max HP crosses floors in the
+     * shared carry (`floorSync.carriedEscort`) without the record of what the
+     * bag gave it, so a grant would be added again on every floor.
      */
     private exclusiveMember(body: DungeonEntity): { rosterId: string | null } | null {
         if (body.isPlayer) return { rosterId: this.leaderEntry?.id ?? null };
