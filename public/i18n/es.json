@@ -17414,7 +17414,8 @@
                     "name-long": "El nombre puede tener como mucho {{max}} caracteres.",
                     "name-not-allowed": "Ese nombre no se puede usar. Usa letras, números, espacios y ' - . &, y empieza y termina con una letra o un número.",
                     "tag-not-allowed": "La sigla tiene de {{min}} a {{max}} letras o números."
-                }
+                },
+                "low-pair": "Estos dos colores se parecen; el símbolo se verá como un contorno."
             },
             "card": {
                 "loading": "Leyendo la ficha del Gremio…",
@@ -17553,7 +17554,8 @@
                 "offline": "No se pudo contactar con el servidor. Revisa tu conexión y vuelve a intentarlo.",
                 "invalid-response": "No se pudo leer la respuesta del servidor. Actualiza el juego.",
                 "unavailable": "El Registro de Gremios no está disponible ahora. Vuelve a intentarlo más tarde."
-            }
+            },
+            "lampkeepers-emblem": "El Gremio de los Fareros"
         },
         "playerStories": {
             "editor": {

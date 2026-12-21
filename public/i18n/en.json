@@ -18726,7 +18726,8 @@
                     "name-long": "A name can be at most {{max}} characters.",
                     "name-not-allowed": "That name can't be used. Use letters, numbers, spaces and ' - . &, starting and ending with a letter or number.",
                     "tag-not-allowed": "A tag is {{min}} to {{max}} letters or numbers."
-                }
+                },
+                "low-pair": "These two colors are close; the symbol shows as an outline."
             },
             "card": {
                 "loading": "Reading the Guild's card…",
@@ -18865,7 +18866,8 @@
                 "offline": "Could not reach the server. Check your connection and try again.",
                 "invalid-response": "The server's answer could not be read. Please update the game.",
                 "unavailable": "The Guild Roll is not available right now. Please try again later."
-            }
+            },
+            "lampkeepers-emblem": "The Lampkeepers' Guild"
         },
         "playerStories": {
             "editor": {

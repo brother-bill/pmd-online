@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { appSourceFiles, appSourceText } from '../../../testing/app-sources';
 import { describe, expect, it } from 'vitest';
+import { GUILD_EMBLEM_COLORS } from '@singularity/pmd-contracts';
+import { GUILD_EMBLEM_COLOR_FILLS } from '../../features/town/config/guild-emblem-art';
 import { DHUD_LOG_DANGER, DHUD_LOG_FOE, DHUD_PANEL_BG, PMD_GOLD, PMD_INFO } from './ui-colours.config';
 
 /**
@@ -66,6 +68,14 @@ describe('semantic colour tokens (UI audit #9)', () => {
 
     it('mirrors the HUD panel blue the move cards mix their tint into', () => {
         expect(DHUD_PANEL_BG).toBe(token('dhud-panel-bg'));
+    });
+
+    it.each([...GUILD_EMBLEM_COLORS])('mirrors the guild emblem swatch --pmd-emblem-%s for the canvas at the same value', id => {
+        expect(GUILD_EMBLEM_COLOR_FILLS[id]).toBe(token(`pmd-emblem-${id}`));
+    });
+
+    it('draws the emblem gold as --pmd-gold itself', () => {
+        expect(STYLES).toMatch(/^\s*--pmd-emblem-gold:\s*var\(--pmd-gold\);/m);
     });
 
     it.each(['pmd-info', 'pmd-ok', 'pmd-warn'])('spells --%s only in its definition', name => {

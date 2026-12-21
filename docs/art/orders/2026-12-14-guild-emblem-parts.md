@@ -14,6 +14,12 @@ every emblem draws the vector stand-in in
 `GuildEmblemComponent` already renders on the Guild Roll, the founding form
 and the player card._
 
+**Status (2026-12-21): drawn, approved and wired.** The owner approved the
+operator's redrawn parts ("this looks better") with one fix: a symbol did
+not sit at the visual middle of the star frame. The four strips are on the
+CDN under the names below, and the game draws them (wiring steps 1 to 6,
+below). The fix is the symbol offset table under "How the parts layer".
+
 ## The style
 
 - **Parts, not pictures**: 8 frame shapes and 12 symbols, each drawn at
@@ -76,9 +82,34 @@ cell size, nothing else:
 1. **The shape cell**, its keys drawn in the `primary` ramp.
 2. **The symbol cell** on top, its keys drawn in the `secondary` ramp.
 
-No offset, no scaling between layers, no third layer (no border, ribbon or
-text). The symbol's own rim is drawn over the shape's body on purpose: it
-is what separates a dark symbol from a dark field.
+No scaling between layers and no third layer (no border, ribbon or text).
+The symbol's own rim is drawn over the shape's body on purpose: it is what
+separates a dark symbol from a dark field.
+
+**The symbol offset (owner 2026-12-21).** A frame whose visual middle is
+not the square's carries its symbol there: the star's two legs pull its
+middle down, the shield's and the pennant's points pull theirs up. The
+symbol cell is drawn shifted down by this many px of the art's own size
+(negative is up), the value for each cell size set by hand, as the art is:
+
+| Frame | 64 px cell | 24 px cell |
+|---|---|---|
+| `shield` | -1 | 0 |
+| `circle` | 0 | 0 |
+| `diamond` | 0 | 0 |
+| `hexagon` | 0 | 0 |
+| `star` | 3 | 1 |
+| `pennant` | -4 | -1 |
+| `crest` | 0 | 0 |
+| `lantern` | 1 | 0 |
+
+It is one table in the code, `GUILD_EMBLEM_SYMBOL_OFFSETS` in
+`guild-emblem-art.ts`, and the vector stand-in takes the 64 px column on
+its own 64 box. `guild-emblem-art.spec.ts` composes all 96 pairs from the
+fixture strips at both sizes and fails if any symbol pixel (its outline and
+rim included) lands off its frame's body keys. None does at either size.
+Without the table the wing overhangs the star's body at 64 px, which the
+spec also holds.
 
 Two safe areas make every symbol fit every shape:
 
@@ -201,6 +232,9 @@ choosing it.
 
 ## Wiring, once the strips are published
 
+Steps 1 to 6 were built on 2026-12-21. Where the build differs from the
+words below, it says so in that step.
+
 1. Upload the four strips, then refresh the CDN key list with
    `pnpm run audit:asset-refs -- --write`, so `scripts/assets/cdn-keys.json`
    holds the new `ui/` keys. The code names a key only after that:
@@ -213,7 +247,11 @@ choosing it.
    `ready`, and for good when a strip never loads. The 24 px art draws
    below a 48 CSS px box and the 64 px art from 48 up (today: the roll row
    and the picker tiles take 24, the preview and the card take 64), nearest
-   neighbor (`image-rendering: pixelated`).
+   neighbor (`image-rendering: pixelated`). Built as
+   `GuildEmblemSheetService` (`ui/guild-emblem/`): the emblem stays the
+   same `svg` with the same accessible name in both drawings, the art as
+   two `image` layers, and its box is measured with a `ResizeObserver`. A
+   canvas that cannot be read back keeps the vector drawing too.
 3. The 12 swatches become CSS tokens, `--pmd-emblem-<id>` in
    `src/styles.scss` beside `--pmd-gold`, with
    `--pmd-emblem-gold: var(--pmd-gold)`. The canvas cannot read a CSS
@@ -225,12 +263,17 @@ choosing it.
    at 3:1 or more against the outline or the rim, and the list of pairs at
    3:1 (16 today), so a swatch edit that moves the list fails until the
    list is updated on purpose. It also reads each strip's pixels in its
-   fixture and fails a value outside the five and transparency.
+   fixture and fails a value outside the five and transparency. The
+   fixtures are the four CDN files, byte for byte, in
+   `src/testing/fixtures/guild-emblem/`; a strip redrawn on the CDN is
+   copied there again.
 5. The founding form's low-pair line (above), with its key in en, es and ja
    and `pnpm run i18n:state`.
 6. `LAMPKEEPERS_EMBLEM` beside `DEFAULT_GUILD_EMBLEM` in
    `guild-roll.model.ts`, drawn in the Guild Roll dialog's heading in the
-   hall; its accessible name is "the Lampkeepers' Guild", not its parts.
+   hall; its accessible name is "the Lampkeepers' Guild", not its parts
+   (`story.guild_roll.lampkeepers-emblem`, inside the heading, so the
+   heading reads "The Lampkeepers' Guild Guild Roll").
 7. Nothing else moves: an emblem is decoration beside words, so no existing label,
    key or spec of the roll or the player card changes when the art arrives.
 
