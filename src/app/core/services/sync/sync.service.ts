@@ -117,9 +117,11 @@ import {
     type ServerSave,
 } from './save-revision';
 import {
+    ROSTER_OVER_CAP_NOTICE,
     SAVE_TOO_LARGE_NOTICE,
     SaveTooLargeError,
     isTooLargeStatus,
+    rosterBoundRefused,
     saveSizeFields,
     type SaveTooLargeSource,
 } from './save-too-large';
@@ -1470,7 +1472,9 @@ export class SyncService {
             } catch (error) {
                 // The server's own schema, refusing only on size: sending it
                 // would be the same refusal, so say so instead.
-                if (isSaveSizeRefusal(error)) return this.refusedTooLarge('schema', null, saveSizeFields(error));
+                if (isSaveSizeRefusal(error)) {
+                    return this.refusedTooLarge('schema', null, saveSizeFields(error), await this.rosterOverNotice(error));
+                }
                 throw error;
             }
             // The account this push is for, named in it (ticket #4061):
@@ -1661,13 +1665,30 @@ export class SyncService {
         source: SaveTooLargeSource,
         bytes: number | null,
         fields: readonly string[] = [],
+        notice: TransferNotice = { key: SAVE_TOO_LARGE_NOTICE },
     ): 'too-large' {
         if (!this.tooLargeAnnounced) {
             this.tooLargeAnnounced = true;
-            this.notices.show(SAVE_TOO_LARGE_NOTICE);
+            this.notices.show(notice.key, notice.params);
             this.crashReports.reportRejection('sync/save-too-large')(new SaveTooLargeError(source, bytes, fields));
+        } else if (notice.key === ROSTER_OVER_CAP_NOTICE && this.notices.notice()?.key === ROSTER_OVER_CAP_NOTICE) {
+            // Still up while Pokémon are being set free: its count stays true.
+            this.notices.show(notice.key, notice.params);
         }
         return 'too-large';
+    }
+
+    /**
+     * The line for a save refused because the roster is over its cap
+     * (doc 93 §5.3): how far over, so the player knows how many to set free.
+     * Undefined for any other size refusal, which keeps the general line.
+     */
+    private async rosterOverNotice(error: unknown): Promise<TransferNotice | undefined> {
+        const cap = rosterBoundRefused(error);
+        if (cap === null) return undefined;
+        const over = (await this.save.getRoster()).length - cap;
+        if (over <= 0) return undefined;
+        return { key: ROSTER_OVER_CAP_NOTICE, params: { cap: cap.toLocaleString(), over: over.toLocaleString() } };
     }
 
     /**

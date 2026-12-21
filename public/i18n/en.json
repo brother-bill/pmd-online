@@ -4387,6 +4387,7 @@
                 "duplicate": "Pelipper checks the ledger. \"Already handed that over. Nothing doing.\"",
                 "gated": "Pelipper taps the bank ledger. \"Can’t move Poké until the bank’s books are squared away. Your money is safe here.\"",
                 "unsupported": "Pelipper turns the parcel over twice. \"No idea what this is. Leave it with me for now.\"",
+                "roster-full": "Pelipper holds on to {{good}}. \"Your roster is full ({{cap}} Pokémon), so this one waits here with me.\" Set some Pokémon free at the team desk, and it comes to you on your next visit.",
                 "recovered": "Pelipper hands over a delivery that never reached you last time: {{goods}}.",
                 "fail": "The withdrawal did not go through. Nothing left the vault."
             },
@@ -21451,6 +21452,7 @@
             "minecraftDroppedOne": "{{species}} went to Minecraft from another device, so it has left this roster.",
             "minecraftDroppedMany": "{{count}} Pokémon went to Minecraft from another device, so they have left this roster.",
             "tooLarge": "Your save has grown too big to back up to the cloud. Your progress is safe on this device, and the Guild has been told so it can make room.",
+            "rosterOverCap": "Your roster is over {{cap}} Pokémon, so your save can't be backed up to the cloud. Your progress is safe on this device. Set {{over}} Pokémon free at the team desk and it will back up again.",
             "unreadable": "Your cloud save can't be read by this version of the game, so this device has stopped backing up to the cloud. Your progress is safe on this device, and the Guild has been told.",
             "otherAccount": "You signed in to a different account, so this device now plays that account's cloud save. The other account's save is kept on this device for when it signs in again.",
             "unparked": "Welcome back! This device kept your save for you, and it is back now.",

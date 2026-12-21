@@ -198,6 +198,13 @@ describe('EggHatchService.hatch (doc 91 §2.3, §4)', () => {
         }
     });
 
+    it('says the roster is full when the register is at its cap, though this roster is not (doc 93 §5.3)', async () => {
+        const h = setup({ mint: { kind: 'roster-full' } });
+        expect(await h.hatch.hatch()).toEqual({ kind: 'roster-full' });
+        expect(h.roster()).toEqual([]);
+        expect(await h.eggs.waiting()).toMatchObject({ id: WAITING.id });
+    });
+
     it('hatches unregistered when the register will never mint this Egg (a guest turned it in)', async () => {
         const h = setup({ mint: { kind: 'refused' } });
         expect(await h.hatch.hatch()).toMatchObject({ kind: 'hatched', registered: false });
