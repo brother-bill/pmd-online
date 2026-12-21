@@ -599,11 +599,14 @@ describe('Explorers of Sky exclusive items (doc 88 §3, §6, EX-1a)', () => {
         expect(ITEM_REGISTRY['thundershard'].texture).toBe('Crystal_Yellow.None');
     });
 
-    it('says what it does and whom it helps, in our words, and that it does nothing yet', () => {
+    it('says what it does and whom it helps, in our words, and that an unwired one does nothing yet', () => {
+        // `statBoost` works from the bag since EX-1b, so the Silk says nothing more.
         expect(describeItem('grass_silk')).toBe(
-            'An exclusive item. It works from your bag and is never held: it helps every Grass-type Pokémon on the team (Sp. Atk +10, Sp. Def +7). Its effect is not in the game yet.',
+            'An exclusive item. It works from your bag and is never held: it helps every Grass-type Pokémon on the team (Sp. Atk +10, Sp. Def +7).',
         );
         expect(describeItem('thundershard')).toContain('only the Pichu it hatched with');
+        // `ppSaver` is not wired yet.
+        expect(describeItem('thundershard')).toContain('Its effect is not in the game yet.');
         expect(describeItem('chansey_lucky_charm')).toContain('Blissey, Chansey and Happiny on the team');
     });
 });

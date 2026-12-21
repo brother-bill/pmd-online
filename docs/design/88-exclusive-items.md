@@ -43,8 +43,9 @@ written out in plain words (§2.3). This revision carries those answers._
     (`docs/audit/exclusive-items.md`);
   - a fidelity spec that fails when an implemented item differs from EoS in
     stars, who it helps or effect;
-  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT = 910`) that fails when an
-    item loses its implementation, and that only goes down;
+  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 520 since EX-1b wired
+    `statBoost` and `maxHpBoost`) that fails when an item loses its
+    implementation, and that only goes down;
   - every locked-chamber item's place in this game, computed and checked
     (§5.1).
 - **The first plan's Q1–Q5, re-answered by the rule** (§9):
@@ -363,7 +364,9 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-item-additions.ts` | the Fairy family (§2.5), and `EXCLUSIVE_ITEMS_TABLE`, the 910 rows the tracking reads |
 | `shared/config/exclusive-items/exclusive-chamber-placements.ts` | where each chamber item sits here (§5.1), with its spec |
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
-| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (910), `EXCLUSIVE_EFFECT_KINDS_WIRED` (empty), `EXCLUSIVE_ITEMS_VERIFIED` (empty) |
+| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (520), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`), `EXCLUSIVE_ITEMS_VERIFIED` (five, EX-1b) |
+| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body) |
+| `shared/lib/items/exclusive-item-helps.ts` | who an item helps (§2.4), the one test the hook and the bag share, and `gameSpeciesName`, EoS's spellings made this game's |
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
 | `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 629 `exclusive` rows (EX-1a, §8) and on no other |
 | `shared/config/exclusive-items/exclusive-item-defs.ts` | `EXCLUSIVE_ITEM_DEFS`, one registry row per source item of EX-1's ten kinds, built from the source row (§8, "As built (EX-1a)") |
@@ -463,6 +466,66 @@ is still 910: an item is built only when its kind is wired as well.
   holds to that list; until the owner uploads them those items draw the
   bag's stand-in. Since `lucky_charm` stays the garden's item and EoS's is
   `chansey_lucky_charm`, the art guard's list of taken bag ids is empty.
+
+### As built (EX-1b, 2026-12-21, parent #7091)
+
+EX-1b builds the bag hook (§3) and wires its two stat kinds: 390 items, the
+360 `statBoost` (the Fairy family's Pixie Silk and Fairy Dust among them)
+and the 30 `maxHpBoost` (four of them egg items). `EXCLUSIVE_ITEMS_NOT_BUILT`
+is 520.
+
+- **One pure function.** `exclusiveGrants(set, team)`
+  (`features/dungeon/lib/exclusive/exclusive-bag-hook.ts`) takes a set of
+  `ExclusiveBagEntry`, the party channel's shape, so EX-1e can hand it the
+  party's sets unchanged. Today the set is the player's own:
+  `exclusiveBagEntries` over the bag's loose piles, the team's roster ids and
+  the bindings from `CARRIED_EGG.itemBindings()`. An item counts only with an
+  `exclusive` row and a wired kind; each item counts once per member, so a
+  second copy adds nothing and different items add up; an egg item asks
+  `eggItemHelps`, everything else `exclusiveItemHelps`.
+- **Who it helps.** `exclusiveItemHelps` (`shared/lib/items/`) reads the
+  species' types in this game for a type item, and compares base species for
+  a species item, so a Mega or a move's forme is helped as its base.
+  `gameSpeciesName` turns the source's spellings into this game's
+  (`Nidoran♀` is `Nidoran-F`, every Unown letter is `Unown`, the Sandy Cloak
+  is `Wormadam-Sandy`, the East Sea `Shellos-East`), and its spec resolves
+  every `appliesTo` name in the table. `eggItemHelps` uses the same species
+  test.
+- **Applied with a sign.** `applyExclusiveGrant` brings a body from the grant
+  it records (`EntityStats.exclusiveGrant`) to the new one. The four stats
+  move with `addCombatBonus`, as a held band's do; max HP moves with HP, as
+  `applyPermanentBoosts` does, and as it comes off HP is held to the new
+  maximum. A body that is down stays at 0 HP. Since the record sits on the
+  stats it changed, the stairs and a leader switch (`statsAfterRebuild`,
+  the carried ally stats) copy both, and nothing is applied twice.
+- **Where it runs.** `TurnEngine.syncExclusiveGrants`, the one path: as the
+  floor starts, at the top of each round and before each body's turn, on the
+  leader and the allies on the grid (never a teammate's mirror). The store
+  makes a new `inventory` array on every change, so an unchanged bag and team
+  cost one comparison. The scene turns it on for dungeon runs and boss floors
+  (`setExclusiveBag`) and leaves it off in a dojo bout or a spar. It runs
+  once more before a resumed run's saved HP is put back, so that HP is read
+  against the maximum it was saved under. The Colosseum and the yard have no
+  turn engine.
+- **Behavior (decided).** Gastro Acid, Mold Breaker and Klutz do not touch
+  it, and it draws no RNG: both golden replays are unchanged. A sticky pile
+  does not work from the bag, as in Explorers of Sky. A party run's escort
+  client is left out for now: its max HP crosses floors in the shared carry
+  without the record, so a grant would be added on every floor. EX-1e, which
+  brings the party's sets to the floor host, takes it in. A dungeon Kecleon
+  refuses exclusive items (EX-1a), so the only ways out of the bag in a run
+  are putting one down, a Trip Trap and the collapse cut (and a swap, once
+  EX-2 builds the Swap Shop).
+- **Verified** (`EXCLUSIVE_ITEMS_VERIFIED`, a real turn engine in
+  `exclusive-bag-hook.engine.spec.ts`): Grass Silk and Grass Dust (a Grass
+  member and not a Fire one, a dual type once, the two adding up, a second
+  Silk adding nothing), Scizor Wing (Scyther and Scizor), Leafy Tie (a
+  species `maxHpBoost`) and Yellow Jewel (the Elekid it is bound to, not
+  another). The same spec takes the bonus off a put-down item and a Trip
+  Trap's, and carries the stats down the stairs and across a switch.
+- **Overlap with doc 91.** Doc 91 §13 lists "EX-1's hook calling
+  `exclusiveBagEntries` and `eggItemHelps`" under EG-7 (#6573). That part is
+  built here.
 
 ## §9 The first plan's questions, answered by the rule
 

@@ -585,11 +585,11 @@ or `peerSpriteVariant`, and the loader's cache key already carried the seed.
   the dungeon set, 1.12 MB for a ghost), not the trimmed repack §6.1
   recommends. Painting is synchronous, all of a pass's atlases in one task
   (§12's 28.4 ms at 4× for the dungeon set).
-## 14. The wild seed as built (2026-12-21)
+## 15. The wild seed as built (2026-12-21)
 
 §10.3's wild seeds are built, and a recruit keeps its seed. The painted copy
-in `PokemonSpriteManager` is not built yet, so a seeded Spinda gets its own
-loader manager (`:spots:<seed>` in the key) and still shows the stock art.
+in `PokemonSpriteManager` (§14) draws it: a seeded Spinda gets its own loader
+manager (`:spots:<seed>` in the key).
 
 - **`wildSpotSeed(species, enemyId, options)`** in `enemy-spawner.ts`:
   `mixSeed(mixSeed(floorSeed, salt), hashString(enemyId))`, as an unsigned
@@ -617,7 +617,7 @@ loader manager (`:spots:<seed>` in the key) and still shows the stock art.
   arrives without a seed, and `addToRoster` rolls one. The other choice
   would be a stored 0 meaning "stock on purpose", which v17 refuses
   (§13). That would take a schema change for a case no player meets.
-## 14. The portraits as built (2026-12-21)
+## 16. The portraits as built (2026-12-21)
 
 §8's portraits are built for every static portrait of a Pokémon somebody
 has, the ones `loadSpeciesPortraitUrl` / `loadSpeciesArt` draw.
@@ -643,7 +643,7 @@ has, the ones `loadSpeciesPortraitUrl` / `loadSpeciesArt` draw.
   card), and a register, vault or market row, which carries no seed until
   §9: those read `spotSeedOf`'s id-derived pattern, not the owner's rolled
   one.
-## 14. The 3D sheets as built (2026-12-21)
+## 17. The 3D sheets as built (2026-12-21)
 
 The three.js half of §10.5 is built: `PmdSpriteSheets.load` takes
 `spots` beside `shiny` and `form`.
@@ -677,17 +677,12 @@ The three.js half of §10.5 is built: `PmdSpriteSheets.load` takes
 
 - #7054 done, build ticket 1, the shared painter and the 0327 tables with their reviewed per-frame headings (§10.1): built on 2026-12-21 (§12)
 - #7054 done, build ticket 2, the roster `spotSeed`, schema v17 and the seed rules of §7 (§10.2): built on 2026-12-21 (§13), except a wild seed carried through recruitment, which needs the wild seeds of build ticket 3
-- #7054 build ticket 3 also passes a wild Spinda's seed to `addToRoster` as `spotSeed` when it is recruited, and decides whether a stock-art recruit keeps stock art (a stored 0, which v17 refuses, §13)
 - #7054 done, build ticket 3's Phaser half, `PokemonSpriteManager`'s painted copy per spotted Spinda (§10.3): built on 2026-12-21 (§14), unrepacked
-- #7054 build ticket 3, repack each painted copy to its frames' opaque boxes (§6.1's 1.09 MB a dungeon Spinda against 6.54 MB), and paint one atlas per task rather than a pass's in one: proposed from §14
-- #7054 build ticket 3, wild seeds: `enemy-spawner.ts` derives a wild Spinda's seed (§10.3): proposed from this doc
-- #7054 done, build ticket 3's wild seeds, and a wild Spinda's seed carried to `addToRoster` when it is recruited (§10.3): built on 2026-12-21 (§14); a stock-art recruit rolls its own seed
-- #7054 build ticket 3, Phaser's painted and repacked copy in `PokemonSpriteManager` (§10.3): proposed from this doc
+- #7368 build ticket 3, repack each painted copy to its frames' opaque boxes (§6.1's 1.09 MB a dungeon Spinda against 6.54 MB), and paint one atlas per task rather than a pass's in one
+- #7054 done, build ticket 3's wild seeds, and a wild Spinda's seed carried to `addToRoster` when it is recruited (§10.3): built on 2026-12-21 (§15); a stock-art recruit rolls its own seed
 - #7054 build ticket 4, presence `sp`, then Zosma (§10.4): proposed from this doc
-- #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): the static portraits are built (§14); three.js, the emote preview strip and the hand-built portraits remain
-- #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): proposed from this doc
+- #7054 done, build ticket 5, three.js and the DOM (§10.5): the static portraits (§16), the three.js sheets (§17) and the emote preview strip, built on 2026-12-21; the hand-built portraits remain
 - #7054 done, build ticket 5's emote preview strip: a seeded Spinda's row 0 is painted into an object URL per seed, coat and animation, freed with `EmotePreviewArtService`, the stock sheet on any failure (2026-12-21); three.js and the portraits remain under the bullet above
-- #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): the three.js sheets are built (§14); the DOM (portraits, the emote preview strip) is still to do
-- #7054 a visited house's residents and the Colosseum crowd carry no seed, so they draw stock art in 2D and 3D (§14); a seed in the residents' snapshot, and wild-style seeds for the crowd, would need their own ticket
+- #7054 a visited house's residents and the Colosseum crowd carry no seed, so they draw stock art in 2D and 3D (§17); a seed in the residents' snapshot, and wild-style seeds for the crowd, would need their own ticket
 - #7054 trades keep the pattern (§9): not in this plan; filed only if the owner wants it
 - #7054 done, the owner's approval of §6.5's approach: approach A, 2026-12-20 (§11)
