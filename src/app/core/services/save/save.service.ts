@@ -134,6 +134,7 @@ import {
 import { countActiveRescues, isPlayerRescueMissionId } from '../../../shared/lib/mission-ledger/rescue-mission-ids';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { hourFormFixedFlag } from '../../../shared/config/hour-form-rule';
+import { hasSpotPattern, isSpotSeed, rollSpotSeed, spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
@@ -1378,6 +1379,14 @@ export class SaveService {
              * passes it.
              */
             quizNature?: string;
+            /**
+             * A Spinda's spot seed (doc 94 §7), kept as given: a recruit seen
+             * with a pattern, a trade that carries one. Omitted, or not a
+             * seed (`isSpotSeed`), a Spinda rolls its own here, once, which
+             * covers every way a Pokémon joins (a gift, an egg, the vault, a
+             * raid, Minecraft, brobot). Ignored for any other species.
+             */
+            spotSeed?: number;
         } = {},
     ): Promise<PmdRosterEntry> {
         const collections = await this.db.collections();
@@ -1397,6 +1406,7 @@ export class SaveService {
             if (!housingFor({ id: opts.id ?? '', species, origin: opts.origin }, context).housed) slot = -1;
         }
         const gender = opts.gender === undefined ? rollGender(species) : opts.gender;
+        const spotSeed = hasSpotPattern(species) ? (isSpotSeed(opts.spotSeed) ? opts.spotSeed : rollSpotSeed()) : null;
         const entry: PmdRosterEntry = {
             id:
                 opts.id ??
@@ -1422,6 +1432,7 @@ export class SaveService {
             ...(opts.acquisitionKey ? { acquisitionKey: opts.acquisitionKey } : {}),
             ...(opts.arrivedAs ? { arrivedAs: { id: opts.arrivedAs.id, name: opts.arrivedAs.name } } : {}),
             ...(opts.quizNature ? { quizNature: opts.quizNature } : {}),
+            ...(spotSeed !== null ? { spotSeed } : {}),
             ...(opts.registeredAt ? { registered: true, registeredAt: opts.registeredAt } : {}),
             // Strictly after the newest recruit, so newest-first is the order
             // they joined in even within one millisecond (`recruit-order.ts`).
@@ -1639,8 +1650,16 @@ export class SaveService {
         // and then fail the insert, losing the Pokémon; this one is not that
         // row's, so it stays as it is, unsealed.
         if (serverId !== localId && (await collections.pmdRoster.findOne(serverId).exec())) return null;
+        // A Spinda saved before v17 draws the spots its id derives
+        // (`spotSeedOf`); pinned here before the id changes, so a seal never
+        // changes its pattern.
+        const pinnedSpots =
+            serverId !== localId && hasSpotPattern(current.species) && !isSpotSeed(current.spotSeed)
+                ? spotSeedOf(current)
+                : null;
         const next: PmdRosterEntry = {
             ...current,
+            ...(pinnedSpots !== null ? { spotSeed: pinnedSpots } : {}),
             id: serverId,
             registered: true,
             registeredAt,
@@ -3924,7 +3943,16 @@ export class SaveService {
         await wipe(collections.pmdProgress);
 
         for (const entry of blob.roster) {
-            await collections.pmdRoster.insert({ ...entry, heldItem: entry.heldItem ?? null });
+            // The contract also takes a `spotSeed` of 0, which this save's
+            // schema (1..0xFFFFFFFF) refuses, and one refused row would stop
+            // the import halfway: a seed that is not one is left off, and the
+            // Spinda derives its own (`spotSeedOf`).
+            const { spotSeed, ...rest } = entry;
+            await collections.pmdRoster.insert({
+                ...rest,
+                heldItem: entry.heldItem ?? null,
+                ...(isSpotSeed(spotSeed) ? { spotSeed } : {}),
+            });
         }
         for (const entry of blob.bag) {
             await collections.pmdBag.insert(entry);

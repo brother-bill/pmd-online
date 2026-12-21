@@ -113,7 +113,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1–2 = party, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 16,
+    version: 17,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -338,6 +338,19 @@ export const pmdRosterSchema = {
             minimum: 1,
             maximum: 9,
         },
+        /**
+         * v17: a Spinda's spot seed (doc 94 §7), the 32-bit seed its own
+         * spot pattern is painted from, rolled once when it joins
+         * (`SaveService.addToRoster`). Only Spinda carries one. Absent = a
+         * Spinda saved before this, which derives its seed from its id.
+         * Read through `spotSeedOf` (`shared/lib/sprites/spot-seed.ts`),
+         * never raw.
+         */
+        spotSeed: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 4294967295,
+        },
     },
     required: [
         'id',
@@ -369,7 +382,9 @@ export const pmdRosterSchema = {
  * (a saved Pokémon arrives in its base forme, which is the one it was
  * always in), v15 `iqSkillsOff` (a saved Pokémon arrives with every IQ
  * skill on, which is what every skill always was), v16 `look` (a saved
- * Pokémon arrives in its usual colors, which is what it always wore). All
+ * Pokémon arrives in its usual colors, which is what it always wore), v17
+ * `spotSeed` (a saved Spinda arrives with none and derives its pattern from
+ * its id, so it keeps the one it is first drawn with). All
  * optional, none reshaping what was already stored — a saved Pokémon keeps
  * everything it had and simply arrives with nothing stuck to it and nothing
  * linked, which is what it was.
@@ -391,6 +406,7 @@ export const pmdRosterMigrations = {
     14: (doc: unknown) => doc,
     15: (doc: unknown) => doc,
     16: (doc: unknown) => doc,
+    17: (doc: unknown) => doc,
 };
 
 /**

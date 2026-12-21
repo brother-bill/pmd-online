@@ -11,7 +11,8 @@ anything is built. **Nothing under `src/` is changed.** The evidence is
 `spinda-spots/`, and the numbers that script wrote to
 `spinda-spots/numbers.json`. The code was read at pmd-online `2c05809a0`.
 The painter of §10.1 was built on 2026-12-21 (§12), and since then the
-prototype draws its sheets with it._
+prototype draws its sheets with it. The roster seed of §10.2 was built the
+same day (§13)._
 
 ## 1. The answer in short
 
@@ -524,10 +525,38 @@ prototype:
   so their spots sit on an upright head inside the rolled one. The erase is
   clean on both.
 
+## 13. The seed as built (2026-12-21)
+
+§10.2's roster seed is built. Nothing draws it yet: Phaser, presence, three.js
+and the DOM read `SpriteVariant.spots` in their own tickets.
+
+- **`shared/lib/sprites/spot-seed.ts`**: `hasSpotPattern` (Spinda only),
+  `isSpotSeed` (the painter's own, 1..0xFFFFFFFF), `rollSpotSeed` (crypto,
+  a 0 rolled again, never `rng.ts`) and `spotSeedOf` (the stored seed, else
+  `hashString(id)` with a 0 read as 1, else null).
+- **The coat**: `SpriteVariant.spots`, set by `spriteVariantFor` from
+  `spotSeedOf` and by `peerSpriteVariant` from a Spinda peer's `sp`, in
+  town and dungeon alike. `spriteVariantKey` ends in `:spots:<seed>`, so
+  each Spinda has its own loader manager and ghost identity (the loader
+  carries `spots` into its key). Spots pick no manifest variant.
+- **The save**: `pmdRoster` v17 `spotSeed`, an integer from 1 to
+  4294967295. `addToRoster` keeps a seed it is given and rolls one for any
+  Spinda that arrives without one, which covers every way a Pokémon joins.
+  `adoptRegisteredId` pins `spotSeedOf` on an unseeded Spinda before its id
+  changes.
+- **One change from §7: the local save refuses a stored 0.** The ticket
+  that built it took 1..0xFFFFFFFF for the schema and `isSpotSeed`, so a
+  stored 0 is not "stock art on purpose" here. A Spinda without a seed
+  derives one. The contract (`PmdRosterEntrySchema`) still takes a 0, so
+  `importBlob` leaves a 0 off rather than refusing the row halfway through
+  an import. A recruit seen with stock art (no spawn seed) rolls its own
+  seed for now.
+
 ## Open items
 
 - #7054 done, build ticket 1, the shared painter and the 0327 tables with their reviewed per-frame headings (§10.1): built on 2026-12-21 (§12)
-- #7054 build ticket 2, the roster `spotSeed`, schema v17 and the seed rules of §7 (§10.2): proposed from this doc
+- #7054 done, build ticket 2, the roster `spotSeed`, schema v17 and the seed rules of §7 (§10.2): built on 2026-12-21 (§13), except a wild seed carried through recruitment, which needs the wild seeds of build ticket 3
+- #7054 build ticket 3 also passes a wild Spinda's seed to `addToRoster` as `spotSeed` when it is recruited, and decides whether a stock-art recruit keeps stock art (a stored 0, which v17 refuses, §13)
 - #7054 build ticket 3, Phaser's painted and repacked copy, and wild seeds (§10.3): proposed from this doc
 - #7054 build ticket 4, presence `sp`, then Zosma (§10.4): proposed from this doc
 - #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): proposed from this doc
