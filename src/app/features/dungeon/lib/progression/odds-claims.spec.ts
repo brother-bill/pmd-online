@@ -306,7 +306,7 @@ describe('wild recruitment (doc 03 §3, recruitment.ts, wiki "Recruiting")', () 
         const engine = flat(methodBody(source('features/dungeon/lib/turn-system/turn-engine.ts'), 'private async tryWildRecruit('));
         expect(engine).toContain('const roll = gameplayRng(); if (!candidate.shiny && roll >= chance) return;');
         const scene = flat(source('features/dungeon/scenes/dungeon.scene.ts'));
-        expect(scene).toContain('shiny: recruit.shiny === true, origin: \'wild\',');
+        expect(scene).toMatch(/moves: recruit\.moves, shiny: recruit\.shiny === true, (?:\.\.\.\([^)]*\), )?origin: 'wild',/);
     });
 
     it("the spawn finder's best rate is the engine's best build, rank and item read off the tables", () => {

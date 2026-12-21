@@ -149,3 +149,37 @@ describe('the wiki’s recruit knockouts are the engine’s (RECRUIT_KNOCKOUTS)'
         expect(RECRUIT_KNOCKOUTS.find(row => row.blow === 'leader-regular-attacks-only')?.recruits).toBe(true);
     });
 });
+
+describe('the recruit offer carries what the fallen wild wore', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        setGameplayRng(() => 0);
+    });
+    afterEach(() => {
+        resetGameplayRng();
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+    });
+
+    async function offerFor(spotSeed?: number): Promise<{ species: string; spotSeed?: number } | undefined> {
+        const h = harness();
+        if (spotSeed !== undefined) h.quarry.spotSeed = spotSeed;
+        let offer: { species: string; spotSeed?: number } | undefined;
+        h.internal.onWildRecruit = (candidate: { species: string; spotSeed?: number }) => {
+            offer = candidate;
+            return Promise.resolve(null);
+        };
+        await KNOCKOUT['leader-thrown-item'](h);
+        return offer;
+    }
+
+    it("a wild Spinda's spot seed (doc 94 §7), so the recruit keeps its spots", async () => {
+        expect((await offerFor(0x2c05_809a))?.spotSeed).toBe(0x2c05_809a);
+    });
+
+    it('no seed from a body that had none', async () => {
+        const offer = await offerFor();
+        expect(offer).toBeDefined();
+        expect(offer).not.toHaveProperty('spotSeed');
+    });
+});
