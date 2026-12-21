@@ -1,5 +1,6 @@
 import { exclusiveBagEntries } from '../../../../shared/lib/items/egg-item-binding';
 import { exclusiveGrants, type ExclusiveTeamMember } from './exclusive-bag-hook';
+import { exclusiveSetFor } from '../../../multiplayer/lib/party-exclusive-set';
 
 /**
  * The bag hook's rules (doc 88 §3, EX-1b), pure: the set in, each member's
@@ -57,5 +58,37 @@ describe('exclusiveGrants', () => {
     it('helps a body that is nobody\'s (an escort client) by type and species', () => {
         const grants = exclusiveGrants([{ item: 'scizor_wing' }], [member('escort-1', 'Scyther', null)]);
         expect(grants.get('escort-1')).toEqual({ atk: 5 });
+    });
+});
+
+/**
+ * The party's set into the hook (EX-1e, doc 88 §3 Co-op): the union of every
+ * player's non-egg items, and an egg item read only from its owner's set
+ * (`exclusiveSetFor`, doc 91 §6).
+ */
+describe('exclusiveGrants over the party\'s set (EX-1e)', () => {
+    const member = (id: string, species: string, rosterId: string | null): ExclusiveTeamMember => ({
+        id,
+        species,
+        rosterId,
+    });
+    const leader = member('leader', 'Bulbasaur', 'r1');
+
+    it('helps the host\'s Grass leader with a guest\'s Grass Silk, once with the host\'s own copy', () => {
+        expect(exclusiveGrants(exclusiveSetFor([], [[{ item: 'grass_silk' }]]), [leader]).get('leader')).toEqual({
+            spAtk: 10,
+            spDef: 7,
+        });
+        const both = exclusiveSetFor([{ item: 'grass_silk' }], [[{ item: 'grass_silk' }], [{ item: 'grass_silk' }]]);
+        expect(exclusiveGrants(both, [leader]).get('leader')).toEqual({ spAtk: 10, spDef: 7 });
+    });
+
+    it('answers the egg test from the owner\'s set only, even for a roster id two saves share', () => {
+        const hatched = member('mine', 'Elekid', 'elekid-1');
+        const bound = [{ item: 'yellow_jewel', rosterId: 'elekid-1' }];
+        expect(exclusiveGrants(exclusiveSetFor(bound, []), [hatched]).get('mine')).toEqual({ maxHp: 10 });
+        expect(exclusiveGrants(exclusiveSetFor([], [bound]), [hatched]).get('mine')).toEqual({});
+        // A peer's egg item sent bare is a name no egg test matches.
+        expect(exclusiveGrants(exclusiveSetFor([], [[{ item: 'yellow_jewel' }]]), [hatched]).get('mine')).toEqual({});
     });
 });

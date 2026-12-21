@@ -8,7 +8,7 @@ import {
     type CafeMealEffect,
 } from '../../../../shared/lib/cafe-meal/cafe-meal';
 import { movementCornersClear, movementWallBlocker } from './movement-corners';
-import type { RemotePeerEntity } from './remote-peer-entity';
+import { recordMirrorExclusiveGrant, type RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
 import { placeRefusal, placeRefusalLogLine, placeSlotIndex } from './place-item';
 import { abilityTheftRefusal, heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
@@ -276,6 +276,12 @@ import type { PlayerInput } from './player-input';
 import { exclusiveBagEntries, type EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
 import { exclusiveGrants, type ExclusiveTeamMember } from '../exclusive/exclusive-bag-hook';
 import { applyExclusiveGrant } from '../exclusive/exclusive-grant';
+import type { ExclusiveBagEntry } from '../../../../shared/lib/items/exclusive-bag-set';
+import {
+    exclusiveSetFor,
+    exclusiveSetKey,
+    type PlayerExclusiveSet,
+} from '../../../multiplayer/lib/party-exclusive-set';
 
 /**
  * The two log keys this file says most often (doc 30 §1.7). Named so a
@@ -469,6 +475,23 @@ export interface ExclusiveBagSource {
      * answer when the player's set does not reach that body here.
      */
     member(body: DungeonEntity): { rosterId: string | null } | null;
+    /**
+     * The other players on this run, each with the set it last sent (EX-1e,
+     * `PartySessionService.runExclusiveSets`). Absent or empty solo; a peer
+     * that sent nothing (an older build) is simply not in it.
+     */
+    party?(): readonly PartyMemberExclusiveSet[];
+    /**
+     * Told this player's own set, and its leader's roster id, each time the
+     * hook works it out (EX-1e): the party channel sends it on when it
+     * differs from the last (`PartySessionService.publishExclusiveSet`).
+     */
+    publish?(set: readonly ExclusiveBagEntry[], leader: string | null): void;
+}
+
+/** Another player's exclusive set, as `ExclusiveBagSource.party` hands it over. */
+export interface PartyMemberExclusiveSet extends PlayerExclusiveSet {
+    readonly peerId: string;
 }
 
 /** One team body as `syncExclusiveGrants` last saw it. */
@@ -476,6 +499,15 @@ interface ExclusiveSeenBody {
     readonly body: DungeonEntity;
     readonly stats: EntityStats;
     readonly species: string;
+}
+
+/** What `syncExclusiveGrants` last worked the grants out for. */
+interface ExclusiveSeen {
+    readonly inventory: readonly InventoryItem[];
+    /** The party's sets, as one key ('' solo). */
+    readonly party: string;
+    /** This client's own bodies, then the teammates' mirrors. */
+    readonly team: readonly ExclusiveSeenBody[];
 }
 
 export class TurnEngine implements TurnEngineContext {
@@ -671,7 +703,7 @@ export class TurnEngine implements TurnEngineContext {
      */
     private exclusiveBag: ExclusiveBagSource | null = null;
     /** The bag and team the grants were last worked out for (`syncExclusiveGrants`). */
-    private exclusiveSeen: { inventory: readonly InventoryItem[]; team: readonly ExclusiveSeenBody[] } | null = null;
+    private exclusiveSeen: ExclusiveSeen | null = null;
 
     /**
      * Multiplayer combat-lock gate (doc 10 §3): when set and false, the
@@ -2951,44 +2983,76 @@ export class TurnEngine implements TurnEngineContext {
      * a bag and team it has already seen cost one comparison. No RNG.
      *
      * Its team is this client's own bodies: the leader and the allies on the
-     * grid, never a teammate's mirror, whose owner applies their own. A
-     * sticky pile does not work from the bag, as in Explorers of Sky.
+     * grid. In a party (EX-1e, doc 88 §3 Co-op) the set they are helped by
+     * is this player's own set with every other player's non-egg items
+     * added (`exclusiveSetFor`: an egg item counts only from its owner's
+     * set), so a guest's Grass Silk raises the host leader. A teammate's
+     * mirror is never one of these bodies (its owner applies its own grant,
+     * and presence carries the numbers), but it is given the RECORD of the
+     * same grant from the same rule (`recordMirrorExclusiveGrant`), so a hit
+     * the floor host resolves reads the target's and the attacker's bag
+     * mechanics. A sticky pile does not work from the bag, as in Explorers
+     * of Sky.
      */
     syncExclusiveGrants(): void {
         const source = this.exclusiveBag;
         if (!source) return;
         const inventory = this.store.inventory();
-        const bodies = [this.playerAdapter as DungeonEntity, ...this.entityGrid.getAllAllies()].filter(
-            body => !body.isRemotePeer,
-        );
+        const party = source.party?.() ?? [];
+        const partyKey = party
+            .map(peer => `${peer.peerId}\u0002${peer.leader ?? ''}\u0002${exclusiveSetKey(peer.set)}`)
+            .join('\u0003');
+        const everyone = [this.playerAdapter as DungeonEntity, ...this.entityGrid.getAllAllies()];
+        const bodies = everyone.filter(body => !body.isRemotePeer);
+        const mirrors = everyone.filter((body): body is RemotePeerEntity => body.isRemotePeer === true);
+        const looked = [...bodies, ...mirrors];
         const seen = this.exclusiveSeen;
         if (
             seen &&
             seen.inventory === inventory &&
-            seen.team.length === bodies.length &&
+            seen.party === partyKey &&
+            seen.team.length === looked.length &&
             seen.team.every(
-                (was, i) => was.body === bodies[i] && was.stats === bodies[i].stats && was.species === bodies[i].speciesName,
+                (was, i) => was.body === looked[i] && was.stats === looked[i].stats && was.species === looked[i].speciesName,
             )
         ) {
             return;
         }
         this.exclusiveSeen = {
             inventory,
-            team: bodies.map(body => ({ body, stats: body.stats, species: body.speciesName })),
+            party: partyKey,
+            team: looked.map(body => ({ body, stats: body.stats, species: body.speciesName })),
         };
         const team: (ExclusiveTeamMember & { body: DungeonEntity })[] = [];
         for (const body of bodies) {
             const member = source.member(body);
             if (member) team.push({ id: body.id, species: body.speciesName, rosterId: member.rosterId, body });
         }
-        const set = exclusiveBagEntries(
+        const own = exclusiveBagEntries(
             inventory.filter(slot => slot.count > 0 && !slot.sticky).map(slot => slot.itemKey),
             source.bindings,
             team.flatMap(member => (member.rosterId === null ? [] : [member.rosterId])),
         );
-        const grants = exclusiveGrants(set, team);
+        source.publish?.(own, team.find(member => member.body === this.playerAdapter)?.rosterId ?? null);
+        const grants = exclusiveGrants(
+            exclusiveSetFor(
+                own,
+                party.map(peer => peer.set),
+            ),
+            team,
+        );
         // A body the set no longer reaches gives back what it was given.
         for (const body of bodies) applyExclusiveGrant(body.stats, grants.get(body.id) ?? {});
+        // Each teammate's mirror, by the same rule from its owner's side: the
+        // owner's set whole, everyone else's non-egg items (ours included).
+        for (const mirror of mirrors) {
+            const owner = party.find(peer => peer.peerId === mirror.peerId);
+            const others = [own, ...party.filter(peer => peer !== owner).map(peer => peer.set)];
+            const grant = exclusiveGrants(exclusiveSetFor(owner?.set ?? [], others), [
+                { id: mirror.id, species: mirror.speciesName, rosterId: owner?.leader ?? null },
+            ]).get(mirror.id);
+            recordMirrorExclusiveGrant(mirror, grant ?? {});
+        }
     }
 
     /**

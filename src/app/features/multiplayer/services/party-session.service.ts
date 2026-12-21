@@ -279,8 +279,11 @@ import type {
     PlotDirtyPayload,
     GardenWaterPayload,
     RunStartPayload,
+    ExclusiveSetPayload,
 } from '../lib/protocol';
-import { GARDEN_WATER_ACTION, PLOT_DIRTY_ACTION } from '../lib/protocol';
+import { EXCLUSIVE_SET_ACTION, GARDEN_WATER_ACTION, PLOT_DIRTY_ACTION } from '../lib/protocol';
+import { PartyExclusiveSets, exclusiveSetKey, type PlayerExclusiveSet } from '../lib/party-exclusive-set';
+import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-set';
 import {
     parseFloorEvent,
     parseFloorHistoryRequest,
@@ -294,6 +297,7 @@ import {
     parsePartyInviteReply,
     parsePlotDirty,
     parseGardenWater,
+    parseExclusiveSetMessage,
     parsePresence,
     parseRunStart,
     parseRhythmMessage,
@@ -1655,6 +1659,16 @@ export class PartySessionService {
     private sendHomeSnapAction?: (payload: HomeSnapshot, to: string) => void;
     private sendPlotDirtyAction?: (payload: PlotDirtyPayload, to: string) => void;
     private sendGardenWaterAction?: (payload: GardenWaterPayload, to: string) => void;
+    private sendExclusiveSetAction?: (payload: ExclusiveSetPayload, to?: string) => void;
+    /** Each peer's last exclusive set (EX-1e), per room: dropped as the peer leaves. */
+    private readonly exclusiveSets = new PartyExclusiveSets();
+    /**
+     * This player's own exclusive set as the dungeon last published it
+     * (`publishExclusiveSet`), and its key. Kept across rooms: it is this
+     * player's bag, and a peer who joins later is sent it.
+     */
+    private ownExclusiveSet: ExclusiveSetPayload = { set: [] };
+    private ownExclusiveKey = '';
     private sendChatAction?: (payload: ChatPayload) => void;
     private sendWhereRequestAction?: () => void;
     private sendWhereaboutsAction?: (payload: PartyWhereabouts, to: string) => void;
@@ -2276,6 +2290,17 @@ export class PartySessionService {
             const request = parseGardenWater(payload);
             if (request) this.onGardenWater?.(request, context.peerId);
         };
+        // The exclusive set (EX-1e, doc 88 §3 Co-op): broadcast on change,
+        // targeted to a peer as it joins (`onPeerJoin`). Party room only, like
+        // `plotDirty`: the world room never makes this action.
+        const exclusiveSet = makeAction<ExclusiveSetPayload>(EXCLUSIVE_SET_ACTION);
+        this.sendExclusiveSetAction = (payload, to) =>
+            void (to === undefined ? exclusiveSet.send(payload) : exclusiveSet.send(payload, { target: to }));
+        exclusiveSet.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const message = parseExclusiveSetMessage(payload);
+            if (message) this.exclusiveSets.receive(context.peerId, { set: message.set, leader: message.leader ?? null });
+        };
         // Party chat (doc 23): Quick Chat phrase ids + opt-in Team Talk on
         // one action. Payloads are UNTRUSTED — ChatService's receive path
         // validates, filters and rate-shapes; this layer only transports.
@@ -2354,6 +2379,9 @@ export class PartySessionService {
             this.onRhythmPeerJoin?.(peerId);
             this.onTradePeerJoin?.(peerId);
             this.onSparLobbyPeer?.(peerId, true);
+            // …and our exclusive set, which a newcomer (or a peer back from a
+            // drop, whose record of it went as it left) has not heard.
+            if (this.ownExclusiveSet.set.length > 0) this.sendExclusiveSetAction?.(this.ownExclusiveSet, peerId);
             // …and anything we said into an empty room now has an ear. Sent
             // AFTER presence so the receiver already knows whose line it is
             // (ChatService parks a line from an unknown peer; this keeps that
@@ -2480,6 +2508,8 @@ export class PartySessionService {
         this.sendHomeSnapAction = undefined;
         this.sendPlotDirtyAction = undefined;
         this.sendGardenWaterAction = undefined;
+        this.sendExclusiveSetAction = undefined;
+        this.exclusiveSets.clear();
         this.sendChatAction = undefined;
         this.sendWhereRequestAction = undefined;
         this.sendWhereaboutsAction = undefined;
@@ -2527,6 +2557,7 @@ export class PartySessionService {
         this.onRhythmPeerLeave?.(peerId);
         this.onTradePeerLeave?.(peerId);
         this.onStoryPeerLeave?.(peerId);
+        this.exclusiveSets.drop(peerId);
         const next = new Map(this._peers());
         const departed = next.get(peerId);
         if (departed) {
@@ -3679,6 +3710,42 @@ export class PartySessionService {
     /** Deed holder → the live host: my plot changed, re-read it (doc 22 §6.4). */
     sendPlotDirty(payload: PlotDirtyPayload, toPeerId: string): void {
         this.sendPlotDirtyAction?.(payload, toPeerId);
+    }
+
+    /**
+     * This player's exclusive set changed (EX-1e, doc 88 §3 Co-op): the
+     * dungeon's bag hook tells it here each time it works the set out, and
+     * the party hears it only when it differs from the last one (so a
+     * recompute that finds the same bag sends nothing). Kept when no room is
+     * open, and sent to each peer as it joins.
+     */
+    publishExclusiveSet(set: readonly ExclusiveBagEntry[], leader: string | null): void {
+        const key = `${leader ?? ''}\u0002${exclusiveSetKey(set)}`;
+        if (key === this.ownExclusiveKey) return;
+        this.ownExclusiveKey = key;
+        this.ownExclusiveSet = leader === null ? { set: [...set] } : { set: [...set], leader };
+        this.sendExclusiveSetAction?.(this.ownExclusiveSet);
+    }
+
+    /**
+     * The exclusive sets of the other players on this player's run (EX-1e):
+     * each peer whose presence stands in a dungeon (an absent location is an
+     * older peer on a floor, `peersOnFloor`'s rule), in the same dungeon when
+     * both say which, with the set it last sent. A peer in town, or one that
+     * sent nothing (an older build), is not here: an empty set.
+     */
+    runExclusiveSets(): (PlayerExclusiveSet & { readonly peerId: string })[] {
+        const sets = this.exclusiveSets.snapshot();
+        if (sets.size === 0) return [];
+        const mine = this.localStatus.location === 'dungeon' ? this.localStatus.dungeonId : '';
+        const out: (PlayerExclusiveSet & { readonly peerId: string })[] = [];
+        for (const peer of this._peers().values()) {
+            const set = sets.get(peer.peerId);
+            if (!set || (peer.location ?? 'dungeon') !== 'dungeon') continue;
+            if (mine && peer.dungeonId && peer.dungeonId !== mine) continue;
+            out.push({ peerId: peer.peerId, ...set });
+        }
+        return out;
     }
 
     /** Visitor → the live owner: I watered this flower of yours (v2). False when no party room is open. */

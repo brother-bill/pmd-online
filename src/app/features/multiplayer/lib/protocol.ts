@@ -74,6 +74,7 @@ import type { LogLine } from '../../../shared/lib/log-line/log-line';
 import type { DungeonWeather } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
+import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-set';
 
 export interface GridPos {
     x: number;
@@ -257,6 +258,33 @@ export interface GardenWaterPayload {
     [key: string]: string;
     roomId: string;
     instanceId: string;
+}
+
+/**
+ * A player's exclusive set (doc 88 §3 Co-op, §9 Q2; doc 91 §6, EX-1e): the
+ * exclusive items in their bag, so every screen's bag hook helps the whole
+ * team with the party's items. Party-only, and never on Zosma's
+ * `WORLD_ACTIONS` or in `WORLD_PRESENCE_KEYS`.
+ *
+ * A message sent on CHANGE, not a presence field: presence goes out every
+ * 100 ms, and a set is up to `MAX_EXCLUSIVE_BAG_ENTRIES` entries that change
+ * a few times a run. It is broadcast when the set changes, and sent to one
+ * peer, targeted, when that peer joins or rejoins (`onPeerJoin`), so a late
+ * joiner hears it without asking. An older peer sends none, which reads as
+ * an empty set. The id is inside Trystero's 12-byte cap.
+ */
+export const EXCLUSIVE_SET_ACTION = 'exSet';
+
+export interface ExclusiveSetPayload {
+    /** The set (`exclusiveBagEntries`), read only through `parseExclusiveBagSet`. */
+    set: ExclusiveBagEntry[];
+    /**
+     * The roster id of the sender's leader, absent for none: the floor host
+     * asks the egg test of the sender's mirror with it (doc 91 §6), against
+     * the sender's own egg entries only. Roster ids already cross in those
+     * entries; this names which one the mirror is.
+     */
+    leader?: string;
 }
 
 /**
