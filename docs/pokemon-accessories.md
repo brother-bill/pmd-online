@@ -16,6 +16,48 @@ leaves the list for Save/Cancel; B/Escape cancels. The list windows its rows wit
 the standard page rail on smaller screens. CDK supplies the modal focus trap and
 restores focus to the opener. Copy is keyed in English, Spanish and Japanese.
 
+The dialog has two tabs, **Pieces** (the list above) and **Adjust**, switched
+like every tabbed dialog (`app-pmd-tab-strip`: Q/E, LB/RB, or a tap). Over
+both tabs, pinned under the title, a **preview strip** shows the Pokémon in
+the unsaved look, one picture per facing (front, front right, right, back
+right, back; the left side is the right side mirrored, so it is not drawn
+again). The running game draws them through `FIGURE_SNAPSHOT`, from the
+species and coat on the roster entry (read by `rosterId` through
+`SaveService`, since the title's name may be a nickname), the draft ids and
+the draft nudge. A change redraws once it settles
+(`BALANCE.wardrobePreviewDebounceMs`), so a run of presses asks for one set
+of pictures. When the game draws nothing, the strip shows the portrait and
+its art note ("Portrait only", "No art yet") instead.
+
+**Adjust** works on one worn slot at a time (`WardrobeAdjustComponent`); with
+nothing worn it says to choose a piece first. Every limit and step comes
+from `ACCESSORY_FIT_RULES` in pmd-contracts (`accessory-fit.ts`), which the
+owner changes there; the pure steps are `shared/lib/wardrobe/accessory-nudge.ts`.
+
+- **Adjust which piece**: a radio group of the worn slots only.
+- **Nudge pad**: four arrow buttons around a middle **Nudge** button, one
+  pixel a press. The arrows are for a pointer; the middle button is the
+  pad's one stop, and a group the player opts in to (doc 86 §2.3): Enter,
+  Space or A on it starts nudging (it shows as pressed), then the arrow keys,
+  W/A/S/D or the d-pad move the piece. Escape, B, Enter, Space or A again
+  stops, and focus stays on the pad; leaving the pad stops too. While
+  nudging, B stops nudging instead of closing the dialog. The hint under the
+  words names the keys or buttons of the device in hand (`controls-labels.ts`).
+- The nudge is always said in words beside the pad ("Hat: 2 px right, 1 px
+  up, turned 10° right, always behind"), never by position alone. A press
+  past a limit moves nothing and says "That is as far as it goes."
+- **Layer**: Auto (the catalog's layer for each facing), Front or Behind, a
+  `libGameChoice` radio group as in the player card's Edit look.
+- **Rotate left**, **Rotate right** and **Reset to default**: one toolbar
+  (`libRovingToolbar`), a rotation step a press.
+
+Nothing is written until **Save appearance**, which saves the ids and the
+nudge together (`AppearanceService.setLook`). **Cancel** writes nothing. In
+the draft, as on save, swapping to another piece in a slot keeps that slot's
+nudge and "No hat" (or the slot's other "none" row) clears it. Every control
+is a visible button or radio at least `--ui-target-min` (24 CSS px, 44 on a
+coarse pointer) on each side.
+
 Appearances are stored under `profile.settings["accessories:<rosterId>"]` as
 comma-joined catalog ids. This uses the existing RxDB and cloud-save settings
 contract, so no database migration is needed. Duplicate species have independent
