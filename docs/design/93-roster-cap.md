@@ -386,6 +386,15 @@ string in en, es and ja, and no number changes. **(decided)**
    with the existing remedy line. A gift recovery the server already
    accepted cannot be refused, so it is placed and the over-cap notice
    below is shown.
+   *Built 2026-12-21:* `applyVaultWithdrawal` refuses `roster-full` before
+   it claims the ack id, so the withdrawal stays on the Post's recovery
+   list and lands on a later visit (one the roster already holds under the
+   server uuid takes no room). Pelipper says
+   `story.market.withdraw.roster-full`, at the counter and on each visit's
+   recovery. The quiz tent says `story.register.cap.full_hint` at the door,
+   the quiz scene says it again for a roster that filled during the
+   sitting, and `completeQuiz` throws `RosterFullError` before writing
+   anything.
 2. **Ask before the offer, and keep what can be kept.** At the cap, a wild
    recruit's "wants to join" line is not logged. Instead the log says
    "{{species}} wanted to join, but your roster is full ({{cap}}). Set some
@@ -403,6 +412,13 @@ string in en, es and ja, and no number changes. **(decided)**
    cannot be backed up to the cloud. Set {{over}} free at Chansey's desk and
    it will back up again." The Egg's server 409 for a full register maps to
    `roster-full`, not `not-yet`.
+   *Built 2026-12-21:* `transfer.sync.rosterOverCap` names the team desk
+   (where every other remedy line sends the player) rather than "Chansey's
+   desk". The count is read off the roster when the schema's own `roster`
+   bound is the refusal (`rosterBoundRefused`), and the line still up is
+   recounted as Pokémon are set free. api-time sends both Egg 409s with no
+   stable code, so the client reads "the roster is full" in the message
+   (`isEggRosterFullRefusal`); any other 409 stays `not-yet`.
 5. **Release in bulk.** Select gains "Select this page" (L/R still page), so
    freeing 50 is one press and one confirmation.
 
@@ -486,7 +502,9 @@ raised. Whatever raises one decides the other in the same change.
 ## Open items
 
 - none (§7 ticket 1, the attestation out of the synced town records: proposed from this doc's pull request; its id goes here once filed)
-- none (§7 tickets 2 to 4, the at-cap fixes of §5.3: proposed from this doc's pull request)
+- none (§7 ticket 2, §5.3 items 1 and 4: built on 2026-12-21, see the notes under those items)
+- none (§7 tickets 3 and 4, §5.3 items 2, 3 and 5: proposed from this doc's pull request)
+- none (proposed: a stable `code` on api-time's two Egg mint 409s, so the client stops reading the message; until then `isEggRosterFullRefusal` matches it)
 - none (§7 ticket 5, pruning the per-Pokémon records on release: proposed from this doc's pull request)
 - none (§7 ticket 6, the production distribution: proposed; it needs the read-only production database, which this job could not reach)
 - #7237 §6, option C: chosen by the owner; its design is [doc 96](96-roster-rows.md), approved by the owner on 2026-12-21 (server row wins, doc 96 §11), and its build tickets are #7237's children (doc 96 §10)

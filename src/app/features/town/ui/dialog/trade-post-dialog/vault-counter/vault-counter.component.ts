@@ -34,7 +34,7 @@ import type {
     TradeSummaryStatus,
 } from '../../../../../../shared/components/trade-summary/trade-summary.component';
 import { TRADE_SUMMARY_ITEM_GLYPH } from '../../../../../../shared/components/trade-summary/trade-summary.component';
-import { MARKET } from '../../../../../../shared/config/balance.config';
+import { BALANCE, MARKET } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
 import { hasItemIcon } from '../../../../../../shared/lib/items/item-icon';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
@@ -819,7 +819,9 @@ export class VaultCounterComponent {
                 ? this.t('story.market.withdraw.duplicate')
                 : outcome.reason === 'poke-gated'
                   ? this.t('story.market.withdraw.gated')
-                  : this.t('story.market.withdraw.unsupported');
+                  : outcome.reason === 'roster-full'
+                    ? this.t('story.market.withdraw.roster-full', { good, cap: BALANCE.rosterCap.toLocaleString() })
+                    : this.t('story.market.withdraw.unsupported');
         }
         return outcome.kind === 'item'
             ? outcome.toStorage > 0

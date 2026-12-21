@@ -51,6 +51,7 @@ import {
     receiptMatchesGrant,
 } from '../../../shared/lib/registry/acquisition-grant';
 import { verifyAttestation } from '../../../shared/lib/registry/attestation';
+import { isEggRosterFullRefusal } from '../../../shared/lib/registry/egg-mint-refusal';
 import { mintSpecies, starterMintNatures } from '../../../shared/lib/registry/starter-mint';
 import type {
     PendingPrize,
@@ -213,15 +214,18 @@ export type RedemptionOutcome =
  * - `refused`: the register will never mint this Egg (400: no Egg on the
  *   notice; 404: the notice was turned in on no account of this player's,
  *   as when a guest turned it in). It hatches unregistered, as a guest's.
- * - `not-yet`: 409, before the Egg's due instant on the server's clock, or
- *   the account is at the roster cap. Nothing changed; it hatches later.
+ * - `not-yet`: 409, before the Egg's due instant on the server's clock.
+ *   Nothing changed; it hatches later.
+ * - `roster-full`: 409, the account is at the roster cap
+ *   (`isEggRosterFullRefusal`, doc 93 §5.3). Nothing changed; it hatches
+ *   once a Set free makes room.
  * - `unreachable`: no answer, a 5xx, a 429 or a session to renew. It hatches
  *   later, so its seal and its coat are the register's.
  * - `signed-out`: a guest, never asked.
  */
 export type EggMint =
     | { kind: 'minted'; pokemon: RegisteredPokemon }
-    | { kind: 'refused' | 'not-yet' | 'unreachable' | 'signed-out' };
+    | { kind: 'refused' | 'not-yet' | 'roster-full' | 'unreachable' | 'signed-out' };
 
 /** The register's egg route (`pmdMintEgg`). */
 const EGG_MINT_PATH = '/pmd/registry/egg';
@@ -762,11 +766,11 @@ export class RegistryService {
     async mintEgg(missionId: string, species: string): Promise<EggMint> {
         if (!this.auth.isSignedIn()) return { kind: 'signed-out' };
         const send = pmdRouteSend(this.http, pmdRegister.pmdMintEgg, { body: { missionId, species } });
-        const res = await this.write<unknown>(EGG_MINT_PATH, send);
+        const res = await this.write<unknown>(EGG_MINT_PATH, send, { readRefusal: true });
         if (res.data === null) {
             // An answer the hatch reads, not a fault for the Register page.
             if (res.status === 409 || res.status === 400 || res.status === 404) this.setFailure(EGG_MINT_PATH, null);
-            if (res.status === 409) return { kind: 'not-yet' };
+            if (res.status === 409) return { kind: isEggRosterFullRefusal(res.refusal) ? 'roster-full' : 'not-yet' };
             if (res.status === 400 || res.status === 404) return { kind: 'refused' };
             return { kind: 'unreachable' };
         }

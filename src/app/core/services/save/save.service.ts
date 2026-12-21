@@ -217,6 +217,19 @@ function withTownRecordsDefaults(doc: PmdTownRecords): PmdTownRecords {
 }
 
 /**
+ * Thrown by an add that would take the roster past `BALANCE.rosterCap`
+ * (doc 93 §5.3) and has no refusal of its own to return (`completeQuiz`).
+ * Nothing was written. The caller says the remedy line,
+ * `story.register.cap.full_hint`.
+ */
+export class RosterFullError extends Error {
+    constructor() {
+        super(`roster-full:${BALANCE.rosterCap}`);
+        this.name = 'RosterFullError';
+    }
+}
+
+/**
  * What a Trade Post withdrawal did to the save (doc 24 §5). Never an
  * exception: an unplaceable good leaves the Vault untouched and is reported
  * so Pelipper can say why.
@@ -227,9 +240,11 @@ export type VaultWithdrawalOutcome =
           /**
            * 'duplicate' — this ack id already landed here (retry / replay);
            * 'poke-gated' — the sync blob can't carry bankMoney yet (doc 21 M-A);
-           * 'unsupported-item' — this build's registry has no such item.
+           * 'unsupported-item' — this build's registry has no such item;
+           * 'roster-full' — a Pokémon, and the roster is at `BALANCE.rosterCap`
+           *   (doc 93 §5.3): it stays at the Post until a Set free makes room.
            */
-          reason: 'duplicate' | 'poke-gated' | 'unsupported-item';
+          reason: 'duplicate' | 'poke-gated' | 'unsupported-item' | 'roster-full';
       }
     | { applied: true; kind: 'item'; itemId: string; toBag: number; toStorage: number }
     | { applied: true; kind: 'pokemon'; rosterId: string }
@@ -1096,8 +1111,14 @@ export class SaveService {
      * `gender` is the one the starter choice showed, which the nature decides
      * (owner 2026-12-02, `starterGender`). Omitted, or one the species cannot
      * have, it is rolled from the species' ratio as every other recruit's is.
+     *
+     * A retake at `BALANCE.rosterCap` throws `RosterFullError` before it
+     * writes anything (doc 93 §5.3): the starter would take the roster past
+     * the cap, and a save past it is refused by the cloud whole. The tent
+     * asks first, so this is the backstop for every other caller.
      */
     async completeQuiz(nature: string, starterSpecies: string, gender?: 'M' | 'F'): Promise<PmdRosterEntry> {
+        if (!(await this.canAddToRoster())) throw new RosterFullError();
         // A save from before the per-Pokémon record is settled BEFORE this
         // sitting adds its starter: afterwards the new quiz starter would read
         // as evidence of an earlier retake and cost the hero its nature.
@@ -1297,6 +1318,11 @@ export class SaveService {
     /** Is there room for one more? False = the caller must refuse and say so. */
     async canAddToRoster(): Promise<boolean> {
         return (await this.getRosterCount()) < BALANCE.rosterCap;
+    }
+
+    /** Whether a roster entry already stands under this id (a replay takes no room). */
+    private async rosterHolds(id: string): Promise<boolean> {
+        return (await this.getRoster()).some(entry => entry.id === id);
     }
 
     async addToRoster(
@@ -4367,6 +4393,18 @@ export class SaveService {
         }
         if (payload.kind === 'poke' && !BLOB_CARRIES_BANK_MONEY) {
             return { applied: false, reason: 'poke-gated' };
+        }
+        // A full roster is the same kind of "not here, not yet" (doc 93 §5.3):
+        // a Pokémon past the cap fails the cloud save's schema whole, so it
+        // waits at the Post, unclaimed here, and the recovery list brings it
+        // back once a Set free has made room. One this save already holds
+        // under the server uuid takes no room, so its replay goes through.
+        if (
+            payload.kind === 'pokemon' &&
+            !(await this.rosterHolds(payload.pokemon.id)) &&
+            !(await this.canAddToRoster())
+        ) {
+            return { applied: false, reason: 'roster-full' };
         }
         if (!(await this.claimCollected(String(id)))) {
             return { applied: false, reason: 'duplicate' };
