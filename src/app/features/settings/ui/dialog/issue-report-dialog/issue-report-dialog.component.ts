@@ -40,7 +40,7 @@ interface PreviewLine {
     readonly label: string;
     /** The value as one line; empty when `items` carries it instead. */
     readonly value: string;
-    /** The recent errors, one item each. */
+    /** The recent errors and handled warnings, one item each. */
     readonly items: readonly string[];
 }
 
