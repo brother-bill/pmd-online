@@ -1,6 +1,7 @@
 import { EOS_EXCLUSIVE_ITEMS } from '../../../../shared/config/exclusive-items/eos-exclusive-items.generated';
 import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
 import { exclusiveItemStatuses } from '../../../../shared/config/exclusive-items/exclusive-items-status';
+import { getItemDef } from '../../../../shared/config/item-registry';
 import { exclusiveBagEntries } from '../../../../shared/lib/items/egg-item-binding';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data/pmd-generations';
 import { parseExclusiveSetMessage } from '../../../multiplayer/lib/parse';
@@ -39,6 +40,13 @@ function evolvedFrom(baby: string): string {
 const member = (id: string, species: string, rosterId: string | null): ExclusiveTeamMember => ({ id, species, rosterId });
 
 describe('the egg items in the bag hook (doc 91 §6)', () => {
+    it('gives every built egg item a registry row, so a hatch hands it over', () => {
+        // An egg item with no row waits in its Egg's record until it has one
+        // (`EggHatchService.deliverOwedItems`); the ten EX-4 and EX-6 build do.
+        expect(EGG_ROWS).toHaveLength(15);
+        expect(BUILT.filter(row => !getItemDef(exclusiveItemId(row.name))).map(row => row.name)).toEqual([]);
+    });
+
     it('builds the five egg items EX-1\'s kinds allow', () => {
         expect(BUILT.map(row => row.name).sort()).toEqual(expect.arrayContaining(EX1_EGG_ITEMS));
         expect(BUILT.length).toBeGreaterThanOrEqual(5);
