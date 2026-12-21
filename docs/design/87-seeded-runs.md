@@ -572,6 +572,14 @@ bag nor the purse enters it.
   same floor with and without it and gets the same events and the same next
   draw, and `combat-replay.golden.spec.ts` and the RNG equivalence spec are
   unchanged. Only recorded attempts (with an `attemptKey`) record.
+- **A Secret Bazaar counter** (fleet job 10990, 2026-12-21): the keeper's
+  sheet is the scene's, so the engine heard only the step onto the counter.
+  `onBazaarStall` now resolves to the offer taken (`BazaarOffer.id`, such as
+  `buy:oran_berry`), null for a stall left with nothing, or undefined when
+  no sheet opened. The engine passes the first two to `onPlayerInput` as a
+  `bazaar` choice with the stall's key. The log has no token for it yet, so
+  `SeededInputRecorder` drops it, as it drops `placeItem`. The token is a
+  pmd-contracts change; see Open items.
 - **Floors and reloads**: a floor's arrival writes `#n`, and the log is kept
   on the device as it stands then (`localStorage`, one key per attempt,
   `seeded-log-store.ts`; not the save, which would carry ~100 kB to every
@@ -1738,10 +1746,15 @@ What that settles, from §11.3's row for (d):
   rather than what a table guessed ahead of time.
 - none (proposed as a discord-bot ticket by fleet job 9289): the `seeds`
   forum channel in `apps/discord-bot/servers/home.yaml`.
-- none (proposed by fleet job 9681 on 2026-12-14): a Secret Bazaar purchase
-  is not in the input log, because the keeper's sheet applies it in the
-  scene and the engine only awaits it (`onBazaarStall`); the log shows the
-  step onto the counter and nothing bought there.
+- none (proposed by fleet job 9681 on 2026-12-14; its pmd-online half built
+  by fleet job 10990 on 2026-12-21, which proposed the rest as two fleet
+  tickets in its final message, ids not yet assigned): a Secret Bazaar
+  purchase in the input log. The engine now hears the keeper's answer
+  (§5.3.2, "A Secret Bazaar counter"), and the recorder drops it. Still
+  needed: a `Z` token in pmd-contracts' `seeded-input-log.ts` (the stall as
+  a digit over the five stall keys, then `.n` for the offer's name or `-`
+  for none) with `summarizeSeededInputLog` counting it, then pmd-online's
+  `libs/pmd-shared` pin and the recorder passing the choice through.
 - none (planned by fleet job 9471 on 2026-12-13, four tickets proposed in
   its final message, ids not yet assigned): the server-held salt of §9.2,
   as pin-drift, salt-contracts, salt-api and salt-client (§9.2.6). SR-4's

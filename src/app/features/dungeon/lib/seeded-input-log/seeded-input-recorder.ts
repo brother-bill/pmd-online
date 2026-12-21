@@ -113,8 +113,13 @@ function logDirection(direction: Direction8 | undefined): SeededLogDirection | u
  * move, an item's key and target.
  */
 export function seededLogEntryOf(input: PlayerInput): SeededLogEntry | null {
-    if (input.kind === 'choice') return input satisfies SeededLogChoice;
-    return seededLogActionOf(input.action);
+    if (input.kind === 'action') return seededLogActionOf(input.action);
+    // A Secret Bazaar sheet's answer has no token yet, so it is dropped as
+    // `placeItem` is: the token is a `@singularity/pmd-contracts` change
+    // (doc 87 §5.3.2, "What is recorded"), and the engine already hands the
+    // answer over here, so recording it is that pin and one line.
+    if (input.prompt === 'bazaar') return null;
+    return input satisfies SeededLogChoice;
 }
 
 function seededLogActionOf(action: EntityAction): SeededLogAction | null {

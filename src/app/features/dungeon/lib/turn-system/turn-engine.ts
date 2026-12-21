@@ -818,8 +818,14 @@ export class TurnEngine implements TurnEngineContext {
      * scene opens the keeper's sheet and applies whatever was bought; the
      * engine only awaits it, exactly as it awaits the checkout sheet.
      * Unset = the keepers are scenery.
+     *
+     * Resolves to the offer the player took (`BazaarOffer.id`), null when
+     * they left the stall without one, or undefined when no sheet opened.
+     * The engine hands the first two to `onPlayerInput` (doc 87 §5.3): a
+     * purchase is a command the player made, and a seeded attempt's input
+     * log would otherwise show the step onto the counter and nothing bought.
      */
-    onBazaarStall?: (kind: string) => Promise<void>;
+    onBazaarStall?: (kind: string) => Promise<string | null | undefined>;
     /**
      * MP puppet mode (doc 10 §2 upgrade): true on non-host clients — the
      * local enemy phase (AI, movement, attacks, status ticks) is skipped and
@@ -10625,7 +10631,8 @@ export class TurnEngine implements TurnEngineContext {
      * Escape Orb's own branch already spells out. One rule, one place.
      */
     private async visitBazaarStall(kind: string): Promise<boolean> {
-        await this.onBazaarStall?.(kind);
+        const offer = await this.onBazaarStall?.(kind);
+        if (offer !== undefined) this.onPlayerInput?.({ kind: 'choice', prompt: 'bazaar', stall: kind, offer });
         this.store.syncEntities(this.snapshotEntities());
         if (this.store.endReason() !== 'escape') return false;
         commitShopTheft(this.store, (key, params) => this.addMessage(key, params));

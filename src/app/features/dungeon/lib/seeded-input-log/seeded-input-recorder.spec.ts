@@ -76,6 +76,22 @@ describe('seededLogEntryOf: what an accepted command keeps', () => {
         expect(seededLogEntryOf(choice)).toEqual(choice);
     });
 
+    it('drops a Secret Bazaar answer until pmd-contracts has its token, and keeps the log readable', () => {
+        // The engine hears the keeper's sheet (`TurnEngine.onBazaarStall`);
+        // the log has no token for it yet, so the recorder drops it rather
+        // than write one the end route's schema would refuse.
+        const bought: PlayerInput = { kind: 'choice', prompt: 'bazaar', stall: 'wares', offer: 'buy:oran_berry' };
+        const left: PlayerInput = { kind: 'choice', prompt: 'bazaar', stall: 'heal', offer: null };
+        expect(seededLogEntryOf(bought)).toBeNull();
+        expect(seededLogEntryOf(left)).toBeNull();
+        const recorder = new SeededInputRecorder(KEY);
+        recorder.arrive(1, false);
+        recorder.hear(action({ type: 'move', direction: 'right' }));
+        recorder.hear(bought);
+        recorder.hear(left);
+        expect(recorder.log().stream).toBe('#1s2');
+    });
+
     it('speaks the log\'s vocabulary: every action type, direction and prompt has its token', () => {
         // Place (Discord 2026-12-17) is the one action type with no op yet:
         // its op is a `@singularity/pmd-contracts` change, and the recorder

@@ -8981,19 +8981,22 @@ export class DungeonScene extends BaseScene {
      * the live party, opens the sheet, and owns the two things only a scene
      * can own — the dialog and ending the run.
      *
+     * Resolves to the offer taken, null for a stall left without one, and
+     * undefined when no sheet opened (`TurnEngine.onBazaarStall`).
+     *
      * Resolved entirely on the buyer's client, even in a party. Nothing here
      * spawns an entity or writes shared floor state: a heal touches the
      * buyer's own party, a purchase their own bag and run money, and the
      * shelf every peer sees comes from the floor's contents seed either way
      * (the floor seed, unless a rescue visit or a resume restocked it).
      */
-    private async openBazaarStall(kind: string): Promise<void> {
+    private async openBazaarStall(kind: string): Promise<string | null | undefined> {
         const stall = bazaarStall(kind);
-        if (!stall || !this.playerAdapter) return;
+        if (!stall || !this.playerAdapter) return undefined;
         // The wallet as the save holds it now, as Kecleon's sheet reads it
         // (`DungeonTurnStore.rereadWallet`).
         await this.dungeonTurnStore.rereadWallet();
-        if (!this.playerAdapter) return;
+        if (!this.playerAdapter) return undefined;
         const seed = this.detourContentsSeed();
         const dl = this.run.isActive() ? this.run.dl() : 1;
         // Leader first, then the allies who are still standing: a paid heal
@@ -9029,7 +9032,7 @@ export class DungeonScene extends BaseScene {
         // Leaving the stall is the frame's X or Escape (#3392): no offer
         // taken, nothing spent, so either close is the old "Leave the stall".
         const chosen = await firstValueFrom(ref.closed);
-        if (!chosen) return;
+        if (!chosen) return null;
 
         const result = applyBazaarOffer(
             stall.key,
@@ -9040,7 +9043,9 @@ export class DungeonScene extends BaseScene {
             dl,
         );
         for (const message of result.messages) this.dungeonTurnStore.addMessage(message);
-        if (!result.ok) return;
+        // The offer taken is the player's command whether or not the keeper
+        // could fill it, as an answer at Kecleon's checkout is.
+        if (!result.ok) return chosen;
 
         // Shedinja's door out is the ONE thing a keeper sells that ends the
         // run. Set the reason and nothing else, exactly as the Escape Orb's
@@ -9048,6 +9053,7 @@ export class DungeonScene extends BaseScene {
         // halts the loop and closes the store (`visitBazaarStall`), and two
         // callers doing that would be two owners of a run's last step.
         if (result.escaped) this.dungeonTurnStore.setEndReason('escape');
+        return chosen;
     }
 
     /**
