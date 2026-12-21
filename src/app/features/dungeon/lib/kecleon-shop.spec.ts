@@ -979,3 +979,93 @@ describe('kecleon shop — laying a held ware back down', () => {
         expect(store.unpaidItems()).toHaveLength(1);
     });
 });
+
+/**
+ * In-game report, 2026.12.18: a ware thrown from the carpet came to rest off
+ * it, could not be picked back up, and after that nothing could be picked up
+ * at all. A thrown ware leaves the bag but stays on the ledger (spent, still
+ * owed), so Put back could never return it, and every later step off the
+ * carpet opened the sheet again INSTEAD of taking the tile: no pickup, no
+ * stairs, no trap, anywhere on the floor. The sheet now opens once per
+ * departure from the carpet, and a Put back that leaves a ware owed says so.
+ */
+describe('kecleon shop — a ware that left the bag does not lock the floor', () => {
+    function thrownOffCarpet() {
+        const h = harness();
+        h.handler.checkTile(h.player, { x: 2, y: 2 }, h.context);
+        expect(h.store.unpaidItems()).toHaveLength(1);
+        // Thrown: out of the bag, at rest on the floor just off the carpet,
+        // as `ItemUseHandler.throwItem` lands a miss (a plain floor item).
+        h.store.removeFromInventory(ORAN, 1);
+        h.state.setItemAt(1, 2, ORAN, 1);
+        return h;
+    }
+
+    it('the sheet opens on the step off the carpet, and not again on the next steps', () => {
+        const { handler, context, player, store, state } = thrownOffCarpet();
+
+        expect(handler.checkTile(player, { x: 1, y: 2 }, context).type).toBe('shop-checkout');
+        // Put back: nothing to put back, the ware is not in the bag
+        expect(putBackShopItems(store as unknown as DungeonTurnStore, state)).toEqual([]);
+        expect(store.unpaidItems()).toHaveLength(1);
+
+        // Floor loot elsewhere is taken again
+        state.setItemAt(0, 0, APPLE, 1);
+        expect(handler.checkTile(player, { x: 0, y: 0 }, context)).toMatchObject({ type: 'item', itemKey: APPLE });
+        expect(store.looseCount(APPLE)).toBe(1);
+        // …and so is the thrown ware itself, back into the bag it left
+        expect(handler.checkTile(player, { x: 1, y: 2 }, context)).toMatchObject({ type: 'item', itemKey: ORAN });
+        expect(store.looseCount(ORAN)).toBe(1);
+        // The stairs are offered too
+        state.setStairsAt(0, 5);
+        expect(handler.checkTile(player, { x: 0, y: 5 }, context).stairs?.kind).toBe('plain');
+    });
+
+    it('back on the carpet and off again asks again, and now the ware can go back', () => {
+        const { handler, context, player, store, state } = thrownOffCarpet();
+        expect(handler.checkTile(player, { x: 1, y: 2 }, context).type).toBe('shop-checkout');
+        putBackShopItems(store as unknown as DungeonTurnStore, state);
+        // Picked back up off the floor on a later step
+        handler.checkTile(player, { x: 0, y: 2 }, context);
+        handler.checkTile(player, { x: 1, y: 2 }, context);
+        expect(store.looseCount(ORAN)).toBe(1);
+
+        handler.checkTile(player, { x: 2, y: 3 }, context);
+        expect(handler.checkTile(player, { x: 1, y: 3 }, context).type).toBe('shop-checkout');
+        expect(putBackShopItems(store as unknown as DungeonTurnStore, state)).toHaveLength(1);
+        expect(store.unpaidItems()).toEqual([]);
+        expect(store.inventory()).toEqual([]);
+        expect(state.getTileStateAt(2, 2)?.hasItem).toMatchObject({ itemKey: ORAN, shopPrice: 120 });
+    });
+
+    it('a ware still owed after the sheet is theft on leaving the floor, as before', () => {
+        const { handler, context, player, store } = thrownOffCarpet();
+        handler.checkTile(player, { x: 1, y: 2 }, context);
+        handler.leaveByStairs({ x: 0, y: 5 }, context);
+        expect(store.shopHostile()).toBe(true);
+        expect(store.shopTheftValue()).toBe(120);
+    });
+
+    it("the engine's Put back says a ware that could not go back is still owed", async () => {
+        const state = makeState();
+        state.setShopItemAt(2, 2, ORAN, 1, 120);
+        const store = fakeStore();
+        store.addToInventory(ORAN, 1);
+        state.pickUpItem(2, 2);
+        store.holdForPurchase({ itemKey: ORAN, count: 1, price: 120, from: { x: 2, y: 2 } });
+        store.removeFromInventory(ORAN, 1);
+        const engine = Object.assign(Object.create(TurnEngine.prototype) as object, {
+            store,
+            dungeonState: state,
+            addMessage: (key: string) => void store.messages.push(key),
+            recordShopCheckoutBoundary: () => undefined,
+            onShopCheckoutPrompt: async () => 'put-back' as ShopCheckoutChoice,
+        });
+        await (TurnEngine.prototype as unknown as { resolveShopCheckout(): Promise<void> })
+            .resolveShopCheckout.call(engine);
+
+        expect(store.unpaidItems()).toHaveLength(1);
+        expect(store.messages).toContain('dungeon.log.shop.still-owed');
+        expect(store.messages).not.toContain('dungeon.log.shop.put-back');
+    });
+});
