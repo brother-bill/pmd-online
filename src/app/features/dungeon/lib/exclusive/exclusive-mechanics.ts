@@ -24,6 +24,17 @@
  * `iqPpSaver` asks `exclusivePpSaver`, so the IQ skill and the item give
  * one PP Saver roll between them.
  *
+ * EX-6a (doc 88 §8) added six `adapt` kinds. Two are ability mechanics:
+ * `weatherDamageImmunity` is Overcoat's `weatherChipImmunity`, and
+ * `weatherStatusImmunity` (Castform's Weather Cape) is a `statusImmunity`
+ * over `all` with the item's weather, which `abilityBlocksStatus` reads
+ * through `weatherHolds`. Four are read off the same record by readers of
+ * their own, since no ability does exactly what they do:
+ * `exclusivePiercesScreens` (Reflect and Light Screen only, where
+ * Infiltrator also passes Safeguard and Mist), `exclusiveDamageScalar`
+ * (`damageTakenScale`, `damageDealtScale`) and `exclusiveCounter`
+ * (`physicalCounter`, a permanent Counter of the item's share).
+ *
  * Pure and deterministic: no RNG draw, no Angular, no save.
  */
 import type { ExclusiveEffect, ExclusiveEffectKind, ExclusiveImmunity } from '../../../../shared/config/exclusive-items/exclusive-effects';
@@ -35,8 +46,10 @@ import type { StatusType } from '../../../../shared/types/status';
 /**
  * The effect kinds the bag records on a body's grant by item
  * (`EntityStats.exclusiveGrant.mechanics`) for the engine to read there:
- * the ability mechanics (EX-1c's five, EX-1d's two weather kinds) and
- * `ppSaver` (EX-1d), which `iqPpSaver` reads through `exclusivePpSaver`.
+ * the ability mechanics (EX-1c's five, EX-1d's two weather kinds, EX-6a's
+ * two), `ppSaver` (EX-1d), which `iqPpSaver` reads through
+ * `exclusivePpSaver`, and EX-6a's four that have readers of their own
+ * (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`).
  */
 export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'typeAbsorb',
@@ -47,6 +60,12 @@ export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Se
     'weatherEvasion',
     'weatherDoubleStrike',
     'ppSaver',
+    'weatherDamageImmunity',
+    'weatherStatusImmunity',
+    'pierceScreens',
+    'damageTakenScale',
+    'damageDealtScale',
+    'physicalCounter',
 ]);
 
 /**
@@ -126,6 +145,15 @@ export function exclusiveEffectMechanic(effect: ExclusiveEffect): PMDAbilityMech
         case 'weatherDoubleStrike':
             // Swift Swim's mechanic, with the item's weather.
             return { kind: 'weatherDoubleStrike', weather: effect.weather };
+        case 'weatherDamageImmunity':
+            // EoS: "no damage from the weather". Overcoat's: sandstorm and
+            // hail are the weathers that chip.
+            return { kind: 'weatherChipImmunity' };
+        case 'weatherStatusImmunity':
+            // EoS: immune to negative status in its weather (Weather Cape:
+            // Clear). Every affliction, as `all` reads for Life Ring, under
+            // the item's weather (`abilityBlocksStatus`, `weatherHolds`).
+            return { kind: 'statusImmunity', statuses: [...EXCLUSIVE_ALL_STATUSES], weather: effect.weather };
         default:
             return null;
     }
@@ -176,4 +204,106 @@ export function exclusivePpSaver(
 ): boolean {
     const ids = stats?.exclusiveGrant?.mechanics;
     return !!ids && ids.some(id => ITEM_REGISTRY[id]?.exclusive?.effect.kind === 'ppSaver');
+}
+
+/** The effects the bag gives a body, by item, read off its grant record. */
+interface ExclusiveHeldEffect {
+    readonly name: string;
+    readonly effect: ExclusiveEffect;
+}
+
+const NO_EFFECTS: readonly ExclusiveHeldEffect[] = [];
+
+/** Keyed on the grant's own array, as `cache` is. */
+const effectCache = new WeakMap<readonly string[], readonly ExclusiveHeldEffect[]>();
+
+function exclusiveEffectsOf(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+): readonly ExclusiveHeldEffect[] {
+    const ids = stats?.exclusiveGrant?.mechanics;
+    if (!ids || ids.length === 0) return NO_EFFECTS;
+    let out = effectCache.get(ids);
+    if (!out) {
+        const built: ExclusiveHeldEffect[] = [];
+        for (const id of ids) {
+            const item = ITEM_REGISTRY[id];
+            if (item?.exclusive) built.push({ name: item.name, effect: item.exclusive.effect });
+        }
+        out = built;
+        effectCache.set(ids, out);
+    }
+    return out;
+}
+
+/**
+ * Whether the bag lets this body's moves pass a target's Reflect and Light
+ * Screen (EX-6a, `pierceScreens`). Only those two: Infiltrator's mechanic
+ * also passes Safeguard and Mist, and EoS's items name the screens alone,
+ * so this is a reader of its own rather than `bypassScreens`
+ * (`screenScalarFor` asks it).
+ */
+export function exclusivePiercesScreens(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+): boolean {
+    return exclusiveEffectsOf(stats).some(held => held.effect.kind === 'pierceScreens');
+}
+
+/**
+ * What the bag does to one hit's damage (EX-6a): the attacker's
+ * `damageDealtScale` (Palkia's Air Blade, ×1.5) times the target's
+ * `damageTakenScale` of the move's category (the Regis' Sashes and Dialga's
+ * Time Shield halve physical damage, Suicune's Aqua Mantle and three species
+ * items special damage). 1 when neither body has one, so a hit without
+ * these items lands what it landed. Different items multiply (doc 88 §3,
+ * rule 2: different items add up); no Pokémon has two of these today. The
+ * regular attack is Physical, as the screens read it. `landOn` applies it
+ * with the screens, after the tuning layer (`landedDamage`'s `bagScalar`),
+ * so a fixed-damage or one-hit-KO move is left alone. Reads no RNG.
+ */
+export function exclusiveDamageScalar(
+    attacker: { stats?: { exclusiveGrant?: { mechanics?: readonly string[] } } } | undefined,
+    target: { stats?: { exclusiveGrant?: { mechanics?: readonly string[] } } },
+    category: string | undefined,
+): number {
+    let scalar = 1;
+    if (attacker && attacker !== target) {
+        for (const { effect } of exclusiveEffectsOf(attacker.stats)) {
+            if (effect.kind === 'damageDealtScale') scalar *= effect.scalar;
+        }
+    }
+    for (const { effect } of exclusiveEffectsOf(target.stats)) {
+        if (effect.kind !== 'damageTakenScale') continue;
+        if ((effect.category === 'physical' && category === 'Physical') || (effect.category === 'special' && category === 'Special')) {
+            scalar *= effect.scalar;
+        }
+    }
+    return scalar;
+}
+
+/** A permanent counter the bag gives (`physicalCounter`): the item that answers, and the share. */
+export interface ExclusiveCounter {
+    /** The item's name, for the log line. */
+    readonly name: string;
+    /** The share of the physical damage taken that goes back. */
+    readonly fraction: number;
+}
+
+/**
+ * The bag's Counter on this body (EX-6a, `physicalCounter`), or null: a
+ * physical hit it survives sends `fraction` of the damage back at the
+ * attacker, a permanent Counter status of the item's share (doc 88 §4).
+ * `CombatResolver.reflectDamage` answers with it under the Counter status's
+ * own rules (an adjacent, hostile attacker, a physical move or the regular
+ * attack), when no reactive state answered the hit first. Two such items
+ * would add their shares (rule 2), named by the first; no Pokémon has two.
+ */
+export function exclusiveCounter(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+): ExclusiveCounter | null {
+    let found: ExclusiveCounter | null = null;
+    for (const { name, effect } of exclusiveEffectsOf(stats)) {
+        if (effect.kind !== 'physicalCounter') continue;
+        found = found ? { name: found.name, fraction: found.fraction + effect.fraction } : { name, fraction: effect.fraction };
+    }
+    return found;
 }

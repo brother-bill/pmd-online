@@ -5,15 +5,16 @@ import type { ExclusiveType } from '../../../../shared/config/exclusive-items/ex
 /**
  * The exclusive items the Dev tools hub grants (doc 88 §8 EX-1g, parent
  * #7091), for testing them before EX-2 to EX-5 give players a way to get
- * one. A small fixed set, not the 629 rows: one item per EX-1 effect kind,
- * then one whole type family and one species line, so a tester can see a
- * family's tiers and a line's items side by side.
+ * one. A small fixed set, not the 667 rows: one item per effect kind with
+ * rows (EX-1's ten and those EX-6 wires, `EXCLUSIVE_ROW_KINDS`), then one
+ * whole type family and one species line, so a tester can see a family's
+ * tiers and a line's items side by side.
  *
  * It is read from the registry rows that carry `exclusive`, so it never
  * names a row that does not exist: the Grass family's Gem and Globe
- * (`weatherSpeed`, `typeGuard`) and Strike Ruff (`thrownGuard`) are not
- * EX-1 kinds, have no row yet, and join the grant on their own when EX-6
- * builds their rows.
+ * (`weatherSpeed`, `typeGuard`) and Strike Ruff (`thrownGuard`) have no
+ * row yet, and join the grant on their own when EX-3 and EX-6 build their
+ * rows.
  */
 
 /** The type family granted whole: Grass Silk, Grass Dust, Grass Gem, Soothe Globe. */
@@ -26,7 +27,7 @@ export const GRANT_SPECIES_LINE = 'Scizor';
 type ExclusiveRow = ItemDef & { exclusive: NonNullable<ItemDef['exclusive']> };
 
 /**
- * The ids to grant, each once: the first row of every EX-1 kind
+ * The ids to grant, each once: the first row of every kind with rows
  * (`EXCLUSIVE_ROW_KINDS`), then every row of the type family or the
  * species line, in the registry's order.
  */

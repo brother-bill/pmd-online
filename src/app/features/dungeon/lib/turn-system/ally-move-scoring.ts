@@ -86,6 +86,7 @@ import { iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from
 import { burnWeakens, landedDamage } from './landed-damage';
 import { RangeResolver } from './range-resolver';
 import { floatsOverGround, hasStatus, screenScalarFor, wideOpenScalarFor } from './status-engine';
+import { exclusiveDamageScalar } from '../exclusive/exclusive-mechanics';
 import {
     strikeDamageContext,
     strikeHitChance,
@@ -213,6 +214,8 @@ export function estimateStrike(
     const floor = floorConditionDamageScale(conditions, effectType, name, attacker, target);
     // Wide Open (Glaive Rush): the resolver's double on a strike at the holder.
     const open = wideOpenScalarFor(target);
+    // The bag's exclusive items on either side (doc 88 §8 EX-6a).
+    const bag = exclusiveDamageScalar(attacker, target, move.category);
 
     let total = 0;
     let weights = 0;
@@ -245,6 +248,7 @@ export function estimateStrike(
                 screenScalar: screen,
                 floorScalar: floor,
                 wideOpenScalar: open,
+                bagScalar: bag,
             }).landed;
         }
         total += (sum / rolls.length) * weight;

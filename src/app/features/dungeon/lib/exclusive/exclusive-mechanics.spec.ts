@@ -8,28 +8,85 @@ import {
     SELF_LAID_STATUSES,
     exclusiveEffectMechanic,
     exclusiveMechanicsOf,
+    exclusiveCounter,
+    exclusiveDamageScalar,
+    exclusivePiercesScreens,
     exclusivePpSaver,
     weatherHolds,
 } from './exclusive-mechanics';
 
 /**
- * The bag's ability mechanics (doc 88 §4, EX-1c and EX-1d), pure: an item's
- * effect in, the `PMDAbilityMechanic` the ability engine runs out, named by
- * the item, and PP Saver read off the same record. The engine's half is
- * `exclusive-defensive-kinds.verified.spec.ts` and
- * `exclusive-weather-pp-kinds.verified.spec.ts`.
+ * The bag's ability mechanics (doc 88 §4, EX-1c, EX-1d and EX-6a), pure: an
+ * item's effect in, the `PMDAbilityMechanic` the ability engine runs out,
+ * named by the item, and PP Saver and EX-6a's readers off the same record.
+ * The engine's half is `exclusive-defensive-kinds.verified.spec.ts`,
+ * `exclusive-weather-pp-kinds.verified.spec.ts` and
+ * `exclusive-adapt-kinds.verified.spec.ts`.
  */
 describe('exclusive item mechanics', () => {
     const rows = Object.entries(ITEM_REGISTRY).filter(
         ([, item]) => item.exclusive && EXCLUSIVE_MECHANIC_KINDS.has(item.exclusive.effect.kind),
     );
 
-    it('gives every registry row of the seven ability kinds a mechanic of the same kind: 234 items', () => {
-        const ability = rows.filter(([, item]) => item.exclusive!.effect.kind !== 'ppSaver');
-        expect(ability).toHaveLength(234);
+    /** The recorded kinds no ability mechanic runs: each has a reader of its own. */
+    const READ_ELSEWHERE = new Set(['ppSaver', 'pierceScreens', 'damageTakenScale', 'damageDealtScale', 'physicalCounter']);
+    /** EX-6a's two ability kinds, each the mechanic of an ability of another name. */
+    const MECHANIC_OF: Record<string, string> = {
+        weatherDamageImmunity: 'weatherChipImmunity',
+        weatherStatusImmunity: 'statusImmunity',
+    };
+
+    it('gives every registry row of the nine ability kinds its mechanic: 240 items', () => {
+        const ability = rows.filter(([, item]) => !READ_ELSEWHERE.has(item.exclusive!.effect.kind));
+        expect(ability).toHaveLength(240);
         for (const [id, item] of ability) {
-            expect(exclusiveEffectMechanic(item.exclusive!.effect)?.kind, id).toBe(item.exclusive!.effect.kind);
+            const kind = item.exclusive!.effect.kind;
+            expect(exclusiveEffectMechanic(item.exclusive!.effect)?.kind, id).toBe(MECHANIC_OF[kind] ?? kind);
         }
+    });
+
+    it('records EX-6a\'s four reader kinds, which are no ability mechanic: 32 items', () => {
+        const read = rows.filter(([, item]) => READ_ELSEWHERE.has(item.exclusive!.effect.kind) && item.exclusive!.effect.kind !== 'ppSaver');
+        expect(read).toHaveLength(32);
+        for (const [id, item] of read) expect(exclusiveEffectMechanic(item.exclusive!.effect), id).toBeNull();
+    });
+
+    it('gives the weather-proof items Overcoat\'s chip immunity, and the Weather Cape every affliction in Clear', () => {
+        expect(exclusiveEffectMechanic({ kind: 'weatherDamageImmunity' })).toEqual({ kind: 'weatherChipImmunity' });
+        expect(exclusiveEffectMechanic({ kind: 'weatherStatusImmunity', weather: 'clear' })).toEqual({
+            kind: 'statusImmunity',
+            statuses: [...EXCLUSIVE_ALL_STATUSES],
+            weather: 'clear',
+        });
+    });
+
+    it('reads the screens, the damage scales and the counter off a body\'s grant record', () => {
+        const body = (...ids: string[]) => ({ stats: { exclusiveGrant: { mechanics: ids } } });
+        expect(exclusivePiercesScreens(undefined)).toBe(false);
+        expect(exclusivePiercesScreens(body('red_armlet').stats)).toBe(false);
+        expect(exclusivePiercesScreens(body('volt_torc').stats)).toBe(true);
+
+        const palkia = body('air_blade');
+        const regirock = body('rock_sash');
+        const vulpix = body('glowing_bow');
+        const plain = body();
+        expect(exclusiveDamageScalar(plain, plain, 'Physical')).toBe(1);
+        expect(exclusiveDamageScalar(palkia, plain, 'Special')).toBe(1.5);
+        expect(exclusiveDamageScalar(plain, regirock, 'Physical')).toBe(0.5);
+        expect(exclusiveDamageScalar(plain, regirock, 'Special')).toBe(1);
+        expect(exclusiveDamageScalar(plain, vulpix, 'Special')).toBe(0.5);
+        expect(exclusiveDamageScalar(plain, vulpix, 'Physical')).toBe(1);
+        expect(exclusiveDamageScalar(palkia, regirock, 'Physical')).toBe(0.75);
+        // Palkia's own Blade does not strengthen a hit on itself.
+        expect(exclusiveDamageScalar(palkia, palkia, 'Physical')).toBe(1);
+        expect(exclusiveDamageScalar(undefined, regirock, 'Physical')).toBe(0.5);
+
+        expect(exclusiveCounter(undefined)).toBeNull();
+        expect(exclusiveCounter(body('rock_sash').stats)).toBeNull();
+        expect(exclusiveCounter(body('counter_ruff').stats)).toEqual({ name: 'Counter Ruff', fraction: 1 });
+        expect(exclusiveCounter(body('anger_scarf').stats)).toEqual({ name: 'Anger Scarf', fraction: 0.25 });
+        // Two different items would add their shares (rule 2), named by the first.
+        expect(exclusiveCounter(body('anger_scarf', 'grass_blade').stats)).toEqual({ name: 'Anger Scarf', fraction: 0.5 });
     });
 
     it('records the five PP Saver rows, which are no ability mechanic', () => {
@@ -94,7 +151,7 @@ describe('exclusive item mechanics', () => {
         expect(statuses({ kind: 'statusImmunity', statuses: ['paralysis'] })).toEqual(['paralysis']);
         expect(statuses({ kind: 'statusImmunity', statuses: ['disable'] })).toEqual(['disable']);
         expect(statuses({ kind: 'statusImmunity', statuses: ['infatuation'] })).toEqual(['infatuation']);
-        // Shadow Veil: built, and it never fires until EX-6 adds Seal.
+        // Shadow Veil: built, and it never fires until EX-6b adds Seal.
         expect(statuses({ kind: 'statusImmunity', statuses: ['sealed'] })).toEqual([]);
         expect(statuses({ kind: 'statusImmunity', statuses: ['all'] })).toEqual(EXCLUSIVE_ALL_STATUSES);
     });

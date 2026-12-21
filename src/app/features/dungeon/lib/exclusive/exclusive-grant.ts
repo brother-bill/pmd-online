@@ -15,11 +15,13 @@
  * - Max HP: `maxHp` and `hp` go up together (`applyPermanentBoosts`' rule).
  *   A body that is down stays at 0 HP, so a grant never stands anyone up.
  *   Coming off, `hp` is held to the new maximum.
- * - The items whose effect is an ability mechanic (EX-1c, EX-1d) or PP
- *   Saver (EX-1d) are recorded as they are, with nothing to add or take
- *   away: `mechanicsOf` in `ability-engine.ts` reads them off the record
- *   (`exclusiveMechanicsOf`), and `iqPpSaver` reads PP Saver
- *   (`exclusivePpSaver`).
+ * - The items whose effect is an ability mechanic (EX-1c, EX-1d, EX-6a),
+ *   PP Saver (EX-1d) or one of EX-6a's readers are recorded as they are,
+ *   with nothing to add or take away: `mechanicsOf` in `ability-engine.ts`
+ *   reads them off the record (`exclusiveMechanicsOf`), `iqPpSaver` reads PP
+ *   Saver (`exclusivePpSaver`), and the screens, the damage layer and the
+ *   counter read theirs (`exclusivePiercesScreens`,
+ *   `exclusiveDamageScalar`, `exclusiveCounter`).
  */
 import { addCombatBonus } from '../turn-system/combat-bonus';
 import type { EntityStats } from '../turn-system/entity-types';

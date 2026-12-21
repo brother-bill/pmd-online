@@ -33,6 +33,13 @@ export interface LandedDamageLayers {
      * `BALANCE.wideOpenDamageScalar`, 1 otherwise (`wideOpenScalarFor`).
      */
     wideOpenScalar: number;
+    /**
+     * What the bag's exclusive items do to this hit (doc 88 §8 EX-6a,
+     * `exclusiveDamageScalar`): the attacker's damage dealt times the
+     * target's damage taken. Absent or 1 without them, so the wiki's damage
+     * calculator, which has no bag, leaves it out.
+     */
+    bagScalar?: number;
 }
 
 /** One roll through each layer: the number after each, the last one landing. */
@@ -55,13 +62,15 @@ export function landedDamage(roll: number, layers: LandedDamageLayers): LandedDa
     const afterTuning = !layers.flat && layers.enemyTuning
         ? applyEnemyDamageTuning(afterBurn, layers.enemyTuning)
         : afterBurn;
-    // Screens, then the floor, then Wide Open: after the tuning layer, so a
-    // screen halves what would really have landed. One product, floored,
-    // with a 1-damage minimum — halving is a halving, never an immunity.
+    // Screens, then the floor, then Wide Open, then the bag: after the
+    // tuning layer, so a screen halves what would really have landed. One
+    // product, floored, with a 1-damage minimum — halving is a halving,
+    // never an immunity.
     const screen = layers.flat ? 1 : layers.screenScalar;
     const floor = layers.flat ? 1 : layers.floorScalar;
     const open = layers.flat ? 1 : layers.wideOpenScalar;
-    const factor = screen * floor * open;
+    const bag = layers.flat ? 1 : (layers.bagScalar ?? 1);
+    const factor = screen * floor * open * bag;
     const landed = factor === 1 ? afterTuning : Math.max(1, Math.floor(afterTuning * factor));
     return { roll: rolled, afterBurn, afterTuning, landed };
 }
