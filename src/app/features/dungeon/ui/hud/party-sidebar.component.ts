@@ -35,7 +35,7 @@ import { RankBadgeComponent } from '../../../../shared/components/rank-badge/ran
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import { REGISTERED_LABEL_KEY, UNREGISTERED_LABEL_KEY } from '../../../../shared/config/registry.config';
 import { locationLabelFor } from '../../../multiplayer/lib/location-label';
-import { parsePresenceStatuses, presenceBattleForme } from '../../../multiplayer/lib/party-status';
+import { parsePresenceStatuses, presenceBattleForme, presenceMegaName } from '../../../multiplayer/lib/party-status';
 import { statusNameKey } from '../../lib/status/status-name';
 import type { StatusType } from '../../lib/turn-system';
 import { clamp } from '../../../../shared/lib/util/clamp';
@@ -543,10 +543,10 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 </div>
                 <div class="peer-detail">
                     @if (sparring()) {
-                    <span class="peer-where">{{ peer.species }} · {{ seatStateFor(peer.peerId) }}</span>
+                    <span class="peer-where">{{ peerSpecies(peer) }} · {{ seatStateFor(peer.peerId) }}</span>
                     } @else {
                     <span class="peer-where">
-                        {{ peer.species }}@if (peerElsewhere(peer)) { · {{ locationLabel(peer) }} }
+                        {{ peerSpecies(peer) }}@if (peerElsewhere(peer)) { · {{ locationLabel(peer) }} }
                         @if (peer.inCutscene) { · {{ t('story.party.in-scene') }} }
                     </span>
                     }
@@ -1428,6 +1428,15 @@ export class PartySidebarComponent implements OnDestroy {
      */
     protected rankBadge(peer: PeerPresence) {
         return rankBadgeView(peer.rankTier ?? 0, peer.badge);
+    }
+
+    /**
+     * What a teammate's card calls their leader: the Mega it is on a floor
+     * ("Mega Charizard X", `presenceMegaName`), else its species. The same
+     * words their own screen's log used when it Mega Evolved.
+     */
+    protected peerSpecies(peer: PeerPresence): string {
+        return presenceMegaName(peer) ?? peer.species;
     }
 
     /** The forme a teammate's face is drawn in: their presence `fm` on a floor (`presenceBattleForme`). */

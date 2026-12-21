@@ -101,6 +101,7 @@ describe('ordered teammate ghost cues', () => {
             session: { selfId: OWNER, peers: () => [{ peerId: OBSERVER, name: 'Pikachu' }] },
             partyPresenceController: { ghosts: new Map([[OBSERVER, { sprite: {} }]]) },
             playGhostPose: pose, tweens: { add: effect }, dungeonTurnStore: { addMessage: log },
+            peerMirrors: new Map(),
         }) as DungeonScene;
         DungeonScene.prototype['renderPeerCue'].call(scene, { kind: 'peerCue', peerId: OWNER, cue });
         expect(pose).not.toHaveBeenCalled();

@@ -28,6 +28,7 @@ import { drawnDirection } from './drawn-direction';
 import type { DrawnDirection } from './drawn-direction';
 import type { Direction8 } from '../../types/grid';
 import { portraitCoatOf } from '../portraits/portrait-face';
+import { drawsMegaArt } from '../sprites/sprite-variant';
 import type { PortraitCoat } from '../portraits/portrait-face';
 import { TINT_MODE } from '../rendering/canvas-tint';
 import { ENTITY_SHADOW_TINT, type ShadowTone } from '../../config/entity-shadow.config';
@@ -151,6 +152,11 @@ export interface IDungeonAnimationDriver {
     readonly spriteId?: string;
     /** The coat the body is drawn in, as a portrait coat: the portrait reaction's face. */
     readonly portraitCoat?: PortraitCoat;
+    /**
+     * The Mega this body was asked to wear and its sprite sheet has no art
+     * for (`PMDAnimationDriver.megaWithoutArt`), else undefined.
+     */
+    megaWithoutArt?(): string | undefined;
     /**
      * Resolve the best animation name for a move based on animationType and move name.
      * Returns the animation name to play, falling back to 'Attack' if the preferred anim is missing.
@@ -291,6 +297,24 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
      */
     get portraitCoat(): PortraitCoat {
         return portraitCoatOf(this.manager?.getRequestedVariant());
+    }
+
+    /**
+     * The Mega suffix this body was asked to wear ('Mega', 'Mega-X') when
+     * the sheet it was built from has no art of that Mega's own, so it draws
+     * its base species (Mega Charizard Y, Mega Scizor: `drawsMegaArt`), else
+     * undefined. Read off the manager this driver was BUILT with and its
+     * manifest: a manifest that never arrived (a network fault, a fallback
+     * in progress) says nothing, never "no art". The Mega glow keys on it
+     * (`mega-look.ts`).
+     */
+    megaWithoutArt(): string | undefined {
+        const manager = this.intendedManager;
+        const want = manager?.getRequestedVariant();
+        if (!want?.mega) return undefined;
+        const manifest = manager?.getManifest();
+        if (!manifest) return undefined;
+        return drawsMegaArt(manifest, { mega: want.mega, shiny: want.shiny === true }) ? undefined : want.mega;
     }
 
     initSprites(x: number, y: number) {

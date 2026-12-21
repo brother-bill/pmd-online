@@ -41,6 +41,7 @@ export { EnemyEntity } from './enemy-entity';
 export {
     RemotePeerEntity,
     applyPeerPresenceToMirror,
+    megaEvolveMirror,
     peerPresenceStatStages,
     peerPresenceStatuses,
 } from './remote-peer-entity';
