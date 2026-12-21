@@ -41,8 +41,9 @@ export const EXCLUSIVE_GRANT_STATS: readonly ExclusiveGrantStat[] = ['atk', 'spA
 
 /**
  * What the bag gives one member: a flat amount per stat, absent where it
- * gives nothing, and the items whose effect is an ability mechanic (EX-1c,
- * `exclusive-mechanics.ts`), by registry id in id order, absent when none.
+ * gives nothing, and the items whose effect the engine reads off the record
+ * (`EXCLUSIVE_MECHANIC_KINDS`: an ability mechanic, EX-1c and EX-1d, or PP
+ * Saver, EX-1d), by registry id in id order, absent when none.
  */
 export type ExclusiveGrant = Readonly<Partial<Record<ExclusiveGrantStat, number>>> & {
     readonly mechanics?: readonly string[];

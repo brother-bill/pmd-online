@@ -358,8 +358,9 @@ export function recordMirrorExclusiveGrant(mirror: RemotePeerEntity, grant: Excl
     for (const stat of EXCLUSIVE_GRANT_STATS) {
         if (grant[stat]) kept[stat] = grant[stat];
     }
-    // The defensive kinds (EX-1c) go with the numbers: `mechanicsOf` reads
-    // them off this record when the floor host resolves a hit on the mirror.
+    // The defensive kinds (EX-1c) and the weather kinds (EX-1d) go with the
+    // numbers: `mechanicsOf` reads them off this record when the floor host
+    // resolves a hit on the mirror, or the mirror's own second strike.
     const had = mirror.stats.exclusiveGrant;
     const mechanics = grant.mechanics ?? [];
     const sameMechanics = sameExclusiveItems(had?.mechanics ?? [], mechanics);

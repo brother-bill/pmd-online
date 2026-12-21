@@ -393,9 +393,11 @@ export interface EntityStats {
      *
      * `mechanics` (EX-1c) names the items, by registry id, whose effect is an
      * ability mechanic (`exclusive-mechanics.ts`: a type absorbed, a status,
-     * a critical hit or a stat drop refused, Pressure's extra PP). Nothing in
-     * the stats moves for those; `mechanicsOf` in `ability-engine.ts` reads
-     * them off here, after the body's abilities.
+     * a critical hit or a stat drop refused, Pressure's extra PP, and since
+     * EX-1d evasion or a second strike in a weather), and the `ppSaver` items
+     * (EX-1d). Nothing in the stats moves for those; `mechanicsOf` in
+     * `ability-engine.ts` reads them off here, after the body's abilities,
+     * and `iqPpSaver` reads PP Saver (`exclusivePpSaver`).
      */
     exclusiveGrant?: Partial<Record<'atk' | 'spAtk' | 'def' | 'spDef' | 'maxHp', number>> & {
         mechanics?: readonly string[];

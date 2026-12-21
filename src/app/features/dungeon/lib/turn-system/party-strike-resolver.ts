@@ -5,7 +5,7 @@ import { chance, mixSeed, withSeededRng } from '../../../../shared/lib/util/rng'
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { PeerSelfEffect, ResolvedStrike } from '../../../multiplayer/lib/protocol';
 import { chainForMove, linkAccuracyScale } from '../progression/move-links';
-import { abilityDoubleStrikes, abilityNamed, abilityStrikesAgainScale } from './ability-engine';
+import { abilityDoubleStrikeName, abilityNamed, abilityStrikesAgainScale } from './ability-engine';
 import { CombatResolver, type CombatResult } from './combat-resolver';
 import { strikeSfxFromResults, vfxHitsFromResults } from './combat-vfx';
 import { rollConfusedDirection } from './confusion-roll';
@@ -411,10 +411,11 @@ function extraSwing(
             return;
         }
     }
-    if (abilityDoubleStrikes(mirror, context.getWeather?.())) {
+    const doubleStrike = abilityDoubleStrikeName(mirror, context.getWeather?.());
+    if (doubleStrike !== undefined) {
         context.addMessage('dungeon.log.ability.strike-again', {
             name: who(mirror),
-            ability: abilityNamed(mirror, 'weatherDoubleStrike'),
+            ability: doubleStrike,
         });
         swing(action);
         return;

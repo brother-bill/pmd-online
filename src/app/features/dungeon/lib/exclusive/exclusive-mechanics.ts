@@ -15,6 +15,15 @@
  * Each mechanic is NAMED BY ITS ITEM, so the ability log lines say which
  * item fired ("Scizor's Red Armlet absorbed the attack!").
  *
+ * EX-1d added the two weather kinds Sand Veil and Swift Swim run
+ * (`weatherEvasion`, `weatherDoubleStrike`). An item's weather can be EoS's
+ * Clear, which this game keeps as `weather: null`, so the ability engine
+ * reads every weather row through `weatherHolds`: `clear` holds exactly
+ * when the floor has no weather, and no ability has a `clear` row. EX-1d
+ * also records `ppSaver` items here, which are no ability mechanic:
+ * `iqPpSaver` asks `exclusivePpSaver`, so the IQ skill and the item give
+ * one PP Saver roll between them.
+ *
  * Pure and deterministic: no RNG draw, no Angular, no save.
  */
 import type { ExclusiveEffect, ExclusiveEffectKind, ExclusiveImmunity } from '../../../../shared/config/exclusive-items/exclusive-effects';
@@ -23,14 +32,35 @@ import { ITEM_REGISTRY } from '../../../../shared/config/item-registry';
 import type { PMDAbilityMechanic } from '../../../../shared/lib/pokemon-data';
 import type { StatusType } from '../../../../shared/types/status';
 
-/** The effect kinds a bag item gives as an ability mechanic (EX-1c). */
+/**
+ * The effect kinds the bag records on a body's grant by item
+ * (`EntityStats.exclusiveGrant.mechanics`) for the engine to read there:
+ * the ability mechanics (EX-1c's five, EX-1d's two weather kinds) and
+ * `ppSaver` (EX-1d), which `iqPpSaver` reads through `exclusivePpSaver`.
+ */
 export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'typeAbsorb',
     'statusImmunity',
     'critImmunity',
     'statDropImmunity',
     'extraPpCost',
+    'weatherEvasion',
+    'weatherDoubleStrike',
+    'ppSaver',
 ]);
+
+/**
+ * Whether a mechanic's `weather` row holds under the floor's weather. An
+ * exclusive item's `clear` (EoS's Clear, our `weather: null`; doc 88 §4)
+ * holds exactly when the floor has none: `null`, or `undefined` from a
+ * caller that turned the floor's `null` into an absent field
+ * (`strike-inputs.ts`). Every other row holds under its own weather only,
+ * as `weather === row` always did, so no ability's behavior changes: none
+ * has a `clear` row.
+ */
+export function weatherHolds(weather: string | null | undefined, row: string): boolean {
+    return row === 'clear' ? weather == null : weather === row;
+}
 
 /**
  * Every status a body LAYS ON ITSELF as the cost of its own move: Hyper
@@ -90,6 +120,12 @@ export function exclusiveEffectMechanic(effect: ExclusiveEffect): PMDAbilityMech
             return { kind: 'statDropImmunity' };
         case 'extraPpCost':
             return { kind: 'extraPpCost', extra: BALANCE.abilities.pressureExtraPp };
+        case 'weatherEvasion':
+            // Sand Veil's mechanic, with the item's weather and stages (EoS: +2).
+            return { kind: 'weatherEvasion', weather: effect.weather, stages: effect.stages };
+        case 'weatherDoubleStrike':
+            // Swift Swim's mechanic, with the item's weather.
+            return { kind: 'weatherDoubleStrike', weather: effect.weather };
         default:
             return null;
     }
@@ -128,4 +164,16 @@ export function exclusiveMechanicsOf(
         cache.set(ids, out);
     }
     return out;
+}
+
+/**
+ * Whether the bag gives this body PP Saver (EX-1d, `ppSaver`), read off its
+ * grant record like the mechanics. `iqPpSaver` ORs it with the IQ skill, so
+ * a body with both still rolls `PP_SAVER_CHANCE` once (decided, doc 88 §4).
+ */
+export function exclusivePpSaver(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+): boolean {
+    const ids = stats?.exclusiveGrant?.mechanics;
+    return !!ids && ids.some(id => ITEM_REGISTRY[id]?.exclusive?.effect.kind === 'ppSaver');
 }
