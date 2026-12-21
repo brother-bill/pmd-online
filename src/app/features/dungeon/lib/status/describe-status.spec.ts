@@ -212,7 +212,7 @@ describe('describeStatus — held item', () => {
 });
 
 describe('describeStatus — statuses', () => {
-    it('carries burn damage, its cadence and its physical penalty from BALANCE', () => {
+    it('carries burn damage, its cadence and its damage cut from BALANCE', () => {
         const report = describeStatus(subject({ statuses: [status('burn', 6)] }));
         const row = only(report, 'status');
         expect(row.name).toEqual({ key: 'dungeon.status.name.burn' });
@@ -222,9 +222,16 @@ describe('describeStatus — statuses', () => {
             params: {
                 damage: BALANCE.statusDot.burn.damage,
                 turns: BALANCE.statusDot.burn.everyTurns,
-                scalar: BALANCE.burnPhysicalScalar,
+                // Two places, as a stage row prints EoS's 256ths.
+                scalar: Math.round(BALANCE.burnDamageScalar * 100) / 100,
             },
         });
+        // "next turn" holds only while the first beat is the first tick, and
+        // "every hit" only while the cut reaches special hits too.
+        expect(BALANCE.statusDot.burn.firstTurn).toBe(1);
+        const sentence = (enNode('story.status.state') as Record<string, string>)['burn'];
+        expect(sentence).toContain('next turn, then every {{turns}} turns');
+        expect(sentence).toContain('Every hit it lands');
     });
 
     for (const type of ['poison', 'badPoison'] as const) {

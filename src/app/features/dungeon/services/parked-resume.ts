@@ -48,6 +48,15 @@ export interface RunResume {
      * parked run.
      */
     rescued?: boolean;
+    /**
+     * The salt the run's shiny coats rolled on when it was parked (owner
+     * 2026-12-19, epic #85): the resume rolls them on it again, so the
+     * floors keep their shinies. Absent = parked before the field, which
+     * rolls the visit's own.
+     */
+    coatSalt?: number;
+    /** Coat draws on the resumed floor whose shiny was knocked out: they come back plain. */
+    coatsTaken?: number[];
 }
 
 /**
@@ -79,5 +88,9 @@ export function parkedRunResume(state: PmdRunState, floor: number): RunResume {
         money: state.money,
         // Absent stays absent and `null` stays `null`: they mean different things.
         ...(state.storyGuest !== undefined ? { storyGuest: state.storyGuest } : {}),
+        // The floors' coats as they were (owner 2026-12-19): a resume that
+        // rerolled them was a shiny farm.
+        ...(state.coatSalt !== undefined ? { coatSalt: state.coatSalt } : {}),
+        ...(state.coatsTaken?.length ? { coatsTaken: state.coatsTaken } : {}),
     };
 }

@@ -22,7 +22,7 @@ import { StoryQuestService } from '../../../../story/services/story-quest.servic
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { getStoryQuest, storyQuestToMission } from '../../../../story/config/story-quests';
-import { claimRewardScene } from '../../../../dungeon/lib/missions/claim-reward-scene';
+import { claimRewardScene, dailyThanksKey } from '../../../../dungeon/lib/missions/claim-reward-scene';
 
 // The board's EventBus extends Phaser's emitter (see the board's own spec)
 vi.mock('phaser', async () =>
@@ -198,18 +198,17 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
         expect(close).not.toHaveBeenCalled();
     });
 
-    it('a daily job keeps the board open with its notice — no scene', async () => {
-        await claim(
-            doc({
-                ...storyQuestToMission(quest),
-                id: 'daily-1',
-                kind: 'daily',
-            }),
-        );
+    it("a daily job closes the board and plays its client's thank-you and handout, as the arrival does (owner 2026-12-19)", async () => {
+        const mission: Mission = { ...storyQuestToMission(quest), id: 'daily-1', kind: 'daily' };
+        await claim(doc(mission));
 
         expect(claimMissionReward).toHaveBeenCalledTimes(1);
-        expect(play).not.toHaveBeenCalled();
-        expect(close).not.toHaveBeenCalled();
+        expect(order).toEqual(['item', 'pay', 'close', 'scene']);
+        const scene = play.mock.calls[0][0];
+        expect(scene.thankers[0]).toEqual({ species: mission.client, lines: [{ key: dailyThanksKey('daily-1') }] });
+        expect(scene.narration).toBeUndefined();
+        expect(scene.rewards).toEqual(claimRewardScene(mission).rewards);
+        expect(scene.rewards.length).toBeGreaterThan(0);
     });
 
     it('a daily job records no story claim', async () => {

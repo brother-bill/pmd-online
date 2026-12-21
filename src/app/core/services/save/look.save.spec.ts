@@ -6,7 +6,7 @@ import { SaveService } from './save.service';
 import { RosterIdentityService, type RosterIdentityChange } from './roster-identity.service';
 import { SyncService } from '../sync/sync.service';
 import { DatabaseService } from '../database/database.service';
-import { FakeCollection } from '../database/database.testing';
+import { FakeCollection, withFakeLocal } from '../database/database.testing';
 import { pmdRosterMigrations, pmdRosterSchema } from '../database/database.schema';
 import { saveTestStorage, uniqueDbName } from '../database/save-database.testing';
 import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
@@ -41,7 +41,7 @@ function setup(roster: PmdRosterEntry[]) {
         storyFlags: {},
         updatedAt: '2026-11-01T00:00:00.000Z',
     } as PmdProfile;
-    const collections = {
+    const collections = withFakeLocal({
         pmdRoster: new FakeCollection<PmdRosterEntry & Record<string, unknown>>(
             'id',
             roster as (PmdRosterEntry & Record<string, unknown>)[],
@@ -54,7 +54,7 @@ function setup(roster: PmdRosterEntry[]) {
         pmdMissions: new FakeCollection('id', []),
         pmdTownRecords: new FakeCollection('id', []),
         pmdUnlockLedger: new FakeCollection('id', []),
-    };
+    });
     TestBed.configureTestingModule({
         providers: [
             {

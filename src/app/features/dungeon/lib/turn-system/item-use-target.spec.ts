@@ -8,7 +8,7 @@ vi.mock('phaser', async () =>
 );
 
 import { ItemUseHandler } from './item-use-handler';
-import { StatusEngine } from './status-engine';
+import { StatusEngine, hasStatus } from './status-engine';
 import { PPTracker } from './pp-tracker';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { EventBus, AppEvents } from '../../../../shared/events';
@@ -214,6 +214,38 @@ describe('useItem — the chosen party member is the one it lands on', () => {
             AppEvents.ITEM_IQ_GAIN,
             expect.objectContaining({ entityId: 'ally-1', itemKey: 'wonder_gummi' }),
         );
+        emit.mockRestore();
+    });
+
+    // A lookalike asks "who?" as its counterpart does (doc 06 §3.12, #6643),
+    // and what lands on the pick is still its OWN effect.
+    it('a Dropeye Seed aimed at the ally gives the ALLY Dropeye, and cures nothing', async () => {
+        const { leader, ally } = makeParty();
+        ally.statuses = [
+            { type: 'blinker', turnsLeft: 5 },
+            { type: 'confusion', turnsLeft: 5 },
+        ];
+        const h = makeHarness(['dropeye_seed'], [ally], leader);
+
+        expect(await h.handler.useItem('dropeye_seed', leader, h.context, 'ally-1')).toBe(true);
+        expect(hasStatus(ally, 'dropeye')).toBe(true);
+        // Not the Eyedrop Seed: the confusion stays. Blinker goes only
+        // because Dropeye takes its slot (doc 06 §3.12, "One slot each").
+        expect(hasStatus(ally, 'confusion')).toBe(true);
+        expect(hasStatus(ally, 'blinker')).toBe(false);
+        expect(hasStatus(leader, 'dropeye')).toBe(false);
+        expect(h.count('dropeye_seed')).toBe(0);
+    });
+
+    it('a Wander Gummi aimed at the ally blinds the ALLY and raises no IQ', async () => {
+        const { leader, ally } = makeParty();
+        const h = makeHarness(['wander_gummi'], [ally], leader);
+        const emit = vi.spyOn(EventBus, 'emit');
+
+        expect(await h.handler.useItem('wander_gummi', leader, h.context, 'ally-1')).toBe(true);
+        expect(hasStatus(ally, 'blinker')).toBe(true);
+        expect(hasStatus(leader, 'blinker')).toBe(false);
+        expect(emit).not.toHaveBeenCalledWith(AppEvents.ITEM_IQ_GAIN, expect.anything());
         emit.mockRestore();
     });
 

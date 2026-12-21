@@ -367,6 +367,7 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
 | `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. No row has one yet |
 | `exclusive-items-fidelity.spec.ts` | the unit suite's gate (below) |
+| `shared/config/exclusive-item-art.config.ts` | each item's icon (§8 EX-7): `EXCLUSIVE_ITEM_ART`, EoS's sprite and palette per item, and `exclusiveItemTexture(eosName)`, the `ItemDef.texture` its registry row draws with. `exclusive-items/exclusive-item-art.spec.ts` holds every row with `exclusive` to it, so the bag, storage, the dungeon floor and the asset map's Items tab show the table's look |
 | `docs/audit/exclusive-items.md` | every item with its family, ROM id, ★, who it helps, effect, source and status; `pnpm run audit:exclusive-items -- --write`, `--check` in `scripts/audit-exclusive-items.spec.ts` |
 
 **Statuses.** These are computed, never written by hand:
@@ -404,7 +405,7 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | EX-4 | Foe-dropped Treasure Boxes and their appraisal, then the species lines wave by wave, most-used effects first | EX-2 |
 | EX-5 | The legend items at their floors (§5.1) | EX-3 |
 | EX-6 | The `adapt` kinds, then the `new` ones, each lowering the ratchet as its items land | EX-1 |
-| EX-7 | Art: an icon per shape (Silk, Dust, Gem, Globe, Claw, Fang, Card, Scarf …), tinted per type; PMDO's `Silk_*` exist on the CDN | in parallel |
+| EX-7 | Art: EoS's own icon for each item, its item sprite in its palette (98 looks for 910 items; EoS tints only the Silks by type), 52 of them PMDO files on the CDN and 46 for the owner to source. Table `exclusive-item-art.config.ts`, list `docs/art/exclusive-items/README.md` (#7097). Each registry row's `texture` is `exclusiveItemTexture(eosName)`, held by `exclusive-items/exclusive-item-art.spec.ts` (EX-7.3), which also names the one bag id another row holds: `lucky_charm`, the garden's Lucky Charm, which EX-1 renames one side of. Pending the owner's upload, on `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`) until the CDN has them: `Belt_Purple`, `Belt_Red`, `Bottle_Blue`, `Brooch_Gold`, `Cape_White`, `Charm_DarkBlue`, `Charm_Gray`, `Charm_Yellow`, `Crystal_Pink`, `Fang_Gray`, `Hair_Brown`, `Hat_Blue`, `Hat_Gold`, `Hat_Gray`, `Hat_Yellow`, `Heart_2_Pink`, `Horn_DarkBlue`, `Horn_Tan`, `Key_LightBlue`, `Leaf_Green`, `Medal_Gray`, `Orb_LightPurple`, `Rock_2_Blue`, `Rock_2_Gold`, `Rock_2_Purple`, `Rock_2_Red`, `Rock_2_White`, `Rock_2_Yellow`, `Scarf_2_Blue`, `Seed_Pink`, `Silk_Clear`, `Silk_Magenta`, `Silk_Violet`, `Slab_Yellow`, `Song_Blue`, `Specs_Gray`, `Tail_2_White`, `Tail_Brown`, `Tooth_White`, `Torc_Blue`, `Torc_Gold`, `Torc_Gray`, `Torc_LightBlue`, `Torc_Red`, `Torc_Silver`, `Wing_LightBlue` (each `item/<key>.None.png`); until then those items' icons 404 and the bag draws its stand-in | in parallel |
 | EX-8 | Eggs that hatch after one day: the plan (§11.1, [doc 91](91-eggs.md)), which makes the 15 egg items and egg moves on a hatched Pokémon possible | filed 2026-12-12 |
 
 ## §9 The first plan's questions, answered by the rule

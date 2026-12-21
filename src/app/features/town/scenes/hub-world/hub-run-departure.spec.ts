@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { GatheringLineService } from '../../services/gathering-line.service';
 import { HubWorldScene } from './hub-world.scene';
 
 /**
@@ -16,6 +17,7 @@ interface StandIn {
     player: { inputLocked: boolean };
     sys: { isTransitioning: () => boolean; settings: { isTransition: boolean } };
     transitionToLazy: ReturnType<typeof vi.fn>;
+    gatheringLine: GatheringLineService;
 }
 
 function square(options: { handsOff: boolean; locked?: boolean }): StandIn {
@@ -30,6 +32,7 @@ function square(options: { handsOff: boolean; locked?: boolean }): StandIn {
             // Phaser takes the handoff, or refuses it.
             if (options.handsOff) phaser.outgoing = true;
         }),
+        gatheringLine: new GatheringLineService(),
     });
     return hub as unknown as StandIn;
 }
@@ -48,6 +51,25 @@ describe('a run launched from the square marks its departure (R73)', () => {
         expect(hub.transitionToLazy).toHaveBeenCalledWith('DungeonScene');
         expect(hub.departing).toBe(true);
         expect(hub.player.inputLocked).toBe(true);
+    });
+
+    // Doc 66 §4: the "Gathering the party…" line is the square's, and the
+    // handoff starting takes it down, whatever wait is still pending.
+    it('takes the gathering line down before the dungeon is asked for', async () => {
+        vi.useFakeTimers();
+        try {
+            const hub = square({ handsOff: true });
+            void hub.gatheringLine.during(new Promise(() => undefined));
+            await vi.advanceTimersByTimeAsync(10_000);
+            expect(hub.gatheringLine.visible()).toBe(true);
+            hub.transitionToLazy.mockImplementationOnce(async () => {
+                expect(hub.gatheringLine.visible()).toBe(false);
+            });
+            await changeScene(hub);
+            expect(hub.transitionToLazy).toHaveBeenCalledOnce();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('gives the square back when the handoff never happened', async () => {

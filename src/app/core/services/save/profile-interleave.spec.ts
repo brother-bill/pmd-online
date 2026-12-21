@@ -6,7 +6,7 @@ import { UnlockLedgerStore } from '../unlock-ledger/unlock-ledger.store';
 import { tiersCrossed } from '../../../features/dungeon/lib/progression';
 import { DatabaseService } from '../database/database.service';
 import { StoryStateService } from '../../../features/story/services/story-state.service';
-import { FakeCollection } from '../database/database.testing';
+import { FakeCollection, withFakeLocal } from '../database/database.testing';
 import type { PmdProfile } from '../database/database.service';
 
 /**
@@ -133,7 +133,7 @@ function setup(seed: Partial<PmdProfile> | null = {}) {
         'id',
         seed === null ? [] : [{ ...BASE, ...seed } as PmdProfile & Record<string, unknown>],
     );
-    const collections = {
+    const collections = withFakeLocal({
         pmdRoster: new FakeCollection('id', []),
         pmdProfile: profiles,
         pmdBag: new FakeCollection('itemId', []),
@@ -141,7 +141,7 @@ function setup(seed: Partial<PmdProfile> | null = {}) {
         pmdMissions: new FakeCollection('id', []),
         pmdTownRecords: new FakeCollection('id', []),
         pmdPendingGrants: new FakeCollection('id', []),
-    };
+    });
     TestBed.configureTestingModule({
         providers: [
             {

@@ -62,7 +62,7 @@ import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-r
 import { seededEventPanel, seededGateEntries, seededPresetInfo } from './seeded-gate';
 import { SeededReleaseStore } from '../../../services/seeded-release.store';
 import type { SeededBoardData } from '../seeded-board-dialog/seeded-board-dialog.component';
-import { seededStatusLine } from '../../../lib/seeded-entry';
+import { SEEDED_BUILD_GENERATOR, seededStatusLine } from '../../../lib/seeded-entry';
 import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID, seededPresetEntry } from '../../../lib/seeded-run';
 import { seededPresetForWeekKey } from '@singularity/pmd-contracts';
 import { activeGateEvents, type ActiveGateEvent } from '../../../config/gate-events';
@@ -1446,7 +1446,10 @@ export class SetOutDialogComponent {
 
     protected readonly specialsOpen = computed(() => this.progress.isCleared(SPECIALS_OPEN_AFTER));
 
-    /** The seeded runs' input: the record, today's and this week's keys, the clock to the minute. */
+    /** The floor generator this build plays the seeded runs on (#7345). */
+    private readonly seededGenerator = inject(SEEDED_BUILD_GENERATOR);
+
+    /** The seeded runs' input: the record, today's and this week's keys, the clock to the minute, the build's generator. */
     private readonly seededInput = computed(() => ({
         t: this.translate,
         record: this.seededRecord(),
@@ -1454,6 +1457,7 @@ export class SetOutDialogComponent {
         weekKey: this.serverClock.gameWeek(),
         clock: { now: new Date(this.nowMinute() * 60_000), lang: this.trans.getCurrentLang() },
         released: this.seededReleases.today(),
+        generatorVersion: this.seededGenerator,
     }));
 
     /** The Daily Descent's and the Weekly Trial's rows (doc 87 §4.4, `seeded-gate.ts`). */
@@ -2265,7 +2269,10 @@ export class SetOutDialogComponent {
         void this.loadBagSummary();
         void this.loadJirachiWeek();
         void this.loadSeededRecord();
-        void this.save.getParty().then(party => this.party.set(party));
+        this.save
+            .getParty()
+            .then(party => this.party.set(party))
+            .catch(this.crashReports.reportRejection('SetOutDialog.party'));
         this.loadSpawnTables();
 
         // The event panel's countdowns: one read of the clock a second.

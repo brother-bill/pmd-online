@@ -10,6 +10,7 @@ import {
     type MoveCategoryRule,
     type MoveRuleInput,
     type Resolved,
+    type StageRider,
     type StageSteps,
 } from './move-rule';
 
@@ -351,10 +352,55 @@ export function stageEffectChance(input: MoveRuleInput, dexPercent: number): Res
     return resolveEffectChance(input, null, dexPercent, byId(EOS_STAT_STAGES, input.id)?.effect?.percent, undefined);
 }
 
+/** One `STAGE_RIDER_MOVES` row: a `StageRider`, with a knockout rise in mainline stages. */
+export type StageRiderRow =
+    | { readonly kind: 'reset-target' }
+    | { readonly kind: 'steal-raised' }
+    | { readonly kind: 'knockout-boost'; readonly stages: MoveBoosts };
+
+/**
+ * The damaging moves whose stage effect the dex keeps in a hook rather than
+ * a `boosts` field (doc 83 §3.10), keyed by dex id. None is in Explorers of
+ * Sky, so each is read off its later Mystery Dungeon row, or the main series
+ * where no Mystery Dungeon game has it (Bulbapedia, the audit's
+ * `MD_REFERENCE` rows):
+ *
+ * - Clear Smog (Gates to Infinity, Super Mystery Dungeon): damage, and the
+ *   target's stat changes are reset.
+ * - Spectral Thief (main series only): before the damage, the user takes
+ *   every raised stage the target has, and the target's go to neutral.
+ * - Fell Stinger (Super Mystery Dungeon): when it knocks its target out, the
+ *   user's Attack rises two stages. §4.9 turns that into steps: one a
+ *   stage, a lone stat at most 2, so +2 steps. The dex's gen-7 +3 comes out
+ *   the same under that cap.
+ */
+export const STAGE_RIDER_MOVES: Readonly<Record<string, StageRiderRow>> = {
+    clearsmog: { kind: 'reset-target' },
+    spectralthief: { kind: 'steal-raised' },
+    fellstinger: { kind: 'knockout-boost', stages: { atk: 2 } },
+};
+
+/** The move's stage rider: override, then this file's table (§4.9 for a knockout rise). The dex has no say. */
+export function resolveStageRider(input: MoveRuleInput): Resolved<StageRider | null> {
+    return resolveLayers<StageRider | null>({
+        override: input.mechanics?.stageRider,
+        rule: riderOf(byId(STAGE_RIDER_MOVES, input.id)),
+        dex: null,
+    });
+}
+
+function riderOf(row: StageRiderRow | undefined): StageRider | undefined {
+    if (!row) return undefined;
+    if (row.kind !== 'knockout-boost') return Object.freeze({ kind: row.kind });
+    const selfBoosts = nonEosStageSteps(row.stages, true);
+    return selfBoosts ? Object.freeze({ kind: row.kind, selfBoosts }) : undefined;
+}
+
 export const statStagesRule: MoveCategoryRule = {
     category: 'stat-stages',
     matches: (_input, fields) =>
         fields.boosts !== null ||
         fields.selfBoosts !== null ||
+        fields.stageRider !== null ||
         fields.effects.some(effect => effect.boosts !== null || effect.selfBoosts !== null),
 };

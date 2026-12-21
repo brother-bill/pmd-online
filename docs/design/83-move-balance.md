@@ -196,7 +196,8 @@ reach past walls), and, for the moves enemies or starters use plus every
 risk-flagged one, where it differs from Bulbapedia's Mystery Dungeon data or
 the rules below and which category ticket owns the fix. It is generated:
 `pnpm run audit:move-mechanics -- --write` rewrites it, and `-- --check`
-fails when a change to a move, a kit or a spawn table has left it stale. A
+fails when a change to a move, a kit or a spawn table has left it stale
+(`validate:content` runs that check). A
 Bulbapedia verdict for a move is added to
 `scripts/audit-move-mechanics.reference.ts`, with the page read.
 
@@ -227,18 +228,63 @@ The audit's unchecked count is 0.
   (`floor-conditions.ts`, `BALANCE.terrainPulseScale`,
   `BALANCE.expandingForceScale`). Ice Spinner ends the terrain on the
   cast-level floor path, so a miss ends it too.
-- **Recorded as differences**, each owned by a category under #5461: Blood
-  Moon and Gigaton Hammer (usable every turn), Core Enforcer (no Gastro Acid),
-  Double Shock (keeps its Electric type), Expanding Force (no spread on
-  Psychic Terrain), Glaive Rush (no Wide Open state), Psychic Fangs (does not
-  break screens), Raging Fury (one strike, no confusion), Shell Trap (no trap)
-  and Spectral Thief (steals no stages).
+- **Given a floor reach** (two, #7114, 2026-12-19): Expanding Force reaches
+  every foe in the room on Psychic Terrain, and Grassy Glide is the
+  two-tile dash on Grassy Terrain, each under a grounded user
+  (`floorMoveReach`, §3.13). Both were recorded as range differences on
+  2026-12-13 and read `same` now.
+- **Recorded as differences**, each owned by a category under #5461: Double
+  Shock (keeps its Electric type) and Raging Fury (one strike, no confusion).
+- **Fixed since** (#7114, 2026-12-19): Blood Moon and Gigaton Hammer, once
+  usable every turn, now shut themselves the turn after a use that did not
+  fail (§3.8, "Repeat lockout"). Psychic Fangs, which did not break screens,
+  now takes Brick Break's rule (§3.14). Shell Trap, once plain damage with no
+  trap, lays the trap that answers a physical hit with its Fire strike
+  (§3.15). Glaive Rush, once plain damage, now leaves its
+  user Wide Open until its next turn (§3.11, "Wide Open"). Core Enforcer,
+  once plain damage, now lays Gastro Acid on a target that has already moved
+  this turn (§3.11). Spectral Thief, which stole no stages, now takes the
+  target's raised ones (§3.10).
+
+**As built (stat riders, #7114, 2026-12-19).** The audit's last three stat
+moves differences are built, and the stat moves category has none left.
+Clear Smog, Spectral Thief and Fell Stinger keep their stage effect in a
+dex hook, not a `boosts` field, so each was plain damage. Each is now a
+`STAGE_RIDER_MOVES` row in `move-rules/stat-stages.ts`, read through the
+profile's `stageRider` field, never a by-name branch in the resolver. The
+rows sit in the stat-stages category. §3.10 says how each one plays.
 
 The check also found two EoS moves that play plain damage against their
 Explorers rows, which the audit cannot flag because their names appear in
 the range table: Brick Break shatters the target's Reflect and Light Screen
 in EoS, and Outrage, Thrash and Petal Dance strike 2 to 5 times and then
-confuse their user. Open items tracks both.
+confuse their user. Brick Break is built (§3.14, #7114); Open items tracks
+the rampages.
+
+**Behavior (decided): a main-series rule that counts "during the battle"
+counts on the floor** (Rage Fist, #7114, 2026-12-19). This is §4.2's own
+conversion, where "first turn only" became "the user's first use on this
+floor". The run was the other reading. It was not chosen because a count
+that never resets would let one long run hold Rage Fist at 350 from the
+second floor on. So the stairs clear the count, a leader switch (the same
+floor) keeps it, and a new spar game clears it. Rage Fist is no longer one
+of the audit's differences (§3.4).
+
+**As built (Smack Down and Core Enforcer, #7114, 2026-12-19).** Two of the
+status category's differences in doc 83a are closed. §3.11 has the rules.
+
+- **Smack Down grounds its target.** The dex's top-level `smackdown` volatile,
+  which the resolver already lays on every landed hit, maps to a new
+  `grounded` status (`mapDexStatus`). **Thousand Arrows carries the same
+  volatile, so it grounds too.** Its own rule, that a Flying type takes it at
+  ×1, is unchanged.
+- **Core Enforcer suppresses an ability.** A landed hit lays the existing
+  `gastroAcid` on a target that has already used a move this turn. A new
+  profile field, `movedTargetStatus`, carries the rule (`MOVED_TARGET_STATUS`
+  in `status-chance.ts`, the rule layer), and the resolver reads that field,
+  never the move's name. "Already moved" is a per-turn record in the turn
+  engine (`noteActed`, `hasActedThisTurn`), modeled on Dancer's
+  `dancedThisTurn`.
 
 ## 3. The categories
 
@@ -317,13 +363,28 @@ kicks are the only EoS change. None of those pages gives a split for "2 to
 `cappedHitCount` (§4.4). `multi-hit-moves.spec.ts` drives both through the
 real `CombatResolver` on a pinned stream.
 
+**Fury Cutter (2026-12-19).** MR-1 read only the moves the dex already
+strikes more than once, so it missed Fury Cutter: one strike in the dex,
+whose power doubles on each consecutive use, and twice in every Mystery
+Dungeon game from Rescue Team to Explorers (Bulbapedia). Its description
+said twice and it hit once (Discord report, 2026-12-10). `EOS_HITS` now
+gives it 2, making 18 rows, and it is the one count there that is not the
+dex's. Each strike is 20 power (`pmdPower`), half the dex's 40, so one use
+deals what its single strike did. Explorers' own power bars agree: Fury
+Cutter is 2 a strike against Double Kick's and Twineedle's 6, which here
+strike at 30 and 25. A hand `pmdPower` on a row with no `damageRule` now
+reaches the calc (`pmd-damage.ts`), as a rank's power already did. Before,
+only a row with a rule handed its power over, and there was no row
+without one.
+
 ### 3.2 Fixed and level damage (path)
 
 - **Members:** `damageRule` `fixed`, `magnitude`, `iq`, `punishment`,
   `stockpile`, `present`, `pp`, `target-weight`, `half-speed`,
-  `hidden-power` and `natural-gift`: Sonic Boom, Dragon Rage, Seismic Toss,
-  Night Shade, Psywave, Magnitude, Return, Frustration, Spit Up, Present,
-  Trump Card, Low Kick, Grass Knot, Gyro Ball, Hidden Power and Natural Gift.
+  `hidden-power`, `natural-gift` and `hits-taken`: Sonic Boom, Dragon Rage,
+  Seismic Toss, Night Shade, Psywave, Magnitude, Return, Frustration, Spit
+  Up, Present, Trump Card, Low Kick, Grass Knot, Gyro Ball, Hidden Power,
+  Natural Gift and Rage Fist.
 - **Power:** the `PMD_VARIABLE_DAMAGE` row (an EoS row). A new move of this
   kind without an EoS row takes the nearest EoS sibling's rule through an
   override, as Nature's Madness takes Super Fang's.
@@ -335,7 +396,8 @@ real `CombatResolver` on a pinned stream.
   Sonic Boom hit a Ghost in full and Night Shade a Normal type, as in
   Explorers of Sky (owner 2026-12-06, #5647). The resolver passes `attackerHp`, `defenderHp`,
   `attackerLevel`, `attackerIq`, `movePpFraction`, `magnitudeLevel`,
-  `stockpileCount`, `presentPower` and `psywavePercent`. Every draw
+  `stockpileCount`, `presentPower`, `psywavePercent` and
+  `attackerHitsTaken`. Every draw
   (Magnitude, Present, Psywave) happens once per use on the floor host,
   before the targets are iterated (doc 55).
 - **Replaces:** nothing in the resolver; this category is already one path.
@@ -433,6 +495,22 @@ Reversal, Crush Grip and Wring Out tiers. Changed:
 - **Temper Flare** (in no Mystery Dungeon game) takes the same rule: the
   main series doubles its 75 after a failed move, as it does Stomping
   Tantrum's (doc 06 §3.11's check, 2026-12-13).
+- **Rage Fist** (in no Mystery Dungeon game, #7114, 2026-12-19) takes the
+  main series' rule on the floor (§2's decision): the dex's 50, plus 50 for
+  each hit its user has taken on this floor, 350 at most after six (rule
+  `hits-taken`, `PMD_VARIABLE_DAMAGE.hitsTakenPowerPerHit` and
+  `hitsTakenMaxHits`). The count is `EntityStats.hitsTaken`, written by
+  `noteDamageTaken`, the one place a hit is recorded. So it counts each
+  strike of a multi-hit move that took HP, and a flat hit (Fling,
+  Comeuppance, Bide's release) too. It does not count a hit that took no HP,
+  recoil, weather, a status or a trap, because none of those is a move's hit
+  on the body. Confusion here turns its victim and never makes it hit
+  itself, so the main series' self-hit exception has nothing to exclude.
+  Before this change Rage Fist was plain 50-power damage. On a shared floor
+  the owner's combat sheet carries the count to the host, clamped there to
+  the six the power reads. The host puts back a bystander's count after a
+  teammate's strike, as it does that bystander's HP. The wiki calculator
+  shows a fresh body: 50.
 
 The audit's one-shot flags after this: `KO one-hit` stays on the four OHKO
 moves (bounded now by the gate and the 50% cap), `KO fixed` stays on the
@@ -554,7 +632,9 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   Focus Punch, a two-turn move in EoS that the dex does not flag (an `eos`
   fact), and `self.volatileStatus: 'mustrecharge'` (Hyper Beam, Giga Impact,
   Blast Burn, Frenzy Plant, Hydro Cannon, Roar of Time, Rock Wrecker,
-  Prismatic Laser, Eternabeam, Meteor Assault).
+  Prismatic Laser, Eternabeam, Meteor Assault). Also the dex's
+  `flags.cantusetwice` (Blood Moon, Gigaton Hammer), the repeat lockout
+  below.
 - **Charge turn:** stores `stats.charging`. The release fires next turn with
   `chargedRelease`, PP-free. The skips: the weather table
   (`weatherSkipsCharge`: Solar Beam and Solar Blade in sun, Electro Shot in
@@ -578,6 +658,33 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   the status clock. The clock runs at the end of the turn that laid it, so
   until 2026-12-05 a Hyper Beam's recharge was gone before the turn it was
   meant to cost.
+- **Repeat lockout** (#7114): Blood Moon and Gigaton Hammer are in no
+  Mystery Dungeon game, and the main series forbids either twice in a row
+  unless the first use failed. Recharge's family, paid in choice rather
+  than in a turn: the profile's `repeatLockout` (override, then the dex's
+  `cantusetwice`) and `repeatLockoutBlocksMove` (`status-engine.ts`, beside
+  Torment's gate) shut the move while it is `stats.lastMoveUsed` and
+  `stats.lastMoveFailed` is not set. It is a `MoveLockReason`
+  (`'repeatLockout'`), so the menus, the wheel and the move cards gray the
+  slot and say "Used last", the leader's cast is refused with its own log
+  line, the AI skips it through `canEntityUseMove`, Encore and a linked
+  chain meet the same gate, and the Colosseum's own gate (`colosseum-sim.ts`
+  `canUseMove`) asks it too. Each owner checks its own casts: on a shared
+  floor the owner records its own `lastMoveUsed` when its strike goes to
+  the host (the host's mirror keeps its copy), so no field crosses the
+  wire. Decided (2026-12-19):
+  - **The regular attack does not free it.** The lock reads `lastMoveUsed`,
+    which the regular attack never writes (it is not a move: Encore's and
+    Torment's rule). Nor does a turn spent walking, waiting or using an
+    item. Another move frees it, as it does in the main series, and a
+    called move (Metronome landing on Gigaton Hammer) records its caller,
+    so it shuts nothing.
+  - **A floor change frees it.** The stairs are a new fight, as a switch-out
+    is in the main series, so the move is open on arrival:
+    `clearFloorScopedPartyState` forgets a party body's last move when that
+    move is a lockout move (and only then, so Encore, Torment and Copycat
+    still read any other last move across the stairs). A leader switch on
+    the same floor keeps it, like the seal and the Grudge.
 - **Not taken:** EoS doubles a two-turn move's damage at the end of the
   calc. That doubling is priced against EoS's own low powers, and this game
   reads the mainline's base power, which already pays for the charge turn
@@ -675,6 +782,39 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   by-name branch (~620) becomes the rule's room-plus-user target.
 - **File:** `move-rules/stat-change.ts`.
 
+**Behavior (decided, #7114, 2026-12-19).** Three damaging moves carry a
+stage effect that is not a count laid on a hit: the profile's `stageRider`,
+from `STAGE_RIDER_MOVES`. None of them is in Explorers of Sky.
+
+- **Clear Smog** (Gates to Infinity and Super Mystery Dungeon: the enemy's
+  stat changes are reset). A target the hit leaves standing goes back to
+  neutral on all six stages, as Haze resets each body it reaches
+  (`neutralizeStages`), after the move's other effects. Travel speed is a
+  level, not a stage, so it stays. The reset line prints only when a stage
+  moved, and the deltas ride the result's `boostDeltas`.
+- **Spectral Thief** (no Mystery Dungeon game; the main series: before the
+  damage, the user takes every raised stage). Once the strike passes the
+  accuracy roll and Intimidator, and before the damage is worked out, the
+  user takes each of the target's six stages that is above neutral. The
+  target's go back to neutral, and the user's rise by the same amount, held
+  to 20. Lowered stages stay where they are. The stolen stages count in the
+  same hit. As with Psych Up's copy, the stages change hands rather than
+  being raised or lowered, so Clear Body, Mist, Simple and Contrary have no
+  say. A hit that a shield or an absorber turns away after the theft still
+  carries the theft on its result.
+- **Fell Stinger** (Super Mystery Dungeon: the user's Attack rises two
+  stages when it makes its target faint). §4.9's count for a move EoS never
+  had: one step a stage, a lone stat at most 2, so **+2 Attack steps** on a
+  knockout. The dex's gen-7 +3 comes out the same under that cap. It goes
+  through the move stage path, beside the knockout's self secondaries, so
+  Simple and Contrary have their say. Nothing happens on a hit the target
+  survives.
+- **Replication.** What a target loses (Clear Smog, Spectral Thief) rides
+  the result's `boostDeltas`, so a foe's copies and a party member's owner
+  apply the same numbers. A party member's own gain (the theft, the
+  knockout rise) is its mirror's, so it returns in the strike's `self`. A
+  wild user's gain goes out through `reportEnemyBoosts`, as Moxie's does.
+
 ### 3.11 Status (path for status moves, rider for damaging ones)
 
 - **Members:** dex `status` / `volatileStatus` (Thunder Wave, Will-O-Wisp,
@@ -687,11 +827,185 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
 - **Chance:** a status move's own effect is its accuracy. A damaging move's
   secondary status is the usual order, under §4.1's cap for non-EoS moves.
 - **Rule:** chain-disable (§5.1) for sleep and paralysis.
+- **Throat Chop (#7114).** The dex writes its secondary as a bare
+  `{ chance: 100 }`, because its `onHit` adds the `throatchop` volatile, so
+  until now nothing was laid. `FIXED_STATUS_EFFECTS` (`move-rules/
+  status-chance.ts`) names the state such a secondary lays, and the profile
+  carries it as the effect's `lays` with no dex `status` or `volatileStatus`
+  beside it. `RANDOM_STATUS_EFFECTS` is not used: its `pick()` would add a
+  draw. The resolver lays it on each landed hit, through
+  `applyStatusToEntity`, after the effect's one chance draw, so Shield Dust
+  refuses it and Sheer Force drops it as it does any secondary. The new
+  `throatChop` status shuts every move the dex flags as `sound`
+  (`isSoundMove`, `move-support.ts`, the flag Soundproof reads), damaging
+  or not: `moveLockReason` returns `throatChop` after Heal Block, so
+  `canEntityUseMove` refuses the cast with its own line
+  (`dungeon.log.move.throat-chopped`), the menus gray the slot ("Throat
+  Chop"), and the AI and Encore read the same gate. The Colosseum's copy of
+  the gate (`ColosseumSim.canUseMove`) refuses the same moves.
+  - **Behavior (decided): it lasts 2 turns** (`BALANCE.throatChopTurns`).
+    No Explorers game has the move, and Bulbapedia's Rescue Team DX row
+    names no length, so the main series' 2 turns are taken one to one, as
+    §4.9 takes a stage for a move EoS never had. The status clock runs at
+    the end of each round, so a target struck before it acts loses its
+    sound moves for that action and its next one, which is what the main
+    series' "this turn and the next" costs a target that moves second.
+    Landing it spends one draw more than the plain hit did, the status
+    engine's duration roll, which every status spends whatever its length.
+    A boss takes it halved, to 1, as it takes any timed affliction.
+  - **Behavior (decided): it is an affliction.** `beneficial` is unset, so
+    a Wonder Tile (it is timed), a Heal Seed or a team cure takes it off.
+- **Grounded (Smack Down, Thousand Arrows, #7114).** The dex's top-level
+  `smackdown` volatile is the `grounded` status. It lands only on a body that
+  flies or floats: a Flying type, a Levitate holder (not under Gastro Acid
+  or another body's Neutralizing Gas), or a Magnet Rise floater (`isAloft`,
+  `floor-conditions.ts`). On any other
+  body the resolver skips it without a word, because the main series says
+  nothing there either. The status engine refuses it the same way, and
+  refuses Magnet Rise on a Grounded body. Landing it ends a Magnet Rise
+  (`supersededBy`). While it holds, the body is on the ground:
+  - `isGrounded` reads it, for terrains and Terrain Pulse.
+  - `floatsOverGround` reads it, so Magnet Rise turns no Ground move away.
+  - The damage calc takes `defenderGrounded` (`strike-inputs.ts`). Levitate
+    stops no Ground move, and a Flying type takes one at the chart's neutral,
+    as under Gravity. Nothing else Gravity changes (Grav Apple) moves.
+  - The partner scorer (`ally-move-scoring.ts`) reads the same two.
+  - The wiki's damage calculator has a "The defender is grounded" box (link
+    flag `g`).
+
+  **Behavior (decided):** it lasts `BALANCE.groundedTurns`, 10 turns, which
+  is Magnet Rise's own length. The main series holds it until the target
+  switches out, and a dungeon has no switch. A boss takes it halved, as it
+  takes any timed affliction. It is an affliction: a Wonder Tile, a Heal Seed
+  or a team cure takes it off. **Behavior (decided):** where a body may walk
+  does not change (`terrain-traversal.ts`'s `isAirborne` is untouched), so a
+  flier over water or a chasm is never stranded there. A floater's feet
+  still miss a ground trap. Grounded is a combat state, not a change of
+  footing. Under Gravity the state still lands on a flier, which changes
+  nothing until Gravity ends.
+- **Core Enforcer (#7114).** A landed hit lays Gastro Acid's `gastroAcid` on
+  a target that has already moved this turn. The profile field is
+  `movedTargetStatus`. A target that has not moved, or whose ability is
+  already suppressed, is left as it is, in silence. **Behavior (decided):
+  "already moved this turn" means the target has used a move or the regular
+  attack in this round**, whatever came of it (a miss, a status move or a
+  charge turn all count), before the Core Enforcer strike resolves. A step
+  or an item is not a move. Walking happens all at once with the leader's
+  step, so it has no order to be "before" in, while strikes resolve one at a
+  time. The round runs from the leader's action to the world phase, so a
+  speed sub-round's strike counts. In practice a foe's Core Enforcer catches
+  a leader or partner that attacked this round, and the leader's catches
+  only a foe that struck first (a faster foe's sub-round, or a counter). The
+  turn engine keeps the record (`TurnEngine.actedThisTurn`, cleared with the
+  Dancer record). The Colosseum keeps its own per turn, and a context with
+  no turn records nothing, so the move lays nothing there.
 - **Replaces:** the status arm of `applySecondaryEffects` (~3391), the
   by-name status tables above, and the Healing Wish / Shed Tail / Teleport
   branches (~709 to ~721), which become `self-cost.ts` and a `teleport` row
   here.
 - **File:** `move-rules/status.ts`.
+- **Self status** (#7114): the state a damaging move's landed hit lays on
+  its own user, the profile's `selfStatus`. `resolveSelfStatus`
+  (`move-rules/status-chance.ts`) reads the dex's `self.volatileStatus`
+  through a whitelist, `DEX_SELF_STATUS`, under an override. Its one row is
+  Glaive Rush's `glaiverush`. The dex's other self volatiles are not states
+  here: `mustrecharge` is the recharge (§3.8), and Outrage's `lockedmove`,
+  Rage, Roost and Uproar map to nothing. `CombatResolver.applyUseSelfStatus`
+  lays it once per use, beside the move's own stages, when a strike of it
+  landed damage and the user still stands. It goes through
+  `applyStatusToEntity`, so a party member's mirror sends it to its owner
+  (`self.status`).
+- **Wide Open** (#7114): Glaive Rush is in no Mystery Dungeon game. In the
+  main series a successful use leaves the user open until its next turn:
+  every move against it hits and deals double damage. Here that is the
+  `wideOpen` status:
+  - **Every strike on the holder hits.** `strikeIsSureHit` takes the target
+    now, and a Wide Open target skips the accuracy roll, as a sure-hit move
+    does: no draw. So the seeded stream moves only when a Wide Open body is
+    struck, and every other strike keeps its draws. That covers the
+    regular attack, a status move and a one-hit KO that passed its level
+    and boss rule. The holder's own strikes are unchanged. The partner AI
+    reads the same chance (`strikeHitChance`), so it sees the sure hit.
+  - **Every strike on it deals double.** `landedDamage`'s `wideOpenScalar`
+    (`BALANCE.wideOpenDamageScalar`, read through `wideOpenScalarFor`),
+    one product with the screen and the floor factor, floored once. A
+    fixed number (Dragon Rage, Seismic Toss, a one-hit KO) is the effect
+    and stays as it is, as it does under a screen. The partner AI's
+    estimate and the wiki's damage calculator (a "Wide Open" box, link flag
+    `o`, and a line of its own in the steps) take the same layer.
+  - **Behavior (decided): it ends as the holder's own next turn starts.**
+    That is "until its next turn" read as the dungeon's turn order has it:
+    `STATUS_META.endsAtOwnTurn`, in `StatusEngine.canAct`, with its line,
+    whether or not the turn is then taken (a sleep that takes it still ends
+    Wide Open). A timer alone would be wrong both ways: one turn of the
+    floor's clock ends a foe's state at the close of the round it was laid
+    in, before the team's next move, and a longer one outlasts a
+    fast holder's next action. The clock still bounds it, at
+    `BALANCE.wideOpenTurns` (2), for a holder that never gets a turn, and a
+    boss keeps the whole bound (`bossFullDuration`). A speed-boosted holder
+    is open only until its own next action, that same round.
+  - **Behavior (decided): it is an affliction, not a boon.** `beneficial`
+    is unset: the state is a price the holder pays, as a recharge is. So
+    it is on the Wonder Tile's cured list (it is timed), a Heal Seed or a
+    team cure takes it off, and Hex, Guts and Marvel Scale read it as any
+    affliction, as they read a recharge or a confusion here.
+  - **The Colosseum** lays and reads it the same way, through the same
+    resolver and `canAct`. No move in `simVersion`'s probe lays it, so the
+    fingerprint does not move.
+
+**As built (Alluring Voice and Burning Jealousy, #7114, 2026-12-19).** In
+the main series each move lays its status (confusion, burn) only on a
+target whose stats rose earlier that turn. The dex writes that as a bare
+100% secondary with an `onHit` that combat never runs, so both played as
+plain damage. Now:
+
+- `STATS_ROSE_STATUS_EFFECTS` (`move-rules/status-chance.ts`) names each
+  move's status. The mechanics read the bare secondary as that status's
+  secondary, marked `whenStatsRose`, so its chance follows this section's
+  rules: Alluring Voice's confusion is held to §4.1's 30% cap (EoS never
+  had the move), and Burning Jealousy's burn keeps the dex's 100%.
+- `applySecondaryEffects` still draws the chance on every landed hit, then
+  lays the status only when `TurnEngineContext.statsRoseThisTurn` says the
+  target rose. The seeded stream is the same whether it rose or not.
+  Shield Dust says nothing for a target that did not rise.
+- Every stage writer that raises reports it through `noteStageRaises`
+  (`turn-system/stats-rose.ts`): moves, abilities (Defiant, Opportunist,
+  Moxie and the rest), Anger Point, Belly Drum, Motor Drive, Retaliate,
+  replicated stages, stat seeds and speed items, and traps. A raise counts
+  only if it landed (one clamped at +6 moved nothing).
+- Burning Jealousy's dex target, `allAdjacentFoes`, already resolves to
+  the around-1 burst at foes (`classifyMove`). Alluring Voice is a sound
+  move, so it is the same burst (the Bug Buzz family).
+
+Behavior (decided):
+
+- **"This turn" is one round of the turn loop**, the store's turn
+  counter: the leader's action, the partners', the foes' (speed sub-rounds
+  included), then the world phase. A raise counts from when it lands until
+  the counter moves on, and never the turn after. A raise in the world
+  phase (Speed Boost) lands after every move of its turn, so nothing reads
+  it. The leader acts first in a round, as a faster Pokémon would in the
+  main series, so the leader's own Alluring Voice confuses a foe only if
+  the foe rose earlier that round (a Swagger from the leader, a Defiant
+  answer). A foe's Burning Jealousy burns a teammate that raised its stats
+  in the same round.
+- **Setting a stage is not raising it.** Psych Up, Power Swap, Guard Swap,
+  Heart Swap, Topsy-Turvy and Haze write stages directly, as they always
+  have here, and do not count, which matches the main series. Spectral
+  Thief's stolen stages change hands the same way (§3.10), so they do not
+  count either. Trick Room's
+  random speed step is a field effect, not a raise. Unburden and Quick Feet
+  change speed without a stage, as in the main series. Steadfast's speed
+  level lands with a cringe that costs its holder the rest of that turn, and
+  it is not reported.
+- **A party floor** (doc 55). The floor host resolves a party member's
+  strikes, so a raise from one is recorded on the host's engine against the
+  member's mirror. A raise on the member's own game (an item, a trap) rides
+  the member's next strike in the same round as `CombatSheet.statsRose`, and
+  the host records it as it folds the sheet (`resolveHostedStrike`). A host
+  built before this ignores the field.
+- **The Colosseum's pit** keeps the same record, by its own turn counter
+  (`ColosseumSim`), so both moves work the same in a bout.
 
 ### 3.12 Weather and field (rider on the floor)
 
@@ -726,6 +1040,39 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   Perish Song's `getAllCombatants()` (`combat-resolver.ts` ~1330) takes the
   room too.
 - **File:** `move-rules/area.ts`.
+- **A reach the floor changes (#7114, 2026-12-19).** A move's range used
+  to be its row alone, so two moves whose main-series reach turns on the
+  terrain could not follow it. `floorMoveReach` (`floor-conditions.ts`,
+  beside `floorMoveType`) answers first, and `liveMoveReach`
+  (`range-resolver.ts`) is the one door every reader of a range on a live
+  floor goes through: the strike and the AI's target search
+  (`RangeResolver.resolveTargets`, so the ally scorer and the strike
+  prediction too), the AI's ranged rung, its corner checks, the guards,
+  the enemy tuning's melee test, Intimidator and the HUD's move card. No
+  wire change: each client lays the floor conditions itself.
+
+**Behavior (decided)** (#7114, 2026-12-19):
+
+- **Expanding Force on Psychic Terrain reaches every foe in the user's
+  room** (`ROOM_FOES_REACH`), not the tiles around the user. The main
+  series spreads it to every foe in the battle, and §4.3 gives a body-
+  touching "every foe" the room; Explorers of Sky gave the room to the
+  main series' other spread special moves too (Heat Wave and Blizzard are
+  `ROOM_ENEMIES` rows). Teammates are never caught (target `enemy`), and
+  being an area, a Wide Guard turns it.
+- **Grassy Glide on Grassy Terrain is the dash** (`DASH_REACH`): §4.2's
+  reading of its +1 priority, two tiles, a row that does not cut corners.
+  Off the terrain it is its row's front-1 hit. Being a dash, Intimidator
+  no longer stops it, and the enemy tuning counts it as ranged, as every
+  other two-tile move.
+- **Both need a grounded user**, as in the main series (`isGrounded`: not
+  Flying, not Levitate, not on Magnet Rise, unless Gravity is on). A bird
+  on the terrain uses each move by its row.
+- **The HUD's move card shows the live range.** The card's range word
+  (and its accessible name) reads the leader's reach on this floor
+  (`liveDetails` in `dungeon-move-cards.component.ts`), so the card says
+  what the press will do; the move details panel off the floor still
+  shows the row.
 
 ### 3.14 Protection (path)
 
@@ -811,10 +1158,51 @@ Screen, Safeguard and Mist) plus §3.15's reactive rows.
   the shared chain, the chain broken by another move) and the non-EoS
   shields and team guards through the real `CombatResolver`.
 
+**As built (the screen breakers, #7114, 2026-12-19).** Brick Break
+shatters the target's Reflect and Light Screen, as its Explorers row says,
+and Psychic Fangs and Raging Bull take its rule (the main series gives
+both Brick Break's effect; the dungeon has no Aurora Veil). It is a
+profile field, `getMoveMechanics(move).breaksScreens`, resolved in
+`move-rules/protection.ts` with the usual layers: an override, then EoS's
+`brickbreak`, then doc 83's rule for `psychicfangs` and `ragingbull`. The
+resolver dispatches on the field, never on a name
+(`move-branch-budget.spec.ts` is unchanged).
+
+- **When.** In `resolveSingleTargetUnbroken`, after the accuracy roll and
+  the damage roll, before `landOn` reads the screens, so the breaker's own
+  hit lands unscreened. The screens come off through
+  `cureStatusOnEntity`, as Defog's do, and the hit's `cured` carries them
+  to every copy (`ReplicatedHit.cured`, no protocol change). No draw, so
+  the seeded stream is unchanged.
+- **Behavior (decided): only a hit that reaches the target breaks
+  anything.** A miss, a guard (Protect and the team guards, which return
+  before the roll), an absorbing ability, Magnet Rise's float and Wonder
+  Guard each turn the move away and leave the screens standing (mainline:
+  a move that cannot affect its target breaks nothing). A Disguise or Ice
+  Face that takes the hit still loses its screens, because the move landed.
+- **Behavior (decided): a Ghost loses its screens.** Mainline's Brick Break
+  breaks nothing on a Ghost, because Fighting cannot touch it. Here types
+  grant no immunity (owner 2026-12-10), so the halved hit lands and breaks
+  them. Only a 0× match-up (`typeEffectiveness === 0`) would count as an
+  immunity, and none of the three moves can have one.
+- **Behavior (decided): one log line for the break,**
+  `dungeon.log.combat.screens-broken` ("Brick Break shattered Rattata's
+  barrier!"), whether one screen was up or both. Each screen's own
+  "faded" line follows it, as after Defog, and names which screens went.
+  Nothing up, nothing said.
+- **Estimates.** The partner's move scoring (`ally-move-scoring.ts`) and
+  the wiki's damage calculator read a breaker's hit as unscreened (screen
+  factor 1).
+- **Tests.** `protection.spec.ts` pins the three rows and their layers.
+  `defensive-statuses.spec.ts` drives the break through the real
+  `CombatResolver`: both screens off and the hit unscreened, a lone
+  Reflect, Psychic Fangs and Raging Bull, nothing on a miss, through a
+  Protect or against Wonder Guard, and a Ghost that loses its screens.
+
 ### 3.15 Counters (path)
 
-- **Members:** Counter, Mirror Coat and Metal Burst (reactive states in
-  `DEFENSIVE_STATUS_MOVES` ~56), Bide, Comeuppance, Beat Up and Fling (all
+- **Members:** Counter, Mirror Coat, Metal Burst and Shell Trap (reactive
+  states in `DEFENSIVE_STATUS_MOVES` ~56), Bide, Comeuppance, Beat Up and Fling (all
   `damageRule: 'resolver'`), Payback, Revenge, Avalanche, Assurance, and the
   callers in `MOVE_CALLERS` (Metronome, Assist, Copycat, Me First).
 - **Power:** what was taken (Counter's reflected damage), the stored damage
@@ -883,6 +1271,53 @@ reactive state two turns at most (`defensiveStatusBossMaxTurns`). The audit
 flags every move that sends back at least the whole hit `KO reflected`
 (Counter, Payback, Mirror Coat, the Bide wait, Comeuppance). Whether to cap
 it is §6(g).
+
+**As built (Shell Trap, #7114, 2026-12-19).** No Mystery Dungeon game has
+Shell Trap. The main series' trap ("if a foe's physical move hits it that
+turn, it blasts every adjacent foe, and otherwise it fails") is the fourth
+reactive state, `shellTrap`, read to this family's rules. Its row in
+`REACTIVE_STATE_RULES` answers with `reply: 'strike'` where the other three
+`reflect`, and the resolver, the AI and the partner scorer branch on that
+field (`answersWithStrike`), never on the move's name (budget 42 holds).
+
+- **Behavior (decided): the trap holds until the user's next turn.** The
+  cast lays it, and it ends as the holder's own next turn starts
+  (`STATUS_META.endsAtOwnTurn`, in `StatusEngine.canAct`), saying it never
+  went off. That is the main series' "that turn" in a dungeon's turn order,
+  where every foe acts between two of the holder's turns. Two turns of the
+  floor's clock (`turns: [2, 2]`) bound it for a holder that never gets a
+  turn: a foe's trap is laid in the foes' phase, and the round ticks once
+  before the leader's next turn can spring it. Not an EoS-style 7 to 12
+  turns: a trap that waited that long would be a Counter that hits harder.
+- **Behavior (decided): one physical hit springs it,** a physical move or the
+  regular attack, from a hostile foe next to the holder that the holder
+  survives: the same gate as Counter's (`reflectDamage`). A special hit, a
+  hit from range and friendly fire leave it standing. One hit spends it.
+- **Behavior (decided): the answer is a calc strike, not flat damage.** The
+  holder uses Shell Trap itself once the strike that sprang it has resolved
+  (`TurnEngine.springTrap`, `answerTraps`, after Dancer's answer): Fire, 150
+  power, through the damage calc, with its flashes, faints and EXP. The cast
+  paid the PP, so the answer pays none. It is the move's own use, not a called
+  one, so it fights at the team's rank and earns its rank point. A holder the
+  hit left unable to act (asleep, frozen, cringing: `losesTurnOutright`, as
+  Dancer reads it) does not answer. The KO-reflected flag does not apply.
+- **Behavior (decided): its reach is the move's own `around-1`,** every foe
+  around the holder, the attacker among them.
+- **Behavior (decided): a party floor lays no trap.** Its strikes are
+  resolved on the floor host and told to the other players as they
+  happened, and the wire has no out-of-turn strike to tell. So on a party
+  floor, and in the Colosseum (whose sim has no engine to spring one, which
+  keeps `simVersion` where it was), Shell Trap is the plain strike on its own
+  turn, as before: `TurnEngineContext.trapsSpring` is true only on a solo
+  floor's engine. The enemy AI and the partner scorer read the same answer,
+  so they weigh it as the trap where it is one (an adjacent foe is worth the
+  setup) and as a strike where it is not.
+- **Tests.** `counter-moves.spec.ts` drives it through the real resolver
+  (the cast, a physical hit and the regular attack springing it, a special
+  hit and a hit from range not, the sprung strike at two foes, the plain
+  strike where traps do not spring, its end at the next turn and on the
+  clock) and through a real `TurnEngine` (a foe's Tackle sprung into the
+  leader's answer, Ember not, a party floor laying none).
 
 ### 3.16 Self-KO and HP cost (rider after the use)
 
@@ -1315,12 +1750,17 @@ Checked against the code on 2026-12-12. The combat work §3.7 records as
 unbuilt is listed here, and (2026-12-13) the two EoS gaps the unchecked-moves
 check found.
 
-- #5461 **Brick Break's screen break** (§3.14). EoS's Explorers row: it
-  shatters the target's Reflect or Light Screen. Here it is plain damage, and
-  Psychic Fangs (doc 83a) takes the same rule once it lands.
-- #5461 **Outrage, Thrash and Petal Dance** (§3.1). EoS's rows: 2 to 5
-  strikes in one use, then the user is confused. Here each is one plain
-  strike, and Raging Fury (doc 83a) takes the same rule once it lands.
+- #5461 done: the parent of this plan's children (§7). It closed with the
+  two gaps below unbuilt. Brick Break's has since been built under #7114,
+  and Outrage's is proposed as a ticket of its own.
+- #7114 done **Brick Break's screen break** (§3.14). EoS's Explorers row: it
+  shatters the target's Reflect or Light Screen. Brick Break does since
+  2026-12-19 (`breaksScreens`), and Psychic Fangs and Raging Bull (doc 83a)
+  take the same rule.
+- none (proposed as a fleet ticket by job 10667) **Outrage, Thrash and
+  Petal Dance** (§3.1). EoS's rows: 2 to 5 strikes in one use, then the user
+  is confused. Here each is one plain strike, and Raging Fury (doc 83a)
+  takes the same rule once it lands.
 
 - #6484 done **Recoil on the user's max HP** (§3.7, §4.8). The recoil
   block in `combat-resolver.ts` and the ally scorer's estimate in

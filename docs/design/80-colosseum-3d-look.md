@@ -243,3 +243,14 @@ rig's `applyTo` would put ACES back, so the move should either skip
   design.
 - **The other pits and rows.** Row 4 has one pit size, and the light is the
   same for every row.
+
+## §8 Open items
+
+- #4855 done: one light for the stone and the cards, measured before and
+  after (§3, §4), with the view kept on `NoToneMapping` at exposure 1 (§5).
+- none (owned by doc 67 §3.1) moving the Colosseum's view onto
+  `ThreeStage` and the shared rig. When it moves, it skips the rig's
+  `applyTo` or repeats §5's measurement under ACES (§5).
+- none (not planned: the fleet box has no GPU, and the probe pauses at the
+  bell) the readings §7 lists as not taken: a real GPU, mid-bout frames, and
+  other pit sizes.

@@ -47,6 +47,7 @@ export const TERRAIN_PULSE_TYPES: Readonly<Partial<Record<FloorConditionType, st
 /** The moves the terrain changes by name (`floor-conditions.ts`), and the one that ends it. */
 export const TERRAIN_PULSE_MOVE = 'Terrain Pulse';
 export const EXPANDING_FORCE_MOVE = 'Expanding Force';
+export const GRASSY_GLIDE_MOVE = 'Grassy Glide';
 export const TERRAIN_ENDING_MOVE = 'Ice Spinner';
 
 /** Grassy Terrain's halved quakes (Super Mystery Dungeon). */

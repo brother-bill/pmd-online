@@ -20,7 +20,7 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { pushLog } from '../../../../../testing/log-text';
 
 /**
- * Two held items from Discord's held-item pass (doc 06 §3.13, owner
+ * Two held items from Discord's held-item pass (doc 06 §3.14, owner
  * 2026-12-19), both read through `heldBonuses()`, so Klutz turns both off:
  *
  * - Scope Lens: `BALANCE.scopeLensCritBonus` on the holder's crit chance.

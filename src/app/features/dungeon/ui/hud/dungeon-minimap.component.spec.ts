@@ -995,11 +995,52 @@ describe('DungeonMinimapComponent: walk to a spot (owner 2026-12-04)', () => {
         expect(emittedRule('.map-button')).toMatch(/pointer-events:\s*auto/);
     });
 
-    it('focus puts the cursor on the leader, and the arrows move it over the explored map', () => {
+    it('focus lands on the map with no cursor, and the arrows do nothing until Enter opts in (doc 86 §2.3)', () => {
         const h = mount();
-        const { button, key } = parts(h);
+        const { button, key, press, walks } = parts(h);
+        button.focus();
+        h.flush();
+        expect(h.fixture.componentInstance.cursor()).toBeNull();
+        // Not answered: the overlay's pad step and the walker (held by
+        // focus mode) are left the arrow, and nothing moves on the map.
+        for (const arrow of ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp']) {
+            expect(key(arrow).defaultPrevented, arrow).toBe(false);
+        }
+        expect(h.fixture.componentInstance.cursor()).toBeNull();
+        // Escape with no cursor up is not the map's: it leaves focus mode.
+        expect(key('Escape').defaultPrevented).toBe(false);
+        // Enter, Space or A (a click with no pointer) opts in, on the leader,
+        // and walks nowhere.
+        press();
+        h.flush();
+        expect(h.fixture.componentInstance.cursor()).toEqual({ x: 5, y: 4 });
+        expect(walks).toEqual([]);
+    });
+
+    it('Escape (or B, through optOut) puts the cursor away and keeps focus on the map', () => {
+        const h = mount();
+        const { button, key, press } = parts(h);
+        button.focus();
+        press();
+        key('ArrowRight');
+        expect(h.fixture.componentInstance.cursor()).toEqual({ x: 6, y: 4 });
+        const escape = key('Escape');
+        expect(escape.defaultPrevented, 'the map\'s Escape, not focus mode\'s').toBe(true);
+        expect(h.fixture.componentInstance.cursor()).toBeNull();
+        expect(document.activeElement).toBe(button);
+        // Back on the leader when opted in again; optOut says when it had nothing to do.
+        press();
+        expect(h.fixture.componentInstance.cursor()).toEqual({ x: 5, y: 4 });
+        expect(h.fixture.componentInstance.optOut()).toBe(true);
+        expect(h.fixture.componentInstance.optOut()).toBe(false);
+    });
+
+    it('opted in, the arrows move the cursor over the explored map', () => {
+        const h = mount();
+        const { button, key, press } = parts(h);
         expect(h.fixture.componentInstance.cursor()).toBeNull();
         button.focus();
+        press();
         h.flush();
         expect(h.fixture.componentInstance.cursor()).toEqual({ x: 5, y: 4 });
         const right = key('ArrowRight');
@@ -1024,6 +1065,8 @@ describe('DungeonMinimapComponent: walk to a spot (owner 2026-12-04)', () => {
         const { button, key, press, walks } = parts(h);
         button.focus();
         h.flush();
+        // The first press opts in; the next, on the leader, walks nowhere.
+        press();
         press();
         expect(walks).toEqual([]);
         key('ArrowRight');
@@ -1047,10 +1090,11 @@ describe('DungeonMinimapComponent: walk to a spot (owner 2026-12-04)', () => {
         expect(down.defaultPrevented).toBe(true);
     });
 
-    it('draws the cursor as four corner brackets round its tile, over everything, only while focused', () => {
+    it('draws the cursor as four corner brackets round its tile, over everything, only while it is up', () => {
         const h = mount();
-        const { button } = parts(h);
+        const { button, press } = parts(h);
         button.focus();
+        press();
         h.flush();
         const frame = lastFrame(h.main);
         const at = frame.findIndex(call => call[0] === 'strokeStyle' && call[1] === MARKER_COLOURS.cursor);
@@ -1072,6 +1116,7 @@ describe('DungeonMinimapComponent: walk to a spot (owner 2026-12-04)', () => {
         const h = mount();
         const { button, key, press, walks } = parts(h);
         button.focus();
+        press();
         h.flush();
         key('ArrowRight');
         expect(h.fixture.componentInstance.cursor()).toEqual({ x: 6, y: 4 });
@@ -1086,8 +1131,9 @@ describe('DungeonMinimapComponent: walk to a spot (owner 2026-12-04)', () => {
 
     it('says where the cursor is from the leader and what the map shows there', () => {
         const h = mount(representativeState(), englishInstant());
-        const { button, key, live } = parts(h);
+        const { button, key, live, press } = parts(h);
         button.focus();
+        press();
         h.flush();
         expect(live()).toBe('You are here');
         key('ArrowRight');

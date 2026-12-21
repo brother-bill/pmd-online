@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import { assignArenaSlots, assignSpawnTiles } from './mp-spawn';
+import { MAX_PARTY_SLOT } from '../../../core/services/save/party-slots';
 import {
+    bossCrowd,
     bossHpMultiplier,
     entrantPeers,
     runEntrants,
@@ -124,5 +126,42 @@ describe('who counts as an entrant', () => {
         expect(bossHpMultiplier({ extraMembers: 1, isSwarm: false, isRaid: true, dungeonId: 'frosty-forest' })).toBe(
             BALANCE.raidBossHpMultiplier + BALANCE.raidBossHpPerExtraMember,
         );
+    });
+});
+
+/**
+ * A solo team of three (owner 2026-12-19: "Make sure dungeons/bosses scale
+ * with the 3rd team member"). Offline, the leader fields two partners; in a
+ * party each player brings only their leader. The boss is built off ONE count
+ * of bodies (`bossCrowd`), so both trios meet the same wall.
+ */
+describe('a solo team of three — the boss scales for the third member', () => {
+    const trio = MAX_PARTY_SLOT;
+    const plain = (extraMembers: number, dungeonId?: string) =>
+        bossHpMultiplier({ extraMembers, isSwarm: false, isRaid: false, dungeonId });
+
+    it('counts both partners as the crowd beyond the leader', () => {
+        expect(trio).toBe(2);
+        expect(bossCrowd(trio, null)).toBe(2);
+        // A party floor fields no local allies (`mayFieldLocalAllies`); its
+        // crowd is the entrants, and only the ones who went down.
+        expect(bossCrowd(0, peersSeenBy('ana'))).toBe(1);
+        expect(bossCrowd(0, [{ peerId: 'b', location: 'dungeon' }, { peerId: 'c', location: 'dungeon' }])).toBe(2);
+    });
+
+    it('meets the wall a party of three players does', () => {
+        const partyOfThree = bossCrowd(0, [{ peerId: 'b', location: 'dungeon' }, { peerId: 'c', location: 'dungeon' }]);
+        expect(plain(bossCrowd(trio, null))).toBe(plain(partyOfThree));
+        expect(plain(bossCrowd(trio, null))).toBe(BALANCE.bossHpMultiplier + 2 * BALANCE.bossHpPerExtraMember);
+    });
+
+    it('adds a full member\'s share over a leader and partner, on every kind of boss but a swarm', () => {
+        expect(plain(bossCrowd(trio, null)) - plain(bossCrowd(1, null))).toBe(BALANCE.bossHpPerExtraMember);
+        // An opening boss keeps its EoS scale: 1.5× solo, 2.25× a pair, 3× a trio.
+        expect(plain(bossCrowd(trio, null), 'frosty-forest')).toBeCloseTo(3, 9);
+        expect(bossHpMultiplier({ extraMembers: bossCrowd(trio, null), isSwarm: false, isRaid: true })).toBe(
+            BALANCE.raidBossHpMultiplier + 2 * BALANCE.raidBossHpPerExtraMember,
+        );
+        expect(bossHpMultiplier({ extraMembers: bossCrowd(trio, null), isSwarm: true, isRaid: false })).toBe(1);
     });
 });

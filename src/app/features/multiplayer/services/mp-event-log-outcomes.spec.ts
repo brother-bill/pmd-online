@@ -2,7 +2,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { MpEventLogService } from './mp-event-log.service';
+import { LINK_HELD_MESSAGE, MpEventLogService } from './mp-event-log.service';
 
 /**
  * Connectivity OUTCOME telemetry: the `paired` breadcrumb, the `no-peer`
@@ -108,6 +108,10 @@ const TAG_VALUES: Record<string, RegExp> = {
     peers: /^\d$/,
     transport: /^(turn|p2p|turn-not-gathered|stun-only|unknown)$/,
     party_tag: /^[0-9a-f]{8}$/,
+    restart: /^(tried|none)$/,
+    page: /^(hidden|visible)$/,
+    down_ms: BUCKET,
+    past_close: /^(yes|no)$/,
 };
 
 /** No URL, no IPv4 or IPv6 address, no peer id, and only the known enum values. */
@@ -437,7 +441,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
             expect(graceful()).toEqual([{
                 turn_offered: 'unknown', turn_used: 'no', party_role: 'guest', account: 'signed-out',
                 route: 'direct-lan', turn: 'signed-out', recovered: 'no', recover_ms: 'none', was_host: 'no',
-                peers: '0', cause: 'graceful',
+                peers: '0', restart: 'none', page: 'visible', cause: 'graceful',
             }]);
             // PMD-ONLINE-K: a teammate leaving is how a party ends, not a fault.
             expect(dropped('graceful')).toEqual([]);
@@ -459,7 +463,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
             expect(tags).toEqual({
                 turn_offered: 'unknown', turn_used: 'no', party_role: 'guest', account: 'signed-out',
                 route: 'direct-lan', turn: 'signed-out', recovered: 'no', recover_ms: 'none', was_host: 'no',
-                peers: '1', reason: 'stalled', transport: 'p2p',
+                peers: '1', restart: 'none', page: 'visible', reason: 'stalled', transport: 'p2p',
             });
             expectPrivateTags(tags);
             expect(graceful()).toEqual([]);
@@ -513,7 +517,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
             pc.ice('disconnected');
             log.system('party', 'peerLeave', { peer: ALICE });
             expect(entries('link-drop')).toEqual([{ peer: 'P1', detail: 'ice-disconnected' }]);
-            expect(lost).toHaveBeenCalledExactlyOnceWith({ cause: 'ice-disconnected', peersLeft: 0 });
+            expect(lost).toHaveBeenCalledExactlyOnceWith({ cause: 'ice-disconnected', peersLeft: 0, restart: 'none' });
         });
 
         it('a peer Trystero listed no connection for is unbound, never unknown', () => {
@@ -553,7 +557,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
             expect(dropped('ice-failed')).toEqual([{
                 turn_offered: 'unknown', turn_used: 'no', party_role: 'guest', account: 'signed-out',
                 route: 'direct-lan', turn: 'signed-out', recovered: 'yes', recover_ms: '3-10s', was_host: 'no',
-                peers: '0', reason: 'ice-failed', transport: 'p2p',
+                peers: '0', restart: 'none', page: 'visible', reason: 'ice-failed', transport: 'p2p',
             }]);
         });
 
@@ -599,6 +603,74 @@ describe('MpEventLogService — connectivity outcomes', () => {
             expect(graceful()).toEqual([]);
         });
 
+        describe('when an ICE restart was tried on the dropped link (doc 49 §7.2 item 5)', () => {
+            const held = () => sent(LINK_HELD_MESSAGE);
+
+            it('reports a link the restart held on its own, with how long it was down, and records no drop', async () => {
+                const pc = await connect(ALICE);
+                await connect(BOB);
+                const sink = log.linkUpkeepSink;
+                sink.dropRestart!(pc as unknown as RTCPeerConnection, { kind: 'tried', by: 'offer' });
+                sink.dropRestart!(pc as unknown as RTCPeerConnection, { kind: 'held', downMs: 6_200 });
+                expect(entries('link-restart')).toEqual([{ peer: 'P1', detail: 'tried by=offer' }]);
+                expect(entries('link-held')).toEqual([{ peer: 'P1', detail: 'down=3-10s past-close' }]);
+                const [tags] = held();
+                expect(tags).toEqual({
+                    turn_offered: 'unknown', turn_used: 'no', party_role: 'guest', account: 'signed-out',
+                    route: 'direct-lan', turn: 'signed-out', down_ms: '3-10s', past_close: 'yes', page: 'visible',
+                    peers: '2', transport: 'p2p',
+                });
+                expectPrivateTags(tags);
+                vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
+                expect(reports.mock.calls.filter(([, text]) => text.startsWith('Party link dropped'))).toEqual([]);
+            });
+
+            it('says when a held link was down for less than Trystero’s close, which the last read never counted', async () => {
+                const pc = await connect(ALICE);
+                log.linkUpkeepSink.dropRestart!(pc as unknown as RTCPeerConnection, { kind: 'tried', by: 'ask' });
+                log.linkUpkeepSink.dropRestart!(pc as unknown as RTCPeerConnection, { kind: 'held', downMs: 2_000 });
+                expect(held().map(tags => [tags['down_ms'], tags['past_close']])).toEqual([['1-3s', 'no']]);
+            });
+
+            it('tags the drop of a link the restart did not hold restart:tried, and tells the rejoin path', async () => {
+                const lost = vi.fn();
+                log.onLinkLost = lost;
+                const pc = await connect(ALICE, ['srflx', 'srflx']);
+                log.linkUpkeepSink.dropRestart!(pc as unknown as RTCPeerConnection, { kind: 'tried', by: 'offer' });
+                pc.ice('disconnected');
+                pc.pc('disconnected');
+                log.system('party', 'peerLeave', { peer: ALICE });
+                expect(lost).toHaveBeenCalledExactlyOnceWith({ cause: 'ice-disconnected', peersLeft: 0, restart: 'tried' });
+                vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
+                const [tags] = dropped('ice-disconnected');
+                expect(tags).toMatchObject({ route: 'direct-nat', restart: 'tried', recovered: 'no', page: 'visible' });
+                expect(held()).toEqual([]);
+            });
+
+            it('marks the next link to the same peer afresh, and tags a drop on a hidden page', async () => {
+                const first = await connect(ALICE);
+                log.linkUpkeepSink.dropRestart!(first as unknown as RTCPeerConnection, { kind: 'tried', by: 'offer' });
+                first.ice('failed');
+                log.system('party', 'peerLeave', { peer: ALICE });
+                const second = await connect(ALICE);
+                log.page('hidden');
+                second.ice('failed');
+                log.system('party', 'peerLeave', { peer: ALICE });
+                vi.advanceTimersByTime(BALANCE.partyLinkRecoverWindowMs);
+                // The first drop is reported when the second comes, recovered by the second link.
+                expect(dropped('ice-failed').map(tags => [tags['restart'], tags['recovered']])).toEqual([['tried', 'yes'], ['none', 'no']]);
+                expect(dropped('ice-failed').map(tags => tags['page'])).toEqual(['visible', 'hidden']);
+            });
+
+            it('logs a step on a connection no admitted peer holds, and reports nothing for it', () => {
+                new Observed();
+                const pc = FakePeerConnection.built.at(-1)!;
+                log.linkUpkeepSink.dropRestart!(pc as unknown as RTCPeerConnection, { kind: 'held', downMs: 7_000 });
+                expect(held()).toEqual([]);
+                expect(log.snapshot().filter(entry => entry.kind === 'link-held')).toHaveLength(1);
+            });
+        });
+
         describe('of the floor host', () => {
             it('tags was_host and the time until a new host was named', async () => {
                 await connect(ALICE);
@@ -614,7 +686,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
                 expect(tags).toEqual({
                     turn_offered: 'unknown', turn_used: 'no', party_role: 'guest', account: 'signed-out',
                     route: 'direct-lan', turn: 'signed-out', recovered: 'no', recover_ms: 'none',
-                    was_host: 'yes', migration_ms: '1-3s', peers: '1', cause: 'graceful',
+                    was_host: 'yes', migration_ms: '1-3s', peers: '1', restart: 'none', page: 'visible', cause: 'graceful',
                 });
                 expectPrivateTags(tags);
             });
@@ -640,7 +712,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
                 expect(graceful()).toEqual([{
                     turn_offered: 'unknown', turn_used: 'no', party_role: 'guest', account: 'signed-out',
                     route: 'direct-lan', turn: 'signed-out', recovered: 'yes', recover_ms: '3-10s',
-                    was_host: 'yes', migration_ms: 'none', peers: '0', cause: 'graceful',
+                    was_host: 'yes', migration_ms: 'none', peers: '0', restart: 'none', page: 'visible', cause: 'graceful',
                 }]);
             });
 
@@ -653,7 +725,7 @@ describe('MpEventLogService — connectivity outcomes', () => {
                 expect(graceful()).toEqual([{
                     turn_offered: 'unknown', turn_used: 'no', party_role: 'guest', account: 'signed-out',
                     route: 'direct-lan', turn: 'signed-out', recovered: 'no', recover_ms: 'none', was_host: 'no',
-                    peers: '1', cause: 'graceful',
+                    peers: '1', restart: 'none', page: 'visible', cause: 'graceful',
                 }]);
             });
         });

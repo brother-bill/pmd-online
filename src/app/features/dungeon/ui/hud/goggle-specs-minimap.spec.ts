@@ -19,7 +19,7 @@ import { DungeonMinimapComponent, MARKER_COLOURS } from './dungeon-minimap.compo
 import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
- * Goggle Specs (doc 06 §3.13, owner 2026-12-19): the leader holding them sees
+ * Goggle Specs (doc 06 §3.14, owner 2026-12-19): the leader holding them sees
  * every hazard trap on the floor on the minimap, found or not, explored
  * ground or not. The engine hands the store every unfound hazard on each
  * sync (`minimapHiddenTraps`), as it does buried items, and the minimap

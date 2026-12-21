@@ -13,6 +13,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { FloorConditionType } from './floor-condition-type';
 import type { LeaderStep } from '../grid-walk';
 import type { WallBreakOptions } from '../wall-break/wall-break';
+import type { NeutralizingGasCloud } from './held-abilities';
 
 /**
  * One timed travel-speed change (`EntityStats.travelSpeedChanges`). Plain
@@ -111,6 +112,12 @@ export type EntityActionType =
     | 'throwItem'
     | 'giveItem'
     /**
+     * Put a bag item down on the leader's own tile (`place-item.ts`), the
+     * whole first loose stack of `itemKey`. One turn; refused for free on
+     * the stairs or a tile that already holds an item.
+     */
+    | 'placeItem'
+    /**
      * Take a party member's held item back into the bag (ticket #3111), the
      * mirror of giveItem. `targetId` is the holder; the engine reads its live
      * `heldItem`, so `itemKey` is never what gets taken (a menu may set it to
@@ -172,6 +179,16 @@ export interface EntityAction {
      */
     targetPeerId?: string;
     /**
+     * useItem / throwItem / giveItem / sellItem / placeItem: the bag stack the player
+     * picked, by index (player report 2026-12-17). The item is still named by
+     * `itemKey`; this only says which of its stacks pays, and the store's
+     * `spendStacks` ignores it when it no longer names a loose stack of that
+     * item (the bag was sorted or spent while the action waited). Local
+     * only: bag order is nobody else's business, so it never goes on the
+     * party wire or into the input log.
+     */
+    bagIndex?: number;
+    /**
      * MP world tick (doc 10 §3): an engine-injected wait that runs the
      * enemy/world phases for a completed round — never mirrored as an
      * intent and never counted as the player's own action.
@@ -212,6 +229,13 @@ export interface EntityAction {
      * rank in it. Never sent, for the same reason as `damageScale`.
      */
     calledMove?: boolean;
+    /**
+     * Shell Trap's blast (doc 83 §3.15): the holder's out-of-turn use of the
+     * move whose trap a physical hit sprang (`TurnEngine.answerTraps`). The
+     * cast laid the trap and paid the PP; this one strikes. Never sent: traps
+     * are laid on solo floors only.
+     */
+    sprungTrap?: boolean;
     /**
      * The swing was committed without its animation (`SwingGate` 'defer'):
      * the floor host rolls where it goes, and the leader plays it when the
@@ -336,6 +360,18 @@ export interface EntityStats {
      * release knows what that body stored.
      */
     lastDamageTaken?: { physical?: number; special?: number; bide?: number };
+    /**
+     * The hits this body has taken on this floor (`noteDamageTaken`, the one
+     * writer): every landed hit that took HP, a flat one (Fling, a payback)
+     * included, and nothing else (no recoil, weather, poison or trap). Rage
+     * Fist's power (`hits-taken`, doc 83 §3.2) reads it: the main series'
+     * "during the battle" read as the floor, by §4.2's conversion. Absent
+     * before the first hit. The stairs clear it (`statsAfterRebuild`), as
+     * does a new spar game; a leader switch keeps it. It crosses the wire on
+     * the combat sheet, so a floor host resolving a teammate's Rage Fist
+     * knows how hard that body has been hit.
+     */
+    hitsTaken?: number;
     /**
      * The flat bonuses from vitamins and held items that are already IN
      * `atk` / `def` / `spAtk` / `spDef`, kept apart as a record. The damage
@@ -606,6 +642,16 @@ export interface DungeonEntity {
      */
     cudChew?: { itemKey: string; turnsLeft: number };
     /**
+     * Neutralizing Gas: the cloud of the floor this body stands on, which
+     * names the bodies there that hold the ability (`held-abilities.ts`).
+     * The turn engine owns one per floor and hands it to every body on the
+     * floor (`TurnEngine.settleNeutralizingGas`), so the state is the
+     * floor's, never a module's. `activeAbilities` reads it. Absent on a
+     * body no engine has settled: nothing is suppressed. Every screen works
+     * it out from the bodies it sees: never on the wire.
+     */
+    neutralizingGas?: NeutralizingGasCloud;
+    /**
      * Stands where it is and takes no turn (doc 30 §1.3): the Kecleon
      * shopkeeper minding his carpet. Still solid (the grid holds it), still
      * targetable by the player, but ignored by AI until provoked. Hitting
@@ -794,6 +840,31 @@ export interface TurnEngineContext {
      * `TurnEngine.arrivedThisTurn`)? Absent in a context with no floor: no.
      */
     arrivedThisTurn?(entity: DungeonEntity): boolean;
+    /**
+     * Core Enforcer (doc 83 §3.11): `entity` has used a move or the regular
+     * attack this turn. The resolver tells it at the top of every strike it
+     * resolves (`resolveStrike`); the turn engine keeps the record until
+     * the round's world phase (`TurnEngine.actedThisTurn`). Absent in a
+     * context with no turn: nothing is recorded.
+     */
+    noteActed?(entity: DungeonEntity): void;
+    /**
+     * Core Enforcer (doc 83 §3.11): has `entity` already used a move or the
+     * regular attack this turn (`noteActed`)? A step or an item is not a
+     * move. Absent in a context with no turn: no, so the move lays nothing.
+     */
+    hasActedThisTurn?(entity: DungeonEntity): boolean;
+    /**
+     * Alluring Voice and Burning Jealousy (doc 83 §3.11, #7114): did one of
+     * `entity`'s stats rise this turn (`TurnEngine.statsRoseThisTurn`, kept
+     * by `noteStatsRose`)? Absent in a context with no turns: no.
+     */
+    statsRoseThisTurn?(entity: DungeonEntity): boolean;
+    /**
+     * A stage or travel-speed raise just landed on `entity`
+     * (`noteStageRaises` in `stats-rose.ts`, the one caller). No draws.
+     */
+    noteStatsRose?(entity: DungeonEntity): void;
     /** MP: true on a non-host client (enemy state is host-authoritative). */
     isMpPuppet?(): boolean;
     /**
@@ -803,6 +874,21 @@ export interface TurnEngineContext {
      * number, which a holder there never sees. Absent: a solo floor.
      */
     partyFloor?(): boolean;
+    /**
+     * Shell Trap (doc 83 §3.15): can a trap laid here be sprung, with its
+     * holder striking out of its own turn (`springTrap`)? True only on the
+     * dungeon engine of a solo floor (`TurnEngine.trapsSpring`). Absent or
+     * false: a party floor, whose wire has no out-of-turn strike, and the
+     * Colosseum, so the move is the plain strike on its own turn there.
+     */
+    trapsSpring?(): boolean;
+    /**
+     * Shell Trap (doc 83 §3.15): a physical hit sprang `holder`'s striking
+     * reactive `state` (`CombatResolver.reflectDamage`). The engine spends
+     * the state and has the holder use the move that laid it once the
+     * strike that sprang it has resolved (`TurnEngine.answerTraps`).
+     */
+    springTrap?(holder: DungeonEntity, state: StatusType): void;
     /**
      * A mission objective staged on THIS floor is still unfinished, so its
      * exit staircase asks before leaving (owner 2026-10-05).
@@ -1173,7 +1259,17 @@ export interface DamageTrace {
 }
 
 /** Why a status shuts one move slot (`MoveSlotSnapshot.lockedBy`). */
-export type MoveLockReason = 'taunt' | 'terrified' | 'torment' | 'disable' | 'encore' | 'healBlock';
+export type MoveLockReason =
+    | 'taunt'
+    | 'terrified'
+    | 'torment'
+    | 'disable'
+    | 'encore'
+    | 'healBlock'
+    /** Blood Moon, Gigaton Hammer: used last, and that use did not fail (doc 83 §3.8). */
+    | 'repeatLockout'
+    /** Throat Chop: a move the dex flags as sound (doc 83 §3.11). */
+    | 'throatChop';
 
 export interface MoveSlotSnapshot {
     name: string;
@@ -1196,9 +1292,11 @@ export interface MoveSlotSnapshot {
      * Shut by a status on the leader, and which one: Taunt and Terrified
      * judge the move's category, Torment the move last used, Disable one
      * named move, Heal Block a heal move, and Encore every move but the one
-     * it locked. The menus gray the slot and say this reason in words; the
-     * engine refuses the same casts (`TurnEngine.moveLockReason`), so the
-     * player learns it before casting, not from the log after.
+     * it locked. Not a status: Blood Moon and Gigaton Hammer shut themselves
+     * the turn after a use that did not fail (`repeatLockout`). The menus
+     * gray the slot and say this reason in words; the engine refuses the
+     * same casts (`TurnEngine.moveLockReason`), so the player learns it
+     * before casting, not from the log after.
      */
     lockedBy?: MoveLockReason;
     /**

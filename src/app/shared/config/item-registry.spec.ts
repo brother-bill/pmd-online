@@ -554,7 +554,7 @@ describe('the lookalikes (doc 06 §3.12, #6643)', () => {
         }
         // The one whose counterpart is not in this game wears a headwear
         // icon no other row wears. The Gaggle Specs did too until the Goggle
-        // Specs arrived (doc 06 §3.13), and now wear theirs.
+        // Specs arrived (doc 06 §3.14), and now wear theirs.
         expect(lookalikeCounterpart(byId('gaggle_specs'))?.id).toBe('goggle_specs');
         for (const id of ['no_slip_cap']) {
             expect(lookalikeCounterpart(byId(id)), id).toBeUndefined();
@@ -594,7 +594,7 @@ describe('the lookalikes (doc 06 §3.12, #6643)', () => {
         for (const id of ['dropeye_seed', 'slip_seed']) expect(byId(id).throwable, id).toEqual({ applyEffectOnHit: true });
         expect(byId('oren_berry').effect).toMatchObject({ damage: 10 });
         expect(byId('mix_elixir').effect).toMatchObject({ species: ['Linoone'] });
-        expect(byId('gravelyrock').effect).toMatchObject({ species: ['Sudowoodo', 'Bonsly'], iq: 10, belly: 10, maxBellyRaise: 5 });
+        expect(byId('gravelyrock').effect).toMatchObject({ species: ['Sudowoodo', 'Bonsly'], iq: 10, belly: 11, maxBellyRaise: 5 });
     });
 
     it('files each in Sky’s category, the Gone Pebble and the Gravelyrock usable from the bag', () => {

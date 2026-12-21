@@ -107,6 +107,14 @@ export interface RunStartPayload {
      */
     contentsSalt?: number;
     /**
+     * The salt the run's shiny COATS roll on, when it is not `contentsSalt`:
+     * a parked run's resume keeps the coats it was parked with (owner
+     * 2026-12-19, epic #85, `DungeonRunService.coatSalt`) while its items
+     * roll again. Absent means the coats roll on `contentsSalt`; a positive
+     * int32 otherwise.
+     */
+    coatSalt?: number;
+    /**
      * Expeditions only: the run's public seed and how `runSeed` came from it
      * (doc 87 §9.2.3). `runSeed` is already the LAYOUT seed, so a follower
      * never asks the server; these only give it the starter's Share seed
@@ -461,6 +469,21 @@ export interface CombatSheet {
      * Tantrum's power. Sent only when true; absent is a last move that worked.
      */
     lastMoveFailed?: boolean;
+    /**
+     * The hits the body has taken on this floor (`EntityStats.hitsTaken`):
+     * Rage Fist's power. Sent only when above 0; the host clamps it to the
+     * hits the power reads (`PMD_VARIABLE_DAMAGE.hitsTakenMaxHits`).
+     */
+    hitsTaken?: number;
+    /**
+     * One of the body's stats rose this turn on its owner's game (an item, a
+     * trap, a hit it took there): the floor host notes it on the mirror, so
+     * a foe's Alluring Voice or Burning Jealousy lays its status (doc 83
+     * §3.11, #7114). A raise the host resolved itself it has noted already.
+     * Sent only when true; absent is no raise. A host built before it
+     * ignores it.
+     */
+    statsRose?: boolean;
     /**
      * Each move's PP after this strike paid for it, in `moves`' slot order:
      * Trump Card's power. The owner spends PP; the host only reads it.

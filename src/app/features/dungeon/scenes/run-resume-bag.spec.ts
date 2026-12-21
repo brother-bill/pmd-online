@@ -109,7 +109,7 @@ async function harness(rankPoints = 0) {
             db,
             run: {
                 runSeed: () => 123,
-                restedBellyBonus: () => 0, expLadderScale: () => 0.4,
+                restedBellyBonus: () => 0, expLadderScale: () => 0.4, expCatchUp: () => undefined,
                 cafeMealOn: () => null,
                 isTutorial: () => false,
                 dungeon: () => DUNGEON,

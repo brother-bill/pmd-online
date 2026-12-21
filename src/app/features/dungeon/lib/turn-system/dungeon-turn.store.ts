@@ -12,7 +12,13 @@ import type { TerrainType } from '../../../../shared/lib/floor-generator';
 import type { TurnPhase, DungeonEntitySnapshot, DamageTrace } from './entity-types';
 import type { FloorConditionType } from './floor-condition-type';
 import type { TurnMessage } from '../../../../shared/types/turn-message';
-import { addStacked, slotsUsed, stackCapFor } from '../../../../shared/lib/items/item-stacking';
+import {
+    addStacked,
+    mergeLooseStacks,
+    slotsUsed,
+    spendStacks,
+    stackCapFor,
+} from '../../../../shared/lib/items/item-stacking';
 import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
 import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { DungeonRunService } from '../../services/dungeon-run.service';
@@ -54,32 +60,6 @@ function stickableSlotIndices(inventory: readonly InventoryItem[]): number[] {
     return inventory.flatMap((slot, index) =>
         !slot.sticky && slot.count > 0 ? [index] : [],
     );
-}
-
-/**
- * `count` of an item taken off loose stacks, in order, sticky piles skipped
- * and emptied stacks dropped: `removeFromInventory`'s rule, pure, so a check
- * can run it on a copy (`hasRoomForSwap`) and agree with the real spend.
- */
-function spendLoose(
-    inventory: readonly InventoryItem[],
-    itemKey: string,
-    count: number,
-): { stacks: InventoryItem[]; removed: number } {
-    let left = count;
-    let removed = 0;
-    const stacks: InventoryItem[] = [];
-    for (const slot of inventory) {
-        if (left <= 0 || slot.itemKey !== itemKey || slot.sticky) {
-            stacks.push(slot);
-            continue;
-        }
-        const take = Math.min(slot.count, left);
-        left -= take;
-        removed += take;
-        if (slot.count > take) stacks.push({ ...slot, count: slot.count - take });
-    }
-    return { stacks, removed };
 }
 
 /**
@@ -216,7 +196,7 @@ export interface DungeonTurnState {
     /** Revealed traps, remembered for the rest of the floor (doc 30 §1.2). */
     minimapTraps: MinimapTrap[];
     /**
-     * Hazard traps nobody has found yet (doc 06 §3.13). Every one, whatever
+     * Hazard traps nobody has found yet (doc 06 §3.14). Every one, whatever
      * the leader holds, as `minimapBuried` is: the minimap draws them only
      * while the leader's reveals include `traps` (Goggle Specs). A trap
      * leaves this list for `minimapTraps` the moment it is revealed.
@@ -602,6 +582,41 @@ export const DungeonTurnStore = signalStore(
         };
     }),
 
+    // The bag stack the player picked for the item action being resolved
+    // (player report 2026-12-17). The action names an item key, because that
+    // is what every downstream path and the party wire speak; the index rides
+    // beside it only for `removeFromInventory`, which is the one place that
+    // turns a key into a stack. Held in a closure, never in state: it lives
+    // for one action, is never saved and never synced.
+    withMethods(() => {
+        let chosen: { itemKey: string; index: number } | null = null;
+        return {
+            /**
+             * The next spend of `itemKey` comes off the stack at `index`
+             * first (`spendStacks`). The turn engine sets it around the
+             * player's item action and clears it after, so a refused action
+             * leaves nothing behind for a later removal.
+             */
+            chooseStack(itemKey: string, index: number | undefined): void {
+                chosen = index === undefined ? null : { itemKey, index };
+            },
+            clearChosenStack(): void {
+                chosen = null;
+            },
+            /** The picked index for `itemKey`, left in place (a check on a copy). */
+            peekChosenStack(itemKey: string): number | undefined {
+                return chosen?.itemKey === itemKey ? chosen.index : undefined;
+            },
+            /** The picked index for `itemKey`, used up: one action spends from it once. */
+            takeChosenStack(itemKey: string): number | undefined {
+                if (chosen?.itemKey !== itemKey) return undefined;
+                const index = chosen.index;
+                chosen = null;
+                return index;
+            },
+        };
+    }),
+
     withMethods((store, runs = inject(DungeonRunService)) => ({
         startDungeon(runDungeonName: string | null = null) {
             patchState(store, {
@@ -952,19 +967,21 @@ export const DungeonTurnStore = signalStore(
                 .reduce((n, i) => (i.itemKey === itemKey && !i.sticky ? n + i.count : n), 0);
         },
         /**
-         * Spend `count` of an item, walking stacks in order. Sticky piles are
-         * skipped — they cannot be used, thrown or given, so a Reviver Seed
-         * stuck to your paws must not quietly satisfy the seed you meant to
-         * spend. Emptied stacks free their slot.
+         * Spend `count` of an item under `spendStacks`' rule: the stack the
+         * player picked for this action first (`chooseStack`), then the
+         * smallest loose stacks, then the item's partial stacks merge
+         * (player report 2026-12-17). Sticky piles are skipped — they cannot
+         * be used, thrown or given. Emptied stacks free their slot.
          *
          * Returns how many it actually removed, which is less than `count`
          * when the loose piles ran out. Most callers have already checked
          * and ignore it; the ones that can't afford to guess don't.
          */
         removeFromInventory(itemKey: string, count = 1): number {
+            const fromIndex = store.takeChosenStack(itemKey);
             let removed = 0;
             patchState(store, s => {
-                const spent = spendLoose(s.inventory, itemKey, count);
+                const spent = spendStacks(s.inventory, itemKey, count, fromIndex);
                 removed = spent.removed;
                 return { inventory: spent.stacks };
             });
@@ -978,23 +995,27 @@ export const DungeonTurnStore = signalStore(
          * go and was destroyed (Discord, 2026-12-13).
          */
         hasRoomForSwap(givenKey: string, returnedKey: string): boolean {
-            const after = spendLoose(store.inventory(), givenKey, 1).stacks;
+            const after = spendStacks(store.inventory(), givenKey, 1, store.peekChosenStack(givenKey)).stacks;
             return addStacked(after, returnedKey, 1, store.bagCap()).added >= 1;
         },
         /**
          * Remove from ONE slot by index — the bag UI's own verb, since an
          * itemKey no longer names a single pile. Sticky slots are refused
          * here too; `count` defaults to the whole stack (the full-bag swap
-         * trades a stack, not an item).
+         * trades a stack, not an item). What is left of the item's split
+         * stacks merges after (`mergeLooseStacks`).
          */
         removeInventorySlot(index: number, count?: number): InventoryItem | null {
             const slot = store.inventory()[index];
             if (!slot || slot.sticky) return null;
             const take = Math.min(slot.count, count ?? slot.count);
             patchState(store, s => ({
-                inventory: s.inventory
-                    .map((i, idx) => (idx === index ? { ...i, count: i.count - take } : i))
-                    .filter(i => i.count > 0),
+                inventory: mergeLooseStacks(
+                    s.inventory
+                        .map((i, idx) => (idx === index ? { ...i, count: i.count - take } : i))
+                        .filter(i => i.count > 0),
+                    slot.itemKey,
+                ),
             }));
             return { ...slot, count: take };
         },
@@ -1007,7 +1028,9 @@ export const DungeonTurnStore = signalStore(
          * Free, local and never on the wire: no party message names a bag
          * INDEX (every item action and floor message carries an `itemKey`),
          * so a peer's bag order is nobody else's business, and the quick
-         * slots name items, not stacks (`resolveQuickSlots`). The
+         * slots name items, not stacks (`resolveQuickSlots`). A local
+         * action's `bagIndex` is checked against its item when it is spent
+         * (`spendStacks`), so a sort under a waiting action is harmless. The
          * order reaches the save with the bag at the next quicksave
          * (`RunResume.inventory` keeps stack order). Returns false when the
          * bag was already in order.

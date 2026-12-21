@@ -160,9 +160,9 @@ export type ItemEffect =
  * - `hurt-eater` (Oren Berry): the eater takes `damage`.
  * - `species-pp` (Mix Elixir): restores every move's PP, but only for a
  *   Pokémon of `species`; anyone else drinks it for nothing.
- * - `species-iq` (Gravelyrock): eaten by one of `species`, raises IQ by `iq`
- *   and the Belly by `belly`, and max Belly by `maxBellyRaise` when eaten
- *   with the Belly full; anyone else eats it for nothing.
+ * - `species-iq` (Gravelyrock): food for anyone, restoring `belly` (Sky's
+ *   Fullness +11) and raising max Belly by `maxBellyRaise` when eaten with
+ *   the Belly full; eaten by one of `species`, it also raises IQ by `iq`.
  * - `sob-endure` (Gone Pebble): the user breaks down in tears, then Endures.
  * - `see-ya-warp` (Via Seed): the eater says "See-ya!" and warps away.
  * - `reviser` (Reviser Seed): revives a fainted Pokémon that knows Item
@@ -183,12 +183,26 @@ export type LookalikeVariant = LookalikeEffect['variant'];
 /**
  * A lookalike's disguise and its truth (doc 06 §3.12). The player always
  * sees the pun name, with the real item's icon (`texture`, copied from the
- * counterpart's row) and the real item's Info text followed by "...?"
+ * counterpart's row) or a contributed near copy of it (`icon`), and the real item's Info text followed by "...?"
  * (`describeItem`). Explorers of Sky has no identify mechanic, so nothing
  * in the game ever says what it really does: `truth` is read by the wiki
  * and by nothing else.
  */
-export type LookalikeDef =
+export type LookalikeDef = LookalikeDisguise & {
+    /**
+     * Its own bag and floor icon (`item/<name>.None.png`), drawn ahead of
+     * `texture` in `itemIconChain`: a subtly different copy of the
+     * counterpart's sprite, as Explorers of Sky draws its lookalikes. Drawn
+     * by painnodanna, a player, and posted to the game's Discord on
+     * 2026-12-16 (`docs/art/lookalikes/README.md`). `texture` stays the
+     * counterpart's, so a 404 or a slow CDN still shows the disguise.
+     * Absent for a lookalike nobody has drawn yet: it wears `texture` alone.
+     */
+    icon?: string;
+};
+
+/** What a lookalike pretends to be, and what it really does. */
+type LookalikeDisguise =
     | {
           /** The registry row it imitates; `describeItem` borrows its Info text. */
           of: string;
@@ -271,7 +285,7 @@ export type ItemCategoryId =
  * `buried` is the one family with no walked-to form: an item buried in a
  * wall is never on the map without a held item that reveals it, explored
  * ground or not, because walking past a wall does not show what is in it.
- * `traps` is half like it (the Goggle Specs, doc 06 §3.13): a trap the floor
+ * `traps` is half like it (the Goggle Specs, doc 06 §3.14): a trap the floor
  * has given up shows on walked-to ground as before, and one nobody has
  * found shows only while the leader's reveals include `traps`.
  */
@@ -320,14 +334,14 @@ export interface HeldBonuses {
      */
     bellyDrainSteps?: number;
     /**
-     * Scope Lens (doc 06 §3.13): added to the holder's crit chance on its own
+     * Scope Lens (doc 06 §3.14): added to the holder's crit chance on its own
      * attacks (`BALANCE.scopeLensCritBonus`). Read by
      * `CombatResolver`'s crit roll through `heldBonuses()`, so Klutz turns it
      * off. It moves the threshold of the one draw and draws nothing more.
      */
     critBonus?: number;
     /**
-     * Weather Band (doc 06 §3.13): the floor's weather chip (sandstorm, hail,
+     * Weather Band (doc 06 §3.14): the floor's weather chip (sandstorm, hail,
      * snow) passes the holder by, as a Rock type's sandstorm does. Read by
      * the turn engine's `chipImmune` and the status panel through
      * `heldBonuses()`, so Klutz turns it off.
@@ -817,6 +831,9 @@ const SCARLET_VIOLET_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][
     ['Ice Spinner', 'phys', 'Ice', 2, 6500],
     ['Upper Hand', 'phys', 'Fighting', 2, 6500],
     ['Hard Press', 'phys', 'Steel', 2, 6500],
+    // Supercell Slam passed its doc-83 check once a miss dealt crash damage
+    // (#6485, 2026-12-14) and went on sale with the contract regeneration.
+    ['Supercell Slam', 'phys', 'Electric', 3, 6500],
 ];
 /** The Scarlet and Violet rows' moves, which `scripts/tm-rule.spec.ts` holds to the rule. */
 export const SCARLET_VIOLET_TM_MOVES: readonly string[] = SCARLET_VIOLET_TM_LIST.map(([move]) => move);
@@ -1682,7 +1699,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // of that color was free; the Pierce Band wears a belt too).
         def({ id: 'stamina_band', name: 'Stamina Band', category: 'held', texture: 'Belt_LightBlue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { bellyDrainSteps: BALANCE.staminaBandBellyDrainSteps }, shopWeight: 0, floorLoot: true, lootWeight: 1, maxPerStock: 1 }),
         def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Bow_Fuschia.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: { xpFromDamage: 1 }, shopWeight: 1, maxPerStock: 1 }),
-        // ─── Discord's held-item pass (doc 06 §3.13, owner 2026-12-19) ───
+        // ─── Discord's held-item pass (doc 06 §3.14, owner 2026-12-19) ───
         // Three Explorers of Sky held items players asked for: the Goggle
         // Specs first, then the Scope Lens and the Weather Band. The Mobile
         // Scarf is held by the owner (a Ghost already walks through walls
@@ -1822,13 +1839,14 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // nothing to a counter: `sellPrice: 0` keeps it off the green
         // counter's buy-back list, and the dungeon's carpet and Swalot refuse
         // it by `isEggItem`. `buyPrice` is nominal, above the sell price like
-        // every row's (`item-registry.spec.ts`). The icon is PMDO's own Egg
-        // sprite on the CDN until EG-8's art.
+        // every row's (`item-registry.spec.ts`). The icon is EG-8's own
+        // Egg (`EGG_ART.icon`, `docs/art/eggs/README.md`), so the bag and a
+        // dungeon floor, which reads `texture`, both draw it.
         def({
             id: EGG_ITEM_ID,
             name: 'Egg',
             category: 'egg',
-            texture: 'Egg.None',
+            texture: 'Egg_Spotted.None',
             buyPrice: 1,
             sellPrice: 0,
             effect: { kind: 'egg' },
@@ -1861,23 +1879,23 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // nearest CDN icon no other row wears (the gray crown, the only
         // headwear on the CDN) and its counterpart's Info text is written
         // here in our own words (`disguise`). The Gaggle Specs did the same
-        // until the Goggle Specs arrived (doc 06 §3.13): they now wear the
+        // until the Goggle Specs arrived (doc 06 §3.14): they now wear the
         // Goggle Specs' row, icon and Info text, as every other lookalike
         // wears its counterpart's.
-        def({ id: 'dough_seed', name: 'Dough Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 0, sellPrice: 20, effect: { kind: 'lookalike', variant: 'dough' }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'doom_seed', truth: 'Eaten in a dungeon, it scatters more Poké across the next floor. In Aegis Cave it does nothing.' } }),
+        def({ id: 'dough_seed', name: 'Dough Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 0, sellPrice: 20, effect: { kind: 'lookalike', variant: 'dough' }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'doom_seed', icon: 'item/Seed_Dough.None.png', truth: 'Eaten in a dungeon, it scatters more Poké across the next floor. In Aegis Cave it does nothing.' } }),
         def({ id: 'gaggle_specs', name: 'Gaggle Specs', article: 'some', category: 'held', texture: 'Specs_LightBlue.None', buyPrice: 0, sellPrice: 350, effect: { kind: 'held' }, held: { foesTargetFirst: true }, shopWeight: 0, stallWeight: 0, maxPerStock: 1, lookalike: { of: 'goggle_specs', truth: 'Foes go after the Pokémon holding it before anyone else.' } }),
-        def({ id: 'gone_pebble', name: 'Gone Pebble', category: 'throwable', texture: 'Rock_Gray.None', buyPrice: 0, sellPrice: 2, effect: { kind: 'lookalike', variant: 'sob-endure' }, throwable: { damage: 10, range: 5, arc: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'geo_pebble', truth: 'Used from the bag, it moves its user to tears, and then the user Endures: a hit that would knock it out leaves it at 1 HP. Thrown, it deals 10 damage, lobbed over walls like a rock.' } }),
-        def({ id: 'gravelyrock', name: 'Gravelyrock', category: 'food', texture: 'Rock_Brown.None', buyPrice: 50, sellPrice: 5, effect: { kind: 'lookalike', variant: 'species-iq', species: ['Sudowoodo', 'Bonsly'], iq: 10, belly: 10, maxBellyRaise: 5 }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'gravelerock', truth: 'Only a Sudowoodo or a Bonsly gets anything from it. Eaten by one of them, it raises its IQ by 10 and restores 10 belly, and eaten with the Belly full it also raises max Belly by 5 for the rest of the expedition. Any other Pokémon eats it for nothing.' } }),
-        def({ id: 'mix_elixir', name: 'Mix Elixir', category: 'drink', texture: 'Medicine_Purple.None', buyPrice: 250, sellPrice: 25, effect: { kind: 'lookalike', variant: 'species-pp', species: ['Linoone'] }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'max_elixir', truth: 'Restores all PP for every move, but only for a Linoone. Any other Pokémon drinks it for nothing.' } }),
+        def({ id: 'gone_pebble', name: 'Gone Pebble', category: 'throwable', texture: 'Rock_Gray.None', buyPrice: 0, sellPrice: 2, effect: { kind: 'lookalike', variant: 'sob-endure' }, throwable: { damage: 10, range: 5, arc: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'geo_pebble', icon: 'item/Rock_Gone.None.png', truth: 'Used from the bag, it moves its user to tears, and then the user Endures: a hit that would knock it out leaves it at 1 HP. Thrown, it deals 10 damage, lobbed over walls like a rock.' } }),
+        def({ id: 'gravelyrock', name: 'Gravelyrock', category: 'food', texture: 'Rock_Brown.None', buyPrice: 50, sellPrice: 5, effect: { kind: 'lookalike', variant: 'species-iq', species: ['Sudowoodo', 'Bonsly'], iq: 10, belly: 11, maxBellyRaise: 5 }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'gravelerock', icon: 'item/Rock_Gravely.None.png', truth: 'Any Pokémon can eat it: it restores 11 belly, and eaten with the Belly full it raises max Belly by 5 for the rest of the expedition. A Sudowoodo or a Bonsly that eats it also gains 10 IQ.' } }),
+        def({ id: 'mix_elixir', name: 'Mix Elixir', category: 'drink', texture: 'Medicine_Purple.None', buyPrice: 250, sellPrice: 25, effect: { kind: 'lookalike', variant: 'species-pp', species: ['Linoone'] }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'max_elixir', icon: 'item/Medicine_Mix.None.png', truth: 'Restores all PP for every move, but only for a Linoone. Any other Pokémon drinks it for nothing.' } }),
         def({ id: 'no_slip_cap', name: 'No-Slip Cap', category: 'held', texture: 'Crown_Gray.None', buyPrice: 0, sellPrice: 550, effect: { kind: 'held' }, held: { bagTurnsSticky: true }, shopWeight: 0, stallWeight: 0, maxPerStock: 1, lookalike: { looksLike: 'No-Stick Cap', disguise: 'Held: keeps items from turning sticky.', truth: 'While a team member holds it, the items in the bag turn sticky one at a time.' } }),
-        def({ id: 'oren_berry', name: 'Oren Berry', category: 'berry', texture: 'Berry_Oran.None', buyPrice: 50, sellPrice: 5, effect: { kind: 'lookalike', variant: 'hurt-eater', damage: 10 }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'oran_berry', truth: 'Eating it hurts: the eater takes 10 damage.' } }),
-        def({ id: 'reviser_seed', name: 'Reviser Seed', category: 'seed', texture: 'Seed_Yellow.None', buyPrice: 0, sellPrice: 80, effect: { kind: 'lookalike', variant: 'reviser' }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'reviver_seed', truth: 'It revives a fainted Pokémon only if that Pokémon knows the Item Master IQ skill, and the Pokémon then faints again, laughing. The seed is left behind as a Plain Seed.' } }),
+        def({ id: 'oren_berry', name: 'Oren Berry', category: 'berry', texture: 'Berry_Oran.None', buyPrice: 50, sellPrice: 5, effect: { kind: 'lookalike', variant: 'hurt-eater', damage: 10 }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'oran_berry', icon: 'item/Berry_Oren.None.png', truth: 'Eating it hurts: the eater takes 10 damage.' } }),
+        def({ id: 'reviser_seed', name: 'Reviser Seed', category: 'seed', texture: 'Seed_Yellow.None', buyPrice: 0, sellPrice: 80, effect: { kind: 'lookalike', variant: 'reviser' }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'reviver_seed', icon: 'item/Seed_Reviser.None.png', truth: 'It revives a fainted Pokémon only if that Pokémon knows the Item Master IQ skill, and the Pokémon then faints again, laughing. The seed is left behind as a Plain Seed.' } }),
         // The two lookalike seeds whose statuses are their own (#6643): Dropeye
         // and Slip, eaten or thrown like the Eyedrop and Sleep Seeds they wear.
         def({ id: 'dropeye_seed', name: 'Dropeye Seed', category: 'seed', texture: 'Seed_Blue.None', buyPrice: 0, sellPrice: 6, effect: { kind: 'apply-status', status: 'dropeye' }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'eyedrop_seed', truth: `Eating it gives the eater Dropeye for ${BALANCE.dropeyeTurns.min} to ${BALANCE.dropeyeTurns.max} turns: a leader sees only a few tiles around itself, even in a lit room, though its map still works. An Eyedrop Seed clears it. Thrown, it gives Dropeye to whoever it hits.` } }),
-        def({ id: 'slip_seed', name: 'Slip Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 0, sellPrice: 35, effect: { kind: 'apply-status', status: 'slip' }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'sleep_seed', truth: 'Eating it gives the eater Slip: it can walk on water until the floor ends. Lava and chasms stay closed. Thrown, it gives Slip to whoever it hits, foe or not.' } }),
-        def({ id: 'via_seed', name: 'Via Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 0, sellPrice: 50, effect: { kind: 'lookalike', variant: 'see-ya-warp' }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'vile_seed', truth: 'The eater says "See-ya!" and warps to another spot on the floor.' } }),
-        def({ id: 'wander_gummi', name: 'Wander Gummi', category: 'food', texture: 'Gummi_Gold_2.None', buyPrice: 0, sellPrice: 60, effect: { kind: 'apply-status', status: 'blinker' }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'wonder_gummi', truth: 'Eating it blinds the eater (Blinker). It raises no IQ.' } }),
+        def({ id: 'slip_seed', name: 'Slip Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 0, sellPrice: 35, effect: { kind: 'apply-status', status: 'slip' }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'sleep_seed', icon: 'item/Seed_Slip.None.png', truth: 'Eating it gives the eater Slip: it can walk on water until the floor ends. Lava and chasms stay closed. Thrown, it gives Slip to whoever it hits, foe or not.' } }),
+        def({ id: 'via_seed', name: 'Via Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 0, sellPrice: 50, effect: { kind: 'lookalike', variant: 'see-ya-warp' }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'vile_seed', icon: 'item/Seed_Via.None.png', truth: 'The eater says "See-ya!" and warps to another spot on the floor.' } }),
+        def({ id: 'wander_gummi', name: 'Wander Gummi', category: 'food', texture: 'Gummi_Gold_2.None', buyPrice: 0, sellPrice: 60, effect: { kind: 'apply-status', status: 'blinker' }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'wonder_gummi', icon: 'item/Gummi_Wander.None.png', truth: 'Eating it blinds the eater (Blinker). It raises no IQ.' } }),
         // The Y-Ray Specs are on dungeon stalls from DL 70
         // (`BALANCE.stallMinDungeonLevel`) at a quarter of the X-Ray Specs'
         // stall weight: Sky sells them in one deep shop, and nowhere else.

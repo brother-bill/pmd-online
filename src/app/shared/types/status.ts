@@ -53,6 +53,20 @@
  * The eleventh is Charged (#6486, part 21), the main series' Charge effect,
  * whose producers are two ABILITIES, Wind Power and Electromorphosis. The
  * move Charge still only raises a stage (its own audit's business).
+ *
+ * The twelfth is Shell Trap's trap (doc 83 §3.15), a reactive state beside
+ * Counter's three that answers with a strike of its move instead of a share
+ * of the hit.
+ *
+ * Wide Open (doc 83 §3.11) is the drawback Glaive Rush lays on its own user
+ * when it lands, the dex's `self.volatileStatus` (`MoveMechanicFields.
+ * selfStatus`): until the holder's next turn, every strike on it hits and
+ * deals double damage.
+ *
+ * Grounded (doc 83 §3.11) is what Smack Down and Thousand Arrows lay, the
+ * dex's top-level `smackdown` volatile: a Flying type, a Levitate holder or
+ * a Magnet Rise floater is held on the ground, so Ground-type moves reach
+ * it. Nothing that already stands on the ground can take it.
  */
 export type StatusType =
     | 'sleep'
@@ -127,6 +141,11 @@ export type StatusType =
     | 'mirrorCoat'
     /** Metal Burst (EoS): half of any adjacent hit goes back at the attacker. */
     | 'metalBurst'
+    /**
+     * Shell Trap (doc 83 §3.15): until its next turn, a physical hit from an
+     * adjacent foe sets off the holder's Shell Trap at every foe around it.
+     */
+    | 'shellTrap'
     /** Enduring (Endure): a hit that would knock it out leaves it at 1 HP. */
     | 'enduring'
     /** Focus Energy (Focus Energy, Laser Focus): every move it lands is a critical hit. */
@@ -173,4 +192,16 @@ export type StatusType =
     /** Slip (Slip Seed, EoS): the holder can walk on water. Not lava, not a chasm. */
     | 'slip'
     /** Charged (Wind Power, Electromorphosis): its next Electric-type move deals double damage. */
-    | 'charged';
+    | 'charged'
+    /** Throat Chop: it cannot use sound-based moves (Sing, Growl, Hyper Voice) while this lasts. */
+    | 'throatChop'
+    /**
+     * Wide Open (Glaive Rush, doc 83 §3.11): until its next turn, every
+     * strike on it hits and deals double damage.
+     */
+    | 'wideOpen'
+    /**
+     * Grounded (Smack Down, Thousand Arrows, doc 83 §3.11): a body that
+     * flies or floats is held on the ground, so Ground-type moves reach it.
+     */
+    | 'grounded';

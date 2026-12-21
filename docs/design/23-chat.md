@@ -550,7 +550,7 @@ says why:
 |---|---|---|
 | `story.square.charter.badge.1` | Ampharos | "…The badge. Right. It does one thing. Lampkeepers talk to each other. That's the whole trick." |
 | `story.square.charter.badge.2` | Ampharos | "Persian says it's a 'communication asset'. It's a badge, Persian. You pin it on." |
-| `story.square.charter.badge.3` | Partner | "Can I have one?" *(species variants via `.species_<slug>`)* |
+| `story.square.charter.badge.3` | Partner | "Can I have one?" *(species variants via `_species_<slug>`)* |
 | `story.chat.locked.1` | — | "The badge would let you talk to your team. You don't have one yet." |
 | `story.chat.nopartner.1` | — | "Nobody's on the badge right now." |
 | `story.chatter.pelipper-badge.1` | Pelipper | "A badge is not a *stamp*. People keep assuming." |
@@ -1019,3 +1019,17 @@ A server-side team-name check on `PUT /pmd/save` was drafted here and is
 **not filed**: the owner decided on 2026-09-09 that party scoping is the
 safeguard and no filtering is needed yet. If it is ever wanted it is an
 S-sized api-time ticket with the wordlist published from `libs/pmd-shared/pmd-contracts`.
+
+## Open items
+
+- none (owner's call 2026-09-09: party scoping is the safeguard, no filter
+  yet) T1-api, the server-side team-name check on `PUT /pmd/save`: drafted
+  here and not filed (§1, T1-api).
+- none (owned by doc 84) Direct messages to friends, planned beside the
+  Team / Town channel toggle (§1, Channels).
+- none (bookkeeping, no build work found) The Definition of done's
+  unticked rows (pad set, touch button and native input; Charter gating;
+  the §9 checklist; the §10 specs). The Charter gate shipped (T1, "As
+  shipped"), and the W7b "Not done" list is stale: `DistrictScene` now
+  carries chat bubbles and emotes, and two-browser e2e specs
+  (`zosma-party`, `boss-scene-party`) draw a remote player's bubble.

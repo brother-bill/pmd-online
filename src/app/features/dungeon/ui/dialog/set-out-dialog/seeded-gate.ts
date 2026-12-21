@@ -2,6 +2,7 @@ import {
     SEEDED_RUN_FLOORS_BY_MODE,
     nextGameDayRollover,
     seededPresetForWeekKey,
+    type SeededGeneratorPin,
     type SeededRunMode,
     type SeededTodayResponse,
 } from '@singularity/pmd-contracts';
@@ -13,6 +14,9 @@ import {
     seededTimeLeftLabel,
     seededTimeLeftMs,
 } from '../../../lib/seeded-entry';
+import { GENERATOR_VERSION } from '../../../lib/dungeon-generator/generator-version';
+import { seededGeneratorRefusal } from '../../../lib/seeded-run';
+import type { LogParams } from '../../../../../shared/lib/log-line/log-line';
 
 import type { GateTranslate, SeededGateEntry } from '../dungeon-select-dialog/gate-rows';
 import type { SeededInfoContext } from '../dungeon-select-dialog/gate-info';
@@ -26,7 +30,9 @@ import { eventPanelTimer, type EventPanel, type EventPanelClock } from './detail
  *
  * Where it stands decides the words, never the colour: an open attempt, one
  * in play ("Resume on B12F"), today's spent one ("Played today: B47F ·
- * 38:12"), the weekly's best so far. The time left runs to 02:00 New York
+ * 38:12"), the weekly's best so far, or, where the run would be open, why
+ * this build cannot play it (#7345: an older build needs the update, a newer
+ * one names the day its floors start). The time left runs to 02:00 New York
  * time (the game day's rollover) for the daily, and to the next game week
  * for the weekly.
  */
@@ -45,12 +51,23 @@ export interface SeededGateInput {
      * that one. Absent or for another key, the public seed (phase 1).
      */
     readonly released?: SeededTodayResponse | null;
+    /** The build's floor generator (`SEEDED_BUILD_GENERATOR`); `GENERATOR_VERSION` when absent. */
+    readonly generatorVersion?: number;
+    /** The pin table; pmd-contracts' `SEEDED_GENERATOR_PINS` when absent. */
+    readonly pins?: readonly SeededGeneratorPin[];
 }
 
 /** The seed the panel names for `mode`'s `key`: the released one when it is that key's, else the public one. */
 export function seededPanelSeed(input: Pick<SeededGateInput, 'released'>, mode: SeededRunMode, key: string, publicSeed: number): number {
     const release = input.released?.[mode];
     return release && release.key === key ? release.seed : publicSeed;
+}
+
+/** A refusal's params as the translator takes them (a generator refusal's are all numbers and dates). */
+function stringParams(params: LogParams | undefined): Record<string, string | number> {
+    const out: Record<string, string | number> = {};
+    for (const [name, value] of Object.entries(params ?? {})) out[name] = typeof value === 'object' ? '' : value;
+    return out;
 }
 
 function keyOf(input: Pick<SeededGateInput, 'dayKey' | 'weekKey'>, mode: SeededRunMode): string {
@@ -98,6 +115,12 @@ export function seededEventPanel(input: SeededGateInput, mode: SeededRunMode): E
     const notes: string[] = [];
     if (status.kind === 'in-progress') notes.push(t('set_out.seeded.panel.resume', { floor: status.attempt.floor }));
     if (status.kind === 'done') notes.push(t('set_out.seeded.panel.spent'));
+    // A run this build cannot play: the press's own line, gen numbers and
+    // all, beside the status that says it short. Never over an attempt in
+    // play or spent, whose own floors already decided.
+    const refusal =
+        status.kind === 'open' && run ? seededGeneratorRefusal(run, input.generatorVersion ?? GENERATOR_VERSION, input.pins) : null;
+    if (refusal) notes.push(t(refusal.key, stringParams(refusal.params)));
     if (mode === 'weekly') {
         const preset = seededPresetInfo(t, key);
         if (preset.presetName) {

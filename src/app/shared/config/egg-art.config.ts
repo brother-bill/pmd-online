@@ -1,13 +1,12 @@
 /**
  * The Egg's own art (doc 91 §4, §9, ticket EG-8): one Egg drawn at three
- * sizes by `scripts/egg-art/draw-eggs.mjs`, staged under
- * `docs/art/eggs/cdn/` in the CDN's layout until the operator publishes it
- * (`docs/art/eggs/README.md`).
+ * sizes by `scripts/egg-art/draw-eggs.mjs`, kept under `docs/art/eggs/cdn/`
+ * in the CDN's layout and published there (`docs/art/eggs/README.md`).
  *
- * Every surface that draws it falls back while a key is not on the CDN yet:
- * the item icon to PMDO's `Egg.None` sprite behind it in `itemIconChain`,
- * the Eggs tab's Egg to that icon, and the hatch strip to the dialog's
- * drawn stand-in. So the code may ship before the files do.
+ * The item icon is the Egg's registry `texture` (`Egg_Spotted.None`), so
+ * the bag (`itemIconChain`) and a dungeon floor draw the same file. A key
+ * that fails to load still falls back: the Eggs tab's Egg to the item icon,
+ * and the hatch strip to the dialog's drawn stand-in.
  */
 export const EGG_ART = {
     /** The 16 px item icon (bag rows, shop-style cells, the Eggs tab's fallback). */

@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import {
-    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
+    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
     stallSlotsForTier, type BoardDifficulty, type RescueJob,
 } from '@singularity/pmd-contracts';
 import {
@@ -13,11 +13,11 @@ import {
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
-    MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
+    MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     BASIC_SCROLL_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
-    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS,
-    ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
+    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
+    ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_EOS_SOURCE, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT, RECRUIT_KNOCKOUT_LINE,
     REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_REGISTER_PENDING, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
     REGIONAL_WILD_COUNT, REGISTER_SECTION_ID, SEAL_TABLE,
     FIRST_CLEAR_RP, RP_SOURCE_TABLE, SIDE_QUEST_RP, boardRpRange,
@@ -324,8 +324,20 @@ describe('battle calculations', () => {
     it('quotes the tuning numbers the engine uses', () => {
         const text = prose('battle');
         expect(text).toContain(ENEMY_DAMAGE_SCALAR_WORDS);
-        for (const row of BALANCE.enemyDamageScalarByLevel) expect(ENEMY_DAMAGE_SCALAR_WORDS).toContain(`×${row.scalar}`);
-        expect(text).toContain(`×${BALANCE.burnPhysicalScalar}`);
+        // Every row of the engine's table, its scalar AND its level bound, is
+        // on the page: a retune that the wiki's words do not follow fails here.
+        const rows = BALANCE.enemyDamageScalarByLevel;
+        rows.forEach((row, i) =>
+            expect(ENEMY_DAMAGE_SCALAR_WORDS).toContain(
+                Number.isFinite(row.maxLevel)
+                    ? `×${row.scalar} up to level ${row.maxLevel}`
+                    : `×${row.scalar} from level ${rows[i - 1]!.maxLevel + 1}`,
+            ),
+        );
+        expect(text).toContain(BURN_WORDS);
+        expect(BURN_WORDS).toContain(`${Math.round(BALANCE.burnDamageScalar * 256)}/256`);
+        expect(BURN_WORDS).toContain('physical or special');
+        expect(BURN_WORDS).toContain('unless it has Guts');
         expect(text).toContain(`The chance is ${Math.round(BALANCE.critRate * 1000) / 10}%`);
         expect(text).toContain(`The Super Luck ability adds ${Math.round(BALANCE.abilities.superLuckCritBonus * 100)} points`);
         expect(STAT_STAGES.rows).toHaveLength(21);
@@ -414,6 +426,11 @@ describe('player wiki derived tables', () => {
 
     it('lists every status the engine models, and none it does not', () => {
         expect(STATUS_TABLE.rows).toHaveLength(Object.keys(STATUS_META).length);
+        // Wide Open (Glaive Rush) lasts until its holder's next turn, the
+        // clock only bounding it, and a boss keeps the whole bound.
+        expect(STATUS_TABLE.rows.find(row => row[0] === 'Wide Open')?.slice(2)).toEqual([
+            `Until its next turn, ${BALANCE.wideOpenTurns} turns at most`, 'None', 'Full length',
+        ]);
         const labels = new Set(Object.values(STATUS_META).map(meta => meta.label));
         for (const missing of WIKI_CURATED.unmodelledStatuses) {
             expect(labels.has(missing), `${missing} now exists: update the wiki`).toBe(false);
@@ -428,6 +445,14 @@ describe('player wiki derived tables', () => {
         expect(new Set(listed).size).toBe(listed.length);
         for (const name of listed) expect(isMoveImplemented(name), name).toBe(false);
         for (const row of BLOCKED_MOVES.rows) expect(Number(row[1]), row[0]).toBe(row[2].split(', ').length);
+    });
+
+    it('links the withheld moves and every ability to the public page of what is still open (#7235)', () => {
+        const topic = (id: string, title: string) => section(id).topics.find(t => t.title === title)!;
+        for (const [id, title] of [['moves', 'Withheld moves'], ['abilities', 'Every ability']]) {
+            expect(topic(id, title).links, `${id} / ${title}`).toContainEqual({ label: 'Moves and abilities still open', href: OPEN_MOVES_URL });
+        }
+        expect(OPEN_MOVES_URL).toBe('https://pmd-online.com/wiki/open-moves/');
     });
 
     it('gives the move ranks table one row per rank, every cell read from BALANCE.moveRanks (doc 87 §7)', () => {
@@ -1071,6 +1096,26 @@ describe('player wiki lines the #5448 audits corrected', () => {
         expect(recruiting).toContain('The leader level bonus and Fast Friend do not count for a boss');
     });
 
+    it('states the boss revisit rule (owner 2026-12-20, #7036): solo repeats ask, a party member who has it is not asked', () => {
+        const recruiting = section('recruitment').topics.find(t => t.title === 'Recruiting')!.paragraphs!.join(' ');
+        expect(recruiting).toContain('even if you already have one, regular or shiny, in either order');
+        expect(recruiting).toContain('You do not need to release the one you have');
+        expect(recruiting).toContain('In a party, a teammate who already has that boss is not asked');
+        expect(recruiting).toContain('one from the weekly raid or a trial of the Pit');
+        expect(recruiting).toContain('the log tells the one who was passed over why');
+        expect(recruiting).toContain('A beaten boss can join only on a later visit');
+        expect(recruiting).toContain('A swarm boss never asks to join');
+        const bossRow = SHINY_TABLE.rows[1][2];
+        expect(bossRow).not.toContain('One of each boss species');
+        expect(bossRow).toContain('always asks to join');
+        expect(bossRow).toContain('even if you already have that boss');
+        expect(bossRow).toContain('In a party, a teammate who already has it is not asked');
+        expect(bossRow).toContain('Never on the first clear, and never a swarm boss');
+        const getting = section('shiny').topics.find(t => t.title === 'Getting a shiny')!.bullets!.join(' ');
+        expect(getting).not.toContain('unless you already have that boss');
+        expect(getting).toContain('even if you already have that boss, regular or shiny');
+    });
+
     it('says rank points can go down for theft, by BALANCE’s numbers (economy-claims: "rank points CAN go down")', () => {
         const text = prose('rank');
         expect(text).not.toMatch(/only go up/);
@@ -1146,7 +1191,7 @@ describe('wild Pokémon moves (#6025)', () => {
 
     it('quotes the base-power cap and the enemy damage rows from BALANCE', () => {
         expect(ENEMY_BP_CAP_WORDS).toBe('nothing above 40 power up to dungeon level 10, 60 up to 25 and 80 up to 50');
-        expect(ENEMY_DAMAGE_SCALAR_WORDS).toBe('×0.9 up to level 15, ×1.2 up to level 35, ×1.5 up to level 50 and ×0.9 from level 51, by the attacker’s level');
+        expect(ENEMY_DAMAGE_SCALAR_WORDS).toBe('×0.9 up to level 15, ×1.2 up to level 35, ×1.5 up to level 50 and ×1.4 from level 51, by the attacker’s level');
     });
 
     it('keeps very strong moves from early enemies (enemyMoveBpCapByDL)', () => {
@@ -1388,6 +1433,15 @@ describe('wiki: Mega Evolution (player report 2026-12-03)', () => {
         expect(text).toContain('Dragon Ascent');
     });
 
+    it('says a Mega stays on its member through a leader switch, and the stone coming off a partner ends it (owner 2026-12-20)', () => {
+        const text = MEGA_EVOLUTION_TEXT.join(' ');
+        expect(text).toContain('Switch leaders and it fights on as a Mega partner');
+        expect(text).toContain('the whole team can be Mega at once');
+        expect(text).toContain('Take the stone off any Mega, leader or partner');
+        expect(text).toContain('has never led is not Mega');
+        expect(text).not.toContain('the old leader goes back to its base form');
+    });
+
     it('no longer claims a held stone makes its holder enter dungeons Mega Evolved', () => {
         expect(stoneRows.length).toBeGreaterThanOrEqual(40);
         for (const [name, line] of stoneRows) {
@@ -1440,6 +1494,17 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
         expect(RECRUIT_ALWAYS.length).toBeGreaterThan(0);
         expect(RECRUIT_FLAT.every(row => row.rate === 0.5)).toBe(true);
         expect(prose('recruitment')).toContain('IQ alone does not help');
+    });
+
+    it('writes which knockouts recruit from RECRUIT_KNOCKOUTS, the table recruit-knockouts.spec.ts plays through the engine', () => {
+        const topic = section('recruitment').topics.find(t => t.title === 'What raises the recruit chance')!;
+        expect(topic.bullets).toContain(RECRUIT_KNOCKOUT_LINE);
+        expect(RECRUIT_KNOCKOUT_LINE).toBe(
+            'Your leader’s knockout can recruit, whatever landed it: a move, a thrown item or regular attacks alone. ' +
+            'A Pokémon that falls to your partner, a status such as poison or a trap never asks to join. ' +
+            'Explorers of Sky has no regular-attack rule for recruiting either: there too, regular attacks alone change only the experience a foe pays.',
+        );
+        expect(topic.links).toContain(RECRUIT_EOS_SOURCE);
     });
 
     it('states the Trade Post price band as the Import stall’s own prices', () => {
@@ -1559,13 +1624,17 @@ describe('rank points by source (#6139 audit)', () => {
         expect(Object.keys(T.base).map(Number)).toEqual([...stars]);
         for (const star of stars) {
             const base = T.base[star].rp;
-            // The shallowest floor at the lowest step, the deepest (5) at the highest.
+            // The shallowest floor at the lowest step, the deepest the BOARD
+            // rolls at the highest: never the mission schema's cap (99 since
+            // pmd-contracts #103), which only a player rescue reaches.
             const low = Math.max(1, Math.round(base * (1 + Math.min(...T.jitterSteps))));
-            const high = Math.round(base * (1 + 4 * T.floorDepthBonus) * (1 + Math.max(...T.jitterSteps)));
+            const high = Math.round(base * (1 + (BOARD_MAX_TARGET_FLOOR - 1) * T.floorDepthBonus) * (1 + Math.max(...T.jitterSteps)));
             expect(boardRpRange(star), `${star}★`).toEqual([low, high]);
             expect(row(`A bulletin board job, ${star} star`)[1]).toBe(span(low, high));
         }
-        // Today's numbers, so a retune is read again here.
+        // Today's numbers (a board that rolls floors 1-5), so a retune or a
+        // deeper board is read again here.
+        expect(BOARD_MAX_TARGET_FLOOR).toBe(5);
         expect(boardRpRange(1)).toEqual([9, 19]);
         expect(boardRpRange(5)).toEqual([128, 278]);
         expect(row('A bulletin board job, 1 star')[2]).toContain('plus 12% for each floor below the first');
@@ -1811,7 +1880,7 @@ describe('Spinda’s Café', () => {
         }
         expect(prose).toContain(`reach ${R.run.fullPayPokePerDay.toLocaleString('en')} Poké in a game day, and half above`);
         expect(R.softCapPayMult).toBe(0.5);
-        expect(prose).toContain(`at ×1 after ${R.run.staleBankDays} game days`);
+        expect(prose).toContain(`walk into the café ${R.run.staleBankDays} or more game days`);
     });
 });
 

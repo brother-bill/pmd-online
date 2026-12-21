@@ -1,7 +1,5 @@
 # 52 — P2P connectivity: iPhones that cannot pair, a TURN server in the EU, and a reload that loses the party
 
-<!-- doc-followups-baseline: 1 -->
-
 _Provenance: written 2026-09-30 by the planning run of ticket #1230, from the
 owner's report of the same day, as a plan, before any code had changed. Every
 cause below was read in the code at `0338252b`. Line numbers drift, so a
@@ -771,7 +769,19 @@ endpoint answers.
   still offers **Resume** on a co-op run while the party is live, which
   solo-resumes and broadcasts a competing `runStart`. Ticket 7 hides that
   while a rejoin is in flight. Whether Resume of a co-op run should ever
-  broadcast is a separate question, not answered here.
+  broadcast was a separate question. **Decided (owner, 2026-12-19):** it
+  broadcasts, and the run goes to the party that was in it when it was
+  parked; everyone else gets the normal invite. Built that way: Resume (from
+  the board, the gate or the unfinished-run offer) sends the same `runStart`
+  it always did, and the receiver tells which side it is on from its own
+  save. A member holding its own parked copy of the run (same dungeon and
+  seed, `classifyRejoinFollow`'s `own`) follows on the spot, bag and team
+  included. A member with none gets the Follow / Stay prompt every other town
+  map asks (`TownRunFollow`), in the square too, saying it is a run they were
+  not in and naming the floor (`squareRunStartWay`, `rejoin-follow.ts`). A
+  member with a different run parked there gets the follow's own question
+  (bank and follow, or stay), which is already an invite. A fresh start still
+  takes the square's members on the spot.
 - **The floor host coin flip (§3.3 cause 3) reaches past reloads.** Any cold
   joiner, not only a reloader, can win the election and reset a live floor.
   `floor-rejoin.spec.ts` never tests a joiner that sorts lowest.
@@ -792,7 +802,7 @@ endpoint answers.
   quota, relay-range and TLS statements in the header, §2.2, §2.3 and §2.6
   were checked against the deployment on 2026-10-04 and 2026-10-07.
 
-## §7 Two home networks on a TCP relay (2026-12-02, ticket 5337 follow-up)
+## §7 Two home networks on a TCP relay (2026-12-02, ticket #5337 follow-up)
 
 A pair on two home networks in Germany, no VPN, ended on our relay over TCP
 on one side and a server-reflexive UDP candidate on the other (ICE round
@@ -827,6 +837,11 @@ pair on ONE network ended relay↔relay. What the code did, and what changed:
   answer over a negotiated channel on the link itself. The old pair carries
   the party until a new one is nominated; an unanswered restart is rolled
   back after `partyIceRestartTimeoutMs`. Each step is an `ice-restart` entry.
+  Until 2026-12-20 every restart left with no candidates (the wait took the
+  last round's `complete` for its own), so none found a better route, and on
+  Firefox it failed the link: 63 of 65 restarts, against 0 of 106 on other
+  browsers. The wait is fixed, and a link with Firefox at either end is never
+  restarted (`e2e/network/ice-restart-browsers.spec.ts`).
 - **40 s answers.** The answerer's own work is bounded at 10 s. Trystero
   re-sends an offer on a relay twice (2 s, ~4.8 s) and then drops it there
   until the next announcement, which Nostr sends every 60 s after the first
@@ -976,3 +991,32 @@ the relay or a network that blocks 3478 on UDP and TCP, which TLS on 443
 (phase B) would answer. Guests in `stun-only` point at opening the TURN
 endpoint to guests (`@Public()` with a per-IP throttle, §2.4), an api-time
 change.
+
+## §10 Open items
+
+§5's tickets 1–3 and 5–10 have landed: the contract, api-time's endpoint
+(production mints, doc 49 §7.1), phase A of the relay (accepted 2026-10-07
+under #1626), the client, the rejoin and follow fixes, the floor-host bench
+and the diagnostics. Guests get TURN since 2026-12-06 (§2.4).
+
+- #1631 §5's ticket 4, TURNS over TLS (phase B): a certificate, 5349 and
+  the 443 aux listener. Merged and staged off; still off on 2026-12-02 (§7).
+  Doc 49 §7.5 names the ticket.
+- none (a deployment question for the owner, which this repository cannot
+  read or change) §7's IPv6 question: whether `turn.pmd-online.com` has an
+  AAAA record and whether the live listener binds IPv6.
+- none (proposed as a fleet ticket by job 10667) §8's clock-skew table, the
+  two rows that break a feature: the Minecraft link's challenge expiry
+  (`minecraft-link.store.ts` `armExpiry`; a fast device can never link) and
+  the register attestation's 24 h expiry (`registry.service.ts`,
+  `dojo-seal.ts`, `dojo-session.service.ts`) are still read against
+  `Date.now()` rather than `GAME_CLOCK`.
+- #5525 §8's sync row: `savedAt` is stamped by the device clock and ordered
+  against another device's.
+- none (cosmetic, recorded by the 2026-12-04 audit with no fix planned) §8's
+  other rows: chat line order, a visitor's bed growth, expiry labels and
+  run reports' `startedAt`.
+- none (optional upstream change, not ours to schedule) §8: an injectable
+  clock in Trystero's Nostr strategy would let
+  `patches/@trystero-p2p__nostr@0.26.0.patch` go.
+

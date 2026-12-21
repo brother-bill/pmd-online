@@ -73,6 +73,14 @@
  * fails while the newest row is not this version, so a forgotten row goes
  * red, as v16's did (2026-12-12, its row added 2026-12-13).
  *
+ * The row's date is held too: `pnpm run build`, the production build,
+ * runs `scripts/check-seeded-pin.ts` after `ng build`, and it fails when
+ * neither today's nor tomorrow's game day plays this version (#7345: a
+ * generator-20 build shipped while its row said a day four days off, and
+ * every live client refused the seeded runs). Its fix is to move the row's
+ * `fromDay` to tomorrow's game day in pmd-shared, never onto a day api-time
+ * has already released. The e2e build does not run it.
+ *
  * Bumping invalidates every outstanding code, which is the point: a player
  * who types a stale one is told it is from an older version of the game
  * rather than being dropped onto the wrong floor.
@@ -339,8 +347,10 @@
  *     other floors (18's Monster Houses and stairs check), its Pokémon
  *     other moves, its items other items and its deep stalls other wares.
  * 20 — two changes, one version (neither had played when the second
- *     joined; the seeded runs play 20 from 2026-12-23, pmd-contracts'
- *     `SEEDED_GENERATOR_PINS`).
+ *     joined). Shipped in build 2026.12.19+579d11c, but no seeded run ever
+ *     played it: its `SEEDED_GENERATOR_PINS` row said 2026-12-23, so every
+ *     live client refused the days still pinned to 19 (#7345), and the row
+ *     was dropped before its day, as 18 has none; 21 took the day.
  *     Buried items lie only in walls something can open (player report
  *     2026-12-10, owner 2026-12-16: X-Ray Specs showed loot in the floor's
  *     border, which nothing can break). The generator flags `f_item` on any
@@ -368,5 +378,66 @@
  *     20%, the Monster House half). Tiny Woods did not move. A v19 code's
  *     floor may promise a buried item or a Monster House a v20 floor does
  *     not have, so it is refused by name.
+ * 21 — fewer traps in a Monster House, one trap a floor on DL 9-11, and
+ *     Ghost types over chasms (the seeded runs play 21 from 2026-12-22,
+ *     the game day after its deploy, operator 2026-12-20,
+ *     pmd-contracts' `SEEDED_GENERATOR_PINS`; it was first pinned from
+ *     2026-12-24, the day after 20's, before 20's row was dropped). 20
+ *     shipped on 2026-12-19, so these take a version of their own.
+ *     A Monster House lays at most `BALANCE.floorHazardsByDL`'s
+ *     `houseTrapMax` traps (player report 2026-12-19: six traps in one small
+ *     room on floor 8 of an 18-floor dungeon). The house picks 6-7 of its
+ *     tiles (at least 6, so a small room gets as many as a big one) and
+ *     makes each a trap on a coin flip, Explorers of Sky's rule, which laid
+ *     about 3.5 traps a house on top of the floor's own. Now 2 from DL 15,
+ *     1 at DL 12-14 and none below (`monster_house_trap_max` in the floor
+ *     profile). Every pick still spends its coin flip, so the generator's
+ *     stream stays aligned, and a trap pick past the cap lays nothing (no
+ *     item either: the house's loot is what it was). A floor whose house
+ *     flipped more traps than its cap lost the extra traps, and the
+ *     player's start, which avoids trap tiles, may stand elsewhere.
+ *     DL 9-11's trap density went 1 → 2 (owner on #5508, 2026-12-06,
+ *     written for 20 as #3108 and folded in here once 20 had shipped).
+ *     `RandRange(0, 1)` laid no trap; `RandRange(1, 2)` lays one, which
+ *     spends the trap step's shuffle and draws, so every DL 9-11 floor
+ *     (Lightning Field to Northwind Field) moves from that step on.
+ *     None of the three pinned floors moved (Tiny Woods lays no traps,
+ *     Surrounded Sea B1F and Sky Tower B5F build no house), so
+ *     `floor-purity.spec.ts` gained two that do: Sky Tower B3F seed 26 (its
+ *     house laid four traps and lays two) and Lightning Field B2F (no trap,
+ *     now one).
+ *     Ghost types cross chasms (owner 2026-12-20, #7048 (c), as Explorers of
+ *     Sky's intangible mobility does; `terrain-traversal.ts` cites the ROM;
+ *     written for 20 as #3163 and folded in here). `traversalFor` sets
+ *     `chasm` for a Ghost, so `livesOnSecondary` (`enemy-spawner.ts`) admits
+ *     Ghosts to a chasm tile's pool on every dungeon that draws a chasm:
+ *     Sky Tower, Spacial Rift, The Nightmare, Chasm Cave, Chasm Cave Depths
+ *     and Mystery Jungle Depths, by the tileset rule below.
+ *     A chasm tile whose pool held a Ghost now draws one
+ *     (or draws over a longer list), and a pool that was empty, which
+ *     spawned nothing and drew nothing, now draws, so those floors' wild
+ *     Pokémon and every gameplay draw after the first such tile can differ.
+ *     Tiles, floor items, traps, buried items and spawn tiles are untouched
+ *     by that half, so no floor-purity fingerprint moved for it: none of
+ *     them picks a species.
+ *     Secondary terrain is what the tileset draws (2026-12-19, a Discord
+ *     report; `secondaryTerrainFor`), no longer what the dungeon's theme
+ *     tags say, and 19 dungeons changed kind. Chasm → water: Pitfall Valley,
+ *     Northern Range, Meteor Cave, Temporal Tower, Sky Peak Summit, Hidden
+ *     Land, Sky Peak Pass, Wyvern Hill, Sky Peak 7th Pass, Spacial Cliffs,
+ *     Solar Cave, Moonlit Courtyard, Hidden Highland and Future Temporal
+ *     Tower. Lava → water: Steam Cave and Golden Chamber. Water → chasm:
+ *     Chasm Cave, Chasm Cave Depths and Mystery Jungle Depths. The kind
+ *     decides which species `livesOnSecondary` admits to a secondary tile,
+ *     so those floors' wild Pokémon, and every gameplay draw after the
+ *     first such tile, can differ. The generator lays the same tiles, items
+ *     and traps either way, so no floor-purity fingerprint moved.
+ *     Shinies are rarer (owner 2026-12-19): the stream's coat draw compares
+ *     against 1/1024 for a wild Pokémon (1/256) and for a legendary (1/512).
+ *     It is still one draw a spawn, so every species, level and later draw
+ *     stays the seed's. Only a run with no contents salt (the Weekly Trial)
+ *     wears the stream's coat; every other run rolls its own.
+ *     A v20 code's floor may hold traps, wild Pokémon or a shiny a v21 floor
+ *     lacks, so it is refused by name.
  */
-export const GENERATOR_VERSION = 20;
+export const GENERATOR_VERSION = 21;

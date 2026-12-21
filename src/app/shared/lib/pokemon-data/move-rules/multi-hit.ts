@@ -22,9 +22,13 @@ const TWICE: MoveHitCount = Object.freeze({ min: 2, max: 2 });
  * Explorers of Sky's strike count for every move it has that strikes more
  * than once, read off each move's Bulbapedia page ("In the Mystery Dungeon
  * series", the Explorers rows) on 2026-12-05. Each says "2 to 5 times",
- * "twice" or "3 times", the same counts as the dex, so only Triple Kick
- * plays differently for being here: Explorers gives its second and third
- * kicks 2× and 3× damage. Keyed by dex id.
+ * "twice" or "3 times". Two play differently for being here: Explorers
+ * gives Triple Kick's second and third kicks 2× and 3× damage, and Fury
+ * Cutter, one strike in the dex whose power doubles on each consecutive
+ * use, strikes twice in every Mystery Dungeon game from Rescue Team to
+ * Explorers (added 2026-12-19, Discord report: its text said twice and it
+ * hit once). Its power per strike is its override's
+ * (pmd-move-overrides.ts). Keyed by dex id.
  */
 const EOS_HITS: Readonly<Record<string, MoveHitCount>> = Object.freeze({
     armthrust: TWO_TO_FIVE,
@@ -42,6 +46,7 @@ const EOS_HITS: Readonly<Record<string, MoveHitCount>> = Object.freeze({
     bonemerang: TWICE,
     doublehit: TWICE,
     doublekick: TWICE,
+    furycutter: TWICE,
     twineedle: TWICE,
     triplekick: Object.freeze({ min: 3, max: 3, rising: true }),
 });
