@@ -55,8 +55,8 @@
             "reason": "internal 14: Sentry degradation message prefixes matched to budget kinds; never rendered"
         },
         "src/app/core/services/crash-report/foreign-reports.ts": {
-            "count": 2,
-            "reason": "internal 2: crash-report daily summary message parts (Sentry)"
+            "count": 3,
+            "reason": "internal 3: crash-report daily summary message parts (Sentry)"
         },
         "src/app/core/services/database/level-cap-repair.ts": {
             "count": 1,

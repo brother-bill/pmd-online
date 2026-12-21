@@ -480,7 +480,11 @@ the outcome of the fetch that filled it.
 
 **What Sentry can answer since #1627.** A failure rate is
 `count(Party connection failed: *)` against `count(Party connection paired) / 0.2`
-(the paired event is sampled, the failures are not). `ttfp` gives the
+(the paired event is sampled, the failures are not). That held until
+2026-12-02, when the paired event became a breadcrumb (`9d3eda319`). Since
+2026-12-21 paired links are counted again, in the daily summary rather
+than as events, with a round-trip bucket and the time-zone continent
+(`paired-outcomes.ts`); §7.6.2 and §7.6.3 say how to read them. `ttfp` gives the
 production join time (item 1) and `route` the share of relayed pairs. A wrong
 code or dead hosts read as `no-peer`. Link drops read by cause, with
 `recovered` and, for a host, `migration_ms`. A drop and a paired event are
@@ -582,6 +586,35 @@ October window, and what changed in the instrumentation since). The bars in
   Sessions that paired ≈ `count(Party connection paired) / 0.2`. Failures and
   drops are not sampled. (Both changed in December: paired is a breadcrumb
   and the route failures and drops are sampled at 0.1, §7.6.3.)
+- **Paired links are counted again since 2026-12-21**, in the daily
+  summary (`where:crash-report/foreign`, `extra.paired`), not as events.
+  Each join attempt's first link is counted once, per device and UTC day,
+  under `route|account|rtt|region` (`paired-outcomes.ts`,
+  `MpEventLogService.settlePairedOutcome`). The count is taken once three
+  game pings have answered (`BALANCE.pairedOutcomeRttSamples`), or 30 s
+  after the pairing (`pairedOutcomeWaitMs`), or earlier if the link, the
+  party or the page ends first. So a link that drops at once is counted
+  too: nothing about the link decides whether it is counted. The day's
+  failures are counted in the same summary (`extra.network`), so the two
+  come from the same devices' days and divide with no scaling. The summary
+  is sampled per device-day (`sample_rate`, 0.2), and the draw ignores what
+  the day holds. Multiply by `1 / sample_rate` only for an absolute count.
+  The paired breadcrumb is unchanged. The Sentry budget (owner,
+  2026-12-03) is untouched by any new event type. The one added cost is a
+  day that only paired, which now sends the summary it used to skip: at
+  most one event per device-day, at 0.2. That is fewer than the paired
+  event sent before 2026-12-02, which was one per session at 0.2.
+- **The counts carry the coarse region and an RTT bucket; no event does.**
+  `region` is the continent of the browser's resolved time zone (`na`, `sa`,
+  `eu`, `af`, `as`, `oc`, `other`, `unknown`), the same zone the SDK already
+  sends whole as `contexts.culture.timezone`. It is the counting device's
+  own zone, never the far side's: a pair is counted from both ends, each
+  under its own zone. `rtt` is the median of the link's first three game
+  pings, bucketed `<50ms`, `50-100ms`, `100-200ms`, `200-300ms`,
+  `300-500ms`, `>500ms`, or `none` when no ping answered. That is the same
+  data-channel round trip as the link-health reports' `medianMs`. 200 ms is
+  a bucket edge because it is (b)'s bar. No IP, city or precise location is
+  read.
 - **There is no region on any event** (but the browser's time zone is,
   §7.6.3). The tunnel forwards the body only:
   "no client IP, cookie, `Authorization` or forwarding header is sent on"
@@ -589,7 +622,8 @@ October window, and what changed in the instrumentation since). The bars in
   `sendDefaultPii: false` (`crash-report.service.ts:167`). So Sentry's geo
   fields name the tunnel host for every event, and NA cannot be told from
   EU.
-- **There is no RTT tag.** `Party connection paired` carries `ttfp` and
+- **There is no RTT tag** (the paired counts above carry a bucket).
+  `Party connection paired` carries `ttfp` and
   `route` (`mp-event-log.service.ts:304-324`), and no round trip. The only
   production RTT is in an issue report's `issue-summary.json` attachment,
   `links[].medianMs` beside `links[].route` (`issue-report.ts:97-106`). It
@@ -648,6 +682,22 @@ the window) carry the issue report's whole summary in `extra.summary`,
 | Q6 | `where:party/connectivity turn:timeout` and `turn:none`, split by `message` and `relay_gathered`. Run it twice: once for this window, and once for releases `2026.10.04+*` to `2026.10.06+*` (before the prefetch; failures only, since the `turn` tag dates from #602 and paired from #1627) | `message`, `turn`, `relay_gathered`, `release` | **0 events** with `turn:timeout` or `turn:none` in this window, and 0 in everything the project still holds (from 2026-11-18). Every connectivity event in the window has `turn:ok` (213) or `turn:signed-out` (8). The before-prefetch run (`2026.10.04+*` to `2026.10.06+*`) is past retention and cannot be read |
 | Q7 | User Feedback (issue reports), same window | `route.worst`, `intent.giveups`, `turn`, `relay_gathered`, `party.size` | **211 reports** (the `issuePlatform` dataset, title `User Feedback*`). 63 had a live party link: `route.worst` `direct-nat` 44, `relayed` 16, `direct-lan` 3 (and 1 `unknown`; the rest `none`, solo). `intent.giveups:1-2` on 2, `0` or `none` on the rest. Time zones of the 16 relayed: Europe 11, North America 4, Asia 1 |
 | Q8 | Q7 rows with `route.worst:relayed`: open each one's `issue-summary.json` and list `links[].medianMs` where `route` is `relayed` | — (read by hand) | **Not read.** 9 of the 16 relayed reports carry the two attachments, and the read token gets `403` on every download (attachments need a token with attachment access). In their place, the link-health reports' summaries (same `links[]` shape, but sent only when a link went bad, so slower than a typical link): 65 relayed links. Median relayed `medianMs` by the reporter's time zone: North America 315 ms over 24 links (23 reports, lowest 229), Europe 117 ms over 22, South America 438 ms over 10, Asia 398 ms over 7. Their `direct-nat` links: North America 74 ms (137), Europe 46 ms (97) |
+
+**Paired counts, from 2026-12-21's build on.** These are the queries for
+the next read, for the counted paired outcome (§7.6.2). They replace Q2
+and Q3, and answer (b) without the biased sources. Use releases that carry
+`paired-outcomes.ts` (`git tag --contains` on the commit that added it).
+Select by the event's `day` tag, never its timestamp: a summary goes out
+on the device's first record of a LATER day, so it lands a day or more
+after the day it counts, and a device that records nothing afterwards
+never sends its last day.
+
+| # | Query | Read |
+|---|---|---|
+| P1 | `where:crash-report/foreign`, `day` in the window, every event's `extra.paired` | Sum each `route\|account\|rtt\|region` key over the events. That is Q2: links paired, by route, account, RTT bucket and continent, in the sample. `× 1 / sample_rate` (5) estimates all of them |
+| P2 | The same events' `extra.network` | Q3, with no scaling: `party-failed:pairing ÷ (party-failed:pairing + Σ paired)`, and the same with `no-peer` (which also counts wrong codes and empty rooms). Both sides come from the same devices' days. Split by `account` for (a)'s signed-out rate against signed-in |
+| P3 | P1, `route` | The relayed share: `Σ relayed ÷ Σ all`, overall and per `region`. (b)'s first bar (5 %) |
+| P4 | P1, `route:relayed`, per `region`, by `rtt` | (b)'s second bar. The median relayed RTT is 200 ms or more exactly when `<50ms` + `50-100ms` + `100-200ms` hold under half of the region's relayed links that have a bucket (`none` set aside). Report the cumulative shares, and the count of links |
 
 #### §7.6.4 The four questions, with the bar set in advance
 
@@ -709,6 +759,14 @@ the paired event (§7.6.2). What can be read:
   relayed share and RTT, by the time zone the SDK already sends, inside
   the Sentry budget. A second box costs money, so it is the owner's
   decision on that read, and nothing is filed for it here.
+- _Update 2026-12-21:_ the telemetry ticket is built: paired links are
+  counted in the daily summary with route, account, an RTT bucket and the
+  time-zone continent (§7.6.2; queries P1–P4 in §7.6.3). The next read
+  applies this question's bars to P3 and P4. Below 5 % relayed, the answer
+  is no. At 5 % or more, it reads P4 for `region:na`: with at least 10
+  relayed links that have a bucket, and under half of them below
+  `200-300ms`, the 200 ms bar is met. The NA box is still the owner's
+  decision on that read.
 
 **(c) Do drops recover within the window?** Denominator: the
 `ice-disconnected` and `ice-failed` drops in Q4. A `graceful` drop is a
@@ -792,10 +850,13 @@ login; the board numbers them, and the number replaces the `none` here.
   20 % bar, so no ticket; the next read checks it again) The floor election
   that drops a host on stale presence instead of waiting for
   `onPeerLeave` (§7.2 item 6).
-- none (proposed 2026-12-19, number pending): **Count paired outcomes
-  again, with route, an RTT bucket and the time-zone region, inside the
-  Sentry budget** ((b), and Q2 and Q3 for the next read). The NA-box
-  decision waits on it and is the owner's.
+- none (built 2026-12-21 by fleet job 11003, and the board's number for
+  that ticket replaces this `none`): **Count paired outcomes again, with
+  route, an RTT bucket and the time-zone region, inside the Sentry
+  budget** ((b), and Q2 and Q3 for the next read). Paired links are counted
+  in the daily summary, `extra.paired`, with no event of their own
+  (§7.6.2, queries P1–P4 in §7.6.3). Left: the next read applies (b)'s bars
+  to P3 and P4. The NA-box decision is the owner's, on that read.
 - none (upstream Trystero, which exposes no option for it) The 20-offer
   pool's 40 relay allocations per client (§7.2 item 7, §7.5).
 - none ((d) answered "gone in practice" on 2026-12-19, 0 of 141 failures,
