@@ -65,9 +65,20 @@ describe('the registry, by 3D kind (doc 58 §2.4)', () => {
 
     it('draws a row that names no 3D art exactly as the 3D view does today', () => {
         for (const def of all) {
-            if (def.view3d || def.boxTop !== undefined || def.turnaround) continue;
+            if (def.view3d || def.boxTop !== undefined || def.turnaround || def.liesFlat) continue;
             expect(furniture3dKind(def), def.id).toBe(TODAY[def.layer]);
         }
+    });
+
+    it('lays a surface row that lies on its host\'s top flat, a floor decal (the diaries, doc 30 A6), and only a surface row', () => {
+        const flat = all.filter(def => def.liesFlat);
+        expect(flat.map(def => def.id).sort()).toEqual(['diary_green', 'diary_purple']);
+        for (const def of flat) {
+            expect(def.layer, def.id).toBe('surface');
+            expect(furniture3dKind(def), def.id).toBe('floor-decal');
+        }
+        expect(furniture3dKind({ layer: 'surface', liesFlat: true })).toBe('floor-decal');
+        expect(furniture3dKind({ layer: 'surface' })).toBe('card');
     });
 
     it('gives the 3D fields only to an object row: a decal or a surface item ignores them', () => {

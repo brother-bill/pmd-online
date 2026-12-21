@@ -838,8 +838,36 @@ Asset track (A1 is the seam every other asset ticket needs):
   `Assembly_Snow`, which are rated but mounted nowhere.
   _Status 2026-11-18:_ the plumbing half is done. Furniture `interact` verbs
   are dispatched: `home-interact.ts` (doc 31 §2.3, ticket D2) picks the piece
-  and its verb, and the plot scene has one dispatcher keyed on it. The
-  `Diary_*` journal prop itself is still unbuilt.
+  and its verb, and the plot scene has one dispatcher keyed on it.
+  _Status 2026-12-21:_ **The diary is built**: two Kecleon wares rows,
+  `diary_green` and `diary_purple`, each a `surface` piece on a table's top
+  whose `read` verb opens the Team Log. Each draws its `Diary_*_Opening`
+  strip, rated `onUse` in `ANIMATED_OBJECTS`: shut at rest, it plays forward
+  as the log opens, holds open while the log is up, and plays backward as
+  the log closes. The Closing strips are the Opening ones reversed (Purple
+  pixel for pixel, Green's first two frames off by a few pixels), so neither
+  view loads a second sheet. In 3D a diary LIES on the top (`liesFlat`, a
+  floor decal laid there): a standing card of a book seen from above floated
+  over the table's back corner in the operator's look at it. The room seats
+  it on the host model's top, moved in until no edge hangs past it
+  (`seatSurfaceModels`, `home3dWithin`). Every other surface row has a
+  shipped model the room already seats on its host's top (a candle beside
+  the diary on that table stands on the same top), so the diary, the one
+  surface row without a model, was the fault and not the shared seat. The
+  operator's room re-shot: `docs/art/diary-on-table-3d-2026-12-21.jpg`
+  (tier 1, the table at 2,2 with the green diary at 2,2 and a candle at
+  3,2). It plays the same runs: the plot
+  scene lists an `opening` effect on the piece while the log is up and a
+  `closing` one for the strip's span after (`WalkEffectKind`), and
+  `Home3dStrips.step` reads them through `usedStripFrameAt`, the frame rule
+  the 2D sprite follows too (`usedStripFrame`, `animated-prop.ts`). Under
+  Reduce Motion both views show the open and the shut book at once.
+  **`Assembly_Snow` stays unmounted**: as a yard piece it would have been
+  the one outdoor object drawn as a flat picture beside modeled furniture,
+  against the owner's 3D-first rule, so its piece waits on a model (§6).
+  **`Tile_Signal` was already mounted** when the audit of 2026-12-19 called
+  it unmounted: crafting v2 (2026-11-18) gave it the `tile_signal` row,
+  beside the floor swatch and the Trigger trap that draw it.
 - ~~**A7** `bg/` becomes a first-class category once its manifest is
   published: the weather overlays load through `SheetLoaderService` like
   everything else and A3's filename table + load-time slicer are deleted.~~
@@ -920,7 +948,8 @@ dungeon with a proposal attached (`records/handoffs/2026-09-21-darkness-floors.m
 
 ## 6. Open items
 
-- none (proposed as a fleet ticket by job 10667) The `Diary_*` journal prop of A6 (§5): a furniture row on the `Diary_Green` / `Diary_Purple` opening and closing strips (`animated-objects.config.ts` already rates them) whose `read` verb opens the Team Log. The verb dispatcher it waited on shipped (doc 31 §2.3, D2), and the prop is still unbuilt.
+- none (built 2026-12-21, §5 A6) The `Diary_*` journal prop of A6: the `diary_green` and `diary_purple` rows open the Team Log, and their strip opens and shuts with it in 2D and in the 3D room.
+- none (proposed as a fleet ticket by job 11013) `Assembly_Snow` as a yard piece (§5 A6): a 3D model of the snowy assembly post first, then its furniture row (`winter_assembly`, the sheet already rated in `ANIMATED_OBJECTS`), so it never stands as a flat picture beside modeled furniture.
 - none (owner's call, parked in §5: which floors are dark) Darkness is built and off: every `DungeonDef` ships with no `darkness`, and the proposal of which 22 dungeons to darken waits on the owner (§1.3).
 - none (owner decision 2026-09-28: parked, stability first) The wand / Wonder Orb item family (§1.4, §5).
 - none (owned by doc 16 §SOS) The mission-type taxonomy for the board, the unbuilt half of rescue codes (§1.5).
