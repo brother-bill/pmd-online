@@ -217,12 +217,13 @@ describe('ForeignReportTally', () => {
         it('counts each kind per day, and the earlier day\'s counts ride on the summary even with no foreign drop', () => {
             const store = memory();
             const tally = new ForeignReportTally(() => store, { summary: 0.2, network: 0.1 }, () => 0.05);
-            expect(tally.recordExpected('party-failed:no-peer', DAY)).toEqual({ sampled: true, summary: null });
+            expect(tally.recordExpected('party-failed:no-peer', DAY)).toEqual({ sampled: true, count: 1, summary: null });
             tally.recordExpected('party-failed:no-peer', DAY + 1);
             tally.recordExpected('sprite-fallback:manifest-missing', DAY + 2);
 
             expect(tally.recordExpected('link-degraded:ping', NEXT_DAY)).toEqual({
                 sampled: true,
+                count: 1,
                 summary: {
                     day: '2026-12-02',
                     count: 0,
@@ -262,7 +263,7 @@ describe('ForeignReportTally', () => {
             const store = memory();
             store.map.set(FOREIGN_TALLY_KEY, JSON.stringify({ day: '2026-12-02', count: 3, reasons: { 'no-own-frame': 3 }, sample: 'x' }));
             const tally = new ForeignReportTally(() => store, { summary: 1, network: 0.1 }, () => 0);
-            expect(tally.recordExpected('party-failed:pairing', DAY)).toEqual({ sampled: true, summary: null });
+            expect(tally.recordExpected('party-failed:pairing', DAY)).toEqual({ sampled: true, count: 1, summary: null });
             expect(JSON.parse(store.map.get(FOREIGN_TALLY_KEY)!)).toEqual({
                 day: '2026-12-02', count: 3, reasons: { 'no-own-frame': 3 }, sample: 'x',
                 network: { 'party-failed:pairing': 1 }, networkSampled: true,
