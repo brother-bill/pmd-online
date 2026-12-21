@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Real Phaser cannot be imported under jsdom (see `phaser.mock.ts`).
 vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).phaserModuleMock());
 import type Phaser from 'phaser';
@@ -16,8 +16,7 @@ import type { SpriteSets } from '../../../../testing/sprite-sets';
  * The Mega look's wiring in the dungeon scene (`mega-look.ts`, owner
  * 2026-12-21): a glow on every body whose Mega has no sprite (the leader, a
  * Mega ally, a teammate's ghost), a burst on every Mega Evolution, and
- * nothing at all while `BALANCE.megaLook.enabled` is off, which it is until
- * the owner approves the previews. Driven through the scene's own
+ * nothing at all while `BALANCE.megaLook.enabled` is off. Driven through the scene's own
  * `syncMegaGlows` and `renderPeerCue` over a hand-built stand-in, and the
  * real `PMDAnimationDriver.megaWithoutArt` over the committed sprite-set
  * fixture (Mega Charizard Y has no art; Mega Charizard X has).
@@ -45,8 +44,13 @@ function driverFor(variant: SpriteVariant, manifest: PokemonManifest | null): PM
 
 const look = BALANCE.megaLook as { enabled: boolean };
 
-afterEach(() => {
+// Each test sets the flag it is about; the game's own value is `mega-look.spec`'s.
+beforeEach(() => {
     look.enabled = false;
+});
+
+afterEach(() => {
+    look.enabled = true;
 });
 
 function sprite(x: number) {

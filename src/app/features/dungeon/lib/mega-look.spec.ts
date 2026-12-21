@@ -67,9 +67,9 @@ function hueAndLuminance(hex: number): { hue: number; luminance: number } {
 
 const hueGap = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
 
-describe('the Mega look (owner 2026-12-21: previews first)', () => {
-    it('is off until the owner approves the previews', () => {
-        expect(BALANCE.megaLook.enabled).toBe(false);
+describe('the Mega look (owner 2026-12-21)', () => {
+    it('is on: the owner approved the previews (2026-12-21)', () => {
+        expect(BALANCE.megaLook.enabled).toBe(true);
     });
 
     it('is told apart from the team shadow and the shiny sparkle by hue AND lightness', () => {
