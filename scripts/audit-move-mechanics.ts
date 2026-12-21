@@ -477,6 +477,7 @@ export interface MoveRow {
 const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     accuracy: 'accuracy',
     hits: 'hits',
+    confusesUser: 'self-confusion',
     boosts: 'stages',
     selfBoosts: 'self stages',
     stageRider: 'stage rider',

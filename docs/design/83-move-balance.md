@@ -234,7 +234,7 @@ The audit's unchecked count is 0.
   (`floorMoveReach`, §3.13). Both were recorded as range differences on
   2026-12-13 and read `same` now.
 - **Recorded as differences**, each owned by a category under #5461: Double
-  Shock (keeps its Electric type) and Raging Fury (one strike, no confusion).
+  Shock (keeps its Electric type).
 - **Fixed since** (#7114, 2026-12-19): Blood Moon and Gigaton Hammer, once
   usable every turn, now shut themselves the turn after a use that did not
   fail (§3.8, "Repeat lockout"). Psychic Fangs, which did not break screens,
@@ -244,7 +244,8 @@ The audit's unchecked count is 0.
   user Wide Open until its next turn (§3.11, "Wide Open"). Core Enforcer,
   once plain damage, now lays Gastro Acid on a target that has already moved
   this turn (§3.11). Spectral Thief, which stole no stages, now takes the
-  target's raised ones (§3.10).
+  target's raised ones (§3.10). Raging Fury, once one strike with no
+  confusion, now takes Outrage's rampage (§3.1).
 
 **As built (stat riders, #7114, 2026-12-19).** The audit's last three stat
 moves differences are built, and the stat moves category has none left.
@@ -257,9 +258,9 @@ rows sit in the stat-stages category. §3.10 says how each one plays.
 The check also found two EoS moves that play plain damage against their
 Explorers rows, which the audit cannot flag because their names appear in
 the range table: Brick Break shatters the target's Reflect and Light Screen
-in EoS, and Outrage, Thrash and Petal Dance strike 2 to 5 times and then
-confuse their user. Brick Break is built (§3.14, #7114); Open items tracks
-the rampages.
+in EoS, and Outrage and Petal Dance strike 2 to 5 times (Thrash three
+times) and then confuse their user. Open items tracks both, and both are
+built (§3.14, §3.1, #7114).
 
 **Behavior (decided): a main-series rule that counts "during the battle"
 counts on the floor** (Rage Fist, #7114, 2026-12-19). This is §4.2's own
@@ -368,7 +369,7 @@ strikes more than once, so it missed Fury Cutter: one strike in the dex,
 whose power doubles on each consecutive use, and twice in every Mystery
 Dungeon game from Rescue Team to Explorers (Bulbapedia). Its description
 said twice and it hit once (Discord report, 2026-12-10). `EOS_HITS` now
-gives it 2, making 18 rows, and it is the one count there that is not the
+gives it 2, making 18 rows (21 since the rampages below), and it is the one count there that is not the
 dex's. Each strike is 20 power (`pmdPower`), half the dex's 40, so one use
 deals what its single strike did. Explorers' own power bars agree: Fury
 Cutter is 2 a strike against Double Kick's and Twineedle's 6, which here
@@ -376,6 +377,89 @@ strike at 30 and 25. A hand `pmdPower` on a row with no `damageRule` now
 reaches the calc (`pmd-damage.ts`), as a rank's power already did. Before,
 only a row with a rule handed its power over, and there was no row
 without one.
+
+**The rampages in the original games (read 2026-12-21).** Bulbapedia's
+move pages, read through the Internet Archive because the live site refuses
+a script: [Outrage](https://bulbapedia.bulbagarden.net/wiki/Outrage_(move)),
+[Thrash](https://bulbapedia.bulbagarden.net/wiki/Thrash_(move)) and
+[Petal Dance](https://bulbapedia.bulbagarden.net/wiki/Petal_Dance_(move)),
+each page's "Effect" section and its Mystery Dungeon table.
+
+- **Main series.** Each is one use that locks the user into the move for 2
+  to 3 turns (Thrash and Petal Dance 3 to 4 in Generation I), every turn at
+  the move's full power (120 for Outrage since Generation IV, 120 for Thrash
+  and Petal Dance since Generation V), and the user is confused when the
+  rampage ends. Until Generation V a disrupted rampage confused nobody;
+  since then, one disrupted on its last turn still confuses.
+- **Explorers of Sky.** Outrage strikes the target 2 to 5 times in one use
+  and Petal Dance the same, and the user is confused after the move ends
+  (2 to 3 times since Gates to Infinity). Thrash strikes three times, each
+  facing a random direction and hitting whoever stands there, ally or foe,
+  then confuses the user (Gates to Infinity made it 2 to 3 strikes at the
+  front). No Mystery Dungeon game locks the user into the move.
+- **Each strike's power in Sky.** The listed power, every strike: 18 for
+  Outrage, 18 for Thrash, 7 for Petal Dance. On Sky's own scale a single
+  strong hit of the same mainline power is larger: Close Combat 43, Wood
+  Hammer 36, Flare Blitz 32, Dragon Rush 40 (Double-Edge is 20, Dragon Pulse
+  18). So a Sky strike is about half of one strong hit, and a use of Outrage
+  (about 3.1 strikes on the [2, 5] spread) adds up to about 1.3 to 1.7 of
+  them. Sky's real multi-hit moves strike near their mainline per-strike
+  power on the same scale (Double Kick and Twineedle 6, Tackle 6).
+
+**As built (the rampages, #7114, 2026-12-19).** Outrage and Petal Dance are
+two more `EOS_HITS` rows at 2 to 5, on `BALANCE.multihitDistribution`, and
+Thrash one at 3 (Sky's count, corrected 2026-12-21: the first build gave it
+2 to 5). Its random direction is still `front-1`, as `pmd-canon-ranges.ts`
+already approximates it. Raging Fury, which no Mystery Dungeon game has,
+takes Outrage's count as a rule row (`RAMPAGE_NON_EOS`). The dex
+gives each one strike and a 2 or 3 turn `lockedmove`. A profile field,
+`confusesUser` (EoS for the three, the rule for Raging Fury, an override can
+take it away), says the user is confused once the use is over:
+`CombatResolver.strikes` applies it once, after the strike loop and beside
+`applyUseSelfBoosts`, through `applyStatusToEntity`. A party member's own
+confusion rides back to its owner as any self status does. The ally scorer
+subtracts `BALANCE.allySelfConfusionCost` (half a foe) times the best odds a
+strike lands, for a partner that can be confused and is not yet.
+Thrash's description says three strikes at the target (the random
+direction is not played), and Raging Fury's line is its override's
+`pmdDescription`. The fights this reaches: the dojo's `marowak-last`
+(Thrash) and the Enamorus and Eternatus boss kits (Outrage).
+
+**As built (weaker strikes, owner 2026-12-21).** The owner's answer: "2 to 5
+weaker hits", as long as it is faithful to the original games. Each strike
+of the four rampages is the dex's power times
+`BALANCE.rampageStrikePowerFactor`, 0.32, the inverse of the [2, 5] spread's
+mean of 3.1 strikes, so a use adds up, on average, to about one hit of the
+move's listed power: 120 becomes 38 a strike, about 118 a use (114 for
+Thrash's three). `rampageStrikePower` (`move-rules/multi-hit.ts`) applies it
+in the move adapter, so the move card shows the strike's power and the damage
+calc strikes with it, for every user: a partner, an enemy, a boss, a spar.
+**Where it differs from Sky:** a Sky strike is about half of one strong hit
+and a use 1.3 to 1.7 of them, so this split is weaker than Sky's by the
+owner's choice. Sky's Petal Dance is also far weaker than its Outrage (7
+against 18); here both start from the dex's 120. With a use worth about one
+hit, a partner that can be confused now prices a rampage
+(`allySelfConfusionCost`) above its worth against a foe it cannot finish,
+and drops it there. The Colosseum fingerprint does not move (its probe uses
+none of the four), and the bank `bank.v9cee13ff.json` was not regenerated:
+its rows with Thrash, Petal Dance or Outrage fighters were measured on the
+single strike `main` had.
+
+Behavior (decided):
+
+- **Only when a strike landed damage**, a knockout included, the rule
+  `applyUseSelfBoosts` already holds Close Combat's price to. A use whose
+  every strike missed or did nothing (Wonder Guard), or that found nobody to
+  strike, confuses nobody. A user knocked out mid-use (Rough Skin, Rocky
+  Helmet) is spared.
+- **Own Tempo blocks it**, as it does in the main series: the confusion goes
+  through the status engine's refusal like any other, so the log says the
+  user is unaffected. A user already confused keeps the count it has, with
+  no second line.
+- **Confusion's own length**, Explorers' 7 to 12 turns from the status table
+  (one draw, after the last strike), halved for a boss. No length of its own.
+- **No multi-turn lock.** EoS has none: the next turn is the user's to
+  choose, confused.
 
 ### 3.2 Fixed and level damage (path)
 
@@ -1751,16 +1835,16 @@ unbuilt is listed here, and (2026-12-13) the two EoS gaps the unchecked-moves
 check found.
 
 - #5461 done: the parent of this plan's children (§7). It closed with the
-  two gaps below unbuilt. Brick Break's has since been built under #7114,
-  and Outrage's is proposed as a ticket of its own.
+  two gaps below unbuilt. Both have since been built under #7114.
 - #7114 done **Brick Break's screen break** (§3.14). EoS's Explorers row: it
   shatters the target's Reflect or Light Screen. Brick Break does since
   2026-12-19 (`breaksScreens`), and Psychic Fangs and Raging Bull (doc 83a)
   take the same rule.
-- none (proposed as a fleet ticket by job 10667) **Outrage, Thrash and
-  Petal Dance** (§3.1). EoS's rows: 2 to 5 strikes in one use, then the user
-  is confused. Here each is one plain strike, and Raging Fury (doc 83a)
-  takes the same rule once it lands.
+- #7114 done **Outrage, Thrash and Petal Dance** (§3.1). EoS's rows: 2 to 5
+  strikes in one use (Thrash three), then the user is confused. Each now
+  plays that way (`EOS_HITS`, `confusesUser`), each strike a share of the
+  move's power by the owner's call (`rampageStrikePower`), and Raging Fury
+  (doc 83a) takes the same rule.
 
 - #6484 done **Recoil on the user's max HP** (§3.7, §4.8). The recoil
   block in `combat-resolver.ts` and the ally scorer's estimate in

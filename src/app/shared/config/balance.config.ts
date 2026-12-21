@@ -3430,6 +3430,25 @@ export const BALANCE = {
      */
     unresolvedMoveDamage: [3, 5] as const,
     /**
+     * A rampage's per-strike power, as a share of the move's listed (dex)
+     * power: Outrage, Petal Dance and Raging Fury strike 2 to 5 times, Thrash
+     * 3 times, then the user is confused (doc 83 §3.1). Owner 2026-12-21:
+     * "2 to 5 weaker hits", so a use adds up, on average, to about one strong
+     * hit. 0.32 is 1 / 3.1, the mean strike count of `multihitDistribution`
+     * (2 × 0.35 + 3 × 0.35 + 4 × 0.15 + 5 × 0.15), so 120 power becomes 38 a
+     * strike, ~118 a use on average (114 for Thrash's three).
+     *
+     * Source and where it differs: Bulbapedia's Explorers of Sky rows
+     * (Outrage, Thrash and Petal Dance pages, the Mystery Dungeon tables, read
+     * 2026-12-21 through the Internet Archive) give each strike the move's
+     * whole listed power, 18 for Outrage and Thrash and 7 for Petal Dance.
+     * On Sky's own scale that is about half of one strong hit of the same
+     * mainline power (Close Combat 43, Wood Hammer 36, Flare Blitz 32), so a
+     * Sky use of Outrage averages about 1.3 to 1.7 strong hits. This share is
+     * weaker than Sky by the owner's choice.
+     */
+    rampageStrikePowerFactor: 0.32,
+    /**
      * The odds of a [2, 5] multi-hit's strike count: modern mainline's. Every
      * Explorers of Sky row for such a move (Fury Attack, Bullet Seed, Rock
      * Blast …) says only "2 to 5 times" (Bulbapedia, read 2026-12-05), so
@@ -6068,6 +6087,11 @@ export const BALANCE = {
      *   (Solar Beam, Fly, Dig: one turn charging, one striking).
      * - `allyRecoilWeight`: recoil taken, as a share of the user's own max
      *   HP, is subtracted at this weight.
+     * - `allySelfConfusionCost`: a rampage that leaves its user confused
+     *   (Outrage, Thrash, Petal Dance, Raging Fury: doc 83 §3.1) costs this
+     *   much, times the odds a strike lands. Half a foe, as a knockout is
+     *   worth: 7 to 12 turns of half its actions going astray, so a partner
+     *   does not rampage on a foe a plain hit finishes.
      * - `allyWeakTypePickerLean`: Weak-Type Picker's extra lean on a
      *   super-effective hit (×1.5 on that foe's value).
      * - `allyIqTargetLean`: Efficiency Expert's lean toward a hurt foe
@@ -6078,6 +6102,7 @@ export const BALANCE = {
     allyPpTieShare: 0.1,
     allyChargeMoveShare: 0.5,
     allyRecoilWeight: 1,
+    allySelfConfusionCost: 0.5,
     allyWeakTypePickerLean: 0.5,
     allyIqTargetLean: 0.5,
     /**
