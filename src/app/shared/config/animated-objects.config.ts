@@ -24,6 +24,14 @@ export interface AnimatedObject {
     fps: number;
     /** Ambient props loop; one-shots (a diary opening) do not. */
     loop: boolean;
+    /**
+     * The strip plays when its piece is USED, never by itself: a placed
+     * piece holds frame 0 (the shut diary), runs the strip forward when its
+     * verb is taken (the book opens), holds the last frame while it is in
+     * use, and runs it backward when the use ends (the book shuts). Both
+     * views play it from the same rule (`usedStripFrame`, `animated-prop.ts`).
+     */
+    onUse?: true;
 }
 
 /**
@@ -46,14 +54,16 @@ export const ANIMATED_OBJECTS: Record<string, AnimatedObject> = {
     'Flowers_Tropical_3.Flip': { fps: 4, loop: true },
     'Flowers_Tropical_4.Flip': { fps: 4, loop: true },
     'Flowers_Tropical_5.Flip': { fps: 4, loop: true },
-    // The assembly signpost's lamp, and its winter twin.
+    // The assembly signpost's lamp, and its winter twin (the square's post,
+    // and the `winter_assembly` yard piece).
     'Assembly.Flip': { fps: 4, loop: true },
     'Assembly_Snow.Flip': { fps: 4, loop: true },
     // Water: the pond's shimmer ring.
     'Sea_Cradle.None': { fps: 6, loop: true },
     // Wind: 25 frames of a gust, fast enough to read as air moving.
     'Updraft.None': { fps: 15, loop: true },
-    // The pulsing signal tile (the Trigger trap borrows this sheet).
+    // The pulsing signal tile (the Trigger trap, the floor swatch and the
+    // `tile_signal` piece draw it).
     'Tile_Signal.None': { fps: 8, loop: true },
     // The iron stove (doc 42 §6): only the fire behind the bars moves, the
     // body is pixel-identical in all four frames. The home `stove` row and
@@ -64,11 +74,15 @@ export const ANIMATED_OBJECTS: Record<string, AnimatedObject> = {
     'Portal.6': { fps: 8, loop: true },
     'Portal_Small.None': { fps: 8, loop: true },
     // Diaries open and close ONCE per interaction, so these never loop.
-    // Nothing mounts them yet (doc 30 A6 §4 leaves the Team Log journal
-    // prop for a follow-up); the rate is recorded here so it is one place.
-    'Diary_Green_Opening.Flip': { fps: 8, loop: false },
+    // The two diary rows (`diary_green`, `diary_purple`, doc 30 A6) draw the
+    // OPENING strip and play it when the diary is read, forward as the Team
+    // Log opens and backward as it closes. The Closing strips are that strip
+    // reversed (Purple pixel for pixel; Green's first two frames differ by a
+    // few pixels), so neither view loads a second sheet for the close. They
+    // stay rated here because the manifest lists them as animated.
+    'Diary_Green_Opening.Flip': { fps: 8, loop: false, onUse: true },
     'Diary_Green_Closing.Flip': { fps: 8, loop: false },
-    'Diary_Purple_Opening.Flip': { fps: 8, loop: false },
+    'Diary_Purple_Opening.Flip': { fps: 8, loop: false, onUse: true },
     'Diary_Purple_Closing.Flip': { fps: 8, loop: false },
 };
 

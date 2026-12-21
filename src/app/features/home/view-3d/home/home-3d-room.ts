@@ -21,7 +21,7 @@ import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 import { Camp3dGardenMarks, type Camp3dGardenGround, type Camp3dSparkleSource } from '../camp/camp-3d-garden';
 import type { PetalsMaterialSource } from '../camp/camp-3d-flower';
 import { home3dTurnaroundArt } from './home-3d-art';
-import { Home3dStrips } from './home-3d-strip';
+import { Home3dStrips, type Home3dStripUse } from './home-3d-strip';
 import { home3dDecalGeometry, Home3dDecalSampling, type Home3dDecalGround } from './home-3d-decal';
 import { home3dPanelGeometry, type Home3dPanelWall } from './home-3d-panel';
 import { buildHome3dDiorama, type Home3dDiorama } from './home-3d-diorama';
@@ -406,7 +406,7 @@ export function home3dPieceMesh(
                     const strip = piece.strip;
                     if (look.strips && strip && drawn.region && drawn.stripFrames !== undefined && drawn.stripFrames > 1) {
                         unstrip = look.strips.add({
-                            mesh, material, art: drawn, frames: drawn.stripFrames, play: strip,
+                            mesh, material, art: drawn, frames: drawn.stripFrames, play: strip, key: piece.instanceId,
                             load: frame => textures.load(frame).then(sampled),
                             ...(look.stripHeld ? { held: look.stripHeld } : {}),
                         });
@@ -1230,9 +1230,13 @@ export class Home3dRoom {
         if (!this.disposed) this.house?.step(nowMs, reducedMotion);
     }
 
-    /** Every animated strip's frame for this draw (Reduce Motion holds frame one, as 2D does). */
-    stepStrips(nowMs: number, reducedMotion: boolean): void {
-        if (!this.disposed) this.strips.step(nowMs, reducedMotion);
+    /**
+     * Every animated strip's frame for this draw (Reduce Motion holds frame
+     * one, as 2D does), and each used strip's run (`home3dUsedStrips`: an
+     * open diary).
+     */
+    stepStrips(nowMs: number, reducedMotion: boolean, used?: ReadonlyMap<string, Home3dStripUse>): void {
+        if (!this.disposed) this.strips.step(nowMs, reducedMotion, used);
     }
 
     /** How many pieces play an animated strip — for a spec and the probe. */

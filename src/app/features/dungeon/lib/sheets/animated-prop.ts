@@ -158,6 +158,67 @@ export function cellPhase(x: number, y: number): number {
 }
 
 /**
+ * Which way a strip played by use is running (`AnimatedObject.onUse`): its
+ * verb taken (`'open'`: forward, then the last frame held) or its use over
+ * (`'close'`: backward, ending back on frame 0).
+ */
+export type UsedStripMotion = 'open' | 'close';
+
+/**
+ * The frame a strip played by use shows `elapsedMs` into a motion: the one
+ * rule both views follow, so the 3D diary and the 2D one open on the same
+ * beat. Frame 0 shows for its first `1000 / fps` ms, as a Phaser animation
+ * starts on it. Reduce Motion skips the motion and shows where it ends: an
+ * open diary is open, which is the state the player asked for, not
+ * decoration (the camera's eases snap the same way).
+ */
+export function usedStripFrame(
+    motion: UsedStripMotion,
+    elapsedMs: number,
+    frames: number,
+    fps: number,
+    reducedMotion: boolean,
+): number {
+    const last = Math.max(0, Math.floor(frames) - 1);
+    const steps = reducedMotion || !(fps > 0) || !Number.isFinite(elapsedMs)
+        ? last
+        : Math.min(last, Math.max(0, Math.floor((elapsedMs * fps) / 1000)));
+    return motion === 'open' ? steps : last - steps;
+}
+
+/** How long one run of a used strip lasts, ms: every frame for `1000 / fps` (0 without a rate). */
+export function usedStripMs(frames: number, fps: number): number {
+    return fps > 0 ? Math.round((Math.max(1, Math.floor(frames)) * 1000) / fps) : 0;
+}
+
+/**
+ * Run a used strip's sprite one way (`usedStripFrame`'s motion): forward
+ * on its own registered animation, which ends held on the last frame, or
+ * backward on the same animation, ending on frame 0. Reduce Motion, or a
+ * strip with no animation, sets the end frame at once.
+ */
+export function playUsedStrip(
+    sprite: Phaser.GameObjects.Sprite,
+    handle: AnimatedPropHandle,
+    motion: UsedStripMotion,
+    reducedMotion: boolean,
+): void {
+    if (reducedMotion || !handle.anim) {
+        sprite.anims?.stop();
+        const last = Math.max(0, handle.frames - 1);
+        sprite.setFrame(motion === 'open' ? usedStripEndFrame(handle, last) : handle.stillFrame);
+        return;
+    }
+    if (motion === 'open') sprite.play(handle.anim);
+    else sprite.playReverse(handle.anim);
+}
+
+/** Column `index` of row 0 of a strip: the sheet generator's frame name (`stillFrameName`'s scheme). */
+function usedStripEndFrame(handle: AnimatedPropHandle, index: number): string {
+    return handle.stillFrame.replace(/_000\.png$/, `_${index.toString().padStart(3, '0')}.png`);
+}
+
+/**
  * Start a prop's sprite playing.
  *
  * `phase` is an arbitrary integer the caller derives from something stable
@@ -180,7 +241,8 @@ export function playAnimatedProp(
     handle: AnimatedPropHandle,
     options: { phase?: number; reducedMotion?: boolean } = {},
 ): void {
-    if (options.reducedMotion || !handle.anim) {
+    // A strip played by use (the diary) waits on its verb: `playUsedStrip`.
+    if (options.reducedMotion || !handle.anim || handle.spec.onUse) {
         sprite.setFrame(handle.stillFrame);
         return;
     }

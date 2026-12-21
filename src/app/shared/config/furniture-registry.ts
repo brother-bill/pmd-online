@@ -599,6 +599,8 @@ const LABELS: Record<string, string> = {
     tent_riolu: 'Riolu Tent', tent_shinx: 'Shinx Tent', tent_squirtle: 'Squirtle Tent',
     tent_torchic: 'Torchic Tent', tent_totodile: 'Totodile Tent', tent_treecko: 'Treecko Tent',
     tent_turtwig: 'Turtwig Tent', cafe_juice_press: 'Juice Press', tile_signal: 'Signal Tile',
+    // The diaries and the snowy assembly post (doc 30 A6).
+    diary_green: 'Green Diary', diary_purple: 'Purple Diary', winter_assembly: 'Snowy Assembly Post',
     // Flower craft pieces (2026-11-18, docs/art/orders/2026-11-18-flower-craft-art.md):
     // two looks of each, made from picked blooms.
     bouquet_vase: 'Vase Bouquet', bouquet_wrapped: 'Wrapped Bouquet',
@@ -4949,6 +4951,58 @@ const FURNITURE_LIST: readonly FurnitureDef[] = [
         shopWeight: 0,
         tint: 0xe8d040,
         itemTexture: 'Orb_Yellow.None',
+    }),
+    // The diaries (doc 30 A6): a journal on a desk that opens the Team Log.
+    // Each draws its OPENING strip, played by use (`AnimatedObject.onUse`):
+    // shut at rest, opening as the log does and shutting as it closes, in
+    // the 2D room and the 3D one alike. No `readLines`, so `read` opens the
+    // Team Log, as the bookshelf does. A `surface` row, read at a desk: it
+    // stands on a host's top only (a walk-up verb keeps a row off the perch
+    // list, `PERCH_ROWS`), and the walker reaches it from beside the table.
+    animatedProp('diary_green', 'Diary_Green_Opening.Flip', {
+        footprint: { w: 1, h: 1 },
+        feet: 2,
+        layer: 'surface',
+        rotations: 1,
+        interact: 'read',
+        category: 'tables',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0x5a9a4a,
+        itemTexture: 'Scarf_Green.None',
+    }),
+    animatedProp('diary_purple', 'Diary_Purple_Opening.Flip', {
+        footprint: { w: 1, h: 1 },
+        feet: 2,
+        layer: 'surface',
+        rotations: 1,
+        interact: 'read',
+        category: 'tables',
+        size: 'small',
+        source: 'wares',
+        shopWeight: 4,
+        tint: 0x8a5ab0,
+        itemTexture: 'Orb_Purple.None',
+    }),
+    // The assembly post in snow (doc 30 A6): the square's gathering post
+    // (`hub-ambient-props.ts`) in its winter coat, lamp swinging, as a yard
+    // piece beside the rest of the winter set. Two cells wide at the sheet's
+    // own 32 px, overhanging upward.
+    animatedProp('winter_assembly', 'Assembly_Snow.Flip', {
+        art: { w: 32, h: 32 },
+        footprint: { w: 2, h: 1 },
+        feet: 2,
+        layer: 'object',
+        rotations: 1,
+        outdoors: true,
+        yardOnly: true,
+        category: 'outdoor',
+        size: 'medium',
+        source: 'wares',
+        shopWeight: 3,
+        tint: 0xd8e4f0,
+        itemTexture: 'Stick_White.None',
     }),
 
     // ─── flower craft pieces (2026-11-18) ───

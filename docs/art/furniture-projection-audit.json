@@ -10,8 +10,8 @@
     "f": "aspect"
   },
   "summary": {
-    "rows": 402,
-    "ok": 376,
+    "rows": 405,
+    "ok": 379,
     "fixAnchor": 0,
     "newArt": 26,
     "byRule": {
@@ -26,7 +26,7 @@
   "kinds3d": {
     "floor-decal": 79,
     "wall-decal": 46,
-    "card": 220,
+    "card": 223,
     "box": 33,
     "turnaround": 24
   },
@@ -379,6 +379,9 @@
     {"id":"tent_turtwig","label":"Turtwig Tent","sheet":"Tent_Turtwig.None","layer":"object","footprint":{"w":4,"h":3},"rotations":1,"art":{"w":64,"h":64},"frame":{"w":120,"h":120},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"cafe_juice_press","label":"Juice Press","sheet":"Cafe_Juice_Press.None","layer":"object","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":32},"frame":{"w":24,"h":48},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"tile_signal","label":"Signal Tile","sheet":"Tile_Signal.None","layer":"floor","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":24,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"floor-decal"},
+    {"id":"diary_green","label":"Green Diary","sheet":"Diary_Green_Opening.Flip","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":24,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
+    {"id":"diary_purple","label":"Purple Diary","sheet":"Diary_Purple_Opening.Flip","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":24,"h":24},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
+    {"id":"winter_assembly","label":"Snowy Assembly Post","sheet":"Assembly_Snow.Flip","layer":"object","footprint":{"w":2,"h":1},"rotations":1,"art":{"w":32,"h":32},"frame":{"w":32,"h":32},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"bouquet_vase","label":"Vase Bouquet","sheet":"Bouquet_Vase.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":32,"h":32},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"bouquet_wrapped","label":"Wrapped Bouquet","sheet":"Bouquet_Wrapped.None","layer":"surface","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":32,"h":32},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"card"},
     {"id":"wreath_flower","label":"Flower Wreath","sheet":"Wreath_Flower.None","layer":"wall","footprint":{"w":1,"h":1},"rotations":1,"art":{"w":16,"h":16},"frame":{"w":32,"h":32},"findings":[],"fix":null,"verdict":{"kind":"ok"},"kind3d":"wall-decal"},

@@ -1,5 +1,7 @@
 import type * as THREE from 'three';
 
+import { usedStripFrame, type UsedStripMotion } from '../../../dungeon/lib/sheets/animated-prop';
+import type { WalkEffectFrame } from '../../services/walk-frame';
 import type { Home3dImageArt } from './home-3d-art';
 
 /**
@@ -23,16 +25,47 @@ export interface Home3dStripPlay {
     readonly loop: boolean;
     /** Frames to hold frame 0 before starting, so a bed does not sway in lockstep. */
     readonly phase: number;
+    /**
+     * Played by use, never by the clock (`AnimatedObject.onUse`, the diary):
+     * frame 0 until the frame lists the piece `opening` or `closing`
+     * (`home3dUsedStrips`), then `usedStripFrame`'s run, as 2D plays it.
+     */
+    readonly onUse?: true;
+}
+
+/** A used strip's run this draw: which way, and when it started on the view's clock. */
+export interface Home3dStripUse {
+    readonly motion: UsedStripMotion;
+    readonly startedMs: number;
+}
+
+/**
+ * Every piece whose used strip runs this draw, by instance id, filled into
+ * `out`: the frame's `opening` effects (the diary's Team Log is up) and its
+ * `closing` ones (the log just closed). The scene ends a piece's opening as
+ * it starts the closing, so one piece is never listed both ways.
+ */
+export function home3dUsedStrips(
+    effects: readonly WalkEffectFrame[] | undefined,
+    out: Map<string, Home3dStripUse>,
+): Map<string, Home3dStripUse> {
+    out.clear();
+    for (const effect of effects ?? []) {
+        if (effect.instanceId === undefined || (effect.kind !== 'opening' && effect.kind !== 'closing')) continue;
+        out.set(effect.instanceId, { motion: effect.kind === 'opening' ? 'open' : 'close', startedMs: effect.startedMs });
+    }
+    return out;
 }
 
 /**
  * The frame a strip of `frames` shows `elapsedMs` after its piece was
  * drawn: 2D's rule (`playAnimatedProp`), the phase a start DELAY of whole
  * frames, then frame 0 onwards, looping or held on the last. Frame 0
- * always under Reduce Motion, for a one-frame strip, and for no rate.
+ * always under Reduce Motion, for a one-frame strip, for no rate, and for
+ * a strip played by use (its runs are `usedStripFrame`'s, in `step`).
  */
 export function home3dStripFrame(elapsedMs: number, frames: number, play: Home3dStripPlay, reducedMotion: boolean): number {
-    if (reducedMotion || !(frames > 1) || !(play.fps > 0) || !Number.isFinite(elapsedMs)) return 0;
+    if (play.onUse || reducedMotion || !(frames > 1) || !(play.fps > 0) || !Number.isFinite(elapsedMs)) return 0;
     const count = Math.floor(frames);
     const phase = ((Math.trunc(play.phase) % count) + count) % count;
     const t = elapsedMs - (phase * 1000) / play.fps;
@@ -57,6 +90,8 @@ export interface Home3dStripPiece {
     readonly load: (art: Home3dImageArt) => Promise<THREE.Texture>;
     /** True while the piece holds frame one whatever the clock says: a seed or a wilted bloom (`FlowerLook.still`), as 2D holds it. */
     readonly held?: () => boolean;
+    /** The placed piece's instance id: what a used strip's run is looked up by (`step`'s `used`). */
+    readonly key?: string;
 }
 
 interface StripEntry extends Home3dStripPiece {
@@ -99,13 +134,20 @@ export class Home3dStrips {
         return this.entries.size;
     }
 
-    /** This draw's frame on every piece in the scene: a cut frame shows, one still being cut keeps the last. */
-    step(nowMs: number, reducedMotion: boolean): void {
+    /**
+     * This draw's frame on every piece in the scene: a cut frame shows, one
+     * still being cut keeps the last. A used strip follows its run in `used`
+     * (`home3dUsedStrips`, by `key`), and holds frame 0 with none.
+     */
+    step(nowMs: number, reducedMotion: boolean, used?: ReadonlyMap<string, Home3dStripUse>): void {
         if (this.disposed) return;
         for (const entry of this.entries) {
             if (!entry.mesh.parent) continue;
             entry.startMs ??= nowMs;
-            const index = home3dStripFrame(nowMs - entry.startMs, entry.frames, entry.play, reducedMotion || !!entry.held?.());
+            const use = entry.play.onUse && entry.key !== undefined ? used?.get(entry.key) : undefined;
+            const index = use
+                ? usedStripFrame(use.motion, nowMs - use.startedMs, entry.frames, entry.play.fps, reducedMotion)
+                : home3dStripFrame(nowMs - entry.startMs, entry.frames, entry.play, reducedMotion || !!entry.held?.());
             if (index === entry.shown) continue;
             const texture = entry.textures[index];
             if (!texture) continue;

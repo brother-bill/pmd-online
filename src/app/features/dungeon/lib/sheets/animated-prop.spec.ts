@@ -19,8 +19,11 @@ import {
     ensureAnimatedProp,
     ensureSheetStrip,
     playAnimatedProp,
+    playUsedStrip,
     sheetStripHandle,
     stillFrameName,
+    usedStripFrame,
+    usedStripMs,
 } from './animated-prop';
 import { HOME_STYLES } from '../../../../shared/config/home/home-style.config';
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
@@ -194,5 +197,74 @@ describe('animated props (doc 30 §3.2, A6)', () => {
             false,
         );
         expect(animatedPropHandle(fake.scene, loader, 'Sea_Cradle.None')).toBeNull();
+    });
+});
+
+/**
+ * A strip played by use (`AnimatedObject.onUse`, the diary of doc 30 A6):
+ * shut at rest, forward when its verb is taken, backward when the use ends.
+ * The 3D room plays the same `usedStripFrame`, so this is the one timing.
+ */
+describe('strips played by use (the diary, doc 30 A6)', () => {
+    const DIARY = 'Diary_Purple_Opening.Flip';
+    let fake: FakePhaserScene;
+    let loader: SheetLoaderService;
+
+    beforeEach(() => {
+        ({ fake, loader } = setup());
+    });
+
+    it('rates only the diaries\' opening strips as played by use, each a one-shot', () => {
+        const used = Object.entries(ANIMATED_OBJECTS).filter(([, spec]) => spec.onUse).map(([key]) => key);
+        expect(used).toEqual(['Diary_Green_Opening.Flip', DIARY]);
+        for (const key of used) expect(ANIMATED_OBJECTS[key].loop, key).toBe(false);
+    });
+
+    it('steps forward a frame every 1/fps and holds the last, then back down to frame 0', () => {
+        expect([0, 124, 125, 250, 375, 10_000].map(ms => usedStripFrame('open', ms, 4, 8, false))).toEqual([0, 0, 1, 2, 3, 3]);
+        expect([0, 125, 250, 375, 10_000].map(ms => usedStripFrame('close', ms, 4, 8, false))).toEqual([3, 2, 1, 0, 0]);
+        expect(usedStripMs(4, 8)).toBe(500);
+        expect(usedStripMs(4, 0)).toBe(0);
+    });
+
+    it('shows where a run ends at once under Reduce Motion, with no rate, or on a bad clock', () => {
+        expect(usedStripFrame('open', 0, 4, 8, true)).toBe(3);
+        expect(usedStripFrame('close', 0, 4, 8, true)).toBe(0);
+        expect(usedStripFrame('open', 0, 4, 0, false)).toBe(3);
+        expect(usedStripFrame('open', Number.NaN, 4, 8, false)).toBe(3);
+        expect(usedStripFrame('open', 500, 1, 8, false)).toBe(0);
+    });
+
+    it('holds the shut book when mounted: playAnimatedProp never starts it', async () => {
+        await ensureAnimatedProp(fake.scene, loader, DIARY);
+        const handle = animatedPropHandle(fake.scene, loader, DIARY)!;
+        expect(handle.frames).toBe(4);
+        const mounted = mount(fake, handle.texture, handle.stillFrame);
+        playAnimatedProp(mounted.sprite, handle, { phase: 2 });
+        expect(mounted.fake.played).toEqual([]);
+        expect(mounted.fake.frame).toBe(stillFrameName(DIARY));
+    });
+
+    it('opens on its own animation and shuts on the same one reversed', async () => {
+        await ensureAnimatedProp(fake.scene, loader, DIARY);
+        const handle = animatedPropHandle(fake.scene, loader, DIARY)!;
+        const mounted = mount(fake, handle.texture, handle.stillFrame);
+        const playReverse = vi.fn();
+        Object.assign(mounted.sprite, { playReverse });
+        playUsedStrip(mounted.sprite, handle, 'open', false);
+        expect(mounted.fake.played).toEqual([handle.anim]);
+        playUsedStrip(mounted.sprite, handle, 'close', false);
+        expect(playReverse).toHaveBeenCalledWith(handle.anim);
+    });
+
+    it('sets the open and shut frames outright under Reduce Motion', async () => {
+        await ensureAnimatedProp(fake.scene, loader, DIARY);
+        const handle = animatedPropHandle(fake.scene, loader, DIARY)!;
+        const mounted = mount(fake, handle.texture, handle.stillFrame);
+        playUsedStrip(mounted.sprite, handle, 'open', true);
+        expect(mounted.fake.played).toEqual([]);
+        expect(mounted.fake.frame).toBe(`${DIARY}_000_003.png`);
+        playUsedStrip(mounted.sprite, handle, 'close', true);
+        expect(mounted.fake.frame).toBe(stillFrameName(DIARY));
     });
 });
