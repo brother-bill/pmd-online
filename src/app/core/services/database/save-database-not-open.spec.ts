@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { RxStorage } from 'rxdb';
 import { DatabaseService } from './database.service';
+import { localRows } from './local-rows';
 import { saveTestStorage, uniqueDbName } from './save-database.testing';
 import { CrashReportService } from '../crash-report/crash-report.service';
 
@@ -77,7 +78,7 @@ describe('DatabaseService: a save read while no save database is open', () => {
         expect(await internals.initDatabase()).toBe(true);
         const collections = await read;
         await answer;
-        expect((await collections.quizAnswers.find().exec()).map(doc => doc.questionId)).toEqual(['q1']);
+        expect((await localRows(collections.pmdLocal, 'quiz').find()).map(doc => doc.questionId)).toEqual(['q1']);
         await internals.database?.close();
     });
 

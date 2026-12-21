@@ -24,6 +24,7 @@ interface BoxInputs {
     description?: string;
     learners?: string;
     townHint?: string;
+    helps?: string;
 }
 
 describe('ItemBoxComponent (doc 85 §4)', () => {
@@ -42,6 +43,7 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         fixture.componentRef.setInput('description', inputs.description ?? describeItem(inputs.itemId));
         if (inputs.learners !== undefined) fixture.componentRef.setInput('learners', inputs.learners);
         if (inputs.townHint !== undefined) fixture.componentRef.setInput('townHint', inputs.townHint);
+        if (inputs.helps !== undefined) fixture.componentRef.setInput('helps', inputs.helps);
         fixture.detectChanges();
         const box = fixture.nativeElement as HTMLElement;
         const text = (selector: string) => box.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
@@ -93,6 +95,16 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
         expect(text('.tm-power')).toBe('Power None');
     });
 
+    it('says who an exclusive item helps on its own line, right under the name (doc 88 §6)', () => {
+        const { box, text } = render({ itemId: 'grass_silk', name: 'Grass Silk', helps: 'Helps: Bulbasaur.' });
+        expect(text('.helps')).toBe('Helps: Bulbasaur.');
+        // Before the description, so a long one never pushes it out of the box.
+        const order = [...box.querySelector('.body')!.children].map(child => child.classList[1] ?? child.classList[0]);
+        expect(order.slice(0, 3)).toEqual(['head', 'helps', 'desc']);
+        // Any other item has no such line.
+        expect(render({ itemId: 'oran_berry', name: 'Oran Berry' }).box.querySelector('.helps')).toBeNull();
+    });
+
     it('says the town cue on its own line, last', () => {
         const { box, text } = render({ itemId: 'grass_gummi', name: 'Grass Gummi', townHint: 'Tap, Enter or Ⓐ to use it.' });
         expect(text('.town')).toBe('Tap, Enter or Ⓐ to use it.');
@@ -106,6 +118,7 @@ describe('ItemBoxComponent (doc 85 §4)', () => {
             { itemId: TM, name: 'TM Flamethrower' },
             { itemId: TM, name: 'TM Flamethrower', learners: 'Can learn it: Charmander.' },
             { itemId: TM, name: 'TM Flamethrower', learners: 'Can learn it: Charmander.', townHint: 'cue' },
+            { itemId: 'grass_silk', name: 'Grass Silk', helps: 'Helps: Bulbasaur.' },
         ];
         for (const inputs of cases) {
             const { box, lines } = render(inputs);

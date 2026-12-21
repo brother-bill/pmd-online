@@ -51,8 +51,11 @@ export const FLOOR_STATE_REACH: MoveReach = Object.freeze({ range: 'floor', targ
 /** §4.3: everyone in the user's room, allies included (Earthquake's reach, doc 07 §3.5). */
 const ROOM_ALL_REACH: MoveReach = Object.freeze({ range: 'room', target: 'all', cutsCorners: true });
 
-/** §4.3: the foes in the user's room (a hazard's room, a status move aimed at every foe). */
-const ROOM_FOES_REACH: MoveReach = Object.freeze({ range: 'room', target: 'enemy', cutsCorners: true });
+/**
+ * §4.3: the foes in the user's room (a hazard's room, a status move aimed at
+ * every foe, and Expanding Force spread by Psychic Terrain, `floorMoveReach`).
+ */
+export const ROOM_FOES_REACH: MoveReach = Object.freeze({ range: 'room', target: 'enemy', cutsCorners: true });
 
 /** §4.3: the user and its teammates in the room (a screen, Tailwind, a team heal). */
 const ROOM_PARTY_REACH: MoveReach = Object.freeze({ range: 'room', target: 'party', cutsCorners: true });

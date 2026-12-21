@@ -41,12 +41,13 @@ export { EnemyEntity } from './enemy-entity';
 export {
     RemotePeerEntity,
     applyPeerPresenceToMirror,
+    megaEvolveMirror,
     peerPresenceStatStages,
     peerPresenceStatuses,
 } from './remote-peer-entity';
 export type { PeerMirrorPresence } from './remote-peer-entity';
 export { EnemyAI } from './enemy-ai';
-export { EnemySpawner, captureEnemyCarry, spawnMovesetFor, wildSpawnLook } from './enemy-spawner';
+export { EnemySpawner, captureEnemyCarry, spawnMovesetFor, wildSpawnLook, wildSpotSeed } from './enemy-spawner';
 export { drawnSpecies, holdsIllusion, speciesHoldsIllusion, teamIllusionGuise, wildIllusionGuise } from './illusion';
 export type { IllusionGuise } from './entity-types';
 export type { SpawnOptions, EnemyCarry } from './enemy-spawner';
@@ -94,7 +95,7 @@ export {
     weatherChipImmune,
     weatherSightRange,
 } from './weather-rules';
-export { canEnterTile, traversalFor, traversalOf, burnsOnTile } from './terrain-traversal';
+export { canEnterTile, traversalFor, traversalOf, burnsOnTile, curesBurnOnTile } from './terrain-traversal';
 export type { SecondaryTerrainKind, TerrainTraversal } from './terrain-traversal';
 export { TileInteractionHandler, TrapType } from './tile-interaction-handler';
 export { TrapEffectHandler } from './trap-effect-handler';
@@ -115,6 +116,7 @@ export type { MoveSwitchSubject } from './ally-move-switch';
 export {
     captureBoard,
     carriedForme,
+    carriedMega,
     leaderSwitchRefusal,
     leaderSwitchRefusalKey,
     repointPartyCarry,

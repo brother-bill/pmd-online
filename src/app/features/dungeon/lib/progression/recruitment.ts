@@ -4,7 +4,11 @@
  *
  * NETCODE (doc 10): recruitment is OWNER-AUTHORITATIVE, not shared state. A wild
  * recruit joins the KILLER's own private roster, and `tryWildRecruit` only runs
- * for the local player's KO. The gameplayRng draw is part of that client's own
+ * for the local player's KO, on the KO'ing player's own client: through
+ * `defeatEntity` for a KO its own engine resolved, and through
+ * `settleOwnOrderedKill` for one the floor host resolved and ordered back (a
+ * non-host's strike, the host's own throw; doc 55 §4.4). The floor host never
+ * rolls for a teammate's KO. The gameplayRng draw is part of that client's own
  * post-generation stream (which already diverges per-client — enemy combat is
  * host-resolved and replicated, so puppets don't roll). No `recruited` protocol
  * event is needed and none should be added: broadcasting a private roster
@@ -122,6 +126,35 @@ export function wildRecruitChance(
         (mods.iqBonus ?? 0);
     return Math.max(0, Math.min(1, chance));
 }
+
+/**
+ * Which knockouts of a wild Pokémon roll the recruit chance (doc 03 §3).
+ * The wiki's Recruiting topic writes its rule line from this table, and
+ * `recruit-knockouts.spec.ts` plays every row through the real
+ * `TurnEngine` (a real strike, the thrown-item, trap and status-tick
+ * faints) and fails when the engine and a row disagree, so the page
+ * cannot drift from the game (owner 2026-12-19).
+ *
+ * The rule is the leader's finishing blow, whatever it was. A foe that
+ * only ever took regular attacks recruits like any other: there is no
+ * "a move must have hit it" condition, and Explorers of Sky has none
+ * either. Its `RecruitCheck` (pret/pmd-sky, `src/dungeon_recruitment.c`)
+ * asks for the leader's blow, the foe beside the leader and in sight, and
+ * the rate roll; Bulbapedia's "Recruitment" lists the same. The EoS rule
+ * about regular attacks is EXP: a foe no move hit pays half
+ * (`monster::exp_yield`), which this game keeps as
+ * `BALANCE.regularOnlyExpScale`.
+ */
+export const RECRUIT_KNOCKOUTS = [
+    { blow: 'leader-move', recruits: true },
+    { blow: 'leader-thrown-item', recruits: true },
+    { blow: 'leader-regular-attacks-only', recruits: true },
+    { blow: 'partner', recruits: false },
+    { blow: 'status', recruits: false },
+    { blow: 'trap', recruits: false },
+] as const satisfies readonly { blow: string; recruits: boolean }[];
+
+export type RecruitKnockout = (typeof RECRUIT_KNOCKOUTS)[number]['blow'];
 
 /**
  * Boss recruitment on revisit (doc 03 §2): 20% base + rank + the leader's

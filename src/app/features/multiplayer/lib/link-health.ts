@@ -102,7 +102,7 @@ export const MESSAGE_KINDS: readonly string[] = [
     'pVote', 'stairsVote', 'stairsRdy', 'pEscape', 'emote', 'sparBets', 'sparRdy', 'dojoStart', 'sparLobby', 'sparAck',
     'tblIntent', 'tblEvent', 'tblHello', 'tblBye', 'tblSnapReq', 'tblSnap',
     'ckIntent', 'ckFrame', 'ckHello', 'ckBye', 'ckSnapReq', 'ckSnap', 'ckHistReq', 'ckHist',
-    'rhythm', 'trade', 'homeSnap', 'plotDirty', 'gardenWater', 'chat', 'whereReq', 'whereAt',
+    'rhythm', 'trade', 'homeSnap', 'plotDirty', 'gardenWater', 'exSet', 'chat', 'whereReq', 'whereAt',
     'floorHistReq', 'floorHist', 'snapReq', 'snap', 'pInvite', 'pInviteRe',
     'spPack', 'spHave', 'spPhase',
 ];

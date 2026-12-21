@@ -276,7 +276,7 @@ describe('FriendsService canonical account API', () => {
     const statuses: Record<FriendErrorCode, number> = {
         'player-gone': 404, 'self-request': 400, 'already-friends': 409, 'request-pending': 409,
         'request-gone': 404, 'not-request-recipient': 403, 'friend-limit': 409,
-        'pending-outgoing-limit': 409, 'not-friends': 404, 'rate-limited': 429,
+        'pending-outgoing-limit': 409, 'not-friends': 404, 'rate-limited': 429, blocked: 409, 'block-limit': 409,
     };
     it.each(FRIEND_ERROR_CODES)('maps canonical refusal %s', async code => {
         const sent = service.send(2);

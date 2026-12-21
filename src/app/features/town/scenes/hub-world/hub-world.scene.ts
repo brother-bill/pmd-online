@@ -2,7 +2,7 @@ import { SquareGuildLight } from './square-lighting';
 import type { CutsceneAnimationDecl } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import Phaser from 'phaser';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
+import { parseAccessoryLook } from '../../../../shared/config/accessories.config';
 import { GhostTrack } from '../../lib/ghost-motion/ghost-track';
 import { ghostInView } from '../../lib/ghost-motion/ghost-view';
 import { inject, isDevMode } from '@angular/core';
@@ -49,6 +49,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { AppEvents } from '../../../../shared/events';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
 import { EggHatchService } from '../../services/egg-hatch.service';
+import { GatheringLineService } from '../../services/gathering-line.service';
 import { PartyRejoinService } from '../../../multiplayer/services/party-rejoin.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
@@ -85,7 +86,7 @@ import { RegistryService } from '../../../../core/services/registry/registry.ser
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow, squareRunStartWay } from './rejoin-follow';
 import { parkedRunResume } from '../../../dungeon/services/parked-resume';
-import { startPartyRun, type PartyRunResume } from './party-run-start';
+import { saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
 import { parkedDescentBeat } from './parked-descent';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
@@ -381,7 +382,8 @@ import type { GhostLabelView } from '../district/town-peers';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { seededStatus, type PmdSeededRecord } from '../../../../shared/lib/records/seeded-records';
-import { seededGateId, seededModeOfGateId } from '../../../dungeon/lib/seeded-run';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
+import { seededGateId, seededModeOfGateId, seededRunRefusal, seededServerGeneratorLine } from '../../../dungeon/lib/seeded-run';
 import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/generator-version';
 import type { SeededResultData } from '../../../dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component';
 import { DailyCycleService } from '../../../../core/services/daily-cycle/daily-cycle.service';
@@ -525,6 +527,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly dailyCycle = inject(DailyCycleService);
     private readonly db = inject(DatabaseService);
     private readonly rescue = inject(RescueService);
+    /** "Gathering the party…" while the gate waits on the square (doc 66 §4). */
+    private readonly gatheringLine = inject(GatheringLineService);
     private readonly rescueThanks = inject(RescueThanksService);
     private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly rescueTurnIn = inject(RescueTurnInService);
@@ -3065,7 +3069,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 const accessories = peer.accessories ?? '';
                 if (accessories !== existing.accessories) {
                     existing.accessories = accessories;
-                    existing.driver.setAccessories(parseAccessoryIds(accessories));
+                    const look = parseAccessoryLook(accessories);
+                    existing.driver.setAccessories(look.ids, look.fit);
                 }
                 // One snapshot per presence report: lastSeen is the receive
                 // time over a party link, the relay tick's over the world.
@@ -3222,7 +3227,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             // the body went up bare for a frame and the hat popped on after:
             // a party back from a dungeon saw its teammate undressed, and the
             // co-op e2e read the bare frame on a slow runner.
-            driver.setAccessories(parseAccessoryIds(latest.accessories));
+            const look = parseAccessoryLook(latest.accessories);
+            driver.setAccessories(look.ids, look.fit);
             // Slightly translucent so teammates read as remote, not local
             sprites.sprite.setAlpha(0.85);
             sortMonByFeet(sprites.sprite, sprites.shadow);
@@ -3558,6 +3564,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.save.ensureCampLedger();
         } catch (error) {
             this.crashReports.reportRejection('hub/camp-ledger')(error);
+        }
+        if (!alive()) return;
+        // And once per save: the accessories and camp pleas an older save
+        // kept for Pokémon long since freed (freed-pokemon-records.ts).
+        // Silent; a save with nothing left behind only gets its stamp.
+        try {
+            await this.save.pruneFreedPokemonRecords();
+        } catch (error) {
+            this.crashReports.reportRejection('hub/freed-pokemon-records')(error);
         }
         if (!alive()) return;
         // And before the bank counter can quote a balance: a deed whose loan
@@ -5422,8 +5437,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private launchFrozenPit(state: PmdRunState): void {
         this.run.startPitRun(state.runSeed);
         this.run.pitAdvanceTo(state.floorNumber);
-        // Fresh contents on the parked floors, as any resume (owner
-        // 2026-12-06, `launchFrozenRun`).
+        // Fresh items on the parked floors and the same coats, as any
+        // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
         this.run.setResume({ ...parkedRunResume(state, state.floorNumber), pitParty: state.pitParty });
         if (this.session.isActive()) {
@@ -5459,8 +5474,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.raid.none.1')]);
             return;
         }
-        // Fresh contents on the parked floors, as any resume (owner
-        // 2026-12-06, `launchFrozenRun`).
+        // Fresh items on the parked floors and the same coats, as any
+        // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
@@ -5474,14 +5489,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
-     * The run start's word on this visit's contents salt (`floor-contents.ts`),
-     * for the starts that do not go through `startPartyRun`, so every member
-     * rolls the starter's items and shiny coats: nothing when the run
-     * replays its contents.
+     * The run start's word on this visit's contents and coat salts
+     * (`floor-contents.ts`, `saltExtras`), for the starts that do not go
+     * through `startPartyRun`, so every member rolls the starter's items and
+     * shiny coats: nothing when the run replays its contents.
      */
-    private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt'> {
-        const salt = this.run.contentsSalt();
-        return salt === null ? {} : { contentsSalt: salt };
+    private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt'> {
+        return saltExtras(this.run);
     }
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
@@ -5493,10 +5507,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // The parked run's own seeds: its layout seed, never asked again.
         this.run.startRun(def, runSeedsOf(state));
         // The parked floors keep their layout and their Pokémon and roll
-        // fresh items and shiny coats (owner 2026-12-06): a rescued team, or
-        // one that parked beside a shiny, does not find the same box or the
-        // same shiny waiting. Looted
-        // tiles stay looted (`lootedTiles`), so nothing taken comes back.
+        // fresh items (owner 2026-12-06): a rescued team does not find the
+        // same box waiting. Looted tiles stay looted (`lootedTiles`), so
+        // nothing taken comes back. The shiny COATS stay (owner 2026-12-19,
+        // epic #85: a reroll on resume was the farm): `setResume` below puts
+        // back the parked coat salt, and a shiny already knocked out on the
+        // parked floor comes back plain (`coatsTaken`).
         this.run.rerollFloorContents();
         // A parked run resumes as what it WAS (doc 68 §3.9): the descent it
         // was parked as, never whatever beat the director has due now — a
@@ -5648,7 +5664,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * Solo by rule: nothing is broadcast, and the copies or the preset never
      * touch a team awaiting rescue, so neither the SOS block nor a parked
      * run's offer applies (the Pit's rule). The generator pin's refusal is
-     * said, and nothing is begun.
+     * said, and nothing is begun. A fresh attempt checks it on this device
+     * before the server's open (#7345), so a build ahead of the day's pin
+     * names the day its floors start, and is never told to reload.
      */
     private async launchSeeded(mode: SeededRunMode): Promise<void> {
         // Fetched on the first press, not with the square: the boot closure
@@ -5662,7 +5680,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
             return;
         }
-        const { seededKeyFor, seededResumeOf, seededRunOfAttempt, seededStartOf } = entry;
+        const { seededKeyFor, seededResumeOf, seededRunForKey, seededRunOfAttempt, seededStartOf } = entry;
         const clientKey = seededKeyFor(mode, this.storyClock);
         // An end the server never answered goes again before anything new
         // opens (SR-5). Not awaited: it decides nothing here.
@@ -5697,18 +5715,27 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             const run = seededRunOfAttempt(mode, resumed);
             start = run ? { run, attempt: resumed } : null;
         } else {
+            // The generator pin first, on this device (#7345): a build that
+            // cannot play the key's run says why (an older one reloads, a
+            // newer one names the day its floors start) before anything is
+            // asked of the server, so a signed-in player's open is never
+            // spent on a run this build would refuse.
+            const clientRun = seededRunForKey(mode, clientKey);
+            const local = clientRun ? seededRunRefusal(clientRun, GENERATOR_VERSION) : null;
+            if (local) {
+                await this.saySeededLine(local);
+                return;
+            }
             // Doc 87 §5.2: a signed-in player's attempt is opened on the
             // server and plays its seed; a guest plays the released seed;
             // with no answer it plays as phase 1, never recorded.
             const source = await this.seededAttempts.source(mode);
             if (source.kind === 'refused') {
-                await this.sayStory([
-                    this.storyText(
-                        source.code === 'seeded.daily-spent'
-                            ? 'story.hub.seeded.daily_spent_account'
-                            : 'story.hub.seeded.server_generator',
-                    ),
-                ]);
+                await this.saySeededLine(
+                    source.code === 'seeded.daily-spent'
+                        ? { key: 'story.hub.seeded.daily_spent_account' }
+                        : seededServerGeneratorLine(clientRun, GENERATOR_VERSION),
+                );
                 return;
             }
             start = seededStartOf(mode, clientKey, source);
@@ -5729,8 +5756,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                   : undefined,
         );
         if (refusal) {
-            const params = Object.fromEntries(Object.entries(refusal.params ?? {}).map(([name, value]) => [name, String(value)]));
-            await this.sayStory([this.storyText(refusal.key, params)]);
+            await this.saySeededLine(refusal);
             return;
         }
         if (!resumed) {
@@ -5755,6 +5781,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             }
         }
         void this.changeScene();
+    }
+
+    /** Say a seeded run's line (a refusal, the server's no) in the story box. */
+    private async saySeededLine(line: LogLine): Promise<void> {
+        const params = Object.fromEntries(Object.entries(line.params ?? {}).map(([name, value]) => [name, String(value)]));
+        await this.sayStory([this.storyText(line.key, params)]);
     }
 
     /**
@@ -5928,6 +5960,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // shiny coats on the seed's floors. No field (a starter that predates
         // per-run salts): the run replays them, as that starter does.
         this.run.setContentsSalt(payload.contentsSalt ?? null);
+        // …and the starter's coat salt, when a resume kept its coats apart.
+        this.run.setCoatSalt(payload.coatSalt ?? null);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
@@ -6095,6 +6129,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 answer: this.missionPlanAnswer,
                 run: this.run,
                 story: this.storyDirector,
+                gathering: this.gatheringLine,
                 chooseStory: async stories => {
                     const result = await this.sayStory([
                         {
@@ -6187,13 +6222,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
         const carried = new Set(carriedMissions.keys());
         if (carried.size === 0) return null;
-        const mine = await this.rescue.listMine();
+        // Both reads are HTTP on the live square: the gathering line says
+        // so if they take a while (doc 66 §4).
+        const mine = await this.gatheringLine.during(this.rescue.listMine());
         // A claim past its 6 hours drops out of `mine` (api-time clears the
         // claimer as it reopens the job), but the job is usually still on the
         // board, and its seed is the fallen run's all the same. Reaching the
         // marker then offers the claim again (`offerRescueReclaim`).
         const claimed = mine.find(j => j.status === 'claimed' && j.dungeonId === dungeonId);
-        const job = claimed ?? (await this.rescue.listOpen()).find(j => carried.has(j.id));
+        const job = claimed ?? (await this.gatheringLine.during(this.rescue.listOpen())).find(j => carried.has(j.id));
         if (!job) return null;
         const seed = Number(job.seed);
         if (!Number.isFinite(seed)) return null;
@@ -6219,6 +6256,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     async changeScene(): Promise<void> {
         const visit = this.hubVisitId;
         this.departing = true;
+        this.gatheringLine.clear();
         const player = this.player;
         const locked = !!player && !player.inputLocked;
         if (locked) player.inputLocked = true;
@@ -6234,6 +6272,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
 
     protected override onShutdown(): void {
         this.hubVisitId++;
+        this.gatheringLine.clear();
         this.cancelSquareStutter();
         this.rescueConfirmed?.unsubscribe();
         this.rescueConfirmed = undefined;

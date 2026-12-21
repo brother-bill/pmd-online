@@ -12,6 +12,7 @@ import {
     untracked,
     viewChild,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { LibGameButtonDirective, LibGameCountComponent, LibGamepadService, LibGamepadButton, LibKeyActivation } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -48,7 +49,15 @@ import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-g
 import { WorldConfigService } from '../../../multiplayer/services/world-config.service';
 import { rosterStatusSubject } from '../../../dungeon/lib/status/describe-status';
 import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
-import { describeItem } from '../../../../shared/config/item-registry';
+import { describeItem, isExclusiveItem } from '../../../../shared/config/item-registry';
+import { CARRIED_EGG } from '../../../../core/services/town-ledger/carried-egg';
+import { exclusiveBagEntries, type EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
+import {
+    EXCLUSIVE_BAG_KEYS,
+    exclusiveHelpsLine,
+    teamHelpedBy,
+} from '../../../../shared/lib/items/exclusive-team-helps';
+import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 import { describeMove, moveRankDetail, moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
 import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
@@ -90,6 +99,8 @@ interface MenuEntry {
     townUse?: boolean;
     /** A move's rank chip and exp bar (doc 87 §7); none for an item or a move that does not rank. */
     rank?: MoveRankProgress;
+    /** An exclusive item (doc 88 §6): its row's name says "works from the bag", as its marker does. */
+    exclusive?: boolean;
 }
 
 /**
@@ -667,8 +678,11 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                             (click)="activate(entry)">
                             @if (menuState() === 'items') {
                             <!-- The bag row (doc 85 §4): the sprite, the name, a
-                                 TM's type badge, Usable (a star AND the word)
-                                 where town can use it, and the count. -->
+                                 TM's type badge, an exclusive item's
+                                 works-from-the-bag marker (doc 88 §6), Usable
+                                 (a star AND the word) where town can use it,
+                                 and the count, each word in the row's
+                                 aria-label too. -->
                             <app-bag-row
                                 [itemId]="entry.key"
                                 [name]="entry.label"
@@ -707,6 +721,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 [itemId]="key"
                 [name]="getItemName(key)"
                 [description]="describeItem(key)"
+                [helps]="boxHelps()"
                 [learners]="boxLearners()"
                 [townHint]="boxTownHint()" />
             } @else {
@@ -1085,6 +1100,37 @@ export class HubMenuComponent {
      */
     protected readonly party = signal<PmdRosterEntry[]>([]);
 
+    /** The save's egg item bindings (doc 91 §6), read with the bag on open. */
+    private readonly eggBindings = signal<EggItemBinding[]>([]);
+    private readonly carriedEgg = inject(CARRIED_EGG);
+    private readonly doc = inject(DOCUMENT);
+
+    /** The "works from the bag" marker's word (doc 88 §6), which the row's name says too. */
+    private readonly exclusiveMarkKey = EXCLUSIVE_BAG_KEYS.marker;
+
+    /**
+     * The player's exclusive set as the bag hook would build it for this
+     * team (`exclusiveBagEntries`): what an egg item's binding is read from.
+     */
+    private readonly exclusiveSet = computed(() =>
+        exclusiveBagEntries(
+            this.bag().map(row => row.itemId),
+            this.eggBindings(),
+            this.party().map(member => member.id),
+        ),
+    );
+
+    /**
+     * "Helps: …" for an exclusive item (doc 88 §6): the members of the team
+     * the item helps, by the bag hook's own test (`teamHelpedBy`), named as
+     * the Team page names them.
+     */
+    private exclusiveHelps(itemId: string): string {
+        const team = this.party().map(member => ({ rosterId: member.id, species: member.species, member }));
+        const names = teamHelpedBy(itemId, team, this.exclusiveSet()).map(({ member }) => this.nameOf(member));
+        return exclusiveHelpsLine(names, (key, params) => this.t(key, params), documentLocale(this.doc));
+    }
+
     /**
      * The Travel row: the map we stand on can fast travel right now
      * (`HubMenuService.canTravel`), read when the menu opens, like the rest
@@ -1161,6 +1207,7 @@ export class HubMenuComponent {
                 aside: '',
                 count: item.qty,
                 townUse: isTownUsable(item.itemId),
+                exclusive: isExclusiveItem(item.itemId),
             }));
         }
         if (this.menuState() === 'moves') {
@@ -1213,6 +1260,15 @@ export class HubMenuComponent {
         return this.t(isTownGiveable(key) ? 'story.town_use.menu_hint_give' : 'story.town_use.menu_hint');
     });
 
+    /**
+     * Who the Bag's exclusive item helps ("Helps: …", doc 88 §6), or '' for
+     * any other item: the line the info box used to lead with.
+     */
+    protected readonly boxHelps = computed(() => {
+        const key = this.boxItemKey();
+        return key && isExclusiveItem(key) ? this.exclusiveHelps(key) : '';
+    });
+
     /** The TM in the item box, if it shows one: the move its learners line is about. */
     private readonly boxTmMove = computed(() => {
         const key = this.boxItemKey();
@@ -1236,10 +1292,14 @@ export class HubMenuComponent {
         return tmLearnersSentence(found && learnerNamesOf(found), (key, params) => this.t(key, params));
     });
 
-    /** The bag row's accessible name: "Oran Berry, 3", a TM's type, then "usable in town". */
+    /**
+     * The bag row's accessible name: "Oran Berry, 3", "works from the bag"
+     * for an exclusive item (doc 88 §6), a TM's type, then "usable in town".
+     */
     protected bagRowLabel(entry: MenuEntry): string {
+        const base = `${entry.label}, ${entry.count ?? 0}`;
         return bagRowAriaLabel(
-            `${entry.label}, ${entry.count ?? 0}`,
+            entry.exclusive ? `${base}, ${this.t(this.exclusiveMarkKey)}` : base,
             { tmType: bagTmFacts(entry.key)?.type ?? null, townUse: entry.townUse },
             (key, params) => this.t(key, params),
         );
@@ -1541,10 +1601,13 @@ export class HubMenuComponent {
     /** Bag/rank/moves snapshot on open — the hub mutates them via dialogs. */
     private async refreshData(): Promise<void> {
         try {
-            const [profile, bag, party] = await Promise.all([
+            const [profile, bag, party, bindings] = await Promise.all([
                 this.save.getProfile(),
                 this.save.getBag(),
                 this.save.getParty(),
+                // Egg items help only the Pokémon they hatched with (doc 91
+                // §6). A save that cannot answer binds nothing.
+                this.carriedEgg.itemBindings().catch((): EggItemBinding[] => []),
             ]);
             const leader = party.find(member => member.partySlot === 0);
             const rank = rankForRp(profile.rankPoints);
@@ -1558,6 +1621,7 @@ export class HubMenuComponent {
             this.moves.set(leader?.moves ?? []);
             this.rankPoints.set(moveRankPointsOf(profile.moveRanks));
             this.party.set(party);
+            this.eggBindings.set(bindings);
         } catch {
             /* menu still opens; lists stay empty */
         }

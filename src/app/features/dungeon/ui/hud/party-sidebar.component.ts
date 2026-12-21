@@ -35,7 +35,7 @@ import { RankBadgeComponent } from '../../../../shared/components/rank-badge/ran
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import { REGISTERED_LABEL_KEY, UNREGISTERED_LABEL_KEY } from '../../../../shared/config/registry.config';
 import { locationLabelFor } from '../../../multiplayer/lib/location-label';
-import { parsePresenceStatuses, presenceBattleForme } from '../../../multiplayer/lib/party-status';
+import { parsePresenceStatuses, presenceBattleForme, presenceMegaName } from '../../../multiplayer/lib/party-status';
 import { statusNameKey } from '../../lib/status/status-name';
 import type { StatusType } from '../../lib/turn-system';
 import { clamp } from '../../../../shared/lib/util/clamp';
@@ -46,7 +46,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
 import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';
 import { DungeonHudMeterComponent, hudMeterTone } from './leader-panel/hud-meter.component';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { HudIconComponent, type HudIconName } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { AssetService } from '../../../../core/services/asset.service';
 import { STATUS_META, type WeatherType } from '../../lib/turn-system';
@@ -86,7 +86,6 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
     host: { '[class.compact]': 'cardsCollapsed()' },
     imports: [
         LibGameButtonDirective,
-        LibRovingToolbarDirective,
         LibRovingToolbarItemDirective,
         NgTemplateOutlet,
         RegisteredSealComponent,
@@ -246,14 +245,14 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 <!-- Everyone's HP, conditions and measured ping in one place.
                      The ground menu's Team page ends on the same entry,
                      Connection, for keyboard and pad. -->
-                <button type="button" libGameBtn variant="secondary" class="status-btn coop-btn" (click)="openPartyStatus()">
+                <button type="button" libGameBtn variant="secondary" class="status-btn coop-btn" libRovingToolbarItem (click)="openPartyStatus()">
                     <app-hud-icon name="coop" />
                     <span>{{ t('dungeon.hud.menu.coop') }}</span>
                 </button>
                 @if (canForfeit()) {
                 <!-- Bowing out is never blocked (doc 25 §6) and it is the one
                      way to end a match nobody has to wait for -->
-                <button type="button" libGameBtn variant="secondary" class="forfeit" (click)="forfeit()">
+                <button type="button" libGameBtn variant="secondary" class="forfeit" libRovingToolbarItem (click)="forfeit()">
                     {{ t('story.dojo.match.forfeit') }}
                 </button>
                 }
@@ -311,18 +310,16 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 <!-- No fold of its own since 2026-11-04: the party panel's
                      collapse control (the overlay's, on the panel's right
                      edge, and P) folds the whole panel, these rows with it. -->
-                <!-- ONE tab stop for the whole column (owner 2026-12-09: a
-                     list is one stop, walked with the arrows): a vertical
-                     roving toolbar over each card's button and a peer's
-                     mute toggle. Up and Down step, Home and End go to the
-                     ends, and the arrow past an end is left to the HUD,
-                     whose pad step goes on to the panel's next control. -->
+                <!-- Each card's button and a peer's mute toggle are items
+                     of the party panel's ONE roving toolbar (the overlay's
+                     .side-wrap, doc 86 §6 row 1), which walks on from the
+                     leader's card above to the collapse tab below. A
+                     toolbar of their own inside it would answer the same
+                     arrow twice. -->
                 <div
                     id="dhud-team-cards"
                     class="cards"
-                    libRovingToolbar
-                    orientation="vertical"
-                    [wrap]="false"
+                    role="group"
                     [attr.aria-label]="t('dungeon.hud.team.aria')">
                     @if (cardsCollapsed()) {
                     @for (ally of store.allyEntities(); track ally.id) {
@@ -546,10 +543,10 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 </div>
                 <div class="peer-detail">
                     @if (sparring()) {
-                    <span class="peer-where">{{ peer.species }} · {{ seatStateFor(peer.peerId) }}</span>
+                    <span class="peer-where">{{ peerSpecies(peer) }} · {{ seatStateFor(peer.peerId) }}</span>
                     } @else {
                     <span class="peer-where">
-                        {{ peer.species }}@if (peerElsewhere(peer)) { · {{ locationLabel(peer) }} }
+                        {{ peerSpecies(peer) }}@if (peerElsewhere(peer)) { · {{ locationLabel(peer) }} }
                         @if (peer.inCutscene) { · {{ t('story.party.in-scene') }} }
                     </span>
                     }
@@ -607,7 +604,14 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
         -->
         <ng-template #statusEntry>
             @if (statusEntryShown()) {
-            <button type="button" libGameBtn variant="secondary" class="status-btn" [attr.aria-label]="t('story.status.open')" (click)="openStatus()">
+            <button
+                type="button"
+                libGameBtn
+                variant="secondary"
+                class="status-btn"
+                libRovingToolbarItem
+                [attr.aria-label]="t('story.status.open')"
+                (click)="openStatus()">
                 <app-hud-icon name="status" />
                 <span class="status-word" aria-hidden="true">{{ t('story.status.open') }}</span>
             </button>
@@ -1424,6 +1428,15 @@ export class PartySidebarComponent implements OnDestroy {
      */
     protected rankBadge(peer: PeerPresence) {
         return rankBadgeView(peer.rankTier ?? 0, peer.badge);
+    }
+
+    /**
+     * What a teammate's card calls their leader: the Mega it is on a floor
+     * ("Mega Charizard X", `presenceMegaName`), else its species. The same
+     * words their own screen's log used when it Mega Evolved.
+     */
+    protected peerSpecies(peer: PeerPresence): string {
+        return presenceMegaName(peer) ?? peer.species;
     }
 
     /** The forme a teammate's face is drawn in: their presence `fm` on a floor (`presenceBattleForme`). */

@@ -9,6 +9,7 @@ import { HomeResidentsService } from '../services/home-residents.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SaveService } from '../../../core/services/save/save.service';
+import { AppearanceService } from '../../../core/services/appearance/appearance.service';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { getHouse, heroHouseFor, homeStructureFor } from '../../../shared/config/home/house-registry';
 import type { HouseDef } from '../../../shared/config/home/house-registry';
@@ -43,6 +44,7 @@ async function hostHome(hero: string | null, tier = 1, house = 'house'): Promise
                 },
             },
             { provide: HomeResidentsService, useValue: { residents: async () => [] } },
+            { provide: AppearanceService, useValue: { getLook: async () => ({ ids: [], fit: {} }) } },
             {
                 provide: StoryStateService,
                 useValue: { cast: async () => hero ? {

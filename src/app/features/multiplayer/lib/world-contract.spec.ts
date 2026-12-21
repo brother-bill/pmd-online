@@ -3,6 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import type { joinRoom } from 'trystero';
 import {
+    ACCESSORY_FIT_RULES,
+    ACCESSORY_FIT_SLOTS,
     CAFE_DISH_RE,
     CAFE_LIMITS,
     CAFE_ROOM,
@@ -30,6 +32,7 @@ import {
     WorldReportFrameSchema,
     WorldServerFrameSchema,
     hashString,
+    isWorldPresenceValue,
     parseWorldClientFrame,
     parseWorldServerFrame,
     type WorldCafeClientFrame,
@@ -53,6 +56,8 @@ import { WorldRoom, worldRoomKeyFor } from './world-room';
 import { REGION_MAPS, regionZoneId } from '../../town/scenes/region/region-maps';
 import { REGIONS } from '../../../shared/config/regions/regions.config';
 import { RHYTHM_ACTIONS } from './rhythm-protocol';
+import { ACCESSORIES, formatAccessoryLook } from '../../../shared/config/accessories.config';
+import { ACCESSORY_SLOTS } from '../../../shared/lib/sprites/accessory-pose';
 
 /**
  * Pins `libs/pmd-shared/pmd-contracts/src/world.ts` — the Zosma wire (doc 50 §13) —
@@ -340,7 +345,8 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             // chat could never be shown, so it is never reported either.
             expect(WORLD_CHAT_TEXT_MAX_CHARS).toBe(BALANCE.chatMaxChars);
             const shape = WorldReportFrameSchema.shape;
-            expect(Object.keys(shape).sort()).toEqual(['line', 'peer', 't']);
+            // `peer` for a room line, `from` for a friend's direct message (doc 84).
+            expect(Object.keys(shape).sort()).toEqual(['from', 'line', 'peer', 't']);
         });
 
         it('fits the report WorldRoom really sends into one frame the relay parses', async () => {
@@ -519,13 +525,15 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
         const kinds = (schema: FrameSchema): string[] =>
             schema.shape ? [schema.shape.t.value] : [...new Set((schema.options ?? []).flatMap(kinds))];
 
-        it('names every frame kind, both ways, within 12 bytes, the card frames among them', () => {
+        it('names every frame kind, both ways, the card and Friends chat frames among them', () => {
             const client = kinds(WorldClientFrameSchema as unknown as FrameSchema);
             const server = kinds(WorldServerFrameSchema as unknown as FrameSchema);
-            expect(client).toEqual(['hello', 'room', 'state', 'msg', 'report', 'cafe', 'card']);
+            expect(client).toEqual(['hello', 'room', 'state', 'msg', 'report', 'cafe', 'card', 'friends', 'dm']);
             expect(client).toContain('card');
-            expect(server).toContain('card');
-            for (const t of [...client, ...server]) expect(byteLength(t), t).toBeLessThanOrEqual(12);
+            expect(server).toEqual(expect.arrayContaining(['card', 'dm', 'dmRe', 'friendsOnline']));
+            // A frame's `t` is JSON on the relay's socket, so Trystero's
+            // 12-byte action id cap is not its limit; short is still the habit.
+            for (const t of [...client, ...server]) expect(byteLength(t), t).toBeLessThanOrEqual(16);
         });
     });
 
@@ -570,6 +578,32 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
                 a: 'presence',
                 d: pose,
             });
+        });
+
+        it('takes the look string the client builds, with a nudge on every slot (parent #7316)', () => {
+            const longest = ACCESSORY_SLOTS.map(
+                slot => ACCESSORIES.filter(def => def.slot === slot).sort((a, b) => b.id.length - a.id.length)[0].id,
+            );
+            const fit = Object.fromEntries(
+                ACCESSORY_FIT_SLOTS.map(slot => [
+                    slot,
+                    {
+                        x: ACCESSORY_FIT_RULES.x.min,
+                        y: ACCESSORY_FIT_RULES.y.min,
+                        rotation: ACCESSORY_FIT_RULES.rotation.min,
+                        layer: 'behind' as const,
+                    },
+                ]),
+            );
+            const look = formatAccessoryLook(longest, fit);
+            expect(look.split(',')).toHaveLength(2 * ACCESSORY_SLOTS.length);
+            expect(isWorldPresenceValue('accessories', look)).toBe(true);
+            expect(isWorldPresenceValue('accessories', formatAccessoryLook(longest, {}))).toBe(true);
+            expect(isWorldPresenceValue('accessories', formatAccessoryLook([], fit))).toBe(true);
+            for (const def of ACCESSORIES) {
+                const one = formatAccessoryLook([def.id], { [def.slot]: { x: 1, y: -1, rotation: 5, layer: 'front' } });
+                expect(isWorldPresenceValue('accessories', one), one).toBe(true);
+            }
         });
 
         it('accepts every dungeon id as an away marker', () => {

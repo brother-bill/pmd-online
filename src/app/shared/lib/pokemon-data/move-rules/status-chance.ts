@@ -188,6 +188,41 @@ export function randomStatusChoices(moveId: string): readonly StatusType[] | nul
     return byId(RANDOM_STATUS_EFFECTS, moveId) ?? null;
 }
 
+/**
+ * A secondary that lays ONE named state, which the dex writes as a chance
+ * with no status because its `onHit` adds the volatile (Throat Chop's
+ * `throatchop`). Unlike `RANDOM_STATUS_EFFECTS` there is nothing to pick, so
+ * no draw beyond the chance's own: the profile's `lays` carries the state.
+ */
+export const FIXED_STATUS_EFFECTS: Readonly<Record<string, StatusType>> = {
+    throatchop: 'throatChop', // doc 83 §3.11, #7114
+};
+
+/** The state a move's chance-only secondary lays (`FIXED_STATUS_EFFECTS`), or `null`. */
+export function fixedStatusEffect(moveId: string): StatusType | null {
+    return byId(FIXED_STATUS_EFFECTS, moveId) ?? null;
+}
+
+/**
+ * A secondary the dex writes as a bare chance whose `onHit` lays a status
+ * only on a target whose stats rose earlier that turn (doc 83 §3.11, #7114):
+ * the status in the dex's own ids, as a secondary that laid it would name
+ * it. The mechanics read such a secondary as that status's, marked
+ * `whenStatsRose`, so its chance is this file's (Alluring Voice's confusion
+ * held to the §4.1 cap, Burning Jealousy's burn at the dex's 100%), and
+ * combat lays it only on a target the turn engine saw raised
+ * (`TurnEngineContext.statsRoseThisTurn`).
+ */
+export const STATS_ROSE_STATUS_EFFECTS: Readonly<Record<string, { readonly status?: string; readonly volatileStatus?: string }>> = {
+    alluringvoice: { volatileStatus: 'confusion' },
+    burningjealousy: { status: 'brn' },
+};
+
+/** The status a move's bare secondary lays on a raised target, or `null`. */
+export function statsRoseStatus(moveId: string): { readonly status?: string; readonly volatileStatus?: string } | null {
+    return byId(STATS_ROSE_STATUS_EFFECTS, moveId) ?? null;
+}
+
 /** The dex's top-level major status, as combat reads it for a status move. */
 export function resolveStatus(input: MoveRuleInput): Resolved<string | null> {
     return resolveLayers({ dex: input.dex?.status ?? null });
@@ -200,6 +235,56 @@ export function resolveStatus(input: MoveRuleInput): Resolved<string | null> {
 export function resolveVolatileStatus(input: MoveRuleInput): Resolved<string | null> {
     const volatile = input.dex?.volatileStatus;
     return resolveLayers({ dex: volatile ? String(volatile) : null });
+}
+
+/**
+ * The dex's `self.volatileStatus` ids this game lays on the move's user, and
+ * the state each one is. A whitelist, as `mapDexStatus` is: `mustrecharge`
+ * is `resolveRecharge`'s, and the rest (Outrage's `lockedmove`, Rage, Roost,
+ * Uproar) are not states here.
+ */
+const DEX_SELF_STATUS: Readonly<Record<string, StatusType>> = {
+    // Glaive Rush (doc 83 §3.11): until its next turn the user is hit by
+    // every strike, for double damage.
+    glaiverush: 'wideOpen',
+};
+
+/**
+ * The state a damaging move's landed hit lays on its own user (doc 83
+ * §3.11): override, then the dex's `self.volatileStatus` through
+ * `DEX_SELF_STATUS`.
+ */
+export function resolveSelfStatus(input: MoveRuleInput): Resolved<StatusType | null> {
+    const volatile = input.dex?.self?.volatileStatus;
+    return resolveLayers({
+        override: input.mechanics?.selfStatus,
+        dex: volatile ? byId(DEX_SELF_STATUS, String(volatile)) ?? null : null,
+    });
+}
+
+/**
+ * The moves whose landed hit lays a state only on a target that has already
+ * used a move this turn, and the state (doc 83 §3.11). The dex carries this
+ * as code (Core Enforcer's `onHit` asks `queue.willMove`), not as a field,
+ * so it is this game's rule layer. Core Enforcer: the main series' Gastro
+ * Acid, which is this game's `gastroAcid`.
+ */
+const MOVED_TARGET_STATUS: Readonly<Record<string, StatusType>> = {
+    coreenforcer: 'gastroAcid',
+};
+
+/**
+ * The state a damaging move's landed hit lays on a target that has already
+ * used a move this turn (doc 83 §3.11): override, then `MOVED_TARGET_STATUS`.
+ * What "already moved" means in a dungeon round is the turn engine's
+ * (`TurnEngineContext.hasActedThisTurn`).
+ */
+export function resolveMovedTargetStatus(input: MoveRuleInput): Resolved<StatusType | null> {
+    return resolveLayers({
+        override: input.mechanics?.movedTargetStatus,
+        rule: byId(MOVED_TARGET_STATUS, input.id),
+        dex: null,
+    });
 }
 
 /**
@@ -249,5 +334,7 @@ export const statusChanceRule: MoveCategoryRule = {
     matches: (_input, fields) =>
         isStatusChanceStatus(fields.status ? mapDexStatus(fields.status) : null) ||
         isStatusChanceStatus(fields.volatileStatus ? mapDexStatus(fields.volatileStatus) : null) ||
+        fields.selfStatus !== null ||
+        fields.movedTargetStatus !== null ||
         fields.effects.some(effect => isStatusChanceStatus(effect.lays) || effect.laysOneOf !== null),
 };

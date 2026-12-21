@@ -22,6 +22,7 @@ export const ITEM_CATEGORY_WORD_KEYS: Readonly<Record<ItemCategoryId, string>> =
     material: 'story.bag.category.material',
     tool: 'story.bag.category.tool',
     egg: 'story.bag.category.egg',
+    exclusive: 'story.bag.category.exclusive',
 };
 
 /** The category word's key for an item id, or null for an id the registry does not know. */

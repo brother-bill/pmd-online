@@ -339,6 +339,24 @@ describe('LakesideViewComponent — the player casts, then one accessible strike
         lake.scene = null;
     });
 
+    it('stands the Town look on the jetty with its coat and, for a Spinda, its own spots (doc 94 §7)', async () => {
+        const { fixture } = render();
+        const save = TestBed.inject(SaveService) as unknown as { getTownLook: () => Promise<unknown> };
+        const lake = fixture.componentInstance as unknown as { scene: unknown; showLeader(): Promise<void> };
+        const showLeader = vi.fn(async () => true);
+        lake.scene = { showLeader, dispose: vi.fn() };
+        const spinda = { id: 'r1', species: 'Spinda', dexNo: 327, shiny: true, spotSeed: 0x2c5e91a7 };
+        save.getTownLook = () => Promise.resolve({ leader: spinda, look: spinda });
+        await lake.showLeader();
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '327', shiny: true, spots: 0x2c5e91a7 });
+        // Any other species carries no seed at all.
+        const pikachu = { id: 'r2', species: 'Pikachu', dexNo: 25, shiny: false };
+        save.getTownLook = () => Promise.resolve({ leader: pikachu, look: pikachu });
+        await lake.showLeader();
+        expect(showLeader).toHaveBeenLastCalledWith({ dexId: '25', shiny: false });
+        lake.scene = null;
+    });
+
     it('says its controls as the canvas\'s hidden description, with no Controls panel and no fishing options', () => {
         const { el } = render();
         const hint = el.querySelector<HTMLElement>('#lake-controls-hint')!;

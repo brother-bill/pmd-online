@@ -5,6 +5,8 @@ import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry
 import { EGG_ART } from '../../../../shared/config/egg-art.config';
 import { EGG_ITEM_ID, ITEM_REGISTRY, getItemDef } from '../../../../shared/config/item-registry';
 import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
+import { exclusiveItemTexture } from '../../../../shared/config/exclusive-item-art.config';
+import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
 import { itemIconChain } from '../../../../shared/lib/items/item-icon';
 import { FLOOR_ART_STRIP_FRAME, floorArtFit, floorItemArt, floorItemImage } from './floor-item-art';
 
@@ -48,6 +50,22 @@ describe('floorItemArt', () => {
         });
         expect(floorItemArt('oran_berry')).toBeUndefined();
         expect(floorItemArt('no_such_item')).toBeUndefined();
+    });
+
+    it("draws a lookalike's contributed icon on the floor, the bag's head link, and no other item sprite", () => {
+        expect(floorItemArt('oren_berry')).toEqual({
+            key: 'floor-art:item/Berry_Oren.None.png',
+            path: 'item/Berry_Oren.None.png',
+            strip: false,
+        });
+        for (const item of Object.values(ITEM_REGISTRY)) {
+            if (item.category === 'furniture') continue;
+            const icon = item.lookalike?.icon;
+            const art = floorItemArt(item.id);
+            expect(art?.path, item.id).toBe(icon ?? (art ? itemIconChain(item.id)[0]!.path : undefined));
+        }
+        // The Dropeye Seed has no icon of its own: the floor draws its disguise sprite.
+        expect(floorItemArt('dropeye_seed')).toBeUndefined();
     });
 
     it('marks an animated piece as a strip, as the bag does', () => {
@@ -105,6 +123,14 @@ describe('floorItemImage', () => {
         expect(floorItemImage(sceneWith({}).scene, 'crate')).toBeNull();
     });
 
+    it("draws a loaded lookalike icon at 1x, and the counterpart's sprite until then", () => {
+        const art = floorItemArt('via_seed')!;
+        const texture = getItemDef('via_seed')!.texture;
+        expect(floorItemImage(sceneWith({ [art.key]: { width: 16, height: 16 }, [texture]: { width: 16, height: 16 } }).scene, 'via_seed'))
+            .toEqual({ key: art.key, scale: 1 });
+        expect(floorItemImage(sceneWith({ [texture]: { width: 16, height: 16 } }).scene, 'via_seed')).toEqual({ key: texture, scale: 1 });
+    });
+
     it("draws the Egg on a floor from EG-8's own icon, the same file the bag shows", () => {
         // The floor loads `item/<texture>.png` (`DungeonItemManager`) and draws
         // the texture by that key; the Egg's is `Egg_Spotted.None`, not PMDO's `Egg.None`.
@@ -125,5 +151,25 @@ describe('floorItemImage', () => {
         expect(first).toEqual({ key: art.key, frame: FLOOR_ART_STRIP_FRAME, scale: 16 / 24 });
         expect(add).toHaveBeenCalledOnce();
         expect(add).toHaveBeenCalledWith(art.key, FLOOR_ART_STRIP_FRAME, 0, 0, 0, 24, 24);
+    });
+
+    /*
+     * An exclusive item (doc 88 §8 EX-7.3) has no `objects/` art, so the
+     * floor draws its item sprite, the art table's look, as the bag does.
+     * Until EX-1 builds the Red Silk's row, a stand-in drawn the way
+     * `exclusive-item-art.spec.ts` holds every real row to is put in place.
+     */
+    it("draws an exclusive item by its item sprite, the art table's look", () => {
+        const id = exclusiveItemId('Red Silk');
+        const texture = exclusiveItemTexture('Red Silk');
+        expect(texture).toBe('Silk_Red.None');
+        const built = ITEM_REGISTRY[id];
+        if (!built) ITEM_REGISTRY[id] = { ...getItemDef('oran_berry')!, id, name: 'Red Silk', texture };
+        try {
+            expect(floorItemArt(id)).toBeUndefined();
+            expect(floorItemImage(sceneWith({ [texture]: { width: 16, height: 16 } }).scene, id)).toEqual({ key: texture, scale: 1 });
+        } finally {
+            if (!built) Reflect.deleteProperty(ITEM_REGISTRY, id);
+        }
     });
 });

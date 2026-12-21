@@ -1,0 +1,184 @@
+/*
+ * The measurement behind docs/audit/monster-house-vs-eos.md (2026-12-20).
+ * Not a test and not part of any suite: it lives here as text so the
+ * suite never runs it (about five minutes on one core).
+ *
+ * To re-run it, copy it into the spec tree and run it alone:
+ *
+ *   cp docs/audit/monster-house-measure.spec.ts.txt src/testing/zz-mh-measure.spec.ts
+ *   mkdir -p /tmp/eos-scripts
+ *   MH_N=600 MH_M=400 MH_R=40 NODE_OPTIONS=--max-old-space-size=6144 \
+ *     pnpm run test:dir src/testing/zz-mh-measure.spec.ts
+ *   rm src/testing/zz-mh-measure.spec.ts
+ *
+ * It writes JSON to $MH_OUT (default /tmp/eos-scripts/ours.json). Every
+ * floor is built the way DungeonScene builds a seeded registry floor
+ * (generateReachableFloor, the run's trap salt), from fixed seeds, so a
+ * re-run on the same generator gives the same numbers.
+ */
+import { writeFileSync } from 'node:fs';
+import { BALANCE } from '../app/shared/config/balance.config';
+import { DUNGEON_REGISTRY, dungeonLevel, floorsForDungeon } from '../app/shared/config/dungeon-registry';
+import { trapBandForDl, trapBlocksWayOut, trapPoolForBand } from '../app/shared/config/trap-table';
+import { floorSeedFrom } from '../app/shared/lib/util/rng';
+import { DungeonGenerator, floorHasHiddenStairs } from '../app/features/dungeon/lib/dungeon-generator/dungeon-generator';
+import { DungeonStateManager } from '../app/features/dungeon/lib/dungeon-state';
+import type { Tile } from '../app/shared/lib/floor-generator/key_types';
+
+interface FloorStat {
+    house: boolean;
+    shop: boolean;
+    houseTiles: number;
+    houseTraps: number;
+    houseItems: number;
+    floorTraps: number;
+    stockTraps: number;
+    roomTiles: number;
+}
+
+function count(tiles: Tile[][]) {
+    let houseTiles = 0, houseTraps = 0, houseItems = 0, floorTraps = 0, roomTiles = 0;
+    for (const col of tiles) for (const t of col) {
+        if (t.terrain_flags.terrain_type === 1 && t.room_index !== 0xff) roomTiles++;
+        if (t.spawn_or_visibility_flags.f_trap) floorTraps++;
+        if (!t.terrain_flags.f_in_monster_house) continue;
+        if (t.terrain_flags.terrain_type === 1) houseTiles++;
+        if (t.spawn_or_visibility_flags.f_trap) houseTraps++;
+        if (t.spawn_or_visibility_flags.f_item) houseItems++;
+    }
+    return { houseTiles, houseTraps, houseItems, floorTraps, roomTiles };
+}
+
+/** One floor the way DungeonScene builds a seeded registry floor. */
+function floor(seed: number, dl: number, def: (typeof DUNGEON_REGISTRY)[number] | null, extra?: Record<string, number>): FloorStat {
+    const state = new DungeonStateManager();
+    state.setTrapSalt(seed, trapPoolForBand(trapBandForDl(dl, BALANCE.trapBandMidDl, BALANCE.trapBandLateDl)));
+    const base = { dungeonLevel: dl, floorProfileId: def?.id, dungeon: def ?? undefined };
+    const { result } = DungeonGenerator.generateReachableFloor({
+        storeAllSteps: false,
+        seed,
+        hiddenStairs: floorHasHiddenStairs(seed),
+        trapBlocksWay: (x, y) => trapBlocksWayOut(state.trapTypeAt(x, y)),
+        ...base,
+        ...(extra ? { floorProperties: extra } : {}),
+    });
+    const last = result.generationSteps[result.generationSteps.length - 1];
+    const c = count(last.dungeon_data.list_tiles);
+    const house = c.houseTiles > 0;
+    const shop = last.dungeon_data.list_tiles.some(col => col.some(t => t.terrain_flags.f_in_kecleon_shop));
+    let stockTraps = c.houseTraps;
+    const td = last.dungeon_data.nonstory_flag;
+    if (house && td) {
+        // The house is stocked BEFORE the normal-trap pass. trap_density 1
+        // keeps the nonstory flag (traps allowed) and lays no normal trap
+        // (RandRange(0, 1) is 0), so it shows the stocking alone.
+        const plain = DungeonGenerator.generateDungeonSync({ storeAllSteps: false, seed, hiddenStairs: floorHasHiddenStairs(seed), ...base, floorProperties: { ...(extra ?? {}), trap_density: 1 } });
+        const l2 = plain.generationSteps[plain.generationSteps.length - 1];
+        stockTraps = count(l2.dungeon_data.list_tiles).houseTraps;
+    }
+    return { house, shop, ...c, stockTraps };
+}
+
+const mean = (a: number[]) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
+const dist = (a: number[]) => {
+    const m: Record<number, number> = {};
+    for (const v of a) m[v] = (m[v] ?? 0) + 1;
+    return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, +(v / a.length).toFixed(3)]));
+};
+
+describe('monster house measurement', () => {
+    it('measures', () => {
+        const out: Record<string, unknown> = {};
+        out.registry = DUNGEON_REGISTRY.map(d => ({ id: d.id, index: d.index, dl: dungeonLevel(d.index), floors: floorsForDungeon(d.index) }));
+        out.hazards = BALANCE.floorHazardsByDL;
+
+        // 1. Rate and per-floor traps on real floors, by band.
+        const bands = [3, 6, 9, 12, 15, 30];
+        const N = Number(process.env.MH_N ?? 400);
+        const rate: Record<string, unknown> = {};
+        for (const dl of bands) {
+            const fs = Array.from({ length: N }, (_, i) => floor(floorSeedFrom(0x40115e + dl, i + 1), dl, null));
+            const houses = fs.filter(f => f.house);
+            rate[dl] = {
+                floors: N,
+                houseShare: +(houses.length / N).toFixed(4),
+                shopShare: +(fs.filter(f => f.shop).length / N).toFixed(4),
+                trapsPerFloor: +mean(fs.map(f => f.floorTraps)).toFixed(3),
+                trapsPerFloorDist: dist(fs.map(f => f.floorTraps)),
+                trapsPerFloorNoHouse: +mean(fs.filter(f => !f.house).map(f => f.floorTraps)).toFixed(3),
+                trapsPerFloorWithHouse: +mean(houses.map(f => f.floorTraps)).toFixed(3),
+                roomTiles: +mean(fs.map(f => f.roomTiles)).toFixed(1),
+            };
+        }
+        out.rate = rate;
+
+        // 2. What one house holds, by band (houses forced on: chance 100).
+        const M = Number(process.env.MH_M ?? 400);
+        const per: Record<string, unknown> = {};
+        for (const dl of [6, 9, 12, 15, 30]) {
+            const fs = Array.from({ length: M }, (_, i) => floor(floorSeedFrom(0xb0be + dl, i + 1), dl, null, { monster_house_chance: 100 }))
+                .filter(f => f.house);
+            per[dl] = {
+                houses: fs.length,
+                houseTiles: +mean(fs.map(f => f.houseTiles)).toFixed(1),
+                houseTilesDist: { p10: q(fs.map(f => f.houseTiles), 0.1), p50: q(fs.map(f => f.houseTiles), 0.5), p90: q(fs.map(f => f.houseTiles), 0.9) },
+                trapsInHouse: +mean(fs.map(f => f.houseTraps)).toFixed(3),
+                trapsInHouseDist: dist(fs.map(f => f.houseTraps)),
+                stockedTraps: +mean(fs.map(f => f.stockTraps)).toFixed(3),
+                itemsInHouse: +mean(fs.map(f => f.houseItems)).toFixed(3),
+                trapShareOfHouseTiles: +mean(fs.map(f => f.houseTraps / Math.max(1, f.houseTiles))).toFixed(3),
+                floorTraps: +mean(fs.map(f => f.floorTraps)).toFixed(3),
+            };
+        }
+        out.perHouse = per;
+
+        // 3. EoS's settings on the same generator: what a house holds with
+        //    EoS's trap densities (5, 7, 10) at our large and medium layouts.
+        const eos: Record<string, unknown> = {};
+        for (const [dl, td] of [[12, 5], [12, 7], [15, 5], [15, 7], [15, 10]] as const) {
+            const fs = Array.from({ length: M }, (_, i) => floor(floorSeedFrom(0xe05 + dl * 31 + td, i + 1), dl, null, { monster_house_chance: 100, trap_density: td }))
+                .filter(f => f.house);
+            eos[`dl${dl}-td${td}`] = {
+                houses: fs.length,
+                trapsInHouse: +mean(fs.map(f => f.houseTraps)).toFixed(3),
+                trapsInHouseDist: dist(fs.map(f => f.houseTraps)),
+                stockedTraps: +mean(fs.map(f => f.stockTraps)).toFixed(3),
+                floorTraps: +mean(fs.map(f => f.floorTraps)).toFixed(3),
+            };
+        }
+        out.eosSettingsOnOurGenerator = eos;
+
+        // 4. Whole runs: houses per run for every registry dungeon up to 30 floors.
+        const R = Number(process.env.MH_R ?? 60);
+        const runs: Record<string, unknown> = {};
+        for (const def of DUNGEON_REGISTRY) {
+            const dl = dungeonLevel(def.index);
+            const floors = floorsForDungeon(def.index);
+            if (floors > 30 || BALANCE.floorHazardsByDL.find(b => dl <= b.maxDL)!.monsterHouseChance === 0) continue;
+            const perRun: number[] = [], trapsRun: number[] = [], houseTrapsRun: number[] = [];
+            for (let r = 0; r < R; r++) {
+                let h = 0, t = 0, ht = 0;
+                for (let f = 1; f <= floors; f++) {
+                    const s = floor(floorSeedFrom(0x7a0000 + r * 977 + def.index, f), dl, def);
+                    if (s.house) { h++; ht += s.houseTraps; }
+                    t += s.floorTraps;
+                }
+                perRun.push(h); trapsRun.push(t); houseTrapsRun.push(ht);
+            }
+            runs[def.id] = {
+                dl, floors, runs: R,
+                housesPerRun: +mean(perRun).toFixed(2),
+                housesPerRunDist: dist(perRun),
+                trapsPerRun: +mean(trapsRun).toFixed(1),
+                houseTrapsPerRun: +mean(houseTrapsRun).toFixed(2),
+            };
+        }
+        out.runs = runs;
+        writeFileSync(process.env.MH_OUT ?? '/tmp/eos-scripts/ours.json', JSON.stringify(out, null, 1));
+    }, 3_600_000);
+});
+
+function q(a: number[], p: number): number {
+    const s = [...a].sort((x, y) => x - y);
+    return s[Math.min(s.length - 1, Math.floor(p * s.length))] ?? 0;
+}

@@ -625,6 +625,8 @@ describe('the bag marks every item that is in a quick slot (owner playtest 2026-
         expect(mark(thorn)).toBe('Slot 5');
         // Words on a chip, never color alone; the name says it for a screen reader
         expect(thorn.querySelector('.quick-mark')!.getAttribute('aria-hidden')).toBe('true');
+        // On the bag row (doc 85 §4), after the row's own markers, before the count
+        expect(thorn.querySelector('app-bag-row .marks .quick-mark')).not.toBeNull();
         expect(thorn.getAttribute('aria-label')).toBe('Iron Thorn, 3, in quick slot 5');
         expect(mark(oran)).toBeNull();
         expect(oran.getAttribute('aria-label')).toBe('Oran Berry, 2');

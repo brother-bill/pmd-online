@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { NgTemplateOutlet } from '@angular/common';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
@@ -7,21 +8,60 @@ import { ServerClock } from '../../../../../core/services/clock/server-clock.ser
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
-import { seededBoardLines, seededBoardRunLine, type SeededBoardLine } from '../../../lib/seeded-board';
+import {
+    seededBoardLines,
+    seededBoardRunLine,
+    seededPublicBoardLine,
+    seededPublicBoardLines,
+    type SeededBoardLine,
+    type SeededPublicBoardLine,
+} from '../../../lib/seeded-board';
 import { seededKeyFor } from '../../../lib/seeded-entry';
-import { SeededAttemptsService } from '../../../services/seeded-attempts.service';
+import { SeededAttemptsService, type SeededReportOutcome } from '../../../services/seeded-attempts.service';
 
 /** Which board opens first. */
 export interface SeededBoardData {
     readonly mode: SeededRunMode;
 }
 
+/** Whose results the weekly shows: the friends board, or the public one (doc 87 §5.3, SR-7). */
+export type SeededBoardScope = 'friends' | 'public';
+
 /** Where the board stands: asking, the rows, or why there are none to show. */
 type BoardState =
     | { readonly kind: 'loading' }
     | { readonly kind: 'board'; readonly lines: readonly SeededBoardLine[] }
+    | {
+          readonly kind: 'public';
+          readonly lines: readonly SeededPublicBoardLine[];
+          /** The caller's own row when it ranks below `lines`. */
+          readonly own: SeededPublicBoardLine | null;
+          /** How many top rows the review hold covers. */
+          readonly heldRows: number;
+      }
     | { readonly kind: 'signed-out' }
     | { readonly kind: 'unavailable' };
+
+/** Each report outcome's line (`SeededReportOutcome`). */
+const REPORT_OUTCOME_KEYS: Readonly<Record<SeededReportOutcome, string>> = {
+    sent: 'dungeon.seeded.board.report.outcome.sent',
+    'entry-unknown': 'dungeon.seeded.board.report.outcome.entry_unknown',
+    'self-report': 'dungeon.seeded.board.report.outcome.self_report',
+    'already-reported': 'dungeon.seeded.board.report.outcome.already_reported',
+    'report-limit': 'dungeon.seeded.board.report.outcome.report_limit',
+    'rate-limited': 'dungeon.seeded.board.report.outcome.rate_limited',
+    'signed-out': 'dungeon.seeded.board.report.outcome.signed_out',
+    offline: 'dungeon.seeded.board.report.outcome.offline',
+    unavailable: 'dungeon.seeded.board.report.outcome.unavailable',
+};
+
+/** Outcomes after which this row's Report is spent: filed, or filed before. */
+const REPORT_DONE: ReadonlySet<SeededReportOutcome> = new Set(['sent', 'already-reported']);
+/** Outcomes that shut the form: sending again cannot change them. */
+const REPORT_FINAL: ReadonlySet<SeededReportOutcome> = new Set(['sent', 'already-reported', 'entry-unknown', 'self-report']);
+
+/** The note's bound, the route's own (`SEEDED_REPORT_LIMITS.noteMaxChars`); held equal by the dialog's spec. */
+export const SEEDED_REPORT_NOTE_MAX = 500;
 
 /**
  * The seeded runs' friends board (doc 87 §5.2, §7 Q7, ticket SR-5): the
@@ -39,15 +79,41 @@ type BoardState =
  * Before reading, it sends any end the save still owes the server
  * (`sendPendingEnds`), so an attempt that ended offline is on the board it
  * opens.
+ *
+ * ## The public board (doc 87 §5.3, SR-7)
+ *
+ * The Weekly Trial also has a public board: every account's best attempt.
+ * On the weekly, a second pair of buttons (Friends / Everyone, again
+ * `aria-pressed`) picks it; the daily is not public yet (SR-8), so the
+ * daily offers no such choice. A guest reads the public board too, and
+ * opens on it when they open the weekly; the friends board still tells
+ * them it needs an account.
+ *
+ * The public table adds a Review column: the top `heldRows` rows say
+ * "Pending review" in words until a moderator has checked the attempt, a
+ * checked one says "Reviewed", and a line above the table explains the
+ * hold. A signed-in caller ranked below the rows gets their own row after
+ * them, under its own heading in a separate row group.
+ *
+ * **Report.** A signed-in player gets a Report button on every row but
+ * their own (a guest gets none: there is no account to report from). It
+ * opens a small form below the table, as the player card's Report player
+ * opens its picker in place: the button is a toggle (`aria-expanded`), the
+ * form names the row, takes an optional note (bounded to the route's
+ * `noteMaxChars`, with its count) and has Send report and Cancel. The
+ * outcome is said in the status line under it, each refusal in its own
+ * words. Once a report is filed (or was filed before), the form shuts,
+ * focus goes back to the row's button, and the button reads Reported
+ * (`aria-disabled`, still focusable) for the rest of this dialog.
  */
 @Component({
     selector: 'app-seeded-board-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
+    imports: [LibGameButtonDirective, NgTemplateOutlet, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
-        <app-pmd-dialog-frame [label]="title" scroll="child">
-            <h2 class="title" pmdDialogHeader>{{ title }}</h2>
+        <app-pmd-dialog-frame [label]="title()" scroll="child">
+            <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
             <div class="modes" role="group" [attr.aria-label]="t('dungeon.seeded.board.modes_label')">
                 <button
                     type="button"
@@ -72,9 +138,148 @@ type BoardState =
                     {{ t('dungeon.seeded.name.weekly') }}
                 </button>
             </div>
+            @if (mode() === 'weekly') {
+            <div class="modes" role="group" [attr.aria-label]="t('dungeon.seeded.board.scope_label')">
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    data-testid="seeded-board-friends"
+                    [attr.aria-pressed]="scope() === 'friends'"
+                    (click)="showScope('friends')"
+                >
+                    {{ t('dungeon.seeded.board.scope.friends') }}
+                </button>
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    data-testid="seeded-board-public"
+                    [attr.aria-pressed]="scope() === 'public'"
+                    (click)="showScope('public')"
+                >
+                    {{ t('dungeon.seeded.board.scope.public') }}
+                </button>
+            </div>
+            }
             <p class="run" data-testid="seeded-board-run">{{ runLine() }}</p>
-            <p class="about">{{ t('dungeon.seeded.board.about') }}</p>
+            <p class="about" data-testid="seeded-board-about">{{ aboutLine() }}</p>
+            @if (holdLine(); as hold) {
+            <p class="about" data-testid="seeded-board-hold">{{ hold }}</p>
+            }
             <p class="state" role="status" data-testid="seeded-board-state">{{ stateLine() }}</p>
+            @if (publicBoard(); as board) {
+            @if (board.lines.length > 0 || board.own) {
+            <app-pmd-scroll-shell fill>
+                <div class="rows" appPmdDialogScroll>
+                    <table class="board" data-testid="seeded-board-public-table">
+                        <caption class="sr-only">{{ runLine() }}</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ t('dungeon.seeded.board.col.rank') }}</th>
+                                <th scope="col">{{ t('dungeon.seeded.board.col.player') }}</th>
+                                <th scope="col">{{ t('dungeon.seeded.board.col.floor') }}</th>
+                                <th scope="col">{{ t('dungeon.seeded.board.col.time') }}</th>
+                                <th scope="col">{{ t('dungeon.seeded.board.col.end') }}</th>
+                                <th scope="col">{{ t('dungeon.seeded.board.col.review') }}</th>
+                                @if (reportOffered) {
+                                <th scope="col"><span class="sr-only">{{ t('dungeon.seeded.board.col.report') }}</span></th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (line of board.lines; track line.id) {
+                            <ng-container *ngTemplateOutlet="publicRow; context: { $implicit: line }" />
+                            }
+                        </tbody>
+                        @if (board.own; as own) {
+                        <tbody class="own" data-testid="seeded-board-own">
+                            <tr>
+                                <th scope="rowgroup" class="own-heading" [attr.colspan]="reportOffered ? 7 : 6">
+                                    {{ t('dungeon.seeded.board.public.own') }}
+                                </th>
+                            </tr>
+                            <ng-container *ngTemplateOutlet="publicRow; context: { $implicit: own }" />
+                        </tbody>
+                        }
+                    </table>
+                </div>
+            </app-pmd-scroll-shell>
+            }
+            @if (reportingLine(); as target) {
+            <section class="report" [id]="reportFormId" data-testid="seeded-board-report-form" [attr.aria-labelledby]="reportFormId + '-title'">
+                <h3 class="report-title" [id]="reportFormId + '-title'">
+                    {{ t('dungeon.seeded.board.report.title', { name: target.alias }) }}
+                </h3>
+                <p class="report-hint">{{ t('dungeon.seeded.board.report.hint', { name: target.alias }) }}</p>
+                <label class="report-label" [for]="reportFormId + '-note'">{{ t('dungeon.seeded.board.report.note_label') }}</label>
+                <textarea
+                    class="report-note"
+                    data-testid="seeded-board-report-note"
+                    rows="3"
+                    [id]="reportFormId + '-note'"
+                    [attr.maxlength]="noteMax"
+                    [readOnly]="sending()"
+                    [value]="note()"
+                    [attr.aria-describedby]="reportFormId + '-count'"
+                    (input)="onNote($event)"
+                ></textarea>
+                <p class="report-count" [id]="reportFormId + '-count'">
+                    {{ t('dungeon.seeded.board.report.count', { count: note().length, max: noteMax }) }}
+                </p>
+                <div class="report-actions">
+                    <button
+                        type="button"
+                        libGameBtn
+                        data-testid="seeded-board-report-send"
+                        [attr.aria-disabled]="sending() ? 'true' : null"
+                        (click)="sendReport()"
+                    >
+                        {{ sending() ? t('dungeon.seeded.board.report.sending') : t('dungeon.seeded.board.report.send') }}
+                    </button>
+                    <button type="button" libGameBtn variant="secondary" data-testid="seeded-board-report-cancel" (click)="cancelReport()">
+                        {{ t('dungeon.seeded.board.report.cancel') }}
+                    </button>
+                </div>
+            </section>
+            }
+            }
+            <p class="report-status" role="status" data-testid="seeded-board-report-status">{{ notice() }}</p>
+            <ng-template #publicRow let-line>
+                <tr [class.you]="line.you" [attr.data-board-you]="line.you ? '' : null" [attr.data-entry]="line.id">
+                    <td>{{ line.rank }}</td>
+                    <th scope="row">{{ line.name }}</th>
+                    <td>{{ line.floor }}</td>
+                    <td>{{ line.time }}</td>
+                    <td>{{ line.end }}</td>
+                    <td [attr.data-review]="line.review">{{ line.reviewText }}</td>
+                    @if (reportOffered) {
+                    <td>
+                        @if (!line.you) {
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="report-toggle"
+                            [id]="reportButtonId(line.id)"
+                            [attr.data-testid]="'seeded-board-report-' + line.id"
+                            [attr.aria-expanded]="isReported(line.id) ? null : reporting() === line.id"
+                            [attr.aria-controls]="reporting() === line.id ? reportFormId : null"
+                            [attr.aria-disabled]="isReported(line.id) ? 'true' : null"
+                            [attr.aria-label]="
+                                isReported(line.id)
+                                    ? t('dungeon.seeded.board.report.reported_label', { name: line.alias })
+                                    : t('dungeon.seeded.board.report.row_label', { name: line.alias })
+                            "
+                            (click)="toggleReport(line)"
+                        >
+                            {{ isReported(line.id) ? t('dungeon.seeded.board.report.reported') : t('dungeon.seeded.board.report.open') }}
+                        </button>
+                        }
+                    </td>
+                    }
+                </tr>
+            </ng-template>
             @if (lines().length > 0) {
             <app-pmd-scroll-shell fill>
                 <div class="rows" appPmdDialogScroll>
@@ -119,7 +324,7 @@ type BoardState =
     styles: [
         `
             app-pmd-dialog-frame {
-                width: 520px;
+                width: 600px;
             }
 
             .title {
@@ -184,6 +389,68 @@ type BoardState =
                 font-weight: normal;
             }
 
+            .board .own-heading {
+                padding-top: 10px;
+                border-top: 1px solid rgba(255, 255, 255, 0.35);
+                font-weight: bold;
+            }
+
+            .board .report-toggle {
+                font-size: calc(12px * var(--ui-font-scale, 1));
+            }
+
+            .report {
+                margin: calc(8px * var(--ui-chrome, 1)) 0 0;
+                padding: 8px 10px;
+                border: 2px solid rgba(255, 255, 255, 0.5);
+                border-radius: 4px;
+            }
+
+            .report-title {
+                margin: 0 0 4px;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+            }
+
+            .report-hint,
+            .report-label,
+            .report-count,
+            .report-status {
+                display: block;
+                margin: 0 0 4px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.5;
+            }
+
+            .report-note {
+                box-sizing: border-box;
+                width: 100%;
+                resize: none;
+                padding: 8px 10px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+                color: #fff;
+                background: rgba(0, 0, 0, 0.45);
+                /* White at 0.5 against the frame's navy and this fill, as the
+                   result screen's share field (WCAG 1.4.11). */
+                border: 2px solid rgba(255, 255, 255, 0.5);
+                border-radius: 4px;
+            }
+
+            .report-actions {
+                display: flex;
+                gap: var(--ui-space-4);
+                justify-content: flex-end;
+            }
+
+            .report-status {
+                margin-top: calc(6px * var(--ui-chrome, 1));
+            }
+
+            .report-status:empty {
+                margin: 0;
+            }
+
             /* The caller's row: bold as well as its "(you)", never color alone. */
             .board tr.you th,
             .board tr.you td {
@@ -202,10 +469,37 @@ export class SeededBoardDialogComponent {
     private readonly trans = inject(TranslationService);
     private readonly clock = inject(ServerClock);
     private readonly attempts = inject(SeededAttemptsService);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly injector = inject(Injector);
 
-    protected readonly title = this.t('dungeon.seeded.board.title');
+    /** Report is offered to a signed-in player in a build with a server; read once, as the dialog opens. */
+    protected readonly reportOffered = this.attempts.reportOffered();
+    protected readonly noteMax = SEEDED_REPORT_NOTE_MAX;
+    private static instances = 0;
+    protected readonly reportFormId = `pmd-seeded-board-report-${++SeededBoardDialogComponent.instances}`;
+
     protected readonly mode = signal<SeededRunMode>(this.data.mode);
+    /**
+     * Friends or Everyone, on the weekly. A guest opens on Everyone: the
+     * friends board needs an account, the public one does not.
+     */
+    protected readonly scope = signal<SeededBoardScope>(this.reportOffered ? 'friends' : 'public');
+    /** The board on show: the daily only has a friends board. */
+    private readonly view = computed<SeededBoardScope>(() => (this.mode() === 'weekly' ? this.scope() : 'friends'));
+    protected readonly title = computed(() =>
+        this.t(this.view() === 'public' ? 'dungeon.seeded.board.public.title' : 'dungeon.seeded.board.title'),
+    );
     protected readonly state = signal<BoardState>({ kind: 'loading' });
+
+    // ── Report (public board) ──
+    /** The row whose report form is open, by `entryId`. */
+    protected readonly reporting = signal<number | null>(null);
+    protected readonly note = signal('');
+    protected readonly sending = signal(false);
+    /** Rows reported (or found already reported) in this dialog. */
+    private readonly reported = signal<ReadonlySet<number>>(new Set());
+    /** The status line under the board: the last report's outcome. */
+    protected readonly notice = signal('');
     /** The day or week the board is read for, fixed when it is read. */
     private readonly key = signal(seededKeyFor(this.data.mode, this.clock));
     /** Each read's number: an answer to a superseded read is dropped. */
@@ -216,12 +510,34 @@ export class SeededBoardDialogComponent {
         const state = this.state();
         return state.kind === 'board' ? state.lines : [];
     });
+    protected readonly publicBoard = computed(() => {
+        const state = this.state();
+        return state.kind === 'public' ? state : null;
+    });
+    protected readonly aboutLine = computed(() =>
+        this.t(this.view() === 'public' ? 'dungeon.seeded.board.public.about' : 'dungeon.seeded.board.about'),
+    );
+    /** The review hold in words, once a public board says how many rows it covers. */
+    protected readonly holdLine = computed(() => {
+        const board = this.publicBoard();
+        return board && board.heldRows > 0 ? this.t('dungeon.seeded.board.public.hold', { count: board.heldRows }) : '';
+    });
     protected readonly stateLine = computed(() => {
         const state = this.state();
         if (state.kind === 'loading') return this.t('dungeon.seeded.board.loading');
         if (state.kind === 'signed-out') return this.t('dungeon.seeded.board.signed_out');
         if (state.kind === 'unavailable') return this.t('dungeon.seeded.board.unavailable');
+        if (state.kind === 'public') {
+            return state.lines.length === 0 && !state.own ? this.t('dungeon.seeded.board.public.empty') : '';
+        }
         return state.lines.length === 0 ? this.t('dungeon.seeded.board.empty') : '';
+    });
+    /** The row the report form is open on. */
+    protected readonly reportingLine = computed(() => {
+        const id = this.reporting();
+        const board = this.publicBoard();
+        if (id === null || !board) return null;
+        return board.lines.find(line => line.id === id) ?? null;
     });
 
     constructor() {
@@ -234,21 +550,108 @@ export class SeededBoardDialogComponent {
         void this.load();
     }
 
-    /** Read the board for the selected mode, now's day or week. */
+    /** Friends or Everyone, on the weekly. */
+    protected showScope(scope: SeededBoardScope): void {
+        if (scope === this.scope()) return;
+        this.scope.set(scope);
+        void this.load();
+    }
+
+    /** Read the board on show: the selected mode, now's day or week. */
     protected async load(): Promise<void> {
         const read = ++this.reads;
         const mode = this.mode();
+        const view = this.view();
         const key = seededKeyFor(mode, this.clock);
         this.key.set(key);
         this.state.set({ kind: 'loading' });
+        this.reporting.set(null);
+        this.notice.set('');
         await this.attempts.sendPendingEnds();
+        const t = (k: string, params?: Record<string, string | number>) => this.t(k, params);
+        if (view === 'public') {
+            const answer = await this.attempts.publicBoard('weekly', key);
+            if (read !== this.reads) return;
+            this.state.set(
+                answer.kind === 'board'
+                    ? {
+                          kind: 'public',
+                          lines: seededPublicBoardLines(t, answer.board.rows),
+                          own: answer.board.own ? seededPublicBoardLine(t, answer.board.own) : null,
+                          heldRows: answer.board.heldRows,
+                      }
+                    : answer,
+            );
+            return;
+        }
         const answer = await this.attempts.board(mode, key);
         if (read !== this.reads) return;
         if (answer.kind === 'board') {
-            this.state.set({ kind: 'board', lines: seededBoardLines((k, params) => this.t(k, params), answer.board.rows) });
+            this.state.set({ kind: 'board', lines: seededBoardLines(t, answer.board.rows) });
         } else {
             this.state.set(answer);
         }
+    }
+
+    protected isReported(entryId: number): boolean {
+        return this.reported().has(entryId);
+    }
+
+    protected reportButtonId(entryId: number): string {
+        return `${this.reportFormId}-row-${entryId}`;
+    }
+
+    /** A row's Report: open its form (focus on the note), or shut it. Reported does nothing. */
+    protected toggleReport(line: SeededPublicBoardLine): void {
+        if (line.you || !this.reportOffered || this.isReported(line.id) || this.sending()) return;
+        if (this.reporting() === line.id) {
+            this.reporting.set(null);
+            return;
+        }
+        this.reporting.set(line.id);
+        this.note.set('');
+        this.notice.set('');
+        this.focusLater(`#${this.reportFormId}-note`);
+    }
+
+    protected onNote(event: Event): void {
+        const value = (event.target as HTMLTextAreaElement).value;
+        this.note.set(value.slice(0, this.noteMax));
+    }
+
+    protected cancelReport(): void {
+        const id = this.reporting();
+        if (id === null || this.sending()) return;
+        this.reporting.set(null);
+        this.focusLater(`#${this.reportButtonId(id)}`);
+    }
+
+    /**
+     * Send the open form's report and say how it went. Filed (or filed
+     * before): the form shuts, focus goes back to the row's button, which
+     * reads Reported. A refusal that sending again cannot change shuts the
+     * form too; anything else leaves it open to try again.
+     */
+    protected async sendReport(): Promise<void> {
+        const line = this.reportingLine();
+        if (!line || this.sending()) return;
+        const read = this.reads;
+        this.sending.set(true);
+        this.notice.set('');
+        const outcome = await this.attempts.reportEntry(line.id, this.note());
+        this.sending.set(false);
+        if (read !== this.reads) return;
+        if (REPORT_DONE.has(outcome)) this.reported.update(set => new Set(set).add(line.id));
+        if (REPORT_FINAL.has(outcome)) {
+            this.reporting.set(null);
+            this.focusLater(`#${this.reportButtonId(line.id)}`);
+        }
+        this.notice.set(this.t(REPORT_OUTCOME_KEYS[outcome], { name: line.alias }));
+    }
+
+    /** Focus `selector` inside the dialog once the view has caught up. */
+    private focusLater(selector: string): void {
+        afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
     }
 
     protected close(): void {

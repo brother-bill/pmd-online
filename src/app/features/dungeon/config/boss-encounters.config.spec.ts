@@ -20,7 +20,7 @@ import {
 } from './boss-encounters.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { MEWTWO_PAYOFF_BEAT } from '../../story/lib/campaigns/act2-epilogue.campaign';
-import { GUARDIAN_TEMPLATE_SLOTS, GUARDIAN_VOICES, guardianVoiceKey } from './guardian-voices.config';
+import { BIDOOF_GUARDIAN_VOICE, GUARDIAN_TEMPLATE_SLOTS, GUARDIAN_VOICES, guardianVoiceKey } from './guardian-voices.config';
 import type { BossEncounterScript, BossVisit, EncounterMemory } from './boss-encounters.config';
 import { playLugiaIntro, playLugiaOutro } from '../scenes/lugia-cutscene';
 import { playMewtwoIntro, playMewtwoOutro } from '../scenes/mewtwo-cutscene';
@@ -356,11 +356,36 @@ describe("Bidoof's first battle is the template", () => {
     const first: BossEncounterScript = bossEncounter('tiny-woods').first;
 
     it('opens with the "You have come here to destroy me!" intro', async () => {
-        expect(first.intro).toBe(playBossIntro);
         const lines = await linesOf(first.intro, 'tiny-woods');
         expect(lines).toContain('story.guardian.intro.1');
         expect(lines).toContain('story.guardian.snap.1');
         expect(lines).toContain('story.guardian.snap.7');
+        // The full joke: three boxes of dots, as the plain template.
+        expect(lines.filter(line => /^\.+$/.test(line))).toHaveLength(3);
+    });
+
+    it("says three of the intro's boss lines its own way, handing out a business title (doc 60 §7 R4)", async () => {
+        const said = await linesOf(first.intro, 'tiny-woods');
+        const plain = await linesOf(playBossIntro, 'tiny-woods');
+        const own = BIDOOF_GUARDIAN_VOICE.voice.lines;
+        expect(own).toEqual(['intro.2', 'snap.4', 'snap.5']);
+        for (const slot of own) {
+            expect(said).toContain(guardianVoiceKey('tiny-woods', slot));
+            expect(said).not.toContain(`story.guardian.${slot}`);
+        }
+        // Every other line, in order, is the plain template's.
+        expect(said.filter(line => !line.includes('.voice.'))).toEqual(
+            plain.filter(line => !own.some(slot => line === `story.guardian.${slot}`)),
+        );
+    });
+
+    it("keeps the template's outro: no Bidoof line after the fight, nor on a revisit", async () => {
+        const outro = await linesOf(first.outro, 'tiny-woods', { [BIDOOF_SAVINGS_CHOICE_ID]: 'take' });
+        const revisit = [
+            ...(await linesOf(bossEncounter('tiny-woods').revisit.intro, 'tiny-woods')),
+            ...(await linesOf(bossEncounter('tiny-woods').revisit.outro, 'tiny-woods')),
+        ];
+        expect([...outro, ...revisit].some(line => line.includes('story.guardian.voice.'))).toBe(false);
     });
 
     it('asks the life-savings choice and returns it to be recorded', async () => {

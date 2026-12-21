@@ -28,11 +28,12 @@ describe('HeldInputService — Sprint', () => {
         TestBed.resetTestingModule();
     });
 
-    it('ships on Shift and B, and the pad B button (owner 2026-10-05)', () => {
+    it('ships on Shift and the pad B button (owner 2026-10-05); the keyboard B is the bag now', () => {
         expect(DEFAULT_INPUT_BINDINGS[SPRINT]).toEqual({
-            keys: ['shift', 'b'],
+            keys: ['shift'],
             buttons: [LibGamepadButton.B],
         });
+        expect(DEFAULT_INPUT_BINDINGS[INPUT_ACTIONS.DUNGEON_BAG].keys).toContain('b');
     });
 
     it('is held while Shift is, on the keyboard', () => {
@@ -42,9 +43,10 @@ describe('HeldInputService — Sprint', () => {
         expect(held.isHeld(SPRINT, null)).toBe(true);
         key('keyup', 'Shift', 'ShiftLeft');
         expect(held.isHeld(SPRINT, null)).toBe(false);
-        // B, the dungeon's run key before Sprint was a binding, still runs.
+        // B, the dungeon's run key before Sprint was a binding, opens the
+        // bag now (Discord QoL request 2026-12-18), and runs no more.
         key('keydown', 'b', 'KeyB');
-        expect(held.isHeld(SPRINT, null)).toBe(true);
+        expect(held.isHeld(SPRINT, null)).toBe(false);
     });
 
     it('is held while its pad button is, and no other', () => {

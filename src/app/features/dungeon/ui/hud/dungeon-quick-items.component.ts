@@ -5,6 +5,7 @@ import {
     DestroyRef,
     ElementRef,
     afterNextRender,
+    afterRenderEffect,
     computed,
     inject,
     output,
@@ -28,6 +29,7 @@ import { ItemIconComponent } from '../../../../shared/components/item-icon/item-
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { PmdPagerDirective } from '../../../../shared/components/cursor-list/pmd-pager.directive';
 import { DragPage } from '../../../../shared/lib/input/drag-page';
+import { WheelPage } from '../../../../shared/lib/input/wheel-page';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { HudAnnouncerService } from './hud-announcer.service';
 import {
@@ -209,12 +211,16 @@ import {
             </button>
             <span class="page-count" aria-hidden="true">{{ t('dungeon.hud.items.page', { page: page() + 1, total: pageCount() }) }}</span>
         </div>
-        <div class="system" data-hud-group="system">
+        <!-- Bag and Menu are ONE stop (doc 86 §2.1, §6 row 2): a roving
+             toolbar of two, Left and Right between them (settleSystemStop
+             keeps the one stop when an emptied bag disables Bag). -->
+        <div #system class="system" data-hud-group="system" libRovingToolbar [attr.aria-label]="t('dungeon.hud.items.system_aria')">
             <button
                 type="button"
                 libGameBtn
                 variant="secondary"
                 class="sys bag"
+                libRovingToolbarItem
                 [disabled]="bagEmpty()"
                 [attr.aria-label]="bagHint(t(bagEmpty() ? 'dungeon.hud.items.bag_empty_aria' : 'dungeon.hud.items.bag_aria', { count: bagCount() }))"
                 [title]="bagHint(bagEmpty() ? t('dungeon.hud.items.bag_empty') : t('dungeon.hud.items.bag'))"
@@ -229,6 +235,7 @@ import {
                 libGameBtn
                 variant="secondary"
                 class="sys menu"
+                libRovingToolbarItem
                 (mousedown)="$event.preventDefault()"
                 (click)="openMenu.emit()">
                 <app-hud-icon class="glyph" name="menu" />
@@ -541,6 +548,7 @@ export class DungeonQuickItemsComponent {
     private readonly dir = inject(Directionality, { optional: true });
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     private readonly strip = viewChild.required<ElementRef<HTMLElement>>('strip');
+    private readonly system = viewChild.required<ElementRef<HTMLElement>>('system');
 
     protected readonly INPUT_ACTIONS = INPUT_ACTIONS;
 
@@ -582,6 +590,27 @@ export class DungeonQuickItemsComponent {
             rightToLeft: () => this.dir?.value === 'rtl',
         });
         afterNextRender(() => destroyRef.onDestroy(swipe.attach(this.strip().nativeElement)));
+        afterRenderEffect(() => {
+            this.bagEmpty();
+            this.settleSystemStop();
+        });
+    }
+
+    /**
+     * Bag and Menu stay ONE Tab stop whatever the bag holds. The roving
+     * toolbar leaves a disabled item's tabindex alone, so a Bag that was the
+     * stop when the bag ran out would leave the pair with none (F6 and Tab
+     * would skip it), and a Bag the toolbar never saw enabled (its native 0)
+     * would come back as a second stop when the bag fills. A disabled Bag
+     * is therefore out of the order, and Menu is the stop while it is.
+     */
+    private settleSystemStop(): void {
+        const box = this.system().nativeElement;
+        const bag = box.querySelector<HTMLButtonElement>('.sys.bag');
+        const menu = box.querySelector<HTMLButtonElement>('.sys.menu');
+        if (!bag?.disabled || !menu) return;
+        bag.tabIndex = -1;
+        menu.tabIndex = 0;
     }
 
     protected t(key: string, params?: object): string {
@@ -810,18 +839,15 @@ export class DungeonQuickItemsComponent {
 
     // ─── wheel (doc 86 §4; the swipe is DragPage's, in the constructor) ───
 
-    /** When the last wheel event over the strip came (performance.now()). */
-    private lastWheelAt = Number.NEGATIVE_INFINITY;
+    /** One page per wheel gesture, the lists' own rule (`WheelPage`). */
+    private readonly wheel = new WheelPage({
+        pageBy: step => this.pageBy(step),
+        gapMs: BALANCE.quickBarWheelGapMs,
+    });
 
-    /** One page per wheel gesture: the events inside one gesture after its first turn nothing. */
+    /** A wheel event over the strip: the events inside one gesture after its first turn nothing. */
     protected onWheel(event: WheelEvent): void {
-        const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-        if (delta === 0) return;
-        event.preventDefault();
-        const now = performance.now();
-        const fresh = now - this.lastWheelAt >= BALANCE.quickBarWheelGapMs;
-        this.lastWheelAt = now;
-        if (fresh) this.pageBy(delta > 0 ? 1 : -1);
+        this.wheel.onWheel(event);
     }
 
     /**

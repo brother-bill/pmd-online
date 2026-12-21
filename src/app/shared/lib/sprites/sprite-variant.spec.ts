@@ -3,6 +3,7 @@ import type { PokemonVariant } from '../../types/sprite-manifest';
 import {
     baseVariantId,
     drawnVariantId,
+    drawsMegaArt,
     inBodyForme,
     peerSpriteIdentity,
     peerSpriteVariant,
@@ -450,5 +451,48 @@ describe('Oricorio draws each style as its own form (player report 2026-12-08: B
         for (const [species] of STYLES) {
             expect(drawnVariantId(POM_POM_ONLY, spriteVariantFor({ species }))).toBe('0001');
         }
+    });
+});
+
+describe('drawsMegaArt: whether a Mega has a sprite of its own (#7348)', () => {
+    /** A variant table as the manifest the loader reads. */
+    const manifestOf = (variants: readonly PokemonVariant[]) => ({
+        default_variant: '0000',
+        variants: Object.fromEntries(variants.map(variant => [variant.id, { animations: {}, metadata: variant }])),
+    });
+    /** Scizor (0212) on the live CDN (2026-12-18): no Mega art, plain or shiny. */
+    const SCIZOR = [
+        v('0000', '0000'),
+        v('0000/0001', 'Shiny', { is_shiny: true }),
+        v('0003', 'Cutscene'),
+        v('0003/0001', 'Cutscene_Shiny', { is_shiny: true }),
+    ];
+
+    it('Charizard (0006) draws Mega X, plain and shiny, and has no Mega Y', () => {
+        const charizard = manifestOf(CHARIZARD);
+        expect(drawsMegaArt(charizard, { mega: 'Mega-X' })).toBe(true);
+        expect(drawsMegaArt(charizard, { mega: 'Mega-X', shiny: true })).toBe(true);
+        expect(drawsMegaArt(charizard, { mega: 'Mega-Y' })).toBe(false);
+        expect(drawsMegaArt(charizard, { mega: 'Mega-Y', shiny: true })).toBe(false);
+    });
+
+    it('Scizor (0212) has no Mega art: it keeps the base sprite', () => {
+        expect(drawsMegaArt(manifestOf(SCIZOR), { mega: 'Mega' })).toBe(false);
+        expect(drawsMegaArt(manifestOf(SCIZOR), { mega: 'Mega', shiny: true })).toBe(false);
+    });
+
+    it('a shiny whose Mega has only plain art still counts as drawn: it wears the plain Mega', () => {
+        const plainMegaOnly = manifestOf([v('0000', '0000'), v('0000/0001', 'Shiny'), v('0001', 'Mega')]);
+        expect(drawsMegaArt(plainMegaOnly, { mega: 'Mega', shiny: true })).toBe(true);
+    });
+
+    it('reads the variant name, never the CDN flags', () => {
+        // A base coat the CDN flagged as a Mega is still the base coat.
+        const flaggedBase = manifestOf([v('0000', '0000', { is_mega: true })]);
+        expect(drawsMegaArt(flaggedBase, { mega: 'Mega' })).toBe(false);
+    });
+
+    it('a manifest with no variants draws nothing of its own', () => {
+        expect(drawsMegaArt({ default_variant: '0000', variants: {} }, { mega: 'Mega' })).toBe(false);
     });
 });

@@ -5,7 +5,7 @@ vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).
 import { DungeonScene } from './dungeon.scene';
 import type { EnemyEntity } from '../lib/turn-system/enemy-entity';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
-import { createEntityStats, createRosterStats } from '../lib/turn-system/entity-stats-factory';
+import { createEntityStats, createRosterStats, reformStats } from '../lib/turn-system/entity-stats-factory';
 import type { EntityStats } from '../lib/turn-system/entity-types';
 import type { PartyCarry } from '../lib/turn-system/leader-switch';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
@@ -75,6 +75,7 @@ function leaderScene(leaderEntry: PmdRosterEntry) {
         playerAdapter: adapter,
         leaderEntry,
         leaderMega: undefined,
+        allyRoster: new Map(),
         currentPokemonId: String(leaderEntry.dexNo).padStart(4, '0'),
         player: { swapVisual },
         pokemonLoader: { loadPokemon },
@@ -263,7 +264,15 @@ describe('the leader Mega Evolves into its own forme, keeping its IQ (dec7 repor
     });
 });
 
-describe('a party ally is never Mega: only the leader Mega Evolves (owner, 2026-12-04)', () => {
+/**
+ * A Mega stays on its member for the expedition (owner, 2026-12-20,
+ * replacing 2026-12-04's "only the leader is ever Mega"): the Mega Evolve
+ * action is the leader's, but a member that Mega Evolved while it led is
+ * still Mega as an ally, and a Mega ally leads as a Mega. A partner that
+ * never led stays base whatever it holds. The whole journey, switch by
+ * switch, is `mega-leader-switch.spec.ts`; these are the pieces.
+ */
+describe('a party ally is Mega only when it Mega Evolved while it led (owner, 2026-12-20)', () => {
     /** A stand-in scene that runs the real `spawnAllyEntity` (as `item-lifecycle-claims.spec.ts`). */
     function allyScene() {
         vi.spyOn(PMDAnimationDriver.prototype, 'setAccessories').mockReturnValue([]);
@@ -277,17 +286,29 @@ describe('a party ally is never Mega: only the leader Mega Evolves (owner, 2026-
             allyCarry: new Map<string, PartyCarry>(),
             allyRoster: new Map(),
             pokemonLoader: { loadPokemon },
-            appearance: { get: async () => [] },
+            appearance: { getLook: async () => ({ ids: [], fit: {} }) },
             session: { isActive: () => false },
             playerAdapter: { id: 'player', stats: createEntityStats('Pikachu', 20), moves: ['Thunder Shock'] },
             dungeonTurnStore: { addMessage },
+            crashReports: { reportRejection: () => (error: unknown) => { throw error; } },
         }) as unknown as { entityGrid: EntityGrid; allyCarry: Map<string, PartyCarry> };
         return { scene, loadPokemon, addMessage };
     }
 
     const allyEntry = () => entry({ id: 'ally-1', partySlot: 1 });
+    const MEGA_X = () => megaFormeByName('Charizard', 'Mega-X')!;
 
-    it('holding its own stone, it spawns in its base forme: base stats, types, ability and sprite', async () => {
+    /** The demoted Mega leader's carry, as `repointPartyCarry` hands it over. */
+    function megaCarry(rosterEntry: PmdRosterEntry): PartyCarry {
+        const base = createRosterStats(rosterEntry);
+        return {
+            stats: reformStats(base, 'Charizard', MEGA_X().megaSpecies),
+            moves: ['Ember'],
+            megaForme: 'Mega-X',
+        };
+    }
+
+    it('holding its own stone but never having led, it spawns in its base forme: base stats, types, ability and sprite', async () => {
         const { scene, loadPokemon } = allyScene();
 
         await method('spawnAllyEntity').call(scene, allyEntry(), { x: 1, y: 1 });
@@ -303,7 +324,7 @@ describe('a party ally is never Mega: only the leader Mega Evolves (owner, 2026-
         );
     });
 
-    it('a stone handed over mid-run changes nothing on the next floor', async () => {
+    it('a stone handed to a base ally mid-run changes nothing on the next floor', async () => {
         const { scene } = allyScene();
         await method('spawnAllyEntity').call(scene, entry({ id: 'ally-1', partySlot: 1, heldItem: null }), { x: 1, y: 1 });
         scene.entityGrid.getAllAllies()[0].heldItem = 'charizardite_x';
@@ -317,35 +338,73 @@ describe('a party ally is never Mega: only the leader Mega Evolves (owner, 2026-
         expect(ally.stats.types).toEqual(['Fire', 'Flying']);
     });
 
-    it("an ally's held item changing is none of the stone-off handler's business", () => {
+    it("a base ally's held item changing is none of the stone-off handler's business", async () => {
         const { scene, addMessage } = allyScene();
+        await method('spawnAllyEntity').call(scene, allyEntry(), { x: 1, y: 1 });
+        scene.entityGrid.getAllAllies()[0].heldItem = 'oran_berry';
         method('endMegaIfStoneGone').call(scene, 'ally-1');
         expect(addMessage).not.toHaveBeenCalled();
     });
 
-    it('a Mega leader demoted by a leader switch comes back as an ally in its base forme, on base stats', async () => {
-        const { scene } = allyScene();
+    it('a Mega leader demoted by a leader switch comes back as a Mega ally, with its Mega stats and coat', async () => {
+        const { scene, loadPokemon } = allyScene();
         const rosterEntry = allyEntry();
-        const mega = megaFormeByName('Charizard', 'Mega-X')!;
-        // The old leader's carry, handed over by `repointPartyCarry`.
-        scene.allyCarry.set('ally-1', {
-            stats: createRosterStats(rosterEntry, mega.megaSpecies),
-            moves: ['Ember'],
-            megaForme: 'Mega-X',
-        });
+        const carry = megaCarry(rosterEntry);
+        scene.allyCarry.set('ally-1', carry);
 
         await method('spawnAllyEntity').call(scene, rosterEntry, { x: 1, y: 1 });
 
         const ally = scene.entityGrid.getAllAllies()[0] as EnemyEntity;
-        expect(ally.megaForme).toBeUndefined();
-        expect(ally.stats.types).toEqual(['Fire', 'Flying']);
-        const base = createRosterStats(rosterEntry);
+        expect(ally.megaForme).toBe('Mega-X');
+        expect(ally.stats.types).toEqual(MEGA_X().types);
+        expect(ally.stats.ability).toBe(MEGA_X().ability);
         for (const key of ['maxHp', 'atk', 'def', 'spAtk', 'spDef', 'speed'] as const) {
-            expect(ally.stats[key]).toBe(base[key]);
+            expect(ally.stats[key]).toBe(carry.stats[key]);
         }
+        expect(loadPokemon).toHaveBeenCalledWith(scene, '0006', 'Charizard', expect.objectContaining({ mega: 'Mega-X' }));
     });
 
-    it("the leader's carry records the forme its stats were built in, so a switch can undo it", async () => {
+    it('a Mega ally records its forme in its carry, so the stairs and a switch keep it', async () => {
+        const { scene } = allyScene();
+        const rosterEntry = allyEntry();
+        scene.allyCarry.set('ally-1', megaCarry(rosterEntry));
+        await method('spawnAllyEntity').call(scene, rosterEntry, { x: 1, y: 1 });
+
+        method('captureCarryOver').call(scene);
+
+        expect(scene.allyCarry.get('ally-1')?.megaForme).toBe('Mega-X');
+        expect(scene.allyCarry.get('ally-1')?.stats.types).toEqual(MEGA_X().types);
+    });
+
+    it('a Mega ally whose stone comes off goes back to its base forme at once, sprite and all', async () => {
+        const { scene, loadPokemon, addMessage } = allyScene();
+        const rosterEntry = allyEntry();
+        scene.allyCarry.set('ally-1', megaCarry(rosterEntry));
+        await method('spawnAllyEntity').call(scene, rosterEntry, { x: 1, y: 1 });
+        const ally = scene.entityGrid.getAllAllies()[0] as EnemyEntity;
+        const swapVisual = vi.spyOn(ally, 'swapVisual').mockImplementation(() => undefined);
+        vi.spyOn(ally, 'updateStatusIndicator').mockImplementation(() => undefined);
+        loadPokemon.mockClear();
+
+        ally.heldItem = null;
+        method('endMegaIfStoneGone').call(scene, 'ally-1');
+
+        const base = createRosterStats(rosterEntry);
+        expect(ally.megaForme).toBeUndefined();
+        expect(ally.stats.types).toEqual(['Fire', 'Flying']);
+        expect(ally.stats.ability).toBe(base.ability);
+        expect(ally.stats.atk).toBe(base.atk);
+        expect(addMessage).toHaveBeenLastCalledWith('dungeon.log.combat.mega-ended', {
+            name: 'Charizard',
+            forme: 'Mega Charizard X',
+        });
+        await vi.waitFor(() => expect(swapVisual).toHaveBeenCalledTimes(1));
+        expect(loadPokemon).toHaveBeenCalledWith(
+            scene, '0006', 'Charizard', expect.not.objectContaining({ mega: expect.anything() }),
+        );
+    });
+
+    it("the leader's carry records the forme its stats were built in, so a switch hands the Mega on", async () => {
         const h = leaderScene(entry());
         await method('megaEvolveLeader').call(h.scene);
         Object.assign(h.scene, { allyCarry: new Map(), entityGrid: new EntityGrid() });
@@ -357,29 +416,47 @@ describe('a party ally is never Mega: only the leader Mega Evolves (owner, 2026-
         expect(carry.stats.types).toEqual(['Fire', 'Dragon']);
     });
 
-    it('a leader switch hands on no Mega: the new leader has not Mega Evolved', async () => {
-        const h = leaderScene(entry());
-        await method('megaEvolveLeader').call(h.scene);
-        expect(h.state.leaderMega?.forme).toBe('Mega-X');
-        const promoted = entry({ id: 'ally-1', species: 'Venusaur', dexNo: 3, heldItem: 'venusaurite' });
+    /** `promoteInRoster` over the leader stand-in, the promoted member's carry already repointed. */
+    async function promote(h: ReturnType<typeof leaderScene>, promoted: PmdRosterEntry, carry: PartyCarry) {
         Object.assign(h.scene, {
+            carryOver: carry,
             saveService: { setLeader: vi.fn(async () => undefined), getLeader: vi.fn(async () => promoted) },
             session: { reannounceIdentity: vi.fn(async () => undefined) },
         });
         const host = method('leaderSwitchHost').call(h.scene) as { promoteInRoster(id: string): Promise<void> };
+        await host.promoteInRoster(promoted.id);
+    }
 
-        await host.promoteInRoster('ally-1');
+    it('a switch to a base partner: the new leader has not Mega Evolved, whatever it holds', async () => {
+        const h = leaderScene(entry());
+        await method('megaEvolveLeader').call(h.scene);
+        expect(h.state.leaderMega?.forme).toBe('Mega-X');
+        const promoted = entry({ id: 'ally-1', species: 'Venusaur', dexNo: 3, heldItem: 'venusaurite' });
+
+        await promote(h, promoted, { stats: createRosterStats(promoted), moves: ['Vine Whip'] });
 
         expect(h.state.leaderMega).toBeUndefined();
         expect(method('resolveLeaderMega').call(h.scene)).toBeUndefined();
     });
 
-    it('a base carry is the carry as it was', () => {
-        const rosterEntry = allyEntry();
-        const carry: PartyCarry = { stats: createRosterStats(rosterEntry), moves: ['Ember'] };
-        const scene = Object.create(DungeonScene.prototype) as DungeonScene;
-        const stats = method('carriedAllyStats').call(scene, rosterEntry, carry) as EntityStats;
-        expect(stats.atk).toBe(carry.stats.atk);
-        expect(stats.types).toEqual(carry.stats.types);
+    it('a switch to a Mega ally: it leads as the Mega it is', async () => {
+        const h = leaderScene(entry({ species: 'Venusaur', dexNo: 3, heldItem: 'venusaurite' }));
+        const promoted = entry({ id: 'ally-1', partySlot: 0 });
+
+        await promote(h, promoted, megaCarry(promoted));
+
+        expect(h.state.leaderMega?.megaSpecies).toBe('Charizard-Mega-X');
+        expect((method('resolveLeaderMega').call(h.scene) as MegaForme).forme).toBe('Mega-X');
+        // The rebuild asks for the promoted member's sprite (`rebuildLeaderSprite`).
+        expect(method('leaderSpriteVariant').call(h.scene, '0006')).toEqual({ mega: 'Mega-X' });
+    });
+
+    it("a carried Mega that is not the promoted member's own species' forme is no Mega", async () => {
+        const h = leaderScene(entry());
+        const promoted = entry({ id: 'ally-1', species: 'Venusaur', dexNo: 3, heldItem: 'venusaurite' });
+
+        await promote(h, promoted, { stats: createRosterStats(promoted), moves: ['Vine Whip'], megaForme: 'Mega-X' });
+
+        expect(h.state.leaderMega).toBeUndefined();
     });
 });

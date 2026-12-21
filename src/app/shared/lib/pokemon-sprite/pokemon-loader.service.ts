@@ -119,12 +119,14 @@ export class PokemonLoaderService {
         const form = opts?.form ?? speciesFormVariant(pokemonName) ?? undefined;
         // `look` too (an altcolor, `spriteVariantFor`): a coat of its own, so a
         // Pokémon in its alt colors never shares a manager with one in its usual ones.
+        // And `spots` (a Spinda's seed, doc 94 §7): each Spinda's pattern is its own.
         const variant: SpriteVariant = {
             shiny: opts?.shiny,
             mega: opts?.mega,
             variantId: opts?.variantId,
             form,
             ...(opts?.look ? { look: opts.look } : {}),
+            ...(opts?.spots ? { spots: opts.spots } : {}),
         };
         const variantKey = `${paddedId}${spriteVariantKey(variant)}`;
         const cacheKey = opts?.animations

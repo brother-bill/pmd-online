@@ -332,6 +332,17 @@ describe('the five counters — what is on offer', () => {
         expect(offers.map(o => o.id)).toEqual(['swap:1', 'sell:1']);
     });
 
+    it('offers Swalot no row for an exclusive item: it works from the bag (doc 88 §3)', () => {
+        const store = makeStore({
+            inventory: () => [
+                { itemKey: 'grass_silk', count: 1 },
+                { itemKey: 'oran_berry', count: 2 },
+            ],
+        });
+        const offers = bazaarSheet('trade', 'Swalot', store as never, hurtParty(), SEED, DL).offers;
+        expect(offers.map(o => o.id)).toEqual(['swap:1', 'sell:1']);
+    });
+
     it('names every row and every refusal with an i18n key, never a sentence', () => {
         // CLAUDE.md: nothing in a dialog is inline English. The sheet decides
         // the rows, so the sheet names the keys.
@@ -599,6 +610,15 @@ describe('applyBazaarOffer — buying it', () => {
     it('will not take an Egg, however the id arrives (doc 91 §8)', () => {
         const { store, party, purse } = harness();
         store.inventory = () => [{ itemKey: 'egg', count: 1 }];
+        expect(applyBazaarOffer('trade', 'swap:0', store as never, party, SEED, DL).ok).toBe(false);
+        expect(applyBazaarOffer('trade', 'sell:0', store as never, party, SEED, DL).ok).toBe(false);
+        expect(store.removeInventorySlot).not.toHaveBeenCalled();
+        expect(purse()).toBe(5000);
+    });
+
+    it('will not take an exclusive item, however the id arrives (doc 88 §3)', () => {
+        const { store, party, purse } = harness();
+        store.inventory = () => [{ itemKey: 'grass_silk', count: 1 }];
         expect(applyBazaarOffer('trade', 'swap:0', store as never, party, SEED, DL).ok).toBe(false);
         expect(applyBazaarOffer('trade', 'sell:0', store as never, party, SEED, DL).ok).toBe(false);
         expect(store.removeInventorySlot).not.toHaveBeenCalled();

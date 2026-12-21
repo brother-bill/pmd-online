@@ -226,4 +226,30 @@ describe('run-state quicksave (doc 05 §4)', () => {
             db.saveRunState({ ...park, dungeonId: 'mt-steel', storyGuest: { ...storyGuest, moves: ['a', 'b', 'c', 'd', 'e'] } }),
         ).rejects.toThrow();
     });
+
+    it('the floors\' coat salt and the shinies knocked out survive a reload (v20, owner 2026-12-19)', async () => {
+        const h = harness();
+        let db = await h.boot();
+        const park = { runSeed: 3, floorNumber: 4, belly: 60, inventory: [], status: 'active' as const, rescueJobId: null };
+        await db.saveRunState({ ...park, dungeonId: 'tiny-woods', coatSalt: 0x51a7, coatsTaken: [] });
+
+        // A shiny knocked out mid-floor goes onto the row at once: a reload
+        // before the next quicksave must not stand it up again.
+        expect(await db.noteRunCoatTaken('tiny-woods', 3, 4, 6)).toBe(true);
+        expect(await db.noteRunCoatTaken('tiny-woods', 3, 4, 2)).toBe(true);
+        expect(await db.noteRunCoatTaken('tiny-woods', 3, 4, 6)).toBe(true);
+        // …but only on this run's row of this floor
+        expect(await db.noteRunCoatTaken('tiny-woods', 3, 5, 1)).toBe(false);
+        expect(await db.noteRunCoatTaken('tiny-woods', 99, 4, 1)).toBe(false);
+        expect(await db.noteRunCoatTaken('mt-steel', 3, 4, 1)).toBe(false);
+
+        db = await h.reload();
+        const row = await db.getRunState('tiny-woods');
+        expect(row?.coatSalt).toBe(0x51a7);
+        expect(row?.coatsTaken).toEqual([2, 6]);
+        expect(await db.getRunState('mt-steel')).toBeNull();
+
+        // The schema bounds the salt as a run start does: a positive int32.
+        await expect(db.saveRunState({ ...park, dungeonId: 'mt-steel', coatSalt: 0 })).rejects.toThrow();
+    });
 });

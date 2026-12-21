@@ -148,7 +148,7 @@ function foe(species: string, ability?: string, flags: Partial<DungeonEntity> = 
 const status = (type: EntityStatus['type']): EntityStatus => ({ type, turnsLeft: -1 });
 
 const NO_LAYERS: LandedDamageLayers = {
-    flat: false, burnWeakened: false, enemyTuning: null, screenScalar: 1, floorScalar: 1,
+    flat: false, burnWeakened: false, enemyTuning: null, screenScalar: 1, floorScalar: 1, wideOpenScalar: 1,
 };
 
 /** The strike count the resolver rolls: the dex's `multihit` read as a hit count, then `rollHitCount`. */
@@ -488,8 +488,8 @@ describe('damage claims: the resolver\'s layers (combat-resolver.ts, landed-dama
         expect(draws).toBe(0);
     });
 
-    it(`burn: a physical hit ×${BALANCE.burnPhysicalScalar}, rounded down, at least 1; special and flat moves untouched`, () => {
-        expect(landedDamage(10, { ...NO_LAYERS, burnWeakened: true }).landed).toBe(Math.floor(10 * BALANCE.burnPhysicalScalar));
+    it(`burn: a hit ×${BALANCE.burnDamageScalar}, rounded down, at least 1; flat moves untouched`, () => {
+        expect(landedDamage(10, { ...NO_LAYERS, burnWeakened: true }).landed).toBe(Math.floor(10 * BALANCE.burnDamageScalar));
         expect(landedDamage(1, { ...NO_LAYERS, burnWeakened: true }).landed).toBe(1);
         expect(landedDamage(10, { ...NO_LAYERS, burnWeakened: true, flat: true }).landed).toBe(10);
     });
@@ -499,16 +499,28 @@ describe('damage claims: the resolver\'s layers (combat-resolver.ts, landed-dama
         const guts = strike(player('Machop', 'Guts', burned), foe('Rattata'), 'Karate Chop', 0.5);
         const noGuts = strike(player('Machop', 'No Guard', burned), foe('Rattata'), 'Karate Chop', 0.5);
         const clean = strike(player('Machop', 'No Guard'), foe('Rattata'), 'Karate Chop', 0.5);
-        expect(noGuts.damage).toBe(Math.max(1, Math.floor(clean.damage * BALANCE.burnPhysicalScalar)));
+        expect(noGuts.damage).toBe(Math.max(1, Math.floor(clean.damage * BALANCE.burnDamageScalar)));
         // Guts: its own ×2 and no burn cut.
         expect(guts.damage).toBeGreaterThan(clean.damage);
+    });
+
+    it('burn cuts a special hit too, and a Guts holder\'s special hit not at all (EoS BURN_DAMAGE_MULTIPLIER, owner 2026-12-20)', () => {
+        const burned = { statuses: [status('burn')] };
+        const clean = strike(player('Squirtle', 'Torrent'), foe('Rattata'), 'Water Gun', 0.5);
+        const cut = strike(player('Squirtle', 'Torrent', burned), foe('Rattata'), 'Water Gun', 0.5);
+        expect(cut.damage).toBe(Math.max(1, Math.floor(clean.damage * BALANCE.burnDamageScalar)));
+        expect(cut.damage).toBeLessThan(clean.damage);
+        // Guts doubles only physical hits, so its special hit shows the exemption bare.
+        const gutsClean = strike(player('Squirtle', 'Guts'), foe('Rattata'), 'Water Gun', 0.5);
+        const gutsBurned = strike(player('Squirtle', 'Guts', burned), foe('Rattata'), 'Water Gun', 0.5);
+        expect(gutsBurned.damage).toBe(gutsClean.damage);
     });
 
     it('a Gastro Acid-suppressed Guts holder takes the burn cut like anyone (fixed: the resolver read stats.ability)', () => {
         const suppressed = { statuses: [status('burn'), status('gastroAcid')] };
         const gutsSuppressed = strike(player('Machop', 'Guts', suppressed), foe('Rattata'), 'Karate Chop', 0.5);
         const burnedPlain = strike(player('Machop', 'Pickup', { statuses: [status('burn')] }), foe('Rattata'), 'Karate Chop', 0.5);
-        // No Guts ×2 (suppressed), and the burn ×0.75 lands as on anyone.
+        // No Guts ×2 (suppressed), and the burn cut lands as on anyone.
         expect(gutsSuppressed.damage).toBe(burnedPlain.damage);
     });
 
@@ -548,11 +560,15 @@ describe('damage claims: the resolver\'s layers (combat-resolver.ts, landed-dama
         expect(tuned.landed).toBe(Math.floor(9 * BALANCE.screenDamageScalar));
         expect(landedDamage(1, { ...NO_LAYERS, screenScalar: BALANCE.screenDamageScalar }).landed).toBe(1);
         expect(landedDamage(10, { ...NO_LAYERS, floorScalar: 0.5, screenScalar: 0.5 }).landed).toBe(2);
+        // Wide Open (Glaive Rush) doubles, in the same product as the screen.
+        expect(landedDamage(10, { ...NO_LAYERS, wideOpenScalar: BALANCE.wideOpenDamageScalar }).landed).toBe(20);
+        expect(landedDamage(7, { ...NO_LAYERS, screenScalar: 0.5, wideOpenScalar: 2 }).landed).toBe(7);
     });
 
     it('the fixed-damage and one-hit-KO families skip every layer', () => {
         expect(landedDamage(20, {
             flat: true, burnWeakened: true, enemyTuning: { range: 'front-10' }, screenScalar: 0.5, floorScalar: 0.5,
+            wideOpenScalar: 2,
         }).landed).toBe(20);
     });
 
@@ -579,11 +595,12 @@ describe('damage claims: the Status panel (describe-status.ts)', () => {
         expect(row.multiplier).toBe(Math.round(factor * 100) / 100);
     });
 
-    it('the burn row\'s scalar is the one the burn layer applies', () => {
+    it('the burn row\'s scalar is the one the burn layer applies, to two places', () => {
         const row = describeStatus(subject({ statuses: [status('burn')] })).modifiers.find(entry => entry.id === 'status.burn')!;
         const scalar = (row.effect.params as Record<string, unknown>)['scalar'];
-        expect(scalar).toBe(BALANCE.burnPhysicalScalar);
-        expect(landedDamage(100, { ...NO_LAYERS, burnWeakened: true }).landed).toBe(100 * (scalar as number));
+        // EoS's 204/256 printed as the stage rows print theirs ("about x0.8").
+        expect(scalar).toBe(Math.round(BALANCE.burnDamageScalar * 100) / 100);
+        expect(landedDamage(256, { ...NO_LAYERS, burnWeakened: true }).landed).toBe(Math.round(BALANCE.burnDamageScalar * 256));
     });
 
     it('the Reflect and Light Screen rows\' scalar is the one the screen layer applies', () => {

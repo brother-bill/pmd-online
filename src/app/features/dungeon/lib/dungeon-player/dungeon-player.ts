@@ -155,7 +155,7 @@ export class DungeonPlayer {
     private faceToggleWas = false;
     /**
      * Is the player's Sprint binding held on this pad or the keyboard
-     * (`INPUT_ACTIONS.SPRINT` — Shift / B / pad Ⓑ by default)? Wired by the
+     * (`INPUT_ACTIONS.SPRINT` — Shift / pad Ⓑ by default)? Wired by the
      * scene to `HeldInputService`, which owns the bindings and the keyboard.
      * Unset, the walker never runs.
      */
@@ -1230,7 +1230,8 @@ export class DungeonPlayer {
         const oldShadow = this.shadow;
         old?.off('animationcomplete', this.onAnimationComplete, this);
 
-        driver.setAccessories?.(this.animationDriver?.getAccessories?.() ?? []);
+        // The look's nudges come along with its pieces (parent #7316).
+        driver.setAccessories?.(this.animationDriver?.getAccessories?.() ?? [], this.animationDriver?.getAccessoryFit?.());
         // A mega evolution mid-nap is still asleep in its new body.
         driver.setAsleep?.(this.asleep);
         // The leader always stands on the team's shadow (entity-shadow.config.ts).

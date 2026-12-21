@@ -201,12 +201,15 @@ test('classify puts used and risk-flagged moves in the priority subset and names
 test('classify reads doc 06 section 3.11\'s eleven checked Scarlet and Violet TMs as their reference rows say, once a kit reaches them', () => {
     // A disc reaching each move puts it in the priority subset, which is what
     // the TM rule's spec asks of doc 83 (doc 06 section 3.11, build item 2).
-    // Supercell Slam differed until crash damage on a miss landed (#6485).
-    const same = ['Fire Pledge', 'Grass Pledge', 'Water Pledge', 'Flip Turn', 'Temper Flare', 'Tera Blast', 'Supercell Slam'];
+    // Supercell Slam differed until crash damage on a miss landed (#6485),
+    // Grassy Glide until its dash on Grassy Terrain did, and Alluring Voice
+    // and Burning Jealousy until their status on a target whose stats rose
+    // this turn (#7114).
+    const same = [
+        'Fire Pledge', 'Grass Pledge', 'Water Pledge', 'Flip Turn', 'Temper Flare', 'Tera Blast', 'Supercell Slam',
+        'Grassy Glide', 'Alluring Voice', 'Burning Jealousy',
+    ];
     const differs: Record<string, string> = {
-        'Alluring Voice': 'status-chance',
-        'Burning Jealousy': 'status-chance',
-        'Grassy Glide': 'range',
         Poltergeist: 'none',
     };
     const usage = new Map<string, MoveUsage>();
@@ -232,6 +235,8 @@ test('riskFlags flags the counter moves that send back at least the whole hit su
     }
     // Half the hit: never more than the holder had, so no reflected flag.
     assert.ok(!riskFlags('Metal Burst', getMoveMechanics('Metal Burst')).includes('KO reflected'));
+    // Shell Trap answers with a strike through the damage calc, not a share of the hit.
+    assert.ok(!riskFlags('Shell Trap', getMoveMechanics('Shell Trap')).includes('KO reflected'));
     assert.ok(!riskFlags('Tackle', getMoveMechanics('Tackle')).includes('KO reflected'));
 });
 
@@ -343,11 +348,12 @@ test('classify reads the three moves modern learnsets put in an enemy kit (#6785
     // reads modern level-up lists. Flying Press and Freeze-Dry shared one
     // type-effectiveness seam, fixed on 2026-12-16: both are checked and
     // match, so neither is a candidate any more. Raging Bull matches too
-    // since it breaks screens by Brick Break's rule (2026-12-19).
+    // since it breaks screens by Brick Break's rule (2026-12-19), and Rage
+    // Fist counts the hits its user took on the floor (#7114, 2026-12-19).
     const differs: Record<string, string | null> = {
         'Flying Press': null,
         'Freeze-Dry': null,
-        'Rage Fist': 'fixed-damage',
+        'Rage Fist': null,
         'Raging Bull': null,
     };
     const usage = new Map<string, MoveUsage>();
@@ -361,10 +367,11 @@ test('classify reads the three moves modern learnsets put in an enemy kit (#6785
         assert.equal(row.unchecked, null, `${row.name} has its MD_REFERENCE row`);
         assert.deepEqual(row.gaps.map(gap => gap.owner), owner ? [owner] : [], `${row.name}: ${owner ? `differs, owned by ${owner}` : 'matches'}`);
     }
-    for (const id of ['flyingpress', 'freezedry']) assert.equal(AUDIT_TRACKING[id], undefined, `${id} needs no tracking row`);
+    for (const id of ['flyingpress', 'freezedry', 'ragefist']) assert.equal(AUDIT_TRACKING[id], undefined, `${id} needs no tracking row`);
     const open = section(renderAudit(rows), 'Open items');
     assert.doesNotMatch(open, /\*\*Flying Press\*\*/);
     assert.doesNotMatch(open, /\*\*Freeze-Dry\*\*/);
+    assert.doesNotMatch(open, /Rage Fist/);
     assert.deepEqual(await docFollowups(renderAudit(rows)), []);
 });
 

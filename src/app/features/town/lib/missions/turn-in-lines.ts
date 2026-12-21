@@ -1,8 +1,6 @@
 import { MARKET_CONFIG } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
-import { BALANCE } from '../../../../shared/config/balance.config';
 import type { EggReceipt } from '../../services/egg.service';
-import type { RecruitReceipt } from '../../services/mission-turn-in/mission-payout.service';
 import { postCreditPoke } from '../../services/mission-turn-in/mission-turn-in.service';
 import type { MissionTitleText } from './mission-title';
 
@@ -36,16 +34,4 @@ export function eggReceiptLine(receipt: EggReceipt | null, t: MissionTitleText):
         default:
             return '';
     }
-}
-
-/**
- * A turn-in's recruit sentence (`board-recruit.ts`): the rescued Pokémon
- * joined and waits at Kangaskhan Storage, or the roster was full. A notice
- * that carried none says nothing ('').
- */
-export function recruitReceiptLine(receipt: RecruitReceipt | null, t: MissionTitleText): string {
-    if (!receipt) return '';
-    return receipt.joined
-        ? t('story.board.recruit.joined', { species: receipt.species })
-        : t('story.board.recruit.roster-full', { species: receipt.species, cap: BALANCE.rosterCap });
 }

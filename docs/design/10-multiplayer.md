@@ -242,8 +242,10 @@ worth nothing to anybody else.
   defeat with no `regularOnly` (an older host) pays in full.
 
 Known accepted gaps (revisit when touched): mid-run wild recruits exist
-only on the recruiting client (their damage reports still sync; enemies
-never target them); orb effects that mutate ENEMY state from a non-host
+only on the recruiting client, the one whose leader landed the KO, whether
+its own engine resolved the strike or the floor host did and ordered the
+KO back (doc 55 §4.4, as built; #7341) (their damage reports still sync;
+enemies never target them); orb effects that mutate ENEMY state from a non-host
 client are reverted by the drift reconciler (route through an intent when
 orbs matter in MP).
 

@@ -44,6 +44,7 @@ import { DOJO_DEFAULT_RULESET, normalizeRuleset } from './dojo-ruleset';
 import type { DojoRuleset } from './dojo-ruleset';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { KECLEON_SHOPKEEPER_ID } from '../../../shared/config/shops/kecleon-shop.config';
+import { POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { resolvePartyStrike } from '../../dungeon/lib/turn-system/party-strike-resolver';
 import { hitLogGroups } from '../../dungeon/lib/turn-system/replicated-hits';
 import { FLOOR_SEED, SHEET, makeEnemy, partyStrikeWorld } from '../../../../testing/party-strike.harness';
@@ -3133,6 +3134,44 @@ describe('FloorHost: host-resolved strikes (doc 55 ticket 6)', () => {
         expect(body.hitDelayMs).toBe(5000);
         expect(body.animMs).toBe(0);
         expect(fitStrikeOutcome({ log: body.log, strikes: body.strikes })).toEqual({ log: body.log, strikes: body.strikes });
+    });
+
+    it("orders a teammate's Pay Day piles as the host's own itemDropped, behind the KOs", () => {
+        const host = new FloorHost(2);
+        const state = seedCombat(seedState());
+        const events = host.resolvedStrike(state, PEER, 1, outcome({
+            moveName: 'Pay Day',
+            drops: [
+                { at: { x: 7, y: 6 }, itemKey: POKE_MONEY_ITEM_ID, count: 42 },
+                // A pile past the cap is held to it: `parse.ts` refuses more.
+                { at: { x: 8, y: 6 }, itemKey: POKE_MONEY_ITEM_ID, count: 500 },
+            ],
+        }));
+        roundTrips(events);
+        const kinds = events.map(event => event.body.kind);
+        expect(kinds.slice(0, 4)).toEqual(['strikeResolved', 'enemyDefeated', 'itemDropped', 'itemDropped']);
+        const drops = events.filter(event => event.body.kind === 'itemDropped');
+        // The HOST is the dropper, so every other screen, the killer's
+        // included, shows it, and the host skips the copy it already laid.
+        expect(drops.map(event => event.body)).toEqual([
+            {
+                kind: 'itemDropped', byPeerId: HOST, at: { x: 7, y: 6 }, itemKey: POKE_MONEY_ITEM_ID,
+                count: 42, instanceId: `i2:${drops[0].seq}`,
+            },
+            {
+                kind: 'itemDropped', byPeerId: HOST, at: { x: 8, y: 6 }, itemKey: POKE_MONEY_ITEM_ID,
+                count: BALANCE.itemStackCap, instanceId: `i2:${drops[1].seq}`,
+            },
+        ]);
+        // The reduced floor holds each pile as its own claimable instance.
+        const items = Object.values(replay(events, state).items ?? {});
+        expect(items).toContainEqual({ id: `i2:${drops[0].seq}`, itemKey: POKE_MONEY_ITEM_ID, count: 42 });
+        expect(items).toContainEqual({ id: `i2:${drops[1].seq}`, itemKey: POKE_MONEY_ITEM_ID, count: BALANCE.itemStackCap });
+    });
+
+    it('orders no item for a strike with no drops', () => {
+        const events = new FloorHost(2).resolvedStrike(seedCombat(seedState()), PEER, 1, outcome());
+        expect(events.some(event => event.body.kind === 'itemDropped')).toBe(false);
     });
 });
 

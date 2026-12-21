@@ -2,8 +2,9 @@
  * What a Save & leave keeps of the floor it leaves from (owner ruling
  * 2026-12-09/10, Discord sync, epic #84).
  *
- * A parked run's resume rerolls the floor's contents (`floor-contents.ts`):
- * new items on the tiles nobody looted yet, new wares on Kecleon's carpet.
+ * A parked run's resume rerolls the floor's items (`floor-contents.ts`; its
+ * shiny coats stay since 2026-12-19): new items on the tiles nobody looted
+ * yet, new wares on Kecleon's carpet.
  * A player could buy a shop empty, Save & leave, resume and buy it empty
  * again, or loot what the reroll laid and park again. So the rule:
  *

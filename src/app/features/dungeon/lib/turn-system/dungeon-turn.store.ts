@@ -25,6 +25,22 @@ import { DungeonRunService } from '../../services/dungeon-run.service';
 import { splitCarriedSpend } from '../carried-money';
 import { CARRIED_WALLET } from '../carried-wallet';
 import type { CarriedItemCounts } from '../floor-gains';
+import type { ExclusiveTeamMember } from '../exclusive/exclusive-bag-hook';
+import type { ExclusiveBagEntry } from '../../../../shared/lib/items/exclusive-bag-set';
+
+/**
+ * What the bag hook last worked out its grants from (doc 88 §6, EX-1f): the
+ * player's exclusive set and the team it reached. `TurnEngine.syncExclusiveGrants`
+ * publishes it, so the bag's "Helps:" line names exactly the bodies the hook
+ * reaches, egg bindings and all.
+ */
+export interface ExclusiveTeamView {
+    readonly set: readonly ExclusiveBagEntry[];
+    readonly members: readonly ExclusiveTeamMember[];
+}
+
+/** The hook is off (a dojo bout, a spar) or has not run yet: it reaches nobody. */
+export const NO_EXCLUSIVE_TEAM: ExclusiveTeamView = { set: [], members: [] };
 
 /**
  * One bag SLOT, not one item id (doc 30 §1.4). The same `itemKey` may hold
@@ -195,6 +211,13 @@ export interface DungeonTurnState {
     minimapBuried: { x: number; y: number }[];
     /** Revealed traps, remembered for the rest of the floor (doc 30 §1.2). */
     minimapTraps: MinimapTrap[];
+    /**
+     * Hazard traps nobody has found yet (doc 06 §3.14). Every one, whatever
+     * the leader holds, as `minimapBuried` is: the minimap draws them only
+     * while the leader's reveals include `traps` (Goggle Specs). A trap
+     * leaves this list for `minimapTraps` the moment it is revealed.
+     */
+    minimapHiddenTraps: { x: number; y: number }[];
     terrainData: number[][] | null;
     /**
      * This floor's visibility level (doc 30 §1.3), set by the scene on every
@@ -374,6 +397,12 @@ export interface DungeonTurnState {
      * the def by the time the run's close reaches `endDungeon`.
      */
     runDungeonName: string | null;
+    /**
+     * The bag hook's last inputs (`ExclusiveTeamView`), for the bag's
+     * "Helps:" line. Not saved: the hook publishes it again as the next
+     * floor starts.
+     */
+    exclusiveTeam: ExclusiveTeamView;
 }
 
 const initialState: DungeonTurnState = {
@@ -399,6 +428,7 @@ const initialState: DungeonTurnState = {
     minimapItems: [] as { x: number; y: number }[],
     minimapBuried: [] as { x: number; y: number }[],
     minimapTraps: [] as MinimapTrap[],
+    minimapHiddenTraps: [] as { x: number; y: number }[],
     terrainData: null,
     floorDarkness: 'none' as DarknessLevel,
     floorLit: false,
@@ -429,6 +459,7 @@ const initialState: DungeonTurnState = {
     floorBanner: null,
     downedTeammates: [] as DownedTeammate[],
     runDungeonName: null,
+    exclusiveTeam: NO_EXCLUSIVE_TEAM,
 };
 
 /** Keep only the most recent traces on screen. */
@@ -639,6 +670,7 @@ export const DungeonTurnStore = signalStore(
     minimapItems: [] as { x: number; y: number }[],
     minimapBuried: [] as { x: number; y: number }[],
     minimapTraps: [] as MinimapTrap[],
+    minimapHiddenTraps: [] as { x: number; y: number }[],
                 terrainData: null,
                 floorDarkness: 'none' as DarknessLevel,
                 floorLit: false,
@@ -661,6 +693,7 @@ export const DungeonTurnStore = signalStore(
                 leaderSwitchLocked: false,
                 floorBanner: null,
                 downedTeammates: [] as DownedTeammate[],
+                exclusiveTeam: NO_EXCLUSIVE_TEAM,
             });
             // The wallet the party brings in, read once the run is live.
             void store.refreshWallet();
@@ -781,6 +814,10 @@ export const DungeonTurnStore = signalStore(
         setBagCap(cap: number) {
             patchState(store, { bagCap: cap });
         },
+        /** The bag hook's last inputs (`TurnEngine.syncExclusiveGrants`, doc 88 §6). */
+        setExclusiveTeam(exclusiveTeam: ExclusiveTeamView) {
+            patchState(store, { exclusiveTeam });
+        },
         /**
          * Put the run bag back to a layout it held before (#6007): a carry
          * whose entry save failed went home, so it leaves the run bag too
@@ -797,12 +834,14 @@ export const DungeonTurnStore = signalStore(
             items: { x: number; y: number }[],
             traps: MinimapTrap[] = [],
             buried: { x: number; y: number }[] = [],
+            hiddenTraps: { x: number; y: number }[] = [],
         ) {
             patchState(store, {
                 minimapStairs: stairs,
                 minimapItems: items,
                 minimapTraps: traps,
                 minimapBuried: buried,
+                minimapHiddenTraps: hiddenTraps,
             });
         },
         setGroundMenuOpen(open: boolean) {
@@ -1323,6 +1362,7 @@ export const DungeonTurnStore = signalStore(
                 minimapItems: [] as { x: number; y: number }[],
                 minimapBuried: [] as { x: number; y: number }[],
                 minimapTraps: [] as MinimapTrap[],
+                minimapHiddenTraps: [] as { x: number; y: number }[],
                 // A tile picked on the old floor's map means nothing here.
                 mapWalkRequest: null,
                 unpaidItems: [],

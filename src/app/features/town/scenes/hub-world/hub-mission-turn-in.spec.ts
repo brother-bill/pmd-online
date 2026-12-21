@@ -27,6 +27,8 @@ import { getStoryQuest, storyQuestToMission } from '../../../story/config/story-
 import { RewardSceneService } from '../../../story/services/reward-scene.service';
 import { StoryQuestService } from '../../../story/services/story-quest.service';
 import { ArrivalTurnInService } from '../../services/mission-turn-in/arrival-turn-in.service';
+import { BoardRecruitOfferService } from '../../services/mission-turn-in/board-recruit-offer.service';
+import { boardRecruit } from '../../lib/missions/board-recruit';
 import { MissionPayoutService, type MissionPayment } from '../../services/mission-turn-in/mission-payout.service';
 import type { TurnInSummaryData } from '../../ui/dialog/turn-in-summary-dialog/turn-in-summary';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
@@ -75,7 +77,7 @@ describe('the square entry: where the turn-in step sits', () => {
             player,
             run: { isActive: () => running },
             homeDeeds: { healGrantedPlot: async () => {}, recoverInterruptedPurchase: async () => null },
-            save: { ensureCampLedger: async () => {} },
+            save: { ensureCampLedger: async () => {}, pruneFreedPokemonRecords: async () => 0 },
             resolveFrozenRun: vi.fn(async () => {
                 order.push('frozen-run');
                 if (options.leavesAtFrozenRun) running = true;
@@ -165,6 +167,23 @@ function questDoc(questId: string, acceptedAt: string): PmdMissionDoc {
     };
 }
 
+/** A finished daily rescue whose "???" is the rescued client (`board-recruit.ts`). */
+function recruitDoc(n: number, target: string): PmdMissionDoc {
+    const base: Mission = { ...generateDailyBoard(TODAY)[0], type: 'rescue', target };
+    for (let i = 0; ; i++) {
+        const mission = { ...base, id: `daily-${TODAY}-${n}-r${i}` };
+        if (boardRecruit(mission) === null) continue;
+        return {
+            id: mission.id,
+            boardDate: TODAY,
+            missionJson: mission as unknown as Record<string, unknown>,
+            status: 'completed',
+            progress: {},
+            acceptedAt: `${TODAY}T0${n}:00:00.000Z`,
+        };
+    }
+}
+
 function rescueDoc(): PmdMissionDoc {
     return { ...dailyDoc(TODAY, 9), id: 'player-rescue-42', boardDate: '', acceptedAt: '2026-11-10T00:00:00.000Z' };
 }
@@ -205,9 +224,13 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
             paidIds.push(doc.id);
             order.push(`pay:${doc.id}`);
             afterPay(doc.id);
-            return { itemNames: mission.reward.item ? [mission.reward.item] : [], crossed: options.crossed ?? [], egg: null, recruit: null };
+            return { itemNames: mission.reward.item ? [mission.reward.item] : [], crossed: options.crossed ?? [], egg: null };
         });
         const showRankUps = vi.fn(async (crossed: readonly RankTier[]) => { order.push(`rank-ups:${crossed.length}`); });
+        const askRecruit = vi.fn(async (offer: { species: string }) => {
+            order.push(`recruit-ask:${offer.species}:walker-held=${walker.held}`);
+            return 'declined' as const;
+        });
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -222,6 +245,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
                 { provide: SyncService, useValue: { completeBoardMission } },
                 { provide: ServerClock, useValue: { gameDay: () => TODAY } },
                 { provide: MissionPayoutService, useValue: { pay, showRankUps } },
+                { provide: BoardRecruitOfferService, useValue: { ask: askRecruit } },
                 { provide: DungeonSpawnTablesService, useValue: { load: options.tables ?? (async () => DUNGEON_SPAWN_TABLES) } },
                 {
                     provide: StoryQuestService,
@@ -280,6 +304,7 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
             walker,
             pay,
             showRankUps,
+            askRecruit,
             completeBoardMission,
             crashReports,
             end: () => { alive = false; },
@@ -417,6 +442,38 @@ describe('ArrivalTurnInService: the turn-in on arrival', () => {
         expect(h.paidIds).toEqual([story.id, first.id, second.id]);
         expect(h.summaries[0].rows).toHaveLength(3);
         expect(h.walker.held).toBe(false);
+    });
+
+    it('a daily rescue whose "???" is its client: the client asks to join only after the summary and rank-ups (owner 2026-12-21)', async () => {
+        const plain = dailyDoc(TODAY, 1);
+        const rescue = recruitDoc(2, 'Togepi');
+        const h = arrival([rescue, plain], { crossed: [RANK_TIERS[1]] });
+        await h.run();
+        expect(h.order).toEqual([
+            `pay:${plain.id}`,
+            `pay:${rescue.id}`,
+            'scene',
+            'scene',
+            'summary:walker-held=true',
+            'rank-ups:2',
+            'recruit-ask:Togepi:walker-held=true',
+        ]);
+        expect(h.askRecruit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ missionId: rescue.id, species: 'Togepi' }));
+        expect(h.walker.held).toBe(false);
+    });
+
+    it('a visit that ends before the ask asks nothing', async () => {
+        const ended = arrival([recruitDoc(3, 'Pichu')]);
+        ended.showRankUps.mockImplementation(async () => { ended.end(); });
+        await ended.run();
+        expect(ended.askRecruit).not.toHaveBeenCalled();
+    });
+
+    it('a job that did not pay (expired) never asks', async () => {
+        const stale = recruitDoc(4, 'Azurill');
+        const tooLate = arrival([{ ...stale, boardDate: TWO_DAYS_AGO }]);
+        await tooLate.run();
+        expect(tooLate.askRecruit).not.toHaveBeenCalled();
     });
 
     it('leaves finished rescues to their own pass', async () => {

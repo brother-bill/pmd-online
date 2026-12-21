@@ -5,7 +5,8 @@ import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'r
 import { addRxPlugin, removeRxDatabase } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { validatedSaveStorage } from './save-validation';
-import { pmdBagMigrations, pmdBagSchema, pmdRunStateSeedsMigration, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionMigrations, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdTradeSchema, pmdInstallSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
+import { RETIRED_SAVE_COLLECTIONS, foldRank, pmdBagMigrations, pmdBagSchema, pmdRunStateSeedsMigration, pmdHomeSchema, pmdLocalSchema, pmdMissionMigrations, pmdMissionSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema } from './database.schema';
+import { localRows, type PmdLocalRow } from './local-rows';
 import type {
     PendingPrize,
     QueuedAcquisition,
@@ -53,19 +54,24 @@ import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watch
 import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection, type SaveReopenOutcome } from './save-database-reopen';
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
 import { SAVE_STORAGE_UNAVAILABLE_REPORT, saveStorageUnavailable, type SaveStorageUnavailable } from './save-storage-unavailable';
-import type { FoldOrphan } from './save-fold';
+import type { FoldOrphan, SaveFold } from './save-fold';
 import { storedDocOnConflict } from './stored-doc-on-conflict';
 import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
 import { RunStateEvents } from './run-state-events';
+export type {
+    PmdFurnitureTransfer,
+    PmdFurnitureTransferDirection,
+    PmdFurnitureTransferOutcome,
+    PmdGrantOutcome,
+    PmdInstall,
+    PmdPendingGrant,
+    PmdTrade,
+    PmdUnlockLedgerRow,
+    QuizAnswer,
+} from './local-row-types';
 import { SAVE_INDEXED_DB } from './save-indexed-db';
 
-export interface QuizAnswer {
-    id: string;
-    questionId: string;
-    selectedOption: number;
-    timestamp: string;
-}
 
 /**
  * Structured story record (doc 14 §8): typed, arc-scoped persistence behind
@@ -290,6 +296,21 @@ export interface PmdRosterEntry {
      */
     look?: number;
     /**
+     * A Spinda's spot seed (schema v17, doc 94 §7): the 32-bit seed, 1 to
+     * 0xFFFFFFFF, its own spot pattern is painted from. Rolled once when a
+     * Spinda joins (`SaveService.addToRoster`, from `crypto`, never the
+     * gameplay stream) unless the caller hands one over, and pinned by
+     * `adoptRegisteredId` before a seal re-keys the entry, so the pattern
+     * never changes. Only Spinda carries one; a Spinda saved before v17 has
+     * none and derives it from its id. Read through `spotSeedOf`
+     * (`shared/lib/sprites/spot-seed.ts`), never raw.
+     *
+     * Travels with the cloud save: `PmdRosterEntrySchema` (pmd-contracts)
+     * declares it, so a push carries it and a restore on another device
+     * paints the same spots.
+     */
+    spotSeed?: number;
+    /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and
      * verified (doc 24 §5), and the only kind that may go back out
@@ -363,145 +384,6 @@ export interface PmdBagEntry {
     stickyQty?: number;
 }
 
-/** How a settled grant ended (pmdPendingGrants, 2026-09-12). */
-export type PmdGrantOutcome = 'bag' | 'storage' | 'declined';
-
-/**
- * One owed item grant. Written before the item is credited so a reload
- * mid-delivery re-offers it instead of losing it; see pmdPendingGrantSchema
- * for why the ledger leads and the credit follows.
- */
-export interface PmdPendingGrant {
-    /** Deterministic, caller-minted: `mission:<docId>:reward`, `rank:6:joy_ribbon`. */
-    id: string;
-    itemId: string;
-    qty: number;
-    /** i18n key suffix under `story.grant.source.*` — the "from where" line. */
-    source?: string;
-    /**
-     * `delivering` is the crash window made readable: the row is claimed and
-     * the item write is in flight. On resume `expectQty` says whether it
-     * landed. See PendingGrantStore.markDelivering.
-     */
-    status: 'queued' | 'delivering' | 'settled';
-    /** While `delivering`, the destination; once settled, how it ended. */
-    outcome?: PmdGrantOutcome;
-    /** What the destination stack should read once the write has landed. */
-    expectQty?: number;
-    createdAt: string;
-    settledAt?: string;
-}
-
-/**
- * One queued unlock, waiting for api-time (owner 2026-09-21). See
- * `pmdUnlockLedgerSchema` for why this is its own collection and why the
- * `id` is minted at grant time rather than at send time.
- *
- * `snapshot` is the contracts' `UnlockPrereqSnapshot`, typed structurally
- * rather than imported so this module keeps its zero dependencies on the
- * shared lib — `UnlockLedgerStore` is the one place that reconciles the two,
- * and the wire schema is what validates the shape on the way out.
- */
-export interface PmdUnlockLedgerRow {
-    /** The eventId the server deduplicates on. */
-    id: string;
-    kind: string;
-    unlockId: string;
-    /** This device's clock at grant time. */
-    occurredAt: string;
-    snapshot: Record<string, unknown>;
-    /** 'queued' = not yet accepted; 'sent' = the server holds it. */
-    status: 'queued' | 'sent';
-    sentAt?: string;
-}
-
-/** Which way a furniture transfer was moving (pmdFurnitureTransfers). */
-export type PmdFurnitureTransferDirection = 'to-home' | 'to-inventory';
-
-/**
- * How an unfinished transfer was closed out on the next load:
- * - `completed`  — both halves had landed; only the settle was missing.
- * - `rolled-back`— neither half had landed; nothing to repair.
- * - `debited`    — the piece was placed but never taken out of the player's
- *                  things; the missing debit was applied.
- * - `credited`   — the piece had left the home but was never handed back;
- *                  the missing credit was applied.
- * - `unplaced`   — the piece was handed back AND still placed; the stale
- *                  placement was removed.
- * - `abandoned`  — the repair itself could not be applied (the copy to debit
- *                  is stuck/locked, or the home write failed). Recorded, not
- *                  retried forever.
- */
-export type PmdFurnitureTransferOutcome =
-    | 'completed'
-    | 'rolled-back'
-    | 'debited'
-    | 'credited'
-    | 'unplaced'
-    | 'abandoned';
-
-/**
- * One in-flight furniture transfer. Written before the first of the
- * transfer's two writes and settled after the second, so a row left `open`
- * names a transfer that was interrupted between them; see
- * pmdFurnitureTransferSchema for why neither half can be assumed.
- */
-/** This install's id (#3524); see pmdInstallSchema. */
-export interface PmdInstall {
-    id: 'main';
-    installId: string;
-    createdAt: string;
-    /** When api-time acknowledged it; null until then. */
-    sentAt?: string | null;
-}
-
-export interface PmdFurnitureTransfer {
-    /** `furniture:<direction>:<instanceId>` — one row per placement moved. */
-    id: string;
-    itemId: string;
-    direction: PmdFurnitureTransferDirection;
-    /** The placement being created ('to-home') or removed ('to-inventory'). */
-    instanceId: string;
-    /** Owned count across bag + storage once the inventory half has landed. */
-    expectOwned: number;
-    status: 'open' | 'settled';
-    outcome?: PmdFurnitureTransferOutcome;
-    createdAt: string;
-    settledAt?: string;
-}
-
-/**
- * One trade this side has put items behind (doc 54 §4.1). Written before
- * any item moves; see pmdTradeSchema for what each fact lets a reload read.
- *
- * Typed structurally, with `phase` a plain string, so this module keeps no
- * dependency on the shared lib: `TradeLedgerService` is the one place that
- * turns a stored row into the trade machine's `TradeLedgerRow`, and it
- * leaves a row it cannot read alone.
- */
-export interface PmdTrade {
-    /** The requester-minted trade id. */
-    id: string;
-    role: 'requester' | 'partner';
-    phase: string;
-    /** The terms hash both sides pressed Ready on. */
-    h: number;
-    /** `[itemId, qty]` pairs: what I give. */
-    out: [string, number][];
-    /** `[itemId, qty]` pairs: what I get. */
-    in: [string, number][];
-    /** Per item of `out`, my bag stack once that row has left. */
-    expectOut: Record<string, number>;
-    /** Every removal of `out` landed; the next step is the grants. */
-    outTaken?: boolean;
-    /** Requester only: the partner's reply key. */
-    peerKey?: string;
-    peerName: string;
-    peerSpecies: string;
-    /** Epoch ms. */
-    createdAt: number;
-    settledAt: number | null;
-}
 
 export type PmdMissionStatus = 'accepted' | 'completed' | 'claimed';
 
@@ -719,6 +601,18 @@ export interface PmdRunState {
      * guest was standing; a record = the guest, as it stood.
      */
     storyGuest?: PmdRunStoryGuest | null;
+    /**
+     * The salt the run's shiny coats rolled on (v20, owner 2026-12-19, epic
+     * #85, `floor-contents.ts`): a resume rolls them on it again, so the
+     * floors keep their shinies. Absent = a row parked before v20, or a run
+     * whose contents replay; its resume rolls the visit's own.
+     */
+    coatSalt?: number;
+    /**
+     * Coat draws on the parked floor whose shiny was knocked out (v20), so
+     * the resume brings them back plain. Absent = none.
+     */
+    coatsTaken?: number[];
     updatedAt: string;
 }
 
@@ -891,18 +785,17 @@ export interface PmdHome {
 }
 
 export interface DatabaseCollections {
-    quizAnswers: RxCollection<QuizAnswer>;
     pmdProgress: RxCollection<PmdProgress>;
     pmdProfile: RxCollection<PmdProfile>;
     pmdRoster: RxCollection<PmdRosterEntry>;
     pmdBag: RxCollection<PmdBagEntry>;
     pmdStorage: RxCollection<PmdBagEntry>;
     pmdMissions: RxCollection<PmdMissionDoc>;
-    pmdPendingGrants: RxCollection<PmdPendingGrant>;
-    pmdUnlockLedger: RxCollection<PmdUnlockLedgerRow>;
-    pmdFurnitureTransfers: RxCollection<PmdFurnitureTransfer>;
-    pmdTrades: RxCollection<PmdTrade>;
-    pmdInstall: RxCollection<PmdInstall>;
+    /**
+     * The local-only rows, one kind per collection it replaced (doc 74):
+     * read and written through `localRows(pmdLocal, kind)`, never directly.
+     */
+    pmdLocal: RxCollection<PmdLocalRow>;
     pmdRunState: RxCollection<PmdRunState>;
     pmdHome: RxCollection<PmdHome>;
     pmdTownRecords: RxCollection<PmdTownRecords>;
@@ -923,21 +816,16 @@ export type OpaqueCollection = RxCollection<Record<string, unknown>>;
  * enforces only at runtime, on a player's machine: a schema at version N needs a
  * strategy for every version 1..N. v6 of pmdTownRecords shipped without one on
  * 2026-09-28 and no existing save could open (RxDB DM4).
+ *
+ * At most 13 of them (`save-collection-cap.spec.ts`): rxdb 17's free tier
+ * opens no more (doc 74 §1). A local-only record is a `pmdLocal` kind, and a
+ * name in `RETIRED_SAVE_COLLECTIONS` is never registered again.
+ *
+ * The logger went unused when `quizAnswers`, whose strategy logged, became a
+ * `pmdLocal` kind (doc 74); the parameter stays for its callers.
  */
-export function saveCollections(logger: Pick<LoggerService, 'info'>) {
+export function saveCollections(_logger?: Pick<LoggerService, 'info'>) {
     return {
-        quizAnswers: {
-            schema: quizAnswerSchema,
-            migrationStrategies: {
-                // Add strategies when you increment schema version
-                1: (oldDoc: unknown) => {
-                    logger.info('Migrating document from v0 to v1:', oldDoc);
-                    return oldDoc;
-                },
-            },
-            // Set to false to handle migrations manually
-            autoMigrate: false,
-        },
         pmdProgress: {
             schema: pmdProgressSchema,
             // v1 added optional firstClearedAt; v2 added optional
@@ -1040,34 +928,14 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // its `items` to `rewardItemIds`; see `pmdMissionMigrations`.
             migrationStrategies: pmdMissionMigrations,
         },
-        // New collection, version 0 — nothing to migrate. A save
-        // that predates it simply arrives with no owed grants,
-        // which is exactly what it had.
-        pmdPendingGrants: {
-            schema: pmdPendingGrantSchema,
-        },
-        // New at version 0 too. A save that predates the unlock audit
-        // ledger arrives with an empty outbox, which is exactly right:
-        // what it already unlocked is what the one-time `baseline`
-        // event states, not a backlog to invent rows for.
-        pmdUnlockLedger: {
-            schema: pmdUnlockLedgerSchema,
-        },
-        // Also new at version 0: a save that predates it arrives with
-        // no in-flight transfers, which is what it had.
-        pmdFurnitureTransfers: {
-            schema: pmdFurnitureTransferSchema,
-        },
-        // New at version 0 as well (doc 54 §4.1): a save that predates
-        // player trade arrives with no trades in flight, which is what
-        // it had.
-        pmdTrades: {
-            schema: pmdTradeSchema,
-        },
-        // New at version 0 (#3524): a save that predates it mints its
-        // install id on its next boot.
-        pmdInstall: {
-            schema: pmdInstallSchema,
+        // New at version 0 (doc 74): the six local-only collections'
+        // rows, one kind each, so the save opens within rxdb 17's cap
+        // of 13. A save that predates it has its six collections folded
+        // in on its first open (`saveFolds()`); a new save starts empty.
+        // A new local-only record is a new kind here, never a new
+        // collection (doc 74 §4.4).
+        pmdLocal: {
+            schema: pmdLocalSchema,
         },
         pmdHome: {
             schema: pmdHomeSchema,
@@ -1116,6 +984,9 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // v19 added optional storyGuest (the story guest standing at the
             // park, bug #7010 — absent means parked before it, which the
             // scene infers)
+            // v20 added optional coatSalt + coatsTaken (a resume keeps the
+            // floors' shiny coats, owner 2026-12-19 — absent means parked
+            // before it, whose resume rolls fresh coats as it always did)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1136,8 +1007,47 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 17: (d: unknown) => d,
                 18: pmdRunStateSeedsMigration,
                 19: (d: unknown) => d,
+                20: (d: unknown) => d,
             },
         },
+    };
+}
+
+/**
+ * The folds that move a pre-merge save's six local-only collections into
+ * `pmdLocal` (doc 74 §5), in `RETIRED_SAVE_COLLECTIONS`' order: quiz,
+ * install, unlock, transfer, trade, grant. Grants go last, so a fold that
+ * fails partway leaves the owed items in their own collection longest.
+ *
+ * Run by `openSaveDatabase` on every open, after the collections are open
+ * and migrated and before `ready`; on a save already folded each one costs
+ * one read of the internal store. They stay in the code for good (§5.6): a
+ * save last opened before the switch can come back months later.
+ */
+export function saveFolds(): SaveFold[] {
+    return RETIRED_SAVE_COLLECTIONS.map(retired => ({
+        from: retired.name,
+        into: 'pmdLocal',
+        kind: retired.kind,
+        ref: row => row['id'] as string,
+        precedence: foldRank(retired.precedence),
+    }));
+}
+
+/**
+ * The schema version of each collection the storage serves, for
+ * `retireMigratedStorage`: this build's collections at their versions, and
+ * every retired collection above any version it was ever stored at. So the
+ * fold's removal of a retired collection (doc 74 §5.2 step 4) deletes its
+ * IndexedDB databases too, as a migration's removal of an old version does,
+ * and a tab still on the pre-merge build is told its save moved (the
+ * "save closed, reload" prompt) rather than left on a collection RxDB took
+ * away under it (doc 74 §5.5).
+ */
+export function saveStorageVersions(creators: Readonly<Record<string, RxCollectionCreator>>): Record<string, number> {
+    return {
+        ...Object.fromEntries(RETIRED_SAVE_COLLECTIONS.map(retired => [retired.name, Number.POSITIVE_INFINITY])),
+        ...Object.fromEntries(Object.entries(creators).map(([name, creator]) => [name, creator.schema.version])),
     };
 }
 
@@ -1255,7 +1165,7 @@ export class DatabaseService {
                     },
                 }),
             ) as RxStorage<unknown, unknown>,
-            Object.fromEntries(Object.entries(this.collectionCreators).map(([name, creator]) => [name, creator.schema.version])),
+            saveStorageVersions(this.collectionCreators),
             name => this.retireDatabase(name),
         ),
         () => this.closedSave.writable(),
@@ -1334,6 +1244,7 @@ export class DatabaseService {
                     name: this.DB_NAME,
                     storage: this.storage,
                     collections: this.collectionCreators,
+                    folds: saveFolds(),
                     onMigrationReset: reset => this.reportMigrationReset(reset),
                     onFoldOrphan: orphan => this.reportFoldOrphan(orphan),
                 }),
@@ -1914,6 +1825,27 @@ export class DatabaseService {
     }
 
     /**
+     * A shiny on the parked floor was knocked out (`coatsTaken`, owner
+     * 2026-12-19): add its coat draw to the parked row, so a reload before
+     * the next quicksave does not stand it up again. Only the row of THIS
+     * run on THIS floor (`runSeed`, `floorNumber`): another run's row, or a
+     * row of a floor already left, is left alone. Resolves whether it wrote.
+     */
+    async noteRunCoatTaken(dungeonId: string, runSeed: number, floorNumber: number, draw: number): Promise<boolean> {
+        const wrote = await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
+            if (!owned()) return false;
+            const { pmdRunState } = await this.collections();
+            const doc = await pmdRunState.findOne(dungeonId).exec();
+            if (!doc || doc.status !== 'active' || doc.runSeed !== runSeed || doc.floorNumber !== floorNumber) return false;
+            const taken = doc.coatsTaken ?? [];
+            if (taken.includes(draw)) return true;
+            await doc.incrementalPatch({ coatsTaken: [...taken, draw].sort((a, b) => a - b) });
+            return true;
+        });
+        return wrote === true;
+    }
+
+    /**
      * Write parked runs another device parked, as they were carried in the
      * cloud save (`SyncService`, before it asks restore-or-keep): each keeps
      * its own `updatedAt`, so it names the same run here as there
@@ -2050,7 +1982,7 @@ export class DatabaseService {
     /** Within full-save replacement: these goods belong to the old local intent. */
     async clearTutorialSkipGrants(): Promise<void> {
         const collections = await this.collections();
-        const docs = await collections.pmdPendingGrants.find().exec();
+        const docs = await localRows(collections.pmdLocal, 'grant').find();
         for (const doc of docs) if (tutorialSkipGrantOwner(doc.id) !== null) await doc.remove();
     }
 
@@ -2113,9 +2045,9 @@ export class DatabaseService {
         // Waits for the open save, like every other read and write: before
         // the first open or during a recreate this was a thrown "Database not
         // initialized".
-        const { quizAnswers } = await this.collections();
+        const { pmdLocal } = await this.collections();
         try {
-            await quizAnswers.insert({
+            await localRows(pmdLocal, 'quiz').insert({
                 id: `${questionId}_${Date.now()}`,
                 questionId,
                 selectedOption,

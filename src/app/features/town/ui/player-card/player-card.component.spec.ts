@@ -76,7 +76,7 @@ const target = (extra: Partial<PlayerCardTarget> = {}, presence: Partial<PlayerC
     figure: null,
     ...extra,
     presence: {
-        name: 'Brave Charizard #4821', species: 'Charizard', shiny: false, accessories: [],
+        name: 'Brave Charizard #4821', species: 'Charizard', shiny: false, accessories: [], fit: {},
         badge: '', rankTier: 3, level: 24, helper: false, ...presence,
     },
 });
@@ -850,7 +850,7 @@ describe('PlayerCardComponent', () => {
             await h.settle();
             h.radio(OWNED_HAT.id, 'hat')!.click();
             await h.settle();
-            expect(draw).toHaveBeenLastCalledWith([OWNED_HAT.id]);
+            expect(draw).toHaveBeenLastCalledWith([OWNED_HAT.id], {});
             expect(figureSrc(h)).toBe(`data:image/png;base64,${OWNED_HAT.id}`);
             expect(h.card.target()!.presence.accessories).toEqual([OWNED_HAT.id]);
             expect(h.wear).toHaveBeenCalledWith('leader-1', [OWNED_HAT.id]);
@@ -873,6 +873,28 @@ describe('PlayerCardComponent', () => {
             expect(h.card.target()!.presence.accessories).toEqual([]);
             expect(figureSrc(h)).toBe('data:image/png;base64,bare');
             expect(h.popover()!.querySelector('[role="status"]')!.textContent).toContain('story.player-card.look.save-error');
+        });
+
+        it('a hat swapped for another keeps the saved nudge, and a failed save puts the nudge back with the look (parent #7316)', async () => {
+            const hat = { hat: { x: 2, y: -1, rotation: 15, layer: 'behind' as const } };
+            const h = await setup({ owned: [OWNED_HAT.id] });
+            const draw = figures();
+            await h.open(own({ accessories: [FREE_HAT.id], fit: hat }), 'key', draw);
+            expect(draw).toHaveBeenLastCalledWith([FREE_HAT.id], hat);
+            h.editLook()!.click();
+            await h.settle();
+            h.radio(OWNED_HAT.id, 'hat')!.click();
+            await h.settle();
+            expect(draw).toHaveBeenLastCalledWith([OWNED_HAT.id], hat);
+            expect(h.card.target()!.presence.fit).toEqual(hat);
+            // "No hat" drops the nudge; the save fails, so the hat comes back nudged.
+            h.wearResults.push(false);
+            h.radio('', 'hat')!.click();
+            await h.settle();
+            expect(draw).toHaveBeenCalledWith([], {});
+            expect(h.card.target()!.presence.accessories).toEqual([OWNED_HAT.id]);
+            expect(h.card.target()!.presence.fit).toEqual(hat);
+            expect(draw).toHaveBeenLastCalledWith([OWNED_HAT.id], hat);
         });
 
         it('a wardrobe that cannot be read leaves Edit look shut, and says so', async () => {

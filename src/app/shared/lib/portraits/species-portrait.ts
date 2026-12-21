@@ -3,6 +3,9 @@ import type { ArrivedFormName } from '../pokemon-data';
 import { loadPmdDex } from '../pokemon-data/pmd-generations';
 import type { PortraitLoaderService } from './portrait-loader.service';
 import { pickStaticPortrait } from './portrait-pick';
+import { spotSeedOf } from '../sprites/spot-seed';
+import { browserSpotPortraitRaster, paintedSpotPortraitUrl, spotPortraitCoat } from './spot-portrait';
+import type { SpotPortraitRaster } from './spot-portrait';
 
 /** The slice of `PortraitLoaderService` a static species portrait needs. */
 export type SpeciesPortraitSource = Pick<
@@ -43,6 +46,12 @@ export interface PortraitSubject {
     readonly arrivedAs: ArrivedFormName | null;
     /** The altcolor form its look draws (`lookForm`), null for its usual colors. */
     readonly look: string | null;
+    /**
+     * A Spinda's spot seed (doc 94 §8, `spotSeedOf`): its portrait is painted
+     * with its own spots, as its sprite is. Null for every other species, and
+     * for a Spinda nobody has (`speciesPortrait`), which wears the stock art.
+     */
+    readonly spotSeed: number | null;
     readonly [PORTRAIT_SUBJECT]: true;
 }
 
@@ -58,9 +67,15 @@ export interface PortraitPokemon {
     readonly look?: number | null;
     /** The look a peer's presence carries (`PeerPresence.lk`, 0 = usual). */
     readonly lk?: number | null;
+    /** A Spinda's spot seed (`PmdRosterEntry.spotSeed`, v17). */
+    readonly spotSeed?: number | null;
+    /** Its roster id, which an unseeded Spinda's spots derive from (`spotSeedOf`). */
+    readonly id?: string;
+    /** The spot seed a peer's presence carries (presence `sp`, doc 94 §7). */
+    readonly sp?: number | null;
 }
 
-/** A Pokémon's own portrait: its species, its coat, the form it arrived as and its look. */
+/** A Pokémon's own portrait: its species, its coat, the form it arrived as, its look and its spots. */
 export function portraitOf(pokemon: PortraitPokemon): PortraitSubject {
     const shiny = pokemon.shiny === true || pokemon.shiny === 1;
     return {
@@ -68,6 +83,7 @@ export function portraitOf(pokemon: PortraitPokemon): PortraitSubject {
         shiny,
         arrivedAs: pokemon.arrivedAs ?? null,
         look: lookForm({ species: pokemon.species, shiny, look: pokemon.look ?? pokemon.lk }),
+        spotSeed: spotSeedOf({ species: pokemon.species, id: pokemon.id, spotSeed: pokemon.spotSeed ?? pokemon.sp }),
     } as PortraitSubject;
 }
 
@@ -78,14 +94,15 @@ export function portraitOf(pokemon: PortraitPokemon): PortraitSubject {
  * `portraitOf`, or its coat is lost.
  */
 export function speciesPortrait(species: string): PortraitSubject {
-    return { species, shiny: false, arrivedAs: null, look: null } as PortraitSubject;
+    return { species, shiny: false, arrivedAs: null, look: null, spotSeed: null } as PortraitSubject;
 }
 
-/** A stable key for a subject: species, coat, the form it is drawn in and its look. */
+/** A stable key for a subject: species, coat, the form it is drawn in, its look and its spots. */
 export function portraitSubjectKey(subject: PortraitSubject): string {
     const form = arrivedFormVariant(subject.species, subject.arrivedAs);
     const look = !form && subject.look ? `:look:${subject.look}` : '';
-    return `${subject.species}${subject.shiny ? ':shiny' : ''}${form ? `:form:${form}` : ''}${look}`;
+    const spots = subject.spotSeed !== null ? `:spots:${subject.spotSeed}` : '';
+    return `${subject.species}${subject.shiny ? ':shiny' : ''}${form ? `:form:${form}` : ''}${look}${spots}`;
 }
 
 /**
@@ -142,18 +159,26 @@ export function speciesArtKey(status: SpeciesArtStatus): string {
  * `null`, and the caller keeps its "?" placeholder. Never the Substitute's
  * own portrait (0000), which is a Bulbasaur labelled NORMAL. The loader
  * caches and dedupes, so asking twice is cheap.
+ *
+ * A Spinda with a spot seed gets its own spots (doc 94 §8): the stock face,
+ * painted from the seed onto a canvas (`spot-portrait.ts`, where the cache
+ * and its revoke policy are written down) and handed back as an object URL,
+ * painted once per subject key. Any failure there is the stock face.
+ * `raster` is the canvas half, which a spec replaces.
  */
 export async function loadSpeciesPortraitUrl(
     portraits: SpeciesPortraitSource,
     subject: PortraitSubject,
+    raster: SpotPortraitRaster = browserSpotPortraitRaster,
 ): Promise<string | null> {
-    return (await loadSpeciesArt(portraits, subject)).url;
+    return (await loadSpeciesArt(portraits, subject, raster)).url;
 }
 
 /** `loadSpeciesPortraitUrl` and the art status the same lookup answers. */
 export async function loadSpeciesArt(
     portraits: SpeciesPortraitSource,
     subject: PortraitSubject,
+    raster: SpotPortraitRaster = browserSpotPortraitRaster,
 ): Promise<SpeciesArt> {
     // The species lookups read the Pokémon dex, a chunk of its own (PMD-04).
     // This helper also runs in front of the front door (the title screen's
@@ -164,11 +189,15 @@ export async function loadSpeciesArt(
     } catch {
         return { url: null, status: null };
     }
-    const url = await portraitUrl(portraits, subject);
+    const url = await portraitUrl(portraits, subject, raster);
     return { url, status: speciesArtStatus(getPMDSpriteInfo(subject.species).hasSprite, url !== null) };
 }
 
-async function portraitUrl(portraits: SpeciesPortraitSource, subject: PortraitSubject): Promise<string | null> {
+async function portraitUrl(
+    portraits: SpeciesPortraitSource,
+    subject: PortraitSubject,
+    raster: SpotPortraitRaster,
+): Promise<string | null> {
     const wanted = portraitVariantsFor(subject.species, {
         shiny: subject.shiny,
         arrivedAs: subject.arrivedAs,
@@ -182,7 +211,15 @@ async function portraitUrl(portraits: SpeciesPortraitSource, subject: PortraitSu
         if (!pick) return null;
         const { variant, trait } = pick;
         await portraits.preloadTraits(wanted.dexId, variant, [trait]);
-        return portraits.buildImageUrl(wanted.dexId, variant, trait);
+        const stockUrl = portraits.buildImageUrl(wanted.dexId, variant, trait);
+        if (subject.spotSeed === null) return stockUrl;
+        const coat = spotPortraitCoat(variant.path, subject.look);
+        const spotted = await paintedSpotPortraitUrl(portraits, portraitSubjectKey(subject), subject.spotSeed, {
+            stockUrl,
+            emotion: trait,
+            coat,
+        }, raster);
+        return spotted ?? stockUrl;
     } catch {
         return null;
     }

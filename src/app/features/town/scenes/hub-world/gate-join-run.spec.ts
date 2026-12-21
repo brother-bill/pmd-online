@@ -76,6 +76,7 @@ function standIn(options: StandInOptions = {}) {
         setHostFirstClear: vi.fn(),
         setPartyStory: vi.fn(),
         setContentsSalt: vi.fn(),
+        setCoatSalt: vi.fn(),
         setRunInstanceId: vi.fn(),
         setPartyVotesEnabled: vi.fn(),
         markFollowingParty: vi.fn(),

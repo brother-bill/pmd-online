@@ -2006,7 +2006,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Guts: {
         name: 'Guts',
-        description: 'While it has a harmful status, its physical hits deal double damage, and a burn does not weaken them.',
+        description: 'While it has a harmful status, its physical hits deal double damage, and a burn does not weaken any of its hits.',
         mechanic: { kind: 'smogonDamage' },
     },
     'Huge Power': {
@@ -2563,6 +2563,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Mega Launcher': {
         name: 'Mega Launcher',
         description: 'Its pulse moves, such as Dark Pulse and Aura Sphere, deal 1.5 times their damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    // Gallade's second ability since #7033 (today's pair for Gen 1-4).
+    Sharpness: {
+        name: 'Sharpness',
+        description: 'Its slicing moves, such as Leaf Blade and Night Slash, deal 1.5 times their damage.',
         mechanic: { kind: 'smogonDamage' },
     },
     'Sheer Force': {

@@ -22,6 +22,7 @@ import { pullPageTrigger } from '../../../../../testing/fake-gamepad';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { PmdCursorListDirective } from '../../../../shared/components/cursor-list/pmd-cursor-list.directive';
 import { Scenes } from '../../../../shared/enums/scenes';
+import { getItemDef } from '../../../../shared/config/item-registry';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
 import { StatusPanelDialogComponent } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
 import { TeamManagementDialogComponent } from '../../../dungeon/ui/dialog/team-management-dialog/team-management-dialog.component';
@@ -43,6 +44,8 @@ import { ISSUE_REPORT_DIALOG } from '../../../../core/dialogs/issue-report.dialo
 import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { TownTravelService, type TownTravelRow } from '../../services/town-travel.service';
 import { TOWN_TRAVEL_STOPS, isTravelStopHere } from '../../config/town-travel';
+import { CARRIED_EGG } from '../../../../core/services/town-ledger/carried-egg';
+import type { EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
 
 const MOVES = ['Tackle', 'Growl', 'Ember', 'Quick Attack'];
 
@@ -115,6 +118,8 @@ function harness(options: {
     online?: boolean;
     /** The Travel page's rows; none when absent. */
     travelRows?: (sceneKey: string | undefined) => Promise<readonly TownTravelRow[]>;
+    /** The save's egg item bindings (doc 91 §6); the token's default (none) when absent. */
+    itemBindings?: EggItemBinding[];
 }) {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
@@ -177,6 +182,13 @@ function harness(options: {
         } },
         { provide: ONLINE_FEATURES, useValue: options.online ?? true },
         { provide: TownTravelService, useValue: { rows: options.travelRows ?? (async () => []) } },
+        ...(options.itemBindings
+            ? [{ provide: CARRIED_EGG, useValue: {
+                walking: async () => null,
+                addSteps: async () => null,
+                itemBindings: async () => options.itemBindings,
+            } }]
+            : []),
     ] });
     return TestBed.createComponent(HubMenuComponent);
 }
@@ -394,6 +406,47 @@ describe('hub menu — Bag counter', () => {
             expect(counter.querySelector('[aria-hidden="true"]')!.textContent!.trim()).toBe('capacity.bag:7/20');
             expect(counter.querySelector('.sr-only')!.textContent!.trim()).toBe('capacity.aria.bag:7/20');
             expect(root.querySelectorAll('.item-entry')).toHaveLength(3);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+describe('hub menu — Bag rows (doc 85 BM-4)', () => {
+    it("draws each item's sprite beside its name, and the button still reads name and count", async () => {
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            bag: [
+                { itemId: 'oran_berry', qty: 3 },
+                { itemId: 'blast_seed', qty: 1 },
+            ],
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            await fixture.whenStable();
+            const bagRow = () =>
+                [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.hub_menu.bag')!;
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(bagRow().disabled).toBe(false);
+            });
+            bagRow().click();
+            fixture.detectChanges();
+            const rows = [...root.querySelectorAll<HTMLElement>('.item-entry')];
+            expect(rows).toHaveLength(2);
+            rows.forEach((row, i) => {
+                const id = ['oran_berry', 'blast_seed'][i];
+                expect(row.querySelector('app-bag-row .art img')?.getAttribute('src'), id).toContain(
+                    `item/${getItemDef(id)!.texture}.png`,
+                );
+                // The town Bag's box is the text's size: no fixed px (owner 2026-12-20)
+                expect(row.querySelector<HTMLElement>('app-bag-row')!.style.getPropertyValue('--bag-row-art')).toBe('');
+                // The art is aria-hidden with alt="": the name from content is unchanged
+                expect(row.querySelector('app-bag-row .art')?.getAttribute('aria-hidden')).toBe('true');
+            });
+            expect(rows[0].textContent?.replace(/\s+/g, '')).toBe(`${getItemDef('oran_berry')!.name}×3`.replace(/\s+/g, ''));
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();
@@ -2479,5 +2532,84 @@ describe('hub menu — Travel', () => {
             fixture.destroy();
             TestBed.resetTestingModule();
         }
+    });
+});
+
+/**
+ * An exclusive item's Bag row (doc 88 §6, EX-1f): a "works from the bag"
+ * marker in glyph AND word, the word in the row's accessible name, and an
+ * Info line naming who on the saved team it helps, by the bag hook's test.
+ * The party is `PARTY`: Bulbasaur leads, Charmander follows.
+ */
+describe('hub menu — exclusive items in the Bag', () => {
+    async function openBag(bag: { itemId: string; qty: number }[], itemBindings?: EggItemBinding[]) {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), bag, instant: enInstant, itemBindings });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        key('Escape');
+        await fixture.whenStable();
+        const bagRow = () =>
+            [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'Bag')!;
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(bagRow().disabled).toBe(false);
+        });
+        bagRow().click();
+        fixture.detectChanges();
+        const rows = () => [...root.querySelectorAll<HTMLElement>('.item-entry')];
+        // The item box's Helps line, then its description: what the info
+        // line used to say, in that order (doc 85 §4 put the box in its place).
+        const boxLine = (part: string) => root.querySelector(`app-item-box .${part}`)?.textContent?.trim() ?? '';
+        const info = () => [boxLine('helps'), boxLine('desc')].filter(Boolean).join(' ');
+        return { fixture, root, key, rows, info };
+    }
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('marks an exclusive row with the glyph and the word, and only that row', async () => {
+        const view = await openBag([{ itemId: 'oran-berry', qty: 1 }, { itemId: 'grass_silk', qty: 1 }]);
+        const [berry, silk] = view.rows();
+        expect(berry.querySelector('app-bag-row .mark.exclusive')).toBeNull();
+        const mark = silk.querySelector('app-bag-row .mark.exclusive')!;
+        expect(mark.textContent).toContain('🎒');
+        expect(mark.textContent).toContain('Works from bag');
+        // The glyph stays out of the accessible name; the word is in it.
+        expect(mark.querySelector('[aria-hidden="true"]')!.textContent).toBe('🎒');
+        expect(silk.getAttribute('aria-label')).toBe('Grass Silk, 1, Works from bag');
+        expect(berry.getAttribute('aria-label')).not.toMatch(/works from bag/i);
+        view.fixture.destroy();
+    });
+
+    it('names who on the team it helps, first, before the item text', async () => {
+        const view = await openBag([
+            { itemId: 'grass_silk', qty: 1 },
+            { itemId: 'red_silk', qty: 1 },
+            { itemId: 'blue_silk', qty: 1 },
+        ]);
+        expect(view.info().startsWith('Helps: Bulbasaur. An exclusive item.')).toBe(true);
+        view.key('ArrowDown');
+        expect(view.info().startsWith('Helps: Charmander. ')).toBe(true);
+        view.key('ArrowDown');
+        expect(view.info().startsWith('Helps nobody on this team. ')).toBe(true);
+        view.fixture.destroy();
+    });
+
+    it("helps with an egg item only the Pokémon it hatched with", async () => {
+        // Bulbasaur's own egg item would be bound to its roster id; a Yellow
+        // Jewel is Elekid's, and nobody on this team hatched with one.
+        const unbound = await openBag([{ itemId: 'yellow_jewel', qty: 1 }]);
+        expect(unbound.info().startsWith('Helps nobody on this team. ')).toBe(true);
+        unbound.fixture.destroy();
+        TestBed.resetTestingModule();
+
+        // Bound to a team member whose species it is not for: still nobody.
+        const wrongSpecies = await openBag([{ itemId: 'yellow_jewel', qty: 1 }], [
+            { itemId: 'yellow_jewel', rosterId: 'lead' },
+        ]);
+        expect(wrongSpecies.info().startsWith('Helps nobody on this team. ')).toBe(true);
+        wrongSpecies.fixture.destroy();
     });
 });

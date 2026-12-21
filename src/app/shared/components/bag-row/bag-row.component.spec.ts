@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../core/services/asset.service';
-import { tmItemId } from '../../config/item-registry';
+import { getItemDef, tmItemId } from '../../config/item-registry';
 import { BAG_ROW_ART_PX } from '../../config/list-rows.config';
 import { TypeIconSheetService } from '../type-icon/type-icon-sheet.service';
 import { BagRowComponent } from './bag-row.component';
@@ -31,6 +31,7 @@ class HostComponent {
 const WORDS: Record<string, string> = {
     'story.bag.sticky.marker': 'Stuck',
     'story.bag.row.town': 'Usable',
+    'story.bag.exclusive.marker': 'Works from bag',
 };
 
 describe('BagRowComponent (doc 85 §4)', () => {
@@ -116,5 +117,59 @@ describe('BagRowComponent (doc 85 §4)', () => {
     it('carries no type badge on an item that is not a TM', () => {
         const { row } = render();
         expect(row.querySelector('app-type-icon')).toBeNull();
+    });
+
+    it('marks an exclusive item (doc 88 §6) with its glyph AND its word, the glyph hidden', () => {
+        const { row, parts } = render(host => {
+            host.itemId.set('grass_silk');
+            host.name.set('Grass Silk');
+            host.count.set(1);
+        });
+        expect(parts()).toEqual(['art', 'name', 'mark', 'marks', 'count']);
+        const mark = row.querySelector<HTMLElement>('.mark.exclusive')!;
+        const glyph = mark.querySelector<HTMLElement>('.glyph')!;
+        expect(glyph.textContent).toBe('🎒');
+        expect(glyph.getAttribute('aria-hidden')).toBe('true');
+        expect(mark.textContent!.replace('🎒', '').trim()).toBe('Works from bag');
+    });
+
+    it('carries no exclusive marker on an item that is not exclusive', () => {
+        const { row } = render();
+        expect(row.querySelector('.mark.exclusive')).toBeNull();
+    });
+
+    it('keeps the quick slot chip and the other host marks after the markers, before the count', () => {
+        const { row, parts } = render(host => {
+            host.itemId.set('grass_silk');
+            host.sticky.set(true);
+        });
+        // Sticky, then works from the bag, then what the host projects.
+        expect(parts()).toEqual(['art', 'name', 'mark', 'mark', 'marks', 'count']);
+        expect([...row.querySelectorAll('.mark')].map(mark => mark.classList[1])).toEqual(['sticky', 'exclusive']);
+        expect(row.querySelector('.marks .host-mark')!.textContent).toBe('Slot 2');
+    });
+
+    it('draws the item’s own sprite, hidden, in the art box', () => {
+        const { row } = render();
+        expect(row.querySelector('.art img')?.getAttribute('src')).toBe(`https://cdn.test/item/${getItemDef('oran_berry')!.texture}.png`);
+        expect(row.querySelector('.art img')?.getAttribute('alt')).toBe('');
+    });
+
+    it('keeps an empty box for an id with no art, so every row is one height', () => {
+        const { row } = render(host => host.itemId.set('no_such_item'));
+        expect(row.querySelector('.art')).not.toBeNull();
+        expect(row.querySelector('.art app-item-icon')).toBeNull();
+    });
+
+    it('keeps the box and drops the sprite when every link fails, and tries again for the next id', () => {
+        const { fixture, row } = render();
+        row.querySelector('.art img')!.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(row.querySelector('.art')).not.toBeNull();
+        expect(row.querySelector('.art app-item-icon')).toBeNull();
+
+        fixture.componentInstance.itemId.set('pecha_berry');
+        fixture.detectChanges();
+        expect(row.querySelector('.art img')?.getAttribute('src')).toBe(`https://cdn.test/item/${getItemDef('pecha_berry')!.texture}.png`);
     });
 });

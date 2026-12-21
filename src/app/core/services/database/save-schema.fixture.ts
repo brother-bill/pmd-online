@@ -20,11 +20,6 @@ export interface SaveSchemaFixtureEntry {
 }
 
 export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
-    "quizAnswers": {
-        "version": 1,
-        "fingerprint": "b8c270c8",
-        "previous": null
-    },
     "pmdProgress": {
         "version": 2,
         "fingerprint": "196606ce",
@@ -158,13 +153,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRoster": {
-        "version": 16,
-        "fingerprint": "d3f31f87",
+        "version": 17,
+        "fingerprint": "28154de7",
         "previous": {
-            "version": 15,
-            "commit": "7cc29679",
+            "version": 16,
+            "commit": "d7c03491",
             "schema": {
-                "version": 15,
+                "version": 16,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -307,6 +302,11 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                             "type": "string",
                             "maxLength": 32
                         }
+                    },
+                    "look": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9
                     }
                 },
                 "required": [
@@ -586,31 +586,6 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
             }
         }
     },
-    "pmdPendingGrants": {
-        "version": 0,
-        "fingerprint": "5f84ef4e",
-        "previous": null
-    },
-    "pmdUnlockLedger": {
-        "version": 0,
-        "fingerprint": "efb90e3a",
-        "previous": null
-    },
-    "pmdFurnitureTransfers": {
-        "version": 0,
-        "fingerprint": "5eee2a84",
-        "previous": null
-    },
-    "pmdTrades": {
-        "version": 0,
-        "fingerprint": "641084dd",
-        "previous": null
-    },
-    "pmdInstall": {
-        "version": 0,
-        "fingerprint": "990aa3bb",
-        "previous": null
-    },
     "pmdHome": {
         "version": 2,
         "fingerprint": "840dda54",
@@ -661,13 +636,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRunState": {
-        "version": 19,
-        "fingerprint": "c17e0d46",
+        "version": 20,
+        "fingerprint": "03b27d3e",
         "previous": {
-            "version": 18,
-            "commit": "d5c484f8",
+            "version": 19,
+            "commit": "f9db6e30",
             "schema": {
-                "version": 18,
+                "version": 19,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -936,6 +911,65 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                             "null"
                         ]
                     },
+                    "storyGuest": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "additionalProperties": false,
+                        "properties": {
+                            "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 64
+                            },
+                            "level": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 100
+                            },
+                            "hp": {
+                                "type": "number",
+                                "minimum": 0
+                            },
+                            "maxHp": {
+                                "type": "number",
+                                "minimum": 1
+                            },
+                            "moves": {
+                                "type": "array",
+                                "maxItems": 4,
+                                "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 64
+                                }
+                            },
+                            "pp": {
+                                "type": "array",
+                                "maxItems": 4,
+                                "items": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                }
+                            },
+                            "moveLinks": {
+                                "type": "array",
+                                "maxItems": 3,
+                                "items": {
+                                    "type": "boolean"
+                                }
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "level",
+                            "hp",
+                            "maxHp",
+                            "moves",
+                            "pp"
+                        ]
+                    },
                     "updatedAt": {
                         "type": "string"
                     }
@@ -952,6 +986,11 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                 ]
             }
         }
+    },
+    "pmdLocal": {
+        "version": 0,
+        "fingerprint": "9b2343d4",
+        "previous": null
     }
 };
 

@@ -73,6 +73,7 @@ export {
     megaStoneId,
     resolveMega,
     megaEligibility,
+    megaFormeByDisplayName,
     megaFormeByName,
     megaFormeByStone,
 } from './pmd-mega';
@@ -187,6 +188,8 @@ export type {
     MoveMechanicsOverride,
     MoveSelfKo,
     MoveTrap,
+    StageRider,
+    StageSteps,
 } from './move-rules/move-rule';
 export { MOVE_MECHANIC_CATEGORIES } from './move-rules/move-rule';
 export { expectedHitCount, rollHitCount, strikeDamageFactor } from './move-rules/multi-hit';
@@ -229,6 +232,7 @@ export {
     COUNTER_EFFECTS,
     REACTIVE_STATE_RULES,
     REACTIVE_STATES,
+    answersWithStrike,
     counterEffect,
     isStoringMove,
     reflectedShare,

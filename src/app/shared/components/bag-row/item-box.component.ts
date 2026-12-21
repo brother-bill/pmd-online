@@ -26,7 +26,8 @@ export const ITEM_BOX_LINES = 5;
 /**
  * The item under the cursor, in detail (doc 85 §4), display only: the
  * sprite at `ITEM_BOX_ART_PX`, then, in order, the name, the category as a
- * word (`ITEM_CATEGORY_WORD_KEYS`), what the item does (`describeItem`'s
+ * word (`ITEM_CATEGORY_WORD_KEYS`), who an exclusive item helps (doc 88
+ * §6), what the item does (`describeItem`'s
  * registry English, `lang="en"`), and for a TM its move's type chip,
  * category and power and the host's line about who in the party can learn
  * it, then the host's town cue.
@@ -66,6 +67,9 @@ export const ITEM_BOX_LINES = 5;
                 <span class="category">{{ t(key) }}</span>
                 }</span
             >
+            @if (helps()) {
+            <span class="line helps">{{ helps() }}</span>
+            }
             <span class="desc" lang="en" [style.--item-box-desc-lines]="descLines()">{{ description() }}</span>
             @if (tm(); as tm) {
             <span class="line tm"
@@ -160,6 +164,7 @@ export const ITEM_BOX_LINES = 5;
                 margin-left: 0.4em;
             }
 
+            .helps,
             .learners,
             .town {
                 color: var(--pmd-ok);
@@ -174,6 +179,12 @@ export class ItemBoxComponent {
     readonly name = input.required<string>();
     /** What it does (`describeItem`), registry English. */
     readonly description = input('');
+    /**
+     * An exclusive item's "Helps: …" line (doc 88 §6), translated, or '' for
+     * any other item. Right under the name, so the description never pushes
+     * it out of the box.
+     */
+    readonly helps = input('');
     /** A TM's "who can learn it" line, translated, or '' for none. */
     readonly learners = input('');
     /** The town cue, translated, or '' outside town and for an item town cannot use. */
@@ -193,6 +204,7 @@ export class ItemBoxComponent {
     /** The description's share: whatever lines the name, the TM facts, the learners and the cue leave. */
     protected readonly descLines = computed(() => {
         let used = 1;
+        if (this.helps()) used += 1;
         if (this.tm()) used += this.learners() ? 2 : 1;
         if (this.townHint()) used += 1;
         return Math.max(1, ITEM_BOX_LINES - used);

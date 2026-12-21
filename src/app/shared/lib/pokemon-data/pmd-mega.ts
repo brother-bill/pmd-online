@@ -7,8 +7,11 @@ import { pmdGenerations as gens } from './pmd-generations';
  * — the mega stone. We surface them as a held-item "mode switch": the
  * LEADER holding its own stone may Mega Evolve from the dungeon menu (the
  * turn's action, for the rest of the run), and it ends if the stone comes
- * off. Only the leader Mega Evolves (owner, 2026-12-04): a party ally
- * holding its own stone stays in its base form.
+ * off. The action is only the leader's, but the Mega is its member's for
+ * the expedition (owner, 2026-12-20, replacing 2026-12-04's "only the
+ * leader is ever Mega"): it stays through a leader switch, so the whole
+ * party can be Mega at once, each one Mega Evolved while it led. A party
+ * ally that never led stays in its base form whatever it holds.
  *
  * Nothing here has a runtime cost beyond one dex sweep, on the first read
  * (not at module load: the dex is a chunk the front door awaits, PMD-04).
@@ -162,6 +165,16 @@ export function megaFormeByStone(stoneId: string | null | undefined): MegaForme 
  */
 export function megaFormeByName(baseSpecies: string, forme: string): MegaForme | undefined {
     return megaTables().byBase.get(normSpecies(baseSpecies))?.find(m => m.forme === forme);
+}
+
+/**
+ * A mega forme by its base species and display name ("Charizard" + "Mega
+ * Charizard X"): what a teammate's `megaEvolve` cue names (`PeerCue.forme`),
+ * since the cue was written for the log line. Undefined for a name that is
+ * not one of that species' Megas.
+ */
+export function megaFormeByDisplayName(baseSpecies: string, displayName: string): MegaForme | undefined {
+    return megaTables().byBase.get(normSpecies(baseSpecies))?.find(m => m.displayName === displayName);
 }
 
 /** Loose species match — dex base names vs roster species (case/spacing). */

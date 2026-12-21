@@ -22,6 +22,11 @@ import { join, relative } from 'node:path';
  *  3. Nothing outside the portrait library reads a portrait manifest or
  *     builds a portrait URL by hand, except the files below, each of which
  *     resolves its coat itself.
+ *
+ * A Spinda's spots (doc 94 §8) ride on the subject too: `portraitOf` reads
+ * its seed (`spotSeedOf`) and `loadSpeciesPortraitUrl` paints them. A file
+ * below that builds its portrait by hand gets SpriteCollab's stock spots,
+ * and its reason says so.
  */
 
 /** File (under src/app) → why its `speciesPortrait` faces have no coat. */
@@ -54,15 +59,15 @@ const SPECIES_ONLY: Readonly<Record<string, string>> = {
 /** File (under src/app) → how it resolves the coat without the portrait library's helpers. */
 const OWN_RESOLVERS: Readonly<Record<string, string>> = {
     'features/multiplayer/lib/emote/emote-portrait.ts':
-        "the emote bubble: the sprite's coat through `pickCoatVariant` (`PMDAnimationDriver.portraitCoat`)",
+        "the emote bubble: the sprite's coat through `pickCoatVariant` (`PMDAnimationDriver.portraitCoat`); a Spinda's spots stay stock",
     'features/multiplayer/ui/emote-preview/emote-preview-art.service.ts':
-        "the Wares counter's emote preview: the leader's coat and form through `portraitVariantsFor`",
+        "the Wares counter's emote preview: the leader's coat and form through `portraitVariantsFor`; a Spinda's spots stay stock",
     'features/story/ui/dialog/story-text-dialog/story-text-dialog.component.ts':
-        "the story box: the speaker's coat through `getFace` / `peekFace`",
+        "the story box: the speaker's coat through `getFace` / `peekFace`; a speaker's Spinda wears stock spots",
     'features/town/ui/dialog/table-dialog/table-dialog.component.ts':
         'board pieces and memory cards: species art by dex number, no Pokémon behind them',
     'features/dev-tools/ui/dialog/sprite-viewer-dialog/sprite-viewer-extras.component.ts':
-        'the sprite viewer: the variant on the stage, chosen by hand',
+        'the sprite viewer: the variant on the stage, chosen by hand, in stock spots',
 };
 
 /** A hand-built portrait: reading a manifest's variants or building a file's URL. */

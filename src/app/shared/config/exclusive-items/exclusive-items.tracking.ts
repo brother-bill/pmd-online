@@ -23,18 +23,50 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
  * more items than this are unbuilt (an implementation was removed, or the
  * source table grew) and when fewer are (lower it to the new count).
  */
-export const EXCLUSIVE_ITEMS_NOT_BUILT = 910;
+export const EXCLUSIVE_ITEMS_NOT_BUILT = 309;
 
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when
  * its bag hook lands (doc 88 §8, EX-1 and after); a registry row whose kind
- * is not here is not built, and the spec says so.
+ * is not here is not built, and the spec says so. EX-1a gave EX-1's ten
+ * kinds their 629 registry rows (`EXCLUSIVE_ITEM_DEFS`). EX-1b built the bag
+ * hook (`features/dungeon/lib/exclusive/`) and wired its two stat kinds:
+ * 390 items, 360 `statBoost` (the Fairy family's two among them) and 30
+ * `maxHpBoost` (four of them egg items). EX-1c wired the five defensive
+ * kinds, ability mechanics the bag hands to the ability engine
+ * (`exclusive-mechanics.ts`): 211 items, 176 `typeAbsorb`, 19
+ * `statusImmunity`, 11 `critImmunity`, 4 `extraPpCost` and 1
+ * `statDropImmunity`.
  */
-export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([]);
+export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
+    'statBoost',
+    'maxHpBoost',
+    'typeAbsorb',
+    'statusImmunity',
+    'critImmunity',
+    'statDropImmunity',
+    'extraPpCost',
+]);
 
 /**
  * Built items checked in play, by source name, with the spec that checks
  * each one (a path from the app root). The spec fails on a name that is not
  * built or a path that does not exist.
  */
-export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {};
+export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {
+    // EX-1b: a representative of each case the bag hook decides, driven
+    // through a real turn engine.
+    'Grass Silk': 'src/app/features/dungeon/lib/exclusive/exclusive-bag-hook.engine.spec.ts',
+    'Grass Dust': 'src/app/features/dungeon/lib/exclusive/exclusive-bag-hook.engine.spec.ts',
+    'Scizor Wing': 'src/app/features/dungeon/lib/exclusive/exclusive-bag-hook.engine.spec.ts',
+    'Leafy Tie': 'src/app/features/dungeon/lib/exclusive/exclusive-bag-hook.engine.spec.ts',
+    'Yellow Jewel': 'src/app/features/dungeon/lib/exclusive/exclusive-bag-hook.engine.spec.ts',
+    // EX-1c: one item per defensive kind, given by a real turn engine's bag
+    // hook and met by a real strike or status application.
+    'Red Armlet': 'src/app/features/dungeon/lib/exclusive/exclusive-defensive-kinds.verified.spec.ts',
+    'Wool Bow': 'src/app/features/dungeon/lib/exclusive/exclusive-defensive-kinds.verified.spec.ts',
+    'Life Ring': 'src/app/features/dungeon/lib/exclusive/exclusive-defensive-kinds.verified.spec.ts',
+    'Impish Band': 'src/app/features/dungeon/lib/exclusive/exclusive-defensive-kinds.verified.spec.ts',
+    'Tuft Bow': 'src/app/features/dungeon/lib/exclusive/exclusive-defensive-kinds.verified.spec.ts',
+    'Silver Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-defensive-kinds.verified.spec.ts',
+};

@@ -74,6 +74,7 @@ import type { LogLine } from '../../../shared/lib/log-line/log-line';
 import type { DungeonWeather } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
+import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-set';
 
 export interface GridPos {
     x: number;
@@ -106,6 +107,14 @@ export interface RunStartPayload {
      * (`freshContentsSalt`).
      */
     contentsSalt?: number;
+    /**
+     * The salt the run's shiny COATS roll on, when it is not `contentsSalt`:
+     * a parked run's resume keeps the coats it was parked with (owner
+     * 2026-12-19, epic #85, `DungeonRunService.coatSalt`) while its items
+     * roll again. Absent means the coats roll on `contentsSalt`; a positive
+     * int32 otherwise.
+     */
+    coatSalt?: number;
     /**
      * Expeditions only: the run's public seed and how `runSeed` came from it
      * (doc 87 §9.2.3). `runSeed` is already the LAYOUT seed, so a follower
@@ -249,6 +258,33 @@ export interface GardenWaterPayload {
     [key: string]: string;
     roomId: string;
     instanceId: string;
+}
+
+/**
+ * A player's exclusive set (doc 88 §3 Co-op, §9 Q2; doc 91 §6, EX-1e): the
+ * exclusive items in their bag, so every screen's bag hook helps the whole
+ * team with the party's items. Party-only, and never on Zosma's
+ * `WORLD_ACTIONS` or in `WORLD_PRESENCE_KEYS`.
+ *
+ * A message sent on CHANGE, not a presence field: presence goes out every
+ * 100 ms, and a set is up to `MAX_EXCLUSIVE_BAG_ENTRIES` entries that change
+ * a few times a run. It is broadcast when the set changes, and sent to one
+ * peer, targeted, when that peer joins or rejoins (`onPeerJoin`), so a late
+ * joiner hears it without asking. An older peer sends none, which reads as
+ * an empty set. The id is inside Trystero's 12-byte cap.
+ */
+export const EXCLUSIVE_SET_ACTION = 'exSet';
+
+export interface ExclusiveSetPayload {
+    /** The set (`exclusiveBagEntries`), read only through `parseExclusiveBagSet`. */
+    set: ExclusiveBagEntry[];
+    /**
+     * The roster id of the sender's leader, absent for none: the floor host
+     * asks the egg test of the sender's mirror with it (doc 91 §6), against
+     * the sender's own egg entries only. Roster ids already cross in those
+     * entries; this names which one the mirror is.
+     */
+    leader?: string;
 }
 
 /**
@@ -461,6 +497,21 @@ export interface CombatSheet {
      * Tantrum's power. Sent only when true; absent is a last move that worked.
      */
     lastMoveFailed?: boolean;
+    /**
+     * The hits the body has taken on this floor (`EntityStats.hitsTaken`):
+     * Rage Fist's power. Sent only when above 0; the host clamps it to the
+     * hits the power reads (`PMD_VARIABLE_DAMAGE.hitsTakenMaxHits`).
+     */
+    hitsTaken?: number;
+    /**
+     * One of the body's stats rose this turn on its owner's game (an item, a
+     * trap, a hit it took there): the floor host notes it on the mirror, so
+     * a foe's Alluring Voice or Burning Jealousy lays its status (doc 83
+     * §3.11, #7114). A raise the host resolved itself it has noted already.
+     * Sent only when true; absent is no raise. A host built before it
+     * ignores it.
+     */
+    statsRose?: boolean;
     /**
      * Each move's PP after this strike paid for it, in `moves`' slot order:
      * Trump Card's power. The owner spends PP; the host only reads it.

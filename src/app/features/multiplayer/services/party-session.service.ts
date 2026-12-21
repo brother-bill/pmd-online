@@ -34,7 +34,7 @@ import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
 import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
 import { ONLINE_PLAY_GATE } from '../../../core/services/online/online-play-gate';
 import { clockSettled } from './nostr-clock';
-import { parseAccessoryIds } from '../../../shared/config/accessories.config';
+import { normalizeAccessoryLook } from '../../../shared/config/accessories.config';
 import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, isDevMode, signal, untracked, type Provider } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '../../../../environments/environment';
@@ -249,6 +249,7 @@ import { parseKitchenMessage } from '../../restaurant/services/kitchen-transport
 import { KITCHEN_ACTIONS } from '../../restaurant/lib/kitchen/kitchen-protocol';
 import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { megaFormeFor } from '../../../shared/lib/sprites/sprite-variant';
+import { spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
 import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../../shared/lib/grid/heading';
 import { createRosterStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import {
@@ -278,8 +279,11 @@ import type {
     PlotDirtyPayload,
     GardenWaterPayload,
     RunStartPayload,
+    ExclusiveSetPayload,
 } from '../lib/protocol';
-import { GARDEN_WATER_ACTION, PLOT_DIRTY_ACTION } from '../lib/protocol';
+import { EXCLUSIVE_SET_ACTION, GARDEN_WATER_ACTION, PLOT_DIRTY_ACTION } from '../lib/protocol';
+import { PartyExclusiveSets, exclusiveSetKey, type PlayerExclusiveSet } from '../lib/party-exclusive-set';
+import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-set';
 import {
     parseFloorEvent,
     parseFloorHistoryRequest,
@@ -293,6 +297,7 @@ import {
     parsePartyInviteReply,
     parsePlotDirty,
     parseGardenWater,
+    parseExclusiveSetMessage,
     parsePresence,
     parseRunStart,
     parseRhythmMessage,
@@ -529,6 +534,18 @@ export interface PeerPresence {
      */
     lk?: number;
     /**
+     * The leader's Spinda spot seed (doc 94 §7, `spot-seed.ts`): the 32-bit
+     * number its own spot pattern is painted from; 0 / absent = not a Spinda
+     * (or stock art). IDENTITY, like `shiny`: read off the roster by
+     * `loadLocalIdentity` (`spotSeedOf`), never patched by a scene. Every
+     * ghost reads it through `peerSpriteVariant`, which draws it only on a
+     * Spinda, and a change rebuilds the ghost (`peerSpriteIdentity`).
+     * A `WORLD_PRESENCE_KEYS` entry too (pmd-contracts): a stranger's
+     * pattern is as public as its coat, so Zosma strangers see it once
+     * pmd-world runs that contract (until then the relay drops the key).
+     */
+    sp?: number;
+    /**
      * The leader's moveset, comma-joined move names ('' = none/unknown).
      * Party-only (never a `WORLD_PRESENCE_KEYS` entry): teammates preload
      * its particle sheets when the ghost spawns, so the first cast of a move
@@ -712,6 +729,8 @@ interface PresencePayload {
     shiny: number;
     /** The body's look, alt n (0 = usual colors; identity — see PeerPresence.lk). */
     lk: number;
+    /** The leader's Spinda spot seed (0 = none; identity — see PeerPresence.sp). */
+    sp: number;
     /** The leader's held-stone forme in town ('' = base; see PeerPresence.tm). */
     tm: string;
     /** The leader's moves, comma-joined ('' = none) — see PeerPresence.mvs. */
@@ -1124,6 +1143,7 @@ export class PartySessionService {
         hi: '',
         shiny: 0,
         lk: 0,
+        sp: 0,
         tm: '',
         mvs: '',
         wab: '',
@@ -1640,6 +1660,16 @@ export class PartySessionService {
     private sendHomeSnapAction?: (payload: HomeSnapshot, to: string) => void;
     private sendPlotDirtyAction?: (payload: PlotDirtyPayload, to: string) => void;
     private sendGardenWaterAction?: (payload: GardenWaterPayload, to: string) => void;
+    private sendExclusiveSetAction?: (payload: ExclusiveSetPayload, to?: string) => void;
+    /** Each peer's last exclusive set (EX-1e), per room: dropped as the peer leaves. */
+    private readonly exclusiveSets = new PartyExclusiveSets();
+    /**
+     * This player's own exclusive set as the dungeon last published it
+     * (`publishExclusiveSet`), and its key. Kept across rooms: it is this
+     * player's bag, and a peer who joins later is sent it.
+     */
+    private ownExclusiveSet: ExclusiveSetPayload = { set: [] };
+    private ownExclusiveKey = '';
     private sendChatAction?: (payload: ChatPayload) => void;
     private sendWhereRequestAction?: () => void;
     private sendWhereaboutsAction?: (payload: PartyWhereabouts, to: string) => void;
@@ -1728,7 +1758,8 @@ export class PartySessionService {
         // wait is over (`boundIceGathering`, see `trickleIce` below).
         const watched = this.eventLog.peerConnectionClass();
         // Outermost, the link's own upkeep: a ping that skips the game's
-        // queue and one ICE restart for a relayed link (`upkeepPeerLinks`).
+        // queue, one ICE restart for a relayed link, and one for a link that
+        // drops, before Trystero closes it (`upkeepPeerLinks`).
         const bounded = watched && boundIceGathering(watched, {
             capMs: BALANCE.partyIceGatherCapMs,
             extendedCapMs: BALANCE.partyIceGatherExtendedCapMs,
@@ -1737,6 +1768,8 @@ export class PartySessionService {
         const observed = bounded && upkeepPeerLinks(bounded, {
             restartAfterMs: BALANCE.partyIceRestartAfterMs,
             restartTimeoutMs: BALANCE.partyIceRestartTimeoutMs,
+            dropRestartTimeoutMs: BALANCE.partyIceDropRestartTimeoutMs,
+            dropRestartHoldMs: BALANCE.partyIceDropRestartHoldMs,
             sink: this.eventLog.linkUpkeepSink,
         });
         const testIce = this.testIceServers;
@@ -1898,7 +1931,7 @@ export class PartySessionService {
             const next = new Map(this._peers());
             next.set(context.peerId, {
                 ...parsed,
-                accessories: parseAccessoryIds(parsed.accessories).join(','),
+                accessories: normalizeAccessoryLook(parsed.accessories),
                 peerId: context.peerId, lastSeen: Date.now(),
             });
             this._peers.set(next);
@@ -2258,6 +2291,17 @@ export class PartySessionService {
             const request = parseGardenWater(payload);
             if (request) this.onGardenWater?.(request, context.peerId);
         };
+        // The exclusive set (EX-1e, doc 88 §3 Co-op): broadcast on change,
+        // targeted to a peer as it joins (`onPeerJoin`). Party room only, like
+        // `plotDirty`: the world room never makes this action.
+        const exclusiveSet = makeAction<ExclusiveSetPayload>(EXCLUSIVE_SET_ACTION);
+        this.sendExclusiveSetAction = (payload, to) =>
+            void (to === undefined ? exclusiveSet.send(payload) : exclusiveSet.send(payload, { target: to }));
+        exclusiveSet.onMessage = (payload, context) => {
+            if (!isCurrentRoom()) return;
+            const message = parseExclusiveSetMessage(payload);
+            if (message) this.exclusiveSets.receive(context.peerId, { set: message.set, leader: message.leader ?? null });
+        };
         // Party chat (doc 23): Quick Chat phrase ids + opt-in Team Talk on
         // one action. Payloads are UNTRUSTED — ChatService's receive path
         // validates, filters and rate-shapes; this layer only transports.
@@ -2336,6 +2380,9 @@ export class PartySessionService {
             this.onRhythmPeerJoin?.(peerId);
             this.onTradePeerJoin?.(peerId);
             this.onSparLobbyPeer?.(peerId, true);
+            // …and our exclusive set, which a newcomer (or a peer back from a
+            // drop, whose record of it went as it left) has not heard.
+            if (this.ownExclusiveSet.set.length > 0) this.sendExclusiveSetAction?.(this.ownExclusiveSet, peerId);
             // …and anything we said into an empty room now has an ear. Sent
             // AFTER presence so the receiver already knows whose line it is
             // (ChatService parks a line from an unknown peer; this keeps that
@@ -2462,6 +2509,8 @@ export class PartySessionService {
         this.sendHomeSnapAction = undefined;
         this.sendPlotDirtyAction = undefined;
         this.sendGardenWaterAction = undefined;
+        this.sendExclusiveSetAction = undefined;
+        this.exclusiveSets.clear();
         this.sendChatAction = undefined;
         this.sendWhereRequestAction = undefined;
         this.sendWhereaboutsAction = undefined;
@@ -2509,6 +2558,7 @@ export class PartySessionService {
         this.onRhythmPeerLeave?.(peerId);
         this.onTradePeerLeave?.(peerId);
         this.onStoryPeerLeave?.(peerId);
+        this.exclusiveSets.drop(peerId);
         const next = new Map(this._peers());
         const departed = next.get(peerId);
         if (departed) {
@@ -2946,7 +2996,7 @@ export class PartySessionService {
                 next ??= new Map(current);
                 next.set(peerId, {
                     ...parsed,
-                    accessories: parseAccessoryIds(parsed.accessories).join(','),
+                    accessories: normalizeAccessoryLook(parsed.accessories),
                     peerId,
                     // The relay tick's place on its grid, not our receive time.
                     lastSeen: at,
@@ -3552,7 +3602,7 @@ export class PartySessionService {
         } else if (patch.dir !== undefined && isDirection8(patch.dir)) {
             next.hd = dir8ToHeading(patch.dir);
         }
-        next.accessories = parseAccessoryIds(next.accessories).join(',');
+        next.accessories = normalizeAccessoryLook(next.accessories);
         if (next.location !== 'zone') next.zoneId = '';
         // Doc 69 §8.1: a dungeon id only underground, a place key only above.
         if (next.location !== 'dungeon' || !isPresenceSlug(next.dungeonId)) next.dungeonId = '';
@@ -3661,6 +3711,42 @@ export class PartySessionService {
     /** Deed holder → the live host: my plot changed, re-read it (doc 22 §6.4). */
     sendPlotDirty(payload: PlotDirtyPayload, toPeerId: string): void {
         this.sendPlotDirtyAction?.(payload, toPeerId);
+    }
+
+    /**
+     * This player's exclusive set changed (EX-1e, doc 88 §3 Co-op): the
+     * dungeon's bag hook tells it here each time it works the set out, and
+     * the party hears it only when it differs from the last one (so a
+     * recompute that finds the same bag sends nothing). Kept when no room is
+     * open, and sent to each peer as it joins.
+     */
+    publishExclusiveSet(set: readonly ExclusiveBagEntry[], leader: string | null): void {
+        const key = `${leader ?? ''}\u0002${exclusiveSetKey(set)}`;
+        if (key === this.ownExclusiveKey) return;
+        this.ownExclusiveKey = key;
+        this.ownExclusiveSet = leader === null ? { set: [...set] } : { set: [...set], leader };
+        this.sendExclusiveSetAction?.(this.ownExclusiveSet);
+    }
+
+    /**
+     * The exclusive sets of the other players on this player's run (EX-1e):
+     * each peer whose presence stands in a dungeon (an absent location is an
+     * older peer on a floor, `peersOnFloor`'s rule), in the same dungeon when
+     * both say which, with the set it last sent. A peer in town, or one that
+     * sent nothing (an older build), is not here: an empty set.
+     */
+    runExclusiveSets(): (PlayerExclusiveSet & { readonly peerId: string })[] {
+        const sets = this.exclusiveSets.snapshot();
+        if (sets.size === 0) return [];
+        const mine = this.localStatus.location === 'dungeon' ? this.localStatus.dungeonId : '';
+        const out: (PlayerExclusiveSet & { readonly peerId: string })[] = [];
+        for (const peer of this._peers().values()) {
+            const set = sets.get(peer.peerId);
+            if (!set || (peer.location ?? 'dungeon') !== 'dungeon') continue;
+            if (mine && peer.dungeonId && peer.dungeonId !== mine) continue;
+            out.push({ peerId: peer.peerId, ...set });
+        }
+        return out;
     }
 
     /** Visitor → the live owner: I watered this flower of yours (v2). False when no party room is open. */
@@ -4515,7 +4601,7 @@ export class PartySessionService {
 }
 
 /** The presence fields that draw a body: who, and in which coat. */
-type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'tm'>;
+type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'sp' | 'tm'>;
 
 /** The body for each side of the dungeon door. */
 interface PresenceLooks {
@@ -4537,6 +4623,7 @@ function presenceLookOf(entry: PmdRosterEntry | undefined): PresenceLook {
         species: entry?.species ?? 'Unknown',
         shiny: entry?.shiny === true ? 1 : 0,
         lk: entry?.look ?? 0,
+        sp: (entry ? spotSeedOf(entry) : null) ?? 0,
         tm: megaFormeFor(entry, 'held-stone')?.forme ?? '',
     };
 }

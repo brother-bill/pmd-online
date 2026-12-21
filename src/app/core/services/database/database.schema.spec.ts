@@ -2,26 +2,19 @@ import { fillWithDefaultSettings } from 'rxdb';
 import { checkSchema } from 'rxdb/plugins/dev-mode';
 import {
     foldRank,
-    pmdFurnitureTransferSchema,
     pmdHomeSchema,
     pmdLocalSchema,
-    pmdPendingGrantSchema,
-    pmdUnlockLedgerSchema,
-    quizAnswerSchema,
     RETIRED_SAVE_COLLECTIONS,
     type PmdLocalKind,
     pmdProfileSchema,
     pmdStorageSchema,
     pmdRunStateSchema,
-    pmdTradeSchema,
-    pmdInstallSchema,
 } from './database.schema';
 import { SAVE_LIMITS } from '@singularity/pmd-contracts';
 import { MOVE_RANK_POINTS_CAP } from '../../../shared/lib/pokemon-data';
-import { saveCollections } from './database.service';
+import { saveCollections, saveFolds } from './database.service';
 import { saveSchemaValidator, type SaveSchema } from './save-validation';
 import { RETIRED_SAVE_SCHEMAS, SAVE_SCHEMA_FIXTURE } from './save-schema.fixture';
-import { schemaFingerprint } from './schema-fingerprint';
 import type { SaveFold } from './save-fold';
 
 describe('pmdRunStateSchema', () => {
@@ -61,6 +54,15 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(13);
         expect(pmdRunStateSchema.properties.storyDescentBeat).toEqual({ type: ['string', 'null'] });
         expect(pmdRunStateSchema.required).not.toContain('storyDescentBeat');
+    });
+
+    it('records the floors\' coat salt and the shinies knocked out at v20, required of no row (owner 2026-12-19)', () => {
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(20);
+        expect(pmdRunStateSchema.properties.coatSalt).toEqual({ type: 'integer', minimum: 1, maximum: 2147483647 });
+        expect(pmdRunStateSchema.properties.coatsTaken.maxItems).toBe(256);
+        expect(pmdRunStateSchema.properties.coatsTaken.items).toEqual({ type: 'integer', minimum: 0, maximum: 100000 });
+        expect(pmdRunStateSchema.required).not.toContain('coatSalt');
+        expect(pmdRunStateSchema.required).not.toContain('coatsTaken');
     });
 
     it('records the story guest standing at the park at v19, null for none, without requiring it (bug #7010)', () => {
@@ -169,10 +171,21 @@ describe('pmdHomeSchema (doc 22 §4)', () => {
     });
 });
 
-describe('pmdFurnitureTransferSchema (doc 22 §5.4)', () => {
-    it('is a fresh collection at version 0 — nothing to migrate', () => {
-        expect(pmdFurnitureTransferSchema.version).toBe(0);
-        expect(pmdFurnitureTransferSchema.primaryKey).toBe('id');
+/**
+ * The six local-only collections are `pmdLocal` kinds since doc 74's switch.
+ * Each kind's sub-schema is what its collection's schema was, so the
+ * assertions those collections carried are made on the sub-schema now, and
+ * "a fresh collection at version 0" on the schema a pre-merge save holds
+ * (the fixture's retired section, which the fold reads such a save under).
+ */
+const transferRowSchema = pmdLocalSchema.properties.transfer;
+const tradeRowSchema = pmdLocalSchema.properties.trade;
+const installRowSchema = pmdLocalSchema.properties.install;
+
+describe('pmdLocal kind transfer (doc 22 §5.4; pmdFurnitureTransfers until doc 74)', () => {
+    it('was a fresh collection at version 0, keyed by id, which the fold reads as it is', () => {
+        expect(RETIRED_SAVE_SCHEMAS['pmdFurnitureTransfers'].schema.version).toBe(0);
+        expect(RETIRED_SAVE_SCHEMAS['pmdFurnitureTransfers'].schema.primaryKey).toBe('id');
     });
 
     it('requires both halves of the read a resumed transfer depends on', () => {
@@ -180,7 +193,7 @@ describe('pmdFurnitureTransferSchema (doc 22 §5.4)', () => {
         // answers "did the inventory write land". A row missing either is a
         // transfer that can only be guessed at, which is the failure this
         // collection exists to remove — so both are required, not optional.
-        expect(pmdFurnitureTransferSchema.required).toEqual([
+        expect(transferRowSchema.required).toEqual([
             'id',
             'itemId',
             'direction',
@@ -196,22 +209,22 @@ describe('pmdFurnitureTransferSchema (doc 22 §5.4)', () => {
         // later build may name an outcome this one has never heard of, and
         // the clamp belongs in code, not in a stored schema.
         for (const field of ['direction', 'status', 'outcome'] as const) {
-            expect(pmdFurnitureTransferSchema.properties[field]).toEqual({ type: 'string' });
+            expect(transferRowSchema.properties[field]).toEqual({ type: 'string' });
         }
     });
 });
 
-describe('pmdTradeSchema (doc 54 §4.1)', () => {
-    it('is a fresh collection at version 0 — nothing to migrate', () => {
-        expect(pmdTradeSchema.version).toBe(0);
-        expect(pmdTradeSchema.primaryKey).toBe('id');
+describe('pmdLocal kind trade (doc 54 §4.1; pmdTrades until doc 74)', () => {
+    it('was a fresh collection at version 0, keyed by id, which the fold reads as it is', () => {
+        expect(RETIRED_SAVE_SCHEMAS['pmdTrades'].schema.version).toBe(0);
+        expect(RETIRED_SAVE_SCHEMAS['pmdTrades'].schema.primaryKey).toBe('id');
     });
 
     it('requires the facts a reload reads to roll a trade forward', () => {
         // `out` and `expectOut` are how a reload tells which removals landed,
         // `in` is what the grants credit, `h` what a repeated `give` is
         // answered against. A row missing any of them could only be guessed at.
-        expect(pmdTradeSchema.required).toEqual([
+        expect(tradeRowSchema.required).toEqual([
             'id', 'role', 'phase', 'h', 'out', 'in', 'expectOut', 'peerName', 'peerSpecies', 'createdAt',
         ]);
     });
@@ -220,20 +233,20 @@ describe('pmdTradeSchema (doc 54 §4.1)', () => {
         // The clamp belongs in code (TradeLedgerService leaves a row it
         // cannot read alone), as `pmdFurnitureTransfers.status` does.
         for (const field of ['role', 'phase'] as const) {
-            expect(pmdTradeSchema.properties[field]).toEqual({ type: 'string' });
+            expect(tradeRowSchema.properties[field]).toEqual({ type: 'string' });
         }
     });
 });
 
-describe('pmdInstallSchema (#3524)', () => {
-    it('is a fresh collection at version 0 — nothing to migrate', () => {
-        expect(pmdInstallSchema.version).toBe(0);
-        expect(pmdInstallSchema.primaryKey).toBe('id');
+describe('pmdLocal kind install (#3524; pmdInstall until doc 74)', () => {
+    it('was a fresh collection at version 0, keyed by id, which the fold reads as it is', () => {
+        expect(RETIRED_SAVE_SCHEMAS['pmdInstall'].schema.version).toBe(0);
+        expect(RETIRED_SAVE_SCHEMAS['pmdInstall'].schema.primaryKey).toBe('id');
     });
 
     it('requires the id and when it was minted, and lets sentAt be null until it is acknowledged', () => {
-        expect(pmdInstallSchema.required).toEqual(['id', 'installId', 'createdAt']);
-        expect(pmdInstallSchema.properties.sentAt).toEqual({ type: ['string', 'null'] });
+        expect(installRowSchema.required).toEqual(['id', 'installId', 'createdAt']);
+        expect(installRowSchema.properties.sentAt).toEqual({ type: ['string', 'null'] });
     });
 });
 
@@ -272,7 +285,7 @@ describe('pmdProfileSchema (doc 22 §1.1: the deed receipt; #2027: the thank-you
     });
 });
 
-describe('pmdLocalSchema v0 (doc 74 §4.2), not registered yet', () => {
+describe('pmdLocalSchema v0 (doc 74 §4.2)', () => {
     const AT = '2026-12-20T00:00:00.000Z';
     /** One valid row per kind, a field its sub-schema requires, and a field given the wrong type. */
     const KINDS: { kind: PmdLocalKind; row: Record<string, unknown>; required: string; wrongType: [string, unknown] }[] = [
@@ -346,18 +359,6 @@ describe('pmdLocalSchema v0 (doc 74 §4.2), not registered yet', () => {
         expect(pmdLocalSchema.properties.orphan).toEqual({ type: 'object' });
     });
 
-    it('builds each sub-object from its collection\'s own properties and required', () => {
-        expect(pmdLocalSchema.properties.grant).toEqual({
-            type: 'object', properties: pmdPendingGrantSchema.properties, required: pmdPendingGrantSchema.required,
-        });
-        expect(pmdLocalSchema.properties.unlock.properties).toBe(pmdUnlockLedgerSchema.properties);
-        expect(pmdLocalSchema.properties.transfer.properties).toBe(pmdFurnitureTransferSchema.properties);
-        expect(pmdLocalSchema.properties.trade.properties).toBe(pmdTradeSchema.properties);
-        expect(pmdLocalSchema.properties.install.properties).toBe(pmdInstallSchema.properties);
-        expect(pmdLocalSchema.properties.quiz.properties).toBe(quizAnswerSchema.properties);
-        expect(pmdLocalSchema.properties.quiz.required).toBe(quizAnswerSchema.required);
-    });
-
     it.each(KINDS)('$kind: the save\'s validator takes a valid row', ({ kind, row }) => {
         expect(validate(stored(kind, String(row['id']), { [kind]: row }))).toEqual([]);
     });
@@ -398,25 +399,21 @@ describe('RETIRED_SAVE_COLLECTIONS (doc 74 §4.4, §5.2, §5.3)', () => {
         ]);
     });
 
-    it('every retired name is still registered today; the switch removes them (doc 74 §8, ticket 2)', () => {
+    it('the switch registered pmdLocal in their place, and none of the six (doc 74 §8.4)', () => {
         const registered = Object.keys(saveCollections({ info: () => undefined }));
-        expect(RETIRED_SAVE_COLLECTIONS.map(c => c.name).filter(name => !registered.includes(name))).toEqual([]);
-        expect(registered).not.toContain('pmdLocal');
+        expect(registered).toContain('pmdLocal');
+        expect(RETIRED_SAVE_COLLECTIONS.map(c => c.name).filter(name => registered.includes(name))).toEqual([]);
     });
 
     it('the fixture\'s retired section holds each, in the same order (else: pnpm run generate:save-schema-fixture)', () => {
         expect(Object.entries(RETIRED_SAVE_SCHEMAS).map(([name, entry]) => [name, entry.kind])).toEqual(
             RETIRED_SAVE_COLLECTIONS.map(c => [c.name, c.kind]),
         );
-        // While a retired collection is still registered, its retired schema
-        // is the one the fixture records for it today.
-        const stale = Object.entries(RETIRED_SAVE_SCHEMAS)
-            .filter(([name, entry]) => {
-                const today = SAVE_SCHEMA_FIXTURE[name];
-                return today && (today.version !== entry.schema.version || today.fingerprint !== schemaFingerprint(entry.schema));
-            })
-            .map(([name]) => name);
-        expect(stale).toEqual([]);
+        // Retired, so no longer a collection the fixture tracks today; each
+        // schema is the one a commit last held (a save from before the switch
+        // was written with it), not one the generator could not find.
+        expect(RETIRED_SAVE_COLLECTIONS.map(c => c.name).filter(name => name in SAVE_SCHEMA_FIXTURE)).toEqual([]);
+        expect(Object.entries(RETIRED_SAVE_SCHEMAS).filter(([, entry]) => !entry.commit).map(([name]) => name)).toEqual([]);
     });
 
     it('each kind\'s sub-schema is the retired schema\'s own properties and required, so every stored row folds', () => {
@@ -430,14 +427,10 @@ describe('RETIRED_SAVE_COLLECTIONS (doc 74 §4.4, §5.2, §5.3)', () => {
         }
     });
 
-    it('builds the fold engine\'s SaveFold for each retired collection', () => {
-        const folds: SaveFold[] = RETIRED_SAVE_COLLECTIONS.map(c => ({
-            from: c.name,
-            into: 'pmdLocal',
-            kind: c.kind,
-            ref: row => String(row['id']),
-            precedence: foldRank(c.precedence),
-        }));
+    it('saveFolds() is a SaveFold into pmdLocal for each, in fold order (quiz, install, unlock, transfer, trade, grant)', () => {
+        const folds: SaveFold[] = saveFolds();
+        expect(folds.map(f => [f.from, f.into, f.kind])).toEqual(RETIRED_SAVE_COLLECTIONS.map(c => [c.name, 'pmdLocal', c.kind]));
+        expect(folds.map(f => f.ref({ id: 'r1', status: 'queued' }))).toEqual(Array(6).fill('r1'));
         expect(folds.map(f => f.precedence({ status: 'settled', phase: 'done' }))).toEqual([0, 0, Number.NaN, 1, 2, 2]);
     });
 

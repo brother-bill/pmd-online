@@ -1,6 +1,7 @@
 import { enInstant, enText } from '../../../../../../testing/en-pack';
 import { BALANCE } from '../../../../../shared/config/balance.config';
-import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID } from '../../../lib/seeded-run';
+import { seededRunForKey } from '../../../lib/seeded-entry';
+import { SEEDED_DAILY_ID, SEEDED_REFUSAL_KEYS, SEEDED_WEEKLY_ID } from '../../../lib/seeded-run';
 import { specialRows } from '../dungeon-select-dialog/gate-rows';
 import { seededEntryInfo } from '../dungeon-select-dialog/gate-info';
 import { gateDetail, gateDetailIcon } from './detail/gate-detail';
@@ -14,7 +15,9 @@ import { seededEventPanel, seededGateEntries, seededPresetInfo } from './seeded-
 const t = (key: string, params?: Record<string, string | number>) => enInstant(key, params);
 // Thursday 2026-11-05 10:30 EST.
 const clock = { now: new Date('2026-11-05T15:30:00Z'), lang: 'en', timeZone: 'America/New_York' };
-const input = { t, record: {}, dayKey: '2026-11-05', weekKey: '2026-W45', clock };
+// The build plays the keys' own generator, whatever today's pins say (#7345).
+const generatorVersion = seededRunForKey('daily', '2026-11-05')!.generatorVersion;
+const input = { t, record: {}, dayKey: '2026-11-05', weekKey: '2026-W45', clock, generatorVersion };
 
 describe('seeded-gate (doc 87 §4.4, SR-3)', () => {
     it('lists the Daily Descent and the Weekly Trial after the Pit and the raid, each saying where it stands', () => {
@@ -85,5 +88,33 @@ describe('seeded-gate (doc 87 §4.4, SR-3)', () => {
         expect(weekly.paragraphs).toContain(enInstant('set_out.seeded.panel.what_weekly', { floors: 99 }));
         expect(weekly.paragraphs.join(' ')).toContain('99 floors ');
         expect(weekly.notes[0]).toContain(seededPresetInfo(t, '2026-W45').presetName);
+    });
+
+    it('says why a build on another generator cannot play the run, on the row and in the panel (#7345)', () => {
+        expect(seededRunForKey('weekly', '2026-W45')!.generatorVersion).toBe(generatorVersion);
+        // A pin table of the spec's own: the next generator from Wednesday 2026-11-11.
+        const pins = [
+            { fromDay: '2026-11-01', version: generatorVersion },
+            { fromDay: '2026-11-11', version: generatorVersion + 1 },
+        ];
+        const newer = { ...input, generatorVersion: generatorVersion + 1, pins };
+        const rows = seededGateEntries(newer);
+        expect(rows.daily.status).toBe(enInstant('set_out.seeded.status.newer_daily', { date: '2026-11-11' }));
+        expect(rows.weekly.status).toBe(enInstant('set_out.seeded.status.newer_weekly', { date: '2026-11-16' }));
+        const panel = seededEventPanel(newer, 'daily');
+        expect(panel.status).toBe(rows.daily.status);
+        // The press's own line, gen numbers and all, and never "reload".
+        expect(panel.notes).toEqual([
+            enInstant(SEEDED_REFUSAL_KEYS.dailyGeneratorNewer, { build: generatorVersion + 1, run: generatorVersion, date: '2026-11-11' }),
+        ]);
+        expect(panel.notes.join(' ')).not.toMatch(/reload/i);
+        // An older build: reload for the update.
+        const older = seededEventPanel({ ...input, generatorVersion: generatorVersion - 1, pins }, 'weekly');
+        expect(older.status).toBe(enText('set_out.seeded.status.older'));
+        expect(older.notes).toContain(
+            enInstant(SEEDED_REFUSAL_KEYS.weeklyGenerator, { build: generatorVersion - 1, run: generatorVersion }),
+        );
+        // The same build: open, and no such note.
+        expect(seededEventPanel(input, 'daily').notes).toEqual([]);
     });
 });
