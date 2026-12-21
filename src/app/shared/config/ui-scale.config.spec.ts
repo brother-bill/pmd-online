@@ -703,7 +703,9 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             for (const [, classes, body] of source.matchAll(
                 /<h2 class="(title(?: [^"]*)?)"[^>]*>([\s\S]*?)<\/h2>/g,
             )) {
-                const strings = [body.replace(/\{\{[\s\S]*?\}\}/g, '')];
+                // An element inside the heading (the Guild Roll's emblem) is
+                // markup, not drawn text: only its words are checked.
+                const strings = [body.replace(/\{\{[\s\S]*?\}\}/g, '').replace(/<[^>]*>/g, '')];
                 for (const [, key] of body.matchAll(/t\('([^']+)'\)/g)) {
                     const value = lookup(key);
                     if (value !== undefined) strings.push(value);
