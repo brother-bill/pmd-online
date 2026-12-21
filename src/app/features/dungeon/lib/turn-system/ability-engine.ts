@@ -1653,11 +1653,14 @@ function reactToHit(
 ): void {
     switch (mechanic.kind) {
         case 'contactStatus':
-            // Any damaging hit by another Pokémon, physical or special, as
-            // Static's and Flame Body's lines say — EXCEPT a `physicalOnly`
-            // row (Cute Charm, whose line says "physical hit"). The category test comes
-            // FIRST so a special hit against a Cute Charm holder draws no RNG
-            // and the seeded stream stays where the golden left it.
+            // A `physicalOnly` row (Static, Poison Point, Flame Body, Cute
+            // Charm: owner 2026-12-21, #7240, for the first three) answers a
+            // PHYSICAL hit only, contact or ranged, the regular attack
+            // included (it reaches here as Tackle); a special move never sets
+            // it off, at any range. The category test comes FIRST so a special
+            // hit against such a holder draws no RNG and the seeded stream
+            // stays where the golden left it. Stench is not `physicalOnly`:
+            // it keeps the any-damaging-hit rule, physical or special.
             if (mechanic.physicalOnly && move?.category !== 'Physical') break;
             if (
                 hooks.rng() < mechanic.chance &&

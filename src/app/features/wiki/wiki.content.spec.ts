@@ -490,6 +490,15 @@ describe('player wiki derived tables', () => {
         expect(sentence).toContain(String(ABILITY_COUNTS.declined));
     });
 
+    it('says Static, Poison Point and Flame Body answer a physical hit only (owner 2026-12-21, #7240)', () => {
+        for (const name of ['Static', 'Poison Point', 'Flame Body']) {
+            const row = ABILITY_TABLE.rows.find(r => r[0] === name);
+            expect(row, name).toBeDefined();
+            expect(row![2], name).toMatch(/\bphysical hit\b/);
+            expect(row![2], name).toContain('A special move never sets it off');
+        }
+    });
+
     it('lists every ability a Pokémon or a Mega has that the table does not describe, with who has it', () => {
         const dex = pmdGenerations.get(9);
         const held = new Set<string>();

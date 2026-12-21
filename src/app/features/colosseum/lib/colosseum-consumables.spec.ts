@@ -406,8 +406,10 @@ describe('determinism', () => {
         // (2026-12-20: Glaive Rush, Rage Fist, Smack Down, Core Enforcer,
         // Alluring Voice, Burning Jealousy and the stat riders, #7114), and
         // at 3c417a39 (2026-12-21: a reinforcement copies the highest base
-        // stats among fighters of the top level, not the first, #7349): all
-        // combat changes, not token ones.
+        // stats among fighters of the top level, not the first, #7349), and
+        // at BATCH11 (2026-12-21: Static, Poison Point and Flame Body
+        // answer a physical hit only, owner's call on #7240): all combat
+        // changes, not token ones.
         let h = 2166136261;
         for (const { matchup, kits } of fingerprintProbe()) {
             for (let seed = 11; seed <= 13; seed++) {

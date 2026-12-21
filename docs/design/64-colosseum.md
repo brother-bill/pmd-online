@@ -2298,7 +2298,20 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `9cee13ff` today (2026-12-20). Doc 83's move riders (#7114:
+- It is `3cec5c4d` today (2026-12-21). Static, Poison Point and Flame Body
+  answer a physical hit only, on every body (owner 2026-12-21, option B on
+  #7240): a special move never sets them off, at any range, and draws
+  nothing from the stream. Pikachu's Static takes special hits in the probe,
+  so that moved it from `9cee13ff` (the token hash in
+  `colosseum-consumables.spec.ts` moved with it, `3225af8a` to `3487b50c`).
+  The bank was not regenerated (owner 2026-12-21): no `bank.v3cec5c4d.json`
+  ships, so `ColosseumRunService.loadBank` finds none and the book is
+  `closed` until one does, and every spec that reads that file fails
+  (`colosseum-bank.spec.ts`'s three bank tests, `colosseum-run.service.spec.ts`
+  and `colosseum-hud-run.component.spec.ts`). `bank.v9cee13ff.json` stays on
+  disk for now. The regeneration is `pnpm sim:colosseum bank --shards 3`;
+  see Open items.
+- It was `9cee13ff` before that (2026-12-20). Doc 83's move riders (#7114:
   Glaive Rush's Wide Open, Rage Fist's count, Smack Down's grounding, Core
   Enforcer, Alluring Voice and Burning Jealousy, the stat riders of Clear
   Smog, Fell Stinger and Spectral Thief) moved it from `0dc84b44`. The bank
@@ -2882,6 +2895,11 @@ Checked against the code on 2026-12-12. The #3120 children are built
 - #6473 frozen **A co-op army** (§8 M3), after spectating.
 - none (noted, not planned, §8 M4) Versus: army against army, or an async
   ghost army that would need an api-time endpoint.
+- #7240 **No bank ships for `3cec5c4d`** (§11.6): Static, Poison Point and
+  Flame Body went physical-only and moved the fingerprint, and the owner
+  held the bank back (2026-12-21). Until `pnpm sim:colosseum bank --shards 3`
+  is run and `bank.v3cec5c4d.json` ships, the book is closed in production
+  and the bank-reading specs are red.
 
 ---
 
