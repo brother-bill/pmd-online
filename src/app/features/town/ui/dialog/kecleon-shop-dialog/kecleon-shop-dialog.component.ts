@@ -1695,6 +1695,9 @@ export class KecleonShopDialogComponent {
                 species: leader.species,
                 shiny: leader.shiny,
                 arrivedAs: leader.arrivedAs ?? null,
+                // A Spinda previews its own spots (`spotSeedOf`).
+                spotSeed: leader.spotSeed ?? null,
+                id: leader.id,
                 name: getPMDSpecies(leader.species)?.name ?? leader.species,
             });
             const eggGroups = getPMDSpecies(leader.species)?.eggGroups ?? [];
