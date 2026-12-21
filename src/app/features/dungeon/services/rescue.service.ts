@@ -1,15 +1,22 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { RescueJobSchema, RescueJobsListResponseSchema, pmdRescue } from '@singularity/pmd-contracts';
+import {
+    MISSION_MAX_TARGET_FLOOR,
+    PostRescueRequestSchema,
+    RescueJobSchema,
+    RescueJobsListResponseSchema,
+    pmdRescue,
+} from '@singularity/pmd-contracts';
 import type { RescueJob, PostRescueRequest, Mission } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { isRescueGiftItem } from '../../../shared/lib/items/rescue-gift';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
+import { floorsForDungeon, getDungeonById, missionFloorFor } from '../../../shared/config/dungeon-registry';
 import { RP_AWARDS } from '../../../shared/config/rank.config';
 import { RESCUE_CODE_MISSION_PREFIX, RESCUE_MISSION_PREFIX } from '../../../shared/lib/mission-ledger/rescue-mission-ids';
-import { rescueDifficulty, rescueRewardItem } from '../lib/rescue-reward/rescue-reward';
+import { rescueDifficulty, rescueRewardItem, rescueRewardRp } from '../lib/rescue-reward/rescue-reward';
 
 export type { RescueJob } from '@singularity/pmd-contracts';
 /**
@@ -61,7 +68,7 @@ export type RescueCompletionRefusal = (typeof RESCUE_COMPLETION_REFUSALS)[number
  * Which reward a completed rescue won (shared SOS, parent #6019). Several
  * rescuers can complete one SOS, and only the first completion wins the
  * reward: the job's own item and the poster's offer. A later one still
- * earns the rescue points (`RESCUE_REWARD_RP`) and nothing else.
+ * earns the rescue points (`rescueRewardRp` at its floor) and nothing else.
  */
 export type RescueReward = 'full' | 'points-only';
 
@@ -186,8 +193,33 @@ function refusalCode<T extends string>(body: unknown, codes: readonly T[]): T | 
 export const RESCUE_REQUEST_TIMEOUT_MS = 6_000;
 
 export { RESCUE_CODE_MISSION_PREFIX, RESCUE_MISSION_PREFIX };
-/** A player rescue's RP: the rank table's `RP_AWARDS.playerRescue` (doc 04), never a second number. */
+/**
+ * A player rescue's RP on B1F: the rank table's `RP_AWARDS.playerRescue`
+ * (doc 04), never a second number. A deeper rescue pays more
+ * (`rescueRewardRp`, by the floor its team waits on).
+ */
 export const RESCUE_REWARD_RP = RP_AWARDS.playerRescue;
+
+/**
+ * The deepest floor POST /pmd/rescues accepts, read off the contract's own
+ * schema so the client follows it the day pmd-contracts lifts it. A fall
+ * deeper than that is posted on this floor rather than refused.
+ */
+export const RESCUE_POST_MAX_FLOOR = PostRescueRequestSchema.shape.floor.maxValue ?? 6;
+
+/**
+ * The floor a rescue's fallen-team marker stands on (owner 2026-12-16: "90floor
+ * rescues are meant to exist"): the floor the team fell on, in that dungeon.
+ * A collapse on the boss floor (`floors + 1`) moves to the last regular floor,
+ * which stages jobs where the boss floor stages none (`missionFloorFor`). The
+ * dungeon's length is the registry's; an id this build does not know falls
+ * back to the length its unlock index has. Never past the mission schema's
+ * `MISSION_MAX_TARGET_FLOOR`.
+ */
+export function rescueTargetFloor(dungeonId: string, dungeonIndex: number, fallenFloor: number): number {
+    const floors = getDungeonById(dungeonId)?.floors ?? floorsForDungeon(dungeonIndex);
+    return Math.min(MISSION_MAX_TARGET_FLOOR, missionFloorFor(fallenFloor, floors));
+}
 
 /** Mission-doc id for a claimed rescue job. */
 export function rescueMissionId(jobId: number): string {
@@ -223,7 +255,7 @@ export function rescueJobIdFrom(missionId: string): number | null {
 }
 
 /** The reward ladder lives in a plain lib file the wiki reads too; re-exported for the existing callers. */
-export { RESCUE_REWARD_ITEMS, rescueRewardItem } from '../lib/rescue-reward/rescue-reward';
+export { RESCUE_REWARD_ITEMS, rescueRewardItem, rescueRewardRp } from '../lib/rescue-reward/rescue-reward';
 
 /**
  * A claimed rescue job rides the shared mission runtime (doc 05 §4): the
@@ -238,22 +270,24 @@ export function rescueJobToMission(job: RescueJob): Mission {
     const difficulty = rescueDifficulty(job.dungeonIndex);
     const id = rescueMissionId(job.id);
     const claimed = job.rewardClaimed === true;
+    const targetFloor = rescueTargetFloor(job.dungeonId, job.dungeonIndex, job.floor);
+    const rp = rescueRewardRp(targetFloor);
     return {
         id,
         kind: 'player-rescue',
         type: 'rescue',
         dungeonId: job.dungeonId,
-        // Boss-floor collapses (floor 6) put the marker on the last regular floor
-        targetFloor: Math.min(job.floor, 5),
+        // The floor the team fell on; a boss-floor collapse, the last regular floor
+        targetFloor,
         client: job.teamName,
         // target doubles as the marker sprite in-dungeon — show the fallen leader
         target: job.leaderSpecies,
         difficulty,
         reward: claimed
-            ? { money: 0, rp: RESCUE_REWARD_RP }
+            ? { money: 0, rp }
             : {
                 money: 0,
-                rp: RESCUE_REWARD_RP,
+                rp,
                 item: rescueRewardItem(difficulty, id),
                 // The poster's thank-you offer, shown on the Accepted row. What is
                 // PAID is the completion's own copy (`rescueOfferPaid` at turn-in).
@@ -316,7 +350,10 @@ export class RescueService {
         const audience = friendsOnly === true ? { friendsOnly: true } : {};
         const answer = await this.call(
             pmdRouteSend(this.http, pmdRescue.pmdPostRescue, {
-                body: { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies, ...offer, ...audience },
+                body: {
+                    dungeonId, dungeonIndex, floor: Math.min(floor, RESCUE_POST_MAX_FLOOR), seed, teamName, leaderSpecies,
+                    ...offer, ...audience,
+                },
             }),
             RescueJobSchema,
         );

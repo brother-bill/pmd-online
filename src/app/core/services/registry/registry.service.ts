@@ -1009,7 +1009,12 @@ export class RegistryService {
      */
     async acceptGrant(
         grant: AcquisitionSlotGrant,
-        recruit: { level: number; moves?: string[]; toStorage?: boolean },
+        /**
+         * `spotSeed`: the wild Spinda's spot seed it was seen with (doc 94 §7),
+         * kept on the roster entry; `addToRoster` ignores it for any other
+         * species, and rolls one for a Spinda without it.
+         */
+        recruit: { level: number; moves?: string[]; toStorage?: boolean; spotSeed?: number },
     ): Promise<{ entry: PmdRosterEntry; seal: RedemptionOutcome }> {
         const fresh: QueuedAcquisition = {
             idempotencyKey: newIdempotencyKey(),
@@ -1037,6 +1042,7 @@ export class RegistryService {
             origin: 'wild',
             ...(recruit.moves ? { moves: recruit.moves } : {}),
             ...(recruit.toStorage ? { toStorage: true } : {}),
+            ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
         });
         // The same gate the drain uses: only the grant's own entry is sent.
         const { verdict, sealed } =

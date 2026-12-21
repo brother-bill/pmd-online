@@ -195,6 +195,8 @@ describe('the cosmetic fit table', () => {
         expect(cosmeticFitKeys('Walk_Anim_0025_0000/0001')).toEqual(['0025:0000/0001', '0025:0000', '0025']);
         expect(cosmeticFitKeys('Walk_Anim_0025_0000/0001/0002')).toEqual(['0025:0000/0001/0002', '0025:0000/0000/0002', '0025']);
         expect(cosmeticFitKeys('Idle_Anim_0025_0006')).toEqual(['0025:0006', '0025']);
+        // A spotted Spinda's painted copy is its stock atlas's body.
+        expect(cosmeticFitKeys('Walk_Anim_0327_0000/0001:spots:12345')).toEqual(cosmeticFitKeys('Walk_Anim_0327_0000/0001'));
         expect(cosmeticFitKeys('pmd-accessories-v1')).toEqual([]);
         const table = { '0025': encodeBodyFit({ hat: [{ x: 1, y: -6 }] }), '0025:0006': encodeBodyFit({ hat: [{ x: 2, y: -6 }] }) };
         expect(bodyFitFrom(table, 'Idle_Anim_0025_0006/0001')?.hat?.[0]).toEqual({ x: 2, y: -6 });

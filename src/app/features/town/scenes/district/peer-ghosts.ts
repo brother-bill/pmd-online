@@ -11,7 +11,7 @@ import type { PeerPresence } from '../../../multiplayer/services/party-session.s
 import { peerFacing } from '../../../multiplayer/lib/presence-pose';
 import { HUB_NPC_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data';
-import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
+import { formatAccessoryLook, parseAccessoryLook } from '../../../../shared/config/accessories.config';
 import { PMD_INFO } from '../../../../shared/config/ui-colours.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { GhostLabelView } from './town-peers';
@@ -231,6 +231,11 @@ interface PeerGhost {
     accessories: string[];
     /** The accessories string those came from (re-parsed only on a change). */
     accessoriesWire: string;
+    /**
+     * That string normalized (`formatAccessoryLook`): a new wire string with
+     * the same look (token order, an unclamped nudge) leaves the rig alone.
+     */
+    accessoriesLook: string;
     /** The peer's reports on the layer's clock, drawn an adaptive delay behind (`GhostTrack`). */
     track: GhostTrack;
     /** The last report pushed, to tell a new one from the same one read again next frame. */
@@ -482,7 +487,12 @@ export class PeerGhostLayer {
         const accessories = peer.accessories ?? '';
         if (accessories !== ghost.accessoriesWire) {
             ghost.accessoriesWire = accessories;
-            ghost.accessories = ghost.driver.setAccessories(parseAccessoryIds(accessories));
+            const look = parseAccessoryLook(accessories);
+            const normalized = formatAccessoryLook(look.ids, look.fit);
+            if (normalized !== ghost.accessoriesLook) {
+                ghost.accessoriesLook = normalized;
+                ghost.accessories = ghost.driver.setAccessories(look.ids, look.fit);
+            }
         }
         // By `hd` when the peer sends one, `dir` otherwise (doc 73 §4).
         const facing = peerFacing(peer);
@@ -660,7 +670,8 @@ export class PeerGhostLayer {
             driver.setIdle(direction);
             // Dressed before it is ever drawn.
             const accessoriesWire = latest.accessories ?? '';
-            const accessories = driver.setAccessories(parseAccessoryIds(accessoriesWire));
+            const look = parseAccessoryLook(accessoriesWire);
+            const accessories = driver.setAccessories(look.ids, look.fit);
             const scale = this.opts.scale ?? 1;
             if (scale !== 1) {
                 sprites.sprite.setScale(scale);
@@ -684,6 +695,7 @@ export class PeerGhostLayer {
                 walking: false,
                 accessories,
                 accessoriesWire,
+                accessoriesLook: formatAccessoryLook(look.ids, look.fit),
                 track: new GhostTrack({ t: this.clock, x: latest.x, y: latest.y, dir: peerFacing(latest), mv: latest.mv }),
                 report: { lastSeen: latest.lastSeen, x: latest.x, y: latest.y, mv: latest.mv, dir: peerFacing(latest) },
                 labelAt: this.clock,

@@ -2,19 +2,23 @@ import { relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RESCUE_GIFT_ITEM_IDS } from '@singularity/pmd-contracts';
 import { APP_ROOT, appSourceFiles, appSourceText } from '../../../../testing/app-sources';
-import { EGG_ITEM_ID } from '../../config/item-registry';
+import { EGG_ITEM_ID, ITEM_REGISTRY } from '../../config/item-registry';
 import { isRescueGiftItem } from './rescue-gift';
 
 /**
- * The Egg never travels by rescue (doc 91 §8): pmd-contracts' generated list
- * holds every registry item but Poké, the Egg included, so the app's one
- * check leaves it out and nothing else reads the list.
+ * The Egg never travels by rescue (doc 91 §8), nor an exclusive item (doc 88
+ * §9 Q5): pmd-contracts' generated list holds every registry item but Poké
+ * and the Egg, so the app's one check leaves both out, and nothing else
+ * reads the list.
  */
 describe('isRescueGiftItem', () => {
-    it("is the contract's list without the Egg", () => {
+    it("is the contract's list without the Egg or an exclusive item", () => {
         expect(isRescueGiftItem(EGG_ITEM_ID)).toBe(false);
+        // Doc 88 §9 Q5: an exclusive item never passes between players.
+        const exclusive = (id: string) => ITEM_REGISTRY[id]?.category === 'exclusive';
+        expect(RESCUE_GIFT_ITEM_IDS.filter(exclusive).length).toBeGreaterThan(600);
         for (const id of RESCUE_GIFT_ITEM_IDS) {
-            if (id !== EGG_ITEM_ID) expect(isRescueGiftItem(id), id).toBe(true);
+            expect(isRescueGiftItem(id), id).toBe(id !== EGG_ITEM_ID && !exclusive(id));
         }
         expect(isRescueGiftItem('poke_money')).toBe(false);
         expect(isRescueGiftItem('no-such-item')).toBe(false);

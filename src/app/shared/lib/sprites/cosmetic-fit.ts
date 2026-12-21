@@ -71,7 +71,8 @@ export function decodeBodyFit(code: string): CosmeticBodyFit | null {
     return fit;
 }
 
-const TEXTURE_KEY = /^[A-Za-z]+_Anim_(\d{4})_(.+)$/;
+// A spotted Spinda's painted copy (`:spots:<seed>`, `spotted-atlas.ts`) is its stock atlas's body.
+const TEXTURE_KEY = /^[A-Za-z]+_Anim_(\d{4})_(.+?)(?::spots:\d+)?$/;
 
 /**
  * The table keys a body texture can be listed under, most specific first.

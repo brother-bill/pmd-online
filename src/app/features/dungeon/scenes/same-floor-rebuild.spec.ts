@@ -172,6 +172,8 @@ function expeditionFloor() {
         currentPokemonId: '0025',
         leaderMega: undefined,
         appearance: { bind: async () => () => undefined },
+        // No hatched Egg binds an item (the bag hook, doc 88 §3).
+        carriedEgg: { itemBindings: async () => [] },
         session: { updateLocalStatus: vi.fn(), isActive: () => false },
         run: {
             isActive: () => true, contentsSalt: () => null, floorSeed: () => 7,

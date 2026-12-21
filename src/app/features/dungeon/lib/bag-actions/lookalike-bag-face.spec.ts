@@ -87,7 +87,7 @@ const WITH_COUNTERPART = LOOKALIKES.filter(item => lookalikeCounterpart(item) !=
 describe('a lookalike in the bag asks what its counterpart asks (doc 06 §3.12)', () => {
     it('sweeps every lookalike row the registry has', () => {
         expect(WITH_COUNTERPART.map(item => item.id).sort()).toEqual([
-            'dough_seed', 'dropeye_seed', 'gone_pebble', 'gravelyrock', 'mix_elixir', 'oren_berry',
+            'dough_seed', 'dropeye_seed', 'gaggle_specs', 'gone_pebble', 'gravelyrock', 'mix_elixir', 'oren_berry',
             'reviser_seed', 'slip_seed', 'via_seed', 'wander_gummi', 'yray_specs',
         ]);
     });
@@ -144,9 +144,9 @@ describe('a lookalike in the bag asks what its counterpart asks (doc 06 §3.12)'
         expect(getItemDef('wander_gummi')!.effect).toEqual({ kind: 'apply-status', status: 'blinker' });
     });
 
-    it('the two whose counterparts this game lacks are held items, whatever they wear', () => {
+    it('the one whose counterpart this game lacks is a held item, whatever it wears', () => {
         const noRow = LOOKALIKES.filter(item => lookalikeCounterpart(item) === undefined);
-        expect(noRow.map(item => item.id).sort()).toEqual(['gaggle_specs', 'no_slip_cap']);
+        expect(noRow.map(item => item.id).sort()).toEqual(['no_slip_cap']);
         for (const item of noRow) {
             expect(bagFace(item), item.id).toBe(item);
             expect(item.effect.kind, item.id).toBe('held');

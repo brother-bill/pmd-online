@@ -918,7 +918,55 @@
             "ribbon-bow": "リボン",
             "special-band-look": "スペシャルバンド風",
             "xray-specs-look": "レントゲンメガネ風",
-            "zinc-band-look": "とくぼうバンド風"
+            "zinc-band-look": "とくぼうバンド風",
+            "tab": {
+                "pieces": "アクセサリー",
+                "adjust": "調整"
+            },
+            "preview": {
+                "label": "保存前の見た目のプレビュー",
+                "down": "正面",
+                "down-right": "右ななめ前",
+                "right": "右向き",
+                "up-right": "右ななめ後ろ",
+                "up": "後ろ向き",
+                "portrait": "顔グラフィック（ここではこの見た目を描けません）"
+            },
+            "adjust": {
+                "slot": "調整するアクセサリー",
+                "nudge_group": "位置",
+                "nudge": "位置",
+                "up": "1ピクセル上へ",
+                "down": "1ピクセル下へ",
+                "left": "1ピクセル左へ",
+                "right": "1ピクセル右へ",
+                "where": "{{slot}}：{{fit}}",
+                "default": "いつもの位置",
+                "x_right": "右に{{n}}px",
+                "x_left": "左に{{n}}px",
+                "y_up": "上に{{n}}px",
+                "y_down": "下に{{n}}px",
+                "turn_right": "右に{{n}}°回転",
+                "turn_left": "左に{{n}}°回転",
+                "layer_front": "いつも前",
+                "layer_behind": "いつも後ろ",
+                "join": "{{first}}、{{second}}",
+                "limit": "これ以上は動かせません。",
+                "hint_touch": "矢印をタップすると1ピクセル動きます。",
+                "hint_keys": "「位置」で{{enter}}を押し、矢印キーで動かします。{{escape}}で終わります。",
+                "hint_keys_on": "矢印キーで1ピクセルずつ動きます。{{escape}}か{{enter}}で終わります。",
+                "hint_pad": "「位置」で{{confirm}}を押し、十字キーで動かします。{{cancel}}で終わります。",
+                "hint_pad_on": "十字キーで1ピクセルずつ動きます。{{cancel}}か{{confirm}}で終わります。",
+                "layer": "重なり",
+                "layer_option_auto": "自動",
+                "layer_option_front": "前",
+                "layer_option_behind": "後ろ",
+                "tools": "回転とリセット",
+                "rotate_left": "左に回転",
+                "rotate_right": "右に回転",
+                "reset": "元に戻す",
+                "none_worn": "まだ何も身につけていません。「アクセサリー」タブで選んでから、ここで調整します。"
+            }
         },
         "bazaar": {
             "purse": "もちがね：{{money}}ポケ",
@@ -7056,7 +7104,8 @@
                 "tm": "わざマシン",
                 "tool": "こうぐ",
                 "wallpaper": "かべがみ",
-                "egg": "タマゴ"
+                "egg": "タマゴ",
+                "exclusive": "せんようどうぐ"
             },
             "title": {
                 "items": "カクレオンの みせ",
@@ -7125,6 +7174,9 @@
                 "and-more": "{{names}} ほか{{more}}ひき",
                 "cell": "{{count}}ひきが おぼえられる",
                 "cell-none": "おぼえられる ポケモンは いない"
+            },
+            "tm-tutor": {
+                "info": "さがしている わざが ある？ ギルドのおかの エレキブルが、どの わざマシンの わざも ディスクなしで おしえてくれる。おれいは つくった ざいりょう。"
             }
         },
         "dungeon": {
@@ -7175,7 +7227,8 @@
             },
             "specs": {
                 "zoom-locked": "そんなに　とおくまでは　みえない！　とおめメガネが　あれば　ズームできる。",
-                "xray-active": "レントゲンメガネ：アイテムと　てきと　うまった　アイテムが　みえる"
+                "xray-active": "レントゲンメガネ：アイテムと　てきと　うまった　アイテムが　みえる",
+                "goggle-active": "ゴーグルメガネ：ワナが　みえる"
             },
             "monsterHouse": {
                 "banner": "モンスターハウスだ！"
@@ -8127,6 +8180,8 @@
                 "reveal": "マップに {{what}}を ひょうじする。",
                 "zoom": "ダンジョンの カメラを ズーム できる。",
                 "pierce": "なげた ものが まっすぐ さいごまで とんでいく。",
+                "crit": "きゅうしょに あたる かくりつ +{{percent}}%。",
+                "weather": "すなあらし・あられ・ゆきで ダメージを うけない。",
                 "none": "もっていても とくに こうかは ない。",
                 "sticky": "くっついている。キレイだまでしか はがせない。",
                 "klutz": "こうかなし：{{ability}}の せいで はたらかない。"
@@ -8134,7 +8189,8 @@
             "reveal": {
                 "items": "どうぐ",
                 "foes": "てき",
-                "buried": "うまった どうぐ"
+                "buried": "うまった どうぐ",
+                "traps": "ワナ"
             },
             "weather": {
                 "sunny": "ほのおタイプの わざが つよくなり、みずタイプの わざが よわくなる。",
@@ -19527,6 +19583,7 @@
                 "tunnel-nothing": "まえに {{item}}で ほれる かべが ない。",
                 "mega-not-leader": "メガシンカ できるのは リーダーだけだ。 {{stone}}を つかうには {{name}}を リーダーにしよう。",
                 "egg": "{{item}}は つかえない。 バッグに いれて ダンジョンを あるけば かえるのを てつだえる。",
+                "exclusive": "{{item}}は バッグに あるだけで はたらく。 つかったり もたせたり なげたり できない。",
                 "dropped-carried": "{{name}}は {{item}}を おとした！",
                 "pay-day-dropped": "{{name}}は {{amount}}ポケを おとした！",
                 "wild-picked-up": "{{name}}は {{item}}を ひろった！"
@@ -21629,6 +21686,7 @@
         "home": {
             "advanceDay": "庭の時間を1日進める",
             "deeds": "家の権利書をすべて買う（→ 庭）",
+            "exclusiveItems": "テスト用の専用道具をもらう",
             "furniture": "家具をすべてもらう",
             "furniture3d": "3Dの家具",
             "gardenGrewHours": "育成中の花壇{{beds}}つを、サーバー時間で{{hours}}時間育てました",

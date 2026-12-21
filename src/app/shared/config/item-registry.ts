@@ -4,6 +4,8 @@ import type { TypeName } from '@pkmn/data';
 import { BALANCE } from './balance.config';
 import { DEPOSIT_BOXES } from './deposit-box.config';
 import type { EvolutionBand } from './evolution-band.config';
+import { EXCLUSIVE_ITEM_DEFS } from './exclusive-items/exclusive-item-defs';
+import { describeExclusiveItem } from './exclusive-items/exclusive-effect-text';
 import type { EosExclusiveItem } from './exclusive-items/exclusive-item-source';
 import { COMPOST_ITEM_ID, LUCKY_CHARM_ITEM_ID, SHOVEL_ITEM_ID } from './flower-genetics';
 import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from './furniture-registry';
@@ -141,6 +143,14 @@ export type ItemEffect =
      */
     | { kind: 'egg' }
     /**
+     * An Explorers of Sky exclusive item (doc 88 §3). It works from the bag
+     * by being there, never by being used, so using it says so and keeps
+     * the item and the turn (the `egg` treatment). What it does is the row's
+     * `exclusive.effect`, which the engine reads from the bag once that
+     * effect's kind is wired (`EXCLUSIVE_EFFECT_KINDS_WIRED`).
+     */
+    | { kind: 'exclusive' }
+    /**
      * A lookalike item (doc 06 §3.12, #6643): Explorers of Sky's pun on a real
      * item, which wears that item's icon and Info text and does something
      * else. A kind of its own, with one `variant` per novel effect, so that
@@ -211,8 +221,8 @@ type LookalikeDisguise =
       }
     | {
           /**
-           * The item it imitates, which this game does not have (Goggle
-           * Specs, No-Stick Cap): its name for the wiki's "Looks like".
+           * The item it imitates, which this game does not have (the
+           * No-Stick Cap): its name for the wiki's "Looks like".
            */
           looksLike: string;
           /** That item's Info text, written in our own words (no Explorers of Sky text). */
@@ -274,7 +284,14 @@ export type ItemCategoryId =
      * (`eggRecordOf`). A category of its own so every `Record` over
      * categories (trade, bag sort, the shop's kind label) has to decide it.
      */
-    | 'egg';
+    | 'egg'
+    /**
+     * An Explorers of Sky exclusive item (doc 88 §3): it works from the bag,
+     * and is never held, thrown, eaten, sold or stocked by a shop. One copy
+     * per bag slot (doc 88 §6). The rows are `EXCLUSIVE_ITEM_DEFS`, built
+     * from the source table (`exclusive-item-defs.ts`).
+     */
+    | 'exclusive';
 
 /**
  * A family of minimap markers a held item can show on UNEXPLORED ground
@@ -285,8 +302,11 @@ export type ItemCategoryId =
  * `buried` is the one family with no walked-to form: an item buried in a
  * wall is never on the map without a held item that reveals it, explored
  * ground or not, because walking past a wall does not show what is in it.
+ * `traps` is half like it (the Goggle Specs, doc 06 §3.14): a trap the floor
+ * has given up shows on walked-to ground as before, and one nobody has
+ * found shows only while the leader's reveals include `traps`.
  */
-export type MinimapReveal = 'items' | 'foes' | 'buried';
+export type MinimapReveal = 'items' | 'foes' | 'buried' | 'traps';
 
 const NO_REVEALS: readonly MinimapReveal[] = [];
 
@@ -330,6 +350,20 @@ export interface HeldBonuses {
      * a hearty café meal's and Gluttony's (#6317, Explorers of Sky's index).
      */
     bellyDrainSteps?: number;
+    /**
+     * Scope Lens (doc 06 §3.14): added to the holder's crit chance on its own
+     * attacks (`BALANCE.scopeLensCritBonus`). Read by
+     * `CombatResolver`'s crit roll through `heldBonuses()`, so Klutz turns it
+     * off. It moves the threshold of the one draw and draws nothing more.
+     */
+    critBonus?: number;
+    /**
+     * Weather Band (doc 06 §3.14): the floor's weather chip (sandstorm, hail,
+     * snow) passes the holder by, as a Rock type's sandstorm does. Read by
+     * the turn engine's `chipImmune` and the status panel through
+     * `heldBonuses()`, so Klutz turns it off.
+     */
+    weatherProof?: true;
     /**
      * Gaggle Specs (a lookalike, doc 06 §3.12): foes pick the Pokémon
      * holding it as their target before anyone else, below a decoy and
@@ -432,7 +466,9 @@ export interface ItemDef {
      * An Explorers of Sky exclusive item (doc 88): it works from the bag. The
      * name of its row in `EOS_EXCLUSIVE_ITEMS`, and the facts this row
      * implements, which `exclusive-items-fidelity.spec.ts` holds equal to
-     * that row. No registry row carries one yet (doc 88 §8).
+     * that row. Set on every `exclusive` row and on no other
+     * (`exclusiveItemDef`); the row does nothing until its effect's kind is
+     * wired (doc 88 §8).
      */
     exclusive?: { eosName: string } & Pick<EosExclusiveItem, 'stars' | 'appliesTo' | 'effect'>;
     /**
@@ -784,9 +820,14 @@ const SCARLET_VIOLET_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][
     // Generation 7.
     ['Psychic Terrain', 'stat', 'Psychic', 1, 6500],
     ['Stomping Tantrum', 'phys', 'Ground', 2, 6500],
+    // Throat Chop, Psychic Fangs, Grassy Glide, Expanding Force, Burning
+    // Jealousy and Alluring Voice passed their doc-83 checks on 2026-12-19
+    // (#7114) and went on sale with the contract regeneration.
+    ['Throat Chop', 'phys', 'Dark', 2, 6500],
     ['Liquidation', 'phys', 'Water', 2, 6500],
     ['High Horsepower', 'phys', 'Ground', 2, 6500],
     ['Lunge', 'phys', 'Bug', 2, 6500],
+    ['Psychic Fangs', 'phys', 'Psychic', 2, 6500],
     ['Pollen Puff', 'spec', 'Bug', 2, 6500],
     ['Solar Blade', 'phys', 'Grass', 3, 6500],
     // Generation 8.
@@ -794,11 +835,14 @@ const SCARLET_VIOLET_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][
     ['Body Press', 'phys', 'Fighting', 2, 6500],
     ['Lash Out', 'phys', 'Dark', 2, 6500],
     ['Skitter Smack', 'phys', 'Bug', 2, 6500],
+    ['Grassy Glide', 'phys', 'Grass', 2, 6500],
     ['Dual Wingbeat', 'phys', 'Flying', 2, 6500],
     ['Scale Shot', 'phys', 'Dragon', 2, 6500],
     ['Scorching Sands', 'spec', 'Ground', 2, 6500],
     ['Breaking Swipe', 'phys', 'Dragon', 2, 6500],
+    ['Expanding Force', 'spec', 'Psychic', 2, 6500],
     ['Flip Turn', 'phys', 'Water', 2, 6500],
+    ['Burning Jealousy', 'spec', 'Fire', 2, 6500],
     ['Triple Axel', 'phys', 'Ice', 2, 6500],
     ['Meteor Beam', 'spec', 'Rock', 3, 6500],
     ['Steel Beam', 'spec', 'Steel', 3, 6500],
@@ -811,6 +855,7 @@ const SCARLET_VIOLET_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][
     ['Pounce', 'phys', 'Bug', 2, 6500],
     ['Temper Flare', 'phys', 'Fire', 2, 6500],
     ['Psychic Noise', 'spec', 'Psychic', 2, 6500],
+    ['Alluring Voice', 'spec', 'Fairy', 2, 6500],
     ['Ice Spinner', 'phys', 'Ice', 2, 6500],
     ['Upper Hand', 'phys', 'Fighting', 2, 6500],
     ['Hard Press', 'phys', 'Steel', 2, 6500],
@@ -1626,8 +1671,8 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // X-Ray Specs: PMD's own item, and PMD's own reading of it — the
         // Explorers/Rescue Team text is "see the location of items and
         // Pokémon on the map", so `items` and `foes` and nothing else.
-        // Traps are deliberately absent: those are Goggle Specs' job in the
-        // source game, a separate item this lane is not writing. Stairs are
+        // Traps are deliberately absent: those are the Goggle Specs' job, in
+        // the source game and here (`goggle_specs`, below). Stairs are
         // absent too, and that one is OURS rather than PMD's — the hidden
         // staircase (doc 30 §1.3) only enters `minimapStairs` once it has
         // actually been seen, and a held item that launders a secret the
@@ -1682,6 +1727,30 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // of that color was free; the Pierce Band wears a belt too).
         def({ id: 'stamina_band', name: 'Stamina Band', category: 'held', texture: 'Belt_LightBlue.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { bellyDrainSteps: BALANCE.staminaBandBellyDrainSteps }, shopWeight: 0, floorLoot: true, lootWeight: 1, maxPerStock: 1 }),
         def({ id: 'joy_ribbon', name: 'Joy Ribbon', category: 'held', texture: 'Bow_Fuschia.None', buyPrice: 2000, sellPrice: 600, effect: { kind: 'held' }, held: { xpFromDamage: 1 }, shopWeight: 1, maxPerStock: 1 }),
+        // ─── Discord's held-item pass (doc 06 §3.14, owner 2026-12-19) ───
+        // Three Explorers of Sky held items players asked for: the Goggle
+        // Specs first, then the Scope Lens and the Weather Band. The Mobile
+        // Scarf is held by the owner (a Ghost already walks through walls
+        // here), and the Heal Ribbon waits on that call.
+        //
+        // Counter only, like the Specs above: `stallWeight: 0` keeps all three
+        // off the dungeon stalls, whose stock is drawn from the floor seed, so
+        // no seeded floor's stall moves and the generator keeps its version.
+        //
+        // Goggle Specs: the leader holding them sees every trap on the floor
+        // on the minimap, found or not, explored ground or not. The map only:
+        // the floor still hides the trap, and stepping on it still springs
+        // it. That is the line the Gaggle Specs have shown as the Goggle
+        // Specs' Info text since 2026-12-15. They wear the light-blue Specs,
+        // the icon the Gaggle Specs borrowed for them.
+        def({ id: 'goggle_specs', name: 'Goggle Specs', article: 'some', category: 'held', texture: 'Specs_LightBlue.None', buyPrice: 1800, sellPrice: 550, effect: { kind: 'held' }, held: { revealsOnMap: ['traps'] }, shopWeight: 1, stallWeight: 0, maxPerStock: 1 }),
+        // Scope Lens: the holder lands critical hits more often. The CDN has
+        // no lens, so it wears the yellow scarf, which no other row does.
+        def({ id: 'scope_lens', name: 'Scope Lens', article: 'a', category: 'held', texture: 'Scarf_Yellow.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { critBonus: BALANCE.scopeLensCritBonus }, shopWeight: 1, stallWeight: 0, maxPerStock: 1 }),
+        // Weather Band: sandstorm, hail and snow do not hurt the holder. Every
+        // band color is taken, so it wears the white belt, as the Pierce and
+        // Stamina Bands wear belts.
+        def({ id: 'weather_band', name: 'Weather Band', category: 'held', texture: 'Belt_White.None', buyPrice: 1200, sellPrice: 350, effect: { kind: 'held' }, held: { weatherProof: true }, shopWeight: 1, stallWeight: 0, maxPerStock: 1 }),
         // Evolution catch-all (design doc 12): stands in for stones/trade/
         // friendship conditions at the Luminous Spring; consumed on use
         def({ id: 'luminous_ribbon', name: 'Luminous Ribbon', category: 'held', texture: 'Bow_Silver.None', buyPrice: 5000, sellPrice: 1500, effect: { kind: 'none' }, shopWeight: 1 }),
@@ -1815,6 +1884,12 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
             vaultEligible: false,
         }),
 
+        // ─── Explorers of Sky exclusive items (doc 88, EX-1a) ───
+        // One row per source item whose effect kind is one of EX-1's ten,
+        // built from the source row (`exclusiveItemDef`): never on a shelf,
+        // a stall or a floor, worth nothing to a counter, never vault-eligible.
+        ...EXCLUSIVE_ITEM_DEFS,
+
         // ─── lookalikes (doc 06 §3.12, #6643) ───
         // Explorers of Sky's puns on real items. Each wears its counterpart's
         // icon (the `texture` below is the counterpart's own) and shows its
@@ -1834,13 +1909,15 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // Gone Pebble ammunition that can also be used from the bag
         // (`isThrowOnlyItem`).
         //
-        // Goggle Specs and the No-Stick Cap are not in this game, so the
-        // Gaggle Specs and the No-Slip Cap borrow the nearest CDN icon no
-        // other row wears (the light-blue Specs; the gray crown, the only
-        // headwear on the CDN) and their counterparts' Info text is written
-        // here in our own words (`disguise`).
+        // The No-Stick Cap is not in this game, so the No-Slip Cap borrows the
+        // nearest CDN icon no other row wears (the gray crown, the only
+        // headwear on the CDN) and its counterpart's Info text is written
+        // here in our own words (`disguise`). The Gaggle Specs did the same
+        // until the Goggle Specs arrived (doc 06 §3.14): they now wear the
+        // Goggle Specs' row, icon and Info text, as every other lookalike
+        // wears its counterpart's.
         def({ id: 'dough_seed', name: 'Dough Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 0, sellPrice: 20, effect: { kind: 'lookalike', variant: 'dough' }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'doom_seed', icon: 'item/Seed_Dough.None.png', truth: 'Eaten in a dungeon, it scatters more Poké across the next floor. In Aegis Cave it does nothing.' } }),
-        def({ id: 'gaggle_specs', name: 'Gaggle Specs', article: 'some', category: 'held', texture: 'Specs_LightBlue.None', buyPrice: 0, sellPrice: 350, effect: { kind: 'held' }, held: { foesTargetFirst: true }, shopWeight: 0, stallWeight: 0, maxPerStock: 1, lookalike: { looksLike: 'Goggle Specs', disguise: 'Held: shows the traps on a floor on the map, even where you have not been.', truth: 'Foes go after the Pokémon holding it before anyone else.' } }),
+        def({ id: 'gaggle_specs', name: 'Gaggle Specs', article: 'some', category: 'held', texture: 'Specs_LightBlue.None', buyPrice: 0, sellPrice: 350, effect: { kind: 'held' }, held: { foesTargetFirst: true }, shopWeight: 0, stallWeight: 0, maxPerStock: 1, lookalike: { of: 'goggle_specs', truth: 'Foes go after the Pokémon holding it before anyone else.' } }),
         def({ id: 'gone_pebble', name: 'Gone Pebble', category: 'throwable', texture: 'Rock_Gray.None', buyPrice: 0, sellPrice: 2, effect: { kind: 'lookalike', variant: 'sob-endure' }, throwable: { damage: 10, range: 5, arc: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'geo_pebble', icon: 'item/Rock_Gone.None.png', truth: 'Used from the bag, it moves its user to tears, and then the user Endures: a hit that would knock it out leaves it at 1 HP. Thrown, it deals 10 damage, lobbed over walls like a rock.' } }),
         def({ id: 'gravelyrock', name: 'Gravelyrock', category: 'food', texture: 'Rock_Brown.None', buyPrice: 50, sellPrice: 5, effect: { kind: 'lookalike', variant: 'species-iq', species: ['Sudowoodo', 'Bonsly'], iq: 10, belly: 11, maxBellyRaise: 5 }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'gravelerock', icon: 'item/Rock_Gravely.None.png', truth: 'Any Pokémon can eat it: it restores 11 belly, and eaten with the Belly full it raises max Belly by 5 for the rest of the expedition. A Sudowoodo or a Bonsly that eats it also gains 10 IQ.' } }),
         def({ id: 'mix_elixir', name: 'Mix Elixir', category: 'drink', texture: 'Medicine_Purple.None', buyPrice: 250, sellPrice: 25, effect: { kind: 'lookalike', variant: 'species-pp', species: ['Linoone'] }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'max_elixir', icon: 'item/Medicine_Mix.None.png', truth: 'Restores all PP for every move, but only for a Linoone. Any other Pokémon drinks it for nothing.' } }),
@@ -2020,11 +2097,20 @@ export function isEggItem(itemId: string): boolean {
     return itemId === EGG_ITEM_ID;
 }
 
+/**
+ * Whether `itemId` is an Explorers of Sky exclusive item (doc 88 §3). What
+ * the sale and hold doors ask before they offer Poké, a swap or a slot for a
+ * bag row: an exclusive item works from the bag and is never sold or held.
+ */
+export function isExclusiveItem(itemId: string): boolean {
+    return ITEM_REGISTRY[itemId]?.category === 'exclusive';
+}
+
 // ─── The Specs: two rules, two predicates, read nowhere else (doc 06 §3.7–§3.8) ───
 
 /**
  * Minimap marker families the holder of `heldItemId` sees through unexplored
- * ground. Empty for everyone who is not wearing X-Ray Specs.
+ * ground. Empty for everyone who is not wearing X-Ray or Goggle Specs.
  *
  * This is a RULE, not a redraw: the minimap asks it once per render and
  * threads the answer through a single visibility predicate, so "what do the
@@ -2103,7 +2189,7 @@ export function isLookalikeFamily(item: Pick<ItemDef, 'id' | 'lookalike'> | unde
     return item !== undefined && (item.lookalike !== undefined || item.id === PLAIN_SEED_ITEM_ID);
 }
 
-/** The registry row a lookalike imitates, when this game has it (not the Gaggle Specs' or the No-Slip Cap's). */
+/** The registry row a lookalike imitates, when this game has it (not the No-Slip Cap's). */
 export function lookalikeCounterpart(item: Pick<ItemDef, 'lookalike'> | undefined): ItemDef | undefined {
     const disguise = item?.lookalike;
     return disguise && 'of' in disguise ? getItemDef(disguise.of) : undefined;
@@ -2208,6 +2294,7 @@ export const REVEAL_WORDS: Record<MinimapReveal, string> = {
     items: 'items',
     foes: 'Pokémon',
     buried: 'buried items',
+    traps: 'traps',
 };
 
 /** "a", "a and b", "a, b and c". */
@@ -2302,6 +2389,11 @@ function describeItemEffect(effect: ItemEffect): string {
             return 'Digs a tunnel through the line of walls in front of the user, up to a wall that will not break. Anything buried in them comes out. It is not used up when there is no wall to dig.';
         case 'egg':
             return 'An Egg. It cannot be used: carry it in your bag through dungeons to help it hatch.';
+        case 'exclusive':
+            // Never reached through `describeItem`, which describes the row's
+            // `exclusive` facts (`describeExclusiveItem`); here only so the
+            // switch stays exhaustive.
+            return 'An exclusive item. It works from the bag.';
         case 'lookalike':
             // Never reached through `describeItem`, which shows a lookalike
             // its counterpart's text (`lookalikeInfoText`); here only so the
@@ -2364,6 +2456,7 @@ export function describeItem(itemId: string): string {
     if (def.evolutionItem) return EVOLUTION_ITEM_TEXT;
     if (def.lookalike) return lookalikeInfoText(def);
     if (def.id === PLAIN_SEED_ITEM_ID) return PLAIN_SEED_TEXT;
+    if (def.exclusive) return describeExclusiveItem(def.exclusive);
     // A stone's whole use is the Mega Evolve row, which nothing else in the
     // game points at (player report 2026-12-03).
     const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : describeItemEffect(def.effect)];
@@ -2407,6 +2500,8 @@ export function describeItem(itemId: string): string {
         if (h.bellyDrainSteps !== undefined && h.bellyDrainSteps < 0) {
             bits.push('the leader holding it gets hungry more slowly');
         }
+        if (h.critBonus) bits.push('lands critical hits more often');
+        if (h.weatherProof) bits.push('sandstorm, hail and snow do not hurt it');
         if (bits.length > 0) parts.push(`Held: ${bits.join('; ')}.`);
     }
 

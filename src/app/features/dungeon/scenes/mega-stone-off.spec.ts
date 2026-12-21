@@ -286,7 +286,7 @@ describe('a party ally is Mega only when it Mega Evolved while it led (owner, 20
             allyCarry: new Map<string, PartyCarry>(),
             allyRoster: new Map(),
             pokemonLoader: { loadPokemon },
-            appearance: { get: async () => [] },
+            appearance: { getLook: async () => ({ ids: [], fit: {} }) },
             session: { isActive: () => false },
             playerAdapter: { id: 'player', stats: createEntityStats('Pikachu', 20), moves: ['Thunder Shock'] },
             dungeonTurnStore: { addMessage },

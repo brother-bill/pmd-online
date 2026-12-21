@@ -1695,6 +1695,9 @@ export class KecleonShopDialogComponent {
                 species: leader.species,
                 shiny: leader.shiny,
                 arrivedAs: leader.arrivedAs ?? null,
+                // A Spinda previews its own spots (`spotSeedOf`).
+                spotSeed: leader.spotSeed ?? null,
+                id: leader.id,
                 name: getPMDSpecies(leader.species)?.name ?? leader.species,
             });
             const eggGroups = getPMDSpecies(leader.species)?.eggGroups ?? [];
@@ -2132,7 +2135,22 @@ export class KecleonShopDialogComponent {
             });
         }
         if (scrollWareRecipe(key)) return this.t('story.shop.workshop.scroll.info');
+        if (this.pointsToTutor(key)) return `${describeItem(key)} ${this.t('story.shop.tm-tutor.info')}`;
         return describeItem(key);
+    }
+
+    /**
+     * Whether a disc's description ends by pointing at Electivire (#6397):
+     * the purple counter shows 4 to 6 of the 258 discs a day, so a player
+     * after one move would read its absence as "it does not exist". Only on
+     * the stock tab (the line is about finding a move, not selling one), and
+     * only while his TM page is open. It rides on the description, above the
+     * learners' note (#7058), so the panel's two lines never share one.
+     */
+    private pointsToTutor(key: string): boolean {
+        return (
+            BALANCE.tmSupply.tutorEnabled && this.kind === 'tms' && this.tab() === 'buy' && tmMoveOf(key) !== null
+        );
     }
 
     protected isEmote(key: string): boolean {

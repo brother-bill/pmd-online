@@ -46,7 +46,7 @@ export {
 } from './remote-peer-entity';
 export type { PeerMirrorPresence } from './remote-peer-entity';
 export { EnemyAI } from './enemy-ai';
-export { EnemySpawner, captureEnemyCarry, spawnMovesetFor, wildSpawnLook } from './enemy-spawner';
+export { EnemySpawner, captureEnemyCarry, spawnMovesetFor, wildSpawnLook, wildSpotSeed } from './enemy-spawner';
 export { drawnSpecies, holdsIllusion, speciesHoldsIllusion, teamIllusionGuise, wildIllusionGuise } from './illusion';
 export type { IllusionGuise } from './entity-types';
 export type { SpawnOptions, EnemyCarry } from './enemy-spawner';

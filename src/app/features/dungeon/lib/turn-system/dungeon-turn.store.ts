@@ -195,6 +195,13 @@ export interface DungeonTurnState {
     minimapBuried: { x: number; y: number }[];
     /** Revealed traps, remembered for the rest of the floor (doc 30 §1.2). */
     minimapTraps: MinimapTrap[];
+    /**
+     * Hazard traps nobody has found yet (doc 06 §3.14). Every one, whatever
+     * the leader holds, as `minimapBuried` is: the minimap draws them only
+     * while the leader's reveals include `traps` (Goggle Specs). A trap
+     * leaves this list for `minimapTraps` the moment it is revealed.
+     */
+    minimapHiddenTraps: { x: number; y: number }[];
     terrainData: number[][] | null;
     /**
      * This floor's visibility level (doc 30 §1.3), set by the scene on every
@@ -399,6 +406,7 @@ const initialState: DungeonTurnState = {
     minimapItems: [] as { x: number; y: number }[],
     minimapBuried: [] as { x: number; y: number }[],
     minimapTraps: [] as MinimapTrap[],
+    minimapHiddenTraps: [] as { x: number; y: number }[],
     terrainData: null,
     floorDarkness: 'none' as DarknessLevel,
     floorLit: false,
@@ -639,6 +647,7 @@ export const DungeonTurnStore = signalStore(
     minimapItems: [] as { x: number; y: number }[],
     minimapBuried: [] as { x: number; y: number }[],
     minimapTraps: [] as MinimapTrap[],
+    minimapHiddenTraps: [] as { x: number; y: number }[],
                 terrainData: null,
                 floorDarkness: 'none' as DarknessLevel,
                 floorLit: false,
@@ -797,12 +806,14 @@ export const DungeonTurnStore = signalStore(
             items: { x: number; y: number }[],
             traps: MinimapTrap[] = [],
             buried: { x: number; y: number }[] = [],
+            hiddenTraps: { x: number; y: number }[] = [],
         ) {
             patchState(store, {
                 minimapStairs: stairs,
                 minimapItems: items,
                 minimapTraps: traps,
                 minimapBuried: buried,
+                minimapHiddenTraps: hiddenTraps,
             });
         },
         setGroundMenuOpen(open: boolean) {
@@ -1323,6 +1334,7 @@ export const DungeonTurnStore = signalStore(
                 minimapItems: [] as { x: number; y: number }[],
                 minimapBuried: [] as { x: number; y: number }[],
                 minimapTraps: [] as MinimapTrap[],
+                minimapHiddenTraps: [] as { x: number; y: number }[],
                 // A tile picked on the old floor's map means nothing here.
                 mapWalkRequest: null,
                 unpaidItems: [],

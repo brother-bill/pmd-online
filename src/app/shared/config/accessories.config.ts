@@ -1147,6 +1147,26 @@ export function formatAccessoryLook(ids: readonly string[], fit: AccessoryFit): 
     return [...worn.map(def => def.id), ...formatAccessoryFitTokens(wornFit(worn, fit))].join(',');
 }
 
+/**
+ * A look string as it may travel: the known ids and the valid, clamped
+ * nudges of the worn slots, junk dropped (`formatAccessoryLook` of
+ * `parseAccessoryLook`). Presence goes through it on send and on receive.
+ */
+export function normalizeAccessoryLook(value: unknown): string {
+    const look = parseAccessoryLook(value);
+    return formatAccessoryLook(look.ids, look.fit);
+}
+
+/**
+ * `fit` with only the nudges of the slots `ids` wears (as `selectAccessories`
+ * keeps them): what a saved look keeps when its pieces change
+ * (`AppearanceService.set`), for a caller that shows the change before the
+ * save lands (the player card's Edit look).
+ */
+export function wornAccessoryFit(ids: readonly string[], fit: AccessoryFit): AccessoryFit {
+    return wornFit(selectAccessories(ids), fit);
+}
+
 function wornFit(worn: readonly AccessoryDefinition[], fit: AccessoryFit): AccessoryFit {
     const kept: AccessoryFit = {};
     for (const def of worn) {

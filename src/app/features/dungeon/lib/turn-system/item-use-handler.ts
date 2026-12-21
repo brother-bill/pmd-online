@@ -1,4 +1,4 @@
-import { fillsBellyWhenEaten, gummiDungeonBelly, getItemDef, isEggItem, isThrowOnlyItem } from '../../../../shared/config/item-registry';
+import { fillsBellyWhenEaten, gummiDungeonBelly, getItemDef, isEggItem, isExclusiveItem, isThrowOnlyItem } from '../../../../shared/config/item-registry';
 import { addCombatBonus } from './entity-stats-factory';
 import type {
     ItemCategoryId,
@@ -666,6 +666,12 @@ export class ItemUseHandler {
         // held on to, as a refused throw (Embargo's) holds on to its item.
         if (isEggItem(itemKey)) {
             context.addMessage('dungeon.log.egg.kept', { item: def.name });
+            return false;
+        }
+        // An exclusive item works from the bag and is never thrown (doc 88
+        // §3): refused like the Egg, nothing spent.
+        if (isExclusiveItem(itemKey)) {
+            context.addMessage('dungeon.log.item.exclusive', { item: def.name });
             return false;
         }
 
@@ -1747,6 +1753,12 @@ export class ItemUseHandler {
             // it counts steps. Refused like the Key, item and turn kept.
             case 'egg':
                 context.addMessage('dungeon.log.item.egg', { item: name });
+                return false;
+
+            // An exclusive item works by being in the bag (doc 88 §3), never
+            // by being used. Refused like the Egg, item and turn kept.
+            case 'exclusive':
+                context.addMessage('dungeon.log.item.exclusive', { item: name });
                 return false;
 
             case 'tunnel': {

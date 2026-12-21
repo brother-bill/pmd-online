@@ -65,6 +65,8 @@ function makeScene(leaderEntry: PmdRosterEntry | undefined) {
         currentPokemonId: '0025',
         leaderMega: undefined,
         appearance: { bind: async () => () => undefined },
+        // No hatched Egg binds an item (the bag hook, doc 88 §3).
+        carriedEgg: { itemBindings: async () => [] },
         session: { updateLocalStatus: vi.fn(), isActive: () => false },
         run: {
             isActive: () => false,
@@ -77,6 +79,7 @@ function makeScene(leaderEntry: PmdRosterEntry | undefined) {
             cafeMealOn: () => null,
             isTutorial: () => false,
             isPit: () => false,
+            isDojo: () => false,
         },
         dungeonActionService: {},
         dungeonTurnStore: { floorNumber: () => 2, maxBellyRaise: () => 0 },

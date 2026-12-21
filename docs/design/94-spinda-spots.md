@@ -9,7 +9,10 @@ comparison of approaches and a prototype screenshot or numbers BEFORE
 anything is built. **Nothing under `src/` is changed.** The evidence is
 `scripts/spinda-spots-prototype.ts`, the contact sheets beside this file in
 `spinda-spots/`, and the numbers that script wrote to
-`spinda-spots/numbers.json`. The code was read at pmd-online `2c05809a0`._
+`spinda-spots/numbers.json`. The code was read at pmd-online `2c05809a0`.
+The painter of §10.1 was built on 2026-12-21 (§12), and since then the
+prototype draws its sheets with it. The roster seed of §10.2 was built the
+same day (§13), and Phaser's painted copies of §10.3 the same day (§14)._
 
 ## 1. The answer in short
 
@@ -251,6 +254,10 @@ From one 32-bit seed (`spotsOf`):
 
 ## 6. The approaches, with numbers
 
+The table below is the prototype's painter, as the owner approved it on.
+Since 2026-12-21 `numbers.json` carries the shipping kernel's bench
+instead (§12).
+
 Paint time was measured in headless Chromium (Playwright's build 1223) on
 a real 2D canvas: decode the atlas PNG, draw it, read it back, paint, and
 put it back. Each figure is the median of 9 runs after a discarded warm-up
@@ -470,12 +477,212 @@ The overlay (C) and the shader (B) are not built. The seed rules of §7,
 the portraits of §8 and the order of §10 stand as written; the trades of
 §9 stay outside this plan.
 
+## 12. The painter as built (2026-12-21)
+
+§10.1 is built, in `src/app/shared/lib/sprites/spinda-spots/`: one pure
+module with no Phaser, three.js or DOM import. `paintSpotFrames` paints a
+seed's spots on a sheet's frames, and `eraseSpotFrames` erases the stock
+spots and paints none. `paintSpotPortrait` paints one portrait. All of them
+write into the RGBA pixels in place. A frame with no head dot is left as
+the stock art, and so is any seed outside 1..0xFFFFFFFF (§7's 0 included).
+`scripts/spinda-spots-prototype.ts` now imports it, so the sheets beside
+this file come from shipping code. What the build changed from the
+prototype:
+
+- **Every frame's head is placed, not just the turned ones.** The head dot
+  is the mouth, and it slides about inside the face as Spinda wobbles.
+  Idle's DOWN dot moves 4 px between frames 0 and 1 while the head hardly
+  moves, so an ellipse ridden on the dot alone sat 4 px off the head on most
+  frames. `scripts/emit-spinda-spot-map.ts` matches each frame's head
+  against its heading's Idle frame 0, where `SPINDA_HEAD` was measured, and
+  writes all 562 frames of the town and dungeon sets into
+  `spinda-spot-map.generated.ts`, as a heading and a head center from the
+  dot.
+- **A heading belongs to a drawing.** The 562 frames are 50 drawings, reused
+  across animations and rows. The reviewed data is six drawings that stand
+  in a row other than their own (`REVIEWED_DRAWINGS`). The emitter gives
+  every frame its drawing's heading, and fails on a drawing that shows in
+  two rows with no reviewed heading. This corrects §4.3's table in one
+  place. The drawing at Walk down-right frames 2, 3 and 6 is the same
+  drawing as the right row's frames 2 and 3, which §4.3 calls down-right.
+  Its down-left twin is the down-left reference itself (Idle frame 0 of
+  row 7). So those frames keep their own diagonal rows instead of turning
+  to the front view, and Idle's right and left rows turn as well (frame 1
+  to the diagonal, frame 8 to the back three-quarter view, and the
+  diagonal rows' frames 5 and 6 to the profile). Shoot, Charge, Attack's
+  lunge, Double and Hurt keep to their rows.
+- **Portraits:** a face row for each of the 16 emotions, and spot radii at
+  0.75 of the sprite's (`PORTRAIT_SPOT_SCALE`). The shiny portrait's mid and
+  dark fur are its own (`#ddc98b`, `#c3c483`). The prototype erased a shiny
+  portrait's spots to the normal coat's fur. The altcolor portraits and the
+  altcolor shiny sprites have ramp rows too, and the emitter checks every
+  ramp against the CDN's art.
+- **Paint time** for the dungeon set, erase and paint for one seed, in the
+  same Chromium bench: **6.3 ms** unthrottled and **28.4 ms** at 4×, the
+  largest atlas 6.4 ms (Double), against §6's 14.9 ms, 62.1 ms and 15.5 ms.
+  A flood fill now starts only inside the head's box.
+- **Known limit:** Hurt and Sleep roll the head, and the model has no roll,
+  so their spots sit on an upright head inside the rolled one. The erase is
+  clean on both.
+
+## 13. The seed as built (2026-12-21)
+
+§10.2's roster seed is built. Nothing draws it yet: Phaser, presence, three.js
+and the DOM read `SpriteVariant.spots` in their own tickets.
+
+- **`shared/lib/sprites/spot-seed.ts`**: `hasSpotPattern` (Spinda only),
+  `isSpotSeed` (the painter's own, 1..0xFFFFFFFF), `rollSpotSeed` (crypto,
+  a 0 rolled again, never `rng.ts`) and `spotSeedOf` (the stored seed, else
+  `hashString(id)` with a 0 read as 1, else null).
+- **The coat**: `SpriteVariant.spots`, set by `spriteVariantFor` from
+  `spotSeedOf` and by `peerSpriteVariant` from a Spinda peer's `sp`, in
+  town and dungeon alike. `spriteVariantKey` ends in `:spots:<seed>`, so
+  each Spinda has its own loader manager and ghost identity (the loader
+  carries `spots` into its key). Spots pick no manifest variant.
+- **The save**: `pmdRoster` v17 `spotSeed`, an integer from 1 to
+  4294967295. `addToRoster` keeps a seed it is given and rolls one for any
+  Spinda that arrives without one, which covers every way a Pokémon joins.
+  `adoptRegisteredId` pins `spotSeedOf` on an unseeded Spinda before its id
+  changes.
+- **One change from §7: the local save refuses a stored 0.** The ticket
+  that built it took 1..0xFFFFFFFF for the schema and `isSpotSeed`, so a
+  stored 0 is not "stock art on purpose" here. A Spinda without a seed
+  derives one. The contract (`PmdRosterEntrySchema`) still takes a 0, so
+  `importBlob` leaves a 0 off rather than refusing the row halfway through
+  an import. A recruit seen with stock art (no spawn seed) rolls its own
+  seed for now.
+
+## 14. Phaser as built (2026-12-21)
+
+§10.3's Phaser half is built: a manager whose coat carries `spots` paints
+atlases of its own. Every Phaser body draws them with no caller change (the
+dungeon, `HubWorldPlayer`, party ghosts, the café crowd, the club,
+cutscenes and `figure-snapshot.ts`), since they all pass `spriteVariantFor`
+or `peerSpriteVariant`, and the loader's cache key already carried the seed.
+
+- **`pokemon-sprite/spotted-atlas.ts`**: `paintSpottedAtlas` draws a loaded
+  Anim atlas into a canvas texture (`textures.createCanvas`, as the
+  accessory rig does), copies every frame under its own name, size, trim and
+  pivot, and paints the seed's spots with `paintSpotFrames`, in the coat its
+  sheet is in (`spindaCoatOfVariant`). The copy's key is
+  `<anim key>:spots:<seed>`; `stockAtlasKey` reads it back.
+- **`PokemonSpriteManager`**: each Anim atlas still loads under its plain
+  key. The pass waits for that animation's `offset_data` to settle, then
+  paints before the animations are made, so the stock spots never show
+  first. The body's texture key (`getAnimTextureKey`, `_getAnimAtlasKey`)
+  and its animation keys (`<id>_<variant>:spots:<seed>_<anim>_<dir>`) are
+  the painted copy's. Shadows and their animations stay the stock ones,
+  shared with the plain coat. `getFrameOffsetData` resolves a painted key
+  to its stock offsets, which the accessory rig reads, and the cosmetic fit
+  table reads a painted key as its stock body.
+- **Eviction** is the manager's as before: the painted key is held per
+  holder on the game's registry from the moment its atlas is queued, and the
+  last holder's `destroy()` removes it. A copy evicted under a live manager
+  is painted again the next time the driver asks for that animation.
+- **Missing offsets** leave the copy as the stock art, never blank. So does
+  a sheet whose pixels cannot be read back.
+- **Not repacked.** The copy is the stock atlas's size (§6.1's 6.54 MB for
+  the dungeon set, 1.12 MB for a ghost), not the trimmed repack §6.1
+  recommends. Painting is synchronous, all of a pass's atlases in one task
+  (§12's 28.4 ms at 4× for the dungeon set).
+## 15. The wild seed as built (2026-12-21)
+
+§10.3's wild seeds are built, and a recruit keeps its seed. The painted copy
+in `PokemonSpriteManager` (§14) draws it: a seeded Spinda gets its own loader
+manager (`:spots:<seed>` in the key).
+
+- **`wildSpotSeed(species, enemyId, options)`** in `enemy-spawner.ts`:
+  `mixSeed(mixSeed(floorSeed, salt), hashString(enemyId))`, as an unsigned
+  value with a 0 read as 1, for a Spinda on a floor that has a spawn seed
+  (`SpawnOptions.movesetSeed`). Any other species, and a Spinda on a floor
+  with no seed (free roam, debug), gets none, so stock art. It takes no draw
+  from the gameplay stream, and every combat golden is unchanged.
+- **Every way a wild body is built asks it.** That covers the opening
+  spawn, a Monster House wave, a reinforcement or trap summon, the
+  same-floor rebuild (`EnemyCarry.spotSeed`), and the party follower's copy
+  (`placeSharedEnemy`, behind both the roster repair and a replicated
+  reinforcement). The follower derives the host's seed from the floor seed
+  and the shared `enemyId`, so nothing new goes on the wire and `parse.ts`
+  is untouched. The seed sits on `DungeonEntity.spotSeed` and goes to
+  `loadPokemon` as `spots`.
+- **The seed belongs to the body's species.** An Illusion holder in a Spinda
+  guise wears the stock spots.
+- **The recruit keeps it.** `TurnEngine` puts the fallen wild's `spotSeed`
+  on the recruit offer. The scene hands it to `addToRoster`, or to
+  `RegistryService.acceptGrant` (which passes it to `addToRoster`) when the
+  register granted the slot. From then on the roster entry is the source,
+  through `spriteVariantFor`.
+- **Behavior (decided): a stock-art recruit rolls its own seed.** A Spinda
+  recruited with no spawn seed (free roam, debug: never on a run's floor)
+  arrives without a seed, and `addToRoster` rolls one. The other choice
+  would be a stored 0 meaning "stock on purpose", which v17 refuses
+  (§13). That would take a schema change for a case no player meets.
+## 16. The portraits as built (2026-12-21)
+
+§8's portraits are built for every static portrait of a Pokémon somebody
+has, the ones `loadSpeciesPortraitUrl` / `loadSpeciesArt` draw.
+
+- **The subject carries the seed.** `PortraitSubject.spotSeed`, read by
+  `portraitOf` through `spotSeedOf` (a roster entry's `spotSeed`, else its
+  `id`, else a peer's `sp`). `speciesPortrait` keeps null, so a Spinda that
+  is nobody's (an NPC, a dex page) wears the stock art.
+  `portraitSubjectKey` ends in `:spots:<seed>`.
+- **The painted face** (`shared/lib/portraits/spot-portrait.ts`): the stock
+  portrait's pixels, `paintSpotPortrait` on the trait it shows, in the coat
+  of the variant actually picked (a shiny with no recolor is painted in the
+  plain ramps it shows), written back as a PNG object URL. One paint per
+  loader and subject key. Any failure, or a portrait that is not 40×40, is
+  the stock face, and a failed paint is tried again on the next ask.
+- **Revoke policy: never.** A painted URL lives as long as the loader (the
+  page), because an `<img>` handed it may set it again; about 2 KB a
+  Spinda and coat met in a session.
+- **Still stock:** a portrait built by hand outside the portrait library
+  (the emote bubble and preview, the story box, the sprite viewer;
+  `portrait-subject.guard.spec.ts` says so per file), a `portraitOf` given
+  only a species and coat (the dungeon HUD's leader portrait, the player
+  card), and a register, vault or market row, which carries no seed until
+  §9: those read `spotSeedOf`'s id-derived pattern, not the owner's rolled
+  one.
+## 17. The 3D sheets as built (2026-12-21)
+
+The three.js half of §10.5 is built: `PmdSpriteSheets.load` takes
+`spots` beside `shiny` and `form`.
+
+- **The cache key** carries the seed, so each Spinda has its own sheets.
+  A seed counts only for Spinda (0327) and only when `isSpotSeed` takes it,
+  so another species, or a 0, shares the stock entry.
+- **The paint**: each animation's whole sheet is already read once (the
+  body's reach). For a seeded Spinda that read is painted with
+  `paintSpotFrames`, frame by frame from the atlas and its `offset_data`, in
+  the drawn variant's coat (`variantTraits` on its name: a shiny draws the
+  shiny ramps). The painted pixels are uploaded as a `DataTexture`, its
+  rows bottom first so the billboards' UVs stay those of an image texture.
+  The 3D views keep this unrepacked copy (§6.1: they hold a handful of
+  bodies). `dispose()` frees it with the rest. The framing, paint and flip
+  are `shared/lib/three/pmd-sprite-spots.ts`, a dynamic import awaited inside the
+  load, so only a view drawing a seeded Spinda downloads the painter (the
+  camp's chunk sits at its 175 KB ceiling, `camp-3d-chunk.spec.ts`).
+- **Callers**: the camp and the home room pass each actor's
+  `SpriteVariant` as is (the leader and the residents from
+  `spriteVariantFor`, a ghost from `peerSpriteVariant`), so they needed no
+  change. `PmdActorBillboards` now swaps a billboard whose seed changed
+  under the same id. Whiscash Pond's leader takes the Town look's seed
+  (`LakesideLeader.spots`). A caught fish is never a Spinda.
+- **Not seeded**: the Colosseum's 3D crowd, whose `CrowdSheetNeed`
+  (`colosseum-crowd-plan.ts`) is a species and a coat with no roster entry
+  behind it, and the residents of a visited house, whose snapshot carries no
+  seed. Both draw stock art, as their 2D bodies do.
+
 ## Open items
 
-- #7054 build ticket 1, the shared painter and the 0327 tables with their reviewed per-frame headings (§10.1): proposed from this doc; its own id goes here once filed
-- #7054 build ticket 2, the roster `spotSeed`, schema v17 and the seed rules of §7 (§10.2): proposed from this doc
-- #7054 build ticket 3, Phaser's painted and repacked copy, and wild seeds (§10.3): proposed from this doc
+- #7054 done, build ticket 1, the shared painter and the 0327 tables with their reviewed per-frame headings (§10.1): built on 2026-12-21 (§12)
+- #7054 done, build ticket 2, the roster `spotSeed`, schema v17 and the seed rules of §7 (§10.2): built on 2026-12-21 (§13), except a wild seed carried through recruitment, which needs the wild seeds of build ticket 3
+- #7054 done, build ticket 3's Phaser half, `PokemonSpriteManager`'s painted copy per spotted Spinda (§10.3): built on 2026-12-21 (§14), unrepacked
+- #7368 build ticket 3, repack each painted copy to its frames' opaque boxes (§6.1's 1.09 MB a dungeon Spinda against 6.54 MB), and paint one atlas per task rather than a pass's in one
+- #7054 done, build ticket 3's wild seeds, and a wild Spinda's seed carried to `addToRoster` when it is recruited (§10.3): built on 2026-12-21 (§15); a stock-art recruit rolls its own seed
 - #7054 build ticket 4, presence `sp`, then Zosma (§10.4): proposed from this doc
-- #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): proposed from this doc
+- #7054 done, build ticket 5, three.js and the DOM (§10.5): the static portraits (§16), the three.js sheets (§17) and the emote preview strip, built on 2026-12-21; the hand-built portraits remain
+- #7054 done, build ticket 5's emote preview strip: a seeded Spinda's row 0 is painted into an object URL per seed, coat and animation, freed with `EmotePreviewArtService`, the stock sheet on any failure (2026-12-21); three.js and the portraits remain under the bullet above
+- #7054 a visited house's residents and the Colosseum crowd carry no seed, so they draw stock art in 2D and 3D (§17); a seed in the residents' snapshot, and wild-style seeds for the crowd, would need their own ticket
 - #7054 trades keep the pattern (§9): not in this plan; filed only if the owner wants it
 - #7054 done, the owner's approval of §6.5's approach: approach A, 2026-12-20 (§11)
