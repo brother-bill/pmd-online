@@ -20180,7 +20180,11 @@
                 "status": "{{name}} deja de descansar."
             },
             "seeded": {
-                "reached-end": "Las escaleras del último piso llevan a la salida. ¡Descenso completado!"
+                "reached-end": "Las escaleras del último piso llevan a la salida. ¡Descenso completado!",
+                "modifier": {
+                    "trawl": "El presagio de esta semana es Arrastre. Al empezar cada piso, todos los objetos del suelo van al líder, que solo se queda con uno.",
+                    "hallucination": "El presagio de esta semana es Alucinación. El mapa de cada piso se revela, pero los Pokémon salvajes parecen otros hasta que un golpe les quita PS."
+                }
             },
             "egg": {
                 "moved": "¡Tu Huevo se movió!",
@@ -20769,7 +20773,8 @@
             },
             "share": {
                 "daily": "Descenso diario {{key}} · S{{floor}} · {{time}} · {{team}}",
-                "weekly": "Prueba semanal {{key}} · S{{floor}} · {{time}} · {{team}}"
+                "weekly": "Prueba semanal {{key}} · S{{floor}} · {{time}} · {{team}}",
+                "weekly_omen": "Prueba semanal {{key}} · {{omen}} · S{{floor}} · {{time}} · {{team}}"
             },
             "preset": {
                 "kanto-starters": "Iniciales de Kanto",
@@ -20849,6 +20854,24 @@
                         "unavailable": "Ahora no se pudo enviar la denuncia. Vuelve a intentarlo."
                     }
                 }
+            },
+            "modifier": {
+                "name": {
+                    "trawl": "Arrastre",
+                    "hallucination": "Alucinación"
+                },
+                "upside": {
+                    "trawl": "Ventaja: al empezar cada piso, todos los objetos que hay en el suelo van al líder.",
+                    "hallucination": "Ventaja: el mapa de cada piso se revela al empezar."
+                },
+                "downside": {
+                    "trawl": "Desventaja: el líder se queda con uno de ellos, o con ninguno, y el resto desaparece.",
+                    "hallucination": "Desventaja: cada Pokémon salvaje parece otro Pokémon de su piso hasta que un golpe le quita PS."
+                },
+                "week": "Presagio de esta semana: {{omen}}",
+                "with_preset": "{{preset}} · Presagio: {{omen}}",
+                "run_info": "{{run}} · Presagio: {{omen}}",
+                "menu_label": "{{title}}. {{info}}"
             }
         }
     },

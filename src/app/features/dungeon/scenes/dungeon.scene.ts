@@ -216,6 +216,7 @@ import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
 import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDojoBag, stockSeededKit } from './carry-bag';
 import { isSeededWeek, seededCopyOf, seededPresetEntry, seededPresetId } from '../lib/seeded-run';
 import { seededEndOf } from '../lib/seeded-entry';
+import { seededOmenArrivalLine } from '../lib/seeded-omen';
 import { SeededAttemptsService } from '../services/seeded-attempts.service';
 import { SeededInputRecorder } from '../lib/seeded-input-log/seeded-input-recorder';
 import { keepSeededLog, keptSeededLog } from '../lib/seeded-input-log/seeded-log-store';
@@ -254,7 +255,7 @@ import {
     RAID_KICK_HEADING_KEY,
 } from './expedition-settlement';
 import { freshSeed, gameplayRng, gameplaySeedForFloor, randInt, resetGameplayRng, seedGameplayRng, withSeededRng } from '../../../shared/lib/util/rng';
-import type { Mission } from '@singularity/pmd-contracts';
+import type { Mission, SeededModifierId } from '@singularity/pmd-contracts';
 import {
     deliveryItemsLeftHome,
     mayStageMissionItem,
@@ -4385,6 +4386,9 @@ export class DungeonScene extends BaseScene {
         // The Pit of 104 Trials only: a fainting wild very rarely sings
         // Perish Song (owner 2026-12-10, `faint-song.ts`).
         this.turnEngine.setFaintSongChance(this.run.isPit() ? BALANCE.pitFaintPerishSongChance : 0);
+        // The week's omen (doc 95 §1.3, RM-2): the Weekly Trial's run
+        // modifier, handed to the engine as one value. Null everywhere else.
+        this.turnEngine.setSeededModifier(this.seededModifier());
 
         // Build terrain data for minimap (2D array of terrain_type)
         const terrainData: number[][] = [];
@@ -4507,6 +4511,15 @@ export class DungeonScene extends BaseScene {
         // (`seeded-records.ts`), so a reload resumes it rather than spending
         // the day's attempt. Its clock starts with its first floor.
         if (runActive && this.run.isSeeded?.()) {
+            // The week's omen, named in the log as the run begins (doc 95
+            // §1.4): on the entry's first floor, which is floor 1, or the
+            // floor a reload picks the attempt up on, so a returning player
+            // is told again. Not on the floors after it, and not on a
+            // rebuild of the floor the team stands on (a leader switch).
+            const omen = this.seededModifier();
+            if (omen && freshEntry && !continuesFloor) {
+                this.dungeonTurnStore.addMessage(seededOmenArrivalLine(omen));
+            }
             this.run.startSeededClock();
             void this.checkpointSeededAttempt().catch(
                 this.crashReports.reportRejection('dungeon/seeded-checkpoint'),
@@ -15997,6 +16010,16 @@ export class DungeonScene extends BaseScene {
      * run kept nothing and staked nothing. The record a phase 1 run does
      * keep (`townRecords`, the result screen) is SR-3's.
      */
+    /**
+     * The week's omen this run is played under (doc 95 §1.3, RM-2): the
+     * Weekly Trial's run modifier as `DungeonRunService.seededModifier`
+     * reads it, or null in every other run. The scene's one read of it; the
+     * engine gets the same value (`TurnEngine.setSeededModifier`).
+     */
+    private seededModifier(): SeededModifierId | null {
+        return this.run.seededModifier?.() ?? null;
+    }
+
     /**
      * A recorded seeded attempt reached `floor` (doc 87 §5.3, SR-6): mark it
      * in the attempt's input log, keep the log on the device as it stands on

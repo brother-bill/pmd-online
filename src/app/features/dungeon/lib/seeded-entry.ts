@@ -19,6 +19,7 @@ import {
 import type { RunResume } from '../services/parked-resume';
 import { GENERATOR_VERSION } from './dungeon-generator/generator-version';
 import { seededGeneratorFit } from './seeded-run';
+import { seededOmenForWeek, seededOmenName } from './seeded-omen';
 
 /**
  * The seeded runs' entry and result (doc 87 §4.4 and §5.1, ticket SR-3):
@@ -201,16 +202,24 @@ export const SEEDED_END_KEYS: Readonly<Record<SeededEnd, { readonly word: string
 /**
  * The line Copy result puts on the clipboard (doc 87 §4.4), plain text for
  * Discord: `Daily Descent 2026-12-11 · B47F · 38:12 · Pikachu, Togepi,
- * Mudkip`. Self-reported, the same trust as a screenshot. In the player's
- * language; species names stay as the game spells them.
+ * Mudkip`, and a Weekly Trial's with the week's omen after its key.
+ * Self-reported, the same trust as a screenshot. In the player's language;
+ * species names stay as the game spells them.
  */
 export function seededShareLine(t: SeededTranslate, mode: SeededRunMode, result: SeededResult): string {
-    return t(mode === 'daily' ? 'dungeon.seeded.share.daily' : 'dungeon.seeded.share.weekly', {
+    const params = {
         key: result.key,
         floor: result.floor,
         time: formatSeededTime(result.elapsedMs),
         team: result.team.join(', '),
-    });
+    };
+    if (mode === 'daily') return t('dungeon.seeded.share.daily', params);
+    // A week with an omen names it after the week (doc 95 §1.4):
+    // `Weekly Trial 2026-W52 · Trawl · B47F · 38:12 · Treecko, Torchic,
+    // Mudkip`. The omen is the week's, read off the result's own key.
+    const omen = seededOmenForWeek(result.key);
+    if (omen) return t('dungeon.seeded.share.weekly_omen', { ...params, omen: seededOmenName(t, omen) });
+    return t('dungeon.seeded.share.weekly', params);
 }
 
 /**

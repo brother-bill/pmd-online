@@ -20696,7 +20696,11 @@
                 "bright": "A bright café meal! Your Belly can hold {{bonus}} more this expedition, and you earn a little more EXP for {{floors}} floors."
             },
             "seeded": {
-                "reached-end": "The last floor's stairs lead out. The descent is done!"
+                "reached-end": "The last floor's stairs lead out. The descent is done!",
+                "modifier": {
+                    "trawl": "This week's omen is Trawl. As each floor begins, every item lying on it comes to the leader, who keeps only one.",
+                    "hallucination": "This week's omen is Hallucination. Each floor's layout is revealed, but wild Pokémon look like others until a hit takes HP off them."
+                }
             },
             "egg": {
                 "moved": "Your Egg moved!",
@@ -21179,7 +21183,8 @@
             },
             "share": {
                 "daily": "Daily Descent {{key}} · B{{floor}}F · {{time}} · {{team}}",
-                "weekly": "Weekly Trial {{key}} · B{{floor}}F · {{time}} · {{team}}"
+                "weekly": "Weekly Trial {{key}} · B{{floor}}F · {{time}} · {{team}}",
+                "weekly_omen": "Weekly Trial {{key}} · {{omen}} · B{{floor}}F · {{time}} · {{team}}"
             },
             "preset": {
                 "kanto-starters": "Kanto Starters",
@@ -21259,6 +21264,24 @@
                         "unavailable": "Could not send the report just now. Please try again."
                     }
                 }
+            },
+            "modifier": {
+                "name": {
+                    "trawl": "Trawl",
+                    "hallucination": "Hallucination"
+                },
+                "upside": {
+                    "trawl": "Upside: as each floor begins, every item lying on it comes to the leader.",
+                    "hallucination": "Upside: each floor's layout is revealed as the floor begins."
+                },
+                "downside": {
+                    "trawl": "Downside: the leader keeps one of them, or none, and the rest are gone.",
+                    "hallucination": "Downside: every wild Pokémon looks like another Pokémon from its floor until a hit takes HP off it."
+                },
+                "week": "This week's omen: {{omen}}",
+                "with_preset": "{{preset}} · Omen: {{omen}}",
+                "run_info": "{{run}} · Omen: {{omen}}",
+                "menu_label": "{{title}}. {{info}}"
             }
         }
     },
