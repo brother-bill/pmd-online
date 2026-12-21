@@ -552,12 +552,45 @@ and the DOM read `SpriteVariant.spots` in their own tickets.
   an import. A recruit seen with stock art (no spawn seed) rolls its own
   seed for now.
 
+## 14. The wild seed as built (2026-12-21)
+
+§10.3's wild seeds are built, and a recruit keeps its seed. The painted copy
+in `PokemonSpriteManager` is not built yet, so a seeded Spinda gets its own
+loader manager (`:spots:<seed>` in the key) and still shows the stock art.
+
+- **`wildSpotSeed(species, enemyId, options)`** in `enemy-spawner.ts`:
+  `mixSeed(mixSeed(floorSeed, salt), hashString(enemyId))`, as an unsigned
+  value with a 0 read as 1, for a Spinda on a floor that has a spawn seed
+  (`SpawnOptions.movesetSeed`). Any other species, and a Spinda on a floor
+  with no seed (free roam, debug), gets none, so stock art. It takes no draw
+  from the gameplay stream, and every combat golden is unchanged.
+- **Every way a wild body is built asks it.** That covers the opening
+  spawn, a Monster House wave, a reinforcement or trap summon, the
+  same-floor rebuild (`EnemyCarry.spotSeed`), and the party follower's copy
+  (`placeSharedEnemy`, behind both the roster repair and a replicated
+  reinforcement). The follower derives the host's seed from the floor seed
+  and the shared `enemyId`, so nothing new goes on the wire and `parse.ts`
+  is untouched. The seed sits on `DungeonEntity.spotSeed` and goes to
+  `loadPokemon` as `spots`.
+- **The seed belongs to the body's species.** An Illusion holder in a Spinda
+  guise wears the stock spots.
+- **The recruit keeps it.** `TurnEngine` puts the fallen wild's `spotSeed`
+  on the recruit offer. The scene hands it to `addToRoster`, or to
+  `RegistryService.acceptGrant` (which passes it to `addToRoster`) when the
+  register granted the slot. From then on the roster entry is the source,
+  through `spriteVariantFor`.
+- **Behavior (decided): a stock-art recruit rolls its own seed.** A Spinda
+  recruited with no spawn seed (free roam, debug: never on a run's floor)
+  arrives without a seed, and `addToRoster` rolls one. The other choice
+  would be a stored 0 meaning "stock on purpose", which v17 refuses
+  (§13). That would take a schema change for a case no player meets.
+
 ## Open items
 
 - #7054 done, build ticket 1, the shared painter and the 0327 tables with their reviewed per-frame headings (§10.1): built on 2026-12-21 (§12)
 - #7054 done, build ticket 2, the roster `spotSeed`, schema v17 and the seed rules of §7 (§10.2): built on 2026-12-21 (§13), except a wild seed carried through recruitment, which needs the wild seeds of build ticket 3
-- #7054 build ticket 3 also passes a wild Spinda's seed to `addToRoster` as `spotSeed` when it is recruited, and decides whether a stock-art recruit keeps stock art (a stored 0, which v17 refuses, §13)
-- #7054 build ticket 3, Phaser's painted and repacked copy, and wild seeds (§10.3): proposed from this doc
+- #7054 done, build ticket 3's wild seeds, and a wild Spinda's seed carried to `addToRoster` when it is recruited (§10.3): built on 2026-12-21 (§14); a stock-art recruit rolls its own seed
+- #7054 build ticket 3, Phaser's painted and repacked copy in `PokemonSpriteManager` (§10.3): proposed from this doc
 - #7054 build ticket 4, presence `sp`, then Zosma (§10.4): proposed from this doc
 - #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): proposed from this doc
 - #7054 trades keep the pattern (§9): not in this plan; filed only if the owner wants it

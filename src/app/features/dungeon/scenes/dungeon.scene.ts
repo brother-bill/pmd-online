@@ -111,6 +111,7 @@ import {
     PlayerEntityAdapter,
     EnemySpawner,
     spawnMovesetFor,
+    wildSpotSeed,
     DungeonTurnStore,
     EnemyEntity,
     RemotePeerEntity,
@@ -9754,6 +9755,8 @@ export class DungeonScene extends BaseScene {
         moves: string[];
         position: GridPosition;
         shiny?: boolean;
+        /** A wild Spinda's spot seed (`DungeonEntity.spotSeed`): the recruit keeps its spots. */
+        spotSeed?: number;
     }): Promise<'party' | 'storage' | null> {
         // Roster cap (doc 28 §4): asked BEFORE the offer, so a full
         // roster never turns into a Pokémon that agreed to join and then
@@ -9787,6 +9790,7 @@ export class DungeonScene extends BaseScene {
             : await this.saveService.addToRoster(recruit.species, recruit.level, {
                   moves: recruit.moves,
                   shiny: recruit.shiny === true,
+                  ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
                   origin: 'wild',
               });
         const placement = await this.placeWildRecruit(entry, recruit.position);
@@ -9902,12 +9906,13 @@ export class DungeonScene extends BaseScene {
      */
     private async joinGrantedRecruit(
         grant: AcquisitionSlotGrant,
-        recruit: { level: number; moves: string[] },
+        recruit: { level: number; moves: string[]; spotSeed?: number },
     ): Promise<PmdRosterEntry> {
         try {
             return (await this.guildRegistry.acceptGrant(grant, {
                 level: recruit.level,
                 moves: recruit.moves,
+                ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
             })).entry;
         } catch (error) {
             const caught = (await this.saveService.getRoster()).find(
@@ -12372,11 +12377,14 @@ export class DungeonScene extends BaseScene {
             const guise = isKecleonShopEnemy(spawn.enemyId)
                 ? undefined
                 : wildIllusionGuise(spawn.species, engine.spawnPool(), seeded?.movesetSeed, spawn.enemyId);
+            // A Spinda's spots (doc 94 §7): the host's seed, derived from the
+            // same floor seed and id (`wildSpotSeed`), so none rides the wire.
+            const spotSeed = wildSpotSeed(spawn.species, spawn.enemyId, seeded);
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
                 guise ? getPMDSpriteInfo(guise.species).spriteId : sprite.spriteId,
                 guise ? guise.species : spawn.species,
-                { shiny: spawn.shiny, animations: animationsForMoves(moves) },
+                { shiny: spawn.shiny, spots: spotSeed, animations: animationsForMoves(moves) },
             );
             if (!manager) {
                 this.enemyBodyRetryAt.set(spawn.enemyId, Date.now() + BALANCE.enemyBodyRetryMs);
@@ -12418,6 +12426,7 @@ export class DungeonScene extends BaseScene {
                 moves,
             );
             enemy.isShiny = spawn.shiny;
+            if (spotSeed !== undefined) enemy.spotSeed = spotSeed;
             if (spawn.enemyId === KECLEON_SHOPKEEPER_ID) {
                 enemy.isPassive = !this.dungeonTurnStore.shopHostile();
             }
