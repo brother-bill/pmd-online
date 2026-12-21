@@ -379,7 +379,7 @@ the attacks, 3 for the finishers. It was read off the counter price
 `TM_LIST` since (`tmTier`, "Sky's prices" below).
 
 - *The purple Kecleon's counter*, as before: every TM is in its daily roll.
-  With 259 discs on sale since §3.11's Scarlet and Violet rows (129 before)
+  With 265 discs on sale since §3.11's Scarlet and Violet rows (129 before)
   on a 4–6 row shelf, any one disc is there about one day in fifty.
 - *Dungeons, by depth* (`shared/config/shops/tm-stall.config.ts`). On an
   expedition at DL 10 or deeper, a quarter of the floor's Kecleon stalls are
@@ -610,10 +610,13 @@ below are the ones those settled. **The owner approved it on 2026-12-12:** the
 rule, list size A (all 120), 6,500 a disc, and Heat Wave back as a Scarlet and
 Violet TM rather than the rule's one exception. Build item 1 is built
 (`SCARLET_VIOLET_TM_LIST` in `item-registry.ts`, held to the rule by
-`scripts/tm-rule.spec.ts`), so 259 discs are on sale: §3.10's 129, the 120,
+`scripts/tm-rule.spec.ts`), so 265 discs are on sale: §3.10's 129, the 120,
 the six whose checks cleared on 2026-12-13 (build item 2), Heat Wave,
-Stored Power and Ice Spinner (#6320's checks, on sale since 2026-12-14), and
-Supercell Slam (#6485's crash damage, on sale since 2026-12-19).
+Stored Power and Ice Spinner (#6320's checks, on sale since 2026-12-14),
+Supercell Slam (#6485's crash damage, on sale since 2026-12-19), and the six
+#7114 cleared on 2026-12-19 (Throat Chop, Psychic Fangs, Grassy Glide,
+Expanding Force, Burning Jealousy and Alluring Voice, on sale since
+2026-12-21).
 
 ### What is missing
 
@@ -681,7 +684,7 @@ plain damage today:
 
 - Throat Chop: doc 83 listed the difference (no Throat Chop status), owned by
   the status category ticket. Cleared 2026-12-19 by #7114 (below): it now
-  lays the status, and waits for its disc's contract row.
+  lays the status, and its disc is on sale since 2026-12-21.
 - Expanding Force, Ice Spinner, Psychic Fangs and Stored Power: on doc 83's
   list of 31 moves to check against Bulbapedia. **Checked 2026-12-13**
   (#6320): Stored Power (+20 power a raised stage) and Ice Spinner (it ends
@@ -690,10 +693,9 @@ plain damage today:
   for them in pmd-shared (a new disc changes those tables). Expanding Force
   was held because it did not spread on Psychic Terrain (the range
   category). It does since #7114 (2026-12-19, doc 83 §3.13), so it reads
-  `same` and waits for its contract regeneration (`AWAITING_CONTRACTS`).
-  Psychic Fangs was held because it did not break screens; it does since
-  #7114 (2026-12-19, Brick Break's rule) and reads `same`, so it waits only
-  for its disc (`AWAITING_CONTRACTS`).
+  `same`. Psychic Fangs was held because it did not break screens; it does
+  since #7114 (2026-12-19, Brick Break's rule) and reads `same`. Both discs
+  are on sale since 2026-12-21, with the Trade Post tables regenerated.
 - Alluring Voice, Burning Jealousy, Fire Pledge, Grass Pledge, Water Pledge,
   Flip Turn, Grassy Glide, Poltergeist, Supercell Slam, Temper Flare and Tera
   Blast: unchecked when this section was written, and in no doc-83 row,
@@ -710,9 +712,9 @@ plain damage today:
   - **Five differ, and stay held until their owner's fix lands.** Alluring
     Voice and Burning Jealousy (no confusion or burn on a target whose
     stats rose that turn; status category, #5461; cleared 2026-12-19 by
-    #7114, below). Grassy Glide (no dash on
+    #7114 and on sale since 2026-12-21, below). Grassy Glide (no dash on
     Grassy Terrain, which §4.2 of doc 83 makes of +1 priority; cleared by
-    #7114 on 2026-12-19, below). Supercell Slam (no crash damage on a miss, #6485;
+    #7114 on 2026-12-19 and on sale since 2026-12-21, below). Supercell Slam (no crash damage on a miss, #6485;
     cleared 2026-12-14 and on sale since 2026-12-19, below). Poltergeist (it hits a target that holds no item, where the mainline
     fails; no category owns it).
 
@@ -892,6 +894,11 @@ Open item below.
    and the pointer bumped: 129 Scarlet and Violet rows, 258 discs.
    Supercell Slam joined on 2026-12-19, once crash damage on a miss (#6485)
    cleared it, the same way: 130 Scarlet and Violet rows, 259 discs.
+   Throat Chop, Psychic Fangs, Grassy Glide, Expanding Force, Burning
+   Jealousy and Alluring Voice joined on 2026-12-21, once #7114's fixes
+   cleared them, with the market items, gift catalog and rescue-gift
+   tables regenerated in pmd-shared and the pointer bumped: 136 Scarlet and
+   Violet rows, 265 discs.
 2. **The eleven unchecked moves' checks.** Each goes into
    `audit-move-mechanics.reference.ts` with the page it read, Flip Turn into
    the teammate-swap rule, and each move whose row then reads `same` goes
@@ -910,31 +917,29 @@ Open item below.
   #6499, Agility, Air Slash and Bug Buzz stay on sale, and #6508, the board's
   band is left as it is, so every disc here is unique and a 5★ notice's
   reward only.
-- #7114 Psychic Fangs' check reads `same` since its screen break was built
-  (2026-12-19), and it waits for its Scarlet and Violet row as Supercell
-  Slam did: the row, `pnpm run generate:market-items` into pmd-shared and
-  the pointer bump land together, and the name comes out of
-  `AWAITING_CONTRACTS`.
+- #7114 done: Psychic Fangs' check reads `same` since its screen break was
+  built (2026-12-19), and it is sold since 2026-12-21: its Scarlet and
+  Violet row, the pmd-shared regeneration and the pointer bump landed
+  together, and the name came out of `AWAITING_CONTRACTS`.
 - #6320 done: Stored Power and Ice Spinner read `same` since #6320 and are
   sold since 2026-12-14: their Scarlet and Violet rows, `pnpm run
   generate:market-items` into pmd-shared and the pointer bump landed
   together, and both names came out of `AWAITING_CONTRACTS`.
 - #7114 done: Throat Chop reads `same` since it lays the Throat Chop status
-  (2026-12-19, doc 83 §3.11), and it waits for its Scarlet and Violet row the
-  same way as Supercell Slam: the row, `pnpm run generate:market-items` into
-  pmd-shared and the pointer bump land together, and the name comes out of
-  `AWAITING_CONTRACTS`.
-- #7114 Expanding Force and Grassy Glide read `same` since the floor's reach
-  was built (2026-12-19, doc 83 §3.13: Expanding Force reaches every foe in
-  the room on Psychic Terrain, Grassy Glide dashes on Grassy Terrain), and
-  they wait for their Scarlet and Violet rows the same way: the rows,
-  `pnpm run generate:market-items` into pmd-shared and the pointer bump
-  land together, and the names come out of `AWAITING_CONTRACTS`.
-- #7114 Alluring Voice and Burning Jealousy read `same` since their status
-  lands on a target whose stats rose this turn (2026-12-19, doc 83 §3.11),
-  and they wait for their Scarlet and Violet rows the same way: the rows,
-  `pnpm run generate:market-items` into pmd-shared and the pointer bump
-  land together, and the names come out of `AWAITING_CONTRACTS`.
+  (2026-12-19, doc 83 §3.11), and it is sold since 2026-12-21: its Scarlet
+  and Violet row, the pmd-shared regeneration and the pointer bump landed
+  together, and the name came out of `AWAITING_CONTRACTS`.
+- #7114 done: Expanding Force and Grassy Glide read `same` since the
+  floor's reach was built (2026-12-19, doc 83 §3.13: Expanding Force reaches
+  every foe in the room on Psychic Terrain, Grassy Glide dashes on Grassy
+  Terrain), and they are sold since 2026-12-21: their Scarlet and Violet
+  rows, the pmd-shared regeneration and the pointer bump landed together,
+  and the names came out of `AWAITING_CONTRACTS`.
+- #7114 done: Alluring Voice and Burning Jealousy read `same` since their
+  status lands on a target whose stats rose this turn (2026-12-19, doc 83
+  §3.11), and they are sold since 2026-12-21: their Scarlet and Violet rows,
+  the pmd-shared regeneration and the pointer bump landed together, and the
+  names came out of `AWAITING_CONTRACTS`. `AWAITING_CONTRACTS` is empty.
 - #6485 done: Supercell Slam's check reads `same` since crash damage on a
   miss was built (2026-12-14), and it is sold since 2026-12-19: its Scarlet
   and Violet row, `pnpm run generate:market-items` into pmd-shared and the

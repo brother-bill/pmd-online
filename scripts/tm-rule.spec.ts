@@ -54,11 +54,9 @@ const KEPT_BY_THE_RULE: readonly string[] = ['Agility', 'Air Slash', 'Bug Buzz']
  * 2026-12-19, and Throat Chop's status, the floor's reach (Expanding Force
  * and Grassy Glide) and the status on a target whose stats rose this turn
  * (Alluring Voice and Burning Jealousy; all #7114) cleared theirs the same
- * day; each waits for its own.
+ * day; all six went on sale together with theirs (#7114). None waits now.
  */
-const AWAITING_CONTRACTS: readonly string[] = [
-    'Psychic Fangs', 'Throat Chop', 'Expanding Force', 'Grassy Glide', 'Alluring Voice', 'Burning Jealousy',
-];
+const AWAITING_CONTRACTS: readonly string[] = [];
 
 /** The price Sky gives every TM past TM50, which a Scarlet and Violet disc takes. */
 const SCARLET_VIOLET_PRICE = 6500;
@@ -113,9 +111,9 @@ test('the Scarlet and Violet rows are exactly the moves the rule admits', async 
     const expected = [...admitted].filter(move => !decided.has(move));
     assert.deepEqual(sorted(SCARLET_VIOLET_TM_MOVES), sorted(expected));
     // The 120 of doc 06 section 3.11, the six its 2026-12-13 checks cleared,
-    // Heat Wave, Stored Power and Ice Spinner (#6320) and Supercell Slam
-    // (#6485); more only as a held move's check clears.
-    assert.ok(rows.size >= 130, `at least the 130 sold since 2026-12-19; got ${rows.size}`);
+    // Heat Wave, Stored Power and Ice Spinner (#6320), Supercell Slam (#6485)
+    // and #7114's six; more only as a held move's check clears.
+    assert.ok(rows.size >= 136, `at least the 136 sold since #7114's six; got ${rows.size}`);
 });
 
 test('the rule keeps the catalog pass\'s three non-Mystery Dungeon rows and brings Heat Wave back', async () => {
@@ -155,18 +153,21 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
     for (const move of ['Fire Pledge', 'Grass Pledge', 'Water Pledge', 'Flip Turn', 'Temper Flare', 'Tera Blast']) {
         assert.ok(rows.has(move), move);
     }
-    // The two #6320's check cleared on 2026-12-13, and Supercell Slam, which
-    // crash damage on a miss (#6485) cleared on 2026-12-14, read `same` and
-    // are sold since the contract regeneration for their discs.
-    const sinceCleared = ['Stored Power', 'Ice Spinner', 'Supercell Slam'];
+    // The two #6320's check cleared on 2026-12-13, Supercell Slam, which
+    // crash damage on a miss (#6485) cleared on 2026-12-14, and the six
+    // #7114 cleared on 2026-12-19 read `same` and are sold since the contract
+    // regeneration for their discs.
+    const sinceCleared = [
+        'Stored Power', 'Ice Spinner', 'Supercell Slam',
+        'Psychic Fangs', 'Throat Chop', 'Expanding Force', 'Grassy Glide', 'Alluring Voice', 'Burning Jealousy',
+    ];
     const cleared = checkIfReached(sinceCleared);
     for (const move of sinceCleared) {
         assert.equal(cleared.get(move), 'same', move);
         assert.ok(rows.has(move), move);
     }
-    // Those still waiting on the regeneration (#7114's Psychic Fangs, Throat
-    // Chop, Expanding Force, Grassy Glide, Alluring Voice and Burning
-    // Jealousy) read `same` too (`AWAITING_CONTRACTS`).
+    // Any still waiting on the regeneration read `same` too
+    // (`AWAITING_CONTRACTS`, empty since #7114's six went on sale).
     const waiting = checkIfReached([...AWAITING_CONTRACTS]);
     for (const move of AWAITING_CONTRACTS) assert.equal(waiting.get(move), 'same', move);
 });
