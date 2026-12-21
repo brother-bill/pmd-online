@@ -17,7 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **755** moves; **435** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **559** are in an enemy, boss or dojo kit; **108** reach a starter or partner by level 20.
 - **226** carry a risk flag: 79 can chain-disable, 128 can one-shot, 34 reach past walls.
-- **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **1** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
+- **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **1** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket owns, and **0** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -32,7 +32,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 ## Differences
 
-Grouped by the category ticket under #5461 that owns the fix. Each "no category ticket" row is a candidate under Needs a decision, and Open items names the ticket each row is tracked by.
+Grouped by the doc-83 category that owns the fix. Each "no category ticket" row is a candidate under Needs a decision, and Open items names the ticket each row is tracked by.
 
 ### self-KO
 
@@ -48,13 +48,13 @@ None today.
 
 ## Needs a decision
 
-The candidates this audit cannot settle by itself: each difference no category ticket under #5461 owns, and each priority move not yet checked against Bulbapedia. Their tracking is `AUDIT_TRACKING` in `scripts/audit-move-mechanics.reference.ts`.
+The candidates this audit cannot settle by itself: each difference no category ticket owns, and each priority move not yet checked against Bulbapedia. Their tracking is `AUDIT_TRACKING` in `scripts/audit-move-mechanics.reference.ts`.
 
 None today.
 
 ## Open items
 
-- #5461 The self-KO category's differences: Double Shock (plain damage: the user keeps its Electric type and can repeat it, Burn Up's price, which no move here pays).
+- none (proposed as a ticket on 2026-12-21) The self-KO category's differences: Double Shock (plain damage: the user keeps its Electric type and can repeat it, Burn Up's price, which no move here pays).
 
 ## Every move
 

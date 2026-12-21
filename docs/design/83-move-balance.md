@@ -233,8 +233,8 @@ The audit's unchecked count is 0.
   two-tile dash on Grassy Terrain, each under a grounded user
   (`floorMoveReach`, §3.13). Both were recorded as range differences on
   2026-12-13 and read `same` now.
-- **Recorded as differences**, each owned by a category under #5461: Double
-  Shock (keeps its Electric type).
+- **Recorded as a difference**, owned by the self-KO category: Double Shock
+  (keeps its Electric type). Doc 83a's Open items tracks it.
 - **Fixed since** (#7114, 2026-12-19): Blood Moon and Gigaton Hammer, once
   usable every turn, now shut themselves the turn after a use that did not
   fail (§3.8, "Repeat lockout"). Psychic Fangs, which did not break screens,
