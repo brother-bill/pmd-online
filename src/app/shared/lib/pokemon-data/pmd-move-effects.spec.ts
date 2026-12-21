@@ -393,14 +393,16 @@ describe('R13: every overridden move plays the effect its row names', () => {
         // A misspelled name resolves to the Tackle fallback, whose id is not
         // an override row, so it shows up here rather than passing quietly.
         const covered = names.map(name => getPMDMove(name).id).sort();
+        expect(covered.filter(id => !(id in PMD_MOVE_OVERRIDES)), 'not an override row').toEqual([]);
         // A row that only sets numbers, a secondary's chance
-        // (`pmdEffectChance`) or a power (`pmdPower`, Fury Cutter's), names
-        // no look, so it has no line here.
-        const numbersOnly = new Set(['pmdEffectChance', 'pmdPower']);
+        // (`pmdEffectChance`) or a power (`pmdPower`, Fury Cutter's), or only
+        // its line (`pmdDescription`), names no look, so it needs no line
+        // here (a description-only row may still have one, for its look).
+        const noLook = new Set(['pmdEffectChance', 'pmdPower', 'pmdDescription']);
         const looks = Object.entries(PMD_MOVE_OVERRIDES)
-            .filter(([, row]) => Object.keys(row).some(key => !numbersOnly.has(key)))
+            .filter(([, row]) => Object.keys(row).some(key => !noLook.has(key)))
             .map(([id]) => id);
-        expect(covered).toEqual(looks.sort());
+        expect(looks.filter(id => !covered.includes(id)), 'a row with a look and no line here').toEqual([]);
     });
 
     it.each(EFFECTS.map(row => [row[0], row] as const))('%s', (_name, row) => {

@@ -446,7 +446,13 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // the status engine wherever paralysis is actually applied.
     spark: { particleKey: 'Spark', beamKey: 'Lightning_RSE', beamShape: 'column' },
     charge: { particleKey: 'Charge_Up', beamKey: 'Lightning_RSE', beamShape: 'column' },
-    nuzzle: { beamKey: 'Lightning_RSE', beamShape: 'column' },
+    nuzzle: {
+        beamKey: 'Lightning_RSE',
+        beamShape: 'column',
+        // The mainline "100% chance to paralyze" is held to doc 83 §4.1's
+        // cap for a move EoS never had (`statusRuleChance`).
+        pmdDescription: 'Hits the target. It may also paralyze it.',
+    },
 
     // ─── Self-status particles (canon: self) ───
     swordsdance: { particleKey: 'Swords_Dance' },
@@ -464,7 +470,13 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     raindance: { particleKey: 'Rain' },
     sandstorm: { particleKey: 'Sand_Tomb_Sand' },
     hail: { particleKey: 'Hail' },
-    snowscape: { particleKey: 'Hail' },
+    snowscape: {
+        particleKey: 'Hail',
+        // Snowscape plays as Hail (`WEATHER_SETTING_MOVES`): the same
+        // ten-turn sky as every weather move, and no Defense for Ice types
+        // (`pmd-damage.ts` never hands the calc mainline Snow).
+        pmdDescription: "Turns the floor's weather to hail, just as Hail does.",
+    },
 
     // ─── Descriptions where this engine leaves the Explorers rule ───
     // In Explorers of Sky, Disable paralyzes its target, and
@@ -506,6 +518,100 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
         pmdDescription: 'Strikes the target two to five times in one turn with weaker blows, then leaves the user confused.',
     },
 
+    // ─── The numbers a mainline line states that the dungeon pays otherwise ───
+    // Every move below has no Explorers of Sky row, so its line fell back to
+    // the @pkmn shortDesc, which states the main series' number. These say
+    // what combat pays (stage-recoil-lines.spec.ts holds the stages, recoil,
+    // crash and turn counts to the engine).
+    //
+    // Recoil is a share of the user's MAX HP, an eighth, or a quarter where
+    // the dex's share of the damage is half or more (doc 83 §4.8,
+    // `recoilRuleMaxHpShare`), not "33% recoil" of the damage dealt.
+    headcharge: { pmdDescription: 'Hits the target. The user loses an eighth of its max HP to recoil.' },
+    wildcharge: { pmdDescription: 'Hits the target. The user loses an eighth of its max HP to recoil.' },
+    wavecrash: { pmdDescription: 'Hits the target. The user loses an eighth of its max HP to recoil.' },
+    lightofruin: { pmdDescription: 'Hits a target from range. The user loses a quarter of its max HP to recoil.' },
+    // A missed crash costs half the damage the strike would have dealt, as
+    // Jump Kick's does (`resolveCrash`), not half the user's max HP.
+    axekick: {
+        pmdDescription: 'Hits the target and may confuse it. If it misses, the user is hurt by half the damage it would have dealt.',
+    },
+    supercellslam: {
+        pmdDescription: 'Hits the target. If it misses, the user is hurt by half the damage it would have dealt.',
+    },
+    // Stages: one step per mainline stage, a lone raise held to two and each
+    // of several to one (doc 83 §4.9, `nonEosStageSteps`). Speed is a
+    // travel level, one level a use whatever the number.
+    cottonguard: { pmdDescription: "Raises the user's Defense by two stages." },
+    decorate: { pmdDescription: "Raises the target's Attack and Special Attack by one stage." },
+    geomancy: {
+        pmdDescription:
+            'The user charges for a turn, then raises the Special Attack, Special Defense and speed of its teammates in the room by one stage.',
+    },
+    shiftgear: { pmdDescription: "Raises the user's speed and Attack by one stage." },
+    // The dungeon keeps no weight that a move can lighten.
+    autotomize: { pmdDescription: "Raises the user's speed by one stage." },
+    shellsmash: {
+        pmdDescription:
+            "Lowers the user's Defense and Special Defense by one stage, and raises its Attack and Special Attack by two stages and its speed by one stage.",
+    },
+    spinout: { pmdDescription: "Hits the target, but lowers the user's speed by one stage." },
+    // `MOVE_BOOSTS`: Super Mystery Dungeon's "sharply", two steps each.
+    magneticflux: {
+        pmdDescription:
+            'Raises the Defense and Special Defense of the user and every teammate in the room by two stages, if they have Plus or Minus.',
+    },
+    // `STAGE_RIDER_MOVES`: Super Mystery Dungeon's knockout rise.
+    fellstinger: { pmdDescription: "Hits the target. If it knocks the target out, the user's Attack rises by two stages." },
+    // Its rise needs a Tatsugiri riding a Dondozo, which no dungeon has.
+    orderup: { pmdDescription: 'Hits the target.' },
+    // Chances held to doc 83 §4.1's caps for a move EoS never had
+    // (`statusRuleChance`, `BALANCE.nonEosCringeChanceCap`). Upper Hand
+    // also never fails: a dungeon turn has no priority to wait for.
+    alluringvoice: { pmdDescription: 'Hits every foe next to the user. It may confuse a foe whose stats rose this turn.' },
+    direclaw: { pmdDescription: 'Hits the target. It may also put it to sleep, poison it or paralyze it.' },
+    upperhand: { pmdDescription: 'Hits a target as far as two tiles away. It may also make it cringe.' },
+    // Turn counts: each state's own clock in the engine.
+    auroraveil: {
+        pmdDescription:
+            'In hail or snow, puts up Reflect and Light Screen on the user and every teammate in the room for eight turns, halving the damage they take. Fails in any other weather.',
+    },
+    electricterrain: {
+        pmdDescription:
+            "Covers the floor in Electric Terrain for ten turns. A grounded Pokémon's Electric-type moves are half again as strong, and grounded Pokémon cannot fall asleep.",
+    },
+    grassyterrain: {
+        pmdDescription:
+            "Covers the floor in Grassy Terrain for ten turns. A grounded Pokémon's Grass-type moves are half again as strong, grounded teammates recover HP three times as fast, and Earthquake, Bulldoze and Magnitude deal half damage to grounded targets.",
+    },
+    mistyterrain: {
+        pmdDescription:
+            'Covers the floor in Misty Terrain for ten turns. Grounded Pokémon are safe from major status problems such as poison, burns and sleep, and Dragon-type moves deal them half damage.',
+    },
+    psychicterrain: {
+        pmdDescription: "Covers the floor in Psychic Terrain for ten turns. A grounded Pokémon's Psychic-type moves are half again as strong.",
+    },
+    magicroom: {
+        pmdDescription: 'For twenty turns, no item on the floor can be used, eaten or thrown. Using it again while it lasts ends it.',
+    },
+    wonderroom: {
+        pmdDescription:
+            "For twenty turns, every Pokémon's Defense and Special Defense trade places. Using it again while it lasts ends it.",
+    },
+    psychicnoise: { pmdDescription: 'Hits every foe next to the user and stops them from healing for five to seven turns.' },
+    syrupbomb: { pmdDescription: 'Hits the target and lowers its speed by one stage for ten turns.' },
+    infestation: {
+        pmdDescription: 'Hits the target. Sometimes traps it in a squeeze for three to five turns, so it cannot walk away.',
+    },
+    snaptrap: {
+        pmdDescription: 'Hits the target. Sometimes traps it in a squeeze for three to five turns, so it cannot walk away.',
+    },
+    thundercage: {
+        pmdDescription: 'Hits a target from range. Sometimes traps it in a squeeze for three to five turns, so it cannot walk away.',
+    },
+    // `cappedHitCount`: doc 83 §4.4's cap of five strikes.
+    populationbomb: { pmdDescription: 'Strikes the target five times in one turn.' },
+
     // ─── What a move EoS never had costs its user (doc 83 §3.16, §4.5) ───
     // The mainline shortDesc says these faint or cost the user outright;
     // the dungeon never takes a price below 1 HP (`move-rules/self-ko.ts`).
@@ -532,6 +638,9 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     struggle: {
         isTypeless: true,
         particleKey: 'Hit_Neutral',
+        // `applyStruggleDamage`: 1 HP each way (`STRUGGLE_POWER`), not the
+        // mainline quarter of the user's max HP.
+        pmdDescription: 'Deals 1 damage to the Pokémon in front of the user, and the user loses 1 HP.',
     },
 
     // ═══ Working the type-burst queue down (doc 30 §1.7) ═══
