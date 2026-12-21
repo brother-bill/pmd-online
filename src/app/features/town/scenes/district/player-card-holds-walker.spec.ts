@@ -24,7 +24,7 @@ const OWN: PlayerCardTarget = {
     peerId: 'self',
     worldPeerId: null,
     partyMate: false,
-    presence: { name: 'Team Me', species: 'Eevee', shiny: false, accessories: [], badge: '', rankTier: 0, level: 5, helper: false },
+    presence: { name: 'Team Me', species: 'Eevee', shiny: false, accessories: [], fit: {}, badge: '', rankTier: 0, level: 5, helper: false },
     figure: null,
     own: { rosterId: 'leader-1', origin: null },
 };

@@ -918,7 +918,55 @@
             "ribbon-bow": "Lazo de cinta",
             "special-band-look": "Aspecto de Special Band",
             "xray-specs-look": "Aspecto de Gafas de Rayos X",
-            "zinc-band-look": "Aspecto de Cinta Zinc"
+            "zinc-band-look": "Aspecto de Cinta Zinc",
+            "tab": {
+                "pieces": "Piezas",
+                "adjust": "Ajustar"
+            },
+            "preview": {
+                "label": "Vista previa del aspecto sin guardar",
+                "down": "De frente",
+                "down-right": "De frente, a la derecha",
+                "right": "Hacia la derecha",
+                "up-right": "De espaldas, a la derecha",
+                "up": "De espaldas",
+                "portrait": "Retrato (el juego no puede dibujar este aspecto aquí)"
+            },
+            "adjust": {
+                "slot": "Qué pieza ajustar",
+                "nudge_group": "Mover",
+                "nudge": "Mover",
+                "up": "Mover un píxel hacia arriba",
+                "down": "Mover un píxel hacia abajo",
+                "left": "Mover un píxel a la izquierda",
+                "right": "Mover un píxel a la derecha",
+                "where": "{{slot}}: {{fit}}",
+                "default": "en su sitio habitual",
+                "x_right": "{{n}} px a la derecha",
+                "x_left": "{{n}} px a la izquierda",
+                "y_up": "{{n}} px arriba",
+                "y_down": "{{n}} px abajo",
+                "turn_right": "girado {{n}}° a la derecha",
+                "turn_left": "girado {{n}}° a la izquierda",
+                "layer_front": "siempre delante",
+                "layer_behind": "siempre detrás",
+                "join": "{{first}}, {{second}}",
+                "limit": "No se puede mover más.",
+                "hint_touch": "Toca una flecha para moverlo un píxel.",
+                "hint_keys": "Pulsa {{enter}} en Mover y usa las flechas. {{escape}} termina.",
+                "hint_keys_on": "Las flechas lo mueven un píxel. {{escape}} o {{enter}} termina.",
+                "hint_pad": "Pulsa {{confirm}} en Mover y usa la cruceta. {{cancel}} termina.",
+                "hint_pad_on": "La cruceta lo mueve un píxel. {{cancel}} o {{confirm}} termina.",
+                "layer": "Capa",
+                "layer_option_auto": "Auto",
+                "layer_option_front": "Delante",
+                "layer_option_behind": "Detrás",
+                "tools": "Girar y restablecer",
+                "rotate_left": "Girar a la izquierda",
+                "rotate_right": "Girar a la derecha",
+                "reset": "Restablecer",
+                "none_worn": "Todavía no lleva nada. Elige una pieza en la pestaña Piezas y ajústala aquí."
+            }
         },
         "bazaar": {
             "purse": "Tienes {{money}} Poké.",
@@ -7179,7 +7227,8 @@
             },
             "specs": {
                 "zoom-locked": "¡Tus ojos no llegan tan lejos! Las Gafas Lejanas te permiten acercar y alejar la vista.",
-                "xray-active": "Gafas de Rayos X: objetos, rivales y objetos enterrados a la vista"
+                "xray-active": "Gafas de Rayos X: objetos, rivales y objetos enterrados a la vista",
+                "goggle-active": "Gafas Protectoras: trampas a la vista"
             },
             "monsterHouse": {
                 "banner": "¡Es una casa de monstruos!"
@@ -8131,6 +8180,8 @@
                 "reveal": "Muestra {{what}} en el mapa.",
                 "zoom": "Se puede hacer zoom con la cámara de la mazmorra.",
                 "pierce": "Todo lo que lanza recorre la línea entera.",
+                "crit": "Probabilidad de golpe crítico +{{percent}}%.",
+                "weather": "La tormenta de arena, el granizo y la nieve no le hacen daño.",
                 "none": "Sin efecto pasivo mientras se lleva equipado.",
                 "sticky": "Bien pegado: solo un Orbe Limpieza lo despega.",
                 "klutz": "No hace nada: su {{ability}} impide que funcione."
@@ -8138,7 +8189,8 @@
             "reveal": {
                 "items": "los objetos",
                 "foes": "los enemigos",
-                "buried": "los objetos enterrados"
+                "buried": "los objetos enterrados",
+                "traps": "las trampas"
             },
             "weather": {
                 "sunny": "Los movimientos de tipo Fuego pegan más fuerte; los de tipo Agua, más flojo.",
@@ -21676,6 +21728,7 @@
         "home": {
             "advanceDay": "Avanzar el huerto un día",
             "deeds": "Comprar todas las escrituras de casa (→ jardín)",
+            "exclusiveItems": "Dar un lote de prueba de objetos exclusivos",
             "furniture": "Dar todos los muebles",
             "furniture3d": "Muebles en 3D",
             "gardenGrewHours": "Han crecido {{beds}} bancal(es) {{hours}} h de tiempo del servidor",

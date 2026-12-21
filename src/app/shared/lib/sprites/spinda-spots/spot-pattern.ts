@@ -30,8 +30,8 @@ export interface Spot {
 export const SPOT_SEED_MAX = 0xffffffff;
 
 /** A seed that paints a pattern: a whole number from 1 to `SPOT_SEED_MAX`. 0 (stock art) and anything else is not one. */
-export function isSpotSeed(seed: number): boolean {
-    return Number.isInteger(seed) && seed >= 1 && seed <= SPOT_SEED_MAX;
+export function isSpotSeed(seed: unknown): seed is number {
+    return typeof seed === 'number' && Number.isInteger(seed) && seed >= 1 && seed <= SPOT_SEED_MAX;
 }
 
 /**

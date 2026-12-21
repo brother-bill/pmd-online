@@ -11,6 +11,7 @@ import {
     parseAccessoryIds,
     parseAccessoryLook,
     selectAccessories,
+    wornAccessoryFit,
 } from './accessories.config';
 import { ACCESSORY_SLOTS } from '../lib/sprites/accessory-pose';
 import type { AccessoryDefinition, AccessorySlot } from '../lib/sprites/accessory-pose';
@@ -130,5 +131,26 @@ describe('the accessory look with a nudge (parent #7316)', () => {
         const ids = longestPerSlot().map(def => def.id);
         const padded = `${formatAccessoryLook(ids, MAXIMAL_FIT)},${'x'.repeat(10_000)}`;
         expect(parseAccessoryLook(padded)).toEqual({ ids: [], fit: {} });
+    });
+});
+
+describe('wornAccessoryFit: the nudges a changed look keeps (parent #7316)', () => {
+    const hat = { x: 2, y: -1, rotation: 15, layer: 'behind' as const };
+    const face = { x: 1, y: 1, rotation: 0, layer: 'auto' as const };
+
+    it('keeps each worn slot\'s nudge, a swapped piece included, and drops an empty slot\'s', () => {
+        expect(wornAccessoryFit(['top-hat'], { hat, face })).toEqual({ hat });
+        expect(wornAccessoryFit(['straw-hat', 'monocle'], { hat, face })).toEqual({ hat, face });
+        expect(wornAccessoryFit([], { hat, face })).toEqual({});
+    });
+
+    it('reads the ids as a look does: an unknown id or a second hat wears nothing more', () => {
+        expect(wornAccessoryFit(['not-a-hat'], { hat })).toEqual({});
+        expect(wornAccessoryFit(['straw-hat', 'top-hat'], { hat, face })).toEqual({ hat });
+    });
+
+    it('is what formatAccessoryLook keeps', () => {
+        const fit: AccessoryFit = { hat, face };
+        expect(parseAccessoryLook(formatAccessoryLook(['straw-hat'], fit)).fit).toEqual(wornAccessoryFit(['straw-hat'], fit));
     });
 });

@@ -2136,7 +2136,55 @@
             "guild-badge": "Guild badge",
             "explorer-hat": "Explorer hat",
             "ribbon-bow": "Ribbon bow",
-            "bloom-crown": "Bloom crown"
+            "bloom-crown": "Bloom crown",
+            "tab": {
+                "pieces": "Pieces",
+                "adjust": "Adjust"
+            },
+            "preview": {
+                "label": "Preview of the unsaved look",
+                "down": "Facing front",
+                "down-right": "Facing front right",
+                "right": "Facing right",
+                "up-right": "Facing back right",
+                "up": "Facing away",
+                "portrait": "Portrait (the game cannot draw this look here)"
+            },
+            "adjust": {
+                "slot": "Adjust which piece",
+                "nudge_group": "Nudge",
+                "nudge": "Nudge",
+                "up": "Nudge up one pixel",
+                "down": "Nudge down one pixel",
+                "left": "Nudge left one pixel",
+                "right": "Nudge right one pixel",
+                "where": "{{slot}}: {{fit}}",
+                "default": "on its usual spot",
+                "x_right": "{{n}} px right",
+                "x_left": "{{n}} px left",
+                "y_up": "{{n}} px up",
+                "y_down": "{{n}} px down",
+                "turn_right": "turned {{n}}° right",
+                "turn_left": "turned {{n}}° left",
+                "layer_front": "always in front",
+                "layer_behind": "always behind",
+                "join": "{{first}}, {{second}}",
+                "limit": "That is as far as it goes.",
+                "hint_touch": "Tap an arrow to move it one pixel.",
+                "hint_keys": "Press {{enter}} on Nudge, then use the arrow keys. {{escape}} stops.",
+                "hint_keys_on": "The arrow keys move it one pixel. {{escape}} or {{enter}} stops.",
+                "hint_pad": "Press {{confirm}} on Nudge, then use the d-pad. {{cancel}} stops.",
+                "hint_pad_on": "The d-pad moves it one pixel. {{cancel}} or {{confirm}} stops.",
+                "layer": "Layer",
+                "layer_option_auto": "Auto",
+                "layer_option_front": "Front",
+                "layer_option_behind": "Behind",
+                "tools": "Turn and reset",
+                "rotate_left": "Rotate left",
+                "rotate_right": "Rotate right",
+                "reset": "Reset to default",
+                "none_worn": "Nothing is worn yet. Choose a piece on the Pieces tab, then adjust it here."
+            }
         },
         "bazaar": {
             "purse": "You have {{money}} Poké.",
@@ -8976,7 +9024,8 @@
             },
             "specs": {
                 "zoom-locked": "Your eyes won't pull that far! Farsight Specs let you zoom the view in and out.",
-                "xray-active": "X-Ray Specs: items, foes and buried items shown"
+                "xray-active": "X-Ray Specs: items, foes and buried items shown",
+                "goggle-active": "Goggle Specs: traps shown"
             },
             "monsterHouse": {
                 "banner": "It's a monster house!"
@@ -9939,6 +9988,8 @@
                 "reveal": "Reveals {{what}} on the map.",
                 "zoom": "The dungeon camera can be zoomed.",
                 "pierce": "Everything it throws travels the whole line.",
+                "crit": "Critical-hit chance +{{percent}}%.",
+                "weather": "Sandstorm, hail and snow do not hurt it.",
                 "none": "No passive effect while held.",
                 "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off.",
                 "klutz": "Does nothing: its {{ability}} keeps it from working."
@@ -9946,7 +9997,8 @@
             "reveal": {
                 "items": "items",
                 "foes": "foes",
-                "buried": "buried items"
+                "buried": "buried items",
+                "traps": "traps"
             },
             "weather": {
                 "sunny": "Fire moves hit harder; Water moves hit softer.",
@@ -21946,6 +21998,7 @@
             "plot": "Unlock the plot (campsite)",
             "deeds": "Buy every home deed (→ yard)",
             "furniture": "Grant every furniture piece",
+            "exclusiveItems": "Grant a test set of exclusive items",
             "swatches": "Grant starter wall / floor swatches",
             "gardenKit": "Grant flower beds + watering can",
             "plant": "Plant a starter garden (needs the plot open)",

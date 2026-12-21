@@ -185,7 +185,7 @@ import { PlayerCardService, type PlayerCardOpenedBy, type PlayerCardOpenOptions 
 import { ownCardTargetOf, playerCardTargetOf } from '../../services/player-card/player-card-target';
 import { snapshotFigure } from '../../../../shared/lib/pokemon-sprite/figure-snapshot';
 import { peerSpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
-import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
+import { formatAccessoryLook } from '../../../../shared/config/accessories.config';
 import { roomBoxToClient } from '../../../home/lib/piece-toolbar-anchor-2d';
 import { townGhostLabel, visibleTownPeers } from './town-peers';
 import type { GhostLabelView } from './town-peers';
@@ -1235,9 +1235,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.session.updateLocalStatus({ accessories: '' });
             return;
         }
-        this.releaseAppearance = await this.appearance.bind(this, leader.id, ids => {
-            player?.driver?.setAccessories(ids);
-            this.session.updateLocalStatus({ accessories: ids.join(',') });
+        // The look's saved nudges (parent #7316) ride on the body and on the
+        // wire: `formatAccessoryLook` puts a token after the ids for each worn
+        // slot nudged.
+        this.releaseAppearance = await this.appearance.bind(this, leader.id, (ids, fit) => {
+            player?.driver?.setAccessories(ids, fit);
+            this.session.updateLocalStatus({ accessories: formatAccessoryLook(ids, fit) });
         });
     }
 
@@ -3504,7 +3507,7 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const opening = this.playerCard.open(
             target,
             openedBy,
-            accessories => snapshotFigure(this, this.pokemonLoader, { species: leader.species, variant, accessories }),
+            (accessories, fit) => snapshotFigure(this, this.pokemonLoader, { species: leader.species, variant, accessories, fit }),
             options,
         );
         this.peerCard = { opening, peerId: target.peerId, own: { rosterId: leader.id } };
@@ -3582,14 +3585,17 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         const peer = this.peersHere().find(candidate => candidate.peerId === peerId);
         if (!peer) return false;
         this.clickWalk.cancel();
-        const opening = this.playerCard.open(playerCardTargetOf(this.session, peer), openedBy);
+        const target = playerCardTargetOf(this.session, peer);
+        const opening = this.playerCard.open(target, openedBy);
         this.peerCard = { opening, peerId };
         this.publishPeerCardAnchor();
         const card = this.playerCard;
+        // The look as the card reads it (`playerCardTargetOf`), nudges and all.
         snapshotFigure(this, this.pokemonLoader, {
             species: peer.species,
             variant: peerSpriteVariant(peer, 'town'),
-            accessories: parseAccessoryIds(peer.accessories),
+            accessories: target.presence.accessories,
+            fit: target.presence.fit,
         }).then(
             figure => card.setFigure(opening, figure),
             () => card.setFigure(opening, null),

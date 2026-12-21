@@ -21,7 +21,7 @@ import {
     type LibGamePopoverRect,
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { PlayerReportReason } from '@singularity/pmd-contracts';
+import type { AccessoryFit, PlayerReportReason } from '@singularity/pmd-contracts';
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -32,6 +32,7 @@ import { RankBadgeComponent } from '../../../../shared/components/rank-badge/ran
 import { RegisterOriginBadgeComponent } from '../../../../shared/components/register-origin-badge/register-origin-badge.component';
 import { SpeciesArtNoteComponent } from '../../../../shared/components/species-art-note/species-art-note.component';
 import { rankBadgeView } from '../../../../shared/config/rank.config';
+import { wornAccessoryFit } from '../../../../shared/config/accessories.config';
 import { PmdBandSheetDirective } from '../../../../shared/directives/band-sheet.directive';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { registerOriginBadge } from '../../../../shared/lib/roster/register-origin-badge';
@@ -1033,7 +1034,7 @@ export class PlayerCardComponent {
         return ownLookSlots(owned.set, target.presence.accessories);
     });
     /** The last look that saved (or the one worn when Edit look opened), to put back if a save fails. */
-    private savedLook: { opening: number; ids: readonly string[] } | null = null;
+    private savedLook: { opening: number; ids: readonly string[]; fit: AccessoryFit } | null = null;
 
     /** The opening whose loads were started, so a new figure on the same opening starts none. */
     private loadedOpening = -1;
@@ -1192,7 +1193,7 @@ export class PlayerCardComponent {
         const target = this.cardService.target();
         if (!target?.own) return;
         const opening = this.cardService.opening();
-        this.savedLook = { opening, ids: [...target.presence.accessories] };
+        this.savedLook = { opening, ids: [...target.presence.accessories], fit: target.presence.fit };
         this.notice.set('');
         this.lookOpening.set(opening);
         void this.looks.owned().then(
@@ -1231,14 +1232,17 @@ export class PlayerCardComponent {
         void this.looks.wear(target.own.rosterId, next).then(saved => {
             if (this.cardService.opening() !== opening) return;
             if (saved) {
-                this.savedLook = { opening, ids: next };
+                // The nudges as the save kept them (`AppearanceService.set`):
+                // the last saved look's, for the slots still worn.
+                const before = this.savedLook?.opening === opening ? this.savedLook.fit : {};
+                this.savedLook = { opening, ids: next, fit: wornAccessoryFit(next, before) };
                 return;
             }
             const now = this.cardService.target()?.presence.accessories ?? [];
             if (!sameLook(now, next)) return;
             this.notice.set(this.t('story.player-card.look.save-error'));
             const last = this.savedLook;
-            if (last && last.opening === opening) this.cardService.previewLook(opening, last.ids);
+            if (last && last.opening === opening) this.cardService.previewLook(opening, last.ids, last.fit);
         });
     }
 
