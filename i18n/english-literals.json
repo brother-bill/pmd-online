@@ -10,6 +10,10 @@
             "count": 1,
             "reason": "data-known 1: wiki page title: the wiki is English by design"
         },
+        "src/app/core/scenes/base/base.scene.ts": {
+            "count": 1,
+            "reason": "internal 1: fixed crash-report message for a refused scene change; never rendered"
+        },
         "src/app/core/scenes/base/scene-load-cancelled.ts": {
             "count": 1,
             "reason": "internal 1: Error message for a cancelled scene load; thrown/caught, never rendered"
