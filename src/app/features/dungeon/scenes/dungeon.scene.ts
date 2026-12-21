@@ -116,6 +116,7 @@ import {
     EnemyEntity,
     RemotePeerEntity,
     applyPeerPresenceToMirror,
+    megaEvolveMirror,
     captureEnemyCarry,
     createEntityStats,
     createRosterStats,
@@ -502,6 +503,9 @@ import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
 import { leaderSpeciesName } from '../lib/dungeon-player/leader-species-name';
 import type { MegaForme } from '../../../shared/lib/pokemon-data';
 import { megaFloorHint, type MegaHintKind, type MegaHintLeader } from '../lib/mega-floor-hint';
+import { PeerMegaWatch } from '../lib/peer-mega-watch';
+import { MegaGlows, playMegaBurst, type MegaGlowWant, type MegaLookBody } from '../lib/mega-look';
+import { GraphicsSettingsService } from '../../../core/services/graphics/graphics-settings.service';
 import { pickMissionTile } from '../lib/missions/mission-tile';
 import { StoryTextDialogComponent } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
@@ -628,6 +632,8 @@ export class DungeonScene extends BaseScene {
     }
 
     private readonly dialogService = inject(DialogService);
+    /** The video preset, for the Mega glow's Low form (`mega-look.ts`). */
+    private readonly graphicsSettings = inject(GraphicsSettingsService);
     private readonly storySay = inject(StorySayService);
     private readonly tutorialSkip = inject(TutorialSkipControlsService);
     private readonly journal = inject(HANDBOOK);
@@ -951,6 +957,13 @@ export class DungeonScene extends BaseScene {
     private leaderForme?: string;
     /** The Mega Evolution hints this run already gave (`megaFloorHint`; reset on a fresh run). */
     private readonly megaHintsShown = new Set<MegaHintKind>();
+    /** Teammates' Megas as presence last showed them, so one that ends is told here too. */
+    private peerMegaWatchState?: PeerMegaWatch;
+    private get peerMegaWatch(): PeerMegaWatch {
+        return (this.peerMegaWatchState ??= new PeerMegaWatch());
+    }
+    /** The Mega glows on this floor (`mega-look.ts`), behind `BALANCE.megaLook.enabled`. */
+    private megaGlowsState?: MegaGlows;
     /** Consecutive ticks our sprite disagreed with the shared state. */
     private selfDriftStrikes = 0;
     /** Last locally committed step — self-drift checks wait out the echo. */
@@ -1834,6 +1847,7 @@ export class DungeonScene extends BaseScene {
         this.leaderMega = undefined;
         this.leaderForme = undefined;
         this.megaHintsShown.clear();
+        this.peerMegaWatch.clear();
         this.rescueVisit = {};
         this.pendingRescueCompletions = new Map();
     }
@@ -2034,6 +2048,8 @@ export class DungeonScene extends BaseScene {
 
         // Party presence sync + ghost reconciliation (throttled)
         this.onFrame('update', () => this.syncPartyPresence());
+        // The Mega glow on a body whose Mega has no sprite (off until approved)
+        this.onFrame('update', () => this.syncMegaGlows());
 
         // Chat bubbles (doc 23 §2): over our own sprite and same-floor
         // ghosts. postupdate glue keeps them on the 160ms glide tweens;
@@ -3243,6 +3259,22 @@ export class DungeonScene extends BaseScene {
         const onFloor = this.session.peersOnFloor(this.dungeonTurnStore.floorNumber());
         this.partyPresence.reconcile(onFloor);
         this.reconcilePeerMirrors(onFloor, new Set(onFloor.map(p => p.peerId)));
+        this.tellEndedPeerMegas(onFloor);
+    }
+
+    /**
+     * A teammate's Mega ended on their screen (its stone came off): the same
+     * line here, read off presence (`PeerMegaWatch`), in the sample that
+     * redraws their ghost and re-forms their mirror, so the form ends for
+     * the whole party at once.
+     */
+    private tellEndedPeerMegas(onFloor: readonly { peerId: string; species: string; mega?: string }[]): void {
+        for (const end of this.peerMegaWatch.observe(onFloor)) {
+            this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-ended', {
+                name: this.peerName(end.peerId),
+                forme: end.forme,
+            });
+        }
     }
 
     /**
@@ -3693,6 +3725,7 @@ export class DungeonScene extends BaseScene {
             // goes back to the town choice.
             this.leaderForme = this.leaderEntry ? townEntryForme(this.leaderEntry) : undefined;
             this.megaHintsShown.clear();
+            this.peerMegaWatch.clear();
             // The name heads the hub's "Last Expedition" page once this run
             // closes (`DungeonRunService.recordLastRun`); a dojo bout has no
             // def and no name.
@@ -11778,6 +11811,16 @@ export class DungeonScene extends BaseScene {
             this.dungeonTurnStore.addMessage('dungeon.log.party.peer-level-up', { name, level: cue.level ?? 1 });
             EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
         } else if (cue.cue === 'megaEvolve') {
+            // Their mirror takes the forme now, before the enemy phase of the
+            // round this cue's turn spends (`megaEvolveMirror`); presence
+            // follows with the ghost's art. An arena seat fights as its seal
+            // says, which presence holds it to (`sealPresence`).
+            const mirror = this.peerMirrors.get(cue.peerId);
+            if (mirror && cue.forme && this.sealedSeat(cue.peerId) === undefined) megaEvolveMirror(mirror, cue.forme);
+            this.playMegaBurstOn(() => {
+                const sprite = this.partyPresence.ghosts.get(cue.peerId)?.sprite;
+                return sprite?.scene ? sprite : null;
+            });
             this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-evolved', { name, forme: cue.forme ?? '' });
             EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
         } else if (cue.cue === 'formeChange') {
@@ -13280,6 +13323,45 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * The bodies that wear a Mega with no sprite of its own this frame: the
+     * leader, a party ally that is Mega (it Mega Evolved while it led), and
+     * a teammate's ghost (its coat from presence `mega`). Each one's own
+     * sprite says so (`megaWithoutArt`, off the sheet it was built from), so
+     * a floor change, a leader switch, a ghost rebuilt on a reconnect or a
+     * late join, and a Mega that ends all follow without a hook of their
+     * own. Nothing at all while `BALANCE.megaLook.enabled` is off.
+     */
+    private syncMegaGlows(): void {
+        if (!BALANCE.megaLook.enabled) return;
+        const wanted: MegaGlowWant[] = [];
+        const leader = this.player;
+        if (leader?.sprite?.scene && this.playerAdapter?.megaForme && leader.driver?.megaWithoutArt?.()) {
+            wanted.push({ key: 'leader', body: leader.sprite });
+        }
+        for (const ally of this.entityGrid?.getAllAllies() ?? []) {
+            if (!(ally instanceof EnemyEntity) || !ally.megaWithoutArt()) continue;
+            const body = ally.megaLookBody();
+            if (body) wanted.push({ key: `ally:${ally.id}`, body });
+        }
+        if (this.session.isActive()) {
+            for (const [peerId, ghost] of this.partyPresence.ghosts) {
+                if (ghost.sprite.scene && ghost.driver.megaWithoutArt()) wanted.push({ key: `peer:${peerId}`, body: ghost.sprite });
+            }
+        }
+        this.megaGlowsState ??= new MegaGlows(this, () => {
+            const preset = this.graphicsSettings.preset();
+            return preset === 'low' || preset === 'software';
+        });
+        this.megaGlowsState.sync(wanted, this.time.now, prefersReducedMotion());
+    }
+
+    /** The Mega Evolution burst on `target`'s body (`mega-look.ts`), when the look is on. */
+    private playMegaBurstOn(target: () => MegaLookBody | null): void {
+        if (!BALANCE.megaLook.enabled) return;
+        void playMegaBurst(this, target, prefersReducedMotion());
+    }
+
+    /**
      * The floor start's Mega Evolution hint (player report 2026-12-03),
      * read off the leader as the floor was just built
      * (`announceFloorEntry`): "can Mega Evolve, open the menu" while it
@@ -13358,8 +13440,11 @@ export class DungeonScene extends BaseScene {
         // the next status event happens to rebuild the rig.
         adapter.updateStatusIndicator(adapter.statuses ?? []);
 
+        this.playMegaBurstOn(() => (this.player?.sprite?.scene ? this.player.sprite : null));
         if (this.session.isActive()) {
             this.floorSync.submitIntent({ kind: 'peerCue', cue: 'megaEvolve', forme: forme.displayName });
+            // Teammates redraw the ghost and re-form its mirror off presence: send it now.
+            this.partyPresence.publishSoon();
         }
         EventBus.emit(AppEvents.PLAY_BATTLE_SFX, { kind: 'hit', effectiveness: 1.4 });
         this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-evolved', {
@@ -13416,6 +13501,8 @@ export class DungeonScene extends BaseScene {
         this.leaderMega = undefined;
         this.revertMegaBody(leader, leader.speciesName);
         this.redrawLeaderCoat(leader).catch(this.crashReports.reportRejection('dungeon/mega-end'));
+        // Teammates end it off presence (`PeerMegaWatch`): send it now.
+        if (this.session.isActive()) this.partyPresence.publishSoon();
     }
 
     /** `endMegaIfStoneGone` for a party ally: its body and its sprite back in the base forme. */

@@ -167,6 +167,16 @@ export function megaFormeByName(baseSpecies: string, forme: string): MegaForme |
     return megaTables().byBase.get(normSpecies(baseSpecies))?.find(m => m.forme === forme);
 }
 
+/**
+ * A mega forme by its base species and display name ("Charizard" + "Mega
+ * Charizard X"): what a teammate's `megaEvolve` cue names (`PeerCue.forme`),
+ * since the cue was written for the log line. Undefined for a name that is
+ * not one of that species' Megas.
+ */
+export function megaFormeByDisplayName(baseSpecies: string, displayName: string): MegaForme | undefined {
+    return megaTables().byBase.get(normSpecies(baseSpecies))?.find(m => m.displayName === displayName);
+}
+
 /** Loose species match — dex base names vs roster species (case/spacing). */
 function sameSpecies(a: string, b: string): boolean {
     return normSpecies(a) === normSpecies(b);

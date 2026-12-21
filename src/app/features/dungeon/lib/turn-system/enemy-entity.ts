@@ -1,3 +1,4 @@
+import type { MegaLookBody } from '../mega-look';
 import type { JointBody } from '../../../../shared/lib/sprites/body-joints';
 import type { Scene } from 'phaser';
 import { tileToWorld } from '../../../../shared/config/dungeon-grid/dungeon.config';
@@ -564,6 +565,20 @@ export class EnemyEntity implements DungeonEntity {
      * pan onto it), read live; null once it is gone.
      */
     cinematicTarget(): { readonly x: number; readonly y: number; readonly displayHeight: number } | null {
+        return this.sprite?.scene ? this.sprite : null;
+    }
+
+    /**
+     * The Mega this body wears with no art of its own (its sprite draws the
+     * base species), else undefined: what the Mega glow keys on
+     * (`mega-look.ts`). Only a party ally is ever Mega.
+     */
+    megaWithoutArt(): string | undefined {
+        return this.megaForme ? this.animationDriver.megaWithoutArt?.() : undefined;
+    }
+
+    /** The live sprite the Mega glow sits on, or null once it is gone. */
+    megaLookBody(): MegaLookBody | null {
         return this.sprite?.scene ? this.sprite : null;
     }
 
