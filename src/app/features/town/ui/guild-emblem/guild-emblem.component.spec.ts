@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { GUILD_EMBLEM_COLORS, GUILD_EMBLEM_SHAPES, GUILD_EMBLEM_SYMBOLS, type GuildEmblem } from '@singularity/pmd-contracts';
 import {
@@ -7,9 +8,14 @@ import {
 } from '../../config/guild-emblem-art';
 import { enText } from '../../../../../testing/en-pack';
 import { GuildEmblemComponent } from './guild-emblem.component';
+import { GuildEmblemSheetService } from './guild-emblem-sheet.service';
 import { emblemLabel, guildLabel } from './guild-emblem-text';
 
-/** A guild's emblem is drawn from part ids, never an image (doc 87 §6, `GuildEmblemSchema`). */
+/**
+ * A guild's emblem is drawn from part ids, never an uploaded image (doc 87
+ * §6, `GuildEmblemSchema`): the pixel art once its strips load, the vector
+ * stand-in until then.
+ */
 
 const text = {
     instant: (key: string, params?: Record<string, unknown>) =>
@@ -49,6 +55,56 @@ describe('the guild emblem', () => {
         expect(symbol!.getAttribute('fill')).toBe(GUILD_EMBLEM_COLOR_FILLS.ivory);
         // Both outlined, so a symbol the shape's own color still shows.
         expect(shape!.getAttribute('stroke')).toBe(symbol!.getAttribute('stroke'));
+    });
+
+    it('carries the symbol to the frame middle in the vector stand-in too', () => {
+        const star = render({ shape: 'star', symbol: 'moon', primary: 'teal', secondary: 'ivory' });
+        expect(star.querySelectorAll('path')[1]!.getAttribute('transform')).toBe('translate(0 3)');
+        TestBed.resetTestingModule();
+        const pennant = render({ shape: 'pennant', symbol: 'moon', primary: 'teal', secondary: 'ivory' });
+        expect(pennant.querySelectorAll('path')[1]!.getAttribute('transform')).toBe('translate(0 -4)');
+        TestBed.resetTestingModule();
+        const circle = render({ shape: 'circle', symbol: 'moon', primary: 'teal', secondary: 'ivory' });
+        expect(circle.querySelectorAll('path')[1]!.hasAttribute('transform')).toBe(false);
+    });
+
+    it('draws the pixel art once the strips are ready, the symbol offset on its frame, under the same name', () => {
+        const asked: unknown[][] = [];
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: GuildEmblemSheetService,
+                    useValue: {
+                        ready: signal(true),
+                        part: (...args: unknown[]) => {
+                            asked.push(args);
+                            return `data:image/png;base64,${args.join('-')}`;
+                        },
+                    },
+                },
+            ],
+        });
+        const el = render({ shape: 'pennant', symbol: 'compass', primary: 'navy', secondary: 'gold' }, 'Emblem');
+        const svg = el.querySelector('svg')!;
+        // No box measured in jsdom: the small art.
+        expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
+        expect(svg.getAttribute('aria-label')).toBe('Emblem');
+        expect(el.querySelectorAll('path')).toHaveLength(0);
+        const [shape, symbol] = [...el.querySelectorAll('image')];
+        expect(shape!.getAttribute('href')).toBe('data:image/png;base64,shapes-5-24-navy');
+        expect(symbol!.getAttribute('href')).toBe('data:image/png;base64,symbols-11-24-gold');
+        expect(shape!.getAttribute('y')).toBe('0');
+        expect(symbol!.getAttribute('y')).toBe('-1');
+        expect(asked).toEqual([['shapes', 5, 24, 'navy'], ['symbols', 11, 24, 'gold']]);
+    });
+
+    it('keeps the vector stand-in when a part cannot be drawn', () => {
+        TestBed.configureTestingModule({
+            providers: [{ provide: GuildEmblemSheetService, useValue: { ready: signal(true), part: () => null } }],
+        });
+        const el = render({ shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' });
+        expect(el.querySelectorAll('image')).toHaveLength(0);
+        expect(el.querySelectorAll('path')).toHaveLength(2);
     });
 
     it('is a named picture with a label, and decoration without one', () => {

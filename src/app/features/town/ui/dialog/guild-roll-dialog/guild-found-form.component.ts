@@ -36,6 +36,7 @@ import {
     checkGuildTag,
 } from '../../../services/guild-roll/guild-roll.model';
 import { emblemLabel } from '../../guild-emblem/guild-emblem-text';
+import { guildEmblemPairIsLow } from '../../../config/guild-emblem-art';
 
 /** Which field the on-screen keyboard is typing into. */
 type KeyboardField = 'name' | 'tag';
@@ -76,6 +77,13 @@ interface PartPicker {
                 <app-guild-emblem class="preview-emblem" [emblem]="emblem()" [label]="previewLabel()" />
                 <p class="preview-name">{{ previewName() }}</p>
             </div>
+            <!-- A pair under 3:1 stays allowed; the form says so in words
+                 (the art order's Behavior (decided)), never a refusal. -->
+            <p class="note low-pair" aria-live="polite">
+                @if (lowPair()) {
+                {{ t('story.guild_roll.found.low-pair') }}
+                }
+            </p>
 
             <label class="label" [for]="ids.name">{{ t('story.guild_roll.found.name') }}</label>
             <input
@@ -231,6 +239,10 @@ interface PartPicker {
                 border-color: #ff9b8f;
             }
 
+            .low-pair:empty {
+                display: none;
+            }
+
             .note,
             .error {
                 margin: 0;
@@ -352,6 +364,8 @@ export class GuildFoundFormComponent {
         return this.t('story.guild_roll.guild-label', { name, tag });
     });
     protected readonly previewLabel = computed(() => emblemLabel(this.trans, this.emblem()));
+    /** The two colors are under 3:1: the symbol reads as an outline, and the form says so. */
+    protected readonly lowPair = computed(() => guildEmblemPairIsLow(this.emblem()));
 
     /** The four pickers, each tile drawn as the emblem would be with that part. */
     protected readonly pickers = computed<PartPicker[]>(() => {

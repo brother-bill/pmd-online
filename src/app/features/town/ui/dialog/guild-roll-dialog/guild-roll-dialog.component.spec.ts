@@ -274,6 +274,31 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
         expect(el.querySelector('.view-title')!.textContent!.trim()).toBe('Lamp Bearers [LAMP]');
     });
 
+    it("carries the Lampkeepers' mark in the heading, named as the guild", async () => {
+        const { el } = await render();
+        const mark = el.querySelector('h2.title app-guild-emblem svg')!;
+        expect(mark.getAttribute('role')).toBe('img');
+        expect(mark.getAttribute('aria-label')).toBe(text('story.guild_roll.lampkeepers-emblem'));
+    });
+
+    it('says in words when the two colors are close, and still founds with them', async () => {
+        const { el, press, settle } = await render();
+        await press(text('story.guild_roll.found.open-form'));
+        const line = () => el.querySelector('.low-pair')!.textContent!.trim();
+        // The default, gold on navy, is well apart.
+        expect(line()).toBe('');
+        const amber = [...el.querySelectorAll<HTMLInputElement>('input[type=radio]')].find(radio => radio.name.endsWith('secondary') && radio.value === 'amber')!;
+        amber.click();
+        await settle();
+        expect(line()).toBe('');
+        const primaryGold = [...el.querySelectorAll<HTMLInputElement>('input[type=radio]')].find(radio => radio.name.endsWith('primary') && radio.value === 'gold')!;
+        primaryGold.click();
+        await settle();
+        expect(line()).toBe(text('story.guild_roll.found.low-pair'));
+        // Never a refusal: Found stays a working button.
+        expect(el.querySelector<HTMLButtonElement>('button.submit')!.disabled).toBe(false);
+    });
+
     it('a refused name is said under its field and nothing is sent', async () => {
         const { el, guilds, press, settle } = await render();
         await press(text('story.guild_roll.found.open-form'));
