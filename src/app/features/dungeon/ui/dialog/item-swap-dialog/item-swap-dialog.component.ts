@@ -14,6 +14,8 @@ export interface ItemSwapData {
      * in the active language like any nested log param.
      */
     newItem: LogLine;
+    /** The item was kept from a Trawl (doc 95 §4), not stepped on: the sentence says so. */
+    trawled?: boolean;
     /**
      * Current bag stacks the player may swap away, in bag order. `index` is
      * the SLOT, because one item id can own several stacks now (doc 30
@@ -51,7 +53,7 @@ export interface ItemSwapData {
                 <span aria-hidden="true">{{ t('capacity.bag', fill) }}</span>
                 <span class="sr-only">{{ t('capacity.aria.bag', fill) }}</span>
             </p>
-            <p class="body">{{ t('dungeon.swap.body', { item: newItem() }) }}</p>
+            <p class="body">{{ t(data.trawled ? 'dungeon.swap.body_trawl' : 'dungeon.swap.body', { item: newItem() }) }}</p>
             <div class="items">
                 @for (row of data.bag; track row.index) {
                 <button

@@ -20460,6 +20460,11 @@
                 "swapped": "Swapped the {{dropped}} for the {{item}}!",
                 "sticky": "The {{item}} is stuck to your bag! A Cleanse Orb or leaving the dungeon frees it."
             },
+            "trawl": {
+                "kept": "Trawl: you kept {{item}}.",
+                "kept-none": "Trawl: you kept nothing.",
+                "left-full": "Your bag is full ({{used}}/{{max}})! The {{item}} lies at your feet."
+            },
             "belly": {
                 "very-hungry": "You're getting very hungry...",
                 "getting-empty": "Your belly is getting empty...",
@@ -21061,10 +21066,17 @@
         "swap": {
             "title": "Bag full!",
             "body": "You stepped on {{item}} but your bag has no room. Swap something for it?",
+            "body_trawl": "You kept {{item}} but your bag has no room. Swap something for it?",
             "leave": "Leave the {{item}}",
             "ariaLabel": "Swap {{name}} for {{item}}",
             "label": "Bag is full",
             "swap": "Swap {{name}}"
+        },
+        "trawl": {
+            "title": "Trawl: keep one item",
+            "hint": "Every item on this floor came to you. Keep one. The rest are gone.",
+            "none": "Keep none",
+            "none_hint": "You take nothing, and every item here is gone."
         },
         "status": {
             "name": {

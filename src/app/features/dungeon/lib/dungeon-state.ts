@@ -174,6 +174,14 @@ export interface StairLocation {
     sealed: boolean;
 }
 
+/** One stack Trawl gathers off a floor (`takeLyingItems`), and the tile it lay on. */
+export interface LyingItem {
+    readonly x: number;
+    readonly y: number;
+    readonly itemKey: string;
+    readonly count: number;
+}
+
 interface ItemTypeTest {
     x: number;
     y: number;
@@ -198,6 +206,9 @@ export class DungeonStateManager {
     /** "x,y" tiles inside this floor's Monster House room (empty = none). */
     private monsterHouseTiles = new Set<string>();
     private monsterHouseSprung = false;
+
+    /** This floor is a room off a staircase (`markDetourRoom`), not a floor of the run. */
+    private detourRoom = false;
 
     /** "x,y" carpet tiles of this floor's Kecleon shop (empty = none). */
     private shopTiles = new Set<string>();
@@ -247,6 +258,7 @@ export class DungeonStateManager {
         this.changes.clear();
         this.monsterHouseTiles.clear();
         this.monsterHouseSprung = false;
+        this.detourRoom = false;
         this.shopTiles.clear();
         this.shopDoorTiles = [];
         this.itemPools.clear();
@@ -1074,6 +1086,43 @@ export class DungeonStateManager {
             }
         });
         return locations;
+    }
+
+    /**
+     * This build is a one-floor detour (doc 30 §1.3): the treasure room, the
+     * Secret Bazaar or a sealed chamber. What lies in it is behind its own
+     * door, so Trawl gathers none of it. `processGenerationResult` clears it.
+     */
+    markDetourRoom(): void {
+        this.detourRoom = true;
+    }
+
+    /**
+     * What Trawl gathers (doc 95 §4.1): every item lying on a floor tile that
+     * nobody has picked up, the treasure row's Key included, in scan order,
+     * so every player of a week is offered the same list. Left out:
+     *
+     * - Kecleon's wares (`shopPrice`), which are for sale;
+     * - everything in a detour room (`markDetourRoom`): a sealed chamber's
+     *   box, the Secret Bazaar's items, the treasure room;
+     * - Poké piles, which never go in the bag (doc 95 §7 Q4);
+     * - buried items, which are in the wall and not in `hasItem` at all.
+     */
+    getLyingItems(): LyingItem[] {
+        if (this.detourRoom) return [];
+        return [...this.tileStates.keys()].sort(byScanOrder).flatMap(key => {
+            const item = this.tileStates.get(key)?.hasItem;
+            if (!item || item.pickedUp || item.shopPrice !== undefined || item.itemKey === POKE_MONEY_ITEM_ID) return [];
+            const [x, y] = key.split(',').map(Number);
+            return [{ x, y, itemKey: item.itemKey, count: item.count }];
+        });
+    }
+
+    /** Take everything `getLyingItems` lists off the floor, and hand the list back. No draws. */
+    takeLyingItems(): LyingItem[] {
+        const lying = this.getLyingItems();
+        for (const { x, y } of lying) this.pickUpItem(x, y);
+        return lying;
     }
 
     pickUpItem(x: number, y: number): boolean {

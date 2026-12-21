@@ -71,6 +71,11 @@ describe('ItemSwapDialogComponent', () => {
         expect(container.getAttribute('aria-label')).toBe('Bag is full');
     });
 
+    it('says "kept", not "stepped on", for the item kept from a Trawl (doc 95 §4)', async () => {
+        const { text } = await render(data({ trawled: true }));
+        expect(text('.body')).toBe('You kept a Pecha Berry but your bag has no room. Swap something for it?');
+    });
+
     it('names a vowel-initial item with "an" (playtest 2026-10-17)', async () => {
         const { text } = await render(
             data({ newItemName: 'Apple', newItem: indefiniteItem('apple_red') }),

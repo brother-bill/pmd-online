@@ -41,4 +41,9 @@ export type PlayerInput =
      * or null when the player left the stall without one. The offer chosen,
      * not what it bought: Kecleon's checkout is kept the same way.
      */
-    | { readonly kind: 'choice'; readonly prompt: 'bazaar'; readonly stall: string; readonly offer: string | null };
+    | { readonly kind: 'choice'; readonly prompt: 'bazaar'; readonly stall: string; readonly offer: string | null }
+    /**
+     * The Trawl omen's pick as a floor begins (doc 95 §4): the key of the
+     * gathered item the leader kept, or null for "Keep none".
+     */
+    | { readonly kind: 'choice'; readonly prompt: 'trawl'; readonly keep: string | null };

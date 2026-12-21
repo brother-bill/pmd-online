@@ -119,6 +119,15 @@ export function seededLogEntryOf(input: PlayerInput): SeededLogEntry | null {
     // (doc 87 §5.3.2, "What is recorded"), and the engine already hands the
     // answer over here, so recording it is that pin and one line.
     if (input.prompt === 'bazaar') return null;
+    // The Trawl pick (doc 95 §4) has its `T` token in pmd-contracts, on the
+    // library's side of this same ticket. A pin from before it types no such
+    // choice, and its writer refuses one it cannot say (`append` is false)
+    // and stays readable, so the pick is handed over either way and is
+    // recorded from the pin that has the token.
+    if (input.prompt === 'trawl') {
+        const pick: { readonly kind: 'choice' } = input;
+        return pick as SeededLogChoice;
+    }
     return input satisfies SeededLogChoice;
 }
 

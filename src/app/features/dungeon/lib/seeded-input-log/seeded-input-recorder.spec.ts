@@ -92,6 +92,22 @@ describe('seededLogEntryOf: what an accepted command keeps', () => {
         expect(recorder.log().stream).toBe('#1s2');
     });
 
+    it('hands a Trawl pick to the log, which stays readable on a pin that has no token for it', () => {
+        const kept: PlayerInput = { kind: 'choice', prompt: 'trawl', keep: 'oran_berry' };
+        const none: PlayerInput = { kind: 'choice', prompt: 'trawl', keep: null };
+        expect(seededLogEntryOf(kept)).toEqual(kept);
+        expect(seededLogEntryOf(none)).toEqual(none);
+        const recorder = new SeededInputRecorder(KEY);
+        recorder.arrive(1, false);
+        recorder.hear(kept);
+        recorder.hear(none);
+        recorder.hear(action({ type: 'move', direction: 'right' }));
+        // The first is the log on a pin before the `T` token, the second on
+        // one that has it. Drop the first when the pin moves.
+        expect(['#1s2', '#1T.0T-s2']).toContain(recorder.log().stream);
+        expect(SeededInputLogSchema.safeParse(recorder.log()).success).toBe(true);
+    });
+
     it('speaks the log\'s vocabulary: every action type, direction and prompt has its token', () => {
         // Place (Discord 2026-12-17) is the one action type with no op yet:
         // its op is a `@singularity/pmd-contracts` change, and the recorder
