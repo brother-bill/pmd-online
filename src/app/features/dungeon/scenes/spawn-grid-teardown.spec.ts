@@ -79,7 +79,7 @@ describe('spawners on a floor torn down while bodies load (PMD-ONLINE-AG)', () =
         const loadPokemon = vi.fn(() => sprite.promise);
         const { scene, tearDown, grid } = makeScene({
             pokemonLoader: { loadPokemon },
-            appearance: { get: async () => [] },
+            appearance: { getLook: async () => ({ ids: [], fit: {} }) },
         });
         const add = vi.spyOn(grid, 'add');
 

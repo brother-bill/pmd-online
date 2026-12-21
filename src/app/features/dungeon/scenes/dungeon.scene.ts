@@ -32,6 +32,7 @@ import {
 import type { SealDeclaration } from '../../multiplayer/lib/dojo-seal';
 import { overheadStackFor } from '../../multiplayer/lib/chat/overhead-stack';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
+import { formatAccessoryLook } from '../../../shared/config/accessories.config';
 import {
     DungeonFloorEntryService,
     type DungeonLoadRecoveryActions,
@@ -3627,9 +3628,12 @@ export class DungeonScene extends BaseScene {
         this.releaseAppearance?.();
         if (this.leaderEntry) {
             const player = this.player;
-            this.releaseAppearance = await this.appearance.bind(this, this.leaderEntry.id, ids => {
-                player.driver?.setAccessories?.(ids);
-                this.session.updateLocalStatus({ accessories: ids.join(',') });
+            // The look with its nudges (parent #7316): drawn on the leader and
+            // sent in presence as one look string, so a teammate's ghost of
+            // this leader wears them too (`party-presence.ts`).
+            this.releaseAppearance = await this.appearance.bind(this, this.leaderEntry.id, (ids, fit) => {
+                player.driver?.setAccessories?.(ids, fit);
+                this.session.updateLocalStatus({ accessories: formatAccessoryLook(ids, fit) });
             });
         } else {
             this.session.updateLocalStatus({ accessories: '' });
@@ -10062,7 +10066,8 @@ export class DungeonScene extends BaseScene {
         setIqSkillsOff(stats, entry.iqSkillsOff);
         // Roster gender for Infatuation (see the leader's copy of this line).
         stats.gender = entry.gender;
-        const accessoryIds = await this.appearance.get(entry.id);
+        // What it wears, nudges and all (parent #7316).
+        const look = await this.appearance.getLook(entry.id);
         // The floor went while the sprite loaded: this ally is nobody's now.
         if (this.entityGrid !== grid) return false;
         // The tile was picked BEFORE the sprite load above — anything else
@@ -10076,7 +10081,7 @@ export class DungeonScene extends BaseScene {
         }
 
         const driver = new PMDAnimationDriver(this, manager);
-        driver.setAccessories(accessoryIds);
+        driver.setAccessories(look.ids, look.fit);
         const ally = new EnemyEntity(
             entry.id,
             entry.species,
