@@ -1065,6 +1065,42 @@ describe('HomeEditorStore — swatch fit', () => {
         expect(await store.undo()).toBe(true);
         expect(store.room()!.wallpaper).toEqual(swatchRef(unsuited));
     });
+
+    // Owner 2026-12-21 (#7148 item 5): the two animated walls whose strip never
+    // reached the CDN are retired, whatever the fit table says.
+    it('leaves a retired swatch out and refuses it, while a room wearing one keeps it', async () => {
+        const steam = SWATCH_LIST.find(s => s.id === 'swatch_wall_steam')!;
+        expect(steam.retired).toBe(true);
+        const { save, store } = setup(s => {
+            own(s);
+            stock(s, steam.id, 1);
+            s.home = { id: 'main', tier: 1, rooms: [{ id: 'main', w: 8, h: 6, placed: [],
+                wallpaper: swatchRef(steam) }] };
+        }, fit);
+        await store.openEditor();
+        expect(store.swatches().map(r => r.swatchId)).toEqual([best.id, fine.id]);
+        expect(store.room()!.wallpaper).toEqual(swatchRef(steam));
+        expect(await store.applySwatch(steam.id)).toBe(false);
+        expect(store.announcement()?.key).toBe('story.home.editor.swatch-locked');
+        expect(save.storage.find(e => e.itemId === steam.id)?.qty).toBe(1);
+        expect(await store.applySwatch(fine.id)).toBe(true);
+        expect(await store.undo()).toBe(true);
+        expect(store.room()!.wallpaper).toEqual(swatchRef(steam));
+    });
+
+    // …while the floors stay options, drawn with their dungeon's still tile.
+    it('lists and applies a named still floor', async () => {
+        const lavaflow = SWATCH_LIST.find(s => s.id === 'swatch_floor_lavaflow')!;
+        expect(lavaflow.stillTile).toBe(true);
+        const { store } = setup(s => {
+            own(s);
+            stock(s, lavaflow.id, 1);
+        }, fit);
+        await store.openEditor();
+        expect(store.swatches().map(r => r.swatchId)).toContain(lavaflow.id);
+        expect(await store.applySwatch(lavaflow.id)).toBe(true);
+        expect(store.room()!.floor).toEqual(swatchRef(lavaflow));
+    });
 });
 
 describe('HomeEditorStore — autosave', () => {
