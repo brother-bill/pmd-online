@@ -1,15 +1,19 @@
-# 94. The roster as server rows: the change protocol, old clients and what the migration needs
+# 96. The roster as server rows: the change protocol, old clients and what the migration needs
 
-_Provenance: **a design, for the owner to approve before any code** (fleet
-job 10780, 2026-12-20, ticket #7237: "Plan back to the owner before code").
+_Provenance: **a design, approved by the owner on 2026-12-21 with the
+conflict rule of §4.1 (§11); nothing built yet** (fleet job 10780,
+2026-12-20, ticket #7237: "Plan back to the owner before code").
 It builds doc 93 §6's option C, which the owner chose, on the production
 figures the owner ran on 2026-12-20 (the superproject's
 `records/fleet/2026-12-20-roster-rows-measurement.md`, #7237 step 1). **Nothing is built and nothing in production changes.** The
 code was read at api-time `origin/main` `308db357`, pmd-contracts `2747523`
 and pmd-online `b333f8400`; line numbers are from those commits and will
 drift. Choices the brief left open are marked **(decided)** and the owner
-can overrule any of them. One choice is the owner's: **the conflict rule in
-§4**._
+can overrule any of them. The one choice reserved for the owner, **the
+conflict rule in §4**, was answered on 2026-12-21: option S (§11). Written
+as doc 94; renumbered 96 at approval, because `94-spinda-spots.md` took 94
+on `main` and an open branch holds 95. The measurement record still says
+"doc 94"._
 
 ## §0 In one screen
 
@@ -24,7 +28,7 @@ can overrule any of them. One choice is the owner's: **the conflict rule in
   change is 3 entries (p99 30), and a change-only push carries about **4% of
   the roster's bytes**: roughly 290 MB a day of roster on the wire falls to
   10 to 15 MB (§1).
-- **The conflict rule (the owner's call).** Recommended: **per Pokémon,
+- **The conflict rule (approved by the owner, 2026-12-21, §11).** **Per Pokémon,
   the server's row wins** when a device's change was made against a version
   of that row which is no longer current. The device adopts the server's row
   and its own change to that one Pokémon is dropped (and kept for an
@@ -270,10 +274,10 @@ revives the row: same id, new `seq`, `deleted_at` cleared.
 ## §4 Conflict rules
 
 A conflict is one Pokémon changed on two devices, each without seeing the
-other's change. It is detected per Pokémon (§3.1). What to do with it is
-the owner's call.
+other's change. It is detected per Pokémon (§3.1). What to do with it was
+the owner's call, answered on 2026-12-21: **option S** (§11).
 
-### §4.1 Option S: the server's row wins (recommended)
+### §4.1 Option S: the server's row wins (approved 2026-12-21)
 
 A change whose `baseHash` is not the row's current hash is not applied. The
 answer carries the server's row and the device adopts it.
@@ -648,6 +652,32 @@ Every api-time path below was checked against `origin/main` at `308db357`.
   `…/snapshots/{snapshotId}/restore`, `…/save/import`,
   `…/save/rollback-verified`, `…/save/edit`, `…/save/clear-items`,
   `…/save/reset` and `POST /admin/pmd/actions/{actionId}/undo`.
+
+## §11 The owner's decisions
+
+**2026-12-21, on #7237 (the approval gate this doc ended with):**
+
+> Approved with S (§4.1): per Pokémon the server's row wins, the losing
+> change is kept in a snapshot. … Migrations in later tickets still wait for
+> the owner.
+
+So:
+
+- **The conflict rule is §4.1's.** A change made against a version of a
+  Pokémon's row that is no longer current is not applied; the device adopts
+  the server's row. §4.2 (last writer wins on a client revision) is not
+  built.
+- **The losing change is kept in a snapshot**: the slot's `superseded`
+  snapshot (`snapshotSuperseded`), as §4.1 describes, so an operator can put
+  it back. Nothing a device sends is dropped without a copy.
+- **The rest of the design stands as written**, its **(decided)** choices
+  included: the new table (§2.1), `baseHash` as the conflict token (§3.1),
+  RxDB's replication plugin with no local schema bump (§6.1), full roster
+  copies in history (§7.1), the deploy order (§9) and tickets R-1 to R-9
+  (§10).
+- **The migration still waits for the owner.** Approving this doc is not
+  the go-ahead for R-3 (§8.1): that ticket raises its own owner gate before
+  its migration merges, and running it in production is the owner's too.
 
 ## Open items
 
