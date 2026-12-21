@@ -7990,7 +7990,7 @@
                     },
                     "menu": {
                         "label": "Menu / Items",
-                        "keyboard": "Esc",
+                        "keyboard": "Esc · I or B opens the bag",
                         "gamepad": "START / Ⓧ",
                         "touch": "Menu / X"
                     },
@@ -8002,7 +8002,7 @@
                     },
                     "run": {
                         "label": "Run",
-                        "keyboard": "Shift / B",
+                        "keyboard": "Shift",
                         "gamepad": "Ⓑ",
                         "touch": "B"
                     },

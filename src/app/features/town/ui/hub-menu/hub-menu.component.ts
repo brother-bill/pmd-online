@@ -65,6 +65,7 @@ import { rankForRp } from '../../../dungeon/lib/progression';
 import { rowSlotsUsed, type SlotRow } from '../../../../shared/lib/items/item-stacking';
 import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
 import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
+import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { BAG_ACTIONS, INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
@@ -93,6 +94,8 @@ interface MenuEntry {
     rank?: MoveRankProgress;
     /** An exclusive item (doc 88 §6): its row carries the "works from the bag" marker. */
     exclusive?: boolean;
+    /** A bag item's id, for its sprite on the row (doc 85 BM-4); none for a move. */
+    itemId?: string;
 }
 
 /**
@@ -358,6 +361,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         HudDockItemDirective,
         BagSortButtonComponent,
         MoveRankMeterComponent,
+        BagRowComponent,
     ],
     template: `
         <!-- Friend requests waiting, while the menu is shut: the HUD dock's
@@ -661,16 +665,21 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                             [attr.tabindex]="slot.active ? 0 : -1"
                             (pointerenter)="hoverRow($event, list, slot.index)"
                             (click)="activate(entry)">
+                            @if (entry.itemId; as itemId) {
+                            <!-- A bag row: the item's sprite beside its name (doc 85 BM-4) -->
+                            <app-bag-row [itemId]="itemId">
+                                <span class="item-name" appAutoScrollLine>{{ entry.label }}</span>
+                                <!-- An exclusive item works from the bag (doc 88
+                                     §6): glyph AND word. The button takes its name
+                                     from its content, so the word joins it and the
+                                     glyph stays out. -->
+                                @if (entry.exclusive) {
+                                <span class="exclusive-mark"><span aria-hidden="true">{{ exclusiveGlyph }}</span> {{ t(exclusiveMarkKey) }}</span>
+                                }
+                                <span class="item-count" bagRowEnd>{{ entry.aside }}</span>
+                            </app-bag-row>
+                            } @else {
                             <span class="item-name" appAutoScrollLine>{{ entry.label }}</span>
-                            <!-- An exclusive item works from the bag (doc 88
-                                 §6): glyph AND word. The button takes its name
-                                 from its content, so the word joins it and the
-                                 glyph stays out. Doc 85's app-bag-row (BM-4)
-                                 carries this marker over when it replaces
-                                 these rows. -->
-                            @if (entry.exclusive) {
-                            <span class="exclusive-mark"><span aria-hidden="true">{{ exclusiveGlyph }}</span> {{ t(exclusiveMarkKey) }}</span>
-                            }
                             <!-- A move's rank (doc 87 §7). The button takes
                                  its name from its content, so the meter's
                                  hidden words join it. -->
@@ -679,6 +688,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                             }
                             @if (entry.aside) {
                             <span class="item-count">{{ entry.aside }}</span>
+                            }
                             }
                         </button>
                     </li>
@@ -1171,6 +1181,7 @@ export class HubMenuComponent {
                 label: this.getItemName(item.itemId),
                 aside: `x${item.qty}`,
                 exclusive: isExclusiveItem(item.itemId),
+                itemId: item.itemId,
             }));
         }
         if (this.menuState() === 'moves') {

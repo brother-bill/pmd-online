@@ -372,6 +372,34 @@ manual up / down reorder (Sort is the simpler of the two). Built as BM-7:
   `core/services/save/save.service.ts`'s `getBag` / `setBag`), a schema
   version bump that this child does not make.
 
+**The storage-style grid, and the first half of BM-4 (owner, 2026-12-20).**
+A Discord request (baleon6825, 2026-12-18: "It'd be nice if it was like how
+u see it in the storage") asked for the bag as a grid of tiles. The owner
+chose **A: keep the list, and add each item's sprite to its row** (this
+design's bag row), over a grid, and asked to see it before approving.
+What is built so far is the row's art:
+
+- `app-bag-row` (`shared/components/bag-row/`), display only, inside each
+  row's button on the dungeon Items and Throw pages and the town menu's Bag.
+  The item's `app-item-icon` sits in a square box, and the row's words are
+  the list's own projected spans, so the button, its label, the Sticky
+  marker and the quick slot chip are unchanged. The box is drawn on every
+  row, art or not, so the window's one-row measure still holds.
+- **Q2 answered (owner, 2026-12-20): 16 px sprites, nine items a page, in
+  the dungeon bag.** The previews of #3114 put the sprite at the text's
+  size (1em), which took the dungeon rows from 38 to 54 px at 1920x1080,
+  nine rows a page to six. The owner chose neither that nor Q2's 24 px. The
+  dungeon Items and Throw pages draw the sprite in a fixed 16 design px box
+  (`DUNGEON_BAG_ART_PX`, passed as `app-bag-row`'s `artPx`). It sits under
+  the text's 0.625 line box, so the rows keep their 38 px and nine a page.
+- **The town Bag keeps the text-sized box** (1em, `app-bag-row`'s default),
+  as the owner's answer left it. Its rows' floor is already 26/14 of the
+  text, so the sprite leaves them at 78 px and four a page.
+  `scripts/capture-bag-rows.cjs` measures both pages.
+- Left for the rest of BM-4 (§12): the item box in place of the info
+  line, the category words, the Use marker in town, a TM's type badge, and
+  the phone's row height in `ui-scale-probe`.
+
 ## §10 Children
 
 Each is one pull request; BM-1 and BM-4 come first, and the rest depend on
@@ -440,9 +468,12 @@ wiki's pictures in `public/wiki-media/` do:
   words (§3, §10).
 - none (proposed as a fleet ticket by job 10667) BM-3, the hub Moves page
   on `app-move-row`, with PP and brackets (§10).
-- none (proposed as a fleet ticket by job 10667) BM-4, `app-bag-row` and
-  the item box with category word keys, on the dungeon Items and Throw
-  pages, the hub Bag and the TM facts and learners (§4, §5, §10).
+- none (proposed as a fleet ticket by job 10667, and again by job 10605)
+  BM-4, `app-bag-row` and the item box with category word keys, on the
+  dungeon Items and Throw pages, the hub Bag and the TM facts and learners
+  (§4, §5, §10). The row's sprite is built (§9, "The storage-style grid");
+  left: the item box, the category words, the Use marker in town, a TM's
+  type badge and the phone's row height.
 - none (proposed as a fleet ticket by job 10667) BM-5, the Team box Info
   panel's move rows with `appMovePreview` and matchup badges (§10).
 - none (proposed as a fleet ticket by job 10667) BM-6, `app-move-row` in

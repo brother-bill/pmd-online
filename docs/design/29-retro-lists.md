@@ -376,6 +376,36 @@ rendered there is nothing off-window to momentum-scroll in the first place.
    short one turns none, a tap still presses, and the column's vertical
    reach checks stay green.
 
+### 3.4b The mouse wheel (2026-12-19)
+
+Players asked to turn the bag's pages "by scrolling instead of clicking or
+pgup/pgdn" (Discord QoL request, 2026-12-18; owner 2026-12-19: build as
+recommended). A wheel over a cursor list or an icon grid now turns ONE page
+per gesture (`shared/lib/input/wheel-page.ts`, bound on the host of
+`PmdCursorListDirective` and `PmdIconGridDirective`, so every consumer has
+it: both bags, storage, the shops, the Register's box). The dungeon quick
+item strip had the same gesture first (doc 86 §4), and its copy is now this
+helper.
+
+**Behavior (decided):**
+
+- Down or right is the next page, up or left the previous one; the larger
+  delta decides. A wheel event less than `BALANCE.listWheelGapMs` (180 ms)
+  after the last one is the same gesture and turns nothing, so a trackpad's
+  inertia turns one page, not ten.
+- A list of ONE page leaves the wheel alone, so a column that scrolls still
+  scrolls under a short list. A list with more pages cancels the scroll for
+  the whole gesture, at an end too: no free scrolling inside a list (§8),
+  and a gesture that ran off the last page does not start scrolling the
+  pane under the cursor half way through.
+- Ctrl+wheel is the browser's zoom (and a trackpad's pinch): never a page.
+- An icon grid's wheel stays inside its own pages. A swipe or PgDn past the
+  end raises `pageEdge` (which a two-list dialog uses to move to the next
+  list); a wheel never does, so a long flick cannot carry the cursor out of
+  the list it is over.
+- Focus follows the turn only when it was already in the list, as for a
+  swipe (§3.2).
+
 ### 3.5 Behavior across the 0.75×–2× player scale range
 
 Dialogs are **screen space** (a CDK pane: `zoom: --ui-magnification`,

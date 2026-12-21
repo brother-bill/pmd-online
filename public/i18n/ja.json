@@ -6116,7 +6116,7 @@
                     },
                     "menu": {
                         "gamepad": "STARTボタン / Ⓧ",
-                        "keyboard": "Escキー",
+                        "keyboard": "Escキー ・ I か B でバッグ",
                         "label": "メニュー・道具",
                         "touch": "メニュー / X"
                     },
@@ -6134,7 +6134,7 @@
                     },
                     "run": {
                         "gamepad": "Ⓑ",
-                        "keyboard": "Shiftキー / B",
+                        "keyboard": "Shiftキー",
                         "label": "ダッシュ",
                         "touch": "B"
                     },

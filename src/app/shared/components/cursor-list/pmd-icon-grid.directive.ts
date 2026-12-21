@@ -21,6 +21,7 @@ import { BALANCE } from '../../config/balance.config';
 import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
 import { DragPage } from '../../lib/input/drag-page';
+import { WheelPage } from '../../lib/input/wheel-page';
 import { measureRowFit } from './row-fit';
 import { remeasureWhenLayoutSettles } from '../dialog/pmd-dialog-frame/layout-settled';
 import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
@@ -489,12 +490,24 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
             minPx: BALANCE.listDragPageMinPx,
             rightToLeft: () => dir?.value === 'rtl',
         }).attach(this.element);
+        // The wheel turns one page per gesture (Discord QoL request
+        // 2026-12-18), only inside this grid's own pages: unlike a swipe it
+        // never runs off an end into `pageEdge`, so a trackpad's long flick
+        // cannot carry the cursor over into the next list of the dialog.
+        const unwheel = new WheelPage({
+            pageBy: step => {
+                if (step === 1 ? !this.atEnd() : !this.atStart()) this.pageBy(step);
+            },
+            gapMs: BALANCE.listWheelGapMs,
+            paged: () => this.pageCount() > 1,
+        }).attach(this.element);
 
         this.destroyRef.onDestroy(() => {
             this.destroyed = true;
             observer?.disconnect();
             unpage();
             unswipe();
+            unwheel();
         });
     }
 

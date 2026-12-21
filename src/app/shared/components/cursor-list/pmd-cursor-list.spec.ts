@@ -530,6 +530,88 @@ describe('appPmdCursorList', () => {
             expect(app().activated).toBe(PAGE);
         });
     });
+
+    /**
+     * The mouse wheel (`WheelPage`, Discord QoL request 2026-12-18): one page
+     * per gesture over the list, down for the next, the scroll canceled, and
+     * focus following only when it was already in the list, as for a swipe.
+     */
+    describe('the wheel', () => {
+        let now = 1000;
+        beforeEach(() => {
+            now = 1000;
+            vi.spyOn(performance, 'now').mockImplementation(() => now);
+        });
+        afterEach(() => vi.restoreAllMocks());
+
+        async function wheel(target: Element, deltaY: number): Promise<WheelEvent> {
+            const event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
+            target.dispatchEvent(event);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            return event;
+        }
+
+        it('turns ONE page per gesture, down for the next and up for the previous', async () => {
+            const event = await wheel(buttons()[1], 40);
+            expect(event.defaultPrevented).toBe(true);
+            expect(windowStart()).toBe(PAGE + 1);
+            expect(counter()).toBe('Page 2 / 3');
+            // The rest of the gesture (a trackpad's inertia) turns nothing more
+            now += 16;
+            await wheel(buttons()[0], 40);
+            now += 16;
+            await wheel(buttons()[0], 40);
+            expect(counter()).toBe('Page 2 / 3');
+            // A fresh gesture up turns back
+            now += BALANCE.listWheelGapMs;
+            await wheel(buttons()[0], -40);
+            expect(counter()).toBe('Page 1 / 3');
+            // Nothing before the first page, and the scroll is still the list's
+            now += BALANCE.listWheelGapMs;
+            expect((await wheel(buttons()[0], -40)).defaultPrevented).toBe(true);
+            expect(counter()).toBe('Page 1 / 3');
+        });
+
+        it('pulls focus to the new page only when focus was already in the list', async () => {
+            await wheel(buttons()[1], 40);
+            expect(document.activeElement).toBe(buttons()[0]);
+            expect(buttons()[0].textContent).toContain(`Item ${PAGE}`);
+        });
+    });
+});
+
+describe('appPmdCursorList — the wheel over a list of one page', () => {
+    @Component({
+        standalone: true,
+        imports: [PmdCursorListDirective, PmdCursorRowDirective],
+        template: `
+            <ul class="list" [appPmdCursorList]="items" #list="appPmdCursorList" [pageSize]="4">
+                @for (slot of list.window(); track slot.item) {
+                    <li [appPmdCursorRow]="slot">
+                        <button type="button" class="row" [attr.tabindex]="slot.active ? 0 : -1">{{ slot.item }}</button>
+                    </li>
+                }
+            </ul>
+        `,
+    })
+    class OnePageHostComponent {
+        readonly items = ['Item 1', 'Item 2', 'Item 3'];
+    }
+
+    it('leaves the wheel to whatever scrolls under it', async () => {
+        await TestBed.configureTestingModule({
+            imports: [OnePageHostComponent],
+            providers: [{ provide: TranslationService, useValue: transStub }],
+        }).compileComponents();
+        const fixture = TestBed.createComponent(OnePageHostComponent);
+        fixture.detectChanges();
+        const list = (fixture.nativeElement as HTMLElement).querySelector('.list')!;
+        const event = new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true });
+        list.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+    });
 });
 
 /**
