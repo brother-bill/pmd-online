@@ -8352,6 +8352,15 @@ export const BALANCE = {
         fancy: 1200,
     },
     /**
+     * How long the wardrobe's preview strip waits after the last change to
+     * the draft look before it asks the game for its pictures (parent #7316,
+     * `WardrobePreviewComponent`). Each picture is a sheet load and a
+     * texture export per facing, five a set, so a run of presses on the
+     * nudge pad asks once, when it settles. Short enough that one press
+     * still reads as an immediate redraw.
+     */
+    wardrobePreviewDebounceMs: 200,
+    /**
      * How long a gesture `anim` emote (a nod, a flinch) holds before the
      * sprite returns to idle. `playGhostEmote`'s move flourish holds 900 ms
      * and is the gesture this one sits beside; an emote gets a beat longer

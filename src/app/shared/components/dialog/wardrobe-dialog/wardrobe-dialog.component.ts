@@ -2,10 +2,12 @@ import { SyncService } from '../../../../core/services/sync/sync.service';
 import { PmdCursorListDirective } from '../../cursor-list/pmd-cursor-list.directive';
 import { PmdCursorRowDirective } from '../../cursor-list/pmd-cursor-row.directive';
 import { PmdCursorRailComponent } from '../../cursor-list/pmd-cursor-rail.component';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import { AppearanceService } from '../../../../core/services/appearance/appearance.service';
+import { SaveService } from '../../../../core/services/save/save.service';
 import { WardrobeOwnershipService } from '../../../../core/services/wardrobe/wardrobe-ownership.service';
 import {
     ACCESSORIES,
@@ -17,10 +19,23 @@ import { accessoryPreview } from '../../../lib/wardrobe/accessory-preview';
 import type { AccessoryPreview } from '../../../lib/wardrobe/accessory-preview';
 import { ACCESSORY_SLOTS } from '../../../lib/sprites/accessory-pose';
 import type { AccessoryDefinition } from '../../../lib/sprites/accessory-pose';
+import { fitAfterChoice, wornFitSlots } from '../../../lib/wardrobe/accessory-nudge';
+import { portraitOf } from '../../../lib/portraits/species-portrait';
+import { spriteVariantFor } from '../../../lib/sprites/sprite-variant';
 import { PmdDialogFrameComponent } from '../pmd-dialog-frame/pmd-dialog-frame.component';
+import { PmdTabStripComponent, type PmdTab } from '../pmd-tab-strip/pmd-tab-strip.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { WardrobeAdjustComponent } from './wardrobe-adjust.component';
+import { WardrobePreviewComponent, type WardrobeFigure } from './wardrobe-preview.component';
 
+/**
+ * `species` is the opener's `nameOf(member)`, so it may be a nickname: the
+ * title shows it, and the preview reads the species and coat off the roster
+ * entry by `rosterId` instead.
+ */
 export interface WardrobeData { rosterId: string; species: string; }
+
+type WardrobeTab = 'pieces' | 'adjust';
 
 interface WardrobeChoice {
     slot: string;
@@ -34,10 +49,21 @@ interface WardrobeChoice {
 @Component({
     selector: 'app-wardrobe-dialog',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent],
+    imports: [
+        LibGameButtonDirective, PmdDialogFrameComponent, PmdCursorListDirective, PmdCursorRowDirective, PmdCursorRailComponent,
+        PmdTabStripComponent, WardrobeAdjustComponent, WardrobePreviewComponent,
+    ],
     template: `
-        <app-pmd-dialog-frame [label]="t('title')" scroll="none">
+        <!-- The pieces list windows its rows and nothing scrolls; the Adjust
+             tab's controls are few and the body scrolls them on a short pane. -->
+        <app-pmd-dialog-frame [label]="t('title')" [scroll]="tab() === 'pieces' ? 'none' : 'body'">
             <h2 class="title fallback-face" pmdDialogHeader>{{ t('title') }} — {{ data.species }}</h2>
+            <!-- Pinned over both tabs: what a press does is seen as it is made. -->
+            <app-wardrobe-preview pmdDialogHeader [figure]="figure()" [ids]="ids()" [fit]="fit()" />
+            <app-pmd-tab-strip #strip="pmdTabStrip" pmdDialogHeader
+                [tabs]="tabs" [selected]="tab()" (selectedChange)="tab.set($event)" [ariaLabel]="t('title')" />
+            <div class="tab-panel" role="tabpanel" [id]="strip.panelId(tab())" [attr.aria-labelledby]="strip.tabId(tab())">
+            @if (tab() === 'pieces') {
             <div class="pane">
                 <p class="hint">{{ t('hint') }}</p>
                 <ul class="choices" [appPmdCursorList]="choices" pageSize="auto"
@@ -74,6 +100,11 @@ interface WardrobeChoice {
                 </ul>
                 <app-pmd-cursor-rail [list]="list" />
             </div>
+            } @else {
+            <app-wardrobe-adjust [slots]="wornSlots()" [fit]="fit()" [disabled]="busy() || !loaded()"
+                (fitChange)="fit.set($event)" />
+            }
+            </div>
             <div class="actions" pmdDialogFooter>
                 <p role="status" aria-live="polite">{{ notice() }}</p>
                 <button type="button" libGameBtn variant="secondary" [disabled]="busy() || !loaded()" (click)="save()">{{ t('save') }}</button>
@@ -83,7 +114,7 @@ interface WardrobeChoice {
     `,
     styles: [`
         app-pmd-dialog-frame { width: 320px; }
-        .pane { display: flex; flex-direction: column; height: 180px; max-height: calc(48dvh * var(--ui-dialog-zoom-inv, 0.3333)); }
+        .pane { display: flex; flex-direction: column; height: 180px; max-height: calc(36dvh * var(--ui-dialog-zoom-inv, 0.3333)); }
         .choices { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; }
         .hint { margin: 0 0 6px; }
         .actions p { margin: 0; }
@@ -107,8 +138,20 @@ export class WardrobeDialogComponent {
     private readonly appearance = inject(AppearanceService);
     private readonly ownership = inject(WardrobeOwnershipService);
     private readonly sync = inject(SyncService);
+    private readonly saves = inject(SaveService);
     private readonly trans = inject(TranslationService);
     protected readonly ids = signal<string[]>([]);
+    /** The DRAFT nudges (parent #7316): saved with the ids on Save, dropped on Cancel. */
+    protected readonly fit = signal<AccessoryFit>({});
+    /** Whom the preview draws, off the roster entry; null until read, or when it is not found. */
+    protected readonly figure = signal<WardrobeFigure | null>(null);
+    protected readonly tab = signal<WardrobeTab>('pieces');
+    protected readonly tabs: readonly PmdTab<WardrobeTab>[] = [
+        { key: 'pieces', label: this.t('tab.pieces') },
+        { key: 'adjust', label: this.t('tab.adjust') },
+    ];
+    /** The slots the Adjust tab lists: worn ones only. */
+    protected readonly wornSlots = computed(() => wornFitSlots(this.ids()));
     protected readonly busy = signal(true);
     protected readonly loaded = signal(false);
     protected readonly notice = signal('');
@@ -121,21 +164,36 @@ export class WardrobeDialogComponent {
         })),
     ]);
 
-    constructor() { void this.load(); }
+    constructor() {
+        void this.load();
+        void this.loadFigure();
+    }
 
     protected t(key: string): string { return this.trans.instant(`story.wardrobe.${key}`) as string; }
 
     private async load(): Promise<void> {
         try {
-            const [ids, owned] = await Promise.all([
-                this.appearance.get(this.data.rosterId),
+            const [look, owned] = await Promise.all([
+                this.appearance.getLook(this.data.rosterId),
                 this.ownership.load(),
             ]);
             this.owned.set(owned);
-            this.ids.set(ids);
+            this.ids.set(look.ids);
+            this.fit.set(look.fit);
             this.loaded.set(true);
         } catch { this.notice.set(this.t('error')); }
         finally { this.busy.set(false); }
+    }
+
+    /** The species and coat the preview draws, from the roster entry (never the title's name). */
+    private async loadFigure(): Promise<void> {
+        try {
+            const entry = (await this.saves.getRoster()).find(member => member.id === this.data.rosterId);
+            if (!entry) return;
+            this.figure.set({ species: entry.species, variant: spriteVariantFor(entry), portrait: portraitOf(entry) });
+        } catch {
+            // No figure: the strip stays empty, the wardrobe still works.
+        }
     }
 
     protected selected(slot: string, id: string): boolean {
@@ -169,6 +227,8 @@ export class WardrobeDialogComponent {
         this.notice.set('');
         const other = selectAccessories(this.ids()).filter(def => def.slot !== slot).map(def => def.id);
         this.ids.set(id ? [...other, id] : other);
+        // A swap keeps the slot's nudge; its "none" row clears it.
+        this.fit.set(fitAfterChoice(this.fit(), slot, id));
     }
 
     protected async save(): Promise<void> {
@@ -176,7 +236,7 @@ export class WardrobeDialogComponent {
         this.busy.set(true);
         this.notice.set('');
         try {
-            await this.appearance.set(this.data.rosterId, this.ids());
+            await this.appearance.setLook(this.data.rosterId, this.ids(), this.fit());
             this.sync.markDirty();
             this.dialogRef.close(true);
         } catch { this.notice.set(this.t('error')); }
