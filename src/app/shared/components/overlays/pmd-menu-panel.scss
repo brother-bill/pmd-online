@@ -145,6 +145,11 @@
     height: calc(4 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
 }
 
+/* The item box docked at the sheet's foot, at the sheet's 14px floor */
+.ground-menu.sheet .menu-info.item-box {
+    height: calc(5 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
+}
+
 /* Base title row; the hub menu adds its flex layout locally. A header
    strip: the panel family's separate header tone (a white wash over the
    navy, the title in gold), its top corners rounded into the panel's. The
@@ -239,6 +244,15 @@
        menu height (see template comment) */
     height: calc(4 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
     overflow: hidden;
+}
+
+/* The item box (doc 85 §4, app-item-box) in the info line's place on the
+   bag pages: the info line's inset, rule and colors, ITEM_BOX_LINES (5)
+   lines tall, one more than the info line, so a TM's move and learners and
+   the town cue each have their line. Fixed, like the info line: the cursor
+   swaps what is in it, never its size. */
+.menu-info.item-box {
+    height: calc(5 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
 }
 
 /* The blinking arrow on the Tab menus' lib-game-menu rows (owner,

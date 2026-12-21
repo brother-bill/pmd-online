@@ -85,7 +85,10 @@ function render(bag: string[], team: ExclusiveTeamView = TEAM) {
         fixture.detectChanges();
     }
     const rows = () => [...host().querySelectorAll<HTMLElement>('.item-entry')];
-    const info = () => host().querySelector('.menu-info')?.textContent?.trim() ?? '';
+    // The item box's Helps line, then its description: what the info line
+    // used to say, in that order (doc 85 §4 put the box in its place).
+    const boxLine = (part: string) => host().querySelector(`app-item-box .${part}`)?.textContent?.trim() ?? '';
+    const info = () => [boxLine('helps'), boxLine('desc')].filter(Boolean).join(' ');
     return { fixture, store, key, openBag, rows, info };
 }
 
@@ -96,10 +99,26 @@ describe('ground menu — exclusive items in the bag (doc 88 §6)', () => {
         const view = render(['oran_berry', 'grass_silk']);
         view.openBag();
         const [berry, silk] = view.rows();
-        expect(berry.querySelector('.exclusive-mark')).toBeNull();
+        expect(berry.querySelector('app-bag-row .mark.exclusive')).toBeNull();
         expect(berry.getAttribute('aria-label')).not.toMatch(/works from bag/i);
-        expect(silk.querySelector('.exclusive-mark')?.textContent?.trim()).toBe('🎒 Works from bag');
+        // On the bag row (doc 85 §4): the glyph, hidden, beside the word.
+        const mark = silk.querySelector('app-bag-row .mark.exclusive')!;
+        expect(mark.querySelector('.glyph[aria-hidden="true"]')!.textContent).toBe('🎒');
+        expect(mark.textContent?.replace('🎒', '').trim()).toBe('Works from bag');
         expect(silk.getAttribute('aria-label')).toBe('Grass Silk, 1, Works from bag');
+    });
+
+    it('keeps the Sticky marker beside it on a stuck exclusive pile, and says both words', () => {
+        const view = render(['grass_silk']);
+        // A Sticky Trap, bag side: the one pile is the target.
+        view.store.makeRandomItemSticky();
+        view.openBag();
+        const [silk] = view.rows();
+        const marks = [...silk.querySelectorAll('app-bag-row .mark')].map(mark => mark.classList[1]);
+        expect(marks).toEqual(['sticky', 'exclusive']);
+        expect(silk.querySelector('app-bag-row .mark.sticky')!.textContent!.trim()).toBe('Stuck');
+        expect(silk.getAttribute('aria-disabled')).toBe('true');
+        expect(silk.getAttribute('aria-label')).toBe('Grass Silk, 1, Stuck, Works from bag');
     });
 
     it('names who it helps first, by the name the party list uses', () => {
@@ -130,7 +149,7 @@ describe('ground menu — exclusive items in the bag (doc 88 §6)', () => {
         (view.fixture.componentInstance as unknown as { openThrow(): void }).openThrow();
         view.fixture.detectChanges();
         expect(view.fixture.nativeElement.querySelector('.menu-title')?.textContent).toContain('Throw');
-        expect(view.rows()[0].querySelector('.exclusive-mark')?.textContent?.trim()).toBe('🎒 Works from bag');
+        expect(view.rows()[0].querySelector('app-bag-row .mark.exclusive')?.textContent?.replace('🎒', '').trim()).toBe('Works from bag');
         expect(view.rows()[0].getAttribute('aria-label')).toBe('Grass Silk, 1, Works from bag');
         expect(view.info().startsWith('Helps nobody on this team. ')).toBe(true);
     });

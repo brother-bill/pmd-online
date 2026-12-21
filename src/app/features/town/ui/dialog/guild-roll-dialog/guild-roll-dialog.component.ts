@@ -40,6 +40,8 @@ import {
     GUILD_OUTCOME_KEYS,
     GUILD_REPORT_OUTCOME_KEYS,
     GUILD_ROLE_KEYS,
+    LAMPKEEPERS_EMBLEM,
+    LAMPKEEPERS_EMBLEM_LABEL_KEY,
     canDemote,
     canManage,
     canPromote,
@@ -102,7 +104,12 @@ type LoadState = 'loading' | 'ready' | 'error';
     imports: [LibGameButtonDirective, PmdDialogFrameComponent, GuildEmblemComponent, GuildFoundFormComponent],
     template: `
         <app-pmd-dialog-frame [label]="t('story.guild_roll.title')">
-            <h2 class="title" pmdDialogHeader>{{ t('story.guild_roll.title') }}</h2>
+            <!-- The board hangs in the Lampkeepers' hall, so its heading carries
+                 their mark, named as the guild, not as its parts. -->
+            <h2 class="title roll-title" pmdDialogHeader>
+                <app-guild-emblem class="hall-emblem" [emblem]="hallEmblem" [label]="t(hallEmblemLabelKey)" />
+                {{ t('story.guild_roll.title') }}
+            </h2>
             <p class="notice" role="status">{{ notice() }}</p>
             @if (!signedIn()) {
             <section class="view">
@@ -417,6 +424,16 @@ type LoadState = 'loading' | 'ready' | 'error';
                 line-height: 1.3;
             }
 
+            .roll-title {
+                display: flex;
+                align-items: center;
+                gap: 0.4em;
+            }
+
+            .hall-emblem {
+                font-size: calc(32px * var(--ui-font-scale, 1));
+            }
+
             .row-emblem {
                 font-size: calc(32px * var(--ui-font-scale, 1));
             }
@@ -666,6 +683,10 @@ export class GuildRollDialogComponent {
     protected label(guild: { name: string; tag: string }): string {
         return guildLabel(this.trans, guild);
     }
+
+    /** The Lampkeepers' mark in the heading, and its name. */
+    protected readonly hallEmblem = LAMPKEEPERS_EMBLEM;
+    protected readonly hallEmblemLabelKey = LAMPKEEPERS_EMBLEM_LABEL_KEY;
 
     protected emblemText(emblem: GuildEmblem): string {
         return emblemLabel(this.trans, emblem);

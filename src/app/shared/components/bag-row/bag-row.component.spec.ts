@@ -1,92 +1,175 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { TranslationService } from '@singularity/ngx-utils';
 import { AssetService } from '../../../core/services/asset.service';
-import { getItemDef } from '../../config/item-registry';
+import { getItemDef, tmItemId } from '../../config/item-registry';
+import { BAG_ROW_ART_PX } from '../../config/list-rows.config';
+import { TypeIconSheetService } from '../type-icon/type-icon-sheet.service';
 import { BagRowComponent } from './bag-row.component';
 
+/** The row in a host button, as the bag lists draw it: a quick-slot chip projected in. */
 @Component({
     standalone: true,
     imports: [BagRowComponent],
     template: `
-        <button type="button" aria-label="Oran Berry, 3">
-            <app-bag-row [itemId]="itemId()" [artPx]="artPx()">
-                <span class="item-name">{{ itemId() }}</span>
-                <span class="item-count" bagRowEnd>x3</span>
+        <button type="button" [attr.aria-disabled]="sticky() ? 'true' : null">
+            <app-bag-row [itemId]="itemId()" [name]="name()" [count]="count()" [sticky]="sticky()" [townUse]="townUse()" [artPx]="artPx()">
+                <span class="host-mark">Slot 2</span>
             </app-bag-row>
         </button>
     `,
 })
 class HostComponent {
     readonly itemId = signal('oran_berry');
+    readonly name = signal('Oran Berry');
+    readonly count = signal(3);
+    readonly sticky = signal(false);
+    readonly townUse = signal(false);
     readonly artPx = signal<number | null>(null);
 }
 
-describe('BagRowComponent (doc 85 BM-4)', () => {
-    async function render(itemId: string) {
-        await TestBed.configureTestingModule({
+const WORDS: Record<string, string> = {
+    'story.bag.sticky.marker': 'Stuck',
+    'story.bag.row.town': 'Usable',
+    'story.bag.exclusive.marker': 'Works from bag',
+};
+
+describe('BagRowComponent (doc 85 §4)', () => {
+    function render(set: (host: HostComponent) => void = () => undefined) {
+        TestBed.configureTestingModule({
             imports: [HostComponent],
-            providers: [{ provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } }],
-        }).compileComponents();
+            providers: [
+                { provide: TranslationService, useValue: { instant: (key: string) => WORDS[key] ?? key } },
+                { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
+                { provide: TypeIconSheetService, useValue: { ready: () => false, url: '' } },
+            ],
+        });
         const fixture = TestBed.createComponent(HostComponent);
-        fixture.componentInstance.itemId.set(itemId);
+        set(fixture.componentInstance);
         fixture.detectChanges();
-        await fixture.whenStable();
         const root = fixture.nativeElement as HTMLElement;
-        const settle = async () => {
-            fixture.detectChanges();
-            await fixture.whenStable();
-        };
-        return { fixture, root, settle };
+        const row = root.querySelector<HTMLElement>('app-bag-row')!;
+        const parts = () => [...row.children].map(child => child.classList[0] ?? child.tagName.toLowerCase());
+        return { fixture, root, row, parts };
     }
 
-    it("draws the item's own sprite in the art box, before the host's words", async () => {
-        const { root } = await render('oran_berry');
-        const row = root.querySelector('app-bag-row')!;
-        const img = row.querySelector('.art img');
-        expect(img?.getAttribute('src')).toBe(`https://cdn.test/item/${getItemDef('oran_berry')!.texture}.png`);
-        // Art, then the name, then the count at the row's end.
-        const order = [...row.children].map(el => el.className.split(' ')[0] || el.tagName.toLowerCase());
-        expect(order).toEqual(['art', 'words', 'item-count']);
-        expect(row.querySelector('.words > .item-name')?.textContent).toBe('oran_berry');
+    it('draws, left to right: the sprite, the name, the host’s marks, the count', () => {
+        const { row, parts } = render();
+        expect(parts()).toEqual(['art', 'name', 'marks', 'count']);
+        expect(row.querySelector('.art app-item-icon')).not.toBeNull();
+        expect(row.querySelector('.art')!.getAttribute('aria-hidden')).toBe('true');
+        expect(row.querySelector('.name')!.textContent!.trim()).toBe('Oran Berry');
+        // Item names stay registry English until #5348.
+        expect(row.querySelector('.name')!.getAttribute('lang')).toBe('en');
+        expect(row.querySelector('.count')!.textContent!.trim()).toBe('×3');
+        expect(row.querySelector('.marks .host-mark')!.textContent).toBe('Slot 2');
     });
 
-    it('is decoration: the art is hidden, so the button keeps its own label', async () => {
-        const { root } = await render('oran_berry');
-        expect(root.querySelector('.art')?.getAttribute('aria-hidden')).toBe('true');
-        expect(root.querySelector('.art img')?.getAttribute('alt')).toBe('');
-        expect(root.querySelector('button')?.getAttribute('aria-label')).toBe('Oran Berry, 3');
-        expect(root.querySelector('app-bag-row [tabindex], app-bag-row button')).toBeNull();
+    it('sizes the sprite to the text by default (the town Bag), with no inline size', () => {
+        const { row } = render();
+        expect(row.style.getPropertyValue('--bag-row-art')).toBe('');
+        expect(row.dataset['item']).toBe('oran_berry');
     });
 
-    it("sizes the box to the text by default, and to a host's fixed px when it gives one", async () => {
-        const { fixture, root, settle } = await render('oran_berry');
-        const row = () => root.querySelector<HTMLElement>('app-bag-row')!;
-        // No inline size: the stylesheet's 1em stands (the town Bag)
-        expect(row().style.getPropertyValue('--bag-row-art-size')).toBe('');
-
-        fixture.componentInstance.artPx.set(16);
-        await settle();
-        expect(row().style.getPropertyValue('--bag-row-art-size')).toBe('16px');
+    it('sizes the sprite to a host’s fixed px: the dungeon bag’s 16 (owner question Q2)', () => {
+        const { row } = render(host => host.artPx.set(BAG_ROW_ART_PX));
+        expect(row.style.getPropertyValue('--bag-row-art')).toBe('16px');
     });
 
-    it('keeps an empty box for an id with no art, so every row is one height', async () => {
-        const { root } = await render('no_such_item');
-        expect(root.querySelector('.art')).not.toBeNull();
-        expect(root.querySelector('.art app-item-icon')).toBeNull();
+    it('marks a Sticky pile with the lock glyph AND its word, inside a row the host leaves aria-disabled', () => {
+        const { root, row, parts } = render(host => host.sticky.set(true));
+        expect(parts()).toEqual(['art', 'name', 'mark', 'marks', 'count']);
+        const mark = row.querySelector<HTMLElement>('.mark.sticky')!;
+        expect(mark.querySelector('app-bag-mark-icon')!.getAttribute('data-mark')).toBe('sticky');
+        expect(mark.querySelector('app-bag-mark-icon')!.getAttribute('aria-hidden')).toBe('true');
+        expect(mark.textContent!.trim()).toBe('Stuck');
+        // The emoji it replaces is gone.
+        expect(row.textContent).not.toContain('🔒');
+        expect(root.querySelector('button')!.getAttribute('aria-disabled')).toBe('true');
     });
 
-    it('keeps the box and drops the sprite when every link fails, and tries again for the next id', async () => {
-        const { fixture, root, settle } = await render('oran_berry');
-        root.querySelector('.art img')!.dispatchEvent(new Event('error'));
-        await settle();
-        expect(root.querySelector('.art')).not.toBeNull();
-        expect(root.querySelector('.art app-item-icon')).toBeNull();
+    it('shows the town Use marker only where the host says town can use the item', () => {
+        const plain = render();
+        expect(plain.row.querySelector('.mark.town')).toBeNull();
+        TestBed.resetTestingModule();
+        const town = render(host => {
+            host.itemId.set('grass_gummi');
+            host.name.set('Grass Gummi');
+            host.townUse.set(true);
+        });
+        const mark = town.row.querySelector<HTMLElement>('.mark.town')!;
+        expect(mark.querySelector('app-bag-mark-icon')!.getAttribute('data-mark')).toBe('town');
+        expect(mark.textContent!.trim()).toBe('Usable');
+    });
+
+    it('carries a TM’s move type badge after its name', () => {
+        const { row, parts } = render(host => {
+            host.itemId.set(tmItemId('Flamethrower'));
+            host.name.set('TM Flamethrower');
+            host.count.set(1);
+        });
+        expect(parts()).toEqual(['art', 'name', 'type-icon', 'marks', 'count']);
+        const badge = row.querySelector<HTMLElement>('app-type-icon')!;
+        expect(badge.dataset['type']).toBe('Fire');
+        expect(badge.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('carries no type badge on an item that is not a TM', () => {
+        const { row } = render();
+        expect(row.querySelector('app-type-icon')).toBeNull();
+    });
+
+    it('marks an exclusive item (doc 88 §6) with its glyph AND its word, the glyph hidden', () => {
+        const { row, parts } = render(host => {
+            host.itemId.set('grass_silk');
+            host.name.set('Grass Silk');
+            host.count.set(1);
+        });
+        expect(parts()).toEqual(['art', 'name', 'mark', 'marks', 'count']);
+        const mark = row.querySelector<HTMLElement>('.mark.exclusive')!;
+        const glyph = mark.querySelector<HTMLElement>('.glyph')!;
+        expect(glyph.textContent).toBe('🎒');
+        expect(glyph.getAttribute('aria-hidden')).toBe('true');
+        expect(mark.textContent!.replace('🎒', '').trim()).toBe('Works from bag');
+    });
+
+    it('carries no exclusive marker on an item that is not exclusive', () => {
+        const { row } = render();
+        expect(row.querySelector('.mark.exclusive')).toBeNull();
+    });
+
+    it('keeps the quick slot chip and the other host marks after the markers, before the count', () => {
+        const { row, parts } = render(host => {
+            host.itemId.set('grass_silk');
+            host.sticky.set(true);
+        });
+        // Sticky, then works from the bag, then what the host projects.
+        expect(parts()).toEqual(['art', 'name', 'mark', 'mark', 'marks', 'count']);
+        expect([...row.querySelectorAll('.mark')].map(mark => mark.classList[1])).toEqual(['sticky', 'exclusive']);
+        expect(row.querySelector('.marks .host-mark')!.textContent).toBe('Slot 2');
+    });
+
+    it('draws the item’s own sprite, hidden, in the art box', () => {
+        const { row } = render();
+        expect(row.querySelector('.art img')?.getAttribute('src')).toBe(`https://cdn.test/item/${getItemDef('oran_berry')!.texture}.png`);
+        expect(row.querySelector('.art img')?.getAttribute('alt')).toBe('');
+    });
+
+    it('keeps an empty box for an id with no art, so every row is one height', () => {
+        const { row } = render(host => host.itemId.set('no_such_item'));
+        expect(row.querySelector('.art')).not.toBeNull();
+        expect(row.querySelector('.art app-item-icon')).toBeNull();
+    });
+
+    it('keeps the box and drops the sprite when every link fails, and tries again for the next id', () => {
+        const { fixture, row } = render();
+        row.querySelector('.art img')!.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(row.querySelector('.art')).not.toBeNull();
+        expect(row.querySelector('.art app-item-icon')).toBeNull();
 
         fixture.componentInstance.itemId.set('pecha_berry');
-        await settle();
-        expect(root.querySelector('.art img')?.getAttribute('src')).toBe(
-            `https://cdn.test/item/${getItemDef('pecha_berry')!.texture}.png`,
-        );
+        fixture.detectChanges();
+        expect(row.querySelector('.art img')?.getAttribute('src')).toBe(`https://cdn.test/item/${getItemDef('pecha_berry')!.texture}.png`);
     });
 });
