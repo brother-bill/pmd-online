@@ -84,16 +84,19 @@ function walkerAt(page: Page): Promise<{ x: number; y: number } | null> {
  * square owes nothing: the warm reset writes its beats with the square
  * already standing, and the next square entry runs the camp ledger pass
  * over them (`SaveService.ensureCampLedger`: `camp.ledger` and the starter's
- * camp). The replay's walk home is such an entry; that write is the
- * square's on any entry, not the replay's.
+ * camp), then the once-per-save orphan pass right after it
+ * (`SaveService.pruneFreedPokemonRecords`: `roster.freedRecordsPruned`). The
+ * replay's walk home is such an entry; those writes are the square's on any
+ * entry, not the replay's. Both flags are waited for: reading the save between
+ * the two passes failed the nightly of 2026-12-21.
  */
 async function settledSave(page: Page): Promise<Record<string, unknown>> {
     expect(await page.evaluate(() => (window as any).__pmdTestApi.reenterScene())).toBe(true);
     await page.waitForFunction(() => (window as any).__pmdTestApi.playerPos() !== null);
     await expect.poll(async () => {
         const flags = await page.evaluate(() => (window as any).__pmdTestApi.getStoryFlags());
-        return flags?.['camp.ledger'] === true;
-    }, { message: "the square's camp ledger pass ran" }).toBe(true);
+        return flags?.['camp.ledger'] === true && flags?.['roster.freedRecordsPruned'] === true;
+    }, { message: "the square's camp ledger and freed-records passes ran" }).toBe(true);
     return exportSave(page);
 }
 
