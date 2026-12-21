@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import Phaser from 'phaser';
 vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
 
@@ -26,6 +26,11 @@ const pad = { padX: false };
 Object.defineProperty(navigator, 'getGamepads', {
     configurable: true,
     value: () => [fakeGamepad(pad.padX ? { [LibGamepadButton.X]: 1 } : {})],
+});
+// Files share a worker (`isolate: false`): a pad left on `navigator` keeps the
+// next spec's frame loop polling (dialog-page-input.service.spec, 2026-12-21).
+afterAll(() => {
+    Reflect.deleteProperty(navigator, 'getGamepads');
 });
 
 /**
