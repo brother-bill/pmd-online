@@ -6648,6 +6648,8 @@
         "story.friends.menu.signed-out": ["9aeb0aa0aaee8377","9aeb0aa0aaee8377"],
         "story.friends.menu.title": ["bd104d1b98d03227","bd104d1b98d03227"],
         "story.friends.outcome.already-friends": ["2500c09721acc311","2500c09721acc311"],
+        "story.friends.outcome.block-limit": ["9d3ed40458b1aefe","9d3ed40458b1aefe"],
+        "story.friends.outcome.blocked": ["427eb88d49e69f0d","427eb88d49e69f0d"],
         "story.friends.outcome.friend-limit": ["3adfacd7118f28ae","3adfacd7118f28ae"],
         "story.friends.outcome.invalid-response": ["69ac0be8bcf19f5c","69ac0be8bcf19f5c"],
         "story.friends.outcome.not-friends": ["df4c701287332341","df4c701287332341"],

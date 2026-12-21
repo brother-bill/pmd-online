@@ -10840,6 +10840,8 @@
                 "pending-outgoing-limit": "Hay demasiadas solicitudes de amistad enviadas pendientes.",
                 "not-friends": "Este jugador no está en tu lista de amigos.",
                 "rate-limited": "Espera antes de volver a intentarlo.",
+                "blocked": "Bloqueaste a este jugador. Desbloquéalo primero.",
+                "block-limit": "Tu lista de bloqueados está llena. Desbloquea a alguien primero.",
                 "success": "Tu lista de amigos se ha actualizado.",
                 "signed-out": "Inicia sesión para gestionar tus amigos.",
                 "offline": "No se pudo conectar con el servicio de amigos. Inténtalo de nuevo.",
