@@ -643,6 +643,35 @@ has, the ones `loadSpeciesPortraitUrl` / `loadSpeciesArt` draw.
   card), and a register, vault or market row, which carries no seed until
   §9: those read `spotSeedOf`'s id-derived pattern, not the owner's rolled
   one.
+## 14. The 3D sheets as built (2026-12-21)
+
+The three.js half of §10.5 is built: `PmdSpriteSheets.load` takes
+`spots` beside `shiny` and `form`.
+
+- **The cache key** carries the seed, so each Spinda has its own sheets.
+  A seed counts only for Spinda (0327) and only when `isSpotSeed` takes it,
+  so another species, or a 0, shares the stock entry.
+- **The paint**: each animation's whole sheet is already read once (the
+  body's reach). For a seeded Spinda that read is painted with
+  `paintSpotFrames`, frame by frame from the atlas and its `offset_data`, in
+  the drawn variant's coat (`variantTraits` on its name: a shiny draws the
+  shiny ramps). The painted pixels are uploaded as a `DataTexture`, its
+  rows bottom first so the billboards' UVs stay those of an image texture.
+  The 3D views keep this unrepacked copy (§6.1: they hold a handful of
+  bodies). `dispose()` frees it with the rest. The framing, paint and flip
+  are `shared/lib/three/pmd-sprite-spots.ts`, a dynamic import awaited inside the
+  load, so only a view drawing a seeded Spinda downloads the painter (the
+  camp's chunk sits at its 175 KB ceiling, `camp-3d-chunk.spec.ts`).
+- **Callers**: the camp and the home room pass each actor's
+  `SpriteVariant` as is (the leader and the residents from
+  `spriteVariantFor`, a ghost from `peerSpriteVariant`), so they needed no
+  change. `PmdActorBillboards` now swaps a billboard whose seed changed
+  under the same id. Whiscash Pond's leader takes the Town look's seed
+  (`LakesideLeader.spots`). A caught fish is never a Spinda.
+- **Not seeded**: the Colosseum's 3D crowd, whose `CrowdSheetNeed`
+  (`colosseum-crowd-plan.ts`) is a species and a coat with no roster entry
+  behind it, and the residents of a visited house, whose snapshot carries no
+  seed. Both draw stock art, as their 2D bodies do.
 
 ## Open items
 
@@ -658,5 +687,7 @@ has, the ones `loadSpeciesPortraitUrl` / `loadSpeciesArt` draw.
 - #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): the static portraits are built (§14); three.js, the emote preview strip and the hand-built portraits remain
 - #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): proposed from this doc
 - #7054 done, build ticket 5's emote preview strip: a seeded Spinda's row 0 is painted into an object URL per seed, coat and animation, freed with `EmotePreviewArtService`, the stock sheet on any failure (2026-12-21); three.js and the portraits remain under the bullet above
+- #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): the three.js sheets are built (§14); the DOM (portraits, the emote preview strip) is still to do
+- #7054 a visited house's residents and the Colosseum crowd carry no seed, so they draw stock art in 2D and 3D (§14); a seed in the residents' snapshot, and wild-style seeds for the crowd, would need their own ticket
 - #7054 trades keep the pattern (§9): not in this plan; filed only if the owner wants it
 - #7054 done, the owner's approval of §6.5's approach: approach A, 2026-12-20 (§11)

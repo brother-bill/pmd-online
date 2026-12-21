@@ -70,6 +70,7 @@ import { keyName, padButtonName, padNamesJoined } from '../../../shared/lib/cont
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
+import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
 import { PhaserLoopPark } from '../../../shared/lib/three/phaser-park';
 import { previewModelRegistry, storedModelPreview } from '../../../shared/lib/three/model-preview';
 import { StageSetCamera } from '../../../shared/lib/three/stage-set-camera';
@@ -1534,7 +1535,8 @@ export class LakesideViewComponent {
             // The pond is town: the Town look, the leader unless one is set.
             const leader = (await this.save.getTownLook()).look;
             if (!leader) return;
-            await this.scene?.showLeader({ dexId: String(leader.dexNo), shiny: leader.shiny });
+            const { spots } = spriteVariantFor(leader);
+            await this.scene?.showLeader({ dexId: String(leader.dexNo), shiny: leader.shiny, ...(spots === undefined ? {} : { spots }) });
         } catch (error) {
             console.error('[Lakeside] leader could not be read', error);
         }

@@ -213,6 +213,8 @@ const START_POSE: Readonly<OrbitPose> = {
 export interface LakesideLeader {
     readonly dexId: string;
     readonly shiny?: boolean;
+    /** A Spinda's spot seed (`SpriteVariant.spots`): its own pattern, painted on its sheets. */
+    readonly spots?: number;
 }
 
 /** The leader faces out over the lake (-z), as `leaderAnchor` says. */
@@ -653,7 +655,7 @@ export class LakesideScene {
         if (this.disposed) return false;
         let billboard: PmdBillboard;
         try {
-            const sheet = await this.sprites.load(leader.dexId, FISHING_ANIMATIONS, { shiny: leader.shiny });
+            const sheet = await this.sprites.load(leader.dexId, FISHING_ANIMATIONS, { shiny: leader.shiny, spots: leader.spots });
             if (this.disposed) return false;
             billboard = new PmdBillboard(sheet, { facing: LEADER_FACING, animation: 'Idle' });
             lakeBillboardLook(billboard.mesh);
