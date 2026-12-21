@@ -5,6 +5,7 @@ import { SLEEP_POSE_ANIMATIONS } from '../../../../shared/config/sprite-animatio
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { PokemonSpriteManager } from '../../../../shared/lib/pokemon-sprite/pokemon-sprite-manager';
+import { stockAtlasKey } from '../../../../shared/lib/pokemon-sprite/spotted-atlas';
 import { deltaToDir } from '../../../../shared/lib/grid/grid-util';
 import { getPMDSpriteInfo } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { addWorldText } from '../../../../shared/lib/canvas-text/canvas-text';
@@ -71,7 +72,7 @@ export function residentExtent(manager: Pick<PokemonSpriteManager, 'getFrameSize
  * a sheet cannot be read (the frame extent stands in).
  */
 export function residentBody(scene: Phaser.Scene, manager: PokemonSpriteManager): CampExtent | null {
-    const id = CAMP_RESIDENT_ANIMATIONS.map(name => manager.getAnimTextureKey(name)).join('|');
+    const id = CAMP_RESIDENT_ANIMATIONS.map(name => stockAtlasKey(manager.getAnimTextureKey(name))).join('|');
     if (BODIES.has(id)) return BODIES.get(id)!;
     const body = measureBody(scene, manager);
     if (body) BODIES.set(id, body);
@@ -89,7 +90,9 @@ function measureBody(scene: Phaser.Scene, manager: PokemonSpriteManager): CampEx
         let seen = false;
         for (const name of CAMP_RESIDENT_ANIMATIONS) {
             const size = manager.getFrameSize(name);
-            const texture = scene.textures?.get?.(manager.getAnimTextureKey(name));
+            // The stock sheet, a grid of `size` cells: a spotted Spinda's painted copy is
+            // repacked (doc 94 §6.1), and its spots never change a pixel's alpha.
+            const texture = scene.textures?.get?.(stockAtlasKey(manager.getAnimTextureKey(name)));
             const image = texture?.getSourceImage?.() as CanvasImageSource & { width: number; height: number } | undefined;
             if (!size || !image || !(image.width > 0) || !(image.height > 0)) continue;
             const canvas = document.createElement('canvas');
