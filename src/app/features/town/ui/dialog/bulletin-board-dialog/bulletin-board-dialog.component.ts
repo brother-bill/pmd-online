@@ -171,8 +171,8 @@ interface BoardRow {
     rewardNote?: string;
     /**
      * A daily notice whose "???" is an Egg (doc 91 §3.1) or a rescued
-     * Pokémon who joins (`board-recruit.ts`): the "???" shown, and the name
-     * a screen reader reads in its place ("Mystery reward").
+     * Pokémon who asks to join (`board-recruit.ts`): the "???" shown, and
+     * the name a screen reader reads in its place ("Mystery reward").
      */
     mystery?: { text: string; name: string };
     /** The row's ONE control. Never empty — see `disabled`. */
