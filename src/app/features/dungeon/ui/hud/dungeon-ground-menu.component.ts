@@ -98,7 +98,7 @@ import {
     teamHelpedBy,
 } from '../../../../shared/lib/items/exclusive-team-helps';
 import { documentLocale } from '../../../../shared/lib/util/intl-locale';
-import { describeMove, moveRankAria, moveRankDetail, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
+import { moveRankAria, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
 import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
 import { MoveRowComponent } from '../../../../shared/components/move-row/move-row.component';
@@ -111,9 +111,11 @@ import type {
 } from '../../../../shared/components/move-row/move-row-label';
 import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
 import { ItemBoxComponent } from '../../../../shared/components/bag-row/item-box.component';
+import { MOVE_BOX_LINES, MoveBoxComponent } from '../../../../shared/components/move-box/move-box.component';
+import { MenuDescribedByDirective } from '../../../../shared/directives/menu-described-by.directive';
 import { bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
 import type { TmLearnerNames } from '../../../../shared/components/bag-row/bag-row-label';
-import { BAG_ROW_ART_PX } from '../../../../shared/config/list-rows.config';
+import { BAG_ROW_ART_PX, MOVE_BOX_SIZE } from '../../../../shared/config/list-rows.config';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import {
@@ -298,6 +300,18 @@ type GroundOption = LibGameMenuOption<GroundRow>;
 
 /** Each menu's item box id, so two menus on one page never share one. */
 let nextItemBoxId = 0;
+/** Each menu's move box id, likewise. */
+let nextMoveBoxId = 0;
+
+/** What the move box shows (doc 85 §3): the move under the cursor and what only its page knows. */
+interface GroundMoveBox {
+    readonly name: string;
+    readonly pp: MoveRowPp | null;
+    /** The team's rank points, or undefined where the page shows no rank. */
+    readonly rankPoints: number | undefined;
+    /** The page's own line, translated, or ''. */
+    readonly hint: string;
+}
 
 
 /** The item submenu's verbs, by the action each row runs. */
@@ -347,6 +361,8 @@ function groundRow(
         MoveRowComponent,
         BagRowComponent,
         ItemBoxComponent,
+        MoveBoxComponent,
+        MenuDescribedByDirective,
     ],
     template: `
         @if (menuState() !== 'closed') {
@@ -481,6 +497,7 @@ function groundRow(
                 [crossAxisNav]="false"
                 [gamepadEnabled]="false"
                 [soundsEnabled]="false"
+                [appMenuDescribedBy]="boxMove() ? moveBoxId : null"
                 (selected)="onRowSelected($event)">
                 <!-- The mark is the chain bracket, EoS-style (a glyph on every
                      slot a link passes through), or the standing order's.
@@ -535,11 +552,29 @@ function groundRow(
                 [description]="describeItem(key)"
                 [helps]="boxHelps()"
                 [learners]="boxLearners()" />
+            } @else if (boxMove(); as box) {
+            <!-- The move box (doc 85 §3) in the info line's place on every
+                 move page (the leader's Moves, a partner's Moves, the
+                 restore picker): fixed height, following the cursor as the
+                 info line does, and the cursor row's description
+                 (aria-describedby, appMenuDescribedBy above). -->
+            <app-move-box
+                class="menu-info move-box"
+                [attr.id]="moveBoxId"
+                [move]="box.name"
+                [pp]="box.pp"
+                [rankPoints]="box.rankPoints"
+                [hint]="box.hint" />
             } @else {
             <!-- Fixed-height slot: hover swaps the text without resizing the
                  menu (a growing info line shifted rows under the cursor and
-                 hover-looped between two entries) -->
-            <div class="menu-info">{{ infoText() }}</div>
+                 hover-looped between two entries). On a move page it is the
+                 move box's height, so stepping onto Link moves does not
+                 resize the menu either. -->
+            <div
+                class="menu-info"
+                [class.move-box]="movePage()"
+                [style.--move-box-lines]="movePage() ? moveBoxLines : null">{{ infoText() }}</div>
             }
             }
         </div>
@@ -887,6 +922,62 @@ export class DungeonGroundMenuComponent {
     protected readonly bagArtPx = BAG_ROW_ART_PX;
     /** The item box's id, which the bag's cursor row is described by. */
     protected readonly itemBoxId = `dungeon-item-box-${nextItemBoxId++}`;
+    /** The move box's id, which a move page's cursor row is described by. */
+    protected readonly moveBoxId = `dungeon-move-box-${nextMoveBoxId++}`;
+    /** The move box's height in lines (Q3's size), which the info line keeps on a move page. */
+    protected readonly moveBoxLines = MOVE_BOX_LINES[MOVE_BOX_SIZE];
+    /** A page whose rows are moves: its info slot is the move box's height on every row. */
+    protected readonly movePage = computed(() => {
+        const state = this.menuState();
+        return state === 'moves' || state === 'ally-moves' || state === 'restore-move';
+    });
+
+    /**
+     * The move the move box shows (doc 85 §3), or null where the page keeps
+     * the info line: the move under the cursor on the leader's Moves page, a
+     * partner's Moves page and the restore picker. The rows past the moves
+     * (Link moves, Reorder moves) keep the info line's own text.
+     */
+    protected readonly boxMove = computed<GroundMoveBox | null>(() => {
+        const state = this.menuState();
+        const idx = this.selectedIndex();
+        if (state === 'moves') {
+            const slot = this.moveSlots()[idx];
+            if (!slot) return null;
+            return { name: slot.name, pp: { now: slot.currentPp, max: slot.maxPp }, rankPoints: slot.rankPoints, hint: '' };
+        }
+        if (state === 'ally-moves') {
+            const member = this.selectedMember();
+            const name = member && !member.isPlayer ? member.moves[idx] : undefined;
+            if (!name) return null;
+            const slot = member?.moveSlots?.[idx];
+            const pp =
+                slot && Number.isFinite(slot.currentPp) && Number.isFinite(slot.maxPp)
+                    ? { now: slot.currentPp, max: slot.maxPp }
+                    : null;
+            return {
+                name,
+                pp,
+                rankPoints: slot?.rankPoints,
+                // What switching a move off does, the page's own rule.
+                hint: this.t('story.party.moves.hint', { name: this.selectedMemberName() }),
+            };
+        }
+        if (state === 'restore-move') {
+            // What the move DOES, exactly as the Moves page describes it,
+            // which is how a player decides the PP is worth spending here.
+            const row = this.restoreRows()[idx];
+            if (!row) return null;
+            const slot = this.restoreTargetSlots()[idx];
+            return {
+                name: row.name,
+                pp: slot ? { now: slot.currentPp, max: slot.maxPp } : null,
+                rankPoints: undefined,
+                hint: '',
+            };
+        }
+        return null;
+    });
     protected readonly describeItem = describeItem;
 
     /**
@@ -992,9 +1083,10 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
-     * Live info line for whatever the cursor rests on (doc 08): move effect
-     * text in the moves list, item effect text in the item/throw lists and
-     * the per-item action submenu.
+     * Live info line for whatever the cursor rests on (doc 08) where no box
+     * takes its place: a move row has the move box (`boxMove`), and the bag
+     * pages and an item's submenus the item box (`boxItemKey`). So on a move
+     * page it is the rows past the moves (Link moves, Reorder moves).
      */
     protected readonly infoText = computed(() => {
         const state = this.menuState();
@@ -1002,9 +1094,8 @@ export class DungeonGroundMenuComponent {
             ? this.itemList()?.cursor() ?? this.selectedIndex()
             : this.selectedIndex();
         if (state === 'moves') {
-            const slot = this.moveSlots()[idx];
-            if (!slot) return this.canArrangeLinks() ? this.linkHint() : '';
-            return this.withRankDetail(slot, describeMove(slot.name, (key, params) => this.t(key, params)));
+            // Past the moves: Link moves and Reorder moves.
+            return this.canArrangeLinks() ? this.linkHint() : '';
         }
         if (state === 'link-moves') {
             const row = this.linkRows()[idx];
@@ -1023,12 +1114,6 @@ export class DungeonGroundMenuComponent {
         }
         if (state === 'reorder-moves') {
             return this.t('story.moves.reorder.hint');
-        }
-        if (state === 'restore-move') {
-            // What the move DOES, exactly as the Moves page describes it —
-            // which is how a player decides the PP is worth spending here.
-            const row = this.restoreRows()[idx];
-            return row ? describeMove(row.name, (key, params) => this.t(key, params)) : '';
         }
         if (state === 'items' || state === 'throw') {
             const item = this.inventoryItems()[idx];
@@ -1062,10 +1147,7 @@ export class DungeonGroundMenuComponent {
             if (extra >= 0 && this.allyMoveArrangeRows()[extra] === 'reorder') {
                 return this.t('story.moves.reorder.hint');
             }
-            return this.withRankDetail(
-                this.selectedMember()?.moveSlots?.[idx],
-                this.t('story.party.moves.hint', { name: this.selectedMemberName() }),
-            );
+            return this.t('story.party.moves.hint', { name: this.selectedMemberName() });
         }
         if (state === 'party-member') {
             const action = this.memberActions()[idx]?.id;
@@ -2594,17 +2676,6 @@ export class DungeonGroundMenuComponent {
         if (!rank) return '';
         const { key, params } = moveRankAria(rank);
         return this.t(key, params);
-    }
-
-    /**
-     * The info line for a move row: its rank in words with each bonus (doc
-     * 87 §7, "Doesn't rank" for a move that does not), then `rest`. Just
-     * `rest` where the list shows no rank.
-     */
-    private withRankDetail(slot: MoveSlotSnapshot | undefined, rest: string): string {
-        if (!slot) return rest;
-        const detail = moveRankDetail(slot.name, slot.rankPoints, (key, params) => this.t(key, params));
-        return detail ? `${detail} — ${rest}` : rest;
     }
 
     /** Open Link Moves for the leader ('') or a partner (its id). */

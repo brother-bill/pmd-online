@@ -1,0 +1,248 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
+import { MOVE_BOX_SIZE, type MoveBoxSize } from '../../config/list-rows.config';
+import { moveDetails, moveRangeShortKey, moveRankDetail } from '../../lib/pokemon-data';
+import { moveCategoryKey, MoveDetailsComponent } from '../move-details/move-details.component';
+import type { MoveRowPp } from '../move-row/move-row-label';
+import { TypeChipComponent } from '../type-chip/type-chip.component';
+
+/** The full panel's ids, one per box. */
+let nextDetailsId = 0;
+
+/**
+ * The box's height in lines of the info line's type, per size (the panel's
+ * `.menu-info.move-box` rule in `pmd-menu-panel.scss` reads it as
+ * `--move-box-lines`, which `move-box.component.spec.ts` holds to this).
+ *
+ * The compact box is five, the item box's height (`ITEM_BOX_LINES`), one
+ * more than the four-line info line it replaces: a line for the type chip
+ * and category, one for the four values, and three for the rank line and
+ * the effect, which the info line ran together into four. The full panel
+ * (owner question Q3's alternative) needs the taller slot the Q3 preview
+ * measured. Every move gets its size's one height: the cursor swaps what
+ * is in the box, never its size.
+ */
+export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 5, full: 12 };
+
+/**
+ * The move under the cursor, in detail (doc 85 §3, mockup
+ * `01-dungeon-moves.svg`), display only. The compact box, in order:
+ *
+ * 1. the type chip and the category word (`story.moveDetails.category.*`);
+ * 2. Power, Accuracy, Range and PP as four labeled values, the labels
+ *    `story.moveDetails.label.*` and the range the move card's own short
+ *    word (`moveRangeShortKey`, "Line 10 tiles"), so no raw range id such as
+ *    `front-1` ever reaches the screen;
+ * 3. the move's rank line (doc 87 §7, `moveRankDetail`), when the list
+ *    shows ranks;
+ * 4. the effect, registry English, `lang="en"`;
+ * 5. the host's page hint, when it has one (a partner's On / Off rule).
+ *
+ * The rank line and the effect share whole lines of what the other lines
+ * leave (`textLines`), the rank first, so a long effect never pushes the
+ * rank out and the box never clips a line in half.
+ *
+ * `size` is owner question Q3 (`MOVE_BOX_SIZE` in `list-rows.config.ts`):
+ * `'full'` draws the whole `app-move-details` panel, with the rank line and
+ * the hint under it, in its taller slot.
+ *
+ * ## The host pattern
+ *
+ * It takes the info line's place under a move list (`class="menu-info
+ * move-box"`, so the panel's inset, rule and colors are the info line's and
+ * its fixed height is `.move-box`'s) and follows the list's cursor exactly as
+ * the info line did, never hover alone. The host gives it an `id` and points
+ * the list's cursor row at it with `aria-describedby` (a `lib-game-menu`
+ * through `appMenuDescribedBy`).
+ */
+@Component({
+    selector: 'app-move-box',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [MoveDetailsComponent, TypeChipComponent],
+    host: {
+        '[attr.data-move]': 'details().name',
+        '[attr.data-size]': 'size()',
+        '[style.--move-box-lines]': 'lines()',
+    },
+    template: `
+        @let m = details();
+        @if (size() === 'full') {
+        <app-move-details class="details" [id]="detailsId" [move]="move()" />
+        } @else {
+        <!-- Real spaces between the parts (&ngsp;, which the compiler
+             keeps), so the words read apart on screen and in the list
+             row's description: "Power 40", never "Power40". -->
+        <span class="line head"
+            ><app-type-chip lang="en" [type]="m.type" />&ngsp;<span class="category">{{ t(categoryKey()) }}</span></span
+        >
+        <span class="line stats"
+            ><span class="stat" data-stat="power"
+                ><span class="label">{{ t('story.moveDetails.label.power') }}</span>&ngsp;<span class="value">{{
+                    power()
+                }}</span></span
+            >&ngsp;<span class="stat" data-stat="accuracy"
+                ><span class="label">{{ t('story.moveDetails.label.accuracy') }}</span>&ngsp;<span class="value">{{
+                    accuracy()
+                }}</span></span
+            >&ngsp;<span class="stat range" data-stat="range"
+                ><span class="label">{{ t('story.moveDetails.label.range') }}</span>&ngsp;<span class="value">{{
+                    t(rangeKey())
+                }}</span></span
+            >&ngsp;<span class="stat" data-stat="pp"
+                ><span class="label">{{ t('story.moveDetails.label.pp') }}</span>&ngsp;<span class="value">{{
+                    ppText()
+                }}</span></span
+            ></span
+        >
+        }
+        @if (textLines() > 0) {
+        <span class="text" [style.--move-box-text-lines]="textLines()"
+            >@if (rankLine()) {<span class="rank">{{ rankLine() }}</span><br />}@if (size() === 'compact' && m.description) {<span
+                class="desc"
+                lang="en"
+                >{{ m.description }}</span
+            >}</span
+        >
+        }
+        @if (hint()) {
+        <span class="line hint">{{ hint() }}</span>
+        }
+    `,
+    styles: [
+        `
+            :host {
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+                min-width: 0;
+            }
+
+            .line {
+                display: block;
+                flex: none;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .category {
+                margin-left: 0.15em;
+                color: white;
+            }
+
+            /* The four values on one line, the range word the one that gives
+               way (an ellipsis) when a long word meets a large text size. */
+            .stats {
+                display: flex;
+                gap: 0.8em;
+            }
+
+            .stat {
+                flex: none;
+                white-space: nowrap;
+            }
+
+            .stat.range {
+                flex: 0 1 auto;
+                min-width: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            .label {
+                color: var(--pmd-gold);
+            }
+
+            .value {
+                color: white;
+            }
+
+            /* The rank line, then the effect: whole lines of what the other
+               lines leave (textLines), with an ellipsis on the last. */
+            .text {
+                display: -webkit-box;
+                flex: none;
+                -webkit-box-orient: vertical;
+                -webkit-line-clamp: var(--move-box-text-lines, 1);
+                line-clamp: var(--move-box-text-lines, 1);
+                max-height: calc(var(--move-box-text-lines, 1) * 1lh);
+                overflow: hidden;
+            }
+
+            .rank {
+                color: var(--pmd-gold-bright);
+            }
+
+            .hint {
+                color: var(--pmd-ok);
+            }
+
+            .details {
+                flex: none;
+            }
+        `,
+    ],
+})
+export class MoveBoxComponent {
+    /** The move, by registry name. */
+    readonly move = input.required<string>();
+    /** The slot's PP left and max; null where the list has none (the hub's Moves page), which shows the move's own max. */
+    readonly pp = input<MoveRowPp | null>(null);
+    /**
+     * The team's rank points on this move (doc 87), or undefined where the
+     * list shows no rank (a story guest's moves, the restore picker): no rank
+     * line then.
+     */
+    readonly rankPoints = input<number | undefined>(undefined);
+    /** The host page's own line, translated, or '' for none. */
+    readonly hint = input('');
+    /** Owner question Q3: the compact box, or the full details panel. */
+    readonly size = input<MoveBoxSize>(MOVE_BOX_SIZE);
+    private readonly trans = inject(TranslationService);
+
+    protected readonly details = computed(() => moveDetails(this.move()));
+    protected readonly lines = computed(() => MOVE_BOX_LINES[this.size()]);
+    /** The inner details panel's own id (it requires one); nothing points at it, the box is what a list names. */
+    protected readonly detailsId = `move-box-details-${nextDetailsId++}`;
+    protected readonly categoryKey = computed(() => moveCategoryKey(this.details().category));
+    protected readonly rangeKey = computed(() => moveRangeShortKey(this.details().range));
+
+    /** The power, or "None" for a Status move or one with no power of its own. */
+    protected readonly power = computed(() => {
+        const m = this.details();
+        return m.category === 'Status' || !(m.basePower > 0) ? this.t('story.moveDetails.power.none') : String(m.basePower);
+    });
+
+    /** "95%", or "Never misses" for a move with no accuracy roll (the details panel's words). */
+    protected readonly accuracy = computed(() => {
+        const accuracy = this.details().accuracy;
+        return accuracy === 0
+            ? this.t('story.moveDetails.accuracy.sure')
+            : this.t('story.moveDetails.accuracy.value', { value: accuracy });
+    });
+
+    /** "22/25", or the move's own max where the list carries no PP. */
+    protected readonly ppText = computed(() => {
+        const pp = this.pp();
+        return pp ? `${pp.now}/${pp.max}` : String(this.details().maxPp);
+    });
+
+    /** The rank line (doc 87 §7), or '' where the list shows no rank. */
+    protected readonly rankLine = computed(() =>
+        moveRankDetail(this.move(), this.rankPoints(), (key, params) => this.t(key, params)),
+    );
+
+    /** The rank line's and the effect's share: whatever lines the other lines leave. */
+    protected readonly textLines = computed(() => {
+        if (this.size() === 'full') return this.rankLine() ? 2 : 0;
+        const used = 2 + (this.hint() ? 1 : 0);
+        return Math.max(1, this.lines() - used);
+    });
+
+    /** The game's one translator, as every menu around the box reads it. */
+    protected t(key: string, params?: Record<string, unknown>): string {
+        return String(this.trans.instant(key, params));
+    }
+}

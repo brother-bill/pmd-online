@@ -150,6 +150,11 @@
     height: calc(5 * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
 }
 
+/* The move box at the sheet's 14px floor, its size's lines */
+.ground-menu.sheet .menu-info.move-box {
+    height: calc(var(--move-box-lines, 5) * 1.35 * 14px * var(--ui-font-scale, 1) + 8px);
+}
+
 /* Base title row; the hub menu adds its flex layout locally. A header
    strip: the panel family's separate header tone (a white wash over the
    navy, the title in gold), its top corners rounded into the panel's. The
@@ -253,6 +258,15 @@
    swaps what is in it, never its size. */
 .menu-info.item-box {
     height: calc(5 * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
+}
+
+/* The move box (doc 85 §3, app-move-box) in the info line's place on every
+   move page: the info line's inset, rule and colors, and the lines of its
+   size (MOVE_BOX_LINES, which the box sets as --move-box-lines: 5 for the
+   compact box, the item box's height, one more than the info line). Fixed,
+   like the info line: the cursor swaps the move, never the box's size. */
+.menu-info.move-box {
+    height: calc(var(--move-box-lines, 5) * 1.35 * 11px * var(--ui-font-scale, 1) + 8px);
 }
 
 /* The blinking arrow on the Tab menus' lib-game-menu rows (owner,

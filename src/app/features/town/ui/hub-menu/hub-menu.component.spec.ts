@@ -6,6 +6,7 @@ import { TutorialSkipState } from '../../../story/services/tutorial-skip-control
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
+import { moveDetails } from '../../../../shared/lib/pokemon-data';
 import { LibGamepadService, LibSoundFxService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enInstant } from '../../../../../testing/en-pack';
@@ -2285,7 +2286,9 @@ describe('hub menu — Friends', () => {
 
 describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87 §7)', () => {
     async function openMoves() {
+        const pad = new Subject<{ type: string; action: string }>();
         const fixture = harness({
+            pad,
             scene: sceneStream(Scenes.HubWorld),
             hubMenu: { onUseMove: vi.fn() },
             instant: enInstant,
@@ -2308,7 +2311,13 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
             [...root.querySelectorAll<HTMLButtonElement>('.item-entry')].find(
                 b => b.querySelector('.item-name')?.textContent?.trim() === name,
             )!;
-        return { fixture, root, row };
+        /** The move box's rank line (doc 85 §3), which took the info line's place. */
+        const rankLine = () => root.querySelector('app-move-box.menu-info.move-box .rank')?.textContent?.trim() ?? '';
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        return { fixture, root, row, rankLine, key, pad };
     }
 
     it('draws the chip and bar from the profile\'s points, and puts the words in the button\'s name', async () => {
@@ -2329,17 +2338,47 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
     });
 
     it('gives a move that does not rank no chip and no bar, and its detail says so', async () => {
-        const { root, row, fixture } = await openMoves();
+        const { rankLine, row, fixture } = await openMoves();
         expect(row('Growl').querySelector('app-move-rank-meter')).toBeNull();
         row('Growl').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
         fixture.detectChanges();
-        expect(root.querySelector('.menu-info')!.textContent!.trim().startsWith("Doesn't rank — ")).toBe(true);
+        expect(rankLine()).toBe("Doesn't rank");
     });
 
-    it('lists the rank and each bonus first in the info line', async () => {
-        const { root } = await openMoves();
+    it('lists the rank and each bonus in the move box', async () => {
+        const { rankLine } = await openMoves();
         // The cursor starts on Tackle.
-        expect(root.querySelector('.menu-info')!.textContent!.trim().startsWith('Rank 2 (32 / 50): Power 41 (+1), PP 30 — ')).toBe(true);
+        expect(rankLine()).toBe('Rank 2 (32 / 50): Power 41 (+1), PP 30');
+    });
+
+    it('shows the cursor row’s move in the move box, following a key and a pad step (doc 85 §3)', async () => {
+        const { root, key, pad, fixture } = await openMoves();
+        const box = () => root.querySelector<HTMLElement>('app-move-box.menu-info.move-box')!;
+        const active = () => root.querySelector<HTMLButtonElement>('.item-entry.selected')!;
+        const described = () => [...root.querySelectorAll<HTMLElement>('.item-entry[aria-describedby]')];
+        try {
+            // No info line beside it: the box is the Moves page's one slot.
+            expect(root.querySelector('.ground-menu > .menu-info:not(.move-box)')).toBeNull();
+            expect(box().getAttribute('data-move')).toBe('Tackle');
+            // Town has no PP: the move's own max, labeled.
+            expect(box().querySelector('[data-stat="pp"] .label')!.textContent!.trim()).toBe('PP');
+            expect(box().querySelector('[data-stat="pp"] .value')!.textContent!.trim()).toBe(String(moveDetails('Tackle').maxPp));
+            expect(described()).toEqual([active()]);
+            expect(active().getAttribute('aria-describedby')).toBe(box().id);
+            const first = active().querySelector('.item-name')!.textContent!.trim();
+            key('ArrowDown');
+            const second = active().querySelector('.item-name')!.textContent!.trim();
+            expect(second).not.toBe(first);
+            expect(box().getAttribute('data-move')).toBe(second);
+            expect(described()).toEqual([active()]);
+            pad.next({ type: 'down', action: 'hubMenuUp' });
+            fixture.detectChanges();
+            expect(box().getAttribute('data-move')).toBe(first);
+            expect(described()).toEqual([active()]);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
     });
 });
 

@@ -23,3 +23,17 @@ export const MOVE_ROW_TINT = false;
  * draws the sprite at the text's size (1em), its rows unchanged.
  */
 export const BAG_ROW_ART_PX = 16;
+
+/**
+ * How big the move box under a move list is (doc 85 §3, owner question Q3).
+ * `'compact'` is the recommended default, built until the owner answers:
+ * the type chip and category, Power, Accuracy, Range and PP as four labeled
+ * values, the rank line and the effect, in the info line's place at one
+ * fixed height (`MOVE_BOX_LINES`). `'full'` is the alternative: the whole
+ * `app-move-details` panel (Target too, and the long range sentence) in a
+ * taller fixed slot. Every move page of the dungeon ground menu and the
+ * hub Tab menu reads this one constant through `app-move-box`, so the
+ * answer is one edit.
+ */
+export type MoveBoxSize = 'compact' | 'full';
+export const MOVE_BOX_SIZE: MoveBoxSize = 'compact';

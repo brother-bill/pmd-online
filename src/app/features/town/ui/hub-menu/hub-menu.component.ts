@@ -58,11 +58,12 @@ import {
     teamHelpedBy,
 } from '../../../../shared/lib/items/exclusive-team-helps';
 import { documentLocale } from '../../../../shared/lib/util/intl-locale';
-import { describeMove, moveRankDetail, moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
+import { moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
 import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
 import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
 import { ItemBoxComponent } from '../../../../shared/components/bag-row/item-box.component';
+import { MoveBoxComponent } from '../../../../shared/components/move-box/move-box.component';
 import { bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
 import { learnerNamesOf, tmLearners, type TmLearners } from '../../lib/tm-learners';
 import { rankForRp } from '../../../dungeon/lib/progression';
@@ -112,6 +113,8 @@ type MenuState = 'closed' | 'main' | 'items' | 'moves' | 'team' | 'travel' | 'on
 
 /** Each menu's item box id, so two menus on one page never share one. */
 let nextItemBoxId = 0;
+/** Each menu's move box id, likewise. */
+let nextMoveBoxId = 0;
 
 /** Gamepad actions — hub-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -371,6 +374,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         MoveRankMeterComponent,
         BagRowComponent,
         ItemBoxComponent,
+        MoveBoxComponent,
     ],
     template: `
         <!-- Friend requests waiting, while the menu is shut: the HUD dock's
@@ -673,7 +677,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                             [attr.aria-current]="slot.active ? 'true' : null"
                             [attr.tabindex]="slot.active ? 0 : -1"
                             [attr.aria-label]="menuState() === 'items' ? bagRowLabel(entry) : null"
-                            [attr.aria-describedby]="slot.active && menuState() === 'items' ? itemBoxId : null"
+                            [attr.aria-describedby]="slot.active ? (menuState() === 'items' ? itemBoxId : moveBoxId) : null"
                             (pointerenter)="hoverRow($event, list, slot.index)"
                             (click)="activate(entry)">
                             @if (menuState() === 'items') {
@@ -724,11 +728,20 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 [helps]="boxHelps()"
                 [learners]="boxLearners()"
                 [townHint]="boxTownHint()" />
+            } @else if (boxMove(); as move) {
+            <!-- The move box (doc 85 §3) in the info line's place on Moves:
+                 fixed height, following the cursor, the cursor row's
+                 description (aria-describedby). Town has no PP, so the box
+                 shows the move's own max. -->
+            <app-move-box
+                class="menu-info move-box"
+                [attr.id]="moveBoxId"
+                [move]="move"
+                [rankPoints]="boxMoveRankPoints()" />
             } @else {
-            <!-- Fixed-height slot: hover swaps the text without resizing the
-                 menu (a growing info line shifted rows under the cursor and
-                 hover-looped between two entries) -->
-            <div class="menu-info">{{ infoText() }}</div>
+            <!-- Fixed-height slot, empty with no move to show, so the menu
+                 keeps its height -->
+            <div class="menu-info"></div>
             }
             }
         </div>
@@ -1222,20 +1235,25 @@ export class HubMenuComponent {
         return [];
     });
 
+    /** The move box's id, which the Moves page's cursor row is described by. */
+    protected readonly moveBoxId = `hub-move-box-${nextMoveBoxId++}`;
+
     /**
-     * Live info line for the row under the CURSOR on the Moves page (doc
-     * 08). The cursor is the list's, so this follows a d-pad press exactly
-     * as it follows the mouse — it used to read a `selectedIndex` the browse
-     * pages no longer keep. The Bag has the item box instead (`boxItemKey`).
+     * The move the move box shows (doc 85 §3): the row under the CURSOR on
+     * the Moves page, or null off it. The cursor is the list's, so this
+     * follows a d-pad press exactly as it follows the mouse.
      */
-    protected readonly infoText = computed(() => {
-        if (this.menuState() !== 'moves') return '';
+    protected readonly boxMove = computed<string | null>(() => {
+        if (this.menuState() !== 'moves') return null;
         const entries = this.entries();
-        if (entries.length === 0) return '';
-        const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
-        const t = (key: string, params?: Record<string, string | number>): string => this.t(key, params);
-        const detail = moveRankDetail(entry.key, this.rankPoints()[moveRankKey(entry.key)] ?? 0, t);
-        return `${detail} — ${describeMove(entry.key, t)}`;
+        if (entries.length === 0) return null;
+        return entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)].key;
+    });
+
+    /** The team's rank points on the box's move (doc 87): a move never used is rank 1, 0 points. */
+    protected readonly boxMoveRankPoints = computed(() => {
+        const move = this.boxMove();
+        return move ? (this.rankPoints()[moveRankKey(move)] ?? 0) : undefined;
     });
 
     /** The item box's id, which the Bag's cursor row is described by. */
