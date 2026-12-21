@@ -430,6 +430,8 @@ describe('hub menu — Bag rows (doc 85 BM-4)', () => {
                 expect(row.querySelector('app-bag-row .art img')?.getAttribute('src'), id).toContain(
                     `item/${getItemDef(id)!.texture}.png`,
                 );
+                // The town Bag's box is the text's size: no fixed px (owner 2026-12-20)
+                expect(row.querySelector<HTMLElement>('app-bag-row')!.style.getPropertyValue('--bag-row-art-size')).toBe('');
                 // The art is aria-hidden with alt="": the name from content is unchanged
                 expect(row.querySelector('app-bag-row .art')?.getAttribute('aria-hidden')).toBe('true');
             });

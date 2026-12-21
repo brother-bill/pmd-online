@@ -385,17 +385,17 @@ What is built so far is the row's art:
   the list's own projected spans, so the button, its label, the Sticky
   marker and the quick slot chip are unchanged. The box is drawn on every
   row, art or not, so the window's one-row measure still holds.
-- **Behavior (decided): the box is 1em of the row's text, not Q2's 24
-  design px.** Q2 counted 24px art beside 14px text in a line box of 1. The
-  dungeon rows' line box is the font's own 0.625, so at 24/14 of the text
-  they more than doubled (38 to 84 px at 1920x1080, nine rows a page to
-  four). At 1em they grow by two fifths (38 to 54 px, nine rows to six),
-  about Q2's trade, and the town Bag's rows, whose floor is already 26/14 of
-  the text, keep their 78 px. `scripts/capture-bag-rows.cjs` measures both.
-  The Q2 previews above drew a fixed 24 design px box instead, which keeps
-  nine rows a page because it stays under the text's line; at the default
-  text size that box is about half the text's height, and it does not grow
-  when the player raises the text size.
+- **Q2 answered (owner, 2026-12-20): 16 px sprites, nine items a page, in
+  the dungeon bag.** The previews of #3114 put the sprite at the text's
+  size (1em), which took the dungeon rows from 38 to 54 px at 1920x1080,
+  nine rows a page to six. The owner chose neither that nor Q2's 24 px. The
+  dungeon Items and Throw pages draw the sprite in a fixed 16 design px box
+  (`DUNGEON_BAG_ART_PX`, passed as `app-bag-row`'s `artPx`). It sits under
+  the text's 0.625 line box, so the rows keep their 38 px and nine a page.
+- **The town Bag keeps the text-sized box** (1em, `app-bag-row`'s default),
+  as the owner's answer left it. Its rows' floor is already 26/14 of the
+  text, so the sprite leaves them at 78 px and four a page.
+  `scripts/capture-bag-rows.cjs` measures both pages.
 - Left for the rest of BM-4 (§12): the item box in place of the info
   line, the category words, the Use marker in town, a TM's type badge, and
   the phone's row height in `ui-scale-probe`.

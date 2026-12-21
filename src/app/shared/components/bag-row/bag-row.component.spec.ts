@@ -10,7 +10,7 @@ import { BagRowComponent } from './bag-row.component';
     imports: [BagRowComponent],
     template: `
         <button type="button" aria-label="Oran Berry, 3">
-            <app-bag-row [itemId]="itemId()">
+            <app-bag-row [itemId]="itemId()" [artPx]="artPx()">
                 <span class="item-name">{{ itemId() }}</span>
                 <span class="item-count" bagRowEnd>x3</span>
             </app-bag-row>
@@ -19,6 +19,7 @@ import { BagRowComponent } from './bag-row.component';
 })
 class HostComponent {
     readonly itemId = signal('oran_berry');
+    readonly artPx = signal<number | null>(null);
 }
 
 describe('BagRowComponent (doc 85 BM-4)', () => {
@@ -56,6 +57,17 @@ describe('BagRowComponent (doc 85 BM-4)', () => {
         expect(root.querySelector('.art img')?.getAttribute('alt')).toBe('');
         expect(root.querySelector('button')?.getAttribute('aria-label')).toBe('Oran Berry, 3');
         expect(root.querySelector('app-bag-row [tabindex], app-bag-row button')).toBeNull();
+    });
+
+    it("sizes the box to the text by default, and to a host's fixed px when it gives one", async () => {
+        const { fixture, root, settle } = await render('oran_berry');
+        const row = () => root.querySelector<HTMLElement>('app-bag-row')!;
+        // No inline size: the stylesheet's 1em stands (the town Bag)
+        expect(row().style.getPropertyValue('--bag-row-art-size')).toBe('');
+
+        fixture.componentInstance.artPx.set(16);
+        await settle();
+        expect(row().style.getPropertyValue('--bag-row-art-size')).toBe('16px');
     });
 
     it('keeps an empty box for an id with no art, so every row is one height', async () => {

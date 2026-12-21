@@ -311,6 +311,9 @@ function groundRow(
     return { label, disabled, refused, ariaLabel, description, value: { run, ...row } };
 }
 
+/** The dungeon bag rows' sprite box, in design px (doc 85 BM-4, owner 2026-12-20). */
+export const DUNGEON_BAG_ART_PX = 16;
+
 @Component({
     selector: 'app-dungeon-ground-menu',
     standalone: true,
@@ -382,8 +385,9 @@ function groundRow(
                             [attr.aria-label]="itemAriaLabel(item)"
                             (pointerenter)="hoverItem($event, itemList, slot.index)"
                             (click)="menuState() === 'items' ? selectItem(slot.index) : throwSlot(slot.index)">
-                            <!-- The item's sprite on its row (doc 85 BM-4) -->
-                            <app-bag-row [itemId]="item.itemKey">
+                            <!-- The item's sprite on its row (doc 85 BM-4), in a
+                                 fixed 16px box that keeps nine rows a page -->
+                            <app-bag-row [itemId]="item.itemKey" [artPx]="bagArtPx">
                             <span class="item-name">
                                 {{ getItemName(item.itemKey) }}
                                 <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
@@ -590,13 +594,12 @@ function groundRow(
                 padding: 0;
             }
 
-            /* The bag's rows: the list pages' floor and line box (the
-               .ground-menu tokens above). Each carries its item's sprite in a
-               1em box (app-bag-row, doc 85 BM-4), so they stand a little
-               taller than the Actions page's (54 to 38 px at 1920x1080) and
-               no taller: the 0.625 line box keeps the text from doubling
-               them. Uniform still, which the window's measure needs: the box
-               is on every row, art or not. */
+            /* The bag's rows: the list pages' height (the .ground-menu
+               tokens above), so paging into Items does not double every
+               row. Each carries its item's sprite in a 16px box (bagArtPx,
+               doc 85 BM-4), under the text's line box, so the rows keep
+               that height. Uniform still, which the window's measure needs:
+               the box is on every row, art or not. */
             .menu-scroll .menu-item {
                 box-sizing: border-box;
                 min-height: var(--pmd-ground-row-h);
@@ -703,6 +706,14 @@ export class DungeonGroundMenuComponent {
      */
     private readonly trans = inject(TranslationService);
     private readonly doc = inject(DOCUMENT);
+
+    /**
+     * The bag rows' sprite box, in design px (owner 2026-12-20: "16 px
+     * sprites, 9 items a page"). Under the text's 0.625 line box, so a row
+     * stays the Actions page's height; a box the text's size took the rows
+     * from 38 to 54 px at 1920x1080, nine a page to six.
+     */
+    protected readonly bagArtPx = DUNGEON_BAG_ART_PX;
 
     protected readonly tactics = ALLY_TACTICS;
     protected readonly labelKey = allyTacticLabelKey;

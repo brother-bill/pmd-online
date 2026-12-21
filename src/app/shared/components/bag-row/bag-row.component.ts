@@ -26,15 +26,18 @@ import { hasItemIcon } from '../../lib/items/item-icon';
  * The box is always there, art or not (an id with no icon chain, a chain
  * that ran out), so every row on a page is one height: a windowed list
  * measures one row and fits a page by arithmetic (doc 29 §6.1). Its side is
- * `--bag-row-art-size`, by default the row's font size (1em), so it grows
- * with the player's text size in design space and in the band sheet alike.
- * Not doc 85 §9 Q2's 24 design px: that was 24/14 of the text, sized for a
- * line box of 1, and the dungeon rows' line box is the font's own 0.625
- * (`UI_FONT_LINE_HEIGHT`), so at 24/14 its rows more than doubled (38 to
- * 84 px at 1920x1080, nine rows a page to four). At 1em they grow by two
- * fifths (38 to 54 px, nine rows to six), about Q2's own trade (26 to 36
- * px), and the town Bag's, whose floor is already 26/14 of the text, not at
- * all (`scripts/capture-bag-rows.cjs` logs both).
+ * `artPx` when the host gives one, and otherwise the row's font size (1em,
+ * `--bag-row-art-size`), so it grows with the player's text size.
+ *
+ * - **The dungeon bag: 16 design px** (owner 2026-12-20, `artPx`). Under
+ *   the text's 0.625 line box (`UI_FONT_LINE_HEIGHT`), so its rows keep
+ *   their height and nine rows a page at 1920x1080. At 1em they grew from
+ *   38 to 54 px, six a page; at doc 85 Q2's 24/14 of the text, to 84 px,
+ *   four a page.
+ * - **The town Bag: 1em.** Its rows' floor is already 26/14 of the text, so
+ *   a sprite the text's size leaves them at 78 px and four a page.
+ *
+ * `scripts/capture-bag-rows.cjs` logs both.
  *
  * The art is decoration (`aria-hidden`, and `app-item-icon`'s images carry
  * `alt=""`): the row's name says what the item is, and the button's label
@@ -45,6 +48,9 @@ import { hasItemIcon } from '../../lib/items/item-icon';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ItemIconComponent],
+    host: {
+        '[style.--bag-row-art-size]': 'artSize()',
+    },
     template: `
         <span class="art" aria-hidden="true">
             @if (showArt()) {
@@ -92,6 +98,14 @@ import { hasItemIcon } from '../../lib/items/item-icon';
 export class BagRowComponent {
     /** The item whose sprite the row shows (`itemIconChain`'s id). */
     readonly itemId = input.required<string>();
+
+    /** A fixed side for the sprite's box, in px (the dungeon bag's 16); none: the text's size. */
+    readonly artPx = input<number | null>(null);
+
+    protected readonly artSize = computed(() => {
+        const px = this.artPx();
+        return px === null ? null : `${px}px`;
+    });
 
     /** Every link of the chain failed: the box stays, empty. Reset when the id changes. */
     protected readonly artFailed = linkedSignal({ source: this.itemId, computation: () => false });
