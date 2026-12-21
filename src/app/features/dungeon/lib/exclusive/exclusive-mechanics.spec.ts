@@ -1,0 +1,80 @@
+import { ITEM_REGISTRY } from '../../../../shared/config/item-registry';
+import { BALANCE } from '../../../../shared/config/balance.config';
+import type { StatusType } from '../../../../shared/types/status';
+import { STATUS_META, isAffliction } from '../turn-system/status-engine';
+import {
+    EXCLUSIVE_ALL_STATUSES,
+    EXCLUSIVE_MECHANIC_KINDS,
+    SELF_LAID_STATUSES,
+    exclusiveEffectMechanic,
+    exclusiveMechanicsOf,
+} from './exclusive-mechanics';
+
+/**
+ * The bag's ability mechanics (doc 88 §4, EX-1c), pure: an item's effect in,
+ * the `PMDAbilityMechanic` the ability engine runs out, named by the item.
+ * The engine's half is `exclusive-defensive-kinds.verified.spec.ts`.
+ */
+describe('exclusive item mechanics', () => {
+    const rows = Object.entries(ITEM_REGISTRY).filter(
+        ([, item]) => item.exclusive && EXCLUSIVE_MECHANIC_KINDS.has(item.exclusive.effect.kind),
+    );
+
+    it('gives every registry row of the five kinds a mechanic of the same kind: 211 items', () => {
+        expect(rows).toHaveLength(211);
+        for (const [id, item] of rows) {
+            expect(exclusiveEffectMechanic(item.exclusive!.effect)?.kind, id).toBe(item.exclusive!.effect.kind);
+        }
+    });
+
+    it('absorbs a type with Volt Absorb\'s heal, and charges Pressure\'s extra PP', () => {
+        expect(exclusiveEffectMechanic({ kind: 'typeAbsorb', type: 'Flying' })).toEqual({
+            kind: 'typeAbsorb',
+            moveType: 'Flying',
+            heal: true,
+        });
+        expect(exclusiveEffectMechanic({ kind: 'extraPpCost' })).toEqual({
+            kind: 'extraPpCost',
+            extra: BALANCE.abilities.pressureExtraPp,
+        });
+        // Every stat, as Clear Body.
+        expect(exclusiveEffectMechanic({ kind: 'statDropImmunity' })).toEqual({ kind: 'statDropImmunity' });
+        expect(exclusiveEffectMechanic({ kind: 'critImmunity' })).toEqual({ kind: 'critImmunity' });
+        expect(exclusiveEffectMechanic({ kind: 'statBoost', atk: 1 })).toBeNull();
+    });
+
+    it('maps EoS\'s status names onto this game\'s, and Seal onto nothing yet', () => {
+        const statuses = (immunity: Parameters<typeof exclusiveEffectMechanic>[0]) => {
+            const mechanic = exclusiveEffectMechanic(immunity);
+            return mechanic?.kind === 'statusImmunity' ? mechanic.statuses : null;
+        };
+        expect(statuses({ kind: 'statusImmunity', statuses: ['sleep'] })).toEqual(['sleep', 'yawn']);
+        expect(statuses({ kind: 'statusImmunity', statuses: ['paralysis'] })).toEqual(['paralysis']);
+        expect(statuses({ kind: 'statusImmunity', statuses: ['disable'] })).toEqual(['disable']);
+        expect(statuses({ kind: 'statusImmunity', statuses: ['infatuation'] })).toEqual(['infatuation']);
+        // Shadow Veil: built, and it never fires until EX-6 adds Seal.
+        expect(statuses({ kind: 'statusImmunity', statuses: ['sealed'] })).toEqual([]);
+        expect(statuses({ kind: 'statusImmunity', statuses: ['all'] })).toEqual(EXCLUSIVE_ALL_STATUSES);
+    });
+
+    it('`all` is every affliction in the status table but the ones a body lays on itself', () => {
+        const table = (Object.keys(STATUS_META) as StatusType[]).filter(isAffliction);
+        const wanted = table.filter(status => !SELF_LAID_STATUSES.includes(status));
+        expect([...EXCLUSIVE_ALL_STATUSES].sort()).toEqual(wanted.sort());
+        for (const status of SELF_LAID_STATUSES) expect(isAffliction(status), status).toBe(true);
+        // Reflect, Safeguard and the rest of the holder's boons are not in it.
+        expect(EXCLUSIVE_ALL_STATUSES).not.toContain('reflect');
+    });
+
+    it('reads a body\'s grant record, names each mechanic by its item, and gives nothing for no record', () => {
+        expect(exclusiveMechanicsOf(undefined)).toEqual([]);
+        expect(exclusiveMechanicsOf({})).toEqual([]);
+        const record = { exclusiveGrant: { mechanics: ['red_armlet', 'grass_silk', 'no_such_item'] } };
+        const mechanics = exclusiveMechanicsOf(record);
+        expect(mechanics).toEqual([
+            { name: 'Red Armlet', mechanic: { kind: 'typeAbsorb', moveType: 'Flying', heal: true } },
+        ]);
+        // The same record array reads back the same answer.
+        expect(exclusiveMechanicsOf(record)).toBe(mechanics);
+    });
+});

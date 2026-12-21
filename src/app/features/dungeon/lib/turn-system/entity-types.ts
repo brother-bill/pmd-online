@@ -390,8 +390,16 @@ export interface EntityStats {
      * stats it changed, so a carry that copies them (the stairs, a leader
      * switch, `reformStats`) copies it too, and a body rebuilt from its
      * species has neither. Absent when the bag gives nothing.
+     *
+     * `mechanics` (EX-1c) names the items, by registry id, whose effect is an
+     * ability mechanic (`exclusive-mechanics.ts`: a type absorbed, a status,
+     * a critical hit or a stat drop refused, Pressure's extra PP). Nothing in
+     * the stats moves for those; `mechanicsOf` in `ability-engine.ts` reads
+     * them off here, after the body's abilities.
      */
-    exclusiveGrant?: Partial<Record<'atk' | 'spAtk' | 'def' | 'spDef' | 'maxHp', number>>;
+    exclusiveGrant?: Partial<Record<'atk' | 'spAtk' | 'def' | 'spDef' | 'maxHp', number>> & {
+        mechanics?: readonly string[];
+    };
     /** Terrain rules derived from types/ability (terrain-traversal.ts);
      *  lazily backfilled for stats resumed from older snapshots. */
     traversal?: TerrainTraversal;
