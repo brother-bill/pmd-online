@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 
-import { usedStripFrame, type UsedStripMotion } from '../../../dungeon/lib/sheets/animated-prop';
+import { usedStripFrameAt } from '../../../dungeon/lib/sheets/animated-prop';
 import type { WalkEffectFrame } from '../../services/walk-frame';
 import type { Home3dImageArt } from './home-3d-art';
 
@@ -27,34 +27,10 @@ export interface Home3dStripPlay {
     readonly phase: number;
     /**
      * Played by use, never by the clock (`AnimatedObject.onUse`, the diary):
-     * frame 0 until the frame lists the piece `opening` or `closing`
-     * (`home3dUsedStrips`), then `usedStripFrame`'s run, as 2D plays it.
+     * frame 0 until the frame lists the piece `opening` or `closing`, then
+     * `usedStripFrame`'s run, as 2D plays it (`Home3dStrips.step`).
      */
     readonly onUse?: true;
-}
-
-/** A used strip's run this draw: which way, and when it started on the view's clock. */
-export interface Home3dStripUse {
-    readonly motion: UsedStripMotion;
-    readonly startedMs: number;
-}
-
-/**
- * Every piece whose used strip runs this draw, by instance id, filled into
- * `out`: the frame's `opening` effects (the diary's Team Log is up) and its
- * `closing` ones (the log just closed). The scene ends a piece's opening as
- * it starts the closing, so one piece is never listed both ways.
- */
-export function home3dUsedStrips(
-    effects: readonly WalkEffectFrame[] | undefined,
-    out: Map<string, Home3dStripUse>,
-): Map<string, Home3dStripUse> {
-    out.clear();
-    for (const effect of effects ?? []) {
-        if (effect.instanceId === undefined || (effect.kind !== 'opening' && effect.kind !== 'closing')) continue;
-        out.set(effect.instanceId, { motion: effect.kind === 'opening' ? 'open' : 'close', startedMs: effect.startedMs });
-    }
-    return out;
 }
 
 /**
@@ -90,7 +66,7 @@ export interface Home3dStripPiece {
     readonly load: (art: Home3dImageArt) => Promise<THREE.Texture>;
     /** True while the piece holds frame one whatever the clock says: a seed or a wilted bloom (`FlowerLook.still`), as 2D holds it. */
     readonly held?: () => boolean;
-    /** The placed piece's instance id: what a used strip's run is looked up by (`step`'s `used`). */
+    /** The placed piece's instance id: what a used strip's run is looked up by in the frame's effects (`step`). */
     readonly key?: string;
 }
 
@@ -136,18 +112,17 @@ export class Home3dStrips {
 
     /**
      * This draw's frame on every piece in the scene: a cut frame shows, one
-     * still being cut keeps the last. A used strip follows its run in `used`
-     * (`home3dUsedStrips`, by `key`), and holds frame 0 with none.
+     * still being cut keeps the last. A used strip follows the frame's
+     * `opening` or `closing` effect on its piece (by `key`; the scene ends
+     * one as it starts the other), and holds frame 0 with neither.
      */
-    step(nowMs: number, reducedMotion: boolean, used?: ReadonlyMap<string, Home3dStripUse>): void {
+    step(nowMs: number, reducedMotion: boolean, effects?: readonly WalkEffectFrame[]): void {
         if (this.disposed) return;
         for (const entry of this.entries) {
             if (!entry.mesh.parent) continue;
             entry.startMs ??= nowMs;
-            const use = entry.play.onUse && entry.key !== undefined ? used?.get(entry.key) : undefined;
-            const index = use
-                ? usedStripFrame(use.motion, nowMs - use.startedMs, entry.frames, entry.play.fps, reducedMotion)
-                : home3dStripFrame(nowMs - entry.startMs, entry.frames, entry.play, reducedMotion || !!entry.held?.());
+            const index = usedStripFrameAt(effects, entry, nowMs, reducedMotion)
+                ?? home3dStripFrame(nowMs - entry.startMs, entry.frames, entry.play, reducedMotion || !!entry.held?.());
             if (index === entry.shown) continue;
             const texture = entry.textures[index];
             if (!texture) continue;

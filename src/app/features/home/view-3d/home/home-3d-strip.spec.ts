@@ -14,7 +14,7 @@ import { home3dPiece, type Home3dPiece } from './home-3d-layout';
 import { home3dPieceMesh } from './home-3d-room';
 import { Home3dDecalSampling } from './home-3d-decal';
 import type { WalkEffectFrame } from '../../services/walk-frame';
-import { Home3dStrips, home3dStripFrame, home3dStripFrameArt, home3dUsedStrips, type Home3dStripPlay, type Home3dStripUse } from './home-3d-strip';
+import { Home3dStrips, home3dStripFrame, home3dStripFrameArt, type Home3dStripPlay } from './home-3d-strip';
 
 /**
  * Animated furniture in the 3D views (gap 14 of the 2026-11-18 parity
@@ -146,27 +146,30 @@ describe('Home3dStrips', () => {
         expect(strips.size).toBe(0);
     });
 
+    const run = (id: number, kind: WalkEffectFrame['kind'], instanceId: string, startedMs: number): WalkEffectFrame =>
+        ({ id, kind, instanceId, x: 0, y: 0, startedMs });
+
     it('runs a used strip (the diary) only on its run: forward open, held, then backward shut', async () => {
         const strips = new Home3dStrips();
         const one = piece(4);
         strips.add({ ...one.entry, play: { fps: 10, loop: false, phase: 0, onUse: true }, key: 'diary-1' });
         await Promise.resolve();
-        // No run: the clock alone never opens it.
+        // No run: the clock alone never opens it, nor another kind of effect on it.
         strips.step(0, false);
-        strips.step(5_000, false);
+        strips.step(5_000, false, [run(1, 'ring', 'diary-1', 0)]);
         expect(one.material.map).toBe(one.first);
-        const used = new Map<string, Home3dStripUse>([['diary-1', { motion: 'open', startedMs: 5_000 }]]);
-        strips.step(5_150, false, used);
+        const opening = [run(2, 'opening', 'diary-1', 5_000)];
+        strips.step(5_150, false, opening);
         expect(one.material.map).toBe(one.cut.get(1));
-        strips.step(9_000, false, used);
+        strips.step(9_000, false, opening);
         expect(one.material.map).toBe(one.cut.get(3));
-        used.set('diary-1', { motion: 'close', startedMs: 9_000 });
-        strips.step(9_150, false, used);
+        const closing = [run(3, 'closing', 'diary-1', 9_000)];
+        strips.step(9_150, false, closing);
         expect(one.material.map).toBe(one.cut.get(2));
-        strips.step(9_400, false, used);
+        strips.step(9_400, false, closing);
         expect(one.material.map).toBe(one.first);
         // Another piece's run moves nothing here.
-        strips.step(9_500, false, new Map([['other', { motion: 'open', startedMs: 0 }]]));
+        strips.step(9_500, false, [run(4, 'opening', 'other', 0)]);
         expect(one.material.map).toBe(one.first);
     });
 
@@ -175,30 +178,10 @@ describe('Home3dStrips', () => {
         const one = piece(4);
         strips.add({ ...one.entry, play: { fps: 10, loop: false, phase: 0, onUse: true }, key: 'diary-1' });
         await Promise.resolve();
-        strips.step(0, true, new Map([['diary-1', { motion: 'open', startedMs: 0 }]]));
+        strips.step(0, true, [run(1, 'opening', 'diary-1', 0)]);
         expect(one.material.map).toBe(one.cut.get(3));
-        strips.step(1, true, new Map([['diary-1', { motion: 'close', startedMs: 1 }]]));
+        strips.step(1, true, [run(2, 'closing', 'diary-1', 1)]);
         expect(one.material.map).toBe(one.first);
-    });
-});
-
-describe('home3dUsedStrips: the frame\'s opening and closing effects', () => {
-    const effect = (id: number, kind: WalkEffectFrame['kind'], instanceId?: string): WalkEffectFrame =>
-        ({ id, kind, x: 0, y: 0, startedMs: id * 100, ...(instanceId ? { instanceId } : {}) });
-
-    it('maps each opening and closing piece to its run, and nothing else', () => {
-        const out = new Map<string, Home3dStripUse>([['stale', { motion: 'open', startedMs: 0 }]]);
-        home3dUsedStrips([
-            effect(1, 'ring', 'bell-1'),
-            effect(2, 'opening', 'diary-1'),
-            effect(3, 'closing', 'diary-2'),
-            effect(4, 'opening'),
-        ], out);
-        expect([...out]).toEqual([
-            ['diary-1', { motion: 'open', startedMs: 200 }],
-            ['diary-2', { motion: 'close', startedMs: 300 }],
-        ]);
-        expect(home3dUsedStrips(undefined, out).size).toBe(0);
     });
 
     it('holds a used row\'s piece on frame 0 in the plain frame rule, and marks it on the piece', () => {

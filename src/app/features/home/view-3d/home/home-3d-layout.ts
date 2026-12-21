@@ -430,7 +430,8 @@ function base(def: FurnitureDef, item: PlacedItem, box: ReturnType<typeof propDr
         sheet: def.placeholder || !box.sheet ? null : box.sheet,
         animated: !!def.animated,
         // The 2D prop's phase is its cell (`placed-props.ts`): the same bed sways the same way in both views.
-        ...(animation ? { strip: { fps: animation.fps, loop: animation.loop, phase: cellPhase(item.x, item.y), ...(animation.onUse ? { onUse: true as const } : {}) } } : {}),
+        // The row's rate, loop and `onUse` as they stand (`AnimatedObject` is the strip's play less its phase).
+        ...(animation ? { strip: { ...animation, phase: cellPhase(item.x, item.y) } } : {}),
         flipX: box.flipX,
         tint: def.tint,
         w: box.w * HOME_3D_WORLD_PER_PX,

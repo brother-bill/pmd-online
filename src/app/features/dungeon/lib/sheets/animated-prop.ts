@@ -159,10 +159,11 @@ export function cellPhase(x: number, y: number): number {
 
 /**
  * Which way a strip played by use is running (`AnimatedObject.onUse`): its
- * verb taken (`'open'`: forward, then the last frame held) or its use over
- * (`'close'`: backward, ending back on frame 0).
+ * verb taken (`'opening'`: forward, then the last frame held) or its use
+ * over (`'closing'`: backward, ending back on frame 0). The names are the
+ * 3D frame's effect kinds for the same runs (`WalkEffectKind`).
  */
-export type UsedStripMotion = 'open' | 'close';
+export type UsedStripMotion = 'opening' | 'closing';
 
 /**
  * The frame a strip played by use shows `elapsedMs` into a motion: the one
@@ -183,7 +184,34 @@ export function usedStripFrame(
     const steps = reducedMotion || !(fps > 0) || !Number.isFinite(elapsedMs)
         ? last
         : Math.min(last, Math.max(0, Math.floor((elapsedMs * fps) / 1000)));
-    return motion === 'open' ? steps : last - steps;
+    return motion === 'opening' ? steps : last - steps;
+}
+
+/** A strip drawn on a placed piece, as a 3D view steps it (`Home3dStrips`). */
+export interface PieceStrip {
+    /** The piece's instance id. */
+    readonly key?: string;
+    readonly frames: number;
+    readonly play: { readonly fps: number; readonly onUse?: true };
+}
+
+/**
+ * The frame a piece's used strip shows at `nowMs` from a list of runs (a
+ * 3D frame's effects, `opening` and `closing`, each stamped `startedMs`),
+ * or undefined for a strip not played by use and for a used one no run
+ * names (by its `key`), which holds frame 0. It lives here, beside
+ * `usedStripFrame`, so the 3D views' lazy chunk carries one call rather
+ * than the lookup (`home-3d-chunk.spec.ts` holds that chunk to its size).
+ */
+export function usedStripFrameAt(
+    runs: readonly { readonly kind: string; readonly instanceId?: string; readonly startedMs: number }[] | undefined,
+    strip: PieceStrip,
+    nowMs: number,
+    reducedMotion: boolean,
+): number | undefined {
+    if (!strip.play.onUse || strip.key === undefined) return undefined;
+    const run = runs?.find(effect => effect.instanceId === strip.key && (effect.kind === 'opening' || effect.kind === 'closing'));
+    return run && usedStripFrame(run.kind as UsedStripMotion, nowMs - run.startedMs, strip.frames, strip.play.fps, reducedMotion);
 }
 
 /** How long one run of a used strip lasts, ms: every frame for `1000 / fps` (0 without a rate). */
@@ -206,10 +234,10 @@ export function playUsedStrip(
     if (reducedMotion || !handle.anim) {
         sprite.anims?.stop();
         const last = Math.max(0, handle.frames - 1);
-        sprite.setFrame(motion === 'open' ? usedStripEndFrame(handle, last) : handle.stillFrame);
+        sprite.setFrame(motion === 'opening' ? usedStripEndFrame(handle, last) : handle.stillFrame);
         return;
     }
-    if (motion === 'open') sprite.play(handle.anim);
+    if (motion === 'opening') sprite.play(handle.anim);
     else sprite.playReverse(handle.anim);
 }
 

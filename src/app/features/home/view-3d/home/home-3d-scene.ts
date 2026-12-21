@@ -51,7 +51,6 @@ import { loadHome3dArt } from './home-3d-art-loader';
 import { home3dQualityOf as decalQualityOf, home3dSurfaceAnisotropy } from './home-3d-decal';
 import { Home3dCursor, type Home3dCursorState, type Home3dGhostKind, type Home3dGhostModel } from './home-3d-cursor';
 import { Home3dDigOutline, home3dAmbienceSpots, home3dRingRocks } from './home-3d-effects';
-import { home3dUsedStrips, type Home3dStripUse } from './home-3d-strip';
 import { home3dWindowLight } from './home-3d-diorama';
 import { home3dOutlineTarget } from './home-3d-editor-surface';
 import type { EmoteParticles } from './home-3d-emote-particles';
@@ -454,8 +453,6 @@ export class Home3dScene {
     private reducedMotion: boolean;
     /** This draw's rung pieces (`home3dRingRocks`): scratch, handed to the room. */
     private readonly rocks = new Map<string, number>();
-    /** This draw's used strips running (`home3dUsedStrips`: an open diary): scratch, handed to the room. */
-    private readonly usedStrips = new Map<string, Home3dStripUse>();
     /** The dig-up carry's target, on the floor under the actors. */
     private readonly digOutline = new Home3dDigOutline();
     /**
@@ -1529,7 +1526,7 @@ export class Home3dScene {
         this.room.stepHouse(nowMs, this.reducedMotion);
         // Animated furniture plays its strip; reduced motion holds frame one.
         // A diary opens and shuts with its Team Log (the frame's opening and closing).
-        this.room.stepStrips(nowMs, this.reducedMotion, home3dUsedStrips(roomFrame?.effects, this.usedStrips));
+        this.room.stepStrips(nowMs, this.reducedMotion, roomFrame?.effects);
         // The lamps nearest the pivot take the lights; reduced motion holds a flame steady.
         this.lamps.step(nowMs, this.reducedMotion, this.pivot);
         // Cards face the view plane, at the camera's yaw (doc 56 §4).

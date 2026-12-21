@@ -4744,12 +4744,12 @@ export class PlotScene extends DistrictScene {
         this.walkEffects.endOn('opening', item.instanceId);
         const log = this.walkEffects;
         const opening = log.start({ kind: 'opening', instanceId: item.instanceId, x: at.x, y: at.y });
-        this.playPieceStrip(item, def, 'open');
+        this.playPieceStrip(item, def, 'opening');
         void firstValueFrom(ref.closed, { defaultValue: undefined }).then(() => {
             // A restaging cleared the log and redrew the room shut: nothing to close.
             if (!this.scene.isActive() || this.walkEffectLog !== log || !log.active().some(effect => effect.id === opening)) return;
             log.end(opening);
-            const handle = this.playPieceStrip(item, def, 'close');
+            const handle = this.playPieceStrip(item, def, 'closing');
             const closing = log.start({ kind: 'closing', instanceId: item.instanceId, x: at.x, y: at.y });
             this.time.delayedCall(usedStripMs(handle?.frames ?? 1, spec.fps), () => log.end(closing));
         });
