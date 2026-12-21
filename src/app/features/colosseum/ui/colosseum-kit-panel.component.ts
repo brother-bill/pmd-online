@@ -6,7 +6,7 @@ import type { ColosseumMatchup, ColosseumSide } from '../lib/colosseum-types';
 import { PmdScrollShellComponent } from '../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { ColosseumPieceComponent } from './colosseum-piece.component';
-import { colosseumT, kitHitsCap, kitLineParams, kitSumLines, kitTotalLines, pct } from './colosseum-hud.model';
+import { colosseumT, kitHitsCap, kitLineParams, kitSumLines, kitTotalLines, pct, reinforceNote } from './colosseum-hud.model';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
@@ -48,6 +48,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                             </li>
                         }
                     </ol>
+                    @if (reinforceLine(); as line) {
+                        <p class="note" [class.short]="line.short" data-testid="colosseum-kit-reinforce">{{ line.text }}</p>
+                    }
                     @if (totals().length > 0) {
                     <section class="total" data-testid="colosseum-kit-total">
                         <h3 class="total-title">
@@ -110,6 +113,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             }
             .note {
                 color: var(--pmd-info, #9fd3ff);
+            }
+            .note.short {
+                color: var(--pmd-warn, #ffb347);
             }
             .cap {
                 color: var(--pmd-warn, #ffb347);
@@ -194,6 +200,14 @@ export class ColosseumKitPanelComponent {
     );
 
     protected readonly capped = computed(() => kitHitsCap(this.lines()));
+
+    /** Who the kit's reinforcements bring in the bout, or how many the side cap stops (#7349). */
+    protected readonly reinforceLine = computed(() => {
+        const matchup = this.matchup();
+        const side = this.side();
+        const note = matchup && side ? reinforceNote(this.kit(), matchup, side) : null;
+        return note ? { text: this.t(note.key, note.params), short: note.short } : null;
+    });
 
     protected readonly capNote = this.t('story.colosseum.kit.cap', {
         cap: pct(BALANCE.colosseum.kitStatCapPct),

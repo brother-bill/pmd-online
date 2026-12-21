@@ -11003,6 +11003,9 @@
                 "piece": "Pieza {{n}}",
                 "applies": "En {{side}}: {{n}} de {{total}} luchadores ({{groups}}).",
                 "noEffect": "En {{side}}: sin efecto este combate.",
+                "reinforceAll": "Este combate: {{joining}} × {{species}} se unen a tu lado en la campana.",
+                "reinforceSome": "Este combate: solo se unen {{joining}} de {{promised}} ({{species}}). Un lado tiene como máximo {{cap}} luchadores.",
+                "reinforceNone": "Este combate: no se une nadie. Tu lado ya tiene {{cap}} luchadores, el máximo.",
                 "pickSide": "Elige un bando para ver a qué luchadores llega cada pieza.",
                 "total": "Total",
                 "totalOn": "Total en {{side}}",
@@ -11303,7 +11306,7 @@
                 },
                 "callForBackup": {
                     "name": "Refuerzos",
-                    "text": "{{count}} luchador más se une a tu lado en la campana: una copia del más fuerte."
+                    "text": "{{count}} luchador más se une a tu lado en la campana: una copia del más fuerte. Un lado tiene como máximo {{cap}} luchadores, así que si está lleno no se une nadie."
                 },
                 "linkCable": {
                     "name": "Cable Conector",
@@ -11327,7 +11330,7 @@
                 },
                 "rescueTeam": {
                     "name": "Equipo de Rescate",
-                    "text": "{{count}} luchadores más se unen a tu lado en la campana: copias del más fuerte."
+                    "text": "{{count}} luchadores más se unen a tu lado en la campana: copias del más fuerte. Un lado tiene como máximo {{cap}} luchadores, así que solo se unen los que caben."
                 },
                 "soulDew": {
                     "name": "Rocío Bondad",

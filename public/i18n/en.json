@@ -12836,6 +12836,9 @@
                 "piece": "Piece {{n}}",
                 "applies": "On {{side}}: {{n}} of {{total}} fighters ({{groups}}).",
                 "noEffect": "On {{side}}: no effect this bout.",
+                "reinforceAll": "This bout: {{joining}} × {{species}} join your side at the bell.",
+                "reinforceSome": "This bout: only {{joining}} of {{promised}} join ({{species}}). A side holds at most {{cap}} fighters.",
+                "reinforceNone": "This bout: no one joins. Your side already has {{cap}} fighters, the most a side can hold.",
                 "pickSide": "Pick a side to see which fighters each piece reaches.",
                 "total": "Total",
                 "totalOn": "Total on {{side}}",
@@ -13136,7 +13139,7 @@
                 },
                 "callForBackup": {
                     "name": "Call for Backup",
-                    "text": "{{count}} more fighter joins your side at the bell: a copy of its strongest."
+                    "text": "{{count}} more fighter joins your side at the bell: a copy of its strongest. A side holds at most {{cap}} fighters, so a full side gets none."
                 },
                 "linkCable": {
                     "name": "Link Cable",
@@ -13160,7 +13163,7 @@
                 },
                 "rescueTeam": {
                     "name": "Rescue Team",
-                    "text": "{{count}} more fighters join your side at the bell: copies of its strongest."
+                    "text": "{{count}} more fighters join your side at the bell: copies of its strongest. A side holds at most {{cap}} fighters, so only as many join as there is room for."
                 },
                 "soulDew": {
                     "name": "Soul Dew",

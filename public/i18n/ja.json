@@ -11003,6 +11003,9 @@
                 "piece": "パーツ{{n}}",
                 "applies": "{{side}}：{{total}}体中　{{n}}体（{{groups}}）",
                 "noEffect": "{{side}}：この　試合では　効果なし",
+                "reinforceAll": "この　試合：{{species}}が　{{joining}}体　加わる",
+                "reinforceSome": "この　試合：{{promised}}体の　うち　{{joining}}体だけ　加わる（{{species}}）。味方は　最大{{cap}}体まで",
+                "reinforceNone": "この　試合：だれも　加わらない。味方は　もう　最大の　{{cap}}体",
                 "pickSide": "側を　選ぶと　各パーツが　どの　選手に　届くか　わかる。",
                 "total": "合計",
                 "totalOn": "{{side}}での　合計",
@@ -11303,7 +11306,7 @@
                 },
                 "callForBackup": {
                     "name": "おうえんをよぶ",
-                    "text": "開始時に{{count}}体が味方に加わる:いちばん強い仲間のコピー。"
+                    "text": "開始時に{{count}}体が味方に加わる:いちばん強い仲間のコピー。味方は最大{{cap}}体までなので、満員なら加わらない。"
                 },
                 "linkCable": {
                     "name": "つうしんケーブル",
@@ -11327,7 +11330,7 @@
                 },
                 "rescueTeam": {
                     "name": "きゅうじょたい",
-                    "text": "開始時に{{count}}体が味方に加わる:いちばん強い仲間のコピー。"
+                    "text": "開始時に{{count}}体が味方に加わる:いちばん強い仲間のコピー。味方は最大{{cap}}体までなので、空きの分だけ加わる。"
                 },
                 "soulDew": {
                     "name": "こころのしずく",
