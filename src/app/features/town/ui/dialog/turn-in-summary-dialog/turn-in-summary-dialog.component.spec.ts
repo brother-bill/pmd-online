@@ -4,7 +4,6 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { MARKET_CONFIG, type Mission } from '@singularity/pmd-contracts';
 import type { PmdMissionDoc } from '../../../../../core/services/database/database.service';
-import { BALANCE } from '../../../../../shared/config/balance.config';
 import { RANK_TIERS } from '../../../../../shared/config/rank.config';
 import { getStoryQuest, storyQuestToMission } from '../../../../story/config/story-quests';
 import type { BatchTurnIn, TurnInPaid } from '../../../services/mission-turn-in/mission-turn-in.service';
@@ -45,12 +44,13 @@ function docOf(mission: Mission): PmdMissionDoc {
 function paid(mission: Mission, extra: Partial<TurnInPaid> = {}, itemNames: string[] = []): TurnInPaid {
     return {
         kind: 'paid',
-        payment: { itemNames, crossed: [], egg: null, recruit: null },
+        payment: { itemNames, crossed: [], egg: null },
         mission,
         vaultCredited: false,
         bonusItem: null,
         treasure: null,
         quest: null,
+        recruit: null,
         pointsOnly: false,
         rpWithheld: false,
         ...extra,
@@ -64,7 +64,7 @@ describe('turnInSummary (doc 82 §8)', () => {
                 doc: docOf(FIND),
                 outcome: {
                     ...paid(FIND, { vaultCredited: true }, ['Max Elixir', 'Gold Ribbon']),
-                    payment: { itemNames: ['Max Elixir', 'Gold Ribbon'], crossed: [RANK_TIERS[1]], egg: 'bag', recruit: null },
+                    payment: { itemNames: ['Max Elixir', 'Gold Ribbon'], crossed: [RANK_TIERS[1]], egg: 'bag' },
                 },
             },
             { doc: docOf(OUTLAW), outcome: paid(OUTLAW) },
@@ -84,22 +84,11 @@ describe('turnInSummary (doc 82 §8)', () => {
         expect(summary.total).toEqual({ money: 200, rp: 30 });
     });
 
-    it('a rescued Pokémon who joined, or could not for a full roster, is its own line, in English too', () => {
+    it('says nothing of a rescued Pokémon who will ask to join: it asks after the summary (board-recruit.ts)', () => {
         const rescue: Mission = { ...FIND, id: 'daily-2026-12-17-4', type: 'rescue', target: 'Togepi', reward: { money: 90, rp: 10 } };
-        const joined = turnInSummary(
-            [{ doc: docOf(rescue), outcome: { ...paid(rescue), payment: { itemNames: [], crossed: [], egg: null, recruit: { species: 'Togepi', joined: true } } } }],
-            instant,
-        )!;
-        expect(joined.rows[0].lines).toEqual([
-            'story.turn-in-summary.paid {"money":90,"rp":10}',
-            'story.board.recruit.joined {"species":"Togepi"}',
-        ]);
-        const full = turnInSummary(
-            [{ doc: docOf(rescue), outcome: { ...paid(rescue), payment: { itemNames: [], crossed: [], egg: null, recruit: { species: 'Togepi', joined: false } } } }],
-            (key, params) => enInstant(key, params),
-        )!;
-        expect(full.rows[0].lines[1]).toBe(`Togepi wanted to join your team, but your roster is full (${BALANCE.rosterCap} Pokémon).`);
-        expect(enInstant('story.board.recruit.joined', { species: 'Togepi' })).toContain('Togepi');
+        const recruit = { missionId: rescue.id, species: 'Togepi', level: 7 };
+        const summary = turnInSummary([{ doc: docOf(rescue), outcome: paid(rescue, { recruit }) }], instant)!;
+        expect(summary.rows[0].lines).toEqual(['story.turn-in-summary.paid {"money":90,"rp":10}']);
     });
 
     it('a story quest is named by its own title', () => {

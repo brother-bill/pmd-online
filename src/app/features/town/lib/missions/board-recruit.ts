@@ -1,7 +1,15 @@
 /**
- * A rescued Pokémon that joins the team (owner, 2026-12-19, Discord "Bot
- * Rescues"): rarely, a daily board RESCUE notice's "???" reward is the
- * Pokémon the team brings home, who joins when the job is turned in.
+ * A rescued Pokémon that asks to join the team (owner, 2026-12-19, Discord
+ * "Bot Rescues"; how it asks decided 2026-12-21): rarely, a daily board
+ * RESCUE notice's "???" reward is the Pokémon the team brings home, who
+ * asks to join once the job is turned in.
+ *
+ * - It only ever ASKS (`BoardRecruitOfferService`), after the turn-in's own
+ *   screens (the reward scene, the summary, the rank-ups) are done, with the
+ *   ordinary recruit question. Yes adds it; No is free and final, since the
+ *   question comes from the one turn-in that paid. A full roster is told so
+ *   instead of being asked. It never joins by itself, and the payout adds
+ *   nothing for it.
  *
  * - Only a daily notice of type `rescue`. Its `target` is a board client
  *   the generator made up, nobody's team. A player's SOS (`player-rescue`)
@@ -26,7 +34,16 @@ import { dungeonEnemyLevel, getDungeonById, missionFloorFor } from '../../../../
 /** The fields of a notice that decide whether its "???" is the rescued Pokémon. */
 export type RecruitNotice = Pick<Mission, 'id' | 'kind' | 'type' | 'target'>;
 
-/** The roster id of a notice's recruit: fixed, so a turn-in run twice adds it once. */
+/** A turned-in notice's rescued Pokémon, as it asks to join. */
+export interface BoardRecruitOffer {
+    /** The notice's id, which names the roster entry (`boardRecruitRosterId`). */
+    missionId: string;
+    species: string;
+    /** `boardRecruitLevel`. */
+    level: number;
+}
+
+/** The roster id of a notice's recruit: fixed, so a Yes said twice adds it once. */
 export function boardRecruitRosterId(missionId: string): string {
     return `mission-recruit-${missionId}`;
 }
@@ -49,4 +66,12 @@ export function boardRecruitLevel(notice: Pick<Mission, 'dungeonId' | 'targetFlo
     const def = getDungeonById(notice.dungeonId);
     if (!def) return 1;
     return dungeonEnemyLevel(def, missionFloorFor(notice.targetFloor, def.floors));
+}
+
+/** The ask a turned-in notice makes (`boardRecruit` at `boardRecruitLevel`), or null. */
+export function boardRecruitOffer(
+    notice: RecruitNotice & Pick<Mission, 'dungeonId' | 'targetFloor'>,
+): BoardRecruitOffer | null {
+    const species = boardRecruit(notice);
+    return species ? { missionId: notice.id, species, level: boardRecruitLevel(notice) } : null;
 }
