@@ -12,8 +12,13 @@ const C = BALANCE.colosseum;
  * The pinned fingerprint (doc 64 §9.3). If a combat change moves it, the
  * shipped bank was measured on other code: regenerate it in the same PR
  * with `pnpm sim:colosseum bank` and pin the new value here.
+ * 3cec5c4d from 9cee13ff (2026-12-21): Static, Poison Point and Flame Body
+ * answer a physical hit only (owner's call on #7240), and Pikachu's Static
+ * no longer answers the special hits it takes in the probe. The bank was
+ * NOT regenerated (owner 2026-12-21), so every test here and elsewhere that
+ * reads `bank.v3cec5c4d.json` fails until one ships (doc 64 §11.6, #7240).
  */
-const SIM_VERSION = '9cee13ff';
+const SIM_VERSION = '3cec5c4d';
 /**
  * Share of runs whose card repeats no species, and the most any card repeats
  * (the shipped bank, measured, less a margin). 0.97 until bank e88997e1, which

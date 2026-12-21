@@ -302,8 +302,13 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  *
  * ## Afflictions the holder spreads
  *
- * `contactStatus` (Static, Poison Point) is the DEFENDER's: a hit on the
- * holder rolls a status onto whoever struck it. Poison Touch and Toxic
+ * `contactStatus` (Static, Poison Point, Flame Body, Cute Charm, Stench) is
+ * the DEFENDER's: a hit on the holder rolls a status onto whoever struck it.
+ * Static, Poison Point, Flame Body and Cute Charm answer a PHYSICAL hit only
+ * (`physicalOnly`; owner 2026-12-21, #7240, for the first three): a special
+ * move never sets them off, at any range, and a physical ranged move (Rock
+ * Throw) or the regular attack does. Stench answers any damaging hit.
+ * Poison Touch and Toxic
  * Chain are its twin on the attacker's side (`strikeStatus`): once the
  * holder's own damaging hit lands and leaves the target standing, it rolls
  * a status onto the target, after the move's own effects, through the
@@ -744,9 +749,11 @@ export type PMDAbilityMechanic =
     /** Damage effect already applied by @smogon/calc — documented, not re-applied. */
     | { kind: 'smogonDamage' }
     /**
-     * When the holder is damaged by a physical/contact attacker, roll `chance`
-     * to inflict `status` on that attacker (Static, Poison Point, Flame Body…).
-     * `physicalOnly` narrows it to physical hits (Cute Charm), and the holder
+     * When the holder is damaged by another Pokémon's hit, roll `chance` to
+     * inflict `status` on that attacker. `physicalOnly` narrows it to physical
+     * hits, contact or not (Static, Poison Point, Flame Body, Cute Charm; the
+     * category is tested before the draw, so a special hit draws nothing);
+     * without it any damaging hit counts (Stench). The holder
      * goes in as the status SOURCE, which is what lets an infatuation know who
      * charmed it (and refuse a same-gender or genderless pairing). The
      * attacker's twin, a status the holder's own hit lays, is `strikeStatus`.
@@ -1963,8 +1970,9 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Flame Body': {
         name: 'Flame Body',
-        description: 'When another Pokémon damages it and it survives, the attacker has a 12% chance to be burned.',
-        mechanic: { kind: 'contactStatus', status: 'burn', chance: 0.12 },
+        description: 'When a physical hit damages it and it survives, the attacker has a 12% chance to be burned. A special move never sets it off, whatever the range.',
+        // Physical hits only, contact or ranged (owner 2026-12-21, #7240).
+        mechanic: { kind: 'contactStatus', status: 'burn', chance: 0.12, physicalOnly: true },
     },
     'Flash Fire': {
         name: 'Flash Fire',
@@ -2152,8 +2160,9 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Poison Point': {
         name: 'Poison Point',
-        description: 'When another Pokémon damages it and it survives, the attacker has a 12% chance to be poisoned.',
-        mechanic: { kind: 'contactStatus', status: 'poison', chance: 0.12 },
+        description: 'When a physical hit damages it and it survives, the attacker has a 12% chance to be poisoned. A special move never sets it off, whatever the range.',
+        // Physical hits only, contact or ranged (owner 2026-12-21, #7240).
+        mechanic: { kind: 'contactStatus', status: 'poison', chance: 0.12, physicalOnly: true },
     },
     Pressure: {
         name: 'Pressure',
@@ -2281,8 +2290,9 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Static: {
         name: 'Static',
-        description: 'When another Pokémon damages it and it survives, the attacker has a 12% chance to be paralyzed.',
-        mechanic: { kind: 'contactStatus', status: 'paralysis', chance: 0.12 },
+        description: 'When a physical hit damages it and it survives, the attacker has a 12% chance to be paralyzed. A special move never sets it off, whatever the range.',
+        // Physical hits only, contact or ranged (owner 2026-12-21, #7240).
+        mechanic: { kind: 'contactStatus', status: 'paralysis', chance: 0.12, physicalOnly: true },
     },
     Steadfast: {
         name: 'Steadfast',
@@ -2295,6 +2305,9 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         // Terrified landed with G4d, and this needed no new mechanic at all:
         // "roll a chance to inflict a status on whoever hit me" is exactly
         // Static's and Poison Point's row, with a different status in it.
+        // Unlike theirs it answers ANY damaging hit, special too: the owner's
+        // physical-only call (2026-12-21, #7240) named Static, Poison Point
+        // and Flame Body, not Stench.
         mechanic: {
             kind: 'contactStatus',
             status: 'terrified',

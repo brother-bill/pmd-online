@@ -33,6 +33,7 @@ describe('pmd-ability-effects', () => {
             kind: 'contactStatus',
             status: 'paralysis',
             chance: 0.12,
+            physicalOnly: true,
         });
         expect(getPMDAbilityMechanic('Rough Skin')).toEqual({ kind: 'contactRecoil', fraction: 0.5 });
         expect(getPMDAbilityMechanic('Limber')).toEqual({
@@ -93,6 +94,17 @@ describe('pmd-ability-effects', () => {
             chance: expect.any(Number),
             physicalOnly: true,
         });
+        // Physical hits only, on every body (owner 2026-12-21, #7240); Stench
+        // was not in that call and still answers any damaging hit.
+        for (const [name, status] of [['Static', 'paralysis'], ['Poison Point', 'poison'], ['Flame Body', 'burn']] as const) {
+            expect(getPMDAbilityMechanic(name), name).toEqual({
+                kind: 'contactStatus',
+                status,
+                chance: 0.12,
+                physicalOnly: true,
+            });
+        }
+        expect(getPMDAbilityMechanic('Stench')).not.toHaveProperty('physicalOnly');
         // Rivalry, Scrappy and Plus/Minus are the damage path's, not ours.
         for (const name of ['Rivalry', 'Scrappy', 'Plus', 'Minus']) {
             expect(getPMDAbilityMechanic(name), name).toEqual({ kind: 'smogonDamage' });
