@@ -34,6 +34,10 @@ import type { SecondaryTerrainKind } from '../../lib/turn-system/terrain-travers
 import { TerrainType } from '../../../../shared/lib/floor-generator';
 
 const PIXELS_PER_TILE = 6;
+/** The notice under the map while the leader wears X-Ray Specs. */
+const XRAY_SPECS_NOTICE = 'story.dungeon.specs.xray-active';
+/** The notice under the map while the leader wears Goggle Specs (doc 06 §3.14). */
+const GOGGLE_SPECS_NOTICE = 'story.dungeon.specs.goggle-active';
 const MAX_WIDTH = 600;
 const MAX_HEIGHT = 400;
 /** Player-dot blink cadence. */
@@ -112,8 +116,13 @@ export const MARKER_COLOURS = {
     cursor: '#ffffff',
 } as const;
 
-/** The marker families X-Ray Specs can reveal, as `shows` reads them. */
-type ShowsMarker = (kind: MinimapReveal, x: number, y: number) => boolean;
+/**
+ * The marker families a held item can reveal, as `shows` reads them.
+ * `walkedTo` false is a marker walking past does not show: a buried item,
+ * and a trap nobody has found. It defaults to true for every family but
+ * `buried`.
+ */
+type ShowsMarker = (kind: MinimapReveal, x: number, y: number, walkedTo?: boolean) => boolean;
 
 /**
  * What the leader's held item does to the map, per marker family: X-Ray
@@ -127,16 +136,28 @@ export interface MapSight {
 }
 
 /**
+ * The floor's hazard traps for the map: the ones it has given up
+ * (`minimapTraps`) and the ones nobody has found (`minimapHiddenTraps`,
+ * which only the Goggle Specs draw).
+ */
+interface MapTraps {
+    readonly found: readonly MinimapTrap[];
+    readonly unfound: readonly { x: number; y: number }[];
+}
+
+/**
  * THE visibility rule for every marker on this map, and for what the
  * cursor says is under it (the spoken line can never name a marker the map
  * does not draw).
  *
  * Walked-to ground always shows what is on it; a held item may widen
  * that, per marker family, out to `xrayRevealRadiusTiles` from the
- * leader (null = the whole floor, which is what ships). The one family
- * walked-to ground does NOT show is `buried`: walking past a wall does
- * not show what is inside it, so a buried item is on the map only while
- * the leader's reveals include it, explored or not. A family the leader's
+ * leader (null = the whole floor, which is what ships). What walked-to
+ * ground does NOT show is a buried item and a trap nobody has found
+ * (`walkedTo` false): walking past a wall does not show what is inside
+ * it, nor does walking past a hidden trap, so those are on the map only
+ * while the leader's reveals include their family (`buried`, X-Ray Specs;
+ * `traps`, Goggle Specs, doc 06 §3.14), explored or not. A family the leader's
  * held item HIDES (Y-Ray Specs) is never on the map, explored ground or
  * not, and that goes first. Walls are
  * NOT routed through here on purpose — the drawn shape of the floor
@@ -150,9 +171,9 @@ function markerShows(
 ): ShowsMarker {
     const radius = BALANCE.xrayRevealRadiusTiles;
     const { reveals, hides } = sight;
-    return (kind, x, y) => {
+    return (kind, x, y, walkedTo = kind !== 'buried') => {
         if (hides.includes(kind)) return false;
-        if (kind !== 'buried' && explored.has(x, y)) return true;
+        if (walkedTo && explored.has(x, y)) return true;
         if (!reveals.includes(kind)) return false;
         if (radius === null) return true;
         return !!leader && chebyshev(leader, { x, y }) <= radius;
@@ -296,7 +317,8 @@ interface WallLayer {
  * family's lighter plate fill, every mark ringed in a dark outline, so the
  * map reads on a snow floor as well as a cave.
  * Marker language: blue dot = floor item, hollow cyan square = stairs,
- * orange cross = a trap you have found, red dot = enemy, gold four-point
+ * orange cross = a trap (one you have found, or any with Goggle Specs on),
+ * red dot = enemy, gold four-point
  * star = a shiny enemy, yellow dot = ally,
  * hollow yellow diamond = a teammate lying down (doc 10 §5),
  * hollow blue downward triangle = an item buried in a wall (X-Ray Specs
@@ -522,11 +544,17 @@ export class DungeonMinimapComponent implements OnDestroy {
         return typeof value === 'string' ? value : Y_RAY_MAP_NOTICE;
     });
 
-    /** The line beside the map when the Specs are on; null when they are not. */
+    /**
+     * The line beside the map when the Specs are on; null when they are not.
+     * Which Specs, by what they reveal: the Goggle Specs' traps, or the
+     * X-Ray Specs' items, foes and buried items.
+     */
     protected readonly xrayNotice = computed(() => {
-        if (this.sight().reveals.length === 0) return null;
-        const value = this.trans.instant('story.dungeon.specs.xray-active');
-        return typeof value === 'string' ? value : 'story.dungeon.specs.xray-active';
+        const reveals = this.sight().reveals;
+        if (reveals.length === 0) return null;
+        const key = reveals.includes('traps') ? GOGGLE_SPECS_NOTICE : XRAY_SPECS_NOTICE;
+        const value = this.trans.instant(key);
+        return typeof value === 'string' ? value : key;
     });
 
     /** Small, large or hidden (`DungeonHudPrefs.minimap`), from the overlay. */
@@ -601,6 +629,7 @@ export class DungeonMinimapComponent implements OnDestroy {
             const items = this.store.minimapItems();
             const buried = this.store.minimapBuried();
             const traps = this.store.minimapTraps();
+            const hiddenTraps = this.store.minimapHiddenTraps();
             const downed = this.store.downedTeammates();
             const blink = this.blinkOn();
             const sight = this.sight();
@@ -612,8 +641,8 @@ export class DungeonMinimapComponent implements OnDestroy {
             if (!canvas) return;
 
             this.render(
-                canvas, entities, explored, terrainData, stairs, items, buried, traps, downed,
-                blink, sight, blinded, cursor, kind,
+                canvas, entities, explored, terrainData, stairs, items, buried, { found: traps, unfound: hiddenTraps },
+                downed, blink, sight, blinded, cursor, kind,
             );
         });
         // Blinded, the map is gone, and so is its cursor.
@@ -711,8 +740,14 @@ export class DungeonMinimapComponent implements OnDestroy {
         if (body?.isAlly) return 'ally';
         if (body && shows('foes', x, y)) return body.isShiny ? 'shinyFoe' : 'foe';
         if (this.store.downedTeammates().some(d => d.x === x && d.y === y)) return 'downed';
+        const onTile = (trap: { x: number; y: number }) => trap.x === x && trap.y === y;
+        if (
+            (this.store.minimapTraps().some(onTile) && shows('traps', x, y)) ||
+            (this.store.minimapHiddenTraps().some(onTile) && shows('traps', x, y, false))
+        ) {
+            return 'trap';
+        }
         if (explored.has(x, y)) {
-            if (this.store.minimapTraps().some(trap => trap.x === x && trap.y === y)) return 'trap';
             const stair = this.store.minimapStairs().find(st => st.x === x && st.y === y);
             if (stair) return stair.hidden ? 'hiddenStairs' : 'stairs';
         }
@@ -737,7 +772,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         stairs: MinimapStair[],
         items: { x: number; y: number }[],
         buried: { x: number; y: number }[],
-        traps: MinimapTrap[],
+        traps: MapTraps,
         downed: readonly DownedTeammate[],
         blink: boolean,
         sight: MapSight,
@@ -872,7 +907,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         stairs: MinimapStair[],
         items: { x: number; y: number }[],
         buried: { x: number; y: number }[],
-        traps: MinimapTrap[],
+        traps: MapTraps,
         downed: readonly DownedTeammate[],
         blink: boolean,
         sight: MapSight,
@@ -939,17 +974,15 @@ export class DungeonMinimapComponent implements OnDestroy {
             );
         }
 
-        // Traps you have already found: an orange CROSS, kept for the rest
-        // of the floor (doc 30 §1.2). The engine only lists revealed ones,
-        // so there is nothing here that could leak a hidden trap.
-        //
-        // Deliberately NOT routed through `shows()`, exactly like the stairs
-        // and for a stated reason rather than an oversight: the owner's
-        // ruling is that nothing reveals traps you have not met, and X-Ray
-        // Specs are named in it — that was a different pair of glasses in
-        // the original games and this game does not have it. So the gate is
-        // `explored` alone, and adding a 'traps' reveal family to the
-        // registry would not be enough to switch it on.
+        // Traps: an orange CROSS. One the floor has given up (doc 30 §1.2)
+        // shows on walked-to ground and stays for the rest of the floor;
+        // one nobody has found shows only through the Goggle Specs'
+        // `traps` reveal (doc 06 §3.14), which also shows found ones on
+        // ground you have not walked. Both go through `shows()`, so the
+        // Specs add no second drawing pass and no color of their own: a
+        // trap the Specs show looks exactly like a trap you stepped on.
+        // X-Ray Specs do not reveal traps: that was always the Goggle
+        // Specs' job, and the owner's ruling kept it off the X-Ray pair.
         //
         // A cross rather than a fourth dot colour: 1.4.1 again — the marker
         // families here differ in SHAPE (dot / hollow square / cross), so
@@ -961,8 +994,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         ctx.strokeStyle = MARKER_COLOURS.trap;
         ctx.lineWidth = 1.5;
         const armPx = PIXELS_PER_TILE * 0.38;
-        for (const trap of traps) {
-            if (!explored.has(trap.x, trap.y)) continue;
+        const cross = (trap: { x: number; y: number }) => {
             const cx = trap.x * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
             const cy = trap.y * PIXELS_PER_TILE + PIXELS_PER_TILE / 2;
             ctx.beginPath();
@@ -971,6 +1003,12 @@ export class DungeonMinimapComponent implements OnDestroy {
             ctx.moveTo(cx + armPx, cy - armPx);
             ctx.lineTo(cx - armPx, cy + armPx);
             ctx.stroke();
+        };
+        for (const trap of traps.found) {
+            if (shows('traps', trap.x, trap.y)) cross(trap);
+        }
+        for (const trap of traps.unfound) {
+            if (shows('traps', trap.x, trap.y, false)) cross(trap);
         }
 
         // A teammate lying down (doc 10 §5): a HOLLOW diamond in the ally

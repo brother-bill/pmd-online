@@ -3391,6 +3391,13 @@ export const BALANCE = {
      */
     highCritRate: 0.3,
     /**
+     * Scope Lens (doc 06 §3.14, owner 2026-12-19): added to the holder's crit
+     * chance on its own attacks, beside the IQ and ability bonuses, so the
+     * one crit draw stays one draw. Our pick, the same +0.15 as Sharp Shooter
+     * and Super Luck: Sky's own figure is not in this repo's data.
+     */
+    scopeLensCritBonus: 0.15,
+    /**
      * The flat [min, max] a damaging move does when the damage calc fails in
      * production (a bug — it throws in dev). Never the answer for a missing
      * rule, and never an interim effect: every `damageRule: 'resolver'` move
