@@ -82,6 +82,20 @@ describe('the exclusive grant on a mirror (EX-1e)', () => {
         expect(mirror.stats.exclusiveGrant).toBeUndefined();
     });
 
+    it('carries the defensive items (EX-1c), so a hit the floor host resolves reads them', () => {
+        const mirror = new RemotePeerEntity('guest', 'Scizor', 10, { x: 1, y: 1 });
+        expect(recordMirrorExclusiveGrant(mirror, { mechanics: ['red-armlet'] })).toBe(true);
+        expect(mirror.stats.exclusiveGrant).toEqual({ mechanics: ['red-armlet'] });
+        // The same items again change nothing, and keep the same array.
+        const kept = mirror.stats.exclusiveGrant?.mechanics;
+        expect(recordMirrorExclusiveGrant(mirror, { mechanics: ['red-armlet'] })).toBe(false);
+        expect(recordMirrorExclusiveGrant(mirror, { mechanics: ['red-armlet'], atk: 5 })).toBe(true);
+        expect(mirror.stats.exclusiveGrant?.mechanics).toBe(kept);
+        // Its owner stops carrying it.
+        expect(recordMirrorExclusiveGrant(mirror, {})).toBe(true);
+        expect(mirror.stats.exclusiveGrant).toBeUndefined();
+    });
+
     it('keeps the record across presence, which rewrites the numbers the owner granted', () => {
         const mirror = new RemotePeerEntity('guest', 'Elekid', 10, { x: 1, y: 1 });
         recordMirrorExclusiveGrant(mirror, { maxHp: 10 });

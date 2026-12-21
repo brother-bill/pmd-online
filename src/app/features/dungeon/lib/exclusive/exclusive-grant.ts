@@ -50,12 +50,13 @@ export function applyExclusiveGrant(stats: EntityStats, grant: ExclusiveGrant): 
     if (mechanics.length > 0) kept.mechanics = mechanics;
     // The same items keep the same array, so the ability engine's cache of
     // what they give (`exclusiveMechanicsOf`) stays good.
-    if (!sameItems(had.mechanics ?? [], mechanics)) changed = true;
+    if (!sameExclusiveItems(had.mechanics ?? [], mechanics)) changed = true;
     else if (had.mechanics) kept.mechanics = had.mechanics;
     if (changed) stats.exclusiveGrant = Object.keys(kept).length > 0 ? kept : undefined;
     return changed;
 }
 
-function sameItems(a: readonly string[], b: readonly string[]): boolean {
+/** Whether two lists name the same items in the same order. */
+export function sameExclusiveItems(a: readonly string[], b: readonly string[]): boolean {
     return a.length === b.length && a.every((item, i) => item === b[i]);
 }

@@ -983,6 +983,12 @@ export class DungeonScene extends BaseScene {
      */
     private creditedDefeats = new Set<string>();
     /**
+     * Our own ordered kills whose recruit roll and Collector box were
+     * settled (`ownOrderedKill`): a second delivery of the same
+     * `enemyDefeated` must not roll again.
+     */
+    private ownKillsSettled = new Set<string>();
+    /**
      * Teammates' strikes on this screen's clock (doc 51 §2): each swing,
      * its particles and sound, and the damage numbers and faints it causes,
      * at the attacker's offsets from the moment the swing starts here.
@@ -5078,6 +5084,7 @@ export class DungeonScene extends BaseScene {
             this.enemyDriftStrikes.clear();
             this.enemyBodyRetryAt.clear();
             this.creditedDefeats.clear();
+            this.ownKillsSettled.clear();
             this.faintingEnemies.clear();
             this.strikeFaints.clear();
             this.dropOwnStrikes();
@@ -11523,9 +11530,18 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * A teammate's kill: bank our share BEFORE the body leaves the sim —
-     * the award reads the species and level off our own copy of the enemy,
-     * which is the one thing in this that never crossed the wire.
+     * An ordered kill: a teammate's, or our own that the floor host resolved
+     * (a non-host's strike, doc 55 §4.4, or the host's own throw). Bank our
+     * share BEFORE the body leaves the sim — the award reads the species and
+     * level off our own copy of the enemy, which is the one thing in this
+     * that never crossed the wire.
+     *
+     * Our OWN credited kill also settles what a local KO settles after the
+     * faint: the wild recruit roll and the Collector box
+     * (`TurnEngine.settleOwnOrderedKill`, recruitment.ts NETCODE). The
+     * candidate is read off our copy of the enemy here, before
+     * `removeReplicatedEnemy` takes it off the board, and offered once the
+     * faint has played, as solo does. A teammate's kill is theirs to roll.
      */
     private takeTeammateKill(
         enemyId: string,
@@ -11533,9 +11549,47 @@ export class DungeonScene extends BaseScene {
         participants: readonly string[],
     ): void {
         this.creditSharedDefeat(enemyId, participants, this.floorSync.regularOnlyKill(enemyId));
+        const ownKill = this.ownOrderedKill(enemyId, byPeerId, participants);
         // An empty roster is the host saying nobody earned it (a trap, a
         // status or the weather, an Aftermath splash): it just fainted.
-        this.removeReplicatedEnemy(enemyId, byPeerId, { teamKill: participants.length > 0 });
+        this.removeReplicatedEnemy(enemyId, byPeerId, {
+            teamKill: participants.length > 0,
+            afterFaint: ownKill && (() => {
+                void this.turnEngine?.settleOwnOrderedKill(ownKill)
+                    .catch(this.crashReports.reportRejection('dungeon/own-ordered-kill'));
+            }),
+        });
+    }
+
+    /**
+     * The recruit candidate of an ordered kill that is OURS to settle, or
+     * undefined: the host credited it to us (`byPeerId`) and its frozen roster
+     * has us on it (an empty roster is a trap, a status, the weather or an
+     * Aftermath splash, which no solo player recruits from either), our copy
+     * of the enemy is still on the board (at any HP: the KO's HP landed
+     * first), and it was not settled already. `ownKillsSettled` makes it
+     * once per enemy per floor; the snapshot back-stop never comes here.
+     */
+    private ownOrderedKill(
+        enemyId: string,
+        byPeerId: string | undefined,
+        participants: readonly string[],
+    ): Parameters<TurnEngine['settleOwnOrderedKill']>[0] | undefined {
+        if (byPeerId !== this.session.selfId || !participants.includes(this.session.selfId)) return undefined;
+        if (this.ownKillsSettled.has(enemyId)) return undefined;
+        const enemy = this.turnEngine?.findEnemyBody(enemyId);
+        // A decoy is nobody's kill: it neither joins nor leaves a box.
+        if (!enemy || enemy.isDecoy) return undefined;
+        this.ownKillsSettled.add(enemyId);
+        return {
+            species: enemy.speciesName,
+            level: enemy.stats.level,
+            moves: [...enemy.moves],
+            position: { ...enemy.position },
+            isBoss: !!enemy.isBoss,
+            shiny: enemy.isShiny === true,
+            ...(enemy.spotSeed !== undefined ? { spotSeed: enemy.spotSeed } : {}),
+        };
     }
 
     /**
@@ -11584,7 +11638,8 @@ export class DungeonScene extends BaseScene {
     private removeReplicatedEnemy(
         enemyId: string,
         byPeerId?: string,
-        opts: { teamKill?: boolean } = {},
+        /** `afterFaint` runs once the faint has played and the body is gone. */
+        opts: { teamKill?: boolean; afterFaint?: () => void } = {},
     ): void {
         const engine = this.turnEngine;
         // At any HP — the KO's `enemyHpSet(0)` lands before this report, on
@@ -11614,6 +11669,7 @@ export class DungeonScene extends BaseScene {
             void Promise.resolve(enemy.playFaint?.()).finally(() => {
                 this.faintingEnemies.delete(enemyId);
                 enemy.destroy();
+                opts.afterFaint?.();
             });
         };
         if (faintInMs > 0) this.time.delayedCall(faintInMs, faint);
