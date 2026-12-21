@@ -305,7 +305,7 @@ Four of these need more than a hook:
 | Locked chamber at a fixed floor, Key needed | 17 Silks, 33 legend items, the Pixie Silk | Sealed chambers exist (doc 30 §1.3.3). None of the ten EoS dungeons can hold its items here, so each goes by §5.1's rule |
 | "???" reward on a 5★+ job, when the client's species has no 1★ item | 17 Dusts | Daily notices of 5★ exist (chain index > 85). Built like `boardTreasure`: client-side, chosen by the notice id, grant id `mission:<id>:exclusive`. The species rule reads the notice's client (`CLIENT_SPECIES`) |
 | Treasure Box, appraised (foes drop them) | 220 species 1★ | Xatu appraises deposit boxes, but foes drop nothing today except a Collector's 4% box. A foe box drop is a new mechanic (it is also what `boxDropUp` needs) |
-| Croagunk's Swap Shop, named inputs | 263 | A Croagunk counter in the square with EoS's recipes, inputs only (§9 Q4) |
+| Croagunk's Swap Shop, named inputs | 264 | A Croagunk counter in the square with EoS's recipes, inputs only (§9 Q4) |
 | Croagunk's Swap Shop, any five | 340 | The same counter. Any five exclusive items buy one, from the families the player's team can use, as in EoS |
 | Hatched from an Egg | 15 | The game hatches no eggs yet: EX-8 (§11.1) |
 | Special Episode | 1 (Sun Scarf, also any-five) | No Special Episodes; the swap is enough |
@@ -725,6 +725,83 @@ and copies held by two players are one item.
   `party-session-exclusive-set.spec.ts` (sent on change, on a join and a
   rejoin, dropped on leave, read only in the same dungeon).
 
+### Plan (EX-2, #7092, 2026-12-21)
+
+EX-2 is Croagunk's Swap Shop (§2.3, §5): the rules, the counter and the
+keeper. It lands in three parts, the way EX-1 did:
+
+- **EX-2a: the rules and the swap itself** (built, below). Every recipe comes
+  from the source table, a swap spends from the bag and storage in one write,
+  and the item is owed before the inputs leave, as the crafting bench does
+  it.
+- **EX-2b: the counter dialog** (`features/town/ui/dialog/swap-shop-dialog/`).
+  Two lists on two tabs:
+  - **Swaps**: the named swaps whose inputs the player holds at least one of.
+    Each input is shown held or missing, in words.
+  - **Any five**: the single 3★ items, with a picker for the five items to
+    pay with.
+  - Every line is a key in all three packs. Stars are shown as words as well
+    as glyphs. Swapping takes two presses, so a mis-tap never spends an
+    item. The dialog follows the crafting dialog's control model and WCAG
+    notes.
+- **EX-2c: Croagunk's station.** Croagunk himself, his prompt and his
+  ambient lines, the station's presence anchor, the reach specs, and his
+  gate.
+
+Three things EoS does that this doc did not say, found while planning
+(Bulbapedia's Swap Shop page, read through search excerpts; Serebii's
+page does not cover them):
+
+- **A fee.** The sources give 150 Poké per swap. §9 Q4 says "the inputs only",
+  on the belief that EoS charges nothing.
+- **Daily specials.** EoS does not list every any-five item. It offers a few
+  "specials" each day, more often for the Pokémon on the previous day's
+  expedition. No source we can read gives the count or the weights.
+- **Where.** EoS's Swap Shop is on the guild's lowest floor. §5 puts the
+  counter in the square, and this game has a guild hall below the square
+  (doc 87 §3).
+
+EX-2b and EX-2c wait on the owner's answer to those three. EX-2a takes no
+side: the service takes the any-five item the player chose, and a fee would
+be one more check before the spend.
+
+### As built (EX-2a, 2026-12-21, #7092)
+
+- **The recipes.** `SWAP_RECIPES` (`features/town/lib/swap-shop/swap-shop.ts`)
+  has one swap for each `swap` or `swap-any` source in `EXCLUSIVE_ITEMS_TABLE`:
+  266 named swaps (EoS's 264 and the Fairy Gem's and Pixie Globe's) and 340
+  any-five swaps. Nothing is written by hand. `swap-shop.spec.ts` holds the
+  swap rule on every recipe: two 1★ items for a 2★, the pair and the 2★ for
+  a 3★, and five for a single 3★. It also checks that no legend or egg item
+  is ever an output. (§5's table said 263 named swaps until this count; the table has 264.)
+- **What is offered.** A swap is offered only when this build has a registry
+  row for its output and for each named input (`offeredSwaps`). An item
+  without a row cannot be held or handed over. Today that is the swaps of
+  EX-1's ten kinds: 104 two-item swaps, 63 three-item swaps and 191 any-five
+  items. The Gems and Globes join when EX-3 gives them rows, with no edit
+  here.
+- **Who it helps.** `swapHelpsTeam` asks the bag hook's own test
+  (`exclusiveItemHelps`) whether an output helps one of the team's species.
+  It is there for §5's any-five list, whichever list the owner picks.
+- **The payment.** `swapPlan` spends one copy of each named input, or
+  exactly the five copies picked for an any-five swap. The five may be any
+  exclusive items, any stars, and the same item more than once (each copy
+  is its own item, §6). An ordinary item is refused. Which copies count is
+  the crafting bench's rule (`ingredientSpendPlan`): a bag copy unless it is
+  stuck, then storage, locked copies included. EoS lists the bag and
+  storage together at the counter.
+- **The swap.** `SwapShopService.swap(outputId, { picks })` follows the same
+  three steps as `CraftingService`: check, then pay with one
+  `SaveService.spendItems` write that queues the ledger row
+  (`swap:<item>:<nonce>`, source `swap`) before the first removal, then
+  deliver through `ItemGrantService`. A refusal writes nothing. Of two
+  racing swaps, only one pays. A failed delivery leaves the item owed for
+  the next drain.
+- **Nothing a player sees yet.** No counter opens it until EX-2b and EX-2c,
+  and until EX-3 and EX-4 no 1★ item can be found. So the wiki and the item
+  manifest still leave the swap items out. The ratchet does not move: a
+  status counts a registry row and a wired kind, and EX-2 adds neither.
+
 ## §9 The first plan's questions, answered by the rule
 
 | # | Question | Answered by fidelity | What changes from 2026-12-10 |
@@ -820,3 +897,9 @@ built.
   gave it. The fix carries `exclusiveGrant` in the shared escort carry (the
   floor hash and the snapshot with it), and then every screen can apply the
   party's non-egg items to it, since the union is the same on every screen.
+
+### 11.4 The Swap Shop (EX-2)
+
+- #7092 **The counter dialog (EX-2b)** and **Croagunk's station (EX-2c)**,
+  planned in §8 "Plan (EX-2)". Both wait on the owner's answer on the fee,
+  the daily specials and where Croagunk stands.
