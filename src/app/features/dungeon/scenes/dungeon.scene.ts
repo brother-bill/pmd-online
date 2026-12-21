@@ -12723,7 +12723,8 @@ export class DungeonScene extends BaseScene {
             ? await this.rescue.post({
                   dungeonId: def.id,
                   dungeonIndex: def.index,
-                  floor: Math.min(floor, 6),
+                  // The floor the team fell on; the service holds it to what the board takes
+                  floor,
                   seed: String(this.run.runSeed() >>> 0),
                   teamName: (await this.saveService.getProfile()).teamName,
                   leaderSpecies: this.leaderEntry?.species ?? 'Unknown',

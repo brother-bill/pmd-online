@@ -4,7 +4,8 @@
  * that is not there.
  *
  * Covers `item/<texture>.png` for every ItemDef — consumables, held items,
- * TMs (both disc tables), and the furniture/swatch bag icons — every café
+ * TMs (both disc tables), the exclusive items' art-table looks (doc 88, EX-1a),
+ * and the furniture/swatch bag icons — every café
  * dish's own icon, every rank badge image, plus `objects/<texture>.png` for
  * every furniture piece that HAS art. Rows whose `baseTexture` is empty are
  * the labelled placeholders (doc 22 §8): a first-class state, and correctly
@@ -31,6 +32,7 @@ import { readFileSync } from 'node:fs';
 // No imports of its own, so it loads under strip-types (unlike item-registry).
 import { RECIPES, dishTexture } from '../src/app/shared/config/cafe/recipes.config.ts';
 import { assetBase } from './assets/asset-base.ts';
+import { PENDING_UPLOAD } from './assets/asset-refs.ts';
 import { defaultCdnClient, describeAnswer, isUnchecked } from './assets/cdn-retry.ts';
 
 const ASSET_BASE = assetBase();
@@ -51,11 +53,14 @@ const read = (name: string) => readFileSync(new URL(name, CONFIG), 'utf-8');
  */
 const itemTextures = [
     ...new Set([
-        ...[...read('item-registry.ts').matchAll(/\btexture:\s*'([A-Za-z0-9_.]+)'/g)],
-        ...[...read('furniture-registry.ts').matchAll(/\bitemTexture:\s*'([A-Za-z0-9_.]+)'/g)],
-        ...[...swatchSectionTextures().matchAll(/'([A-Za-z0-9_.]+)'/g)],
-        ...[...tmDiscTextures().matchAll(/'([A-Za-z0-9_.]+)'/g)],
-    ].map(m => m[1])),
+        ...[
+            ...read('item-registry.ts').matchAll(/\btexture:\s*'([A-Za-z0-9_.]+)'/g),
+            ...read('furniture-registry.ts').matchAll(/\bitemTexture:\s*'([A-Za-z0-9_.]+)'/g),
+            ...swatchSectionTextures().matchAll(/'([A-Za-z0-9_.]+)'/g),
+            ...tmDiscTextures().matchAll(/'([A-Za-z0-9_.]+)'/g),
+        ].map(m => m[1]),
+        ...exclusiveItemTextures(),
+    ]),
     ...rankBadgeImages(),
     // A drawn dish (the steak, the hotcakes) has no CDN icon to check.
     ...RECIPES.map(dishTexture).filter((texture): texture is string => texture !== null),
@@ -89,6 +94,25 @@ function tmDiscTextures(): string {
         process.exit(1);
     }
     return blocks.join('\n');
+}
+
+/**
+ * The exclusive items' bag icons (doc 88, EX-1a): each row's texture is its
+ * look in the art table (`exclusiveItemTexture`, doc 88 §8 EX-7), so no
+ * `texture:` literal names them. Read the table's `key:` literals instead,
+ * as the TM discs above, leaving out the keys on `PENDING_UPLOAD`: those are
+ * waiting on the owner's upload, and `asset-refs` already holds them to that
+ * list (it fails one the CDN holds now).
+ */
+function exclusiveItemTextures(): string[] {
+    const keys = [...read('exclusive-item-art.config.ts').matchAll(/\bkey:\s*'item\/([A-Za-z0-9_.]+)\.png'/g)].map(m => m[1]);
+    if (keys.length < 50) {
+        console.error(`✗ only ${keys.length} exclusive item art keys found in exclusive-item-art.config.ts — the scanner is stale`);
+        process.exit(1);
+    }
+    const pending = keys.filter(key => Object.hasOwn(PENDING_UPLOAD, `item/${key}.png`));
+    if (pending.length > 0) console.log(`exclusive item art: ${pending.length} key(s) pending upload, not checked here`);
+    return keys.filter(key => !Object.hasOwn(PENDING_UPLOAD, `item/${key}.png`));
 }
 
 /**

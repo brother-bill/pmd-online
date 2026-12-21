@@ -206,6 +206,25 @@ describe('giving a held item in a dungeon (doc 06 §3.5)', () => {
         }
     });
 
+    /** An exclusive item works from the bag (doc 88 §3): never held, never thrown. */
+    describe('an exclusive item stays in the bag', () => {
+        for (const action of [
+            { type: 'giveItem', itemKey: 'grass_silk', targetId: 'player' },
+            { type: 'throwItem', itemKey: 'grass_silk' },
+        ] as EntityAction[]) {
+            it(`${action.type} keeps it`, async () => {
+                const { engine, store, player } = fixture([action]);
+                store.addToInventory('grass_silk', 1);
+                await engine.run();
+                expect(player.heldItem).toBeNull();
+                expect(store.inventory().filter(slot => slot.itemKey === 'grass_silk')).toEqual([
+                    expect.objectContaining({ itemKey: 'grass_silk', count: 1 }),
+                ]);
+                expect(store.messages().map(line => line.key)).toContain('dungeon.log.item.exclusive');
+            });
+        }
+    });
+
     /**
      * Discord, 2026-12-13: a full bag, one Apple off a stack given to a
      * teammate holding the only Farsight Specs. One off a stack frees no

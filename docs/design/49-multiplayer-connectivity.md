@@ -485,6 +485,9 @@ production join time (item 1) and `route` the share of relayed pairs. A wrong
 code or dead hosts read as `no-peer`. Link drops read by cause, with
 `recovered` and, for a host, `migration_ms`. A drop and a paired event are
 each sent once per session, so they count sessions that saw one, not drops.
+`Party link degraded: rejoins` (three rejoins in five minutes) is the one
+that says a player keeps being dropped. Since 2026-12-20 every device sends
+it, at most twice a day (`sample_rate:1`); split it by `browser.name` first.
 Breadcrumbs still carry only `{event, attempt}`. #1628 makes the
 issue report's connectivity facts searchable tags, and adds intent-delivery
 counts. #1632 reads two weeks of both into this section. Until then, the

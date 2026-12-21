@@ -14,7 +14,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 
 ## Summary
 
-- **752** moves; **435** have an Explorers of Sky row (`PMD_MOVE_DATA`).
+- **755** moves; **435** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **559** are in an enemy, boss or dojo kit; **108** reach a starter or partner by level 20.
 - **226** carry a risk flag: 79 can chain-disable, 128 can one-shot, 34 reach past walls.
 - **615** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **1** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
@@ -72,6 +72,7 @@ None today.
 | Agility | ✓ | stat-stages, range | accuracy eos, stages eos, range eos | L169 E38 TM | Aerodactyl, Arrokuda, Beedrill +66 |   |   | same |
 | Air Cutter | ✓ |   | range eos | L26 E5 TM | Crobat, Farfetch’d, Golbat +4 |   |   | same |
 | Air Slash | ✓ | flinch | range eos, cringe chance eos | L91 E11 TM | Braviary, Crobat, Farfetch’d +27; boss: Kartana, Naganadel +2 |   | chain cringe | same |
+| Alluring Voice |  | status-chance | confusion chance rule | TM |   |   |   |   |
 | Amnesia | ✓ | stat-stages | accuracy eos, stages eos, range eos | L73 E55 TM | Barboach, Bibarel, Bidoof +35; boss: Mew |   |   | same |
 | Anchor Shot |  | trapping | trap rule | L1 | Dhelmise |   | chain immobilized | same |
 | Ancient Power | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L105 E48 | Amaura, Anorith, Archen +22; boss: Celebi, Groudon +11 |   |   | same |
@@ -142,6 +143,7 @@ None today.
 | Bullet Punch | ✓ | range | range eos | L7 E15 | Metang |   |   | same |
 | Bullet Seed | ✓ | multi-hit | hits eos, range eos | L43 E7 TM | Dipplin, Exeggcute, Greedent +8 |   | KO 78% HP | same |
 | Burning Bulwark |  | protection | guard rule | L1 |   |   |   |   |
+| Burning Jealousy |  | status-chance |   | TM |   |   |   |   |
 | Calm Mind | ✓ | stat-stages | accuracy eos, stages eos, range eos | L46 TM | Alakazam, Armarouge, Aromatisse +20 |   |   | same |
 | Captivate | ✓ | stat-stages | accuracy eos, stages eos, range eos | L8 E23 TM | Gorebyss, Purugly, Skitty |   |   | same |
 | Ceaseless Edge |  |   |   | L1 |   |   |   |   |
@@ -249,7 +251,7 @@ None today.
 | Eruption | ✓ | fixed-damage | range eos, damage rule override | L10 E1 | Cyndaquil, Groudon, Quilava +1; boss: Entei |   | KO 67% HP | same |
 | Esper Wing |  | stat-stages | side stages rule | L1 |   |   |   |   |
 | Eternabeam |  | deferred |   |   | boss: Eternatus |   | KO 69% HP | same |
-| Expanding Force |  |   |   | L4 | Armarouge; boss: Azelf, Mesprit |   |   | same |
+| Expanding Force |  |   |   | L4 TM | Armarouge; boss: Azelf, Mesprit |   |   | same |
 | Explosion | ✓ | fixed-damage, range, self-ko | accuracy eos, range eos, damage rule override, explosion eos | L69 E15 TM | Azelf, Baltoy, Boldore +29; boss: Regice, Regidrago +2 |   | KO self | same |
 | Extrasensory | ✓ | flinch | range eos, cringe chance eos | L38 E20 | Bronzong, Bronzor, Chimecho +8; boss: Azelf, Chimecho +7 |   | chain cringe | same |
 | Extreme Speed | ✓ | range | range eos | L34 | Deoxys-Attack, Deoxys-Defense, Deoxys-Speed +1; boss: Arceus, Deoxys |   |   | same |
@@ -328,6 +330,7 @@ None today.
 | Grass Knot | ✓ | fixed-damage | range eos, damage rule override | L5 TM | Pansage |   |   | same |
 | Grass Pledge |  |   |   | TM |   |   |   |   |
 | Grass Whistle | ✓ | status-chance | accuracy eos, range eos | E28 |   |   | chain sleep | same |
+| Grassy Glide |  |   |   | TM |   |   |   |   |
 | Grassy Terrain |  | range | range eos | L27 E9 TM | Comfey, Flabébé, Floette +6 |   |   | same |
 | Grav Apple |  | stat-stages | side stages rule | L2 | Flapple |   |   | same |
 | Gravity | ✓ | range | accuracy eos, range eos | L36 E11 TM | Clefairy, Stonjourner; boss: Arceus |   |   | same |
@@ -547,7 +550,7 @@ None today.
 | Psyblade |  |   |   | L1 |   |   |   |   |
 | Psych Up | ✓ |   | accuracy eos, range eos | L29 E36 TM | Aromatisse, Drowzee, Espeon +12 |   |   | same |
 | Psychic | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L107 E2 TM | Alakazam, Ariados, Beheeyem +55; boss: Calyrex, Deoxys +7 |   |   | same |
-| Psychic Fangs |  | protection | screen break rule | L2 E3 | Bruxish |   |   | same |
+| Psychic Fangs |  | protection | screen break rule | L2 E3 TM | Bruxish |   |   | same |
 | Psychic Noise |  | status-chance |   | TM |   |   |   |   |
 | Psychic Terrain |  | range | range rule | L10 E4 TM | Indeedee, Orbeetle |   |   | same |
 | Psycho Boost | ✓ | stat-stages | self stages eos, range eos | L4 | boss: Deoxys |   | KO 60% HP | same |
@@ -741,7 +744,7 @@ None today.
 | Thousand Arrows |  | status-chance |   | L3 |   |   |   |   |
 | Thousand Waves |  |   |   | L3 |   |   |   |   |
 | Thrash | ✓ | multi-hit | hits eos, self-confusion eos, range eos | L91 E42 | Archen, Archeops, Basculegion +43; boss: Glastrier, Guzzlord +6; dojo: Marowak |   | KO 267% HP | same |
-| Throat Chop |  | status-chance |   | L25 | Slaking, Slakoth, Spidops +4; boss: Chien-Pao, Ting-Lu |   |   | same |
+| Throat Chop |  | status-chance |   | L25 TM | Slaking, Slakoth, Spidops +4; boss: Chien-Pao, Ting-Lu |   |   | same |
 | Thunder | ✓ | status-chance | range eos, paralysis chance eos | L42 TM | Ampharos, Dedenne, Electabuzz +17; boss: Miraidon, Thundurus +1 |   | chain paralysis | same |
 | Thunder Cage |  | trapping | trap rule | L1 |   |   | chain immobilized | same |
 | Thunder Fang | ✓ | flinch, status-chance | range eos, paralysis chance eos, cringe chance eos | L41 E33 TM | Electrike, Exploud, Jolteon +1 |   | chain cringe, chain paralysis | same |

@@ -10,6 +10,7 @@ import {
     floorLootEntries,
     getItemDef,
     isEggItem,
+    isExclusiveItem,
     isLookalike,
     isThrowOnlyItem,
     lookalikeCounterpart,
@@ -19,6 +20,9 @@ import {
     PLAIN_SEED_ITEM_ID,
 } from './item-registry';
 import { isVaultEligible } from '@singularity/pmd-contracts';
+import { EXCLUSIVE_ITEMS_TABLE } from './exclusive-items/exclusive-item-additions';
+import { EXCLUSIVE_ITEM_DEFS, EXCLUSIVE_ROW_KINDS } from './exclusive-items/exclusive-item-defs';
+import { exclusiveItemId } from './exclusive-items/exclusive-item-id';
 import { isTradeable } from '../lib/items/item-trade';
 import { NEUTRAL_LOOT_KEY, floorLootPool } from '../lib/items/floor-loot-pool';
 import { BALANCE } from './balance.config';
@@ -60,6 +64,13 @@ describe('item registry (doc 06)', () => {
             if (item.lookalike && item.buyPrice === 0) {
                 expect(item.sellPrice, key).toBeGreaterThan(0);
                 expect(item.shopWeight, key).toBe(0);
+                continue;
+            }
+            // An exclusive item has no price either way (doc 88 §3): no shop
+            // sells it and no counter buys it, so both are 0.
+            if (item.category === 'exclusive') {
+                expect([item.buyPrice, item.sellPrice, item.shopWeight], key).toEqual([0, 0, 0]);
+                expect(item.texture.endsWith('.None')).toBe(true);
                 continue;
             }
             expect(item.buyPrice).toBeGreaterThan(item.sellPrice);
@@ -523,6 +534,77 @@ describe('the Egg (doc 91 §6, §8)', () => {
 
     it('says what it is for, not that it does nothing', () => {
         expect(describeItem(EGG_ITEM_ID)).toMatch(/hatch/);
+    });
+});
+
+describe('Explorers of Sky exclusive items (doc 88 §3, §6, EX-1a)', () => {
+    const rows = Object.values(ITEM_REGISTRY).filter(item => item.category === 'exclusive');
+
+    it('has a row for every source item of EX-1\'s ten kinds, and for no other', () => {
+        const wanted = EXCLUSIVE_ITEMS_TABLE.filter(row => EXCLUSIVE_ROW_KINDS.has(row.effect.kind));
+        expect(wanted).toHaveLength(629);
+        expect(rows.map(item => item.exclusive?.eosName).sort()).toEqual(wanted.map(row => row.name).sort());
+        expect(EXCLUSIVE_ITEM_DEFS).toHaveLength(629);
+        // Every one of them is EoS's but Pixie Silk and Fairy Dust.
+        expect(wanted.filter(row => row.addition).map(row => row.name)).toEqual(['Pixie Silk', 'Fairy Dust']);
+    });
+
+    it('gives each source item an id no other item has, so no row is dropped from the registry in silence', () => {
+        for (const row of EXCLUSIVE_ITEMS_TABLE) {
+            const there = ITEM_REGISTRY[exclusiveItemId(row.name)];
+            if (there) expect(there.exclusive?.eosName, row.name).toBe(row.name);
+        }
+        // The one name two items share: the garden's charm keeps its id.
+        expect(ITEM_REGISTRY[LUCKY_CHARM_ITEM_ID].category).toBe('tool');
+        expect(ITEM_REGISTRY['chansey_lucky_charm']).toMatchObject({ name: 'Lucky Charm', category: 'exclusive' });
+    });
+
+    it('works from the bag: one copy a slot, never sold, stocked, found, traded or listed', () => {
+        for (const item of rows) {
+            expect(item, item.id).toMatchObject({
+                effect: { kind: 'exclusive' },
+                buyPrice: 0,
+                sellPrice: 0,
+                shopWeight: 0,
+                stallWeight: 0,
+                stackable: false,
+                vaultEligible: false,
+            });
+            expect(item.floorLoot, item.id).toBeUndefined();
+            expect(item.held, item.id).toBeUndefined();
+            expect(item.throwable, item.id).toBeUndefined();
+            expect(isExclusiveItem(item.id), item.id).toBe(true);
+            expect(isTradeable(item.id), item.id).toBe(false);
+            expect(isVaultEligible(item.id), item.id).toBe(false);
+            expect(FLOOR_LOOT_POOL, item.id).not.toContain(item.id);
+        }
+        expect(isExclusiveItem('oran_berry')).toBe(false);
+        expect(isExclusiveItem(EGG_ITEM_ID)).toBe(false);
+    });
+
+    it('carries the source row\'s own facts, not copies of them', () => {
+        const source = new Map(EXCLUSIVE_ITEMS_TABLE.map(row => [row.name, row]));
+        for (const item of rows) {
+            const row = source.get(item.exclusive!.eosName)!;
+            expect(item.name).toBe(row.name);
+            expect(item.exclusive!.effect).toBe(row.effect);
+            expect(item.exclusive!.appliesTo).toBe(row.appliesTo);
+        }
+    });
+
+    it('wears EoS\'s own look from the art table (EX-7), not a stand-in', () => {
+        // Every row is held to the table in `exclusive-item-art.spec.ts`;
+        // these name a few so a change of look reads in this file too.
+        expect(ITEM_REGISTRY['grass_silk'].texture).toBe('Silk_Grass.None');
+        expect(ITEM_REGISTRY['thundershard'].texture).toBe('Crystal_Yellow.None');
+    });
+
+    it('says what it does and whom it helps, in our words, and that it does nothing yet', () => {
+        expect(describeItem('grass_silk')).toBe(
+            'An exclusive item. It works from your bag and is never held: it helps every Grass-type Pokémon on the team (Sp. Atk +10, Sp. Def +7). Its effect is not in the game yet.',
+        );
+        expect(describeItem('thundershard')).toContain('only the Pichu it hatched with');
+        expect(describeItem('chansey_lucky_charm')).toContain('Blissey, Chansey and Happiny on the team');
     });
 });
 

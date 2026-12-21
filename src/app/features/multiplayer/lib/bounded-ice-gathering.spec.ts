@@ -499,3 +499,30 @@ describe('splitCandidates', () => {
             .toEqual([{ candidate: OFFER_HOST, sdpMLineIndex: 0, sdpMid: null }]);
     });
 });
+
+describe('a restart waits for its own gathering', () => {
+    /** A browser on a restart: `complete` still stands from the last round when the description is set. */
+    class Restarting extends StalledGathering {
+        generation = 0;
+        override async setLocalDescription(): Promise<void> {
+            this.localDescription = { type: 'offer', sdp: `v=0\r\na=ice-ufrag:gen${++this.generation}` };
+        }
+    }
+
+    it('not for the `complete` left over from the round before', async () => {
+        const Bounded = boundIceGathering(asClass(Restarting as unknown as typeof StalledGathering), BOUNDS);
+        const pc = new Bounded() as unknown as Restarting;
+        const first = pc.setLocalDescription();
+        pc.complete();
+        await first;
+
+        let sent = false;
+        const restart = pc.setLocalDescription().then(() => { sent = true; });
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(pc.iceGatheringState).toBe('complete');
+        expect(sent).toBe(false);
+        pc.complete();
+        await restart;
+        expect(sent).toBe(true);
+    });
+});

@@ -1230,7 +1230,8 @@ export class DungeonPlayer {
         const oldShadow = this.shadow;
         old?.off('animationcomplete', this.onAnimationComplete, this);
 
-        driver.setAccessories?.(this.animationDriver?.getAccessories?.() ?? []);
+        // The look's nudges come along with its pieces (parent #7316).
+        driver.setAccessories?.(this.animationDriver?.getAccessories?.() ?? [], this.animationDriver?.getAccessoryFit?.());
         // A mega evolution mid-nap is still asleep in its new body.
         driver.setAsleep?.(this.asleep);
         // The leader always stands on the team's shadow (entity-shadow.config.ts).

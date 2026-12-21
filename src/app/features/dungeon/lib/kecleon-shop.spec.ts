@@ -883,6 +883,18 @@ describe('kecleon shop — laying a held ware back down', () => {
         expect(store.messages).toContain('dungeon.log.shop.wont-buy');
     });
 
+    it('never buys an exclusive item: no offer, no money, and it stays in the bag (doc 88 §3)', async () => {
+        const { store, sell, offers } = sellHarness();
+        store.addToInventory('grass_silk', 1);
+
+        await sell('grass_silk');
+
+        expect(offers).toEqual([]);
+        expect(store.runMoney()).toBe(0);
+        expect(store.looseCount('grass_silk')).toBe(1);
+        expect(store.messages).toContain('dungeon.log.shop.wont-buy');
+    });
+
     it('clears that ware only: another held one is still owed', async () => {
         const { store, sell, step } = sellHarness();
         step(2, 2);

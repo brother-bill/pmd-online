@@ -365,7 +365,9 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
 | `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (910), `EXCLUSIVE_EFFECT_KINDS_WIRED` (empty), `EXCLUSIVE_ITEMS_VERIFIED` (empty) |
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
-| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. No row has one yet |
+| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 629 `exclusive` rows (EX-1a, §8) and on no other |
+| `shared/config/exclusive-items/exclusive-item-defs.ts` | `EXCLUSIVE_ITEM_DEFS`, one registry row per source item of EX-1's ten kinds, built from the source row (§8, "As built (EX-1a)") |
+| `shared/config/exclusive-items/exclusive-effect-text.ts` | the effect wording, one source for the items' Info text and the audit |
 | `exclusive-items-fidelity.spec.ts` | the unit suite's gate (below) |
 | `shared/config/exclusive-item-art.config.ts` | each item's icon (§8 EX-7): `EXCLUSIVE_ITEM_ART`, EoS's sprite and palette per item, and `exclusiveItemTexture(eosName)`, the `ItemDef.texture` its registry row draws with. `exclusive-items/exclusive-item-art.spec.ts` holds every row with `exclusive` to it, so the bag, storage, the dungeon floor and the asset map's Items tab show the table's look |
 | `docs/audit/exclusive-items.md` | every item with its family, ROM id, ★, who it helps, effect, source and status; `pnpm run audit:exclusive-items -- --write`, `--check` in `scripts/audit-exclusive-items.spec.ts` |
@@ -405,8 +407,62 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | EX-4 | Foe-dropped Treasure Boxes and their appraisal, then the species lines wave by wave, most-used effects first | EX-2 |
 | EX-5 | The legend items at their floors (§5.1) | EX-3 |
 | EX-6 | The `adapt` kinds, then the `new` ones, each lowering the ratchet as its items land | EX-1 |
-| EX-7 | Art: EoS's own icon for each item, its item sprite in its palette (98 looks for 910 items; EoS tints only the Silks by type), 52 of them PMDO files on the CDN and 46 for the owner to source. Table `exclusive-item-art.config.ts`, list `docs/art/exclusive-items/README.md` (#7097). Each registry row's `texture` is `exclusiveItemTexture(eosName)`, held by `exclusive-items/exclusive-item-art.spec.ts` (EX-7.3), which also names the one bag id another row holds: `lucky_charm`, the garden's Lucky Charm, which EX-1 renames one side of. Pending the owner's upload, on `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`) until the CDN has them: `Belt_Purple`, `Belt_Red`, `Bottle_Blue`, `Brooch_Gold`, `Cape_White`, `Charm_DarkBlue`, `Charm_Gray`, `Charm_Yellow`, `Crystal_Pink`, `Fang_Gray`, `Hair_Brown`, `Hat_Blue`, `Hat_Gold`, `Hat_Gray`, `Hat_Yellow`, `Heart_2_Pink`, `Horn_DarkBlue`, `Horn_Tan`, `Key_LightBlue`, `Leaf_Green`, `Medal_Gray`, `Orb_LightPurple`, `Rock_2_Blue`, `Rock_2_Gold`, `Rock_2_Purple`, `Rock_2_Red`, `Rock_2_White`, `Rock_2_Yellow`, `Scarf_2_Blue`, `Seed_Pink`, `Silk_Clear`, `Silk_Magenta`, `Silk_Violet`, `Slab_Yellow`, `Song_Blue`, `Specs_Gray`, `Tail_2_White`, `Tail_Brown`, `Tooth_White`, `Torc_Blue`, `Torc_Gold`, `Torc_Gray`, `Torc_LightBlue`, `Torc_Red`, `Torc_Silver`, `Wing_LightBlue` (each `item/<key>.None.png`); until then those items' icons 404 and the bag draws its stand-in | in parallel |
+| EX-7 | Art: EoS's own icon for each item, its item sprite in its palette (98 looks for 910 items; EoS tints only the Silks by type), 52 of them PMDO files on the CDN and 46 for the owner to source. Table `exclusive-item-art.config.ts`, list `docs/art/exclusive-items/README.md` (#7097). Each registry row's `texture` is `exclusiveItemTexture(eosName)`, held by `exclusive-items/exclusive-item-art.spec.ts` (EX-7.3), which also named the one bag id another row held: `lucky_charm`, the garden's Lucky Charm (EX-1a gave EoS's the id `chansey_lucky_charm`, so the list is empty now). Pending the owner's upload, on `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`) until the CDN has them: `Belt_Purple`, `Belt_Red`, `Bottle_Blue`, `Brooch_Gold`, `Cape_White`, `Charm_DarkBlue`, `Charm_Gray`, `Charm_Yellow`, `Crystal_Pink`, `Fang_Gray`, `Hair_Brown`, `Hat_Blue`, `Hat_Gold`, `Hat_Gray`, `Hat_Yellow`, `Heart_2_Pink`, `Horn_DarkBlue`, `Horn_Tan`, `Key_LightBlue`, `Leaf_Green`, `Medal_Gray`, `Orb_LightPurple`, `Rock_2_Blue`, `Rock_2_Gold`, `Rock_2_Purple`, `Rock_2_Red`, `Rock_2_White`, `Rock_2_Yellow`, `Scarf_2_Blue`, `Seed_Pink`, `Silk_Clear`, `Silk_Magenta`, `Silk_Violet`, `Slab_Yellow`, `Song_Blue`, `Specs_Gray`, `Tail_2_White`, `Tail_Brown`, `Tooth_White`, `Torc_Blue`, `Torc_Gold`, `Torc_Gray`, `Torc_LightBlue`, `Torc_Red`, `Torc_Silver`, `Wing_LightBlue` (each `item/<key>.None.png`); until then those items' icons 404 and the bag draws its stand-in | in parallel |
 | EX-8 | Eggs that hatch after one day: the plan (§11.1, [doc 91](91-eggs.md)), which makes the 15 egg items and egg moves on a hatched Pokémon possible | filed 2026-12-12 |
+
+### As built (EX-1a, 2026-12-19, parent #7091)
+
+EX-1a makes the items exist as items. It wires no effect kind, so
+`EXCLUSIVE_EFFECT_KINDS_WIRED` is still empty and `EXCLUSIVE_ITEMS_NOT_BUILT`
+is still 910: an item is built only when its kind is wired as well.
+
+- **The category.** `exclusive` is an `ItemCategoryId`, and doc 53 §1.3's
+  sites decide it: the legacy `ItemCategory` enum, trade (`never`, §9 Q5),
+  the bag sort (last, after the Egg), the shop's kind label
+  (`story.shop.kind.exclusive`) and the wiki's trade phrase. Storage needed
+  no change: the category falls into Kangaskhan's pool, one space a copy
+  (§6), and `storage-pools.spec.ts` pins it.
+- **The rows.** `EXCLUSIVE_ITEM_DEFS` has one row per source item whose
+  kind is one of EX-1's ten: 629, EoS's 627 and the Fairy family's Pixie
+  Silk and Fairy Dust. Each is built from its source row (`exclusiveItemDef`)
+  and shares that row's `appliesTo` and `effect` objects rather than copying
+  them. The id is `exclusiveItemId(name)`, except Chansey's Lucky Charm,
+  which is `chansey_lucky_charm` because the garden's Lucky Charm had
+  `lucky_charm` first; it keeps EoS's name.
+- **Never sold, stocked, held or thrown.** Buy and sell prices are 0, and so
+  are the shop and stall weights. No row is floor loot, stacks or is
+  vault-eligible, so none is listed or sent by Post Vault. Shops never stock
+  or buy one: the town counter's buy-back skips a 0-Poké row, and the dungeon
+  Kecleon refuses with `dungeon.log.shop.wont-buy`. Swalot offers no row
+  for one and refuses an offer that names one. Using one, giving it to hold
+  or throwing it is refused with `dungeon.log.item.exclusive`, and the item
+  and the turn are kept. The market generator leaves the category out
+  (`OFF_MARKET_CATEGORIES`), so the pmd-contracts market table did not
+  change.
+- **Words.** The Info text says the item works from the bag, whom it helps
+  and what it does, in this game's words (`exclusive-effect-text.ts`, which
+  the audit reads too). While its kind is unwired it adds "Its effect is not
+  in the game yet."
+- **The wiki and the site leave them out** (the item tables, `/wiki/items/`)
+  until a way to get them exists, EX-2 to EX-5. So does the item manifest
+  (doc 43 M1, `item-manifest.ts`): an exclusive row no source hands out is
+  not listed, and the five egg items below are, under their hatch.
+- **The rows do nothing until their kind is wired** (EX-1's bag hook, then
+  EX-6).
+- **Egg items.** Five egg items use these kinds: Thundershard, the Yellow,
+  Red and Blue Jewels and Guard Sand. A hatchling's item of those five is now
+  handed over at the hatch, and one bound before reaches the bag at the next
+  hub entry (`deliverOwedItems`). They start working when their kind is
+  wired. The other ten still wait in their binding until their rows exist.
+- **Icons.** Each row draws EoS's own look from EX-7's art table
+  (`exclusiveItemTexture(eosName)`, `exclusive-item-art.config.ts`), as
+  `exclusive-items/exclusive-item-art.spec.ts` requires. (EX-1a first drew
+  one existing CDN texture per shape; that stand-in table went when EX-7.3
+  landed.) `scripts/audit-item-assets.ts` reads the art table's keys and
+  HEAD-checks each one but the 46 on `PENDING_UPLOAD`, which `asset-refs`
+  holds to that list; until the owner uploads them those items draw the
+  bag's stand-in. Since `lucky_charm` stays the garden's item and EoS's is
+  `chansey_lucky_charm`, the art guard's list of taken bag ids is empty.
 
 ## §9 The first plan's questions, answered by the rule
 
