@@ -19,7 +19,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import { traversalOf } from './terrain-traversal';
-import { RangeResolver, passesWallCorner } from './range-resolver';
+import { RangeResolver, liveMoveReach, passesWallCorner } from './range-resolver';
 import {
     iqEfficiencyExpert,
     iqExpGoGetter,
@@ -352,6 +352,12 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // Charged (#6486, part 21): Wind Power and Electromorphosis lay it,
         // never a move (the move Charge only raises a stage here).
         charged: undefined,
+        // Wide Open (doc 83 §3.11): Glaive Rush lays it on its own user as
+        // the price of a damaging move, never a cast there is a weight for.
+        wideOpen: undefined,
+        // Grounded (doc 83 §3.11): Smack Down and Thousand Arrows lay it as
+        // a damaging move's rider, never a cast there is a weight for.
+        grounded: undefined,
 
         // The last three (doc 30 §1.1). Smokescreen, Worry Seed and Embargo
         // are plain afflictions aimed at a foe, and scored as the plain ones
@@ -1321,7 +1327,7 @@ export class EnemyAI {
                     if (dx !== 0 && dy !== 0) {
                         let moveCutsCorners = false;
                         try {
-                            moveCutsCorners = passesWallCorner(getPMDMove(bestMove), 'ai');
+                            moveCutsCorners = passesWallCorner(liveMoveReach(bestMove, getPMDMove(bestMove), entity, context), 'ai');
                         } catch {
                             /* default false */
                         }
@@ -1522,7 +1528,7 @@ export class EnemyAI {
         return entity.moves.some(moveName => {
             if (context.canEntityUseMove?.(entity.id, moveName) === false) return false;
             try {
-                return passesWallCorner(getPMDMove(moveName), 'ai');
+                return passesWallCorner(liveMoveReach(moveName, getPMDMove(moveName), entity, context), 'ai');
             } catch {
                 return false;
             }
@@ -2555,7 +2561,10 @@ export class EnemyAI {
                 continue;
             }
 
-            if (move.range === 'front-1' || move.range === 'self') continue;
+            // The floor's reach, not the row's: Grassy Glide on Grassy
+            // Terrain is a dash (`liveMoveReach`).
+            const range = liveMoveReach(moveName, move, entity, context).range;
+            if (range === 'front-1' || range === 'self') continue;
             if (move.category === 'Status') continue;
             // BP cap by dungeon level (balance.config.ts): capped-out moves are
             // treated as unknown so early dungeons feel like early dungeons.
@@ -2852,7 +2861,11 @@ export class EnemyAI {
         context: TurnEngineContext,
         isWalkable: (pos: GridPosition) => boolean,
     ): boolean {
-        if (isAdjacent(entity.position, target.position) && !passesWallCorner(move, 'ai') && !this.diagonalClear(entity, target, isWalkable)) {
+        if (
+            isAdjacent(entity.position, target.position) &&
+            !passesWallCorner(liveMoveReach(moveName, move, entity, context), 'ai') &&
+            !this.diagonalClear(entity, target, isWalkable)
+        ) {
             return false;
         }
         const facing = entity.direction;

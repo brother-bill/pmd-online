@@ -126,7 +126,7 @@ describe('loot theme and band', () => {
         expect(previous).toBe(BANDS.indexOf('deep'));
     });
 
-    it("reads the FIRST tag, and no tags as neutral (secondaryTerrainFor's rule)", () => {
+    it('reads the FIRST tag, and no tags as neutral', () => {
         expect(lootThemeFor(['fire', 'mountain'])).toBe('heat');
         expect(lootThemeFor(['mountain', 'fire'])).toBe('highland');
         expect(lootThemeFor(['spooky', 'cave'])).toBe('mystic');

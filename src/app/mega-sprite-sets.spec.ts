@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import SETS from '../testing/fixtures/sprite-sets.json';
 import type { SpriteSetEntry, SpriteSets } from '../testing/sprite-sets';
 import { getPMDSpriteInfo, megaFormes } from './shared/lib/pokemon-data';
-import { drawnVariantId, manifestVariants, pickSpriteVariant, variantTraits } from './shared/lib/sprites/sprite-variant';
+import { drawnVariantId, drawsMegaArt, manifestVariants, pickSpriteVariant, variantTraits } from './shared/lib/sprites/sprite-variant';
 import type { SpriteVariantManifest } from './shared/lib/sprites/sprite-variant';
 
 /**
@@ -140,6 +140,27 @@ describe('every Mega a leader can turn into draws its own art', () => {
     it('never lists a Mega that megaFormes() does not have', () => {
         const megas = new Set(formes.map(m => m.megaSpecies));
         expect(Object.keys(KNOWN_MEGA_GAPS).filter(name => !megas.has(name))).toEqual([]);
+    });
+});
+
+describe('the dungeon log\'s "no sprite yet" line (#7348)', () => {
+    it('drawsMegaArt says no for exactly the `no mega art` rows, plain or shiny', () => {
+        const noArtRows = Object.entries(KNOWN_MEGA_GAPS)
+            .filter(([, faults]) => faults.includes('no mega art'))
+            .map(([megaSpecies]) => megaSpecies)
+            .sort();
+        for (const shiny of [false, true]) {
+            const noArt = megaFormes()
+                .filter(({ baseSpecies, forme }) => {
+                    const info = getPMDSpriteInfo(baseSpecies);
+                    const entry = info.isSubstitute ? undefined : sets.sprites[info.spriteId];
+                    // No manifest at all is a load that found nothing, never this line.
+                    return entry !== undefined && !drawsMegaArt(asManifest(entry), { mega: forme, shiny });
+                })
+                .map(({ megaSpecies }) => megaSpecies)
+                .sort();
+            expect(noArt, shiny ? 'shiny' : 'plain').toEqual(noArtRows);
+        }
     });
 });
 

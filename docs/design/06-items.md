@@ -687,8 +687,10 @@ plain damage today:
   (#6320): Stored Power (+20 power a raised stage) and Ice Spinner (it ends
   the terrain) were given their rules and now read `same`. Their discs went
   on sale on 2026-12-14, with pmd-contracts' Trade Post tables regenerated
-  for them in pmd-shared (a new disc changes those tables). Expanding Force stays
-  held, because it does not spread on Psychic Terrain (the range category).
+  for them in pmd-shared (a new disc changes those tables). Expanding Force
+  was held because it did not spread on Psychic Terrain (the range
+  category). It does since #7114 (2026-12-19, doc 83 §3.13), so it reads
+  `same` and waits for its contract regeneration (`AWAITING_CONTRACTS`).
   Psychic Fangs was held because it did not break screens; it does since
   #7114 (2026-12-19, Brick Break's rule) and reads `same`, so it waits only
   for its disc (`AWAITING_CONTRACTS`).
@@ -707,9 +709,10 @@ plain damage today:
     the user's last move failed, the mainline's rule for both).
   - **Five differ, and stay held until their owner's fix lands.** Alluring
     Voice and Burning Jealousy (no confusion or burn on a target whose
-    stats rose that turn; status category, #5461). Grassy Glide (no dash on
-    Grassy Terrain, which §4.2 of doc 83 makes of +1 priority; range
-    category, #5461). Supercell Slam (no crash damage on a miss, #6485;
+    stats rose that turn; status category, #5461; cleared 2026-12-19 by
+    #7114, below). Grassy Glide (no dash on
+    Grassy Terrain, which §4.2 of doc 83 makes of +1 priority; cleared by
+    #7114 on 2026-12-19, below). Supercell Slam (no crash damage on a miss, #6485;
     cleared 2026-12-14 and on sale since 2026-12-19, below). Poltergeist (it hits a target that holds no item, where the mainline
     fails; no category owns it).
 
@@ -907,9 +910,6 @@ Open item below.
   #6499, Agility, Air Slash and Bug Buzz stay on sale, and #6508, the board's
   band is left as it is, so every disc here is unique and a 5★ notice's
   reward only.
-- #5461 Expanding Force is held until its range category fix lands
-  (#6320's check of 2026-12-13 found the difference); it joins the list by
-  the rule when its doc-83 row reads `same`.
 - #7114 Psychic Fangs' check reads `same` since its screen break was built
   (2026-12-19), and it waits for its Scarlet and Violet row as Supercell
   Slam did: the row, `pnpm run generate:market-items` into pmd-shared and
@@ -924,10 +924,17 @@ Open item below.
   same way as Supercell Slam: the row, `pnpm run generate:market-items` into
   pmd-shared and the pointer bump land together, and the name comes out of
   `AWAITING_CONTRACTS`.
-- #5461 Alluring Voice, Burning Jealousy and Grassy Glide are held until
-  their status and range category fixes land (the checks of 2026-12-13
-  found the difference); each joins the list by the rule when its doc-83
-  row reads `same`.
+- #7114 Expanding Force and Grassy Glide read `same` since the floor's reach
+  was built (2026-12-19, doc 83 §3.13: Expanding Force reaches every foe in
+  the room on Psychic Terrain, Grassy Glide dashes on Grassy Terrain), and
+  they wait for their Scarlet and Violet rows the same way: the rows,
+  `pnpm run generate:market-items` into pmd-shared and the pointer bump
+  land together, and the names come out of `AWAITING_CONTRACTS`.
+- #7114 Alluring Voice and Burning Jealousy read `same` since their status
+  lands on a target whose stats rose this turn (2026-12-19, doc 83 §3.11),
+  and they wait for their Scarlet and Violet rows the same way: the rows,
+  `pnpm run generate:market-items` into pmd-shared and the pointer bump
+  land together, and the names come out of `AWAITING_CONTRACTS`.
 - #6485 done: Supercell Slam's check reads `same` since crash damage on a
   miss was built (2026-12-14), and it is sold since 2026-12-19: its Scarlet
   and Violet row, `pnpm run generate:market-items` into pmd-shared and the

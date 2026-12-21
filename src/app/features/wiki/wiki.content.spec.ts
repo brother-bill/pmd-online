@@ -13,11 +13,11 @@ import {
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
-    MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
+    MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     BASIC_SCROLL_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
-    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS,
-    ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
+    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
+    ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_EOS_SOURCE, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT, RECRUIT_KNOCKOUT_LINE,
     REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_REGISTER_PENDING, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
     REGIONAL_WILD_COUNT, REGISTER_SECTION_ID, SEAL_TABLE,
     FIRST_CLEAR_RP, RP_SOURCE_TABLE, SIDE_QUEST_RP, boardRpRange,
@@ -334,7 +334,10 @@ describe('battle calculations', () => {
                     : `×${row.scalar} from level ${rows[i - 1]!.maxLevel + 1}`,
             ),
         );
-        expect(text).toContain(`×${BALANCE.burnPhysicalScalar}`);
+        expect(text).toContain(BURN_WORDS);
+        expect(BURN_WORDS).toContain(`${Math.round(BALANCE.burnDamageScalar * 256)}/256`);
+        expect(BURN_WORDS).toContain('physical or special');
+        expect(BURN_WORDS).toContain('unless it has Guts');
         expect(text).toContain(`The chance is ${Math.round(BALANCE.critRate * 1000) / 10}%`);
         expect(text).toContain(`The Super Luck ability adds ${Math.round(BALANCE.abilities.superLuckCritBonus * 100)} points`);
         expect(STAT_STAGES.rows).toHaveLength(21);
@@ -423,6 +426,11 @@ describe('player wiki derived tables', () => {
 
     it('lists every status the engine models, and none it does not', () => {
         expect(STATUS_TABLE.rows).toHaveLength(Object.keys(STATUS_META).length);
+        // Wide Open (Glaive Rush) lasts until its holder's next turn, the
+        // clock only bounding it, and a boss keeps the whole bound.
+        expect(STATUS_TABLE.rows.find(row => row[0] === 'Wide Open')?.slice(2)).toEqual([
+            `Until its next turn, ${BALANCE.wideOpenTurns} turns at most`, 'None', 'Full length',
+        ]);
         const labels = new Set(Object.values(STATUS_META).map(meta => meta.label));
         for (const missing of WIKI_CURATED.unmodelledStatuses) {
             expect(labels.has(missing), `${missing} now exists: update the wiki`).toBe(false);
@@ -437,6 +445,14 @@ describe('player wiki derived tables', () => {
         expect(new Set(listed).size).toBe(listed.length);
         for (const name of listed) expect(isMoveImplemented(name), name).toBe(false);
         for (const row of BLOCKED_MOVES.rows) expect(Number(row[1]), row[0]).toBe(row[2].split(', ').length);
+    });
+
+    it('links the withheld moves and every ability to the public page of what is still open (#7235)', () => {
+        const topic = (id: string, title: string) => section(id).topics.find(t => t.title === title)!;
+        for (const [id, title] of [['moves', 'Withheld moves'], ['abilities', 'Every ability']]) {
+            expect(topic(id, title).links, `${id} / ${title}`).toContainEqual({ label: 'Moves and abilities still open', href: OPEN_MOVES_URL });
+        }
+        expect(OPEN_MOVES_URL).toBe('https://pmd-online.com/wiki/open-moves/');
     });
 
     it('gives the move ranks table one row per rank, every cell read from BALANCE.moveRanks (doc 87 §7)', () => {
@@ -1409,6 +1425,15 @@ describe('wiki: Mega Evolution (player report 2026-12-03)', () => {
         expect(text).toContain('Dragon Ascent');
     });
 
+    it('says a Mega stays on its member through a leader switch, and the stone coming off a partner ends it (owner 2026-12-20)', () => {
+        const text = MEGA_EVOLUTION_TEXT.join(' ');
+        expect(text).toContain('Switch leaders and it fights on as a Mega partner');
+        expect(text).toContain('the whole team can be Mega at once');
+        expect(text).toContain('Take the stone off any Mega, leader or partner');
+        expect(text).toContain('has never led is not Mega');
+        expect(text).not.toContain('the old leader goes back to its base form');
+    });
+
     it('no longer claims a held stone makes its holder enter dungeons Mega Evolved', () => {
         expect(stoneRows.length).toBeGreaterThanOrEqual(40);
         for (const [name, line] of stoneRows) {
@@ -1461,6 +1486,17 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
         expect(RECRUIT_ALWAYS.length).toBeGreaterThan(0);
         expect(RECRUIT_FLAT.every(row => row.rate === 0.5)).toBe(true);
         expect(prose('recruitment')).toContain('IQ alone does not help');
+    });
+
+    it('writes which knockouts recruit from RECRUIT_KNOCKOUTS, the table recruit-knockouts.spec.ts plays through the engine', () => {
+        const topic = section('recruitment').topics.find(t => t.title === 'What raises the recruit chance')!;
+        expect(topic.bullets).toContain(RECRUIT_KNOCKOUT_LINE);
+        expect(RECRUIT_KNOCKOUT_LINE).toBe(
+            'Your leader’s knockout can recruit, whatever landed it: a move, a thrown item or regular attacks alone. ' +
+            'A Pokémon that falls to your partner, a status such as poison or a trap never asks to join. ' +
+            'Explorers of Sky has no regular-attack rule for recruiting either: there too, regular attacks alone change only the experience a foe pays.',
+        );
+        expect(topic.links).toContain(RECRUIT_EOS_SOURCE);
     });
 
     it('states the Trade Post price band as the Import stall’s own prices', () => {

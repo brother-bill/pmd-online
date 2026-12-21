@@ -121,9 +121,11 @@ describe('PartyRejoinService', () => {
         relaySockets: ReturnType<typeof vi.fn>;
         pairingInProgress: ReturnType<typeof vi.fn>;
     };
+    let turnCredentials: { prefetch: ReturnType<typeof vi.fn>; ensureFresh: ReturnType<typeof vi.fn> };
 
     beforeEach(() => {
         vi.useFakeTimers();
+        turnCredentials = { prefetch: vi.fn(), ensureFresh: vi.fn(async () => 'fresh' as const) };
         relayLock = new FakeRelayLock();
         relaySockets = { 'wss://a': { readyState: 3 }, 'wss://b': { readyState: 1 } };
         eventLog = { system: vi.fn(), rejoin: vi.fn(), page: vi.fn(), relaySockets: vi.fn(), pairingInProgress: vi.fn(() => false) };
@@ -133,7 +135,7 @@ describe('PartyRejoinService', () => {
                 { provide: RELAY_RECONNECT, useValue: relayLock },
                 { provide: RELAY_SOCKETS, useValue: () => relaySockets },
                 { provide: MpEventLogService, useValue: eventLog },
-                { provide: TurnCredentialsService, useValue: { prefetch: vi.fn() } },
+                { provide: TurnCredentialsService, useValue: turnCredentials },
             ],
         });
         session = TestBed.inject(PartySessionService) as unknown as FakeSession;
@@ -154,10 +156,10 @@ describe('PartyRejoinService', () => {
     });
 
     describe('a link lost in play takes the rejoin path (Sentry 2026-12-02)', () => {
-        const lose = (cause: 'ice-disconnected' | 'ice-failed' | 'unbound' | 'stalled' | 'graceful', peersLeft = 0): void => {
+        const lose = (cause: 'ice-disconnected' | 'ice-failed' | 'unbound' | 'stalled' | 'graceful', peersLeft = 0, restart: 'tried' | 'none' = 'none'): void => {
             (session as unknown as { _peers: { set(v: unknown[]): void } })._peers.set([]);
-            (eventLog as unknown as { onLinkLost: (lost: { cause: string; peersLeft: number }) => void })
-                .onLinkLost({ cause, peersLeft });
+            (eventLog as unknown as { onLinkLost: (lost: { cause: string; peersLeft: number; restart: string }) => void })
+                .onLinkLost({ cause, peersLeft, restart });
             TestBed.tick();
         };
 
@@ -194,6 +196,37 @@ describe('PartyRejoinService', () => {
         it('leaves the party alone when teammates are still linked', () => {
             lose('ice-failed', 1);
             expect(rejoin.status()).toBe('idle');
+        });
+
+        describe('the re-pair, with a relay allowed (doc 49 §7.2 item 5)', () => {
+            const repairs = () => eventLog.system.mock.calls
+                .filter(([, kind]) => kind === 're-pair')
+                .map(([, , extra]) => (extra as { detail: string }).detail);
+
+            it('confirms the room’s TURN set for the pairing that follows, and logs what it found', async () => {
+                turnCredentials.ensureFresh.mockResolvedValueOnce('refreshed');
+                lose('ice-disconnected', 0, 'tried');
+                await vi.advanceTimersByTimeAsync(0);
+                expect(turnCredentials.ensureFresh).toHaveBeenCalledTimes(1);
+                expect(repairs()).toEqual(['ice-disconnected restart=tried turn=refreshed']);
+                // And the room is still held for the window, as before.
+                expect(rejoin.status()).toBe('rejoining');
+            });
+
+            it('runs for a link lost with teammates still linked too, where no window opens', async () => {
+                lose('ice-failed', 2);
+                await vi.advanceTimersByTimeAsync(0);
+                expect(repairs()).toEqual(['ice-failed restart=none turn=fresh']);
+                expect(rejoin.status()).toBe('idle');
+            });
+
+            it('does nothing once the party is left', async () => {
+                session.leaveParty();
+                lose('ice-disconnected');
+                await vi.advanceTimersByTimeAsync(0);
+                expect(turnCredentials.ensureFresh).not.toHaveBeenCalled();
+                expect(repairs()).toEqual([]);
+            });
         });
     });
 
@@ -324,8 +357,8 @@ describe('PartyRejoinService', () => {
                 session.joinParty('QK7PW3');
                 session.peerAppears();
                 (session as unknown as { _peers: { set(v: unknown[]): void } })._peers.set([]);
-                (eventLog as unknown as { onLinkLost: (lost: { cause: string; peersLeft: number }) => void })
-                    .onLinkLost({ cause: 'ice-disconnected', peersLeft: 0 });
+                (eventLog as unknown as { onLinkLost: (lost: { cause: string; peersLeft: number; restart: string }) => void })
+                    .onLinkLost({ cause: 'ice-disconnected', peersLeft: 0, restart: 'none' });
                 TestBed.tick();
                 // The teammate's reload offers late in the window; this side answers at 35 s.
                 await vi.advanceTimersByTimeAsync(25_000);
@@ -1202,8 +1235,8 @@ describe('PartyRejoinService', () => {
             setVisibility('hidden');
             expect(relayLock.held).toBe(true);
             (session as unknown as { _peers: { set(v: unknown[]): void } })._peers.set([]);
-            (eventLog as unknown as { onLinkLost: (lost: { cause: string; peersLeft: number }) => void })
-                .onLinkLost({ cause: 'ice-disconnected', peersLeft: 0 });
+            (eventLog as unknown as { onLinkLost: (lost: { cause: string; peersLeft: number; restart: string }) => void })
+                .onLinkLost({ cause: 'ice-disconnected', peersLeft: 0, restart: 'none' });
             TestBed.tick();
             expect(relayLock.held).toBe(false);
             expect(relayLock.resumes).toBe(1);

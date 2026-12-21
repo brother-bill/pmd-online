@@ -177,6 +177,7 @@ function expeditionFloor() {
             isActive: () => true, contentsSalt: () => null, floorSeed: () => 7,
             onBossFloor: () => false,
             dungeon: () => undefined,
+            floorTileset: () => null,
             dojoBout: () => null,
             enemyLevelFor: () => 5,
             restedBellyBonus: () => 0, expLadderScale: () => 0.4, expCatchUp: () => undefined,

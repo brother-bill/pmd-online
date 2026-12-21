@@ -181,6 +181,17 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
     `__pmdTestApi.arrange(async () => { ... })`, which sleeps that loop for
     the writes and wakes it after: `board-wrongness` spent 12–16s a test on
     five such writes on the live square.
+  - **`openApp` is the library's, bounded and reported** (#7315,
+    2026-12-20): `helpers/boot.ts` re-exports `helpers/boot-stall.ts`'s
+    wrapper. A boot that has not reached `__pmdTestApi` in
+    `OPEN_APP_DEADLINE_MS` (60s) throws `BootStallError` while the page is
+    still open, and the test gets a `boot-stall` text attachment (a few KB,
+    printed under the failure in the job log): the requests still pending,
+    the JS and CSS that arrived with status and time, failed requests,
+    console errors and the boot notice's words. A boot stuck on
+    "Downloading the game" is read there first, not from a trace. The
+    report's pure half is `boot-stall-core.ts`, unit-tested in
+    `src/testing/boot-stall.spec.ts`.
   - A boss encounter's dialogue is read with `advanceReadyLine(page,
     { encounter })` (`{ step }` or `'outcome'`): the end is checked in the
     same in-page wait as the line, not by a poll between lines.

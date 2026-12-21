@@ -22,6 +22,7 @@ import { traversalFor } from './terrain-traversal';
 import { getPMDSpecies, getPMDSpriteInfo, isLegendarySpecies } from '../../../../shared/lib/pokemon-data';
 import type { IllusionGuise } from './entity-types';
 import { wildIllusionGuise } from './illusion';
+import type { ShinyRoll } from '../floor-contents';
 
 
 export interface SpawnOptions {
@@ -57,9 +58,10 @@ export interface SpawnOptions {
      * coat comes from it, while
      * the gameplay stream's shiny draw is still taken, so the species and
      * levels after it are the seed's. Absent → the gameplay draw decides,
-     * exactly as before. `legendary` asks for a legendary's odds.
+     * exactly as before. `legendary` asks for a legendary's odds. Its
+     * `drawn` count names the draw a shiny took (`EnemyEntity.coatDraw`).
      */
-    shinyRoll?: (legendary: boolean) => boolean;
+    shinyRoll?: ((legendary: boolean) => boolean) & Pick<ShinyRoll, 'drawn'>;
     /**
      * The floor's layout seed (`DungeonRunService.floorSeed`), on a run's
      * floor. Present → each wild Pokémon rolls Explorers of Sky's random
@@ -112,16 +114,24 @@ export function wildSpawnLook(
  * floor whose coats reroll (`SpawnOptions.shinyRoll`) still deals the
  * seed's roster.
  *
- * A legendary or mythical rolls `BALANCE.legendaryShinyChance` (1 in 512)
- * instead of the wild 1 in 256 (owner, 2026-12-12): a shiny legendary is
- * the sure prize of a Pit trial and the weekly raid, and a rare find
- * anywhere else. It is still ONE draw either way, so the stream after it,
- * and every other spawn's coat, species and level, stays the seed's.
+ * A legendary or mythical rolls `BALANCE.legendaryShinyChance` instead of
+ * the wild `BALANCE.shinySpawnChance` (owner, 2026-12-12; the two are the
+ * same 1 in 1,024 since 2026-12-19): a shiny legendary is the sure prize of
+ * a Pit trial and the weekly raid, and a rare find anywhere else. It is
+ * still ONE draw either way, so the stream after it, and every other
+ * spawn's coat, species and level, stays the seed's.
+ *
+ * `coatDraw` is the salted roll's draw for a shiny (`ShinyRoll.drawn`), and
+ * absent on a plain spawn or a floor with no salted roll.
  */
-function rollShiny(species: string, options?: SpawnOptions): boolean {
+function rollShiny(species: string, options?: SpawnOptions): { shiny: boolean; coatDraw?: number } {
     const legendary = isLegendarySpecies(species);
     const seeded = chance(legendary ? BALANCE.legendaryShinyChance : BALANCE.shinySpawnChance);
-    return options?.shinyRoll ? options.shinyRoll(legendary) : seeded;
+    const roll = options?.shinyRoll;
+    if (!roll) return { shiny: seeded };
+    const shiny = roll(legendary);
+    const drawn = roll.drawn;
+    return shiny && drawn !== undefined ? { shiny, coatDraw: drawn - 1 } : { shiny };
 }
 
 /** A candidate spawn tile and whether it is secondary terrain. */
@@ -392,8 +402,8 @@ export class EnemySpawner {
                 // level, fitted to this dungeon's curve;
                 // otherwise roll the per-floor formula range.
                 const level = spawnLevelFor(species, options);
-                const shiny = rollShiny(species.name, options);
-                return { pos, species, level, shiny, index: i };
+                const { shiny, coatDraw } = rollShiny(species.name, options);
+                return { pos, species, level, shiny, coatDraw, index: i };
             })
             .filter((task): task is NonNullable<typeof task> => task !== null);
 
@@ -422,7 +432,7 @@ export class EnemySpawner {
         const enemies: EnemyEntity[] = [];
         for (const result of results) {
             if (result.status !== 'fulfilled') continue;
-            const { pos, species, level, shiny, index, manager, moves, guise } = result.value;
+            const { pos, species, level, shiny, coatDraw, index, manager, moves, guise } = result.value;
             if (!manager) continue;
 
             const stats = createEntityStats(species.name, level);
@@ -440,6 +450,7 @@ export class EnemySpawner {
             );
 
             enemy.isShiny = shiny;
+            if (coatDraw !== undefined) enemy.coatDraw = coatDraw;
 
             console.debug(
                 `[Spawn] ${shiny ? '✨ SHINY ' : ''}${species.name} Lv${level} at (${pos.x},${
@@ -561,8 +572,8 @@ export class EnemySpawner {
                 const species = pickSpecies(enemyPool);
                 if (!species) return null;
                 const level = spawnLevelFor(species, options);
-                const shiny = rollShiny(species.name, options);
-                return { pos, species, level, shiny, id: `enemy-mh${i}-${waveStamp}` };
+                const { shiny, coatDraw } = rollShiny(species.name, options);
+                return { pos, species, level, shiny, coatDraw, id: `enemy-mh${i}-${waveStamp}` };
             })
             .filter((task): task is NonNullable<typeof task> => task !== null);
 
@@ -584,7 +595,7 @@ export class EnemySpawner {
         const enemies: EnemyEntity[] = [];
         for (const result of results) {
             if (result.status !== 'fulfilled') continue;
-            const { pos, species, level, shiny, id, manager, moves, guise } = result.value;
+            const { pos, species, level, shiny, coatDraw, id, manager, moves, guise } = result.value;
             if (!manager) continue;
             const stats = createEntityStats(species.name, level);
             if (guise) stats.illusion = guise;
@@ -600,6 +611,7 @@ export class EnemySpawner {
                 moves,
             );
             enemy.isShiny = shiny;
+            if (coatDraw !== undefined) enemy.coatDraw = coatDraw;
             if (!entityGrid.claim(enemy)) {
                 enemy.destroy();
                 continue;
@@ -735,7 +747,7 @@ export class EnemySpawner {
         try {
             // Host-only path in MP (spawns are announced) — the shiny flag
             // rides the enemyReinforced event to the party
-            const shiny = rollShiny(species.name, options);
+            const { shiny, coatDraw } = rollShiny(species.name, options);
             // Both seeded draws (shiny, then level) are taken here, BEFORE
             // the sprite load, so the stream advances by the same amount
             // whether or not the CDN hands back a manager — the level is
@@ -771,6 +783,7 @@ export class EnemySpawner {
                 moves,
             );
             enemy.isShiny = shiny;
+            if (coatDraw !== undefined) enemy.coatDraw = coatDraw;
 
             console.debug(
                 `[Spawn] Reinforcement: ${shiny ? '✨ SHINY ' : ''}${species.name} Lv${level} at (${pos.x},${

@@ -2025,6 +2025,102 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(cell('mon-0005').getAttribute('aria-pressed')).toBeNull();
     });
 
+    // ─── Select this page: a page in one press (doc 93 §5.3 item 5) ───
+
+    const selectPage = () => pane().querySelector<HTMLButtonElement>('.select-page');
+    const freeLabel = () => pane().querySelector('.free')!.textContent!.trim();
+
+    it('selects the storage page in one press, and frees it with one confirm', async () => {
+        const asked = answerRelease(true);
+        expect(selectPage()).toBeNull();
+        await selectMode();
+        // A footer button, so Tab, the pad's walk and a click all reach it,
+        // and Enter and Space press it natively.
+        expect(selectPage()!.textContent!.trim()).toBe('Select this page');
+        expect(tabbables()).toContain(selectPage());
+
+        selectPage()!.click();
+        await settle();
+        // The whole storage page, and none of the party's cells.
+        expect(storageCells().every(c => c.getAttribute('aria-pressed') === 'true')).toBe(true);
+        expect(partyCells().some(c => c.getAttribute('aria-pressed') === 'true')).toBe(false);
+        expect(freeLabel()).toBe(`Set free (${BOX_ORDER.length})`);
+        const said = `${BOX_ORDER.length} Pokémon on this page marked to set free.`;
+        expect(pane().querySelector('.notice')!.textContent).toContain(said);
+        expect(pane().querySelector('.live')!.textContent).toContain(said);
+        expect(selectPage()!.textContent!.trim()).toBe('Unmark this page');
+
+        pane().querySelector<HTMLButtonElement>('.free')!.click();
+        await settle();
+        expect(asked).toHaveLength(1);
+        expect(asked[0].members).toHaveLength(BOX_ORDER.length);
+        expect(save.releaseFromRoster).toHaveBeenCalledTimes(1);
+        expect(save.releaseFromRoster).toHaveBeenCalledWith(BOX_ORDER);
+        expect(release).toHaveBeenCalledWith(BOX_ORDER);
+    });
+
+    it('adds a page to the marks on every press, and unmarks only the page in front', async () => {
+        const perPage = COLS - PARTY_CELLS;
+        await windowOf(COLS);
+        await selectMode();
+        selectPage()!.click();
+        await settle();
+        expect(freeLabel()).toBe(`Set free (${perPage})`);
+
+        await turnPageDown();
+        expect(selectPage()!.textContent!.trim()).toBe('Select this page');
+        selectPage()!.click();
+        await settle();
+        const twoPages = Math.min(2 * perPage, BOX_ORDER.length);
+        expect(freeLabel()).toBe(`Set free (${twoPages})`);
+
+        // All marked here: the same press takes this page's marks back off,
+        // and the first page's stay.
+        selectPage()!.click();
+        await settle();
+        expect(freeLabel()).toBe(`Set free (${perPage})`);
+        expect(pane().querySelector('.notice')!.textContent).toContain('Marks on this page cleared.');
+        expect(storageCells().some(c => c.getAttribute('aria-pressed') === 'true')).toBe(false);
+    });
+
+    it('leaves the anchors, a party member and a starred Pokémon unmarked, and says so', async () => {
+        // The hero rests in storage, Machop joins the party, Eevee is starred.
+        team.find(e => e.id === 'mon-0001')!.partySlot = -1;
+        team.find(e => e.id === 'mon-0002')!.partySlot = 0;
+        team.find(e => e.id === 'mon-0005')!.partySlot = 1;
+        team.find(e => e.id === 'mon-0004')!.favorite = true;
+        await (dialog as unknown as { refresh(): Promise<void> }).refresh();
+        await settle();
+        await selectMode();
+
+        selectPage()!.click();
+        await settle();
+        const kept = ['mon-0001', 'mon-0002', 'mon-0004', 'mon-0005'];
+        for (const id of kept) expect(cell(id).getAttribute('aria-pressed')).not.toBe('true');
+        const marked = team.filter(e => !kept.includes(e.id)).length;
+        expect(freeLabel()).toBe(`Set free (${marked})`);
+        expect(pane().querySelector('.notice')!.textContent).toContain(
+            'Starred Pokémon were left unmarked',
+        );
+        // One by one, the party member and the starred one can still be marked.
+        await pressCell(cell('mon-0004'));
+        await pressCell(cell('mon-0005'));
+        expect(freeLabel()).toBe(`Set free (${marked + 2})`);
+    });
+
+    it('says why when nobody on the page can be marked at once', async () => {
+        for (const entry of team) if (entry.partySlot < 0) entry.favorite = true;
+        await (dialog as unknown as { refresh(): Promise<void> }).refresh();
+        await settle();
+        await selectMode();
+        selectPage()!.click();
+        await settle();
+        expect(freeLabel()).toBe('Set free (0)');
+        expect(pane().querySelector('.notice')!.textContent).toContain(
+            'Nobody on this page is marked at once.',
+        );
+    });
+
     // ─── helpers that need the DOM above ───
 
     /** Down off the page's last row, in `column`. */

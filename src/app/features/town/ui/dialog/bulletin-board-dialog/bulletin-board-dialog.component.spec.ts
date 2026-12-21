@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { inject } from '@angular/core';
 import { Subject, NEVER } from 'rxjs';
 import { HubWorldScene } from '../../../scenes/hub-world/hub-world.scene';
 import { AppEvents, EventBus } from '../../../../../shared/events';
@@ -10,6 +11,8 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { onTestFinished, vi } from 'vitest';
 import { gameDayKey, generateDailyBoard } from '@singularity/pmd-contracts';
+import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import { SEEDED_BUILD_GENERATOR, seededGeneratorStatus, seededRunForKey } from '../../../../dungeon/lib/seeded-entry';
 import type { Mission } from '@singularity/pmd-contracts';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import { getItemDef } from '../../../../../shared/config/item-registry';
@@ -75,6 +78,11 @@ function boardInstant(key: string, params?: Record<string, unknown>): string {
     return key.startsWith('story.board.') ? enInstant(key, params) : key;
 }
 
+/** The generator game day `day`'s Daily Descent is pinned to. */
+function todaysGenerator(day: string): number {
+    return seededRunForKey('daily', day)!.generatorVersion;
+}
+
 const PROFILE = {
     money: 0,
     rankPoints: 0,
@@ -101,6 +109,9 @@ describe('BulletinBoardDialogComponent', () => {
                 { provide: TranslationService, useValue: { instant: boardInstant } },
                 // The seeded runs' record (doc 87 §4.4): none played.
                 { provide: TownRecordsService, useValue: { seeded: async () => ({}) } },
+                // The build plays today's seeded run: the generator today's
+                // game day is pinned to, whatever the pins say (#7345).
+                { provide: SEEDED_BUILD_GENERATOR, useFactory: () => todaysGenerator(inject(ServerClock).gameDay()) },
                 {
                     provide: SaveService,
                     useValue: {
@@ -1143,6 +1154,22 @@ describe('BulletinBoardDialogComponent', () => {
         open.click();
         expect(close).toHaveBeenCalledTimes(1);
         expect(emit).toHaveBeenCalledWith(AppEvents.OPEN_SEEDED_ENTRY, { mode: 'daily' });
+    });
+
+    it('says on the Daily Descent notice why a build on a newer generator cannot play today\'s run, never open (#7345)', async () => {
+        TestBed.overrideProvider(ProgressService, {
+            useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => true },
+        });
+        TestBed.overrideProvider(SEEDED_BUILD_GENERATOR, { useFactory: () => todaysGenerator(inject(ServerClock).gameDay()) + 1 });
+        const el = await render();
+        const day = TestBed.inject(ServerClock).gameDay();
+        const why = seededGeneratorStatus(boardInstant, 'daily', day, todaysGenerator(day) + 1);
+        expect(why).not.toBeNull();
+        const note = el.querySelector<HTMLElement>('[data-board-seeded]')!;
+        expect(note.textContent).toContain(boardInstant('story.board.seeded.notice', { status: why! }));
+        expect(note.textContent).not.toContain('set_out.seeded.status.open');
+        // The press still opens the gate on the run, which speaks the line.
+        expect(note.querySelector('[data-board-seeded-open]')).not.toBeNull();
     });
 
     // ─── A notice with an action (doc 70 item 15, #6490) ───

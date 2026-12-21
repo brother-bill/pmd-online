@@ -589,9 +589,9 @@ export { THIRD_VOW_CHOICE_ID, THIRD_VOW_OPTIONS };
 
 /**
  * THE bell (doc 14 §6): the one ring of the campaign, here and at the
- * Return (A4-6c). Its row in `story-sound.config.ts` plays the guild's
- * assembly bell as a stand-in until the sourced ring is on the CDN; every
- * other bell in town keeps that one (`TOWN_BELL_SFX`).
+ * Return (A4-6c). Its row in `story-sound.config.ts` plays the sourced
+ * ring (`EVT_Story_Bell`, on the CDN since 2026-12-20); every other bell in
+ * town keeps the guild's assembly bell (`TOWN_BELL_SFX`).
  */
 export const BELL_RING_SFX = storySfxKey('bell') ?? TOWN_BELL_SFX;
 

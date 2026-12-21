@@ -856,6 +856,19 @@ export const BALANCE = {
     partyIceRestartAfterMs: 20_000,
     partyIceRestartTimeoutMs: 25_000,
     /**
+     * A party link whose ICE reads `disconnected` gets an ICE restart at once,
+     * over the link, before Trystero's 5 s close (doc 49 §7.2 item 5; the
+     * 2026-12-19 read found 27 % of `ice-*` drops never came back). Neither
+     * page trickles, so the offer waits on this side's gathering (the 2 s cap,
+     * more for an incomplete set) and the answer on the far side's: the answer
+     * gets `partyIceDropRestartTimeoutMs` from the offer, and Trystero's close
+     * is held off for at most `partyIceDropRestartHoldMs` from the drop, then
+     * runs its own 5 s. So a link that is truly gone closes up to 13 s after
+     * the drop rather than 5 s, inside the rejoin window either way.
+     */
+    partyIceDropRestartTimeoutMs: 6_000,
+    partyIceDropRestartHoldMs: 8_000,
+    /**
      * The party mesh check (`party-mesh.ts`, 3-player report 2026-12-04):
      * every member tells its links which members it is linked to every
      * `partyMeshAnnounceMs` (and at once on a change), and a report older
@@ -3279,17 +3292,24 @@ export const BALANCE = {
      * leader knocks out and a boss beaten on a revisit (owner 2026-12-06,
      * #5810), and keeps its coat (roster `shiny`). The wild rate was
      * reviewed for that change and kept at 1/256, the pond's odds with it
-     * (owner 2026-12-12): no cut to pay for "always joins".
+     * (owner 2026-12-12): no cut to pay for "always joins". Owner
+     * 2026-12-19 (epic #85, players: "shinies are way too common"): cut to
+     * 1/1024, and a story boss's 1/64 to 1/256 with it. An Egg's hatch reads
+     * this rate too (`hatchShiny`). A parked run's resume keeps the floor's
+     * coats (`floor-contents.ts`): a reroll there was the farm.
      */
-    shinySpawnChance: 1 / 256,
-    shinyBossChance: 1 / 64,
+    shinySpawnChance: 1 / 1024,
+    shinyBossChance: 1 / 256,
     /**
      * A legendary or mythical's shiny odds in a regular dungeon, wild or as a
-     * story boss (owner 2026-12-12, replacing the 2026-12-10 "never"): rarer
-     * than any other wild shiny, so the Pit trials and the weekly raid, whose
-     * bosses are always shiny, stay the way to count on one.
+     * story boss (owner 2026-12-12, replacing the 2026-12-10 "never"). Half
+     * the wild rate until 2026-12-19, and since then the SAME 1/1024 as any
+     * other wild Pokémon (owner, epic #85), a legendary story boss included.
+     * The Pit trials and the weekly raid, whose bosses are always shiny,
+     * stay the way to count on one. Kept as its own number so the two can
+     * part again without a code change.
      */
-    legendaryShinyChance: 1 / 512,
+    legendaryShinyChance: 1 / 1024,
     /**
      * The first sight of a wild shiny on a floor (owner 2026-12-06: keep the
      * rate, make them easy to spot): the sparkle off its sprite
@@ -3428,8 +3448,17 @@ export const BALANCE = {
      * room-wide Surf over five bodies must still read as one move, not five.
      */
     aoeHitStaggerMs: 80,
-    /** Burned attackers deal −25% with physical moves (doc 07 §1). */
-    burnPhysicalScalar: 0.75,
+    /**
+     * Every damaging hit a burned attacker lands, physical or special, is
+     * multiplied by this (`burnWeakens` in landed-damage.ts), rounded down,
+     * at least 1. Explorers of Sky's `BURN_DAMAGE_MULTIPLIER`, 0xCC = 204/256
+     * (pmdsky-debug's `symbols/overlay10.yml`, NA 0x22C4744; pret/pmd-sky
+     * `asm/overlay_10_rodata_022C464C.s`), applied in its type step with no
+     * category test (doc 01 row 16, owner 2026-12-20 on #7048 (a)). One
+     * recorded departure: a Guts holder is not weakened here, where EoS
+     * weakens it too (owner).
+     */
+    burnDamageScalar: 204 / 256,
     /**
      * Mainline ±1 stat stage maps to ±2 on the PMD 0–20 scale (doc 07 §3).
      * What abilities, items and traps still read, and the fallback for an
@@ -3853,14 +3882,26 @@ export const BALANCE = {
      * Both poisons also stop natural HP regen in EoS (the same page), which
      * `applyNaturalRegen` already does.
      *
-     * Burn is left at our own numbers. The same ROM says 6 HP every 50
-     * turns (`BURN_DAMAGE`, `BURN_DAMAGE_COOLDOWN`) and Bulbapedia says
-     * every 20, and neither is this change's to make.
+     * Burn is Explorers of Sky's too (owner 2026-12-20, #7048 (a)), read the
+     * same way: the same `ActivateEndOfTurnEffects` branch counts
+     * `burn_damage_countdown` down, and on 0 resets it to the cooldown and
+     * deals the damage.
+     *  - `BURN_DAMAGE` 6 [0x22C44D4] (pret/pmd-sky
+     *    `asm/overlay_10_022C4394.s`), `BURN_DAMAGE_COOLDOWN` 50 [0x22C4610]
+     *    (`asm/overlay_10_rodata_022C4584.s`, the byte 0x32).
+     *  - The first beat: `TryInflictBurnStatus` (`asm/overlay_29_02311C28.s`)
+     *    stores 0 in the countdown (monster +0xC1, `statuses.burn_damage_countdown`
+     *    in pmdsky-debug's `headers/types/dungeon_mode/dungeon_mode.h`), exactly
+     *    as `TryInflictPoisonedStatus` does, so the first beat lands at the next
+     *    end of turn like the poisons': `firstTurn: 1`. Bulbapedia's "every 20
+     *    turns" is not the ROM's.
+     *  - No random interval: a draw per beat would be a gameplay-stream change
+     *    every party client has to make the same way, and EoS has none.
      */
     statusDot: {
         poison: { damage: 2, everyTurns: 20, firstTurn: 1 },
         badPoison: { damage: 6, everyTurns: 5, firstTurn: 1 },
-        burn: { damage: 2, everyTurns: 3 },
+        burn: { damage: 6, everyTurns: 50, firstTurn: 1 },
     },
     /** Chance a sleeping (or napping) entity wakes when hit. */
     wakeOnHitChance: 0.5,
@@ -4172,6 +4213,15 @@ export const BALANCE = {
      */
     magnetRiseTurns: 10,
     /**
+     * Grounded (Smack Down, Thousand Arrows, doc 83 §3.11): how long a flier
+     * or a floater is held on the ground. The main series holds it until it
+     * switches out, which a dungeon has no word for; here it is Magnet
+     * Rise's own ten turns, so the state that knocks a floater down lasts as
+     * long as the one that lifts it. A boss takes it halved, as it takes
+     * any timed affliction.
+     */
+    groundedTurns: 10,
+    /**
      * The self and team states of dungeon moves 1/2, at their Explorers of
      * Sky numbers (Bulbapedia, "Pokémon Mystery Dungeon series"). A range is
      * EoS's own spread, rolled on application like sleep's.
@@ -4204,6 +4254,18 @@ export const BALANCE = {
     setDamageAmount: 30,
     luckyChantTurns: { min: 8, max: 15 },
     followMeTurns: { min: 21, max: 50 },
+    /**
+     * Wide Open (Glaive Rush, doc 83 §3.11), a move no Mystery Dungeon game
+     * has. The main series leaves the user open "until its next turn": every
+     * move against it hits and deals double damage. The state ends as the
+     * holder's own next turn starts (`STATUS_META.endsAtOwnTurn`), and these
+     * turns of the floor's clock only bound it for a holder that never gets
+     * one. Two, because the clock ticks at the end of the round that laid it
+     * (one turn would end a foe's state before the player's next move).
+     */
+    wideOpenTurns: 2,
+    /** What a strike on a Wide Open body deals, times the damage (the main series' 2). */
+    wideOpenDamageScalar: 2,
     /**
      * The foe-facing states of dungeon moves 2/2, at their Explorers of Sky
      * numbers (Bulbapedia, "Pokémon Mystery Dungeon series"):

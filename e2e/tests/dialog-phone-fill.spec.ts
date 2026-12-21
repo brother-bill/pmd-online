@@ -85,6 +85,13 @@ const SHAPES = [
 
 /** How far a finger moves before Chromium starts a scroll, and a little over. */
 const TOUCH_SLOP_PX = 20;
+/**
+ * How long a swipe's finger rests at the end of its travel before it lifts.
+ * Chromium's velocity tracker counts a finger that has not moved for 40ms
+ * before its lift as stopped (`kAssumePointerMoveStoppedTime`), so this lift
+ * throws no fling (`touchSwipe` has why that matters).
+ */
+const SWIPE_REST_MS = 100;
 
 // NOTE: page.evaluate callbacks serialize into the browser — everything they
 // use is defined inside them, never in Node scope.
@@ -416,6 +423,18 @@ async function reachAndTapLast(page: Page, where: string, reader = false): Promi
  * the swipe left. `__swipeClicks` counts the clicks that reached the window's
  * BUBBLE phase meanwhile: a click a list swallowed (capture phase, on its
  * host) never gets there.
+ *
+ * The finger comes to rest before it lifts (`SWIPE_REST_MS`, a command: hold
+ * still this long, not a wait for anything). Lifted mid-travel, eight moves
+ * sent back to back are a flick, and Chromium starts a fling from it; a tap
+ * that lands while the browser still holds that fling only stops it. The
+ * tap's pointerdown, pointerup and touchend all reach the page, nothing
+ * cancels them, and still no mousedown or click follows (Chromium's tap
+ * suppression after a fling cancel). That is not the shelf's to change. It
+ * failed the upright test's "a tap on a ware clicks it" on about one run in
+ * three (5 of 16 runs, 2026-12-20, and nightly run 50605872222), and never in
+ * 10 runs with the rest. `DragPage` reads only where the finger went down
+ * and where it lifted, so a rest changes nothing it decides.
  */
 async function touchSwipe(page: Page, from: { x: number; y: number }, dx: number): Promise<void> {
     await page.evaluate(() => {
@@ -441,6 +460,9 @@ async function touchSwipe(page: Page, from: { x: number; y: number }, dx: number
                 touchPoints: [{ x: Math.round(from.x + (dx * step) / steps), y }],
             });
         }
+        // Hold still, then lift: each move above was awaited, so the browser
+        // stamped the last one before this rest began.
+        await page.waitForTimeout(SWIPE_REST_MS);
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     } finally {
         await cdp.detach();

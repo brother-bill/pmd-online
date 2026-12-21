@@ -51,7 +51,7 @@
             "reason": "internal 1: move name -> SFX file key map (lookup key)"
         },
         "src/app/core/services/crash-report/expected-network.ts": {
-            "count": 19,
+            "count": 20,
             "reason": "internal 14: Sentry degradation message prefixes matched to budget kinds; never rendered"
         },
         "src/app/core/services/crash-report/foreign-reports.ts": {
@@ -239,7 +239,7 @@
             "reason": "internal 1: move name passed to the move lookup"
         },
         "src/app/features/dungeon/lib/turn-system/floor-condition-type.ts": {
-            "count": 3,
+            "count": 4,
             "reason": "internal 3: move name compared with the move being resolved"
         },
         "src/app/features/dungeon/lib/turn-system/iq-skills.ts": {
@@ -251,7 +251,7 @@
             "reason": "internal 150: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/status-engine.ts": {
-            "count": 21,
+            "count": 22,
             "reason": "data-known 20: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
         },
         "src/app/features/dungeon/lib/turn-system/strike-inputs.ts": {
@@ -387,7 +387,7 @@
             "reason": "internal 26: mplog debug log; stays-english 14: desync reason: logged + reported, and shown as the {{reason}} param of dungeon.log.mp.desync / story.party.…"
         },
         "src/app/features/multiplayer/services/mp-event-log.service.ts": {
-            "count": 2,
+            "count": 4,
             "reason": "internal 2: Sentry connectivity report messages"
         },
         "src/app/features/multiplayer/services/party-link-health.service.ts": {
@@ -487,7 +487,7 @@
             "reason": "internal 8: sidecar validator problems; logged/tested only"
         },
         "src/app/features/town/lib/story-script/story-script-catalog.ts": {
-            "count": 713,
+            "count": 716,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-script/story-script-repeats.ts": {
@@ -610,6 +610,10 @@
             "count": 16,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/wiki-floor-loot.content.ts": {
+            "count": 41,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/wiki-friend-areas.content.ts": {
             "count": 41,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
@@ -627,7 +631,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1498,
+            "count": 1511,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {

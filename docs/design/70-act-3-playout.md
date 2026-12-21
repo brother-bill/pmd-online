@@ -1462,8 +1462,8 @@ Still owed after part 2, each staged on the square or over a painting then, and 
   (`vow-2`), as Vow 1 is, asked on the Vow page (`vow: true`,
   `story-vow-page.ts`, beside the story box), the Partner watching. It is
   still the party's vote. The pen is a stand-in, the text crawl's blip
-  (`vowPen`), until the real one is generated (Open items, "Sound,
-  generated").
+  (`vowPen`), until the real one is generated (Open items, "The Vow
+  pen's sound").
 - **Observatory map** (item 2): **since art pass 2 (2026-11-04)** the
   Observatory is a walkable region map (`ObservatoryScene`, the Northern
   Reach's Visit; `feature/region/observatory.png`, drawn after the A3-7a
@@ -2386,7 +2386,8 @@ the owner kept it on 2026-12-19 (doc 68's Open items, #5072).
 - #6487 done **The Vow UI** (item 13): Vow 2 is asked on the Vow page
   (`story-vow-page.ts`, beside the story box), as Vow 1 is; the screen is
   doc 68 §3.4's. The pen sound is a stand-in, the text crawl's blip
-  (`vowPen`); generating the real one is Open items' "Sound, generated".
+  (`vowPen`); generating the real one is Open items' "The Vow pen's
+  sound".
 - #6490 done **Story on the quest board** (item 15, A3-4b): the return jobs
   are four board jobs since 2026-12-15 (§14.1, "Return jobs"), and
   Charizard's letter and the OVERDUE charter are board notices with actions
@@ -2419,17 +2420,24 @@ the owner kept it on 2026-12-19 (doc 68's Open items, #5072).
   opens over Tyranitar walking off the summit painting, not over the
   square, since 2026-12-15 (§14.1, the summit).
 - #6495 done **Sound, wired** (item 18): since 2026-12-13. The ticket
-  closed with nothing generated; what is left is the next bullet.
-- none (proposed as a fleet ticket by job 10667) **Sound, generated** (item
-  18), with doc 71's and the Vow pen's: each
-  loop is a `shipped: false` row in `ambience-registry.ts` with its brief
-  and prompt, held under its scene's music (ducked, never replacing it):
-  the square skipping, Halfturn and the Observatory through their beats'
-  score rows (`story-score.config.ts`), and Temporal Tower, Spacial Rift
-  (the fabric tearing is in that loop), World Abyss, The Nightmare, Dark
-  Crater and Hidden Land through their Keeper scenes' `ambience`. Every
-  one is silent until its file is generated, uploaded and its row
-  flipped; the blizzard is `summit-wind`, which nothing claims (its row
-  carries the owner's windy track as music, which would replace A3-7e's
-  score), and the town's evening through the door of dusk (A3-2a) has no
-  mid-scene hook yet (Evensong's own beat holds that loop).
+  closed with nothing generated; the next bullet generated it.
+- #6495 done **Sound, generated** (item 18), with doc 71's: since
+  2026-12-20 every loop is on the CDN and its row in `ambience-registry.ts`
+  says `shipped: true` (`scripts/assets/cdn-keys.json` records each key),
+  held under its scene's music (ducked, never replacing it): the square
+  skipping, Halfturn and the Observatory through their beats' score rows
+  (`story-score.config.ts`), and Temporal Tower, Spacial Rift (the fabric
+  tearing is in that loop), World Abyss, The Nightmare, Dark Crater and
+  Hidden Land through their Keeper scenes' `ambience`. The owner generated
+  them with `pnpm run generate:story-sound` (every prompt word for word in
+  `scripts/audio/story-sound-briefs.ts`, each loop mastered to about
+  -25 LUFS) and uploaded them; each file has its row in
+  `public/asset-attribution/audio.json`. The blizzard is `summit-wind`,
+  shipped too, which nothing claims (its row carries the owner's windy
+  track as music, which would replace A3-7e's score), and the town's
+  evening through the door of dusk (A3-2a) plays no loop mid-scene by
+  design: Evensong's own beat holds that loop.
+- none (not one of #6495's 24 sounds; to be filed as its own ticket) **The
+  Vow pen's sound** (item 13): the Vow page's pen still plays the text
+  crawl's blip (`vowPen`, `sound/menu/Speak.mp3` in `ui-sfx.config.ts`)
+  as a stand-in, and no brief or generated file exists for it yet.

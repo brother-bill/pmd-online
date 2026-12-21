@@ -78,7 +78,7 @@ export type MapCursorThing =
     | 'buried'
     | 'trap'
     | 'wall'
-    /** Explored secondary terrain, named by the dungeon's kind (`secondaryTerrainFor`). */
+    /** Explored secondary terrain, named by the floor's kind (`secondaryTerrainFor`). */
     | 'water'
     | 'lava'
     | 'chasm'

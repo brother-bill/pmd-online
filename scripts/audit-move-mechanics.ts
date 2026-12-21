@@ -479,8 +479,10 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     hits: 'hits',
     boosts: 'stages',
     selfBoosts: 'self stages',
+    stageRider: 'stage rider',
     status: 'status',
     volatileStatus: 'volatile',
+    selfStatus: 'self status',
     recoil: 'recoil',
     drain: 'drain',
     crash: 'crash',
@@ -498,6 +500,7 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     breaksScreens: 'screen break',
     swapsBehind: 'teammate swap',
     allyHeal: 'teammate heal',
+    movedTargetStatus: 'moved-target status',
 };
 
 /** `range eos`, `cringe eos`: every field (and effect) whose value is not the dex fallback. */

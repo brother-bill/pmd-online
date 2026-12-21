@@ -1683,13 +1683,13 @@ export class KecleonShopDialogComponent {
             void this.reloadWares();
         } else {
             // Stock SIZE scales with team rank tier (doc 08 §3), never its prices
-            void this.save.getProfile().then(profile => {
-                const tier = rankForRp(profile.rankPoints).tier;
-                void this.reloadStock(tier);
-            });
+            this.save
+                .getProfile()
+                .then(profile => this.reloadStock(rankForRp(profile.rankPoints).tier))
+                .catch(this.crashReports.reportRejection('KecleonShop.stock'));
         }
         // Haggler IQ (doc 16): the team leader's skill sets the counter's mood
-        void this.save.getLeader().then(leader => {
+        this.save.getLeader().then(leader => {
             if (!leader) return;
             this.leader.set({
                 species: leader.species,
@@ -1706,7 +1706,7 @@ export class KecleonShopDialogComponent {
                     this.notice.set(this.say('story.shop.haggler'));
                 }
             }
-        });
+        }).catch(this.crashReports.reportRejection('KecleonShop.leader'));
         void this.refresh();
     }
 
@@ -2086,7 +2086,7 @@ export class KecleonShopDialogComponent {
         if (fresh.length === 0) return;
         for (const move of fresh) this.tmLearnersAsked.add(move);
         this.tmRoster ??= this.loadRoster();
-        void this.tmRoster.then(async roster => {
+        this.tmRoster.then(async roster => {
             if (!roster) return;
             const answers = await Promise.all(
                 fresh.map(async move => [move, await tmLearners(move, roster, undefined, this.learnsetCache)] as const),
@@ -2094,7 +2094,7 @@ export class KecleonShopDialogComponent {
             const next = new Map(this.tmLearners());
             for (const [move, learners] of answers) next.set(move, learners);
             this.tmLearners.set(next);
-        });
+        }).catch(this.crashReports.reportRejection('KecleonShop.tmLearners'));
     }
 
     private async loadRoster(): Promise<readonly PmdRosterEntry[] | null> {

@@ -401,3 +401,23 @@ export function drawnVariantId(
     const asked = standIn ? { ...want, form: base.split('/')[0] } : want;
     return pickSpriteVariant(manifestVariants(manifest), asked)?.id ?? base;
 }
+
+/**
+ * Whether `manifest` draws the Mega `want.mega` ('Mega', 'Mega-X', 'Mega-Y')
+ * in art of its own: the variant `drawnVariantId` picks for it is a Mega
+ * by its NAME (`variantTraits`), never by the CDN's flags. False when it
+ * falls back to the base species, as Mega Charizard Y and Mega Scizor do
+ * (`mega-sprite-sets.spec.ts`, the `no mega art` rows), which is what the
+ * dungeon log's `mega-no-art` line says out loud (#7348).
+ *
+ * A shiny whose Mega has only plain art still counts as drawn: it wears the
+ * plain Mega, so its look does change.
+ */
+export function drawsMegaArt(
+    manifest: SpriteVariantManifest,
+    want: { mega: string; shiny?: boolean },
+): boolean {
+    const id = drawnVariantId(manifest, { mega: want.mega, ...(want.shiny ? { shiny: true } : {}) });
+    const drawn = id === undefined ? undefined : manifest.variants[id];
+    return drawn !== undefined && variantTraits(drawn.metadata).mega;
+}
