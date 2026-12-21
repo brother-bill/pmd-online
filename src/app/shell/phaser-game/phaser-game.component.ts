@@ -4,6 +4,7 @@ import { SparArenaEntryService } from '../../features/multiplayer/services/spar-
 import { PartyInviteService } from '../../features/multiplayer/services/party-invite.service';
 import { PartyStoryListener } from '../../features/player-stories/services/party-story-listener';
 import { WorldRestartNoticeService } from '../../features/multiplayer/services/world-restart-notice.service';
+import { FriendMessagesService } from '../../features/multiplayer/services/friend-messages.service';
 import { PartyWorldOfferService } from '../../features/multiplayer/services/party-world-offer.service';
 import { TradePromptService } from '../../features/multiplayer/services/trade-prompt.service';
 import { PartyRejoinService } from '../../features/multiplayer/services/party-rejoin.service';
@@ -344,6 +345,10 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         inject(PartyInviteService).start();
         // And Zosma's restart notice: the relay can say it at any moment in town.
         inject(WorldRestartNoticeService).start();
+        // And Friends chat (doc 84 §4): a friend's direct message, or a new
+        // relay session that wants the friends token again, can come at any
+        // moment. Inert while "Friends can message me" is off (the default).
+        inject(FriendMessagesService).start();
         // And the town's "Your party is in Chertan" (doc 50 §7a.2): a party
         // split across two worlds is asked once, in town, whether to move.
         inject(PartyWorldOfferService).start();

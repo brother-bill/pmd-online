@@ -1353,6 +1353,7 @@ export class PartySessionService {
     private readonly _worldPeers = signal<ReadonlyMap<string, PeerPresence>>(new Map());
     private readonly _worldRoster = signal<readonly WorldRosterEntry[]>([]);
     private readonly _worldCafe = signal<WorldCafeServerFrame | null>(null);
+    private readonly _worldFriendsOnline = signal<readonly string[]>([]);
     private sendWorldPresenceAction?: (payload: Record<string, string | number>) => void;
     private sendWorldChatAction?: (payload: ChatPayload) => void;
     private sendWorldEmoteAction?: (payload: { move: string }) => void;
@@ -1440,6 +1441,30 @@ export class PartySessionService {
      * `onPartyInvite`: `ZosmaCafeService`, which reads the transitions.
      */
     onWorldCafe?: (cafe: WorldCafeServerFrame | null) => void;
+    /**
+     * Friends chat (doc 84 §4, `WorldRoom.friendsOnline`): the friends a
+     * direct message would reach right now, by account id as the wire
+     * carries it (a string). Empty with no world, after every drop of its
+     * socket, and until the relay has answered a `sendWorldFriends`.
+     * `FriendMessagesService` is its reader.
+     */
+    readonly worldFriendsOnline = this._worldFriendsOnline.asReadonly();
+    /**
+     * Raised once per `welcome` of the world held: a join, every reconnect,
+     * and a move or a name renewal that lands (a new session on the relay,
+     * which hands the seat over from the old one). The relay holds a
+     * `friends` frame only for the session that sent it, so the listener
+     * sends its token again on each. One listener: `FriendMessagesService`.
+     */
+    onWorldWelcome?: () => void;
+    /**
+     * A friend's direct message (the relay's `dm`): their account id and the
+     * payload still unparsed. Parsing it, and dropping one from anyone not
+     * on the friends list, is the listener's: `FriendMessagesService`.
+     */
+    onWorldDm?: (fromUserId: string, payload: unknown) => void;
+    /** A direct message to `toUserId` was not delivered (the relay's `dmRe`). One listener, as above. */
+    onWorldDmUnreachable?: (toUserId: string) => void;
     /**
      * The relay restarts in `ms` (its restart notice, `WorldRoom.onNotice`),
      * heard only while we stand in town: in a public room, not away in a
@@ -3060,6 +3085,19 @@ export class PartySessionService {
         room.onCafe = cafe => {
             if (isCurrentWorld()) this.setWorldCafe(cafe);
         };
+        // Friends chat (doc 84 §4): routed by account, so never logged with
+        // its words, and never filtered by room. A room new to us holds no
+        // `friends` frame of ours yet, so nobody is online through it.
+        this._worldFriendsOnline.set([]);
+        room.onFriendsOnline = ids => {
+            if (isCurrentWorld()) this._worldFriendsOnline.set(ids);
+        };
+        room.onDm = (from, payload) => {
+            if (isCurrentWorld()) this.onWorldDm?.(from, payload);
+        };
+        room.onDmUnreachable = to => {
+            if (isCurrentWorld()) this.onWorldDmUnreachable?.(to);
+        };
         room.onRecent = lines => {
             if (!isCurrentWorld()) return;
             const carried = lines.filter(line => worldCarriesChatKind((line.d as { k?: unknown }).k));
@@ -3274,6 +3312,35 @@ export class PartySessionService {
         return this.worldRoom?.sendCafe(frame) ?? false;
     }
 
+    /**
+     * Hand the world relay the player's friends token and their "Friends can
+     * message me" switch (doc 84 §4.1, `WorldRoom.sendFriends`). False when
+     * there is no world, or the frame did not leave (not welcomed yet: the
+     * next `onWorldWelcome` is the moment to send it).
+     */
+    sendWorldFriends(token: string, open: boolean): boolean {
+        return this.worldRoom?.sendFriends(token, open) ?? false;
+    }
+
+    /**
+     * A direct message to the friend whose account id is `toUserId` (doc 84
+     * §4.1, `WorldRoom.sendDm`). False when there is no world or the frame
+     * did not leave; a line the relay could not deliver comes back through
+     * `onWorldDmUnreachable`.
+     */
+    sendWorldDm(toUserId: string, payload: ChatPayload): boolean {
+        return this.worldRoom?.sendDm(toUserId, payload) ?? false;
+    }
+
+    /**
+     * Report a free-text line a friend sent in a direct message (doc 84 §4.2,
+     * `report { from }`): `fromUserId` is the account id their `dm` carried.
+     * False as `reportWorldLine`.
+     */
+    reportWorldDm(fromUserId: string, line: string): boolean {
+        return this.worldRoom?.report({ from: fromUserId }, line) ?? false;
+    }
+
     /** The party member a world peer id belongs to (their presence `wid`), or null — chat dedupe (§7a.4). */
     partyPeerForWorldId(worldPeerId: string): string | null {
         return this.peers().find(peer => peer.wid === worldPeerId)?.peerId ?? null;
@@ -3339,6 +3406,8 @@ export class PartySessionService {
                 this.setWorldInPresence(room.selfId ?? '', world?.id ?? '');
                 // A name changed while connecting, or while a move was out.
                 this.renewWorldNameIfSafe();
+                // A new relay session: it holds no `friends` frame yet.
+                this.onWorldWelcome?.();
                 return;
             }
             case 'connecting':
@@ -3422,6 +3491,7 @@ export class PartySessionService {
         this.eventLog.system('world', 'leave');
         room.onStatus = room.onRoster = room.onPeerJoin = room.onPeerLeave = null;
         room.onCafe = room.onNotice = room.onPresenceBatch = room.onRecent = null;
+        room.onFriendsOnline = room.onDm = room.onDmUnreachable = null;
         if (this.worldTouch) clearInterval(this.worldTouch);
         this.worldTouch = undefined;
         this.releaseWorldAwayPin();
@@ -3445,6 +3515,7 @@ export class PartySessionService {
         this._worldPeers.set(new Map());
         this._worldRoster.set([]);
         this.setWorldCafe(null);
+        this._worldFriendsOnline.set([]);
         this.setWorldInPresence('', '');
     }
 

@@ -8110,6 +8110,33 @@ export const BALANCE = {
         cacheMs: 30_000,
     },
     /**
+     * Friends chat (doc 84 §4, `FriendMessagesService`): direct messages
+     * between mutual friends through the Zosma relay.
+     *
+     *  - `tokenRefreshMarginS`: a new friends token is fetched this long
+     *    before the last one expires (`WORLD_FRIENDS_TOKEN_TTL_S`, 900 s), so
+     *    the relay never holds an expired one, which reads as no friends at
+     *    all. About two minutes (doc 84 §4.1).
+     *  - `tokenTimeoutMs`: the token fetch (`POST /pmd/world/friends-token`),
+     *    one api-time hop, as the world ticket's.
+     *  - `tokenRetryMs`: after a fetch that got no token (offline, a 5xx, a
+     *    429), the next try. A refusal that is an answer (signed out, no
+     *    consent, a ban) is not retried until the next `welcome`. One a
+     *    minute keeps well inside the route's own bucket
+     *    (`world-friends-token`, 120 an hour).
+     *  - `historyLinesPerFriend` and `historyMaxConversations`: the local
+     *    history's bounds (doc 84 §4.4, `DmHistory`): past 100 lines a
+     *    conversation drops its oldest, and a 31st conversation drops the
+     *    least recently active one whole.
+     */
+    friendMessages: {
+        tokenRefreshMarginS: 120,
+        tokenTimeoutMs: 8_000,
+        tokenRetryMs: 60_000,
+        historyLinesPerFriend: 100,
+        historyMaxConversations: 30,
+    },
+    /**
      * The Guild Roll (doc 87 §6), the right-hand board in the Lampkeepers'
      * hall (`GuildRollService`, `/pmd/guilds/*`).
      *
