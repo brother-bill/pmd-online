@@ -182,6 +182,7 @@ function mountMinimap(opts: { heldItem?: string; explored?: string[]; buried: { 
                     minimapStairs: signal([]),
                     minimapItems: items,
                     minimapTraps: signal([]),
+                    minimapHiddenTraps: signal([]),
                     minimapBuried: buried,
                     downedTeammates: signal([]),
                 },

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { StoryStateService } from '../../../../story/services/story-state.service';
+import { partnerVariantKeys } from '../../../../story/lib/story-script';
 import { STORY_SCRIPT, scriptRows } from '../../../../town/lib/story-script/story-script-catalog';
 import { pointForScene } from '../../../lib/story-script/script-points';
 import type { ScriptRow, ScriptSection, ScriptSpeaker } from '../../../../town/lib/story-script/story-script-catalog';
@@ -324,7 +325,10 @@ export class StoryScriptReaderComponent {
         const speaker: ScriptSpeaker | null = row.kind === 'option' ? null : row.speaker;
         const lineParams = row.kind === 'line' && row.params ? { ...params, ...row.params } : params;
         // A Partner line tries the species variant first, like StoryScript.partner.
-        const variant = speaker === 'partner' && partnerSpecies ? this.lookup(`${row.key}.species_${slug(partnerSpecies)}`, lineParams) : null;
+        const variant =
+            speaker === 'partner' && partnerSpecies
+                ? partnerVariantKeys(row.key, partnerSpecies).reduce<string | null>((found, key) => found ?? this.lookup(key, lineParams), null)
+                : null;
         const text = variant ?? this.lookup(row.key, lineParams);
         return {
             kind: row.kind,
@@ -362,8 +366,4 @@ export class StoryScriptReaderComponent {
             return null;
         }
     }
-}
-
-function slug(species: string): string {
-    return species.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 }

@@ -39,14 +39,6 @@ export interface LookalikeDeps {
 }
 
 /**
- * The belly the Gravelyrock fills: Explorers of Sky's Fullness +11 (the
- * Mystery Dungeon Wiki's item page), where its registry row carries 10.
- * The registry is the lookalike-data block's file, so the number is put
- * right here and read in place of `effect.belly`.
- */
-export const GRAVELYROCK_BELLY = 11;
-
-/**
  * Run a lookalike's effect on `target`. `user` is who used or threw it: the
  * same body for a bag use (the bag's eater, `useItem`), the thrower for a
  * hit. True when the item is spent.
@@ -107,8 +99,10 @@ export function runLookalikeEffect(
             // persists `ITEM_IQ_GAIN` through `SaveService.applyGummiIq`,
             // whose `gummiGainFor` asks the same species gate (`pmd-gummi.ts`)
             // and says the rise; a seeded run writes nothing.
-            const gained = deps.store.restoreBelly(GRAVELYROCK_BELLY);
-            say('dungeon.log.item.heal-belly', { name: who(target), item, amount: GRAVELYROCK_BELLY });
+            // The belly is the row's `belly`, Explorers of Sky's Fullness +11
+            // (the Mystery Dungeon Wiki's item page), for every eater.
+            const gained = deps.store.restoreBelly(effect.belly);
+            say('dungeon.log.item.heal-belly', { name: who(target), item, amount: effect.belly });
             const raised = gained === 0 ? deps.store.raiseMaxBelly(effect.maxBellyRaise) : 0;
             if (raised > 0) say('dungeon.log.item.max-belly-raised', { amount: raised });
             if (isOneOfSpecies(target.speciesName, effect.species)) {

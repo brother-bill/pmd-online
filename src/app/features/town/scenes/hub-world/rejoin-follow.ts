@@ -50,7 +50,7 @@ export function classifyRejoinFollow(
  * points not banked yet, a café meal (its buff's floors counted from the
  * party's floor).
  * What belongs to the saved FLOOR (the looted tiles, its clock, a robbed
- * shop's hostility) only comes back when that is still the party's floor;
+ * shop's hostility, the shinies knocked out on it) only comes back when that is still the party's floor;
  * a different floor is new ground to us, and its state is the host's.
  */
 export function ownRunResume(parked: PmdRunState, partyFloor: number): RunResume {
@@ -83,7 +83,37 @@ export function ownRunResume(parked: PmdRunState, partyFloor: number): RunResume
                   shopHostile: parked.shopHostile,
                   lootedTiles: parked.lootedTiles,
                   trapUses: parked.trapUses,
+                  // Its knocked-out shinies too; the coat salt is the run
+                  // start's (`RunStartPayload.coatSalt`), the party's.
+                  ...(parked.coatsTaken?.length ? { coatsTaken: parked.coatsTaken } : {}),
               }
             : {}),
     };
+}
+
+/**
+ * How the square takes a party member's live `runStart` (doc 52 §6, owner
+ * 2026-12-19).
+ *
+ * - `follow`: on the spot, as the square always has. A fresh start (no
+ *   `floor`) is the party setting off from the gate beside us, and a resume
+ *   of a run we were IN (`own`: our own parked copy of it) is our run coming
+ *   back, so going with it is going back, not leaving.
+ * - `ask`: the Follow / Stay prompt every other town map asks
+ *   (`TownRunFollow`). A resume (`floor` is set only by a resume) of a run we
+ *   were not in is somebody else's expedition picking up again, on a floor
+ *   of theirs, and we are not pulled into it.
+ *
+ * A resume where we hold a DIFFERENT parked run there (`other`) follows: the
+ * follow's own question ("bank its items and follow, or stay behind") is the
+ * invite, and asking Follow / Stay first would ask the same thing twice.
+ */
+export type SquareRunStartWay = 'follow' | 'ask';
+
+export function squareRunStartWay(
+    plan: RejoinFollowPlan,
+    run: Pick<RunStartPayload, 'floor'>,
+): SquareRunStartWay {
+    if (run.floor === undefined) return 'follow';
+    return plan.kind === 'none' ? 'ask' : 'follow';
 }

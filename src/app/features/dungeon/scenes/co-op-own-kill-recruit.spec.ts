@@ -34,7 +34,7 @@ const flush = async () => {
     for (let i = 0; i < 6; i++) await Promise.resolve();
 };
 
-function harness(enemyTraits: { isBoss?: boolean } = {}) {
+function harness(enemyTraits: { isBoss?: boolean; spotSeed?: number } = {}) {
     const timers: { at: number; run: () => void }[] = [];
     let now = 0;
     const engineStore = {
@@ -142,6 +142,13 @@ describe('our own host-resolved kill on a co-op floor asks the recruit question 
                 shiny: true,
             },
         ]);
+    });
+
+    it("keeps a wild Spinda's spots on the offer, as the solo roll does", async () => {
+        const { scene, offers, finishFaint } = harness({ spotSeed: 0x5eed });
+        call(scene, 'takeTeammateKill', ENEMY, SELF, [SELF]);
+        await finishFaint();
+        expect(offers[0]?.spotSeed).toBe(0x5eed);
     });
 
     it("a teammate's kill asks us nothing: the wild is theirs to recruit", async () => {

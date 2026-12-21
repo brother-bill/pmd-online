@@ -64,6 +64,16 @@ describe('storage pools (doc 57)', () => {
                 expect(storagePoolFor(id), id).toBe('kangaskhan');
             }
         });
+
+        it('files every exclusive item under Kangaskhan, one space a copy (doc 88 §6)', () => {
+            const exclusive = Object.values(ITEM_REGISTRY).filter(def => def.category === 'exclusive');
+            expect(exclusive.length).toBeGreaterThan(600);
+            for (const def of exclusive) {
+                expect(storagePoolFor(def.id), def.id).toBe('kangaskhan');
+                expect(storageFirst(def.id), def.id).toBe(false);
+                expect(storageCost(def.id, 3), def.id).toBe(3);
+            }
+        });
     });
 
     describe('storageCost', () => {

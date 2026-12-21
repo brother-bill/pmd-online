@@ -1,9 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import GUILD_HALL from '../../../../../../public/maps/guild-hall.json';
+import GUILD_HALL_OBSTACLES from '../../../../../testing/fixtures/guild-hall-obstacles.json';
 import { readDistrictMap, type TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
-import { arrivalPoint, districtExitRects } from '../../../../core/scenes/district-kit/district-descriptor';
+import { arrivalPoint, districtCacheKey, districtExitRects } from '../../../../core/scenes/district-kit/district-descriptor';
+import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
+import { districtTexturePrefixes } from '../../../../shared/lib/rendering/district-texture-budget';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { LOADING_PLACE_KEYS, loadingTitleFor } from '../../../../shared/config/loading-titles';
@@ -19,10 +22,21 @@ import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import {
     GUILD_HALL_DESCRIPTOR,
     GUILD_HALL_IMAGE,
+    GUILD_HALL_NAMES_MARKS,
     GUILD_HALL_STATIONS,
     GUILD_HALL_ZONE_ID,
     SENTRET_GREETINGS,
 } from './guild-hall-stations';
+import {
+    drawGuildHallStairFoot,
+    GUILD_HALL_LADDER,
+    GUILD_HALL_STAIR_FOOT,
+    GUILD_HALL_STAIR_FOOT_TEXTURE,
+    queueGuildHallStairFoot,
+    type PaintingOverlayArt,
+    type StairFootImage,
+    type StairFootScene,
+} from './guild-hall-stair-foot';
 import { HUB_DESCRIPTOR } from '../hub-world/square-stations';
 import { SQUARE_GUILD_STAIRS_ARRIVAL, SQUARE_V5_GUILD_STAIRS } from '../hub-world/square-guild-stairs';
 import { v5Stations } from '../hub-world/square-v5-layout';
@@ -182,5 +196,99 @@ describe('the hall is a town map (R83)', () => {
         // Not a region's `region:<id>` and not a friend area's slug.
         expect(GUILD_HALL_ZONE_ID).not.toMatch(/^region:/);
         expect(ZONE_REGISTRY.some(row => row.slug === GUILD_HALL_ZONE_ID)).toBe(false);
+    });
+});
+
+describe("the stairs' foot in the ladder alcove (doc 87 §3.5.4)", () => {
+    const published: PaintingOverlayArt = { ...GUILD_HALL_STAIR_FOOT, shipped: true };
+
+    /** The hall's scene as the foot sees it: its loader, its textures, and what it adds. */
+    function stage(held: boolean) {
+        const textures = new Set(held ? [GUILD_HALL_STAIR_FOOT_TEXTURE] : []);
+        const image: StairFootImage & { origin?: [number, number]; depth?: number } = {
+            setOrigin(x, y) {
+                image.origin = [x, y];
+                return image;
+            },
+            setDepth(depth) {
+                image.depth = depth;
+                return image;
+            },
+        };
+        const scene = {
+            textures: { exists: (key: string) => textures.has(key) },
+            load: { image: vi.fn<(key: string, url: string) => unknown>() },
+            add: { image: vi.fn<(x: number, y: number, key: string) => StairFootImage>(() => image) },
+        } satisfies StairFootScene;
+        return { scene, image };
+    }
+
+    it('waits on the upload: until it is published nothing is asked for or drawn, and the painting stands as it is', () => {
+        expect(GUILD_HALL_STAIR_FOOT.file).toBe('feature/district/guild-hall-stair-foot.png');
+        expect(GUILD_HALL_STAIR_FOOT.shipped).toBe(false);
+        const { scene } = stage(false);
+        expect(queueGuildHallStairFoot(scene, path => `https://cdn.test/${path}`)).toBe(false);
+        expect(scene.load.image).not.toHaveBeenCalled();
+        expect(drawGuildHallStairFoot(scene)).toBeNull();
+        expect(scene.add.image).not.toHaveBeenCalled();
+    });
+
+    it('once published, loads its sheet as the hall\'s own art and lays it over the painting, under everyone', () => {
+        const { scene } = stage(false);
+        expect(queueGuildHallStairFoot(scene, path => `https://cdn.test/${path}`, published)).toBe(true);
+        expect(scene.load.image).toHaveBeenCalledWith(GUILD_HALL_STAIR_FOOT_TEXTURE, 'https://cdn.test/feature/district/guild-hall-stair-foot.png');
+        // In the hall's texture namespace, so the budget sweep counts it as this map's.
+        const prefixes = districtTexturePrefixes(districtCacheKey(GUILD_HALL_DESCRIPTOR));
+        expect(prefixes.some(prefix => GUILD_HALL_STAIR_FOOT_TEXTURE.startsWith(prefix))).toBe(true);
+
+        const loaded = stage(true);
+        expect(drawGuildHallStairFoot(loaded.scene, published)).toBe(loaded.image);
+        expect(loaded.scene.add.image).toHaveBeenCalledWith(306, 28, GUILD_HALL_STAIR_FOOT_TEXTURE);
+        expect(loaded.image.origin).toEqual([0, 0]);
+        // Over the painting, under the props and every body that stands.
+        expect(loaded.image.depth).toBe(DISTRICT_DEPTHS.patch);
+        expect(loaded.image.depth).toBeGreaterThan(DISTRICT_DEPTHS.below);
+        expect(loaded.image.depth).toBeLessThan(DISTRICT_DEPTHS.prop);
+        // Held already (a second visit): nothing fetched again.
+        expect(queueGuildHallStairFoot(loaded.scene, path => path, published)).toBe(false);
+        expect(loaded.scene.load.image).not.toHaveBeenCalled();
+    });
+
+    it('draws nothing when its published sheet failed to load: the ladder, never a missing-texture box', () => {
+        const { scene } = stage(false);
+        expect(drawGuildHallStairFoot(scene, published)).toBeNull();
+        expect(scene.add.image).not.toHaveBeenCalled();
+    });
+
+    it("hides the painting's ladder: the sheet covers it, top to foot, inside the alcove (x 306 to 360)", () => {
+        const { x, y, size } = GUILD_HALL_STAIR_FOOT;
+        const ladder = GUILD_HALL_LADDER;
+        expect(x).toBe(306);
+        expect(x + size.w).toBe(360);
+        expect(ladder.x).toBeGreaterThanOrEqual(x);
+        expect(ladder.y).toBeGreaterThanOrEqual(y);
+        expect(ladder.x + ladder.w).toBeLessThanOrEqual(x + size.w);
+        expect(ladder.y + ladder.h).toBeLessThanOrEqual(y + size.h);
+        // On the painting, and on the room's back wall above Ampharos's mark at the alcove's foot.
+        expect(x + size.w).toBeLessThanOrEqual(hall.widthPx);
+        expect(y + size.h).toBeLessThanOrEqual(GUILD_HALL_NAMES_MARKS.ampharos.at.y);
+    });
+
+    it('is art only: it lies inside the walled-off back of the room, so the obstacle fixture is unchanged', () => {
+        const { x, y, size } = GUILD_HALL_STAIR_FOOT;
+        // The fixture is the map's colliders, frozen: one solid rect holds the whole sheet.
+        expect(GUILD_HALL_OBSTACLES.source).toBe('public/maps/guild-hall.json');
+        expect([GUILD_HALL_OBSTACLES.mapWidth, GUILD_HALL_OBSTACLES.mapHeight]).toEqual([hall.widthPx, hall.heightPx]);
+        const holding = GUILD_HALL_OBSTACLES.colliders.filter(
+            rect => rect.x <= x && rect.y <= y && rect.x + rect.w >= x + size.w && rect.y + rect.h >= y + size.h,
+        );
+        expect(holding).toEqual([{ kind: 'rect', x: 0, y: 0, w: 696, h: 184 }]);
+        // No station, spawn or exit of the hall is under it.
+        const inside = (point: { x: number; y: number }) =>
+            point.x >= x && point.x < x + size.w && point.y >= y && point.y < y + size.h;
+        expect(GUILD_HALL_STATIONS.filter(station => inside(station))).toEqual([]);
+        expect(inside(GUILD_HALL_DESCRIPTOR.spawnDefault)).toBe(false);
+        const exit = GUILD_HALL_DESCRIPTOR.exits['grounds'].rect!;
+        expect(exit.y).toBeGreaterThan(y + size.h);
     });
 });

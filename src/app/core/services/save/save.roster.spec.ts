@@ -10,6 +10,7 @@ import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
 import { RosterIdentityService } from './roster-identity.service';
 import { createRosterStats } from '../../../features/dungeon/lib/turn-system/entity-stats-factory';
 import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
+import { hourFormFixedFlag } from '../../../shared/config/hour-form-rule';
 
 const entry = (overrides: Partial<PmdRosterEntry> = {}): PmdRosterEntry => ({
     id: 'pikachu-1',
@@ -390,6 +391,19 @@ describe('SaveService — adopting the register uuid (doc 28 §1)', () => {
 
         await save.adoptRegisteredId('partner-local', 'uuid-partner', '2026-09-10T12:00:00.000Z');
         expect((await save.getProfile()).partnerRosterId).toBe('uuid-partner');
+    });
+
+    it('moves a Lycanroc\'s spent change of form with the id, so registering never gives it back (owner 2026-12-19)', async () => {
+        const { save } = setup(
+            [entry({ id: 'lycanroc-local', species: 'Lycanroc-Midnight', dexNo: 745 })],
+            profile({ storyFlags: { [hourFormFixedFlag('lycanroc-local')]: true, 'other-flag': true } }),
+        );
+
+        await save.adoptRegisteredId('lycanroc-local', 'uuid-lycanroc', '2026-12-20T12:00:00.000Z');
+        expect((await save.getProfile()).storyFlags).toEqual({
+            [hourFormFixedFlag('uuid-lycanroc')]: true,
+            'other-flag': true,
+        });
     });
 
     it('is a no-op for a Pokémon freed while the mint was in flight', async () => {

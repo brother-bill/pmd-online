@@ -12,6 +12,7 @@ import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 import { logText } from '../../../../../testing/log-text';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import { fakeDatabaseService } from '../../../../core/services/database/database.testing';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -76,6 +77,8 @@ describe('the item wheel on its own (fakes around it)', () => {
             choose: (keyboard: string, gamepad: string, touchText = '') =>
                 touch ? touchText : device === 'gamepad' ? gamepad : keyboard,
         };
+        /** Whether a pager (the quick strip, the requests card) holds focus: who a pull would page. */
+        const pagerFocused = signal(false);
         const store = {
             dungeonActive: () => true,
             isPlayerTurn: () => true,
@@ -101,6 +104,7 @@ describe('the item wheel on its own (fakes around it)', () => {
                 { provide: DungeonActionService, useValue: { submitAction: vi.fn() } },
                 { provide: SceneService, useValue: { getCurrentScene: () => null } },
                 { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
+                { provide: PageOwnerService, useValue: { active: () => (pagerFocused() ? { element: document.body } : null) } },
                 { provide: InputDeviceService, useValue: inputDevice },
                 {
                     provide: TranslationService,
@@ -142,7 +146,7 @@ describe('the item wheel on its own (fakes around it)', () => {
         const itemOpen = () => itemHost.querySelector('.wheel') !== null;
         const moveOpen = () => moveHost.querySelector('.wheel') !== null;
         const spoke = (slot: number) => itemHost.querySelector<HTMLButtonElement>(`.spoke[data-quick-slot="${slot}"]`)!;
-        return { send, actionFor, registered, pressed, flag, groundMenuOpen, itemHost, itemOpen, moveOpen, spoke, render, inputDevice };
+        return { send, actionFor, registered, pressed, flag, groundMenuOpen, pagerFocused, itemHost, itemOpen, moveOpen, spoke, render, inputDevice };
     }
 
     describe('RT opens it, LT the move wheel, never both', () => {
@@ -177,6 +181,31 @@ describe('the item wheel on its own (fakes around it)', () => {
             expect(view.flag(), 'the move wheel still holds it').toBe(true);
             view.send('moveWheelHold', 'up');
             expect(view.flag()).toBe(false);
+        });
+
+        /**
+         * Doc 86 §2.4, §6 row 5: one pull, one meaning. With focus in a
+         * pager outside HUD focus mode (a screen reader moved it there, or a
+         * cell got focus back after its menu), LT and RT page it and open no
+         * wheel; with focus back on the game they open the wheels again.
+         */
+        it('neither trigger opens a wheel while a pager holds focus, in focus mode or out of it', () => {
+            const view = setup();
+            view.pagerFocused.set(true);
+            view.send('moveWheelHold', 'down');
+            view.send('itemWheelHold', 'down');
+            expect(view.moveOpen()).toBe(false);
+            expect(view.itemOpen()).toBe(false);
+            expect(view.flag(), 'no wheel holds the input').toBe(false);
+            view.send('moveWheelHold', 'up');
+            view.send('itemWheelHold', 'up');
+
+            view.pagerFocused.set(false);
+            view.send('itemWheelHold', 'down');
+            expect(view.itemOpen()).toBe(true);
+            view.send('itemWheelHold', 'up');
+            view.send('moveWheelHold', 'down');
+            expect(view.moveOpen()).toBe(true);
         });
 
         it('releasing RT without a pick closes it and does nothing', async () => {

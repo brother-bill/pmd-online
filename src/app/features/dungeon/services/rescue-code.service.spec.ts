@@ -1,13 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { RescueCodeService, dexNoForSpecies } from './rescue-code.service';
-import { RESCUE_REWARD_RP, rescueCodeFrom, rescueJobIdFrom } from './rescue.service';
+import { rescueCodeFrom, rescueJobIdFrom, rescueRewardRp } from './rescue.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import type { PmdMissionDoc } from '../../../core/services/database/database.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from './dungeon-run.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
-import { SaveService } from '../../../core/services/save/save.service';
+import { SaveService, type MissionAcceptance } from '../../../core/services/save/save.service';
 import { SceneService } from '../../../core/services/scene/scene.service';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { RescueOfferEscrowService } from '../../../core/services/save/rescue-offer-escrow.service';
@@ -67,7 +67,7 @@ function harness(
     const states = [...(seed.states ?? [])];
     const missions: Mission[] = [];
     const unlocked = seed.unlocked ?? 104;
-    let acceptResult: 'accepted' | 'full' | 'duplicate' | 'expedition' = 'accepted';
+    let acceptResult: MissionAcceptance = 'accepted';
 
     const db = {
         listRunStates: async () => states.map(s => ({ ...s })),
@@ -224,20 +224,28 @@ describe('taking on a rescue from a code', () => {
         expect(mission.type).toBe('rescue');
         expect(mission.dungeonId).toBe(MT_THUNDER.id);
         expect(mission.target).toBe('Lucario');
-        expect(mission.reward.rp).toBe(RESCUE_REWARD_RP);
+        expect(mission.reward.rp).toBe(rescueRewardRp(mission.targetFloor));
         // Paid the same ladder a board rescue pays
         expect(mission.reward.item).toBeTruthy();
         // The thank-you only exists on the board path — nothing to settle here
         expect(mission.reward.bonusItem).toBeUndefined();
     });
 
-    it('puts the marker on a floor the mission contract can hold', async () => {
-        const code = sos({ dungeonId: 'sky-tower', floorNumber: 17 }, 'Rayquaza');
+    // Player report 2026-12-15: every rescue stood on B5F at most.
+    it.each([
+        ['sky-tower', 17, 17],
+        ['silent-chasm', 40, 40],
+        // A boss-floor collapse (Tiny Woods is three floors) stands on the last regular floor.
+        ['tiny-woods', 4, 3],
+    ])('puts the marker of a %s code for floor %i on B%iF', async (dungeonId, floorNumber, expected) => {
+        const code = sos({ dungeonId, floorNumber }, 'Rayquaza');
         const kit = harness();
         const reading = kit.codes.read(code);
         if (!reading.ok) throw new Error('unreadable');
-        await kit.codes.acceptSosCode(reading);
-        expect(kit.missions[0].targetFloor).toBe(5);
+        expect(reading.code.floor).toBe(floorNumber);
+        expect(await kit.codes.acceptSosCode(reading)).toBe('accepted');
+        expect(kit.missions[0].targetFloor).toBe(expected);
+        expect(kit.missions[0].reward.rp).toBe(rescueRewardRp(expected));
     });
 
     it('will not send you somewhere you have not unlocked', async () => {
@@ -261,10 +269,12 @@ describe('taking on a rescue from a code', () => {
     it('passes the save layer’s own refusals straight through', async () => {
         const code = sos();
         const kit = harness();
-        kit.refuseWith('full');
-        const reading = kit.codes.read(code);
-        if (!reading.ok) throw new Error('unreadable');
-        expect(await kit.codes.acceptSosCode(reading)).toBe('full');
+        for (const refusal of ['full', 'rescues-full'] as const) {
+            kit.refuseWith(refusal);
+            const reading = kit.codes.read(code);
+            if (!reading.ok) throw new Error('unreadable');
+            expect(await kit.codes.acceptSosCode(reading)).toBe(refusal);
+        }
     });
 
     it('refuses an all-clear code offered as a job', async () => {

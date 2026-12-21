@@ -295,6 +295,8 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         ...optional('cafeMeal', cafeMealOf(value['cafeMeal'])),
         ...optional('storyDescentBeat', storyDescentBeatOf(value['storyDescentBeat'])),
         ...optional('storyGuest', storyGuestOf(value['storyGuest'])),
+        ...optional('coatSalt', wholeIn(value['coatSalt'], 1, 0x7fffffff)),
+        ...optional('coatsTaken', coatsTakenOf(value['coatsTaken'])),
         updatedAt,
     };
 }
@@ -390,8 +392,11 @@ function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
         cafeMeal: row.cafeMeal,
         storyDescentBeat: row.storyDescentBeat,
         storyGuest: row.storyGuest,
+        coatSalt: row.coatSalt,
+        coatsTaken: row.coatsTaken,
     };
-    const { lootedTiles: _tiles, trapUses: _traps, ...floorless } = whole;
+    // The shinies knocked out on the floor are the floor's, as its loot is.
+    const { lootedTiles: _tiles, trapUses: _traps, coatsTaken: _taken, ...floorless } = whole;
     // The story guest is floor vitals too, so it goes with the party's.
     const { pitParty: _copies, party: _vitals, storyGuest: _guest, ...bare } = floorless;
     // JSON's own view of each: an `undefined` field is no field.
@@ -421,6 +426,8 @@ type ParkedRunDetail = Partial<
         | 'cafeMeal'
         | 'storyDescentBeat'
         | 'storyGuest'
+        | 'coatSalt'
+        | 'coatsTaken'
     >
 >;
 
@@ -472,6 +479,9 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         ...optional('cafeMeal', cafeMealOf(detail['cafeMeal'])),
         ...optional('storyDescentBeat', storyDescentBeatOf(detail['storyDescentBeat'])),
         ...optional('storyGuest', storyGuestOf(detail['storyGuest'])),
+        // A record with no seed of its own rebuilds other floors: their coats are new too.
+        ...optional('coatSalt', finite(detail['runSeed']) === undefined ? undefined : wholeIn(detail['coatSalt'], 1, 0x7fffffff)),
+        ...optional('coatsTaken', finite(detail['runSeed']) === undefined ? undefined : coatsTakenOf(detail['coatsTaken'])),
     };
 }
 
@@ -592,4 +602,15 @@ function storyGuestOf(value: unknown): PmdRunStoryGuest | null | undefined {
         moveLinks = links as boolean[];
     }
     return { id, level, hp, maxHp, moves, pp: pp as number[], ...(moveLinks ? { moveLinks } : {}) };
+}
+
+/**
+ * The coat draws knocked out on the parked floor (owner 2026-12-19), read
+ * the way `pmdRunStateSchema` bounds them; a list that does not read whole
+ * is undefined, so the row reads as one with none taken.
+ */
+function coatsTakenOf(value: unknown): number[] | undefined {
+    if (!Array.isArray(value) || value.length > 256) return undefined;
+    const draws = value.map(draw => wholeIn(draw, 0, 100000));
+    return draws.every((draw): draw is number => draw !== undefined) ? draws : undefined;
 }

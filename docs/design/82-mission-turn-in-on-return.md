@@ -20,7 +20,9 @@ board reads back in its "Turned in" section and on the daily tab (§9). Finished
 **rescues** had already turned in by themselves since the owner's pass of
 2026-12-06 (#5785), with their reward scenes back to back, and are not in
 the summary: that pass supersedes the rescue rows §3 and §4 planned. Not yet
-on `main`: the e2e journey (§11).
+on `main`: the e2e journey (§11). Since 2026-12-19 (owner) every paid
+job, daily or quest, plays its own reward scene at the arrival, with its
+handout and one Skip for the batch (§3), before the summary.
 
 **Recommendation, in one paragraph** (as planned, with what shipped in
 brackets). Claim automatically, in the square, as a new step of
@@ -113,7 +115,7 @@ the square anyway.
 | 5 | **Finished rescues** (`turnInRescues`, owner 2026-12-06): paid, reward scenes back to back, rank-ups; a code rescue's all-clear code dialog | superseded §3/§4's rescue rows |
 | 6 | Rescue thank-yous | — |
 | 7 | Gift arrivals | — |
-| **8** | **Finished daily jobs and story quests** (`turnInFinishedJobs`, `ArrivalTurnInService`): the server words, the quests' scenes, the summary, rank-ups | new (#6955) |
+| **8** | **Finished daily jobs and story quests** (`turnInFinishedJobs`, `ArrivalTurnInService`): the server words, one reward scene per paid job (with its handout, one Skip for the batch), the summary, rank-ups | new (#6955); every job's scene 2026-12-19 |
 | 9 | Owed-grant drain (`grants.drain({ interactive: true })`) | now also places the jobs' items |
 | 10 | Eggs: owed egg items, the "can hatch" notice | — |
 | 11 | Old Well and lantern wall, then the story beat (`maybePlayStoryCutscenes`) | — |
@@ -219,14 +221,40 @@ idempotent, after the payout's commit): `return-shell` records
   set. Replaying an outro the player may have heard is worse than losing one
   they were in the middle of.
 - **Flags are written in the same commit as the money** (§6).
-- **Scene shape at the arrival:** the client (and, for a rescue quest, the
+- **Scene shape at the arrival** (owner 2026-12-19, replacing the
+  handout-free scene of #6955): the client (and, for a rescue quest, the
   Pokémon brought home) walks up, the outro is read, the client says thank
-  you, and they walk off. The handout (the reward list and jingle) is left
-  out, because the summary (§8) shows every reward once:
-  `claimRewardScene(..., { handout: false })`. One scene per quest, oldest
-  first (`compareMissionAge`). A return rarely carries more than one
-  finished quest: every quest has its own dungeon, and a party advances one
-  story quest per expedition (`conflictingStoryMissions`).
+  you, then hands that quest's rewards over one press at a time (money,
+  items, rank points, with the ding and the jingle), and they walk off: the
+  same `claimRewardScene` the board's Claim plays. The summary (§8) still
+  totals every reward after the scenes. A return rarely carries more than
+  one finished quest: every quest has its own dungeon, and a party advances
+  one story quest per expedition (`conflictingStoryMissions`).
+- **Daily jobs get a scene too** (owner 2026-12-19: "When auto claiming,
+  it should cycle through the thank yous from all the pokemon related to
+  those missions. the idea is for players to click through their rewards").
+  Before, `claimRewardScene` returned none for a daily job and the arrival
+  listed it in the summary alone. Now each paid daily job plays the quest's
+  shape without an outro: its client (`mission.client`) thanks the team in
+  one of four lines (`story.reward.thanks.daily.1`–`4`, picked by the job's
+  id with `dailyThanksKey`, so three jobs turned in together do not read
+  alike), the Pokémon rescued stands beside them on a rescue notice
+  (`mission.target`), and the client hands over the job's money, item, a
+  top-rank notice's treasure and its rank points. The Egg and a vault
+  credit stay summary lines. The bulletin board's Claim plays the same
+  scene for a daily job (it used to keep the board open with its notice
+  line), so both paths match.
+- **One scene per paid job, oldest first** (`compareMissionAge`), daily
+  jobs and story quests in one run. The scenes are presentation: every job
+  was paid by `turnInAll` before the first scene, no scene carries a
+  `grant`, and a reload during them loses the show, not the reward.
+- **One Skip for the batch.** Every box of every scene carries a Skip
+  button (`StorySceneSkip`, a `libGameBtn` in the story box: Tab and
+  Enter or Space, a click, or the pad's START while the box has focus).
+  Pressed, it ends the current scene where it is (no further handout and
+  no flourish) and no later scene of the batch plays; the summary and the
+  rank-ups follow as usual. A player turning in eight jobs is never made to
+  sit through all eight.
 - **Lastlight's quests turn in in the square too.** Kirlia's two quests
   (`board: 'lastlight'`, doc 71 §15 item 16) are offered only on Lastlight's
   own board, but once finished they are turned in on the next quiet entry
@@ -416,8 +444,10 @@ plan does not make it worse.
 2. The square fades in. Finished rescues are paid and play their scenes
    (step 5). Then, if a daily job or story quest is finished, a notice says
    the jobs are being turned in while the server words come back.
-3. **One reward scene per story quest**, oldest job first: the client
-   walks up, the outro, the thank-you (no handout).
+3. **One reward scene per paid job** (daily jobs and story quests), oldest
+   job first: the client walks up, a quest's outro, the thank-you, then the
+   job's rewards handed over one press at a time (§3). One Skip, on every
+   box, ends the batch and goes straight to the summary.
 4. **One summary panel**, "Jobs turned in"
    (`TurnInSummaryDialogComponent`, `features/town/ui/dialog/turn-in-summary-dialog/`,
    in `PmdDialogFrameComponent`), a heading and a list:
@@ -436,8 +466,9 @@ plan does not make it worse.
    the summary (`MissionPayoutService.showRankUps`, unchanged).
 6. The drain, then the hub's story beat if one is due.
 
-A daily-only return with nothing to show but the summary is one panel and
-one press. Nothing is shown when nothing was finished.
+A daily-only return plays each job's thank-you and handout, then the
+summary panel; Skip on the first box makes it one press and the panel.
+Nothing is shown when nothing was finished.
 
 **Behavior (decided): no setting to turn it off.** The owner asked for it to
 be automatic, and every reason a player might decline a claim (a lapsed
@@ -479,7 +510,8 @@ old way, a Settings row is cheap to add later.
 - The server: no api-time change. Board completion and rescue completion
   are already idempotent and keep their windows.
 - The board's Claim flow for a job left finished, the reclaim prompt, and
-  the reward scene a board claim plays (with its handout).
+  the reward scene a board claim plays (with its handout). Since
+  2026-12-19 a daily job's Claim plays one too (§3).
 - The frozen-run review, the thank-yous, gifts and the drain.
 
 **Out of this plan's lane, found on the way, and since done:** claimed

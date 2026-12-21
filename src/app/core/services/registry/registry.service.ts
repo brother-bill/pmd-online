@@ -46,6 +46,7 @@ import {
     acquisitionRefusalKey,
     grantAnswersAsk,
     grantMatchesEntry,
+    parseAcquisitionCatalogVersion,
     parseAcquisitionCode,
     receiptMatchesGrant,
 } from '../../../shared/lib/registry/acquisition-grant';
@@ -70,6 +71,7 @@ import {
 } from '../database/database.service';
 import { SavePushedEvents } from '../sync/save-pushed';
 import { DeviceKeyStore, type DeviceKey } from './device-key.store';
+import { AcquisitionCatalogMismatchService } from './acquisition-catalog-mismatch';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import { environment } from '../../../../environments/environment';
@@ -374,6 +376,7 @@ export class RegistryService {
     private attestationDestroyed = false;
     private readonly attestationAccountEffect = effect(() => { this.syncAttestationOwner(); });
     private readonly deviceKeys = inject(DeviceKeyStore);
+    private readonly catalogMismatch = inject(AcquisitionCatalogMismatchService);
     /** Why the last attestation we checked could not be ours to seal with. */
     private readonly _holderRefusal = signal<HolderRefusal | null>(null);
     /**
@@ -1006,7 +1009,12 @@ export class RegistryService {
      */
     async acceptGrant(
         grant: AcquisitionSlotGrant,
-        recruit: { level: number; moves?: string[]; toStorage?: boolean },
+        /**
+         * `spotSeed`: the wild Spinda's spot seed it was seen with (doc 94 §7),
+         * kept on the roster entry; `addToRoster` ignores it for any other
+         * species, and rolls one for a Spinda without it.
+         */
+        recruit: { level: number; moves?: string[]; toStorage?: boolean; spotSeed?: number },
     ): Promise<{ entry: PmdRosterEntry; seal: RedemptionOutcome }> {
         const fresh: QueuedAcquisition = {
             idempotencyKey: newIdempotencyKey(),
@@ -1034,6 +1042,7 @@ export class RegistryService {
             origin: 'wild',
             ...(recruit.moves ? { moves: recruit.moves } : {}),
             ...(recruit.toStorage ? { toStorage: true } : {}),
+            ...(recruit.spotSeed !== undefined ? { spotSeed: recruit.spotSeed } : {}),
         });
         // The same gate the drain uses: only the grant's own entry is sent.
         const { verdict, sealed } =
@@ -1150,6 +1159,11 @@ export class RegistryService {
      * the caller, not register sync trouble, so the path's failure line is
      * cleared again: a day cap reached in a dungeon is not "Guild Register
      * could not sync" on the Register page.
+     *
+     * A catalog mismatch is also handed to `AcquisitionCatalogMismatchService`
+     * with the catalog the server named (#7062): it reports the pair once per
+     * device and takes the stale-build reload path, without holding up the
+     * answer.
      */
     private async acquisitionWrite(
         path: string,
@@ -1162,11 +1176,12 @@ export class RegistryService {
         this.setFailure(path, null);
         if (res.data !== null) return { data: res.data };
         const answered = res.status !== undefined && !res.halted && res.status < 500 && res.status !== 429;
-        return {
-            miss: answered
-                ? { ok: false, reason: 'refused', code: parseAcquisitionCode(res.refusal) }
-                : { ok: false, reason: 'offline', code: null },
-        };
+        if (!answered) return { miss: { ok: false, reason: 'offline', code: null } };
+        const code = parseAcquisitionCode(res.refusal);
+        if (code === ACQUISITION_ERRORS.catalogMismatch) {
+            void this.catalogMismatch.noticed(parseAcquisitionCatalogVersion(res.refusal));
+        }
+        return { miss: { ok: false, reason: 'refused', code } };
     }
 
     // ─── release (doc 28 §4 "Set free") ───

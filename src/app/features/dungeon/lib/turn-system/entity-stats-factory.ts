@@ -18,6 +18,9 @@ import { traversalFor } from './terrain-traversal';
 import { isMoveImplemented } from './move-support';
 import type { EntityStats } from './entity-types';
 import { applyIqStatSkills } from './iq-skills';
+import { addCombatBonus } from './combat-bonus';
+
+export { addCombatBonus };
 
 /** Persisted fields that contribute to a roster member's fresh-run stats. */
 export interface RosterStatSource {
@@ -43,19 +46,6 @@ export interface RosterStatSource {
  * §4) on top of freshly-built stats. Runs once per dungeon entry — floor
  * carry-over stats already include them. maxHp boosts raise current HP too.
  */
-/** Track a flat combat-stat bonus so the damage calc can see it. */
-export function addCombatBonus(
-    stats: EntityStats,
-    key: 'atk' | 'def' | 'spAtk' | 'spDef',
-    amount: number,
-): void {
-    if (!amount) return;
-    stats.combatBonuses = {
-        ...stats.combatBonuses,
-        [key]: (stats.combatBonuses?.[key] ?? 0) + amount,
-    };
-}
-
 export function applyPermanentBoosts(
     stats: EntityStats,
     boosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>,

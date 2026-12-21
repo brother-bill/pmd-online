@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -11,6 +11,7 @@ import { ItemGrantService } from '../../../core/services/grant/item-grant.servic
 import { RegistryService, type EggMint } from '../../../core/services/registry/registry.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { EGG_ITEM_ID } from '../../../shared/config/item-registry';
 import type { PmdEgg } from '../../../shared/lib/records/egg-records';
 import { hatchRosterId } from '../lib/eggs/egg-hatch';
@@ -103,6 +104,14 @@ function setup(seed: Setup = {}) {
         stored: () => (c.pmdTownRecords.rows[0] as unknown as PmdTownRecords).eggs as { eggs: PmdEgg[] },
         bagEggs: () => (c.pmdBag.rows as { itemId: string; qty: number }[]).find(row => row.itemId === EGG_ITEM_ID)?.qty ?? 0,
     };
+}
+
+/** Sets `BALANCE.eggs.saveOriginEgg` for one test, then puts it back. */
+function saveOriginEgg(on: boolean): void {
+    const eggs = BALANCE.eggs as { saveOriginEgg: boolean };
+    const before = eggs.saveOriginEgg;
+    eggs.saveOriginEgg = on;
+    onTestFinished(() => void (eggs.saveOriginEgg = before));
 }
 
 describe('EggHatchService.hatch (doc 91 §2.3, §4)', () => {
@@ -218,25 +227,81 @@ describe('EggHatchService.hatch (doc 91 §2.3, §4)', () => {
         const none = setup({ egg: { ...WAITING, place: 'bag' }, inBag: false });
         expect(await none.hatch.hatch()).toEqual({ kind: 'none' });
     });
+
+});
+
+describe('the hatchling\'s roster origin (doc 91 §4)', () => {
+    it('is `egg` once the deployed api-time accepts it in a save', async () => {
+        saveOriginEgg(true);
+        const h = setup();
+        expect(await h.hatch.hatch()).toMatchObject({ kind: 'hatched' });
+        expect(h.roster()[0].origin).toBe('egg');
+    });
+
+    it('is `egg` for a registered hatchling too', async () => {
+        saveOriginEgg(true);
+        const h = setup({
+            mint: {
+                kind: 'minted',
+                pokemon: {
+                    id: '00000000-0000-4000-8000-000000000091',
+                    species: 'Pichu',
+                    shiny: false,
+                    createdAt: '2026-12-17T07:00:00.000Z',
+                } as Extract<EggMint, { kind: 'minted' }>['pokemon'],
+            },
+        });
+        expect(await h.hatch.hatch()).toMatchObject({ kind: 'hatched', registered: true });
+        expect(h.roster()[0]).toMatchObject({ id: '00000000-0000-4000-8000-000000000091', origin: 'egg' });
+    });
+
+    it('stays `unfiled` while the switch is off, so no push carries a value an older api-time refuses', async () => {
+        saveOriginEgg(false);
+        const h = setup();
+        expect(await h.hatch.hatch()).toMatchObject({ kind: 'hatched' });
+        expect(h.roster()[0].origin).toBe('unfiled');
+    });
+
+    it('ships off: api-time has not been deployed with `egg` yet', () => {
+        // Turned on in the client change that follows that deploy (doc 91 §13).
+        expect(BALANCE.eggs.saveOriginEgg).toBe(false);
+    });
 });
 
 describe('the egg item (doc 91 §6)', () => {
-    it('binds a male Pichu’s Thundershard to it, and holds the item until it has a registry row', async () => {
-        // Find an Egg whose draw brings the item at the shipped chance.
-        let found: { id: string } | null = null;
+    /** An Egg id whose draw brings `species`'s item at the shipped chance. */
+    async function eggWithItem(species: string): Promise<string> {
         const { hatchItem, eggSeed } = await import('../lib/eggs/egg-hatch');
-        for (let i = 0; i < 50 && !found; i++) {
+        for (let i = 0; i < 50; i++) {
             const id = `mission:daily-x-${i}:egg`;
-            if (hatchItem({ species: 'Pichu', gender: 'M' }, eggSeed(id))) found = { id };
+            if (hatchItem({ species, gender: 'M' }, eggSeed(id))) return id;
         }
-        expect(found).not.toBeNull();
-        const h = setup({ egg: { ...WAITING, id: found!.id, gender: 'M', floor: 3 } });
+        throw new Error(`no Egg in 50 brings ${species}'s item`);
+    }
+
+    it('hands a male Pichu’s Thundershard over at the hatch, once it has a registry row (doc 88 §8, EX-1a)', async () => {
+        const id = await eggWithItem('Pichu');
+        const h = setup({ egg: { ...WAITING, id, gender: 'M', floor: 3 } });
         const outcome = await h.hatch.hatch();
-        expect(outcome).toMatchObject({ kind: 'hatched', itemId: 'thundershard', itemGiven: false });
+        expect(outcome).toMatchObject({ kind: 'hatched', itemId: 'thundershard', itemGiven: true });
         const [binding] = h.stored().eggs;
-        expect(binding).toMatchObject({ id: found!.id, state: 'hatched', rosterId: h.roster()[0].id, itemId: 'thundershard' });
+        expect(binding).toMatchObject({ id, state: 'hatched', rosterId: h.roster()[0].id, itemId: 'thundershard', itemGiven: true });
+        expect(h.grant).toHaveBeenCalledTimes(1);
+        expect(h.grant).toHaveBeenCalledWith(expect.objectContaining({ itemId: 'thundershard', qty: 1, source: 'egg' }));
+        // Handed over once: hub entry owes nothing more.
+        await h.hatch.deliverOwedItems();
+        expect(h.grant).toHaveBeenCalledTimes(1);
+    });
+
+    it('binds an item with no registry row yet, and holds it until it has one', async () => {
+        // The Fallen Star's kind (`boxDropUp`) is not one of EX-1's, so it has no row.
+        const id = await eggWithItem('Cleffa');
+        const h = setup({ egg: { ...WAITING, id, species: 'Cleffa', gender: 'M', floor: 3 } });
+        const outcome = await h.hatch.hatch();
+        expect(outcome).toMatchObject({ kind: 'hatched', itemId: 'fallen_star', itemGiven: false });
+        const [binding] = h.stored().eggs;
+        expect(binding).toMatchObject({ id, state: 'hatched', itemId: 'fallen_star' });
         expect(binding.itemGiven).toBeUndefined();
-        // No registry row for it yet (EG-7): nothing is granted, at the hatch or at hub entry.
         await h.hatch.deliverOwedItems();
         expect(h.grant).not.toHaveBeenCalled();
     });

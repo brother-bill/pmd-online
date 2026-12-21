@@ -21,6 +21,8 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { StoryStateService } from '../../../story/services/story-state.service';
 import { DEV_HUB_DEFAULT_WIDTH, DEV_HUB_WIDTHS, DEV_HUB_WIDTH_KEY, DebugMenuComponent, HUB_TOGGLES } from './debug-menu.component';
+import { exclusiveGrantSet } from '../../lib/exclusive-grant/exclusive-grant-set';
+import { ITEM_REGISTRY } from '../../../../shared/config/item-registry';
 import { DEV_TOOL_TOGGLES, type DevToolToggle } from '../../../../core/services/dev-state/dev-tool-toggles';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import { RestaurantRecordsService } from '../../../restaurant/services/restaurant-records.service';
@@ -110,7 +112,7 @@ function fakeCafeRecords() {
     };
 }
 
-async function openMenu(gateOpen = true, scene: unknown = undefined) {
+async function openMenu(gateOpen = true, scene: unknown = undefined, save: object = {}) {
     const galleryOpen = signal(false);
     const tools = fakeTools(gateOpen);
     const cafeRecords = fakeCafeRecords();
@@ -136,7 +138,8 @@ async function openMenu(gateOpen = true, scene: unknown = undefined) {
             { provide: GardenService, useValue: { debugRain: signal('seeded'), today: async () => '2026-11-04' } },
             { provide: HomeEditorStore, useValue: { rooms: signal([]) } },
             { provide: HomeVisitStore, useValue: { snapshot: signal(null) } },
-            ...[SaveService, ProgressService, ProgressionService, StoryStateService, DatabaseService,
+            { provide: SaveService, useValue: save },
+            ...[ProgressService, ProgressionService, StoryStateService, DatabaseService,
                 HomeDeedsService].map(provide => ({ provide, useValue: {} })),
         ],
     });
@@ -424,12 +427,62 @@ describe('the Dev tools hub: keys inside it', () => {
         expect(el.querySelector('app-debug-asset-map input.mood')).toBeNull();
     });
 
+    it('the asset map\'s Catalog tab lists the item manifest, and nothing in it lacks a source (doc 43 M1)', async () => {
+        const { fixture, el, button } = await openMenu(true);
+        button('devTools.assets.map')!.click();
+        fixture.detectChanges();
+        const tab = [...el.querySelectorAll<HTMLButtonElement>('app-debug-asset-map .tab')].find(b => b.textContent?.trim() === 'Catalog');
+        expect(tab?.hasAttribute('libgamebtn')).toBe(true);
+        tab!.click();
+        fixture.detectChanges();
+        expect(tab!.getAttribute('aria-pressed')).toBe('true');
+        const rows = () => el.querySelectorAll('[data-testid="asset-map-catalog"] tbody tr');
+        expect(rows().length).toBeGreaterThan(1000);
+        const source = el.querySelectorAll<HTMLSelectElement>('app-debug-asset-map .catalog-controls select')[1];
+        source.value = 'none';
+        source.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        expect(rows().length).toBe(0);
+    });
+
     it('carries the Model viewer entry under Home and garden, a game button with its hint', async () => {
         const { el } = await openMenu(true);
         const entry = el.querySelector<HTMLButtonElement>('section[aria-labelledby="dev-sec-home"] [data-testid="open-model-viewer"]');
         expect(entry?.hasAttribute('libgamebtn')).toBe(true);
         expect(entry?.getAttribute('aria-describedby')).toBe('dev-model-viewer-hint');
         expect(el.querySelector('#dev-model-viewer-hint')).not.toBeNull();
+    });
+});
+
+describe('the Dev tools hub: the exclusive items grant (doc 88 EX-1g, #7091)', () => {
+    it('sits under Home and garden after the furniture grant, and puts one of each of the set in storage', async () => {
+        const stored: string[] = [];
+        const save = {
+            getStorage: async () => [],
+            getStorageCaps: async () => ({ kangaskhan: 1000, home: 1000, materials: 1000 }),
+            storeGranted: vi.fn(async (itemId: string, qty: number) => {
+                expect(qty).toBe(1);
+                stored.push(itemId);
+                return true;
+            }),
+            addToBag: vi.fn(async () => true),
+        };
+        const { fixture, el, buttons } = await openMenu(true, undefined, save);
+        const home = [...el.querySelectorAll<HTMLButtonElement>('section[aria-labelledby="dev-sec-home"] button')];
+        const grant = el.querySelector<HTMLButtonElement>('[data-testid="grant-exclusive-items"]');
+        expect(grant?.hasAttribute('libgamebtn')).toBe(true);
+        expect(grant?.textContent?.trim()).toBe('devTools.home.exclusiveItems');
+        expect(home.indexOf(grant!)).toBe(home.findIndex(b => b.textContent?.trim() === 'devTools.home.furniture') + 1);
+        expect(buttons()).toContain(grant);
+
+        grant!.click();
+        await vi.waitFor(() => expect(save.storeGranted).toHaveBeenCalledTimes(exclusiveGrantSet(ITEM_REGISTRY).length));
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const ids = exclusiveGrantSet(ITEM_REGISTRY);
+        expect(stored).toEqual(ids);
+        expect(save.addToBag).not.toHaveBeenCalled();
+        expect(el.querySelector('.debug-status')?.textContent).toContain(`Granted ${ids.length} exclusive items: ${ids.length} → storage`);
     });
 });
 

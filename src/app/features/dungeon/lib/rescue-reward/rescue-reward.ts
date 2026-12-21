@@ -1,5 +1,6 @@
-import { hashString } from '@singularity/pmd-contracts';
+import { BOARD_REWARD_TUNING, hashString } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { RP_AWARDS } from '../../../../shared/config/rank.config';
 
 /**
  * What a rescuer is paid besides the rescue's RP, kept apart from
@@ -38,4 +39,18 @@ export function rescueRewardItem(difficulty: number, missionId: string): string 
     if (item !== 'reviver_seed') return item;
     const supply = BALANCE.reviverSeedSupply;
     return hashString(missionId) % supply.rescueSeedOneIn === 0 ? item : supply.rescueStandInItem;
+}
+
+/**
+ * The rank points a rescue pays for the floor its fallen team waits on
+ * (owner 2026-12-16: "90floor rescues are meant to exist, with rewards that
+ * scale with it"). `RP_AWARDS.playerRescue` at B1F, plus the board's own
+ * `BOARD_REWARD_TUNING.floorDepthBonus` for each floor below the first, as a
+ * daily notice's pay grows with its floor, rounded to whole points: B1F 30,
+ * B3F 37, B23F 109, B98F 379. No jitter: the floor is the whole rule, so the
+ * board, a party peer and a code rescue all name the same number.
+ */
+export function rescueRewardRp(targetFloor: number): number {
+    const floor = Math.max(1, Math.floor(targetFloor) || 1);
+    return Math.round(RP_AWARDS.playerRescue * (1 + (floor - 1) * BOARD_REWARD_TUNING.floorDepthBonus));
 }

@@ -1,6 +1,6 @@
 import { emoteBellSfx } from './emote-bell';
 import { STORY_KEY_ITEMS, heldKeyItems } from '../../../../shared/config/story-key-items.config';
-import { STORY_SFX, storySfxKey } from '../../../story/config/story-sound.config';
+import { STORY_SFX, TOWN_BELL_SFX, storySfxKey } from '../../../story/config/story-sound.config';
 
 /**
  * Doc 71 §15 item 15: each bell rings when its holder emotes in town. The
@@ -16,9 +16,10 @@ describe('emoteBellSfx', () => {
         expect(emoteBellSfx('self', items)).toBe(storySfxKey('bell'));
     });
 
-    it("plays the bell's stand-in until its own file ships", () => {
-        expect(STORY_SFX.bell.shipped).toBe(false);
-        expect(emoteBellSfx('self', heldKeyItems(new Set([farewell])))).toBe(STORY_SFX.bell.standIn);
+    it("rings THE bell's own sourced strike, not the town's assembly bell", () => {
+        expect(STORY_SFX.bell.shipped).toBe(true);
+        expect(emoteBellSfx('self', heldKeyItems(new Set([farewell])))).toBe('EVT_Story_Bell');
+        expect(emoteBellSfx('self', heldKeyItems(new Set([farewell])))).not.toBe(TOWN_BELL_SFX);
     });
 
     it('rings nothing before the hero is given the bell', () => {

@@ -331,6 +331,19 @@ const ALIAS = /^(?:P\d{1,4}|me|relay)$/;
 const LINK_ALIAS = /^(?:P\d{1,4}|pc\d{1,5})$/;
 /** What a `rejoin` entry says (`PartyRejoinService`): a status, or how the follow ended. */
 const REJOIN_OUTCOME = /^(?:rejoining|rejoined|empty|offline|full|follow (?:dungeon|none|blocked:[a-z-]{1,32}))$/;
+/**
+ * A rejoin window held open for a pairing in progress (`PartyRejoinService`:
+ * `extend 15s (pairing in progress, open 45s)`). The history keeps it as the
+ * bare word `extend`: its own time is on the step, and the seconds are
+ * `BALANCE`'s and the window's, which the steps around it already date (#5342).
+ */
+const REJOIN_EXTEND = /^extend(?: |$)/;
+/** One rejoin history step as the report keeps it, or null for one it does not write down. */
+const rejoinStep = (state: unknown): string | null => {
+    if (typeof state !== 'string') return null;
+    if (state === 'idle' || REJOIN_OUTCOME.test(state)) return state;
+    return REJOIN_EXTEND.test(state) ? 'extend' : null;
+};
 const ROUTES: readonly IceRoute[] = ['direct-lan', 'direct-nat', 'relayed', 'unknown'];
 const ROOMS: readonly MpLogRoom[] = ['party', 'world'];
 
@@ -558,11 +571,10 @@ function health(facts: Partial<LinkHealthFacts> | undefined): IssueReportHealth 
         rejoins: Object.fromEntries(REJOIN_COUNT_KEYS.map(status => [status, count(rejoins[status])])) as Record<RejoinCountKey, number>,
         rejoinHistory: (Array.isArray(facts?.rejoinHistory) ? facts.rejoinHistory : [])
             .slice(-BALANCE.partyLinkHealth.rejoinHistoryCap)
-            .flatMap(step =>
-                typeof step?.state === 'string' && (step.state === 'idle' || REJOIN_OUTCOME.test(step.state))
-                    ? [{ t: count(step.t), state: step.state }]
-                    : [],
-            ),
+            .flatMap(step => {
+                const state = rejoinStep(step?.state);
+                return state === null ? [] : [{ t: count(step.t), state }];
+            }),
         degraded: { tripped: kinds(facts?.degraded?.tripped), active: kinds(facts?.degraded?.active) },
     };
 }

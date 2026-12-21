@@ -54,6 +54,7 @@ import { mountSceneChat } from '../../multiplayer/lib/chat/scene-chat-layer';
 import type { SceneChatBody, SceneChatLayer } from '../../multiplayer/lib/chat/scene-chat-layer';
 import type { ChatBubbleManager } from '../../multiplayer/lib/chat/chat-bubbles';
 import { AppearanceService } from '../../../core/services/appearance/appearance.service';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../story/services/story-say.service';
 import { StoryStateService } from '../../story/services/story-state.service';
@@ -110,8 +111,10 @@ import {
     stoolSpots,
     resolveClubVisit,
     wardrobePresence,
+    castSettledWithin,
     type FloorTile,
 } from './club-stage';
+import { SceneLoadCancelled } from '../../../core/scenes/base/scene-load-cancelled';
 import { coneTriangle, hueRing } from '../../../shared/lib/lights/rgb-rig';
 
 /** Scene data: where to go back to when the player leaves the club. */
@@ -585,6 +588,8 @@ export class ClubScene extends BaseScene {
      * applies this; the bind applies to the driver when there is one).
      */
     private accessoryIds: string[] = [];
+    /** The worn slots' saved nudges (parent #7316), beside `accessoryIds` for the same reason. */
+    private accessoryFit: AccessoryFit = {};
 
     constructor() {
         super(Scenes.Club);
@@ -607,8 +612,31 @@ export class ClubScene extends BaseScene {
 
     protected override onPreload(): void {}
 
-    protected override onCreate(): void {
-        ++this.clubVisitId;
+    /**
+     * Ready (the curtain lifts, `BaseScene.create`) once the cast has
+     * arrived, or `BALANCE.stadiumCastWaitMs` has gone by: the room is drawn
+     * at once and its cast a sheet at a time, and a curtain that lifted with
+     * the room let the dancers pop in after it (doc 66 §4).
+     */
+    protected override onCreate(): Promise<void> {
+        const visit = ++this.clubVisitId;
+        return this.castReady(this.buildVisit(), visit);
+    }
+
+    /**
+     * The room's own wait for its cast. A cast that fails is reported and
+     * still lets the curtain up. A visit left while it waited (`onShutdown`
+     * moves `clubVisitId` on) publishes no arrival (`SceneLoadCancelled`),
+     * so an old wait never lifts a later visit's curtain early.
+     */
+    private async castReady(cast: Promise<void>, visit: number): Promise<void> {
+        void cast.catch(this.crashReports.reportRejection('club/cast'));
+        await castSettledWithin(cast, BALANCE.stadiumCastWaitMs);
+        if (visit !== this.clubVisitId) throw new SceneLoadCancelled();
+    }
+
+    /** Everything a visit builds, all of it now; resolves when the cast has loaded (`castReady`). */
+    private buildVisit(): Promise<void> {
         this.reducedMotion = prefersReducedMotion();
         // Before the walker: `HubWorldPlayer` registers its own `update`
         // handler, and Arcade must already be stepping by hand when it does
@@ -622,7 +650,7 @@ export class ClubScene extends BaseScene {
         this.buildRig();
         this.buildTargets();
         this.buildSparks();
-        void this.buildCast();
+        const cast = this.buildCast();
         // Chat bubbles over everyone on the floor — the districts' one layer,
         // mounted once a visit. A speaker's body is looked up per line, so a
         // walker or ghost still loading simply has no bubble yet. This room
@@ -702,6 +730,7 @@ export class ClubScene extends BaseScene {
         if (!this.reducedMotion) {
             this.zoomKey = this.input.keyboard?.addKey('Z') ?? null;
         }
+        return cast;
     }
 
     protected override onUpdate(time: number, delta: number): void {
@@ -802,6 +831,7 @@ export class ClubScene extends BaseScene {
         this.ghostLayer = undefined;
         this.ghostMirrorSources.clear();
         this.accessoryIds = [];
+        this.accessoryFit = {};
         this.lastPresenceSync = 0;
         this.cones = [];
         this.dancers = [];
@@ -1405,7 +1435,7 @@ export class ClubScene extends BaseScene {
         // dance towards the room.
         player.face('down');
         // Whatever the leader is wearing rides on this body.
-        player.driver?.setAccessories(this.accessoryIds);
+        player.driver?.setAccessories(this.accessoryIds, this.accessoryFit);
         // Your own reflection in the polished floor, like every dancer's —
         // built here, before anything that can throw, because a room where
         // everyone else is mirrored and you are not is worse than no mirrors.
@@ -1468,16 +1498,18 @@ export class ClubScene extends BaseScene {
         // whatever the last leader was wearing on a body that no longer is.
         if (!leader) {
             this.accessoryIds = [];
+            this.accessoryFit = {};
             this.session.updateLocalStatus(wardrobePresence([]));
             return;
         }
         try {
             // Releases itself on this scene's shutdown (`AppearanceService.bind`).
-            await this.appearance.bind(this, leader.id, ids => {
+            await this.appearance.bind(this, leader.id, (ids, fit) => {
                 if (!this.visitActive(visit)) return;
                 this.accessoryIds = ids;
-                this.player?.driver?.setAccessories(ids);
-                this.session.updateLocalStatus(wardrobePresence(ids));
+                this.accessoryFit = fit;
+                this.player?.driver?.setAccessories(ids, fit);
+                this.session.updateLocalStatus(wardrobePresence(ids, fit));
             });
         } catch {
             // A hat that fails to load is not a reason to be standing in the

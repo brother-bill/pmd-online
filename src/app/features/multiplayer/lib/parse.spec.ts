@@ -26,6 +26,7 @@ import { parsePresenceStatuses } from './party-status';
 import { TEAM_NAME_MAX_LENGTH } from '../../../shared/lib/team/team-name';
 import type { FloorEventBody, FloorIntent } from './protocol';
 import { MOVE_VIA_MAX } from './protocol';
+import { MISSION_MAX_TARGET_FLOOR } from '@singularity/pmd-contracts';
 import type { TableEvent, TableIntentEnvelope, TableSnapshot } from './seq-table';
 import { initialTableState } from './seq-table';
 import { DOJO_DEFAULT_RULESET } from './dojo-ruleset';
@@ -904,6 +905,14 @@ describe('parse gate — runStart', () => {
         }
     });
 
+    it('passes a resume\'s kept coat salt on the same rule (owner 2026-12-19)', () => {
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 5, coatSalt: 12345 })?.coatSalt).toBe(12345);
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 5 })).not.toHaveProperty('coatSalt');
+        for (const bad of [0, -5, 1.5, 0x80000000, '7', null, Number.NaN]) {
+            expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, contentsSalt: 5, coatSalt: bad })).toBeNull();
+        }
+    });
+
     it('passes an expedition’s public seed and its source as a pair (doc 87 §9.2.3)', () => {
         expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 9, publicSeed: -7, layoutSource: 'salted' })).toEqual({
             dungeonId: 'tiny-woods',
@@ -958,10 +967,17 @@ describe('parse gate — runStart', () => {
         })).toBeNull();
     });
 
+    it('passes a mission as deep as the schema allows (a rescue from a deep floor)', () => {
+        const deep = { ...mission, targetFloor: MISSION_MAX_TARGET_FLOOR };
+        expect(MISSION_MAX_TARGET_FLOOR).toBe(99);
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 1, missions: [deep] })?.missions).toEqual([deep]);
+    });
+
     it('refuses a mission list that is not a list of missions', () => {
         for (const missions of [
             'all of them',
-            [{ ...mission, targetFloor: 99 }],
+            [{ ...mission, targetFloor: MISSION_MAX_TARGET_FLOOR + 1 }],
+            [{ ...mission, targetFloor: 0 }],
             [{ ...mission, type: 'mint-me-an-item' }],
             [{ ...mission, reward: { money: -1, rp: 0 } }],
             [null],
@@ -1365,6 +1381,18 @@ describe('parse gate — presence', () => {
         for (const lk of [-1, 10, 1.5, '1', null]) expect(parsePresence({ ...minimal, lk }), String(lk)).toBeNull();
     });
 
+    it('carries the Spinda spot seed sp (a 32-bit word, 0 = none), absent from an older peer', () => {
+        expect(parsePresence({ ...minimal, sp: 0 })?.sp).toBe(0);
+        expect(parsePresence({ ...minimal, sp: 1 })?.sp).toBe(1);
+        expect(parsePresence({ ...minimal, sp: 0x12345678 })?.sp).toBe(0x12345678);
+        expect(parsePresence({ ...minimal, sp: 0xffffffff })?.sp).toBe(0xffffffff);
+        expect(parsePresence(minimal)).not.toHaveProperty('sp');
+        // Out of range, not a whole number or not a number is a malformed heartbeat.
+        for (const sp of [-1, 0x100000000, 1.5, Number.NaN, Infinity, '7', null, true, {}, [3]]) {
+            expect(parsePresence({ ...minimal, sp }), String(sp)).toBeNull();
+        }
+    });
+
     it('reads the heading hd and the elevation z, and leaves both out for an older peer (doc 73)', () => {
         const pose = { ...minimal, x: 412.25, y: 96.75, z: 12.5, hd: 225, dir: 'up-right' };
         expect(parsePresence(pose)).toEqual(pose);
@@ -1535,6 +1563,18 @@ describe('parse gate — presence', () => {
         expect(parsePresence({ ...minimal, il: 'join my discord' })?.il).toBe('');
         expect(parsePresence({ ...minimal, il: 7 })).toBeNull();
         expect(parsePresence(minimal)).not.toHaveProperty('il');
+    });
+
+    it('keeps hi, the held item, only as an id the item registry knows (doc 06 §3.12)', () => {
+        expect(parsePresence({ ...minimal, hi: 'gaggle_specs' })?.hi).toBe('gaggle_specs');
+        expect(parsePresence({ ...minimal, hi: '' })?.hi).toBe('');
+        // Not an item this build knows: nothing held, and the heartbeat still arrives.
+        expect(parsePresence({ ...minimal, hi: 'not_an_item' })?.hi).toBe('');
+        expect(parsePresence({ ...minimal, hi: 7 })).toBeNull();
+        expect(parsePresence({ ...minimal, hi: 'x'.repeat(65) })).toBeNull();
+        // An older peer sends none at all, and its heartbeat still parses.
+        expect(parsePresence(minimal)).not.toBeNull();
+        expect(parsePresence(minimal)).not.toHaveProperty('hi');
     });
 
     it('drops fields it does not know, and never reads an identity off the wire', () => {

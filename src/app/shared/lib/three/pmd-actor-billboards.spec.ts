@@ -68,6 +68,8 @@ describe('PmdActorBillboards — live actors', () => {
             { ...actor, variant: {} },
             { ...actor, variant: { shiny: true, mega: 'Mega' } },
             { ...actor, variant: { shiny: true, variantId: '0001' } },
+            // A Spinda's own spots (doc 94 §7): another seed is another sheet.
+            { ...actor, variant: { shiny: true, spots: 0x2c5e91a7 } },
             { ...actor, species: 'Raichu' },
         ]) {
             const registry = new PmdActorBillboards<Walker>();

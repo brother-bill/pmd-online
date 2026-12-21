@@ -1,4 +1,4 @@
-import { fillsBellyWhenEaten, gummiDungeonBelly, getItemDef, isEggItem, isThrowOnlyItem } from '../../../../shared/config/item-registry';
+import { fillsBellyWhenEaten, gummiDungeonBelly, getItemDef, isEggItem, isExclusiveItem, isThrowOnlyItem } from '../../../../shared/config/item-registry';
 import { addCombatBonus } from './entity-stats-factory';
 import type {
     ItemCategoryId,
@@ -21,7 +21,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
-import { hasAfflictingStatus, isEmbargoed, isHealBlocked, isMuzzled, statusBeamKey } from './status-engine';
+import { hasAfflictingStatus, isAffliction, isEmbargoed, isHealBlocked, isMuzzled, statusBeamKey } from './status-engine';
 import { magicRoomActive } from './floor-conditions';
 import { heldBonuses, heldItemSilenced } from './held-item-gate';
 import { raiseTimedTravelSpeedTo } from './travel-speed';
@@ -46,6 +46,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { reachFor } from './movement-corners';
 import { CombatResolver } from './combat-resolver';
+import { noteStageRaises } from './stats-rose';
 import { logLine, type AddMessage, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import {
     abilityBerryHealFraction,
@@ -665,6 +666,12 @@ export class ItemUseHandler {
         // held on to, as a refused throw (Embargo's) holds on to its item.
         if (isEggItem(itemKey)) {
             context.addMessage('dungeon.log.egg.kept', { item: def.name });
+            return false;
+        }
+        // An exclusive item works from the bag and is never thrown (doc 88
+        // §3): refused like the Egg, nothing spent.
+        if (isExclusiveItem(itemKey)) {
+            context.addMessage('dungeon.log.item.exclusive', { item: def.name });
             return false;
         }
 
@@ -1452,9 +1459,13 @@ export class ItemUseHandler {
             case 'cure-status': {
                 if (!this.statusEngine) return false;
                 const present = target.statuses ?? [];
+                // 'all' (the Heal Seed, the Lum Berry) is every AFFLICTION:
+                // the target's own boons stay, Slip and Invisible among them
+                // (owner, 2026-12-19, doc 06 §3.12). A Slip walker standing on
+                // water keeps its way off it.
                 const toCure =
                     effect.statuses === 'all'
-                        ? present.map(s => s.type)
+                        ? present.map(s => s.type).filter(isAffliction)
                         : effect.statuses.filter(s => present.some(p => p.type === s));
                 if (toCure.length === 0) {
                     context.addMessage('dungeon.log.item.ate-nothing', {
@@ -1630,17 +1641,19 @@ export class ItemUseHandler {
                 // rose/fell lines and pops the arrows, so an item and a move
                 // move a stage the same way and look the same doing it.
                 const messages: LogLine[] = [];
-                CombatResolver.applyStatStageDeltas(
+                const landed = CombatResolver.applyStatStageDeltas(
                     target,
                     Object.fromEntries(effect.stats.map(stat => [stat, effect.delta])),
                     messages,
                 );
                 for (const message of messages) context.addMessage(message);
+                noteStageRaises(context, target, landed);
                 return true;
             }
 
             case 'travel-speed': {
                 const raised = this.raiseTravelSpeed(target);
+                if (raised) noteStageRaises(context, target, { speed: 1 });
                 context.addMessage(
                     raised
                         ? 'story.dungeon.item.speed-boost'
@@ -1740,6 +1753,12 @@ export class ItemUseHandler {
             // it counts steps. Refused like the Key, item and turn kept.
             case 'egg':
                 context.addMessage('dungeon.log.item.egg', { item: name });
+                return false;
+
+            // An exclusive item works by being in the bag (doc 88 §3), never
+            // by being used. Refused like the Egg, item and turn kept.
+            case 'exclusive':
+                context.addMessage('dungeon.log.item.exclusive', { item: name });
                 return false;
 
             case 'tunnel': {
@@ -1876,7 +1895,9 @@ export class ItemUseHandler {
                 // "All"-Mach: the WHOLE team — user + allies (it only sped
                 // up the leader before; the partner never got the boost)
                 const team = [user, ...(context.getAllAllies?.() ?? [])];
-                for (const member of team) this.raiseTravelSpeed(member);
+                for (const member of team) {
+                    if (this.raiseTravelSpeed(member)) noteStageRaises(context, member, { speed: 1 });
+                }
                 context.addMessage('dungeon.log.item.team-sped-up');
                 return true;
             }

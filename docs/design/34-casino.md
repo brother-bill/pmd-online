@@ -250,3 +250,7 @@ and the rules disclosure (explicit tab stop) work with the shared keyboard/gamep
 navigation. Focus returns to an available action after a command when the player's
 focus was on this table. E2E keyboard/gamepad and rendered visual checks remain CI
 work for automated jobs.
+
+## Open items
+
+- none (nothing left undone: the counter, its three tabs, the Daily Dig and the 2026-09-29 stakes all shipped; insurance and surrender are declined house rules, and the last paragraph's e2e and visual checks record what job #695 could not run, not planned work)

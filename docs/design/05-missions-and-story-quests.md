@@ -99,9 +99,9 @@ a specific dungeon"). Active missions cap: 8 accepted at once.
   the guild has not confirmed or refused, and a lapsed rescue claim with its
   reclaim prompt. Each claimed doc carries a claim record of what it paid
   (`PmdMissionDoc.claim`, doc 82 §9). The Accepted tab's "Turned in"
-  section, listing today's and yesterday's turned-in jobs with what each
-  paid, is doc 82 child 3's board half, not on `main` yet (#5360, doc 82
-  Open items).
+  section lists today's and yesterday's turned-in jobs with what each paid
+  (`turnedInRows` in `bulletin-board-dialog.component.ts`); it is doc 82
+  child 3's board half, built under #5360 (doc 82 Open items).
 
 ## §3 Story questlines
 
@@ -263,3 +263,10 @@ _Checked 2026-09-21 (docs passthrough): every box below shipped in M0–M9 and h
 - [x] Accept/turn-in loop in hub with RP + rewards
 - [x] Story quest engine + first quest arc playable end-to-end
 - [x] Rescue job lifecycle: post on collapse → accept → same-seed run → rescue → continue-from-floor
+
+## Open items
+
+- #5360 The e2e assertion of the Accepted tab's read-only "Turned in" row:
+  the row is built (§2), but `e2e/tests/hub.spec.ts`'s return-journey test
+  still carries a comment marking where its assertion goes (doc 82 Open
+  items).

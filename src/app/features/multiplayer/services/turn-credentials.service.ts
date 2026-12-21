@@ -129,6 +129,30 @@ export class TurnCredentialsService {
         await this.fetchShared();
     }
 
+    /**
+     * A party link was lost to the network and is about to be re-paired
+     * (`PartyRejoinService.linkLost`, doc 49 §7.2 item 5): make sure the set
+     * the room holds is one a relay will still take, so the pairing that
+     * follows may end on a relay. A set short of its refresh point is left
+     * alone (`fresh`). Otherwise this is `current()`: a fetch whose set
+     * reaches the room through `watch()` like any refresh (`refreshed`), the
+     * old set while it has not expired when the fetch fails (`kept`), or
+     * nothing (`none`). The refresh timer would get there too, but a page
+     * the browser froze in the background runs its timers only once it
+     * thaws, which is the moment its links are re-paired. Never rejects.
+     */
+    async ensureFresh(): Promise<'fresh' | 'refreshed' | 'kept' | 'none'> {
+        if (this.fresh()) return 'fresh';
+        let set: TurnCredentials | null;
+        try {
+            set = await this.current();
+        } catch {
+            return 'none';
+        }
+        if (!set) return 'none';
+        return this.fresh() === set ? 'refreshed' : 'kept';
+    }
+
     /** A cached set short of its refresh point: hand it out, fetch nothing. */
     private fresh(): TurnCredentials | null {
         return this.cached && Date.now() < this.cached.refreshAt ? this.cached.credentials : null;

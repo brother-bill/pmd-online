@@ -1,3 +1,5 @@
+import { normalizeAccessorySlotFit } from '@singularity/pmd-contracts';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import type Phaser from 'phaser';
 import { ACCESSORIES, ACCESSORY_PALETTE } from '../../config/accessories.config';
 import { registerOutdoorPokemon } from '../lighting/town-lighting';
@@ -39,6 +41,44 @@ function ensureTexture(scene: Phaser.Scene): void {
         y += art.pixels.length;
     }
     texture.refresh();
+}
+
+/**
+ * A look's nudges held to the contract's rules (clamped, snapped, an unknown
+ * layer `auto`), slot by slot; a slot left out stays out. What the parser
+ * hands over already is; a caller building one by hand gets the same.
+ */
+export function normalizeAccessoryFit(fit: AccessoryFit | undefined): AccessoryFit {
+    const kept: AccessoryFit = {};
+    if (!fit) return kept;
+    for (const [slot, slotFit] of Object.entries(fit) as [keyof AccessoryFit, AccessoryFit[keyof AccessoryFit]][]) {
+        if (slotFit) kept[slot] = normalizeAccessorySlotFit(slotFit);
+    }
+    return kept;
+}
+
+/**
+ * The nudges a look keeps for the pieces it wears: normalized, and a slot
+ * with nothing worn in it dropped, as `formatAccessoryLook` drops it.
+ */
+export function wornAccessoryFit(worn: readonly AccessoryDefinition[], fit: AccessoryFit | undefined): AccessoryFit {
+    const kept = normalizeAccessoryFit(fit);
+    for (const slot of Object.keys(kept) as (keyof AccessoryFit)[]) {
+        if (!worn.some(def => def.slot === slot)) delete kept[slot];
+    }
+    return kept;
+}
+
+/** Whether two normalized looks nudge every slot alike. */
+export function sameAccessoryFit(a: AccessoryFit, b: AccessoryFit): boolean {
+    const slots = new Set([...Object.keys(a), ...Object.keys(b)] as (keyof AccessoryFit)[]);
+    for (const slot of slots) {
+        const x = a[slot];
+        const y = b[slot];
+        if (x === y) continue;
+        if (!x || !y || x.x !== y.x || x.y !== y.y || x.rotation !== y.rotation || x.layer !== y.layer) return false;
+    }
+    return true;
 }
 
 const depthBits = new DataView(new ArrayBuffer(8));
@@ -92,6 +132,10 @@ export class PokemonAccessoryRig {
     private frame: AccessoryFrame | null = null;
     private lastOffsets?: OffsetData;
     private lastFit?: CosmeticBodyFit;
+    /** The look's player nudges (`resolveAccessoryPose`'s `nudge`), normalized. */
+    private nudge: AccessoryFit;
+    /** Set when the nudge changed, so the next update re-resolves every pose. */
+    private nudgeChanged = false;
     private destroyed = false;
     private readonly sync = () => this.update();
     private readonly dispose = () => this.destroy();
@@ -107,7 +151,14 @@ export class PokemonAccessoryRig {
          * by the same table; a spec passes its own.
          */
         private readonly fitFor: (texture: string) => CosmeticBodyFit | undefined = cosmeticFitFor,
+        /**
+         * The look's player nudges (pmd-contracts `accessory-fit.ts`), one per
+         * slot, applied on top of each facing's seat. Absent is no nudge.
+         * `setFit` changes it on a live rig.
+         */
+        fit?: AccessoryFit,
     ) {
+        this.nudge = normalizeAccessoryFit(fit);
         ensureTexture(scene);
         this.attachments = definitions.map(definition => ({
             definition,
@@ -153,6 +204,24 @@ export class PokemonAccessoryRig {
         return this.attachments.map(attachment => attachment.image);
     }
 
+    /** The nudges this rig draws, normalized. */
+    get fit(): AccessoryFit {
+        return { ...this.nudge };
+    }
+
+    /**
+     * Draw the look with other nudges (absent: none). Every pose is resolved
+     * again at once, on the frame it already shows; the same nudges again do
+     * nothing.
+     */
+    setFit(fit: AccessoryFit | undefined): void {
+        const next = normalizeAccessoryFit(fit);
+        if (sameAccessoryFit(next, this.nudge)) return;
+        this.nudge = next;
+        this.nudgeChanged = true;
+        this.update();
+    }
+
     private update(): void {
         if (this.destroyed) return;
         const body = this.body;
@@ -182,12 +251,13 @@ export class PokemonAccessoryRig {
         const offsets = frame ? this.offsetsFor(frame.animation, body.texture.key) : undefined;
         // The fit table is a lazy chunk: a body drawn before it arrived is re-seated the frame it does.
         const fit = this.fitFor(body.texture.key);
-        if (changed || offsets !== this.lastOffsets || fit !== this.lastFit) {
+        if (changed || offsets !== this.lastOffsets || fit !== this.lastFit || this.nudgeChanged) {
             this.lastFrame = body.frame;
             this.lastOffsets = offsets;
             this.lastFit = fit;
+            this.nudgeChanged = false;
             for (const attachment of this.attachments) {
-                attachment.pose = frame ? resolveAccessoryPose(attachment.definition, frame, offsets, fit) : null;
+                attachment.pose = frame ? resolveAccessoryPose(attachment.definition, frame, offsets, fit, this.nudge) : null;
             }
         }
         const cos = Math.cos(body.rotation);

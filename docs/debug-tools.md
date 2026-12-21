@@ -123,6 +123,7 @@ trigger and face button already means something in town and in the 3D camp.
 | Dungeon progression reset, mark next / every dungeon cleared, max rank | Dev tools → Progress and economy | — |
 | Team levels (reset to 5, +10, Lv 50), rest the team, +1,000 / +100,000 Poké | Dev tools → Progress and economy | — |
 | Plot, every home deed, furniture, swatches | Dev tools → Home and garden | — |
+| **Grant a test set of exclusive items** (doc 88 §8 EX-1g, #7091): one item per EX-1 effect kind, the Grass family (Grass Silk, Grass Dust, Grass Gem, Soothe Globe) and Scizor's line, one of each, read from the registry's `exclusive` rows (`exclusiveGrantSet`, `features/dev-tools/lib/exclusive-grant/`), so an item with no row yet (today the Gem, the Globe and Strike Ruff) is left out until its row lands. Storage first, then the bag, as the furniture grant; the line says how many and where they went. Players have no source for these until EX-2 to EX-5 | Dev tools → Home and garden | — |
 | Garden kit, starter garden, advance a day, sleep a night, live garden controls | Dev tools → Home and garden | — |
 | **Garden (live) → Grow +6 h** (#4607): every growing bed with a `plantedAt` is planted six hours earlier, then the garden settles (`GardenService.debugGrowHours`, owner only, refused on a visit; the day pointer, wilting and breeding do not move). "Grow to next stage" and "Grow to bloom" shift by the readout's own hours. The readout lists each bed's hours to its next stage and to bloom, or "not planted yet" for a bed waiting for a trusted clock | Dev tools → Home and garden → Garden (live) | — |
 | **Garden (live) → Reset garden**: every flower and crop bed back to an unwatered mound planted now on the server clock (`debugResetGarden`; genes, weeds and the Ledger kept; on an untrusted clock it is planted at the first trusted settle) | Dev tools → Home and garden → Garden (live) | — |
@@ -145,7 +146,7 @@ trigger and face button already means something in town and in the 3D camp.
 | Netcode log (switch; `window.__mpDebug` in the console overrides it) | Dev tools → Network and assets | — |
 | Sprite load meter (read-out; on at boot in a dev build or with the flag) | Dev tools → Network and assets | — |
 | Asset base and the `?assets=<url>` staging override (stated at the top while one is in force) | Dev tools → Network and assets | — |
-| Asset map (its Music tab opens the Music page), asset gallery, render graph (to the console and clipboard) | Dev tools → Network and assets | — |
+| Asset map (its **Catalog** tab is the item manifest, doc 43 M1: every obtainable item, furniture piece, swatch, wardrobe piece and emote with every place it comes from, filtered by kind, by source, "no source" or "missing art", and in its Export JSON; its Music tab opens the Music page), asset gallery, render graph (to the console and clipboard) | Dev tools → Network and assets | — |
 | Reload, wipe save | Dev tools → Session | — |
 | `?square-v5-base=<url>` (a local square v5 export) | URL, behind the gate | — |
 | Colosseum preview (Marowak's Colosseum before it opens to players) | open behind the gate | — |

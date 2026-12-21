@@ -264,6 +264,27 @@ export class RestaurantRecordsService {
     }
 
     /**
+     * Walking into the café (§16.4): pay every bank `staleBankDays` game
+     * days old at ×1.0, the rule a day's settle applies, so a run the player
+     * walked away from pays without cooking another day first. Before this
+     * only a settle checked it, and a player who stopped cooking mid-run
+     * never saw that bank again (Discord #bugs 2026-12-18). A bank still
+     * young is left for its run's end, or for the next different run's first
+     * day. Returns the Poké paid, 0 when nothing was stale.
+     */
+    async payWalkedAwayBanks(): Promise<number> {
+        const dayKey = gameDayKey(this.serverClock.now());
+        const { record, pay } = await this.save.mutateTownRecords(current => {
+            const was = restaurantRecordOf(current.restaurant);
+            const paid = payStaleBanks(was, null, dayKey);
+            return { patch: paid.record === was ? {} : { restaurant: paid.record }, result: paid };
+        });
+        this._record.set(record);
+        if (pay > 0) await this.save.earnMoney(pay);
+        return pay;
+    }
+
+    /**
      * A run that ended outside a day's settle — *Close the café* in planning
      * (`status: 'retired'`): its bank pays at the multiplier for the days
      * served (§13.1). Idempotent: a paid run has no bank left to pay.

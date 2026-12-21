@@ -1,6 +1,6 @@
 # 14 — Story Production: Systems, Pipelines, Feasibility
 
-<!-- doc-followups-baseline: 2 -->
+<!-- doc-followups-baseline: 1 -->
 
 _Provenance: **written by the owner** (2026-07-11, `9f54e5b`). Automated jobs have since edited it in place as each part shipped._
 
@@ -120,7 +120,7 @@ built._
   params injected once (`player`, `partner`, plus scene-locals). Scenes can
   fetch a whole beat sub-tree in one `.instant('story.act1.lugia')` call —
   the personality quiz already uses this sub-tree pattern.
-- **Species cute-variants** (doc 13 §13): resolve `<key>.species_<slug>`
+- **Species cute-variants** (doc 13 §13): resolve `<key>_species_<slug>`
   first, fall back to `<key>`. One helper, opt-in per line.
 - **Plurals**: `_one`/`_other` sibling keys chosen in TS (repo convention;
   no ICU dependency).
@@ -128,7 +128,8 @@ built._
   tool/asset that renders a species name, with **English values in all
   languages at launch**. Translated name tables land later as pure data
   drops — no code changes. The key discipline is the deliverable; the
-  translations are deferred content.
+  translations are deferred content (#5348, species, item, ability and IQ
+  skill names).
 - **Migration**: opportunistic. Touch a scene → move its strings. The
   guardian cinematic and Team Alakazam are the first two candidates since
   they'll be edited for mood templates anyway.
@@ -379,3 +380,30 @@ game.** Every P0/P1 system choice biases toward that future:
 2. Story-module manifest shape — finalize when the second first-party arc
    (`rascal`) is built against it; one consumer proves nothing, two force
    honesty.
+
+## Open items
+
+§1's gap table is dated 2026-11-03, before Acts 2 to 4 were built (docs 68
+to 71). Checked against the code on 2026-12-20, these gaps have closed since:
+Keeper moods (`KeeperMood`, `keeper-scene.ts`), the graypatch's real
+grayscale filter (`GraypatchWash`, `graypatch-room.ts`), the Lantern
+Festival (`festival-afterglow.ts`, `lantern-dialog`), the story beacons on
+the world map (`story-layer.ts`, doc 69 §9), the Vow page (#6487, doc 71)
+and the bell sound (`storySfxKey('bell')`). This is what is left.
+
+- #5348 Translated name tables for species (and item, ability and IQ skill)
+  names (§3): every speaker is keyed, with English values in all languages.
+- none (historical P1 plan item, §2 item 7; no act since doc 68 has needed
+  it) Story-quest dialog as `StoryLine[]` with portraits and emotions: quest
+  intros and outros are keys with the speaker typed into the line.
+- none (cosmetic, "later" in §1's table; doc 68 does not plan it) The
+  world-map recolor, graypatches shrinking on the dungeon-select map as
+  Keepers are freed.
+- none (P2 scene format, §2 item 9, tied to the eight-act Rascal beats doc
+  68 re-places) A letter and mailbox panel: the square's mailbox opens the
+  Gifts list, and there is no letter UI.
+- none (open questions with no recorded owner answer) Reward scaling for
+  level-synced veterans, and the story-module manifest shape (Open
+  questions 1 and 2 above).
+- none (a maintainer's CDN upload, §6) Reconciling the local
+  `rescue_team_dx` fanfare sets against the CDN manifest, which lists none.

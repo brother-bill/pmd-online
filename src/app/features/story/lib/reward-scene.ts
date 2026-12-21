@@ -70,6 +70,32 @@ export interface RewardSceneSpec {
      * before the scene, behind its own double-press guard.
      */
     grant?: () => Promise<boolean | void>;
+    /**
+     * A Skip for a run of scenes (the square's arrival, doc 82 §8): offered
+     * in every box of this scene. Pressed, it ends this scene's lines where
+     * they are (no more handout, no flourish) and the caller plays no more
+     * scenes of its batch. `grant` is still made: a skip skips the show,
+     * never the payment.
+     */
+    skip?: RewardSceneSkip;
+}
+
+/** The Skip a batch of reward scenes shares (`RewardSceneSpec.skip`). */
+export interface RewardSceneSkip {
+    /** True once the player pressed Skip in any scene of the batch. */
+    skipped(): boolean;
+    skip(): void;
+}
+
+/** A batch's Skip: one per run of scenes, shared by each scene's spec. */
+export function rewardSceneSkip(): RewardSceneSkip {
+    let skipped = false;
+    return {
+        skipped: () => skipped,
+        skip: () => {
+            skipped = true;
+        },
+    };
 }
 
 /** What `playRewardScene` reports back (specs read it; callers may). */
@@ -227,7 +253,7 @@ export async function playRewardScene(
         return thanker.lines.map(line => speak(line.key, line.emotion ?? 'Happy', line.params));
     });
     const opening = [...(spec.narration ?? []), ...thanks];
-    if (opening.length > 0) await ctx.say(opening);
+    if (opening.length > 0 && !spec.skip?.skipped()) await ctx.say(opening);
 
     const outcome: RewardSceneOutcome = { granted: true, accepted: [] };
     if (spec.grant && (await spec.grant()) === false) {
@@ -236,7 +262,7 @@ export async function playRewardScene(
         return outcome;
     }
 
-    outcome.accepted = await playHandout(ctx, spec.rewards, speakers[0]?.name ?? null);
+    outcome.accepted = await playHandout(ctx, spec.rewards, speakers[0]?.name ?? null, spec.skip);
     await leave(staging, actors, reducedMotion);
     return outcome;
 }
@@ -246,18 +272,23 @@ export async function playRewardScene(
  * stages its own thank-you around them (the tutorial rescue's reunion,
  * `tutorial-thanks-cutscene.ts`). Every reward scene hands over through
  * this, so a ding, a held box and a jingle mean the same thing everywhere.
- * Resolves with the rewards taken, in order.
+ * Resolves with the rewards taken, in order. A `skip` pressed mid-handout
+ * ends it there: the reward on screen is not counted as taken, and there
+ * is no flourish.
  */
 export async function playHandout(
     ctx: RewardSceneContext,
     rewards: readonly RewardSceneReward[],
     giver: string | null,
+    skip?: Pick<RewardSceneSkip, 'skipped'>,
 ): Promise<RewardSceneReward[]> {
     const { staging, reducedMotion } = ctx;
     const accepted: RewardSceneReward[] = [];
     await ctx.hold(async () => {
         for (const [i, reward] of rewards.entries()) {
+            if (skip?.skipped()) return;
             await ctx.say([handoutLine(ctx.script, reward, giver, ctx.itemName)]);
+            if (skip?.skipped()) return;
             const last = i === rewards.length - 1;
             accepted.push(reward);
             ctx.chime(last);
@@ -268,7 +299,7 @@ export async function playHandout(
         }
     });
 
-    if (staging && !reducedMotion && accepted.length > 0) {
+    if (staging && !reducedMotion && accepted.length > 0 && !skip?.skipped()) {
         await Promise.all([
             staging.director.flashWhite(1, 160),
             staging.director.sparkle(staging.playerSprite, 12, 30, 720),

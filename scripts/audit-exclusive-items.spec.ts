@@ -2,7 +2,8 @@ import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 
 import { classifyEffect } from './generate-exclusive-items.ts';
-import { describeEffect, run } from './audit-exclusive-items.ts';
+import { run } from './audit-exclusive-items.ts';
+import { describeExclusiveEffect as describeEffect } from '../src/app/shared/config/exclusive-items/exclusive-effect-text.ts';
 
 test('the committed report is the one the script writes', () => {
     // `pnpm run audit:exclusive-items -- --write` after any change to the

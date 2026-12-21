@@ -18,7 +18,8 @@
  *   calm keeper, and the tactic's engagement set (`engages`, "Let's go
  *   together") limits the foes that count. Self-KO moves are never candidates (doc 83 §4.5: no order
  *   allows one today), and neither are the moves whose cast is not a strike
- *   (Counter, Bide) or whose damage the resolver works out by name.
+ *   (Counter, Bide, Shell Trap where its trap can be laid) or whose damage
+ *   the resolver works out by name.
  * - **Expected damage.** The mean of `calculatePMDDamage`'s rolls with the
  *   strike's real inputs (`strikeDamageContext`, never a crit), through the
  *   layers the resolver lands it with (burn, screens, floor conditions:
@@ -56,6 +57,7 @@
 import type { Direction8 } from '../../../../shared/types/grid';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import {
+    answersWithStrike,
     calculatePMDDamage,
     expectedHitCount,
     getMoveMechanics,
@@ -73,16 +75,15 @@ import {
     abilityBlocksMoveFlag,
     abilityIgnoresRecoil,
     abilityTeamAccuracyScalar,
-    hasActiveAbility,
 } from './ability-engine';
 import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import { areHostile } from './entity-queries';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { floorConditionDamageScale } from './floor-conditions';
 import { iqEfficiencyExpert, iqExpGoGetter, iqNoCharger, iqWeakTypePicker } from './iq-skills';
-import { landedDamage } from './landed-damage';
+import { burnWeakens, landedDamage } from './landed-damage';
 import { RangeResolver } from './range-resolver';
-import { floatsOverGround, hasStatus, screenScalarFor } from './status-engine';
+import { floatsOverGround, hasStatus, screenScalarFor, wideOpenScalarFor } from './status-engine';
 import {
     strikeDamageContext,
     strikeHitChance,
@@ -203,12 +204,13 @@ export function estimateStrike(
     if (ownAccuracy === null) return immune;
 
     const flat = rule === 'fixed' || rule === 'ohko';
-    const burnWeakened =
-        move.category === 'Physical' &&
-        hasStatus(attacker, 'burn') &&
-        !hasActiveAbility(attacker, 'Guts');
-    const screen = screenScalarFor(target, move.category, attacker);
+    const burnWeakened = burnWeakens(attacker, move);
+    // A screen breaker (Brick Break, `breaksScreens`) takes the screens off
+    // before its own hit lands, so it is never halved by them.
+    const screen = !typeless && getMoveMechanics(name).breaksScreens ? 1 : screenScalarFor(target, move.category, attacker);
     const floor = floorConditionDamageScale(conditions, effectType, name, attacker, target);
+    // Wide Open (Glaive Rush): the resolver's double on a strike at the holder.
+    const open = wideOpenScalarFor(target);
 
     let total = 0;
     let weights = 0;
@@ -234,7 +236,14 @@ export function estimateStrike(
         if (rolls.length === 0) continue;
         let sum = 0;
         for (const roll of rolls) {
-            sum += landedDamage(roll, { flat, burnWeakened, enemyTuning: null, screenScalar: screen, floorScalar: floor }).landed;
+            sum += landedDamage(roll, {
+                flat,
+                burnWeakened,
+                enemyTuning: null,
+                screenScalar: screen,
+                floorScalar: floor,
+                wideOpenScalar: open,
+            }).landed;
         }
         total += (sum / rolls.length) * weight;
     }
@@ -340,6 +349,9 @@ function damagingCandidate(entity: DungeonEntity, moveName: string, context: Tur
     // them out by name, `estimateStrike` declines them, and so they are
     // never an option here.
     if (moveDamageRule(move.id) === 'resolver') return false;
+    // Shell Trap is a strike only where no trap can be laid (doc 83 §3.15);
+    // on a solo floor its cast is the trap, which the status scorer weighs.
+    if (answersWithStrike(moveName) && context.trapsSpring?.() === true) return false;
     if (isSelfKoMove(moveName)) return false;
     return true;
 }

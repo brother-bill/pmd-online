@@ -219,6 +219,20 @@ describe('sealPresence: presence folds no higher than the declaration', () => {
         expect(sealed).toEqual({ hp: 7, maxHp: 50, level: 20, mega: '' });
     });
 
+    it('lets presence name the declared held item or none, never another (doc 06 §3.12)', () => {
+        const decl = declaration();
+        expect(sealPresence({ hp: 7, maxHp: 50, hi: 'power_band' }, decl).hi).toBe('power_band');
+        expect(sealPresence({ hp: 7, maxHp: 50, hi: '' }, decl).hi).toBe('');
+        expect(sealPresence({ hp: 7, maxHp: 50, hi: 'gaggle_specs' }, decl).hi).toBe('');
+        expect(sealPresence({ hp: 7, maxHp: 50 }, decl)).not.toHaveProperty('hi');
+
+        const fighter = buildSealedFighter('peer-b', decl, 25, { x: 1, y: 1 });
+        applyPeerPresenceToMirror(fighter, sealPresence({ hp: 7, maxHp: 50 }, decl));
+        expect(fighter.heldItem).toBe('power_band');
+        applyPeerPresenceToMirror(fighter, sealPresence({ hp: 7, maxHp: 50, hi: 'gaggle_specs' }, decl));
+        expect(fighter.heldItem).toBeNull();
+    });
+
     it('accepts a reachable mega', () => {
         expect(sealedForme(declaration({ heldItem: 'charizardite_y' }), 'Mega-Y')).toBe('Mega-Y');
         expect(sealedForme(declaration(), undefined)).toBe('');

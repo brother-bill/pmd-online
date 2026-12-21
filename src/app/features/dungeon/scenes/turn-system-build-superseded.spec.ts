@@ -65,17 +65,21 @@ function makeScene(leaderEntry: PmdRosterEntry | undefined) {
         currentPokemonId: '0025',
         leaderMega: undefined,
         appearance: { bind: async () => () => undefined },
+        // No hatched Egg binds an item (the bag hook, doc 88 §3).
+        carriedEgg: { itemBindings: async () => [] },
         session: { updateLocalStatus: vi.fn(), isActive: () => false },
         run: {
             isActive: () => false,
             onBossFloor: () => false,
             dungeon: () => undefined,
+            floorTileset: () => null,
             dojoBout: () => null,
             enemyLevelFor: () => 5,
-            restedBellyBonus: () => 0, expLadderScale: () => 0.4,
+            restedBellyBonus: () => 0, expLadderScale: () => 0.4, expCatchUp: () => undefined,
             cafeMealOn: () => null,
             isTutorial: () => false,
             isPit: () => false,
+            isDojo: () => false,
         },
         dungeonActionService: {},
         dungeonTurnStore: { floorNumber: () => 2, maxBellyRaise: () => 0 },
@@ -181,7 +185,7 @@ describe('a floor build torn down while it waits (PMD-ONLINE-2Z)', () => {
         const policy = terrainPolicy()!;
         for (const tile of [0, 1, 2]) {
             expect(() => policy(tile)).not.toThrow();
-            expect(policy(tile)).toBe(canEnterTile(tile, traversalOf(adapter.stats), secondaryTerrainFor(undefined)));
+            expect(policy(tile)).toBe(canEnterTile(tile, traversalOf(adapter.stats), secondaryTerrainFor(null)));
         }
 
         spawns.resolve([]);

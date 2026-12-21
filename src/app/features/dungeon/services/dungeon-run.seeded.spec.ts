@@ -17,8 +17,8 @@ import { isPitBossFloor, pitDungeonLevel, pitEnemyLevel } from '../../../shared/
  * that is too: a week is played on its Monday's generator, so the week of
  * generator 17's first day (2026-W51, from Monday 2026-12-14) is still 16's.
  */
-// Generator 20 plays from 2026-12-23 (pmd-shared #106), a Wednesday, so its
-// first whole week starts Monday 2026-12-28 (2026 has an ISO week 53).
+// Generator 21 plays from 2026-12-22, a Tuesday (20 has no row, #7345), so
+// its first whole week starts Monday 2026-12-28 (2026 has an ISO week 53).
 const DAY = '2026-12-28';
 /** A day pinned to the generator before this build's. */
 const OLD_DAY = '2026-12-12';
@@ -225,9 +225,11 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
         const old = daily(OLD_DAY);
         const refusal = run.startSeededRun(old);
 
+        // This build is newer than the day's pin, so it names the day its
+        // own floors start (#7345), not "reload for the update".
         expect(refusal).toEqual({
-            key: SEEDED_REFUSAL_KEYS.dailyGenerator,
-            params: { build: GENERATOR_VERSION, run: old.generatorVersion },
+            key: SEEDED_REFUSAL_KEYS.dailyGeneratorNewer,
+            params: { build: GENERATOR_VERSION, run: old.generatorVersion, date: expect.any(String) },
         });
         // The run that was going on is untouched.
         expect(run.isSeeded()).toBe(false);
@@ -236,8 +238,9 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
 
     it('says which mode it refuses', () => {
         const week = seededWeekFor(WEEK)!;
-        expect(run.startSeededRun(week, GENERATOR_VERSION + 1)?.key).toBe(SEEDED_REFUSAL_KEYS.weeklyGenerator);
-        expect(run.startSeededRun(daily(), GENERATOR_VERSION + 1)?.key).toBe(SEEDED_REFUSAL_KEYS.dailyGenerator);
+        // A build older than the run's pin (the "reload for the update" case).
+        expect(run.startSeededRun(week, week.generatorVersion - 1)?.key).toBe(SEEDED_REFUSAL_KEYS.weeklyGenerator);
+        expect(run.startSeededRun(daily(), daily().generatorVersion - 1)?.key).toBe(SEEDED_REFUSAL_KEYS.dailyGenerator);
         expect(run.isActive()).toBe(false);
     });
 

@@ -8,6 +8,8 @@ import {
     resolveBoosts,
     resolveSelfBoosts,
     resolveStageEffect,
+    resolveStageRider,
+    STAGE_RIDER_MOVES,
     stageEffectChance,
     statStagesRule,
 } from './stat-stages';
@@ -100,5 +102,38 @@ describe('move rules: stat stages', () => {
         }
         const tackle = moveRuleInput('Tackle');
         expect(statStagesRule.matches(tackle, mechanicsOf(tackle))).toBe(false);
+    });
+});
+
+describe('move rules: stage riders (Clear Smog, Spectral Thief, Fell Stinger)', () => {
+    it('gives each its rider from the table, none of them an EoS move', () => {
+        expect(Object.keys(STAGE_RIDER_MOVES).sort()).toEqual(['clearsmog', 'fellstinger', 'spectralthief']);
+        for (const id of Object.keys(STAGE_RIDER_MOVES)) expect(Object.hasOwn(PMD_MOVE_DATA, id), id).toBe(false);
+        expect(resolveStageRider(moveRuleInput('Clear Smog'))).toEqual({ value: { kind: 'reset-target' }, source: 'rule' });
+        expect(resolveStageRider(moveRuleInput('Spectral Thief'))).toEqual({ value: { kind: 'steal-raised' }, source: 'rule' });
+    });
+
+    it("turns Fell Stinger's +2 Attack into §4.9's steps: one a stage, a lone stat at most the single-stat cap", () => {
+        const steps = Math.min(2 * BALANCE.nonEosStages.stepsPerMainlineStage, BALANCE.nonEosStages.singleStatCap);
+        expect(resolveStageRider(moveRuleInput('Fell Stinger'))).toEqual({
+            value: { kind: 'knockout-boost', selfBoosts: { atk: steps } },
+            source: 'rule',
+        });
+        expect(steps).toBe(2);
+    });
+
+    it('puts the three in the category, and leaves every other move without a rider', () => {
+        for (const name of ['Clear Smog', 'Spectral Thief', 'Fell Stinger']) {
+            expect(getMoveMechanics(name).categories, name).toContain('stat-stages');
+            expect(getMoveMechanics(name).sources.stageRider, name).toBe('rule');
+        }
+        for (const name of ['Tackle', 'Haze', 'Psych Up', 'Smog']) {
+            expect(getMoveMechanics(name).stageRider, name).toBeNull();
+        }
+    });
+
+    it('takes an override over the table', () => {
+        const input = { ...moveRuleInput('Clear Smog'), mechanics: { stageRider: null } };
+        expect(resolveStageRider(input)).toEqual({ value: null, source: 'override' });
     });
 });

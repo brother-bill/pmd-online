@@ -1,6 +1,8 @@
 /**
  * Every `sound/battle` key the game can ask the CDN for: 307 of them on
- * 2026-12-02, each one MP3 (`battleSfxPath`, `sound/battle/<key>.mp3`).
+ * 2026-12-02 and 309 with the two throw sounds (2026-12-20,
+ * `throw-sfx.config.ts`), 315 with the story's six Act 4 one-shots
+ * (2026-12-20, `story-sound.config.ts`, #6495), each one MP3 (`battleSfxPath`, `sound/battle/<key>.mp3`).
  * `scripts/audio/list-battle-sfx-keys.ts` derived the list and says how; run
  * it again when a move sound or a cue key is added, and encode the new key's
  * MP3 with `scripts/audio/encode-mp3.ts`.
@@ -287,6 +289,8 @@ export const BATTLE_SFX_KEYS: readonly string[] = [
     'DUN_Taunt',
     'DUN_Teeter_Dance',
     'DUN_Thief',
+    'DUN_Throw_Arc',
+    'DUN_Throw_Spike',
     'DUN_Thunder_Fang',
     'DUN_Thunder_Shock',
     'DUN_Tickle',
@@ -319,12 +323,18 @@ export const BATTLE_SFX_KEYS: readonly string[] = [
     'EVT_Battle_Flash',
     'EVT_CH01_Transition',
     'EVT_CH02_Item_Place',
+    'EVT_Crossing_Kitchen',
     'EVT_Emote_Complain_2',
     'EVT_Emote_Exclaim_Surprised',
     'EVT_Emote_Shock',
     'EVT_Evolution_Start',
     'EVT_Fade_White',
+    'EVT_Lamp_Catch',
+    'EVT_Mask_Clack',
+    'EVT_Name_Returned',
+    'EVT_Rising_Rush',
     'EVT_Roar',
+    'EVT_Story_Bell',
     '_UNK_DUN_Splash',
     '_UNK_DUN_Twinkle',
 ];

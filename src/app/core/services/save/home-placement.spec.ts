@@ -9,14 +9,14 @@ import { LoggerService } from '../logger/logger.service';
 import { TestBed } from '@angular/core/testing';
 import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
-import { FakeCollection } from '../database/database.testing';
+import { FakeCollection, withFakeLocal } from '../database/database.testing';
 
 const ROOM = { id: 'main', w: 8, h: 6, placed: [] };
 const PLACED = { instanceId: 'lamp-1', furnitureId: 'lamp', x: 2, y: 2, rot: 0, layer: 'object' };
 const PATCH = { rooms: [{ ...ROOM, placed: [PLACED] }] };
 
 function setup(source: 'storage' | 'bag' = 'storage', home = true) {
-    const collections = {
+    const collections = withFakeLocal({
         pmdHome: new FakeCollection<Record<string, unknown>>('id', home
             ? [{ id: 'main', tier: 1, rooms: [ROOM], visibility: 'private' }] : []),
         pmdStorage: new FakeCollection('itemId', source === 'storage'
@@ -29,7 +29,7 @@ function setup(source: 'storage' | 'bag' = 'storage', home = true) {
         pmdProfile: new FakeCollection<Record<string, unknown>>('id', [
             { id: 'main', teamName: 'Test', money: 0, rankPoints: 0, storyFlags: {}, updatedAt: '' },
         ]),
-    };
+    });
     TestBed.configureTestingModule({ providers: [
         { provide: LoggerService, useValue: { warn: vi.fn() } },
         { provide: DatabaseService, useValue: Object.assign(Object.create(DatabaseService.prototype) as DatabaseService,

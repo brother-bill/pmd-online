@@ -76,8 +76,8 @@ export function focusFromKeyboard(el: Element): boolean {
 }
 
 /**
- * The pad's step within a group that is not a roving widget (the party
- * panel's Status, Co-op, member rows, mute toggles and collapse tab): the
+ * The pad's step within a group that is not a roving widget (the chat
+ * panel's head and footer controls around its log): the
  * next (`1`) or previous (`-1`) control Tab would reach in the same group,
  * or null at either end. A roving toolbar answers its own arrows (and leaves only its
  * current item focusable), so this never steps across one.

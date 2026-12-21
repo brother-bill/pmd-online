@@ -11,6 +11,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { loadPmdDex } from '../../../shared/lib/pokemon-data';
 import type { PmdEgg } from '../../../shared/lib/records/egg-records';
+import { hatchlingRosterOrigin } from '../../../shared/lib/roster/hatchling-origin';
 import { eggMovesFor } from '../../dungeon/lib/progression/move-learn';
 import { getDefaultMoveset } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import { eggSeed, hatchItem, hatchMoves, hatchRosterId, hatchShiny } from '../lib/eggs/egg-hatch';
@@ -132,10 +133,9 @@ export class EggHatchService {
             gender: egg.gender,
             // The roster, not the party (§4).
             toStorage: true,
-            // The save's origins have no `egg` (pmd-contracts' closed enum);
-            // the register's row says `egg`, and the save says what it says
-            // for a register `recruit`: not filed under a roster origin.
-            origin: 'unfiled',
+            // `egg` once the deployed api-time accepts it in a save, `unfiled`
+            // until then (`BALANCE.eggs.saveOriginEgg`).
+            origin: hatchlingRosterOrigin(),
             ...(minted ? { registeredAt: minted.createdAt } : {}),
         });
         if (minted) this.registry.recordMinted(minted.id).catch(this.crashReports.reportRejection('eggs/mint-ledger'));
