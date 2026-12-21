@@ -11,6 +11,7 @@ import { DailyCycleService } from '../../../../../core/services/daily-cycle/dail
 import type { PmdRosterEntry, PmdTownRecords } from '../../../../../core/services/database/database.service';
 import { canLearnMove } from '../../../../dungeon/lib/progression';
 import { tmItemId } from '../../../../../shared/config/item-registry';
+import { BALANCE } from '../../../../../shared/config/balance.config';
 
 /**
  * "I'd like to be able to see if any pokemon I have can learn it from shop"
@@ -150,5 +151,52 @@ describe('KecleonShopDialogComponent — who can learn a TM', () => {
         const note = el.querySelector('.panel-note')!.textContent!;
         expect(note).toContain('story.shop.tm-learners.knows {"names":"Mew"}');
         expect(flag(cells(el)[0])).toBe('');
+    });
+    describe('the line pointing at Electivire (#6397)', () => {
+        const supply = BALANCE.tmSupply as { tutorEnabled: boolean };
+        const shipped = supply.tutorEnabled;
+        afterEach(() => {
+            supply.tutorEnabled = shipped;
+        });
+
+        const desc = (el: HTMLElement): string => el.querySelector('.panel-desc')?.textContent?.trim() ?? '';
+
+        it('ends a stocked disc\'s description, apart from the learners\' note', async () => {
+            supply.tutorEnabled = true;
+            save.roster = [mon('mew', 'Mew')];
+            const el = await open();
+            expect(desc(el).endsWith(' story.shop.tm-tutor.info')).toBe(true);
+            expect(desc(el).length).toBeGreaterThan(' story.shop.tm-tutor.info'.length);
+            expect(el.querySelector('.panel-note')!.textContent).not.toContain('story.shop.tm-tutor.info');
+            expect(el.textContent!.split('story.shop.tm-tutor.info').length - 1).toBe(1);
+        });
+
+        it('is not there while his TM page is off', async () => {
+            supply.tutorEnabled = false;
+            save.roster = [mon('mew', 'Mew')];
+            const el = await open();
+            expect(desc(el)).not.toBe('');
+            expect(el.textContent).not.toContain('story.shop.tm-tutor.info');
+        });
+
+        it('is not on the Sell tab', async () => {
+            supply.tutorEnabled = true;
+            save.roster = [mon('mew', 'Mew')];
+            let el = await open();
+            const move = moveOf(cells(el)[0]);
+            fixture.destroy();
+            save.bag = [{ itemId: tmItemId(move), qty: 1, stickyQty: 0 }];
+            el = await open();
+            const sell = [...el.querySelectorAll<HTMLElement>('[role="tab"]')].find(tab =>
+                tab.textContent!.includes('story.shop.tab.sell'),
+            )!;
+            sell.click();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(cells(el).map(moveOf)).toContain(move);
+            expect(desc(el)).not.toBe('');
+            expect(el.textContent).not.toContain('story.shop.tm-tutor.info');
+        });
     });
 });

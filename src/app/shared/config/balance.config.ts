@@ -850,7 +850,8 @@ export const BALANCE = {
      * UDP route (`peer-link-upkeep.ts`). The working link carries the party
      * throughout; a restart the far side does not answer inside
      * `partyIceRestartTimeoutMs` is rolled back, and one that ends on the
-     * same route changes nothing. The timeout covers both sides gathering
+     * same route changes nothing. Never with Firefox at either end, whose
+     * links a restart kills. The timeout covers both sides gathering
      * to the backstop, since a restart waits for gathering to end.
      */
     partyIceRestartAfterMs: 20_000,
@@ -1690,6 +1691,13 @@ export const BALANCE = {
      * its count scales back up. Not balance.
      */
     crashReportExpectedNetworkSampleRate: 0.1,
+
+    /**
+     * How many times a day one device reports a party link that keeps
+     * dropping (`sentFromEveryDevice`, owner 2026-12-20). Every device sends
+     * it, unsampled. Not balance.
+     */
+    crashReportRepeatedDropsPerDay: 2,
 
     /**
      * How long `CrashReportService` holds a bare Dexie transaction abort

@@ -1147,6 +1147,16 @@ export function formatAccessoryLook(ids: readonly string[], fit: AccessoryFit): 
     return [...worn.map(def => def.id), ...formatAccessoryFitTokens(wornFit(worn, fit))].join(',');
 }
 
+/**
+ * A look string as it may travel: the known ids and the valid, clamped
+ * nudges of the worn slots, junk dropped (`formatAccessoryLook` of
+ * `parseAccessoryLook`). Presence goes through it on send and on receive.
+ */
+export function normalizeAccessoryLook(value: unknown): string {
+    const look = parseAccessoryLook(value);
+    return formatAccessoryLook(look.ids, look.fit);
+}
+
 function wornFit(worn: readonly AccessoryDefinition[], fit: AccessoryFit): AccessoryFit {
     const kept: AccessoryFit = {};
     for (const def of worn) {

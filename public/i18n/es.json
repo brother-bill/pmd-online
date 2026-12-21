@@ -7056,7 +7056,8 @@
                 "tm": "MT",
                 "tool": "Herramienta",
                 "wallpaper": "Papel pintado",
-                "egg": "Huevo"
+                "egg": "Huevo",
+                "exclusive": "Objeto exclusivo"
             },
             "title": {
                 "items": "Tienda de Kecleon",
@@ -7125,6 +7126,9 @@
                 "and-more": "{{names}} y {{more}} más",
                 "cell": "{{count}} de tus Pokémon pueden aprenderlo",
                 "cell-none": "ninguno de tus Pokémon puede aprenderlo"
+            },
+            "tm-tutor": {
+                "info": "¿Buscas un movimiento concreto? Electivire, en el Recinto del Gremio, enseña el movimiento de cualquier MT sin disco, a cambio de materiales fabricados."
             }
         },
         "dungeon": {
@@ -19527,6 +19531,7 @@
                 "tunnel-nothing": "No hay ningún muro delante que {{item}} pueda atravesar.",
                 "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}.",
                 "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar.",
+                "exclusive": "{{item}} funciona desde la bolsa. No se puede usar, equipar ni arrojar.",
                 "dropped-carried": "¡A {{name}} se le cayó {{item}}!",
                 "pay-day-dropped": "¡A {{name}} se le cayeron {{amount}} Poké!",
                 "wild-picked-up": "¡{{name}} recogió {{item}}!"
