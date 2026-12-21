@@ -66,12 +66,12 @@ import {
 } from '../../shared/config/item-registry';
 import { bossDropItem, firstClearRp } from '../../shared/lib/rank/rank-engine';
 import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
-import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { haulFor } from '../../shared/lib/material-haul/material-haul';
 import { wardrobeKey } from '../../shared/config/accessories.config';
 import { PIT_NAME } from '../../shared/config/pit-config';
 import { STORY_QUESTS } from '../story/config/story-quests';
-import { RESCUE_REWARD_ITEMS, RESCUE_REWARD_RP, rescueJobToMission, rescueRewardItem } from '../dungeon/services/rescue.service';
+import { RESCUE_REWARD_ITEMS, RESCUE_REWARD_RP, rescueJobToMission, rescueRewardItem, rescueRewardRp } from '../dungeon/services/rescue.service';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { applyCollapseItemLoss } from '../dungeon/scenes/expedition-settlement';
 import { minecraftSendBlock } from '../../core/services/transfer/minecraft-transfer.service';
@@ -679,7 +679,7 @@ describe('player wiki derived tables', () => {
         expect(covered).toBe(100);
     });
 
-    it('builds the item catalogue from the registry and covers everything but furniture, retired items and the Egg', () => {
+    it('builds the item catalogue from the registry and covers everything but furniture, retired items, the Egg and exclusive items', () => {
         // The lookalikes have a table of their own (doc 06 §3.12), and are in
         // no category table: there their row would tell their disguise.
         const catalogue = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
@@ -690,8 +690,9 @@ describe('player wiki derived tables', () => {
         expect(new Set(listed).size).toBe(listed.length);
         expect(listed).toHaveLength(
             // The Egg gets its own Eggs entry with the hatch (doc 91 §9, EG-6),
-            // not a row in an item table.
-            Object.values(ITEM_REGISTRY).filter(i => i.category !== 'furniture' && i.category !== 'egg' && !i.retired).length,
+            // not a row in an item table. Exclusive items get none until a way
+            // to get them exists (doc 88 §8, EX-2 to EX-5).
+            Object.values(ITEM_REGISTRY).filter(i => !['furniture', 'egg', 'exclusive'].includes(i.category) && !i.retired).length,
         );
         // Heat Wave's disc was the first retired item, and is sold again.
         expect(listed).toContain('TM Heat Wave');
@@ -730,7 +731,9 @@ describe('player wiki derived tables', () => {
     it('says "Tradable at the Trade Post" only of what the Post will list', () => {
         const rows = [HELD_TABLE, STONE_TABLE, FOOD_TABLE, SEED_ORB_TABLE, THROWABLE_TM_TABLE, KEY_BOX_TABLE]
             .flatMap(table => table.rows);
-        const byName = new Map(Object.values(ITEM_REGISTRY).map(item => [item.name, item.id]));
+        // No table lists an exclusive item, and Chansey's Lucky Charm shares the
+        // garden charm's name (`exclusiveItemId`), so they are not looked up.
+        const byName = new Map(Object.values(ITEM_REGISTRY).filter(item => item.category !== 'exclusive').map(item => [item.name, item.id]));
         for (const [name, line] of rows) {
             expect(line.includes('Tradable at the Trade Post'), name).toBe(isVaultEligible(byName.get(name)!));
         }
@@ -739,7 +742,9 @@ describe('player wiki derived tables', () => {
     it('says "Does not stack" of exactly the items the bag and storage count one per copy', () => {
         const rows = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
             KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE].flatMap(table => table.rows);
-        const byName = new Map(Object.values(ITEM_REGISTRY).map(item => [item.name, item.id]));
+        // No table lists an exclusive item, and Chansey's Lucky Charm shares the
+        // garden charm's name (`exclusiveItemId`), so they are not looked up.
+        const byName = new Map(Object.values(ITEM_REGISTRY).filter(item => item.category !== 'exclusive').map(item => [item.name, item.id]));
         for (const [name, line] of rows) {
             expect(line.includes('Does not stack.'), name).toBe(!isStackable(byName.get(name)!));
         }
@@ -754,10 +759,18 @@ describe('player wiki derived tables', () => {
         expect(XRAY_ITEMS.length).toBeGreaterThan(0);
         expect(ZOOM_ITEMS.length).toBeGreaterThan(0);
         for (const item of XRAY_ITEMS) {
-            for (const kind of minimapRevealsFor(item.id) as readonly string[]) expect(['items', 'foes', 'buried']).toContain(kind);
+            for (const kind of minimapRevealsFor(item.id) as readonly string[]) expect(['items', 'foes', 'buried', 'traps']).toContain(kind);
         }
         for (const item of ZOOM_ITEMS) expect(canZoomDungeon(item.id), item.name).toBe(true);
         expect(canZoomDungeon(null)).toBe(!BALANCE.dungeonZoomRequiresSpecs);
+    });
+
+    it('says the Goggle Specs show every trap on the map only, in the held table', () => {
+        const goggles = XRAY_ITEMS.filter(i => minimapRevealsFor(i.id).includes('traps'));
+        expect(goggles.map(i => i.id)).toEqual(['goggle_specs']);
+        const row = HELD_TABLE.rows.find(([name]) => name === 'Goggle Specs');
+        expect(row?.[1]).toContain('the minimap shows every trap');
+        expect(row?.[1]).toContain('an unfound trap is still hidden on the floor');
     });
 
     it('says the X-Ray Specs mark buried items in the held table', () => {
@@ -1653,7 +1666,10 @@ describe('rank points by source (#6139 audit)', () => {
         expect(SIDE_QUEST_RP).toEqual([20, 150]);
         expect(row('A side quest')).toEqual([`A side quest (${STORY_QUESTS.length} of them)`, '20–150', expect.any(String)]);
         expect(RESCUE_REWARD_RP).toBe(RP_AWARDS.playerRescue);
-        expect(row('Rescuing another player')[1]).toBe('30');
+        expect(row('Rescuing another player')[1]).toBe(`30–${rescueRewardRp(MAX_DUNGEON_FLOORS)}`);
+        expect(row('Rescuing another player')[1]).toBe('30–379');
+        expect(row('Rescuing another player')[2]).toBe(
+            `30 on the first floor, plus ${Math.round(BOARD_REWARD_TUNING.floorDepthBonus * 100)}% for each floor below it that the fallen team waits on, rounded to whole points: ${rescueRewardRp(10)} on B10F, 379 on B98F. The same for an SOS from the board and for a rescue code, at any stars.`);
         const clears = DUNGEON_REGISTRY.map(def => firstClearRp(dungeonLevel(def.index)));
         expect(FIRST_CLEAR_RP).toEqual([Math.min(...clears), Math.max(...clears)]);
         expect(row('Clearing a dungeon')[1]).toBe(span(...FIRST_CLEAR_RP));
@@ -1693,8 +1709,8 @@ describe('rescues spelled out (#6139 audit)', () => {
         const job = { id: 7, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 3, seed: 's', teamName: 'T', leaderSpecies: 'Pikachu', status: 'claimed', createdAt: '' } as RescueJob;
         const mission = rescueJobToMission(job);
         expect(mission.reward.money).toBe(0);
-        expect(mission.reward.rp).toBe(RESCUE_REWARD_RP);
-        expect(sides('When the rescue lands')[2]).toContain(`${RESCUE_REWARD_RP} rank points`);
+        expect(mission.reward.rp).toBe(rescueRewardRp(3));
+        expect(sides('When the rescue lands')[2]).toMatch(/^Rank points by how deep your team fell \(30 on the first floor, plus 12% for each floor/);
         expect(sides('When the rescue lands')[2]).toContain('No Poké.');
         // Each rung of the ladder, once, earliest first.
         expect([...new Set(RESCUE_REWARD_ITEMS)].map(id => getItemDef(id)!.name)).toEqual(['Reviver Seed', 'Max Elixir', 'Protein', 'Joy Seed']);

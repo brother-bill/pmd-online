@@ -275,16 +275,19 @@ export class ForeignReportTally {
 
     /**
      * Counts one expected-network degradation of `kind`, and says whether
-     * today is one of this device's sampled days (`sampled`), and the
+     * today is one of this device's sampled days (`sampled`), how many of
+     * the kind today holds with this one (`count`), and the
      * earlier day's summary when this is the first record of a later day.
      */
-    recordExpected(kind: ExpectedNetworkKind, now: number): { sampled: boolean; summary: ForeignSummary | null } {
+    recordExpected(kind: ExpectedNetworkKind, now: number): { sampled: boolean; count: number; summary: ForeignSummary | null } {
         let sampled = false;
+        let count = 0;
         const { summary } = this.update(now, current => {
-            current.network[kind] = (current.network[kind] ?? 0) + 1;
+            count = (current.network[kind] ?? 0) + 1;
+            current.network[kind] = count;
             sampled = current.networkSampled === true;
         });
-        return { sampled, summary };
+        return { sampled, count, summary };
     }
 
     private update(now: number, change: (current: ForeignTallyDay) => void): { summary: ForeignSummary | null } {

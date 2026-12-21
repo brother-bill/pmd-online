@@ -18,8 +18,10 @@ describe('sortBagRows (doc 85 §9 Q1: Sort)', () => {
         expect(BAG_SORT_CATEGORY_ORDER).toEqual([
             'food', 'berry', 'seed', 'drink', 'orb', 'throwable', 'held',
             'tm', 'key', 'box', 'material', 'tool', 'furniture',
-            // EoS's bag never holds an Egg (doc 91 §8); it sorts last.
+            // EoS's bag never holds an Egg (doc 91 §8); it sorts after the rest.
             'egg',
+            // Carried, never used (doc 88 §3): last of all.
+            'exclusive',
         ]);
         const ranks = Object.values(BAG_SORT_CATEGORY_RANK);
         expect(new Set(ranks).size).toBe(ranks.length);

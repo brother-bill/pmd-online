@@ -4,28 +4,30 @@
  * can load in the patterns overtop base spinda?" This script is the evidence
  * the doc's comparison rests on. It changes nothing the game ships.
  *
+ * Since 2026-12-21 its pictures come from the shipping painter,
+ * `src/app/shared/lib/sprites/spinda-spots/` (doc 94 §10.1): the spot model,
+ * the ramps, the head table and the per-frame table that
+ * `scripts/emit-spinda-spot-map.ts` generates. What is left here is the
+ * evidence around it.
+ *
  * It reads Spinda's (0327) normal and shiny sheets for the town player set
  * (`HUB_PLAYER_ANIMATIONS`) and the dungeon floor (`DUNGEON_ACTOR_ANIMATIONS`),
  * with each animation's `offset_data`, and:
  *
  * - finds the coat ramps by diffing the two coats pixel for pixel (the sheets
  *   share one layout, so a color that changes between them is the coat's);
- * - places the head on every frame: `SPINDA_HEAD`, eight rows measured
- *   relative to the head dot that `offset_data` moves frame by frame, and for
- *   the Walk frames whose head faces off their row (`REVIEWED_HEADINGS`) a
- *   head found by matching the frame against that heading's Idle frame. It
- *   reports what `readBody` (`cosmetic-fit-analysis.ts`) makes of Spinda and
- *   what the draft heading classifier makes of each animation, beside them;
- * - erases SpriteCollab's painted spots (a region mask: the spot ramp inside
- *   the head, in components not shut in by the rim) and paints a seeded
- *   pattern with `paintAtlas`, the one pure kernel a Phaser, three.js or DOM
- *   caller would share;
+ * - reports what `readBody` (`cosmetic-fit-analysis.ts`) makes of Spinda and
+ *   what the draft heading classifier makes of each animation, against the
+ *   shipped per-frame headings;
+ * - erases SpriteCollab's painted spots and paints seeded patterns with
+ *   `paintSpotFrames` and `paintSpotPortrait`, the painter Phaser, three.js
+ *   and the DOM share;
  * - writes contact sheets into `docs/design/spinda-spots/`: stock, the mask,
  *   erased and six seeds, eight facings, over Idle, Walk and Attack, in both
  *   coats; one seed over every Walk frame of every facing; and the portraits;
  * - prints the bytes each approach holds per Spinda, and with `--bench` the
- *   paint time in a real Chromium canvas, unthrottled and with the CPU
- *   throttled 4x over CDP (`Emulation.setCPUThrottlingRate`).
+ *   shipping kernel's paint time in a real Chromium canvas, unthrottled and
+ *   with the CPU throttled 4x over CDP (`Emulation.setCPUThrottlingRate`).
  *
  *   node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs \
  *       scripts/spinda-spots-prototype.ts [--out <dir>] [--bench] [--json <file>]
@@ -35,17 +37,26 @@
  * `~/.cache/pmd-online-spinda-spots`), so a second run reads no network.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pngjs from 'pngjs';
-import { hashString, mulberry32 } from '@singularity/pmd-contracts';
+import { hashString } from '@singularity/pmd-contracts';
 import { assetBase } from './assets/asset-base.ts';
 import { readBody } from './cosmetic-fit-analysis.ts';
 import type { FitFrame, FrameParts } from './cosmetic-fit-analysis.ts';
 import { accessoryFrame } from '../src/app/shared/lib/sprites/accessory-pose.ts';
 import type { OffsetData, OffsetFrame } from '../src/app/shared/lib/sprites/accessory-pose.ts';
 import { DUNGEON_ACTOR_ANIMATIONS, HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../src/app/shared/config/sprite-animation-sets.ts';
+import {
+    PORTRAIT_SIZE, SPINDA_COATS, SPINDA_HEAD, SPINDA_PORTRAIT_RAMPS, SPINDA_SPRITE_RAMPS, SPRITE_PITCH,
+    eraseSpotFrames, paintSpotFrames, paintSpotPortrait, spotsOf, spriteHeadOf,
+} from '../src/app/shared/lib/sprites/spinda-spots/spinda-spots.ts';
+import type { HeadEllipse, PaintCell, SpindaCoat, SpotFrame, SpotPaintStats } from '../src/app/shared/lib/sprites/spinda-spots/spinda-spots.ts';
+import { paintSpotCells } from '../src/app/shared/lib/sprites/spinda-spots/paint-spots.ts';
+import { SPOT_EDGE_MAX } from '../src/app/shared/lib/sprites/spinda-spots/spot-pattern.ts';
+import { SPINDA_FRAME_HEADS } from '../src/app/shared/lib/sprites/spinda-spots/spinda-spot-map.generated.ts';
 
 const { PNG } = pngjs;
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -64,16 +75,16 @@ export const SHEET_SEEDS: readonly number[] = [
 
 // ── Assets ──────────────────────────────────────────────────────────────────
 
-interface AnimFiles { Anim?: { image?: string; json?: string }; offset_data?: string }
-interface ManifestVariant {
+export interface AnimFiles { Anim?: { image?: string; json?: string }; offset_data?: string }
+export interface ManifestVariant {
     metadata?: { path?: string; is_shiny?: boolean; is_altcolor?: boolean; name?: string };
     animations?: Record<string, { files?: AnimFiles }>;
 }
-interface Manifest { default_variant?: string; variants?: Record<string, ManifestVariant> }
-interface AtlasCell { frame: { x: number; y: number; w: number; h: number }; spriteSourceSize: { x: number; y: number }; sourceSize: { w: number; h: number } }
-interface Atlas { frames: Record<string, AtlasCell> }
+export interface Manifest { default_variant?: string; variants?: Record<string, ManifestVariant> }
+export interface AtlasCell { frame: { x: number; y: number; w: number; h: number }; spriteSourceSize: { x: number; y: number }; sourceSize: { w: number; h: number } }
+export interface Atlas { frames: Record<string, AtlasCell> }
 
-class AssetCache {
+export class AssetCache {
     constructor(private readonly base: string, private readonly dir: string) {}
 
     async bytes(rel: string): Promise<Buffer | null> {
@@ -119,7 +130,7 @@ export interface Sheet {
     offsets: OffsetData;
 }
 
-async function sheetOf(cache: AssetCache, variant: ManifestVariant, animation: string): Promise<Sheet | null> {
+export async function sheetOf(cache: AssetCache, variant: ManifestVariant, animation: string): Promise<Sheet | null> {
     const files = variant.animations?.[animation]?.files;
     if (!files?.Anim) return null;
     const root = `sprites/${DEX}/${variant.metadata?.path ?? ''}`;
@@ -214,13 +225,7 @@ export function coatRamps(normal: readonly Sheet[], shiny: readonly Sheet[]): Co
     return { shared, swapped, fur, spot: { normal: spotNormal, shiny: spotNormal.map(c => swapped.get(c)!.shiny) } };
 }
 
-// ── The head, per facing ────────────────────────────────────────────────────
-
-/** The head as an ellipse relative to the head dot (art px), per facing: the table a build would generate for 0327. */
-export interface HeadRow { dx: number; dy: number; rx: number; ry: number }
-
-/** Each facing's yaw (radians): how far the face has turned from the camera, positive toward screen right. */
-export const FACING_YAW: readonly number[] = [0, 45, 90, 135, 180, -135, -90, -45].map(d => (d * Math.PI) / 180);
+// ── The head, as the reports read it ────────────────────────────────────
 
 const median = (values: readonly number[]) => {
     const s = values.filter(Number.isFinite).sort((a, b) => a - b);
@@ -251,25 +256,6 @@ export function readBodyHead(framesByFacing: readonly (readonly FitFrame[])[]): 
     });
 }
 
-/**
- * Spinda's head per facing, relative to the head dot's pixel center (art px):
- * measured off frame 0 of Idle in each facing (the opaque extent of the head
- * below the ears and above the neck line), and checked on every frame of the
- * sets by the HEAD row and `walk-frames.png`. The facings are not mirrors of
- * each other (the dot is the mouth, and the mouth sits 5 px off the head's
- * middle facing down-right but 3 px off it facing down-left), so each row is
- * its own. This is the table a build would ship for 0327: eight rows.
- */
-export const SPINDA_HEAD: readonly HeadRow[] = [
-    { dx: 1.5, dy: -4.5, rx: 8, ry: 6 },
-    { dx: -5, dy: -3, rx: 7.5, ry: 5.5 },
-    { dx: -4.5, dy: -4, rx: 7, ry: 5.5 },
-    { dx: -2, dy: -1.5, rx: 7.5, ry: 5 },
-    { dx: 0.5, dy: 0, rx: 8, ry: 5.5 },
-    { dx: 2, dy: -1.5, rx: 7.5, ry: 5 },
-    { dx: 5.5, dy: -3, rx: 7, ry: 5.5 },
-    { dx: 3, dy: -4.5, rx: 7.5, ry: 5 },
-];
 
 /**
  * Which way a frame's head actually points. Spinda's sheets do not keep to
@@ -342,363 +328,35 @@ export function headingOf(feature: HeadingFeature, row: number, centroids: reado
 /** How much closer a neighbor must be before a frame leaves its row. */
 export const HEADING_MARGIN = 0.5;
 
-/**
- * Walk's frames whose head is not on their row, reviewed by eye on the stock
- * sheet (`frameId` → heading). Spinda's walk is a spin: in both diagonal rows
- * frames 2, 3 and 6 are the front view and 7 and 8 the profile; in both
- * profile rows frames 2 and 3 turn toward the camera. 14 of Walk's 88
- * frames. This is what the painter uses; `headingOf` is reported beside it.
- */
-export const REVIEWED_HEADINGS: Readonly<Record<string, number>> = {
-    'Walk/1/2': 0, 'Walk/1/3': 0, 'Walk/1/6': 0, 'Walk/1/7': 2, 'Walk/1/8': 2,
-    'Walk/2/2': 1, 'Walk/2/3': 1,
-    'Walk/6/2': 7, 'Walk/6/3': 7,
-    'Walk/7/2': 0, 'Walk/7/3': 0, 'Walk/7/6': 0, 'Walk/7/7': 6, 'Walk/7/8': 6,
-};
-
-/**
- * Where a turned frame's head is. Its dot keeps its ROW's convention (the
- * mouth of a down-right face, say) while the art is another heading's, so
- * the head is placed by matching the frame's silhouette against that
- * heading's Idle reference instead: the shift (±8 px) that puts the most
- * opaque pixels on opaque pixels. Returns the head center in the frame's
- * untrimmed box.
- */
-export function alignedHeadCenter(frame: FitFrame, ref: FitFrame, row: HeadRow): { x: number; y: number } | null {
-    const rd = ref.dots?.black?.[0];
-    if (!rd) return null;
-    const opaque = (f: FitFrame, x: number, y: number) => x >= 0 && y >= 0 && x < f.width && y < f.height && f.rgba[(y * f.width + x) * 4 + 3] > 0;
-    let best = { sx: 0, sy: 0, score: -Infinity };
-    for (let sy = -8; sy <= 8; sy++) {
-        for (let sx = -8; sx <= 8; sx++) {
-            let score = 0;
-            for (let y = 0; y < ref.height; y++) {
-                for (let x = 0; x < ref.width; x++) {
-                    const a = opaque(ref, x, y);
-                    const b = opaque(frame, x + sx, y + sy);
-                    score += a === b ? (a ? 1 : 0) : -1;
-                }
-            }
-            if (score > best.score) best = { sx, sy, score };
-        }
-    }
-    return { x: rd.x + 0.5 + row.dx + best.sx, y: rd.y + 0.5 + row.dy + best.sy };
-}
-
-// ── The spot model ──────────────────────────────────────────────────────────
-
-/** One spot on the head's sphere: its center, the tangent frame there, its radius and edge wobble. */
-export interface Spot {
-    c: [number, number, number];
-    e1: [number, number, number];
-    e2: [number, number, number];
-    r: number;
-    wobble: number[];
-}
-
-/**
- * Where each of the four spots sits with every nibble at 7.5 (head-local
- * longitude and latitude, radians: longitude positive toward Spinda's left,
- * which is screen right from the front; latitude positive up), and its
- * angular radius. Gen III's four spots in the same order: two on the crown,
- * two round the eyes.
- */
-export const SPOT_BASES: readonly { lon: number; lat: number; r: number }[] = [
-    { lon: -0.45, lat: 0.75, r: 0.5 },
-    { lon: 0.5, lat: 0.7, r: 0.46 },
-    { lon: -0.8, lat: 0.1, r: 0.42 },
-    { lon: 0.8, lat: 0.05, r: 0.42 },
-];
-/** How far one nibble step moves a spot (radians): ±0.45 across, ±0.38 up and down. */
-export const SPOT_STEP = { lon: 0.06, lat: 0.05 } as const;
-
-const vec = (lon: number, lat: number): [number, number, number] =>
-    [Math.sin(lon) * Math.cos(lat), Math.sin(lat), Math.cos(lon) * Math.cos(lat)];
-
-/** The fifth spot, on the back of the head: SpriteCollab draws one there, and Gen III never showed a back. */
-export const NAPE_SPOT = { lon: Math.PI, lat: 0.3, r: 0.5, spreadLon: 0.9, spreadLat: 0.5 } as const;
-
-function spotAt(lon: number, lat: number, r: number, rng: () => number): Spot {
-    const c = vec(lon, lat);
-    // East and north at the spot's center.
-    const e1: [number, number, number] = [Math.cos(lon), 0, -Math.sin(lon)];
-    const e2: [number, number, number] = [-Math.sin(lon) * Math.sin(lat), Math.cos(lat), -Math.cos(lon) * Math.sin(lat)];
-    const wobble = [1, 2, 3].flatMap(k => [(0.16 / k) * rng(), rng() * Math.PI * 2]);
-    return { c, e1, e2, r, wobble };
-}
-
-/**
- * A seed's five spots. The four on the face are Gen III's rule, on a sphere:
- * byte i of the seed places spot i, its low nibble across and its high
- * nibble down, sixteen steps each, so every one of the 2^32 seeds is a
- * distinct placement. The fifth, on the nape, and every spot's size and
- * edge wobble come from `mulberry32(seed)`: no further state to save.
- */
-export function spotsOf(seed: number): Spot[] {
-    const rng = mulberry32(seed >>> 0);
-    const face = SPOT_BASES.map((base, i) => {
-        const byte = (seed >>> (8 * i)) & 0xff;
-        const lon = base.lon + ((byte & 15) - 7.5) * SPOT_STEP.lon;
-        const lat = base.lat - ((byte >> 4) - 7.5) * SPOT_STEP.lat;
-        return spotAt(lon, lat, base.r * (0.85 + 0.3 * rng()), rng);
-    });
-    const lon = NAPE_SPOT.lon + (rng() - 0.5) * NAPE_SPOT.spreadLon;
-    const lat = NAPE_SPOT.lat + (rng() - 0.5) * NAPE_SPOT.spreadLat;
-    return [...face, spotAt(lon, lat, NAPE_SPOT.r * (0.85 + 0.3 * rng()), rng)];
-}
-
-// ── The painter ─────────────────────────────────────────────────────────────
-
-/** One frame to paint: its rect in the atlas and the head there (atlas px), or no head (left as it is). */
-export interface PaintCell {
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-    head: { cx: number; cy: number; rx: number; ry: number; yaw: number } | null;
-}
-
-/** What to paint: the coat's ramps (RGB ints, light to dark) and the spots, or none (erase only). */
-export interface PaintSpec {
-    fur: number[];
-    spot: number[];
-    /** Outline color; a spot-ramp component mostly shut in by it is a part (an ear, a hand), not a spot. */
-    outline: number;
-    spots: Spot[];
-    /** The camera's pitch over the head, radians (PMD looks down a little). */
-    pitch: number;
-    /** 1 = erase SpriteCollab's spots before painting. */
-    erase: number;
-    /**
-     * Per spot-ramp rank, the fur rank an erased pixel goes back to, or -1
-     * for a shade that is never erased (Spinda's darkest spot shade is also
-     * its eye swirls and the ears' inner edge).
-     */
-    eraseMap: readonly number[];
-    /** Per fur rank, the spot rank a painted pixel takes, or -1 to leave it. */
-    paintMap: readonly number[];
-}
-
-/** What the painter did, pixel counts. */
-export interface PaintStats { erased: number; painted: number; kept: number }
-
-/**
- * Erase the stock spots and paint a pattern into one atlas, in place.
- *
- * SELF-CONTAINED on purpose: no closure over this module, so the same
- * function runs in Node over pngjs bytes and in a browser over a canvas's
- * `ImageData` (`--bench` ships its source to Chromium). It is the shape of
- * the one painter a build would share between `PokemonSpriteManager`,
- * `PmdSpriteSheets` and the DOM.
- *
- * Per frame, for each opaque pixel inside the head ellipse: unproject it onto
- * the head's sphere (the ellipse is the sphere's outline), undo the camera's
- * pitch and the facing's yaw to get a head-local point, and test it against
- * each spot's wobbled radius. A spot on the far side of the head has no
- * pixel to land on, so it is hidden by construction, and a left and a right
- * facing show the two sides of one head, never a mirror image.
- *
- * Erase: a spot-ramp component (4-connected, over the erasable shades) is a
- * painted spot when 85% of it lies inside the head ellipse (a spot that runs
- * to the head's edge in profile), or when most of it does and it touches the
- * silhouette's rim (transparent pixels, or outline pixels beside them) on
- * under 40% of its border. It goes back to the fur shade by `eraseMap`. Ears, hands
- * and feet are drawn against the rim and stay. An eye's outline is not the
- * rim, so a spot that wraps round an eye is still a spot.
- *
- * Paint: a fur pixel inside a spot takes the spot shade of its rank, so the
- * sprite's own shading carries through. Nothing else is touched.
- */
-export function paintAtlas(rgba: Uint8Array | Uint8ClampedArray, width: number, cells: readonly PaintCell[], spec: PaintSpec): PaintStats {
-    const stats: PaintStats = { erased: 0, painted: 0, kept: 0 };
-    const key = (i: number) => (rgba[i] << 16) | (rgba[i + 1] << 8) | rgba[i + 2];
-    const furRank = new Map<number, number>();
-    spec.fur.forEach((c, i) => furRank.set(c, i));
-    const spotRank = new Map<number, number>();
-    spec.spot.forEach((c, i) => {
-        if ((spec.eraseMap[i] ?? -1) >= 0) spotRank.set(c, i);
-    });
-    const set = (i: number, c: number) => {
-        rgba[i] = (c >> 16) & 255;
-        rgba[i + 1] = (c >> 8) & 255;
-        rgba[i + 2] = c & 255;
+/** A sheet frame as the shipping painter takes it (`SpotFrame`, `spinda-spots.ts`). */
+export function spotFrameOf(frame: SheetFrame): SpotFrame {
+    const { cell } = frame;
+    return {
+        x: cell.frame.x, y: cell.frame.y, w: cell.frame.w, h: cell.frame.h,
+        row: frame.facing, offsets: frame.dots,
+        sourceX: cell.spriteSourceSize.x, sourceY: cell.spriteSourceSize.y,
+        animation: frame.animation, index: frame.index,
     };
-    const cp = Math.cos(spec.pitch);
-    const sp = Math.sin(spec.pitch);
-    for (const cell of cells) {
-        const head = cell.head;
-        if (!head) continue;
-        const inside = (x: number, y: number) => {
-            const nx = (x + 0.5 - head.cx) / head.rx;
-            const ny = (y + 0.5 - head.cy) / head.ry;
-            return nx * nx + ny * ny <= 1;
-        };
-        // An outline pixel on the silhouette's rim (a transparent pixel beside it), not an eye's or a fold's.
-        const rim = (x: number, y: number) => {
-            for (let dy = -1; dy <= 1; dy++) {
-                for (let dx = -1; dx <= 1; dx++) {
-                    const qx = x + dx;
-                    const qy = y + dy;
-                    if (qx < cell.x || qy < cell.y || qx >= cell.x + cell.w || qy >= cell.y + cell.h) return true;
-                    if (!rgba[(qy * width + qx) * 4 + 3]) return true;
-                }
-            }
-            return false;
-        };
-        if (spec.erase) {
-            const seen = new Uint8Array(cell.w * cell.h);
-            for (let y0 = 0; y0 < cell.h; y0++) {
-                for (let x0 = 0; x0 < cell.w; x0++) {
-                    const at = y0 * cell.w + x0;
-                    if (seen[at]) continue;
-                    const i0 = ((cell.y + y0) * width + cell.x + x0) * 4;
-                    if (!rgba[i0 + 3] || !spotRank.has(key(i0))) continue;
-                    const members: number[] = [];
-                    const stack = [at];
-                    seen[at] = 1;
-                    let border = 0;
-                    let shut = 0;
-                    let inHead = 0;
-                    while (stack.length) {
-                        const p = stack.pop()!;
-                        members.push(p);
-                        const px = p % cell.w;
-                        const py = (p - px) / cell.w;
-                        if (inside(cell.x + px, cell.y + py)) inHead++;
-                        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-                            const qx = px + dx;
-                            const qy = py + dy;
-                            if (qx < 0 || qy < 0 || qx >= cell.w || qy >= cell.h) {
-                                border++;
-                                shut++;
-                                continue;
-                            }
-                            const q = qy * cell.w + qx;
-                            const iq = ((cell.y + qy) * width + cell.x + qx) * 4;
-                            const opaque = rgba[iq + 3] > 0;
-                            if (opaque && spotRank.has(key(iq))) {
-                                if (!seen[q]) {
-                                    seen[q] = 1;
-                                    stack.push(q);
-                                }
-                                continue;
-                            }
-                            border++;
-                            if (!opaque || (key(iq) === spec.outline && rim(cell.x + qx, cell.y + qy))) shut++;
-                        }
-                    }
-                    // Wholly inside the head (a spot on the head's edge in profile), or mostly inside and off the rim.
-                    const isSpot = inHead >= members.length * 0.85 || (inHead * 2 > members.length && shut < border * 0.4);
-                    for (const p of members) {
-                        const px = p % cell.w;
-                        const py = (p - px) / cell.w;
-                        const i = ((cell.y + py) * width + cell.x + px) * 4;
-                        if (isSpot) {
-                            set(i, spec.fur[spec.eraseMap[spotRank.get(key(i))!]]);
-                            stats.erased++;
-                        } else stats.kept++;
-                    }
-                }
-            }
-        }
-        if (!spec.spots.length) continue;
-        const cy = Math.cos(head.yaw);
-        const sy = Math.sin(head.yaw);
-        const x0 = Math.max(cell.x, Math.floor(head.cx - head.rx));
-        const x1 = Math.min(cell.x + cell.w - 1, Math.ceil(head.cx + head.rx));
-        const y0 = Math.max(cell.y, Math.floor(head.cy - head.ry));
-        const y1 = Math.min(cell.y + cell.h - 1, Math.ceil(head.cy + head.ry));
-        for (let y = y0; y <= y1; y++) {
-            for (let x = x0; x <= x1; x++) {
-                const i = (y * width + x) * 4;
-                if (!rgba[i + 3]) continue;
-                const fur = furRank.get(key(i));
-                const rank = fur === undefined ? -1 : spec.paintMap[fur] ?? -1;
-                if (rank < 0) continue;
-                const nx = (x + 0.5 - head.cx) / head.rx;
-                const ny = (y + 0.5 - head.cy) / head.ry;
-                const d2 = nx * nx + ny * ny;
-                if (d2 > 1) continue;
-                // View space: x right, y up, z toward the camera.
-                const vx = nx;
-                const vy = -ny;
-                const vz = Math.sqrt(1 - d2);
-                // Undo the pitch (the camera looks down, so the crown leans toward it)...
-                const py = vy * cp - vz * sp;
-                const pz = vy * sp + vz * cp;
-                // ...then the yaw: local = R_y(-yaw) · view.
-                const lx = vx * cy - pz * sy;
-                const lz = vx * sy + pz * cy;
-                for (const spot of spec.spots) {
-                    const dot = lx * spot.c[0] + py * spot.c[1] + lz * spot.c[2];
-                    if (dot <= 0) continue;
-                    const angle = Math.acos(Math.min(1, dot));
-                    if (angle > spot.r * 1.6) continue;
-                    const u = lx * spot.e1[0] + py * spot.e1[1] + lz * spot.e1[2];
-                    const v = lx * spot.e2[0] + py * spot.e2[1] + lz * spot.e2[2];
-                    const theta = Math.atan2(v, u);
-                    let edge = 1;
-                    for (let k = 0; k < spot.wobble.length; k += 2) edge += spot.wobble[k] * Math.cos((k / 2 + 1) * theta + spot.wobble[k + 1]);
-                    if (angle <= spot.r * edge) {
-                        set(i, spec.spot[rank]);
-                        stats.painted++;
-                        break;
-                    }
-                }
-            }
-        }
-    }
-    return stats;
 }
 
-/** The camera's pitch over the head: PMD's sprites are drawn from a little above. */
-export const PITCH = 0.3;
-/**
- * Spinda's sprite ramps, light to dark: fur ffe79f / dfaf67 / bf7727, spots
- * ff875f / d73f00 / 773f00 (shiny b4c65c / 6d7738 / 2e3317). An erased spot
- * pixel goes back a shade for a shade; the darkest spot shade is never
- * erased (it is the eye swirls too).
- */
-export const SPRITE_ERASE_MAP: readonly number[] = [0, 1, -1];
-/** A painted pixel: light and mid fur take the light spot shade, the fur's rim shade the mid one (as SpriteCollab's own spots do). */
-export const SPRITE_PAINT_MAP: readonly number[] = [0, 0, 1];
-
-/** The paint cells of a sheet, each frame's head placed by its own head dot and the facing's table row. */
-export function cellsOf(
-    sheet: Sheet,
-    table: readonly HeadRow[],
-    headings?: ReadonlyMap<string, number>,
-    centers?: ReadonlyMap<string, { x: number; y: number }>,
-): PaintCell[] {
-    return framesOf(sheet).map(frame => {
-        const dot = frame.dots?.black?.[0];
-        const facing = headings?.get(frameId(frame)) ?? frame.facing;
-        const row = table[facing];
-        const { cell } = frame;
-        const ox = cell.frame.x - cell.spriteSourceSize.x;
-        const oy = cell.frame.y - cell.spriteSourceSize.y;
-        return {
-            x: cell.frame.x, y: cell.frame.y, w: cell.frame.w, h: cell.frame.h,
-            head: dot && row && Number.isFinite(row.rx) && Number.isFinite(row.ry)
-                ? {
-                cx: ox + (centers?.get(frameId(frame))?.x ?? dot.x + 0.5 + row.dx),
-                cy: oy + (centers?.get(frameId(frame))?.y ?? dot.y + 0.5 + row.dy),
-                rx: row.rx, ry: row.ry, yaw: FACING_YAW[facing],
-            }
-                : null,
-        };
-    });
-}
-
-export function painted(sheet: Sheet, cells: readonly PaintCell[], spec: PaintSpec): { rgba: Uint8Array; stats: PaintStats } {
+/** A copy of a sheet's pixels, painted by the shipping painter: a seed's spots, or (seed 0) the stock spots erased and none painted. */
+export function painted(sheet: Sheet, coat: SpindaCoat, seed: number): { rgba: Uint8Array; stats: SpotPaintStats } {
     const rgba = new Uint8Array(sheet.rgba);
-    return { rgba, stats: paintAtlas(rgba, sheet.width, cells, spec) };
+    const frames = framesOf(sheet).map(spotFrameOf);
+    const stats = seed ? paintSpotFrames(rgba, sheet.width, frames, seed, coat) : eraseSpotFrames(rgba, sheet.width, frames, coat);
+    return { rgba, stats };
 }
+
+/** Each frame's rectangle and head (`spriteHeadOf`, the shipping table), in the atlas. */
+export function cellsOf(sheet: Sheet): PaintCell[] {
+    return framesOf(sheet).map(spotFrameOf).map(f => ({ x: f.x, y: f.y, w: f.w, h: f.h, head: spriteHeadOf(f) }));
+}
+
 
 // ── Contact sheets ──────────────────────────────────────────────────────────
 
 /** One cell of a contact sheet: an atlas's pixels and the frame in it to draw, centered on its head dot. */
-interface DrawCell { rgba: Uint8Array; width: number; frame: SheetFrame; ring?: PaintCell['head'] }
+export interface DrawCell { rgba: Uint8Array; width: number; frame: SheetFrame; ring?: HeadEllipse }
 
 const INK = [60, 52, 40] as const;
 /** A 3x5 pixel font for the row and column labels (digits, capitals, a few marks). */
@@ -741,7 +399,7 @@ function label(png: InstanceType<typeof PNG>, text: string, x0: number, y0: numb
  * Rows of cells at `scale`, each centered on its frame's head dot, with a
  * label column on the left and a header row of column labels.
  */
-function contactSheet(rows: readonly { name: string; cells: readonly (DrawCell | null)[] }[], columns: readonly string[], opts: { scale?: number; cell?: number } = {}): Buffer {
+export function contactSheet(rows: readonly { name: string; cells: readonly (DrawCell | null)[] }[], columns: readonly string[], opts: { scale?: number; cell?: number } = {}): Buffer {
     const scale = opts.scale ?? 3;
     const size = opts.cell ?? 48;
     const labelW = 36 * 2;
@@ -798,12 +456,13 @@ function contactSheet(rows: readonly { name: string; cells: readonly (DrawCell |
 }
 
 /** Region classes for the mask sheet: what the painter erases, what it keeps, what it may paint. */
-function regionSheet(sheet: Sheet, cells: readonly PaintCell[], spec: PaintSpec): Uint8Array {
+function regionSheet(sheet: Sheet, coat: SpindaCoat): Uint8Array {
+    const ramps = SPINDA_SPRITE_RAMPS[coat];
     const before = sheet.rgba;
-    const after = painted(sheet, cells, { ...spec, spots: [] }).rgba;
+    const after = painted(sheet, coat, 0).rgba;
     const out = new Uint8Array(before.length);
-    const furSet = new Set(spec.fur);
-    const spotSet = new Set(spec.spot);
+    const furSet = new Set(ramps.fur);
+    const spotSet = new Set(ramps.spot);
     for (let i = 0; i < before.length; i += 4) {
         if (!before[i + 3]) continue;
         const a = rgbAt(before, i);
@@ -812,7 +471,7 @@ function regionSheet(sheet: Sheet, cells: readonly PaintCell[], spec: PaintSpec)
         if (a !== b) c = 0x1e90ff; // erased: a stock spot
         else if (spotSet.has(a)) c = 0xe0402a; // spot ramp kept: ears, hands, feet
         else if (furSet.has(a)) c = 0xf4eed8; // fur: may be painted
-        else if (a === spec.outline) c = 0x222222;
+        else if (a === ramps.outline) c = 0x222222;
         else c = 0x9a9a9a; // anything else (eyes, details)
         out[i] = c >> 16;
         out[i + 1] = (c >> 8) & 255;
@@ -839,14 +498,7 @@ export interface SetBytes {
     trimmedBytes: number;
 }
 
-function setBytes(
-    name: string,
-    set: readonly string[],
-    sheets: ReadonlyMap<string, Sheet>,
-    table: readonly HeadRow[],
-    headings: ReadonlyMap<string, number>,
-    centers: ReadonlyMap<string, { x: number; y: number }>,
-): SetBytes {
+function setBytes(name: string, set: readonly string[], sheets: ReadonlyMap<string, Sheet>): SetBytes {
     const present = set.filter(a => sheets.has(a));
     let rgbaBytes = 0;
     let pngBytes = 0;
@@ -857,7 +509,7 @@ function setBytes(
         const sheet = sheets.get(animation)!;
         rgbaBytes += sheet.width * sheet.height * 4;
         pngBytes += sheet.png.length;
-        for (const cell of cellsOf(sheet, table, headings, centers)) {
+        for (const cell of cellsOf(sheet)) {
             frames++;
             if (cell.head) overlayBytes += Math.ceil(cell.head.rx * 2 + 1) * Math.ceil(cell.head.ry * 2 + 1) * 4;
             let x0 = Infinity;
@@ -885,28 +537,35 @@ export interface BenchRow { animation: string; atlas: string; throttle: number; 
  * Paint time in a real browser canvas: decode the atlas PNG, draw it, read it
  * back, paint, put it back. Median of `runs` per atlas, at each throttle.
  */
-async function bench(
-    sheets: readonly Sheet[],
-    table: readonly HeadRow[],
-    headings: ReadonlyMap<string, number>,
-    centers: ReadonlyMap<string, { x: number; y: number }>,
-    spec: PaintSpec,
-    runs = 9,
-): Promise<BenchRow[]> {
+/**
+ * The shipping kernel (`paint-spots.ts`) as a classic browser script: its own
+ * source with the types stripped (node's `stripTypeScriptTypes`), its one
+ * value import inlined and its exports made plain. The cells and spots it
+ * paints are worked out here, by the shipping head table and spot model.
+ */
+function kernelScript(): string {
+    const file = join(HERE, '../src/app/shared/lib/sprites/spinda-spots/paint-spots.ts');
+    const js = stripTypeScriptTypes(readFileSync(file, 'utf8'))
+        .replace(/^import .*$/gm, '')
+        .replace(/^export /gm, '');
+    return `const SPOT_EDGE_MAX = ${SPOT_EDGE_MAX};\n${js}\nwindow.paintSpotCells = paintSpotCells;`;
+}
+
+async function bench(sheets: readonly Sheet[], coat: SpindaCoat, seed: number, runs = 9): Promise<BenchRow[]> {
     const { chromium } = await import('playwright');
     const browser = await chromium.launch();
     const rows: BenchRow[] = [];
     try {
         const page = await browser.newPage();
         await page.setContent('<!doctype html><title>spinda bench</title>');
-        await page.addScriptTag({ content: `window.paintAtlas = ${paintAtlas.toString()};` });
+        await page.addScriptTag({ content: kernelScript() });
         const cdp = await page.context().newCDPSession(page);
         // A first pass at 1x warms the JIT and is thrown away.
         for (const [throttle, keep] of [[1, false], [1, true], [4, true]] as const) {
             await cdp.send('Emulation.setCPUThrottlingRate', { rate: throttle });
             for (const sheet of sheets) {
-                const result = await page.evaluate(async ({ b64, cells, spec, runs }) => {
-                    const paint = (window as unknown as { paintAtlas: typeof paintAtlas }).paintAtlas;
+                const result = await page.evaluate(async ({ b64, cells, ramps, spots, pitch, runs }) => {
+                    const paint = (window as unknown as { paintSpotCells: typeof paintSpotCells }).paintSpotCells;
                     const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
                     const times: { decode: number; read: number; paint: number; write: number }[] = [];
                     for (let run = 0; run < runs; run++) {
@@ -920,7 +579,7 @@ async function bench(
                         ctx.drawImage(bitmap, 0, 0);
                         const image = ctx.getImageData(0, 0, bitmap.width, bitmap.height);
                         const t2 = performance.now();
-                        paint(image.data, bitmap.width, cells, spec);
+                        paint(image.data, bitmap.width, cells, ramps, spots, { pitch });
                         const t3 = performance.now();
                         ctx.putImageData(image, 0, 0);
                         // Force the write to land (a texture upload would read the canvas the same way).
@@ -934,7 +593,7 @@ async function bench(
                         return s[s.length >> 1];
                     };
                     return { decode: med('decode'), read: med('read'), paint: med('paint'), write: med('write') };
-                }, { b64: sheet.png.toString('base64'), cells: cellsOf(sheet, table, headings, centers), spec, runs });
+                }, { b64: sheet.png.toString('base64'), cells: cellsOf(sheet), ramps: SPINDA_SPRITE_RAMPS[coat], spots: spotsOf(seed), pitch: SPRITE_PITCH, runs });
                 if (keep) rows.push({
                     animation: sheet.animation, atlas: `${sheet.width}x${sheet.height}`, throttle,
                     decodeMs: result.decode, readMs: result.read, paintMs: result.paint, writeMs: result.write,
@@ -949,38 +608,8 @@ async function bench(
 
 // ── Portraits ───────────────────────────────────────────────────────────────
 
-/**
- * A portrait's face, per emotion: the head ellipse in the 40x40 portrait (px),
- * read by eye off `Normal` (owner's prototype only; a build would measure
- * each emotion, since `Angry` tilts and `Shouting` opens the mouth).
- */
-const PORTRAIT_HEAD: Readonly<Record<string, { cx: number; cy: number; rx: number; ry: number; yaw: number }>> = {
-    Normal: { cx: 20, cy: 22, rx: 16, ry: 12, yaw: 0 },
-    Happy: { cx: 20, cy: 22, rx: 16, ry: 12, yaw: 0 },
-};
-
-function portraitRamps(rgba: Uint8Array, twin: Uint8Array): { fur: number[]; spot: number[]; spotShiny: number[]; outline: number } {
-    const shared = new Map<number, number>();
-    const swapped = new Map<number, Map<number, number>>();
-    for (let i = 0; i < rgba.length; i += 4) {
-        if (rgba[i + 3] < 255) continue;
-        const a = rgbAt(rgba, i);
-        const b = rgbAt(twin, i);
-        if (a === b) shared.set(a, (shared.get(a) ?? 0) + 1);
-        else {
-            const row = swapped.get(a) ?? new Map<number, number>();
-            row.set(b, (row.get(b) ?? 0) + 1);
-            swapped.set(a, row);
-        }
-    }
-    // The portrait's own palette, read off this pair: SpriteCollab's portrait fur ramp is ffe79f / e7c78f / dfaf7f,
-    // its spot ramp ff875f / cf672f; the backdrop is shared too but lies outside the face.
-    const fur = [0xffe79f, 0xe7c78f, 0xdfaf7f].filter(c => shared.has(c) || swapped.has(c));
-    const spot = [0xff875f, 0xcf672f].filter(c => swapped.has(c));
-    const spotShiny = spot.map(c => [...swapped.get(c)!].sort((x, y) => y[1] - x[1])[0][0]);
-    const outline = [...shared].filter(([c]) => luma(c) < 70).sort((x, y) => y[1] - x[1])[0]?.[0] ?? 0;
-    return { fur, spot, spotShiny, outline };
-}
+/** The emotions the portrait sheet shows (every emotion has a face row, `SPINDA_PORTRAIT_FACES`). */
+const PORTRAIT_SHEET_EMOTIONS = ['Normal', 'Happy', 'Angry', 'Shouting'] as const;
 
 // ── Main ────────────────────────────────────────────────────────────────────
 
@@ -1035,49 +664,32 @@ async function main(): Promise<void> {
         for (const frame of framesOf(sheet)) byFacing[frame.facing].push(untrimmed(sheet.rgba, sheet.width, frame));
     }
     const readBodyRows = readBodyHead(byFacing);
-    const table = SPINDA_HEAD;
 
-    // The draft classifier's heading for every frame (reported only; the painter uses REVIEWED_HEADINGS).
+    // The draft classifier's heading for every frame, reported beside the shipped table's (`SPINDA_FRAME_HEADS`).
     const idle = normal.get('Idle')!;
     const centroids = Array.from({ length: 8 }, (_, facing): HeadingFeature | null => {
         const list = framesOf(idle).filter(f => f.facing === facing)
             .map(f => headingFeature(untrimmed(idle.rgba, idle.width, f), outline)).filter((f): f is HeadingFeature => !!f);
         return list.length ? { dark: median(list.map(f => f.dark)), across: median(list.map(f => f.across)) } : null;
     });
-    const headings = new Map<string, number>(Object.entries(REVIEWED_HEADINGS));
-    const drafted = new Map<string, number>();
-    // The reviewed turned frames' heads, placed by alignment against their heading's Idle frame 0.
-    const centers = new Map<string, { x: number; y: number }>();
-    for (const [id, heading] of headings) {
-        const [animation, facing, index] = id.split('/');
-        const sheet = normal.get(animation);
-        const frame = sheet && framesOf(sheet).find(f => f.facing === Number(facing) && f.index === Number(index));
-        const ref = framesOf(idle).find(f => f.facing === heading && f.index === 0);
-        if (!sheet || !frame || !ref) continue;
-        const at = alignedHeadCenter(untrimmed(sheet.rgba, sheet.width, frame), untrimmed(idle.rgba, idle.width, ref), table[heading]);
-        if (at) centers.set(id, at);
-    }
-    const turned: Record<string, { frames: number; offRow: number; list: string[] }> = {};
+    const shipped = (frame: SheetFrame) => SPINDA_FRAME_HEADS[frame.animation]?.[frame.facing]?.[frame.index]?.[0] ?? frame.facing;
+    const drafted: Record<string, { frames: number; offRow: number; list: string[]; agrees: number; misses: string[] }> = {};
     for (const [animation, sheet] of normal) {
-        const row = { frames: 0, offRow: 0, list: [] as string[] };
+        const row = { frames: 0, offRow: 0, list: [] as string[], agrees: 0, misses: [] as string[] };
         for (const frame of framesOf(sheet)) {
             const feature = headingFeature(untrimmed(sheet.rgba, sheet.width, frame), outline);
             const heading = feature ? headingOf(feature, frame.facing, centroids) : -1;
             if (heading < 0) continue;
-            drafted.set(frameId(frame), heading);
             row.frames++;
             if (heading !== frame.facing) {
                 row.offRow++;
                 row.list.push(`${facingNames[frame.facing]}#${frame.index}→${facingNames[heading]}`);
             }
+            if (heading === shipped(frame)) row.agrees++;
+            else row.misses.push(`${frameId(frame)}: draft ${facingNames[heading]}, shipped ${facingNames[shipped(frame)]}`);
         }
-        turned[animation] = row;
+        drafted[animation] = row;
     }
-
-    const specOf = (coat: 'normal' | 'shiny', seed: number): PaintSpec => ({
-        fur: ramps.fur, spot: ramps.spot[coat], outline, spots: seed ? spotsOf(seed) : [], pitch: PITCH, erase: 1,
-        eraseMap: SPRITE_ERASE_MAP, paintMap: SPRITE_PAINT_MAP,
-    });
 
     mkdirSync(out, { recursive: true });
     const written: string[] = [];
@@ -1085,32 +697,32 @@ async function main(): Promise<void> {
         writeFileSync(join(out, name), png);
         written.push(name);
     };
-    const statsByCoat: Record<string, PaintStats> = {};
+    const statsByCoat: Record<string, SpotPaintStats> = {};
 
     // Sheets: per animation and coat, stock, erased and six seeds over the eight facings.
     for (const animation of SHEET_ANIMATIONS) {
         for (const coat of ['normal', 'shiny'] as const) {
             const sheet = (coat === 'normal' ? normal : shiny).get(animation)!;
-            const cells = cellsOf(sheet, table, headings, centers);
+            const cells = cellsOf(sheet);
             const frames = framesOf(sheet);
             // Idle: its first frame; Walk: frame 1 (frames 2, 3 and 6 turn, `walk-frames.png` shows them); the attack: its reach.
             const pick = animation === 'Attack' ? 4 : animation === 'Walk' ? 1 : 0;
             const facingFrame = (facing: number) => frames.find(f => f.facing === facing && f.index === pick) ?? frames.find(f => f.facing === facing)!;
-            const cellIndex = (f: SheetFrame) => frames.indexOf(f);
             const row = (name: string, rgba: Uint8Array, ring = false) => ({
                 name,
-                cells: Array.from({ length: 8 }, (_, facing) => {
+                cells: Array.from({ length: 8 }, (_, facing): DrawCell => {
                     const f = facingFrame(facing);
-                    return { rgba, width: sheet.width, frame: f, ...(ring ? { ring: cells[cellIndex(f)].head } : {}) };
+                    const head = cells[frames.indexOf(f)].head;
+                    return { rgba, width: sheet.width, frame: f, ...(ring && head ? { ring: head } : {}) };
                 }),
             });
-            const erased = painted(sheet, cells, specOf(coat, 0));
+            const erased = painted(sheet, coat, 0);
             statsByCoat[`${animation}/${coat}`] = erased.stats;
             const rows = [
                 row('STOCK', sheet.rgba),
-                row('HEAD', regionSheet(sheet, cells, specOf(coat, 0)), true),
+                row('HEAD', regionSheet(sheet, coat), true),
                 row('ERASED', erased.rgba),
-                ...SHEET_SEEDS.map(seed => row(seedName(seed), painted(sheet, cells, specOf(coat, seed)).rgba)),
+                ...SHEET_SEEDS.map(seed => row(seedName(seed), painted(sheet, coat, seed).rgba)),
             ];
             const size = animation === 'Attack' ? 64 : 44;
             write(`${animation.toLowerCase()}-${coat}.png`, contactSheet(rows, facingNames, { scale: 3, cell: size }));
@@ -1120,8 +732,7 @@ async function main(): Promise<void> {
     // Anchoring: one seed over every Walk frame, each facing a row.
     {
         const sheet = normal.get('Walk')!;
-        const cells = cellsOf(sheet, table, headings, centers);
-        const rgba = painted(sheet, cells, specOf('normal', SHEET_SEEDS[3])).rgba;
+        const rgba = painted(sheet, 'normal', SHEET_SEEDS[3]).rgba;
         const frames = framesOf(sheet);
         const count = Math.max(...frames.map(f => f.index)) + 1;
         const rows = Array.from({ length: 8 }, (_, facing) => ({
@@ -1134,52 +745,42 @@ async function main(): Promise<void> {
         write('walk-frames.png', contactSheet(rows, Array.from({ length: count }, (_, i) => String(i)), { scale: 3, cell: 40 }));
     }
 
-    // Portraits: the front face, two emotions, both coats, stock and three seeds.
-    const portraitRows: { name: string; cells: (DrawCell | null)[] }[] = [];
-    const portraitNotes: Record<string, unknown> = {};
+    // Portraits: the front face, four emotions, both coats, stock and three seeds, by `paintSpotPortrait`.
     {
+        const portraitRows: { name: string; cells: (DrawCell | null)[] }[] = [];
         const columns: string[] = [];
-        const grid: { name: string; rgba: Uint8Array[] }[] = [];
         const seeds = [0, ...SHEET_SEEDS.slice(3)];
-        for (const seed of seeds) grid.push({ name: seed ? seedName(seed) : 'STOCK', rgba: [] });
-        for (const emotion of Object.keys(PORTRAIT_HEAD)) {
-            const [n, s] = await Promise.all([
-                cache.bytes(`portraits/${DEX}/${normalId}/${emotion}.png`),
-                cache.bytes(`portraits/${DEX}/${variants[shinyId].metadata?.path ?? '0000_0001'}/${emotion}.png`),
-            ]);
-            if (!n || !s) continue;
-            const pn = new Uint8Array(PNG.sync.read(n).data);
-            const ps = new Uint8Array(PNG.sync.read(s).data);
-            const pr = portraitRamps(pn, ps);
-            portraitNotes[emotion] = { fur: pr.fur.map(hex), spot: pr.spot.map(hex), spotShiny: pr.spotShiny.map(hex), outline: hex(pr.outline) };
-            const head = PORTRAIT_HEAD[emotion];
-            const cell: PaintCell = { x: 0, y: 0, w: 40, h: 40, head };
-            for (const [coat, rgba, spot] of [['normal', pn, pr.spot], ['shiny', ps, pr.spotShiny]] as const) {
+        const grid = seeds.map(seed => ({ name: seed ? seedName(seed) : 'STOCK', rgba: [] as Uint8Array[] }));
+        for (const emotion of PORTRAIT_SHEET_EMOTIONS) {
+            for (const [coat, variant] of [['normal', normalId], ['shiny', shinyId]] as const) {
+                const bytes = await cache.bytes(`portraits/${DEX}/${variant.replace('/', '_')}/${emotion}.png`);
+                if (!bytes) continue;
+                const rgba = new Uint8Array(PNG.sync.read(bytes).data);
                 columns.push(`${emotion} ${coat}`);
                 seeds.forEach((seed, r) => {
                     const copy = new Uint8Array(rgba);
-                    if (seed) paintAtlas(copy, 40, [cell], { fur: pr.fur, spot: [...spot], outline: pr.outline, spots: spotsOf(seed), pitch: 0, erase: 1, eraseMap: [0, 1], paintMap: [0, 0, 1] });
+                    paintSpotPortrait(copy, PORTRAIT_SIZE, emotion, seed, coat);
                     grid[r].rgba.push(copy);
                 });
             }
         }
         const frame = (): SheetFrame => ({
             animation: 'Portrait', facing: 0, index: 0,
-            cell: { frame: { x: 0, y: 0, w: 40, h: 40 }, spriteSourceSize: { x: 0, y: 0 }, sourceSize: { w: 40, h: 40 } },
+            cell: { frame: { x: 0, y: 0, w: PORTRAIT_SIZE, h: PORTRAIT_SIZE }, spriteSourceSize: { x: 0, y: 0 }, sourceSize: { w: PORTRAIT_SIZE, h: PORTRAIT_SIZE } },
             dots: { black: [{ x: 20, y: 20 }] },
         });
-        for (const row of grid) portraitRows.push({ name: row.name, cells: row.rgba.map(rgba => ({ rgba, width: 40, frame: frame() })) });
-        write('portraits.png', contactSheet(portraitRows, columns, { scale: 4, cell: 40 }));
+        for (const row of grid) portraitRows.push({ name: row.name, cells: row.rgba.map(rgba => ({ rgba, width: PORTRAIT_SIZE, frame: frame() })) });
+        write('portraits.png', contactSheet(portraitRows, columns, { scale: 4, cell: PORTRAIT_SIZE }));
     }
 
     const sets = [
-        setBytes('town (HUB_PLAYER_ANIMATIONS)', HUB_PLAYER_ANIMATIONS, normal, table, headings, centers),
-        setBytes('town ghost (HUB_NPC_ANIMATIONS)', HUB_NPC_ANIMATIONS, normal, table, headings, centers),
-        setBytes('dungeon (DUNGEON_ACTOR_ANIMATIONS)', DUNGEON_ACTOR_ANIMATIONS, normal, table, headings, centers),
+        setBytes('town (HUB_PLAYER_ANIMATIONS)', HUB_PLAYER_ANIMATIONS, normal),
+        setBytes('town ghost (HUB_NPC_ANIMATIONS)', HUB_NPC_ANIMATIONS, normal),
+        setBytes('dungeon (DUNGEON_ACTOR_ANIMATIONS)', DUNGEON_ACTOR_ANIMATIONS, normal),
     ];
 
     const benchRows = process.argv.includes('--bench')
-        ? await bench(DUNGEON_ACTOR_ANIMATIONS.filter(a => normal.has(a)).map(a => normal.get(a)!), table, headings, centers, specOf('normal', SHEET_SEEDS[3]))
+        ? await bench(DUNGEON_ACTOR_ANIMATIONS.filter(a => normal.has(a)).map(a => normal.get(a)!), 'normal', SHEET_SEEDS[3])
         : [];
 
     const report = {
@@ -1194,26 +795,20 @@ async function main(): Promise<void> {
         },
         readBody: readBodyRows.map((row, facing) => ({ facing: facingNames[facing], ...Object.fromEntries(Object.entries(row).map(([k, v]) => [k, Math.round(v * 10) / 10])) })),
         headingCentroids: centroids.map((c, facing) => ({ facing: facingNames[facing], dark: c?.dark, across: c ? Math.round(c.across * 100) / 100 : null })),
-        headings: turned,
-        reviewedAgainstDraft: (() => {
-            const walk = [...drafted].filter(([id]) => id.startsWith('Walk/'));
-            const want = (id: string) => REVIEWED_HEADINGS[id] ?? Number(id.split('/')[1]);
-            return {
-                walkFrames: walk.length,
-                reviewedOffRow: Object.keys(REVIEWED_HEADINGS).length,
-                draftAgrees: walk.filter(([id, h]) => h === want(id)).length,
-                draftMisses: walk.filter(([id, h]) => h !== want(id)).map(([id, h]) => `${id}: draft ${facingNames[h]}, reviewed ${facingNames[want(id)]}`),
-            };
-        })(),
+        headings: drafted,
         altcolor: altRamps && {
             variant: altId,
             swapped: [...altRamps.swapped].map(([c, r]) => ({ normal: hex(c), altcolor: hex(r.shiny), pixels: r.count })),
         },
-        headTable: table.map((row, facing) => ({ facing: facingNames[facing], ...Object.fromEntries(Object.entries(row).map(([k, v]) => [k, Math.round(v * 10) / 10])) })),
+        headTable: SPINDA_HEAD.map((row, facing) => ({ facing: facingNames[facing], ...row })),
         eraseStats: statsByCoat,
         sets,
         bench: benchRows,
-        portraits: portraitNotes,
+        portraits: Object.fromEntries(SPINDA_COATS.map(coat => [coat, {
+            fur: SPINDA_PORTRAIT_RAMPS[coat].fur.map(hex),
+            spot: SPINDA_PORTRAIT_RAMPS[coat].spot.map(hex),
+            outline: hex(SPINDA_PORTRAIT_RAMPS[coat].outline),
+        }])),
         seeds: SHEET_SEEDS.map(seedName),
         written,
     };

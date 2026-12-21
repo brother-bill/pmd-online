@@ -1,5 +1,6 @@
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import type { RosterOrigin } from '../../../../core/services/database/database.service';
-import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
+import { parseAccessoryLook } from '../../../../shared/config/accessories.config';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 
 /**
@@ -15,8 +16,14 @@ export interface PlayerCardPresence {
     name: string;
     species: string;
     shiny: boolean;
-    /** What they wear, through `parseAccessoryIds` (the wire string never reaches the card). */
+    /** What they wear, through `parseAccessoryLook` (the wire string never reaches the card). */
     accessories: readonly string[];
+    /**
+     * The worn slots' nudges (parent #7316), read out of the same string by
+     * `parseAccessoryLook`: what the card's figure is drawn wearing them with.
+     * Empty for a legacy look, and never a nudge for a slot nothing is worn in.
+     */
+    fit: AccessoryFit;
     /** Rank badge glyph; an older peer sends only this (`rankBadgeView` reads the tier back out). */
     badge: string;
     /** Rank tier 1..10, or null when their build does not send one. */
@@ -93,7 +100,7 @@ export function playerCardTargetOf(session: PlayerCardSessionSource, peer: PeerP
             name: peer.name,
             species: peer.species,
             shiny: peer.shiny === 1,
-            accessories: parseAccessoryIds(peer.accessories),
+            ...lookOf(peer.accessories),
             badge: peer.badge,
             rankTier: wholeOrNull(peer.rankTier),
             level: wholeOrNull(peer.level),
@@ -123,7 +130,7 @@ export function ownCardTargetOf(
             name: self.name,
             species: leader.species,
             shiny: leader.shiny,
-            accessories: parseAccessoryIds(self.accessories),
+            ...lookOf(self.accessories),
             badge: self.badge,
             rankTier: wholeOrNull(self.rankTier),
             level: wholeOrNull(self.level),
@@ -143,6 +150,12 @@ export function ownCardTargetOf(
 function worldPeerIdOf(session: PlayerCardSessionSource, peer: PeerPresence): string | null {
     if (session.isPartyPeer(peer.peerId)) return peer.wid ? peer.wid : null;
     return session.inWorld() ? peer.peerId : null;
+}
+
+/** A presence look string as the card reads it: the worn ids and their nudges. */
+function lookOf(wire: string | undefined): Pick<PlayerCardPresence, 'accessories' | 'fit'> {
+    const look = parseAccessoryLook(wire);
+    return { accessories: look.ids, fit: look.fit };
 }
 
 function wholeOrNull(value: number | undefined): number | null {

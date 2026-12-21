@@ -25,7 +25,7 @@ const CI = !!process.env['CI'];
 
 export default defineConfig({
     testDir: './network',
-    testMatch: 'webrtc-matrix.spec.ts',
+    testMatch: ['webrtc-matrix.spec.ts', 'ice-restart-browsers.spec.ts'],
     fullyParallel: true,
     retries: 0,
     failOnFlakyTests: CI,

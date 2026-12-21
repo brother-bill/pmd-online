@@ -108,6 +108,12 @@ interface AtlasJson {
     frames: Record<string, { frame: FrameRect }>;
 }
 
+/** What a seeded Spinda's sheets are painted from: the seed, and the drawn variant's name (its coat). */
+interface SpotPaint {
+    readonly seed: number;
+    readonly variant: string;
+}
+
 /** `Idle-Anim_002_004.png` → `2_4`; also the `-Shadow_` sheets. */
 function frameKey(name: string): string | null {
     const match = /_(\d{3})_(\d{3})\.png$/.exec(name);
@@ -133,21 +139,27 @@ export class PmdSpriteSheets {
      * never a full variant). `shiny` takes the shiny coat when the species
      * has one, the normal coat otherwise (the pit rule). `form` is the
      * SpriteCollab form a Pokémon arrived as (`SpriteVariant.form`), drawn
-     * when the manifest has it (`pickSpriteVariant`). Rejects when the
+     * when the manifest has it (`pickSpriteVariant`). `spots` is a Spinda's
+     * seed (`SpriteVariant.spots`, doc 94 §7): its own pattern is painted
+     * over the stock spots on every sheet, in the drawn coat's ramps, and
+     * the painted pixels are what is uploaded. Each seed is its own cache
+     * entry; any other species (anything but 0327, the one the painter's
+     * tables describe) ignores it, as does 0. Rejects when the
      * manifest, or the set's FIRST role (the one the view stands in), cannot
      * be loaded; a later role that fails is left out and logged.
      */
     load(
         dexId: string,
         set: readonly string[],
-        opts: { shiny?: boolean; form?: string } = {},
+        opts: { shiny?: boolean; form?: string; spots?: number } = {},
     ): Promise<PmdSpriteSheet> {
         if (this.disposed) return Promise.reject(new Error('PmdSpriteSheets: disposed'));
         const id = dexId.padStart(4, '0');
-        const key = `${id}|${opts.shiny ? 's' : 'n'}${opts.form ? `|f${opts.form}` : ''}|${set.join(',')}`;
+        const spots = id === '0327' ? opts.spots : 0;
+        const key = `${id}|${opts.shiny ? 's' : 'n'}${opts.form ? `|f${opts.form}` : ''}${spots ? `|p${spots}` : ''}|${set.join(',')}`;
         let pending = this.cache.get(key);
         if (!pending) {
-            pending = this.fetchSheet(id, set, !!opts.shiny, opts.form);
+            pending = this.fetchSheet(id, set, !!opts.shiny, opts.form, spots);
             this.cache.set(key, pending);
             // A failed load is not cached: the next ask tries again.
             pending.catch(() => this.cache.delete(key));
@@ -164,15 +176,12 @@ export class PmdSpriteSheets {
         this.cache.clear();
     }
 
-    get isDisposed(): boolean {
-        return this.disposed;
-    }
-
     private async fetchSheet(
         id: string,
         set: readonly string[],
         shiny: boolean,
         form: string | undefined,
+        spots: number | undefined,
     ): Promise<PmdSpriteSheet> {
         const base = `sprites/${id}/`;
         const manifest = (await this.fetchJson(this.options.resolveUrl(`${base}manifest.json`))) as PokemonManifest;
@@ -180,11 +189,12 @@ export class PmdSpriteSheets {
         const variant = variantId ? manifest.variants[variantId] : undefined;
         if (!variant || !variantId) throw new Error(`sprite manifest for ${id} has no variants`);
         const dir = `${base}${variant.metadata?.path ?? variantId}/`;
+        const paint = spots ? { seed: spots, variant: variant.metadata?.name ?? variantId } : undefined;
 
         const roles = resolveAnimationSet(variant.animations, set);
         const byName = new Map<string, Promise<PmdAnimationSheet>>();
         for (const name of new Set(roles.values())) {
-            const pending = this.fetchAnimation(dir, name, variant.animations[name]);
+            const pending = this.fetchAnimation(dir, name, variant.animations[name], paint);
             // Awaited below in role order; until then a rejection is not unhandled.
             pending.catch(() => undefined);
             byName.set(name, pending);
@@ -208,7 +218,12 @@ export class PmdSpriteSheets {
         return { dexId: id, variantId, animations };
     }
 
-    private async fetchAnimation(dir: string, name: string, meta: AnimationMetadata): Promise<PmdAnimationSheet> {
+    private async fetchAnimation(
+        dir: string,
+        name: string,
+        meta: AnimationMetadata,
+        paint: SpotPaint | undefined,
+    ): Promise<PmdAnimationSheet> {
         const anim = meta.files.Anim ?? { image: `${name}-Anim.png`, json: `${name}-Anim.json` };
         const url = (file: string) => this.options.resolveUrl(`${dir}${file}`);
         const shadowFiles = meta.files.Shadow;
@@ -233,7 +248,14 @@ export class PmdSpriteSheets {
         }
         const frameSize = { w: meta.frame_width, h: meta.frame_height };
 
-        const texture = new THREE.Texture(image as THREE.Texture['image']);
+        // The whole sheet read once: every frame's reach either side of its feet,
+        // and a seeded Spinda's spots painted over it.
+        const sheetPixels = this.readPixels(image, { x: 0, y: 0, w: image.width, h: image.height });
+        const opaqueHalfTexels = sheetPixels ? opaqueHalfWidths(sheetPixels, frames.values(), frameSize.w) : null;
+        // A seeded Spinda's painted copy, part of this load so the stock spots
+        // never show first. The painter is its own chunk (`pmd-sprite-spots.ts`).
+        const texture = (paint && sheetPixels && (await import('./pmd-sprite-spots')).paintedSheetTexture(sheetPixels, frames, offsets, name, paint)) ||
+            new THREE.Texture(image as THREE.Texture['image']);
         // Pixel art: no filtering, no mipmaps, and the sprite's own colours
         // written out unconverted (doc 44 §5.3).
         texture.magFilter = THREE.NearestFilter;
@@ -250,9 +272,6 @@ export class PmdSpriteSheets {
 
         const shadowBlock = this.shadowBlock(shadow);
         const shadowTexels = shadowBlock ? shadowWidthFromShadow(shadowBlock) : null;
-        // The whole sheet read once: every frame's reach either side of its feet.
-        const sheetPixels = this.readPixels(image, { x: 0, y: 0, w: image.width, h: image.height });
-        const opaqueHalfTexels = sheetPixels ? opaqueHalfWidths(sheetPixels, frames.values(), frameSize.w) : null;
         return {
             name,
             texture,

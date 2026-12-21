@@ -850,7 +850,8 @@ export const BALANCE = {
      * UDP route (`peer-link-upkeep.ts`). The working link carries the party
      * throughout; a restart the far side does not answer inside
      * `partyIceRestartTimeoutMs` is rolled back, and one that ends on the
-     * same route changes nothing. The timeout covers both sides gathering
+     * same route changes nothing. Never with Firefox at either end, whose
+     * links a restart kills. The timeout covers both sides gathering
      * to the backstop, since a restart waits for gathering to end.
      */
     partyIceRestartAfterMs: 20_000,
@@ -1690,6 +1691,13 @@ export const BALANCE = {
      * its count scales back up. Not balance.
      */
     crashReportExpectedNetworkSampleRate: 0.1,
+
+    /**
+     * How many times a day one device reports a party link that keeps
+     * dropping (`sentFromEveryDevice`, owner 2026-12-20). Every device sends
+     * it, unsampled. Not balance.
+     */
+    crashReportRepeatedDropsPerDay: 2,
 
     /**
      * How long `CrashReportService` holds a bare Dexie transaction abort
@@ -3391,6 +3399,13 @@ export const BALANCE = {
      * page, "30% in the Explorers ... series" (`moveBaseCritRate`).
      */
     highCritRate: 0.3,
+    /**
+     * Scope Lens (doc 06 §3.14, owner 2026-12-19): added to the holder's crit
+     * chance on its own attacks, beside the IQ and ability bonuses, so the
+     * one crit draw stays one draw. Our pick, the same +0.15 as Sharp Shooter
+     * and Super Luck: Sky's own figure is not in this repo's data.
+     */
+    scopeLensCritBonus: 0.15,
     /**
      * The flat [min, max] a damaging move does when the damage calc fails in
      * production (a bug — it throws in dev). Never the answer for a missing
@@ -8352,6 +8367,15 @@ export const BALANCE = {
         plain: 450,
         fancy: 1200,
     },
+    /**
+     * How long the wardrobe's preview strip waits after the last change to
+     * the draft look before it asks the game for its pictures (parent #7316,
+     * `WardrobePreviewComponent`). Each picture is a sheet load and a
+     * texture export per facing, five a set, so a run of presses on the
+     * nudge pad asks once, when it settles. Short enough that one press
+     * still reads as an immediate redraw.
+     */
+    wardrobePreviewDebounceMs: 200,
     /**
      * How long a gesture `anim` emote (a nod, a flinch) holds before the
      * sprite returns to idle. `playGhostEmote`'s move flourish holds 900 ms

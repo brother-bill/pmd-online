@@ -335,6 +335,23 @@ describe('upkeepPeerLinks', () => {
             expect(offerer.calls.filter(c => c.startsWith('createOffer'))).toEqual(['createOffer(iceRestart)']);
         });
 
+        it.each(['offerer', 'answerer'] as const)('never restarts, on its own or on demand, with Firefox as the %s', async firefoxSide => {
+            const link = pair();
+            const sdp = 'v=0\r\no=mozilla...THIS_IS_SDPARTA-99.0 1 0 IN IP4 0.0.0.0';
+            const other = link[firefoxSide === 'offerer' ? 'answerer' : 'offerer'];
+            link[firefoxSide].localDescription = { type: 'offer', sdp };
+            await (other as unknown as RTCPeerConnection).setRemoteDescription({ type: 'answer', sdp });
+            // Chromium keeps the far description under its own origin line.
+            other.remoteDescription = { type: 'answer', sdp: 'v=0\r\no=- 1 0 IN IP4 127.0.0.1' };
+            other.calls.length = 0;
+            link.answerer.connect();
+            link.offerer.connect();
+            await vi.advanceTimersByTimeAsync(RESTART_AFTER * 2);
+            await expect(restartIceNow(link.offerer)).resolves.toBe(false);
+            await expect(restartIceNow(link.answerer)).resolves.toBe(false);
+            expect([...link.offerer.calls, ...link.answerer.calls]).toEqual([]);
+        });
+
         it('has nothing to restart over before the link’s channels open, or on a connection it did not build', async () => {
             const { offerer } = pair();
             await expect(restartIceNow(offerer)).resolves.toBe(false);
@@ -471,6 +488,21 @@ describe('upkeepPeerLinks', () => {
             offerer.setIce('disconnected', 'disconnected');
             await vi.advanceTimersByTimeAsync(0);
             expect(offerer.calls.filter(c => c.startsWith('createOffer'))).toHaveLength(2);
+        });
+
+        it('does nothing on a drop with Firefox at the far end, whichever side sees it', async () => {
+            const { offerer, answerer } = await dropPair();
+            const sdp = 'v=0\r\no=mozilla...THIS_IS_SDPARTA-99.0 1 0 IN IP4 0.0.0.0';
+            answerer.localDescription = { type: 'answer', sdp };
+            await (offerer as unknown as RTCPeerConnection).setRemoteDescription({ type: 'answer', sdp });
+            offerer.calls.length = 0;
+            for (const side of [offerer, answerer]) {
+                side.iceConnectionState = 'disconnected';
+                side.dispatchEvent(new Event('iceconnectionstatechange'));
+            }
+            await vi.advanceTimersByTimeAsync(DROP_TIMEOUT);
+            expect(drops).toEqual([]);
+            expect([...offerer.calls, ...answerer.calls]).toEqual([]);
         });
 
         it('does nothing on a drop without the option: Trystero closes at 5 s as before', async () => {

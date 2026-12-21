@@ -1,4 +1,5 @@
 import type { Scene } from 'phaser';
+import { hashString } from '@singularity/pmd-contracts';
 import { manhattan } from '../../../../shared/lib/grid/grid-util';
 import type { Tile } from '../../../../shared/lib/floor-generator';
 import { TerrainType } from '../../../../shared/lib/floor-generator';
@@ -11,7 +12,8 @@ import type { DungeonEntity, EntityStats, EntityStatus } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { createEntityStats, createKecleonStats, getDefaultMoveset, getWildMoveset } from './entity-stats-factory';
 import { wildMovesetRng } from '../wild-moveset';
-import { chance, randInt, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
+import { chance, mixSeed, randInt, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
+import { hasSpotPattern } from '../../../../shared/lib/sprites/spot-seed';
 import { isKecleonShopEnemy } from '../../../../shared/config/shops/kecleon-shop.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { animationsForMoves } from '../../../../shared/config/sprite-animation-sets';
@@ -108,6 +110,29 @@ export function wildSpawnLook(
     return sprite && guise ? { guise, sprite } : { sprite: species };
 }
 
+/** Salts the spot seed apart from the moveset and guise streams on the same floor seed and id. */
+const WILD_SPOT_SALT = 0x5b1d_0327;
+
+/**
+ * A wild Spinda's spot seed (doc 94 §7): its pattern, off the floor's seed
+ * and its id, as its moveset and guise are (`spawnMovesetFor`,
+ * `wildSpawnLook`). Every path that builds a wild body asks here, the party
+ * follower's copy included, so every client and every visit paints the same
+ * body with the same spots, and nothing is on the wire. Draws nothing from
+ * the gameplay stream. Undefined for any other species, and with no floor
+ * seed (free roam, debug, the specs), where Spinda wears SpriteCollab's own
+ * spots. Never 0, which is not a seed. The seed is the BODY's species', so
+ * an Illusion holder in a Spinda guise wears the stock spots.
+ */
+export function wildSpotSeed(
+    species: string,
+    enemyId: string,
+    options?: Pick<SpawnOptions, 'movesetSeed'>,
+): number | undefined {
+    if (!hasSpotPattern(species) || options?.movesetSeed === undefined) return undefined;
+    return mixSeed(mixSeed(options.movesetSeed, WILD_SPOT_SALT), hashString(enemyId)) >>> 0 || 1;
+}
+
 /**
  * One wild Pokémon's shiny coat. The gameplay draw is ALWAYS taken: it is
  * part of the stream every later species and level is rolled on, so a
@@ -155,6 +180,8 @@ export interface EnemyCarry {
     direction: string;
     moves: string[];
     shiny: boolean;
+    /** A wild Spinda's spot seed (`EnemyEntity.spotSeed`). */
+    spotSeed?: number;
     isPassive?: boolean;
     /**
      * The live stats, stat stages and speed changes included (a deep copy).
@@ -196,6 +223,7 @@ export function captureEnemyCarry(enemies: readonly CarriedEnemy[]): EnemyCarry[
             direction: e.direction,
             moves: [...e.moves],
             shiny: e.isShiny === true,
+            ...(e.spotSeed !== undefined ? { spotSeed: e.spotSeed } : {}),
             isPassive: e.isPassive,
             stats: structuredClone(e.stats),
             statuses: structuredClone(e.statuses ?? []),
@@ -418,13 +446,14 @@ export class EnemySpawner {
                 // extra round trip — the spawns still load in parallel.
                 const moves = await spawnMovesetFor(task.species.name, task.level, `enemy-${task.index}`, options);
                 const look = wildSpawnLook(task.species, enemyPool, `enemy-${task.index}`, options);
+                const spotSeed = wildSpotSeed(task.species.name, `enemy-${task.index}`, options);
                 const manager = await pokemonLoader.loadPokemon(
                     scene,
                     look.sprite.id,
                     look.sprite.name,
-                    { shiny: task.shiny, animations: animationsForMoves(moves) },
+                    { shiny: task.shiny, spots: spotSeed, animations: animationsForMoves(moves) },
                 );
-                return { ...task, manager, moves, guise: look.guise };
+                return { ...task, manager, moves, guise: look.guise, spotSeed };
             }),
         );
 
@@ -432,7 +461,7 @@ export class EnemySpawner {
         const enemies: EnemyEntity[] = [];
         for (const result of results) {
             if (result.status !== 'fulfilled') continue;
-            const { pos, species, level, shiny, coatDraw, index, manager, moves, guise } = result.value;
+            const { pos, species, level, shiny, coatDraw, index, manager, moves, guise, spotSeed } = result.value;
             if (!manager) continue;
 
             const stats = createEntityStats(species.name, level);
@@ -450,6 +479,7 @@ export class EnemySpawner {
             );
 
             enemy.isShiny = shiny;
+            if (spotSeed !== undefined) enemy.spotSeed = spotSeed;
             if (coatDraw !== undefined) enemy.coatDraw = coatDraw;
 
             console.debug(
@@ -495,7 +525,7 @@ export class EnemySpawner {
                     scene,
                     guise ? getPMDSpriteInfo(guise.species).spriteId : entry.pokemonId,
                     guise ? guise.species : entry.species,
-                    { shiny: entry.shiny, animations: animationsForMoves(entry.moves) },
+                    { shiny: entry.shiny, spots: entry.spotSeed, animations: animationsForMoves(entry.moves) },
                 );
                 return { entry, manager };
             }),
@@ -523,6 +553,7 @@ export class EnemySpawner {
                 [...entry.moves],
             );
             enemy.isShiny = entry.shiny;
+            if (entry.spotSeed !== undefined) enemy.spotSeed = entry.spotSeed;
             enemy.isPassive = entry.isPassive === true;
             enemy.direction = entry.direction as typeof enemy.direction;
             if (entry.heldItem !== undefined) enemy.heldItem = entry.heldItem;
@@ -582,20 +613,21 @@ export class EnemySpawner {
                 // Moveset first — it picks the animation set (see spawnEnemies).
                 const moves = await spawnMovesetFor(task.species.name, task.level, task.id, options);
                 const look = wildSpawnLook(task.species, enemyPool, task.id, options);
+                const spotSeed = wildSpotSeed(task.species.name, task.id, options);
                 const manager = await pokemonLoader.loadPokemon(
                     scene,
                     look.sprite.id,
                     look.sprite.name,
-                    { shiny: task.shiny, animations: animationsForMoves(moves) },
+                    { shiny: task.shiny, spots: spotSeed, animations: animationsForMoves(moves) },
                 );
-                return { ...task, manager, moves, guise: look.guise };
+                return { ...task, manager, moves, guise: look.guise, spotSeed };
             }),
         );
 
         const enemies: EnemyEntity[] = [];
         for (const result of results) {
             if (result.status !== 'fulfilled') continue;
-            const { pos, species, level, shiny, coatDraw, id, manager, moves, guise } = result.value;
+            const { pos, species, level, shiny, coatDraw, id, manager, moves, guise, spotSeed } = result.value;
             if (!manager) continue;
             const stats = createEntityStats(species.name, level);
             if (guise) stats.illusion = guise;
@@ -611,6 +643,7 @@ export class EnemySpawner {
                 moves,
             );
             enemy.isShiny = shiny;
+            if (spotSeed !== undefined) enemy.spotSeed = spotSeed;
             if (coatDraw !== undefined) enemy.coatDraw = coatDraw;
             if (!entityGrid.claim(enemy)) {
                 enemy.destroy();
@@ -762,8 +795,10 @@ export class EnemySpawner {
             const id = `enemy-r${existingEnemyCount}-${Date.now()}`;
             const moves = await spawnMovesetFor(species.name, level, id, options);
             const look = wildSpawnLook(species, pool, id, options);
+            const spotSeed = wildSpotSeed(species.name, id, options);
             const manager = await pokemonLoader.loadPokemon(scene, look.sprite.id, look.sprite.name, {
                 shiny,
+                spots: spotSeed,
                 animations: animationsForMoves(moves),
             });
             if (!manager) return null;
@@ -783,6 +818,7 @@ export class EnemySpawner {
                 moves,
             );
             enemy.isShiny = shiny;
+            if (spotSeed !== undefined) enemy.spotSeed = spotSeed;
             if (coatDraw !== undefined) enemy.coatDraw = coatDraw;
 
             console.debug(

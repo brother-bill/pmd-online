@@ -34,6 +34,7 @@ import { provideInputGlyphDevice } from './core/services/input/input-glyph-devic
 import { providePmdAuth } from './core/services/auth/pmd-auth.providers';
 import { provideTestApiLoader } from './shell/test-api-loader';
 import { provideGameScenes } from './shell/game-scenes';
+import { provideFigureSnapshot } from './shell/phaser-game/figure-snapshot.provider';
 import { provideUiText } from './core/services/i18n/ui-text';
 import { provideMissionPlanAnswers } from './features/multiplayer/services/mission-plan-answer';
 import { provideColliderMarkers, provideDevTools } from './features/dev-tools/services/debug-tools.service';
@@ -232,6 +233,8 @@ export const appConfig: ApplicationConfig = {
         provideRhythmParty(),
         // Every scene a handoff can name, by key (`SceneCatalog`).
         provideGameScenes(),
+        // A dialog's picture of a Pokémon in what it wears, drawn by the running game (`FIGURE_SNAPSHOT`).
+        provideFigureSnapshot(),
         // The developer gate loads the test API through this; the import is the shell's.
         provideTestApiLoader(),
         // Fired, not awaited: the promise is deliberately NOT returned, so

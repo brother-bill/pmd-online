@@ -950,6 +950,18 @@ describe('CrashReportService (pmd-online)', () => {
             expect(message.mock.calls[0][1].tags).toEqual({ where: 'district/painting-missing' });
         });
 
+        it('a link that keeps dropping is sent from every device, twice a day', () => {
+            quiet();
+            vi.spyOn(Math, 'random').mockReturnValue(0.99);
+            const now = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 21, 12));
+            const reports = withLoader(deferredLoader().load);
+            const rejoins = () => reports.admitDegradation('party/link-health', 'Party link degraded: rejoins');
+            const sent = { budget_kind: 'link-degraded:rejoins', sample_rate: '1' };
+            expect([rejoins(), rejoins(), rejoins()]).toEqual([sent, sent, null]);
+            now.mockReturnValue(Date.UTC(2026, 11, 22, 12));
+            expect(rejoins()).toEqual(sent);
+        });
+
         it('real errors, unlisted warnings and the closed save send as today, on any day', () => {
             quiet();
             vi.spyOn(Math, 'random').mockReturnValue(0.99);

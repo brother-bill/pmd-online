@@ -269,22 +269,39 @@ describe('the hatchling\'s roster origin (doc 91 §4)', () => {
 });
 
 describe('the egg item (doc 91 §6)', () => {
-    it('binds a male Pichu’s Thundershard to it, and holds the item until it has a registry row', async () => {
-        // Find an Egg whose draw brings the item at the shipped chance.
-        let found: { id: string } | null = null;
+    /** An Egg id whose draw brings `species`'s item at the shipped chance. */
+    async function eggWithItem(species: string): Promise<string> {
         const { hatchItem, eggSeed } = await import('../lib/eggs/egg-hatch');
-        for (let i = 0; i < 50 && !found; i++) {
+        for (let i = 0; i < 50; i++) {
             const id = `mission:daily-x-${i}:egg`;
-            if (hatchItem({ species: 'Pichu', gender: 'M' }, eggSeed(id))) found = { id };
+            if (hatchItem({ species, gender: 'M' }, eggSeed(id))) return id;
         }
-        expect(found).not.toBeNull();
-        const h = setup({ egg: { ...WAITING, id: found!.id, gender: 'M', floor: 3 } });
+        throw new Error(`no Egg in 50 brings ${species}'s item`);
+    }
+
+    it('hands a male Pichu’s Thundershard over at the hatch, once it has a registry row (doc 88 §8, EX-1a)', async () => {
+        const id = await eggWithItem('Pichu');
+        const h = setup({ egg: { ...WAITING, id, gender: 'M', floor: 3 } });
         const outcome = await h.hatch.hatch();
-        expect(outcome).toMatchObject({ kind: 'hatched', itemId: 'thundershard', itemGiven: false });
+        expect(outcome).toMatchObject({ kind: 'hatched', itemId: 'thundershard', itemGiven: true });
         const [binding] = h.stored().eggs;
-        expect(binding).toMatchObject({ id: found!.id, state: 'hatched', rosterId: h.roster()[0].id, itemId: 'thundershard' });
+        expect(binding).toMatchObject({ id, state: 'hatched', rosterId: h.roster()[0].id, itemId: 'thundershard', itemGiven: true });
+        expect(h.grant).toHaveBeenCalledTimes(1);
+        expect(h.grant).toHaveBeenCalledWith(expect.objectContaining({ itemId: 'thundershard', qty: 1, source: 'egg' }));
+        // Handed over once: hub entry owes nothing more.
+        await h.hatch.deliverOwedItems();
+        expect(h.grant).toHaveBeenCalledTimes(1);
+    });
+
+    it('binds an item with no registry row yet, and holds it until it has one', async () => {
+        // The Fallen Star's kind (`boxDropUp`) is not one of EX-1's, so it has no row.
+        const id = await eggWithItem('Cleffa');
+        const h = setup({ egg: { ...WAITING, id, species: 'Cleffa', gender: 'M', floor: 3 } });
+        const outcome = await h.hatch.hatch();
+        expect(outcome).toMatchObject({ kind: 'hatched', itemId: 'fallen_star', itemGiven: false });
+        const [binding] = h.stored().eggs;
+        expect(binding).toMatchObject({ id, state: 'hatched', itemId: 'fallen_star' });
         expect(binding.itemGiven).toBeUndefined();
-        // No registry row for it yet (EG-7): nothing is granted, at the hatch or at hub entry.
         await h.hatch.deliverOwedItems();
         expect(h.grant).not.toHaveBeenCalled();
     });

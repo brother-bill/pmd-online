@@ -296,6 +296,33 @@ describe('a ghost glides between presence reports (owner 2026-12-01, the 3D camp
         expect(labelFor).toHaveBeenCalledTimes(2);
         f.layer.reset();
     });
+
+    it('wears a peer\'s nudges, and leaves the rig alone for a new string with the same look (parent #7316)', async () => {
+        const setAccessories = vi
+            .spyOn(PMDAnimationDriver.prototype, 'setAccessories')
+            .mockImplementation((ids: readonly string[]) => [...ids]);
+        onTestFinished(() => setAccessories.mockRestore());
+        const f = await setup();
+        const nudged = { ...peer, accessories: 'straw-hat,hat_2_-1_b_r15' };
+        f.layer.render([nudged], frameMs);
+        f.complete(f.manager);
+        await f.pending;
+        expect(f.layer.size).toBe(1);
+        const hatFit = { hat: { x: 2, y: -1, rotation: 15, layer: 'behind' } };
+        // Dressed at spawn with the nudge.
+        expect(setAccessories).toHaveBeenLastCalledWith(['straw-hat'], hatFit);
+        setAccessories.mockClear();
+        // Another spelling of the same look (a junk entry, a token for an
+        // unworn slot): the same normalized string, so the rig is reused.
+        f.layer.render([{ ...nudged, accessories: 'straw-hat,wat,face_1_1,hat_2_-1_b_r15', lastSeen: 1 }], frameMs);
+        expect(setAccessories).not.toHaveBeenCalled();
+        // A new nudge on the same hat is a new look.
+        f.layer.render([{ ...nudged, accessories: 'straw-hat,hat_0_4', lastSeen: 2 }], frameMs);
+        expect(setAccessories).toHaveBeenCalledExactlyOnceWith(
+            ['straw-hat'], { hat: { x: 0, y: 4, rotation: 0, layer: 'auto' } },
+        );
+        f.layer.reset();
+    });
 });
 
 describe('ghostFootprint: the card keeps the box it opened on, carried with the body', () => {

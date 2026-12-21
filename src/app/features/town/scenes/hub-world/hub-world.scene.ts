@@ -2,7 +2,7 @@ import { SquareGuildLight } from './square-lighting';
 import type { CutsceneAnimationDecl } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import Phaser from 'phaser';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
+import { parseAccessoryLook } from '../../../../shared/config/accessories.config';
 import { GhostTrack } from '../../lib/ghost-motion/ghost-track';
 import { ghostInView } from '../../lib/ghost-motion/ghost-view';
 import { inject, isDevMode } from '@angular/core';
@@ -3069,7 +3069,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 const accessories = peer.accessories ?? '';
                 if (accessories !== existing.accessories) {
                     existing.accessories = accessories;
-                    existing.driver.setAccessories(parseAccessoryIds(accessories));
+                    const look = parseAccessoryLook(accessories);
+                    existing.driver.setAccessories(look.ids, look.fit);
                 }
                 // One snapshot per presence report: lastSeen is the receive
                 // time over a party link, the relay tick's over the world.
@@ -3226,7 +3227,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             // the body went up bare for a frame and the hat popped on after:
             // a party back from a dungeon saw its teammate undressed, and the
             // co-op e2e read the bare frame on a slow runner.
-            driver.setAccessories(parseAccessoryIds(latest.accessories));
+            const look = parseAccessoryLook(latest.accessories);
+            driver.setAccessories(look.ids, look.fit);
             // Slightly translucent so teammates read as remote, not local
             sprites.sprite.setAlpha(0.85);
             sortMonByFeet(sprites.sprite, sprites.shadow);

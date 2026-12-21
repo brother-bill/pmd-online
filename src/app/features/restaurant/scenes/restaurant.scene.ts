@@ -67,7 +67,7 @@ import type {
 } from '../ui/results/restaurant-results.model';
 import { RestaurantRecordsService } from '../services/restaurant-records.service';
 import { WardrobeOwnershipService } from '../../../core/services/wardrobe/wardrobe-ownership.service';
-import { parseAccessoryIds } from '../../../shared/config/accessories.config';
+import { parseAccessoryLook, type AccessoryLook } from '../../../shared/config/accessories.config';
 import type { PmdRosterEntry } from '../../../core/services/database/database.service';
 import type { PeerPresence } from '../../multiplayer/services/party-session.service';
 import type { RestaurantStart } from '../services/restaurant-lobby';
@@ -1850,11 +1850,17 @@ export class RestaurantScene extends DistrictScene {
         this.layers = this.buildLayers(kitchen, context, this.radio ?? createRadioLayer(context, this.musicService, this.radioSongs()));
     }
 
-    /** What a chef wears in the wardrobe (doc 45 §16.7): the walker's own for this client, presence for a peer. */
-    private chefWears(kitchen: KitchenLink, index: number): readonly string[] {
-        if (index === kitchen.self) return this.player?.driver?.getAccessories() ?? [];
+    /**
+     * What a chef wears in the wardrobe, nudges and all (doc 45 §16.7): the
+     * walker's own for this client, presence for a peer.
+     */
+    private chefWears(kitchen: KitchenLink, index: number): AccessoryLook {
+        if (index === kitchen.self) {
+            const driver = this.player?.driver;
+            return { ids: driver?.getAccessories() ?? [], fit: driver?.getAccessoryFit() ?? {} };
+        }
         const peer = kitchen.state.chefs[index]?.peer;
-        return parseAccessoryIds(this.session.peers().find(p => p.peerId === peer)?.accessories);
+        return parseAccessoryLook(this.session.peers().find(p => p.peerId === peer)?.accessories);
     }
 
     /** One of the local chef's intents, as if pressed (`__pmdTestApi.restaurantIntent`). */

@@ -136,8 +136,13 @@ describe('lookalikes in the target picker', () => {
         expect(partyTargetRow(def('dropeye_seed'), blinded).disabled).toBe(false);
     });
 
+    it('the Gaggle Specs wear the Goggle Specs’ face, and neither asks who (#7051)', () => {
+        expect(bagFace(def('gaggle_specs'))).toBe(def('goggle_specs'));
+        expect(itemNeedsPartyTarget(def('gaggle_specs'))).toBe(false);
+    });
+
     it('an item with no counterpart, or only ammunition to imitate, is its own face', () => {
-        for (const id of ['oran_berry', 'gaggle_specs', 'no_slip_cap', 'gravelyrock', 'gone_pebble']) {
+        for (const id of ['oran_berry', 'no_slip_cap', 'gravelyrock', 'gone_pebble']) {
             expect(bagFace(def(id)), id).toBe(def(id));
         }
     });

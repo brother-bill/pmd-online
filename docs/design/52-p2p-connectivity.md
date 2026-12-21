@@ -837,6 +837,11 @@ pair on ONE network ended relay↔relay. What the code did, and what changed:
   answer over a negotiated channel on the link itself. The old pair carries
   the party until a new one is nominated; an unanswered restart is rolled
   back after `partyIceRestartTimeoutMs`. Each step is an `ice-restart` entry.
+  Until 2026-12-20 every restart left with no candidates (the wait took the
+  last round's `complete` for its own), so none found a better route, and on
+  Firefox it failed the link: 63 of 65 restarts, against 0 of 106 on other
+  browsers. The wait is fixed, and a link with Firefox at either end is never
+  restarted (`e2e/network/ice-restart-browsers.spec.ts`).
 - **40 s answers.** The answerer's own work is bounded at 10 s. Trystero
   re-sends an offer on a relay twice (2 s, ~4.8 s) and then drops it there
   until the next announcement, which Nostr sends every 60 s after the first

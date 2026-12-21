@@ -135,7 +135,8 @@ ours:
 - **Traps — no.** Those are **Goggle Specs** in the source game, a separate
   item. Folding trap sight into this pair would spend a design slot the
   catalog pass still needs and make the strongest held item in the game
-  strictly stronger for no reason.
+  strictly stronger for no reason. (Corrected 2026-12-20: the Goggle Specs
+  are in the game now, §3.14, with a `traps` reveal family of their own.)
 - **Stairs — no, and this one is ours rather than PMD's.** The hidden
   staircase (doc 30 §1.3) only enters `minimapStairs` once the player has
   actually seen it. A held item that hands it over turns that rule into
@@ -294,7 +295,8 @@ host's AI kept hitting at full strength.
   lookalike of them, are in the registry without them. With no Goggle
   Specs to borrow from, the Gaggle Specs wear the light-blue Specs icon,
   and their Info text is our own sentence for what Goggle Specs do,
-  §3.12.)
+  §3.12. Corrected again 2026-12-20: the Goggle Specs shipped, §3.14, with
+  the `traps` marker family this bullet said was missing.)
 - **Blinker Seed, Silence/Blinder Orbs.** No blind or move-seal status
   exists (doc 07's set is closed), so there is nothing to apply.
   (Corrected 2026-12-03: the Blinker Seed and its cure, the Eyedrop Seed,
@@ -335,7 +337,8 @@ host's AI kept hitting at full strength.
   still out, and its lookalike, the No-Slip Cap, is in without it: the CDN
   has no cap sprite, so it wears the gray crown, the only headwear there,
   and its Info text is our own sentence for what a No-Stick Cap does,
-  §3.12.)
+  §3.12. The Heal Ribbon and the Mobile Scarf are still out, by the owner's
+  call of 2026-12-19, §3.14.)
 - **Type-resist berries** (Occa, Passho, …). Same reason: the damage
   calculator is where a resist berry lives.
 - **Wands.** Not in Explorers of Sky at all — they are a Rescue Team DX and
@@ -379,7 +382,7 @@ the attacks, 3 for the finishers. It was read off the counter price
 `TM_LIST` since (`tmTier`, "Sky's prices" below).
 
 - *The purple Kecleon's counter*, as before: every TM is in its daily roll.
-  With 259 discs on sale since §3.11's Scarlet and Violet rows (129 before)
+  With 265 discs on sale since §3.11's Scarlet and Violet rows (129 before)
   on a 4–6 row shelf, any one disc is there about one day in fifty.
 - *Dungeons, by depth* (`shared/config/shops/tm-stall.config.ts`). On an
   expedition at DL 10 or deeper, a quarter of the floor's Kecleon stalls are
@@ -610,10 +613,13 @@ below are the ones those settled. **The owner approved it on 2026-12-12:** the
 rule, list size A (all 120), 6,500 a disc, and Heat Wave back as a Scarlet and
 Violet TM rather than the rule's one exception. Build item 1 is built
 (`SCARLET_VIOLET_TM_LIST` in `item-registry.ts`, held to the rule by
-`scripts/tm-rule.spec.ts`), so 259 discs are on sale: §3.10's 129, the 120,
+`scripts/tm-rule.spec.ts`), so 265 discs are on sale: §3.10's 129, the 120,
 the six whose checks cleared on 2026-12-13 (build item 2), Heat Wave,
-Stored Power and Ice Spinner (#6320's checks, on sale since 2026-12-14), and
-Supercell Slam (#6485's crash damage, on sale since 2026-12-19).
+Stored Power and Ice Spinner (#6320's checks, on sale since 2026-12-14),
+Supercell Slam (#6485's crash damage, on sale since 2026-12-19), and the six
+#7114 cleared on 2026-12-19 (Throat Chop, Psychic Fangs, Grassy Glide,
+Expanding Force, Burning Jealousy and Alluring Voice, on sale since
+2026-12-21).
 
 ### What is missing
 
@@ -681,7 +687,7 @@ plain damage today:
 
 - Throat Chop: doc 83 listed the difference (no Throat Chop status), owned by
   the status category ticket. Cleared 2026-12-19 by #7114 (below): it now
-  lays the status, and waits for its disc's contract row.
+  lays the status, and its disc is on sale since 2026-12-21.
 - Expanding Force, Ice Spinner, Psychic Fangs and Stored Power: on doc 83's
   list of 31 moves to check against Bulbapedia. **Checked 2026-12-13**
   (#6320): Stored Power (+20 power a raised stage) and Ice Spinner (it ends
@@ -690,10 +696,9 @@ plain damage today:
   for them in pmd-shared (a new disc changes those tables). Expanding Force
   was held because it did not spread on Psychic Terrain (the range
   category). It does since #7114 (2026-12-19, doc 83 §3.13), so it reads
-  `same` and waits for its contract regeneration (`AWAITING_CONTRACTS`).
-  Psychic Fangs was held because it did not break screens; it does since
-  #7114 (2026-12-19, Brick Break's rule) and reads `same`, so it waits only
-  for its disc (`AWAITING_CONTRACTS`).
+  `same`. Psychic Fangs was held because it did not break screens; it does
+  since #7114 (2026-12-19, Brick Break's rule) and reads `same`. Both discs
+  are on sale since 2026-12-21, with the Trade Post tables regenerated.
 - Alluring Voice, Burning Jealousy, Fire Pledge, Grass Pledge, Water Pledge,
   Flip Turn, Grassy Glide, Poltergeist, Supercell Slam, Temper Flare and Tera
   Blast: unchecked when this section was written, and in no doc-83 row,
@@ -710,9 +715,9 @@ plain damage today:
   - **Five differ, and stay held until their owner's fix lands.** Alluring
     Voice and Burning Jealousy (no confusion or burn on a target whose
     stats rose that turn; status category, #5461; cleared 2026-12-19 by
-    #7114, below). Grassy Glide (no dash on
+    #7114 and on sale since 2026-12-21, below). Grassy Glide (no dash on
     Grassy Terrain, which §4.2 of doc 83 makes of +1 priority; cleared by
-    #7114 on 2026-12-19, below). Supercell Slam (no crash damage on a miss, #6485;
+    #7114 on 2026-12-19 and on sale since 2026-12-21, below). Supercell Slam (no crash damage on a miss, #6485;
     cleared 2026-12-14 and on sale since 2026-12-19, below). Poltergeist (it hits a target that holds no item, where the mainline
     fails; no category owns it).
 
@@ -892,6 +897,11 @@ Open item below.
    and the pointer bumped: 129 Scarlet and Violet rows, 258 discs.
    Supercell Slam joined on 2026-12-19, once crash damage on a miss (#6485)
    cleared it, the same way: 130 Scarlet and Violet rows, 259 discs.
+   Throat Chop, Psychic Fangs, Grassy Glide, Expanding Force, Burning
+   Jealousy and Alluring Voice joined on 2026-12-21, once #7114's fixes
+   cleared them, with the market items, gift catalog and rescue-gift
+   tables regenerated in pmd-shared and the pointer bumped: 136 Scarlet and
+   Violet rows, 265 discs.
 2. **The eleven unchecked moves' checks.** Each goes into
    `audit-move-mechanics.reference.ts` with the page it read, Flip Turn into
    the teammate-swap rule, and each move whose row then reads `same` goes
@@ -910,31 +920,29 @@ Open item below.
   #6499, Agility, Air Slash and Bug Buzz stay on sale, and #6508, the board's
   band is left as it is, so every disc here is unique and a 5★ notice's
   reward only.
-- #7114 Psychic Fangs' check reads `same` since its screen break was built
-  (2026-12-19), and it waits for its Scarlet and Violet row as Supercell
-  Slam did: the row, `pnpm run generate:market-items` into pmd-shared and
-  the pointer bump land together, and the name comes out of
-  `AWAITING_CONTRACTS`.
+- #7114 done: Psychic Fangs' check reads `same` since its screen break was
+  built (2026-12-19), and it is sold since 2026-12-21: its Scarlet and
+  Violet row, the pmd-shared regeneration and the pointer bump landed
+  together, and the name came out of `AWAITING_CONTRACTS`.
 - #6320 done: Stored Power and Ice Spinner read `same` since #6320 and are
   sold since 2026-12-14: their Scarlet and Violet rows, `pnpm run
   generate:market-items` into pmd-shared and the pointer bump landed
   together, and both names came out of `AWAITING_CONTRACTS`.
 - #7114 done: Throat Chop reads `same` since it lays the Throat Chop status
-  (2026-12-19, doc 83 §3.11), and it waits for its Scarlet and Violet row the
-  same way as Supercell Slam: the row, `pnpm run generate:market-items` into
-  pmd-shared and the pointer bump land together, and the name comes out of
-  `AWAITING_CONTRACTS`.
-- #7114 Expanding Force and Grassy Glide read `same` since the floor's reach
-  was built (2026-12-19, doc 83 §3.13: Expanding Force reaches every foe in
-  the room on Psychic Terrain, Grassy Glide dashes on Grassy Terrain), and
-  they wait for their Scarlet and Violet rows the same way: the rows,
-  `pnpm run generate:market-items` into pmd-shared and the pointer bump
-  land together, and the names come out of `AWAITING_CONTRACTS`.
-- #7114 Alluring Voice and Burning Jealousy read `same` since their status
-  lands on a target whose stats rose this turn (2026-12-19, doc 83 §3.11),
-  and they wait for their Scarlet and Violet rows the same way: the rows,
-  `pnpm run generate:market-items` into pmd-shared and the pointer bump
-  land together, and the names come out of `AWAITING_CONTRACTS`.
+  (2026-12-19, doc 83 §3.11), and it is sold since 2026-12-21: its Scarlet
+  and Violet row, the pmd-shared regeneration and the pointer bump landed
+  together, and the name came out of `AWAITING_CONTRACTS`.
+- #7114 done: Expanding Force and Grassy Glide read `same` since the
+  floor's reach was built (2026-12-19, doc 83 §3.13: Expanding Force reaches
+  every foe in the room on Psychic Terrain, Grassy Glide dashes on Grassy
+  Terrain), and they are sold since 2026-12-21: their Scarlet and Violet
+  rows, the pmd-shared regeneration and the pointer bump landed together,
+  and the names came out of `AWAITING_CONTRACTS`.
+- #7114 done: Alluring Voice and Burning Jealousy read `same` since their
+  status lands on a target whose stats rose this turn (2026-12-19, doc 83
+  §3.11), and they are sold since 2026-12-21: their Scarlet and Violet rows,
+  the pmd-shared regeneration and the pointer bump landed together, and the
+  names came out of `AWAITING_CONTRACTS`. `AWAITING_CONTRACTS` is empty.
 - #6485 done: Supercell Slam's check reads `same` since crash damage on a
   miss was built (2026-12-14), and it is sold since 2026-12-19: its Scarlet
   and Violet row, `pnpm run generate:market-items` into pmd-shared and the
@@ -1018,9 +1026,9 @@ Sky has no identify mechanic, so neither does this game:
   and Y-Ray Specs, the No-Slip Cap and the Plain Seed have no drawing yet and
   wear their sprite alone.
 - `describeItem` shows the counterpart's Info text with its last full stop
-  turned into "...?". The Gaggle Specs and the No-Slip Cap have no
-  counterpart row, so `lookalike.disguise` holds that sentence in our own
-  words (no Sky text is copied).
+  turned into "...?". The No-Slip Cap has no counterpart row, so
+  `lookalike.disguise` holds that sentence in our own words (no Sky text is
+  copied). The Gaggle Specs did too until the Goggle Specs arrived (§3.14).
 - The dungeon bag wears the counterpart's face (`bagFace` in
   `item-target.ts`), whatever the lookalike's own effect kind: the same
   action list (`bagItemActions`), the same "who?", the counterpart's rows
@@ -1064,6 +1072,10 @@ language packs for lookalike text:
   The Gone Pebble's Endure says the status's own `enduring.applied`.
 
 ### Gaggle Specs (2026-12-15)
+
+(Corrected 2026-12-20: the Goggle Specs are in the game now, §3.14, so the
+Gaggle Specs imitate that row, `lookalike.of: 'goggle_specs'`, and wear its
+icon and Info text like every other lookalike.)
 
 Sky's item text says the holder stands out and is easier for enemies to
 hit; it says nothing about Decoy, Invisible or Klutz. `EnemyAI.findTarget`
@@ -1330,6 +1342,74 @@ upload (`PENDING_UPLOAD`); until then a throw stays silent.
   takes one of that item out of the host's bag. A foe's held item is not on
   the wire either, so after a host hands over, the new host's foes hold
   nothing.
+
+## §3.14 Goggle Specs, Scope Lens and Weather Band (2026-12-20)
+
+Discord (phearow's "Regarding Held Items and TMs", 2026-12-12, epic #85):
+Heal Ribbon, Mobile Scarf, Patsy Band or Scope Lens, Weather Band and
+Goggle Specs asked for, Goggle Specs first. The owner's answer (2026-12-19):
+the Goggle Specs first, then the Scope Lens and the Weather Band. The Mobile
+Scarf is held: a Ghost already walks through walls here, and the_pelipper's
+point is that the scarf would make that stronger still. The Heal Ribbon
+waits on the Mobile Scarf's call.
+
+All three are counter-only held rows: `shopWeight: 1`, `maxPerStock: 1`,
+and `stallWeight: 0`, so no dungeon stall offers them. A stall's stock is
+drawn from the floor seed, so a new stall row would move every seeded
+floor's stall and need a generator version. Each reads through
+`heldBonuses()` / `workingHeldItem()`, so Klutz turns it off.
+
+| Item | Icon | Buy / sell | What it does |
+|---|---|---|---|
+| Goggle Specs | `Specs_LightBlue` | 1,800 / 550 | the leader's minimap shows every trap, found or not, explored or not |
+| Scope Lens | `Scarf_Yellow` | 1,500 / 450 | `BALANCE.scopeLensCritBonus` (+0.15) on the holder's crit chance |
+| Weather Band | `Belt_White` | 1,200 / 350 | sandstorm, hail and snow do not chip the holder |
+
+The CDN has no lens and every band color is taken, so the Scope Lens wears
+the yellow scarf and the Weather Band the white belt, two icons no other
+row wears. The Gaggle Specs now wear the Goggle Specs' icon (§3.12).
+
+**Goggle Specs.** A fourth `MinimapReveal` family, `traps`. The engine
+hands the store every hazard nobody has found
+(`DungeonTurnStore.minimapHiddenTraps`, beside `minimapTraps`), as it hands
+it every buried item, and the minimap's one rule, `markerShows`, draws an
+unfound trap only while the leader's reveals include `traps`. Walking past
+does not show one (`walkedTo` false, as for a buried item). A found trap
+shows on walked-to ground as before, and with the Specs on unexplored ground
+too. A trap the Specs show is the same orange cross as a found one, and the
+notice under the map says the Specs are on (`story.dungeon.specs.goggle-active`).
+The reveal is the map's alone: the floor still hides the trap, stepping on
+it still springs it, and partners still route only around revealed traps.
+That is the line the Gaggle Specs' disguise has shown as the Goggle Specs'
+Info text since 2026-12-15. The Specs reveal no Pokémon: nothing in this
+game hides a Pokémon from the player (Invisible only keeps foes from
+picking the body out), so there is nothing for that half to show.
+
+**Scope Lens.** `held.critBonus`, added in `CombatResolver`'s crit roll
+beside the IQ and ability bonuses. It raises the threshold of the one crit
+draw and draws nothing more, so a floor's stream keeps its shape. The +0.15
+is ours, the same as Sharp Shooter and Super Luck: Sky's figure is not in
+this repo's data.
+
+**Weather Band.** `held.weatherProof`, read by the turn engine's
+`chipImmune` beside the type and ability immunities. The band covers the
+weather's chip and nothing else: the floor's weather still moves the
+holder's move power, accuracy, Weather Ball and its weather abilities, so
+the Info text says "sandstorm, hail and snow do not hurt it" rather than
+"ignores the weather". Explorers of Sky gives each Pokémon an apparent
+weather; this game has one weather per floor, read in about fifteen places,
+which the band does not change.
+
+`scope-lens-weather-band.spec.ts` and `goggle-specs-minimap.spec.ts` cover
+all three.
+
+### Open items
+
+- none (owner, 2026-12-19): the Mobile Scarf is held, and the Heal Ribbon
+  is decided after it.
+- none (a pmd-shared job): `market-items.generated.ts` and the catalogs
+  regenerated from this registry in `libs/pmd-shared`, then the pin bumped
+  here. Until then `validate:market-items` reports the three rows.
 
 ## §4 Effect execution
 

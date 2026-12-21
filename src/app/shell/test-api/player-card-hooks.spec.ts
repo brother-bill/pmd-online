@@ -95,7 +95,7 @@ describe('playerCard', () => {
         peerId: 'peer-b',
         worldPeerId: 'peer-b',
         partyMate: false,
-        presence: { name: 'Calm Bulbasaur #9002', species: 'Bulbasaur', shiny: false, accessories: [], badge: '', rankTier: 2, level: 5, helper: false },
+        presence: { name: 'Calm Bulbasaur #9002', species: 'Bulbasaur', shiny: false, accessories: [], fit: {}, badge: '', rankTier: 2, level: 5, helper: false },
         figure: null,
     };
 
