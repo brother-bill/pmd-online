@@ -72,6 +72,16 @@ import { candidateRelayProtocol } from './connection-diagnostics';
  * CONNECTED when it gathers (an ICE restart over a live link,
  * `peer-link-upkeep.ts`) has nothing to hurry for: the working link carries
  * the party meanwhile, so it waits for gathering to end, or the backstop.
+ *
+ * "Gathering has ended" means THIS description's gathering. On a restart
+ * `iceGatheringState` still reads `complete`, from the round before, when
+ * `setLocalDescription` resolves, and the new round starts just after.
+ * Taking that for the end sent every restart's offer and answer with no
+ * candidate in it (found 2026-12-20): Chromium then kept the old pair, so a
+ * restart never found a better route, and Firefox failed the link 5 s later,
+ * which dropped its players about every 30 s. A description with new ICE
+ * credentials therefore waits for its own `complete` event
+ * (e2e/network/ice-restart-browsers.spec.ts, in both browsers).
  */
 export interface GatherBounds {
     /** The earliest a description goes before gathering ends, and then only with a complete set. */
@@ -95,6 +105,7 @@ export function boundIceGathering(
         private heldCandidates: RTCIceCandidateInit[] | null = null;
 
         override setLocalDescription(description?: RTCLocalSessionDescriptionInit): Promise<void> {
+            const ufragBefore = iceUfrag(this.localDescription?.sdp);
             const set = description === undefined ? super.setLocalDescription() : super.setLocalDescription(description);
             if (description?.type === 'rollback') {
                 this.heldCandidates = null;
@@ -102,7 +113,9 @@ export function boundIceGathering(
             }
             const gathered = this.gatheringEndsOrCap();
             return set.then(() => {
-                if (this.iceGatheringState === 'complete') this.endGatheringWait?.();
+                // New credentials are a new gathering: `complete` here is the last one's.
+                const restarted = ufragBefore !== null && iceUfrag(this.localDescription?.sdp) !== ufragBefore;
+                if (this.iceGatheringState === 'complete' && !restarted) this.endGatheringWait?.();
                 return gathered;
             }).then(() => this.releaseHeldCandidates());
         }
@@ -299,6 +312,11 @@ export function splitCandidates(sdp: string): { sdp: string; candidates: RTCIceC
         sdp: kept.join(eol),
         candidates: found.map(({ line, section: index }) => ({ candidate: line, sdpMLineIndex: index, sdpMid: mids[index] })),
     };
+}
+
+/** A description's ICE username fragment (its first), which every restart changes; null without one. */
+function iceUfrag(sdp: string | undefined): string | null {
+    return /^a=ice-ufrag:(\S+)/m.exec(sdp ?? '')?.[1] ?? null;
 }
 
 /** `icecandidate` with a null candidate: the browser's own "gathering is over". */

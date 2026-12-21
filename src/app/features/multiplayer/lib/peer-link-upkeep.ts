@@ -81,6 +81,17 @@
  * `closed` is never held. Only that one handler is gated; every other
  * listener (the diagnostics, the event log) hears every state as it comes.
  *
+ * No restart, the drop's included, runs with Firefox at either end
+ * (`firefoxEnd`, 2026-12-20). Chromium
+ * restarting a link to Firefox stops its own messages arriving there, with
+ * both sides' ICE still reading connected, whatever candidates the restart
+ * carries (Firefox 150, Chromium 148), and a Firefox link whose restart
+ * finds no pair in 5 s is failed outright, where Chromium keeps the old
+ * one. In production 63 of 65 restarts with Firefox killed the link, and
+ * its players were dropped about every 30 s. A relayed link that stays
+ * relayed is the better deal. `e2e/network/ice-restart-browsers.spec.ts`
+ * runs both browsers against this.
+ *
  * Privacy: the SDP goes only to the peer it describes, over the link the two
  * already share; the reports carry route words and counts only.
  */
@@ -181,6 +192,9 @@ export function restartIceNow(connection: unknown): Promise<boolean> {
     return result instanceof Promise ? (result as Promise<boolean>) : Promise.resolve(false);
 }
 
+/** Whether a browser's own SDP is Firefox's, which names itself in the origin line (`o=mozilla...`). */
+const firefoxSdp = (sdp: string | undefined): boolean => /^o=mozilla/m.test(sdp ?? '');
+
 /**
  * `base` with the probe and restart channels (see the file header). Built
  * outermost, over `boundIceGathering`'s class, so the restart's own
@@ -191,6 +205,8 @@ export function upkeepPeerLinks(base: typeof RTCPeerConnection, options: LinkUpk
     return class UpkeptPeerConnection extends base {
         /** This side built Trystero's channel, so it offered the connection, and it is the one that restarts. */
         private offeredConnection = false;
+        /** The far side is Firefox, read as its description arrives: Chromium's `remoteDescription` drops the name. */
+        private farFirefox = false;
         private linkChannelsOpened = false;
         private control: RTCDataChannel | undefined;
         private probe: RTCDataChannel | undefined;
@@ -250,6 +266,16 @@ export function upkeepPeerLinks(base: typeof RTCPeerConnection, options: LinkUpk
             const channel = super.createDataChannel(label, init);
             if (!init?.negotiated) this.offeredConnection = true;
             return channel;
+        }
+
+        override setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void> {
+            this.farFirefox ||= firefoxSdp(description.sdp);
+            return super.setRemoteDescription(description);
+        }
+
+        /** Firefox at either end: this link is never restarted (the file header). */
+        private firefoxEnd(): boolean {
+            return this.farFirefox || firefoxSdp(this.localDescription?.sdp);
         }
 
         override close(): void {
@@ -373,7 +399,7 @@ export function upkeepPeerLinks(base: typeof RTCPeerConnection, options: LinkUpk
             this.restartTimer = undefined;
             if (this.restartPhase !== 'armed') return;
             this.restartPhase = 'done';
-            if (this.getConfiguration?.().iceTransportPolicy === 'relay') return;
+            if (this.getConfiguration?.().iceTransportPolicy === 'relay' || this.firefoxEnd()) return;
             const before = await this.readLink();
             if (!before || before.route !== 'relayed') return;
             await this.exchangeRestart(before, 'start');
@@ -383,13 +409,15 @@ export function upkeepPeerLinks(base: typeof RTCPeerConnection, options: LinkUpk
          * An ICE restart now, whatever the route (`party-mesh.ts`: a link
          * Trystero lists that carries no presence). False when there is
          * nothing to restart over: no open control channel, a restart
-         * already in flight, or signaling not stable. True once the offer
+         * already in flight, signaling not stable, or Firefox at either end
+         * (the file header). True once the offer
          * went and the exchange ran, answered or rolled back.
          */
         async restartIceNow(): Promise<boolean> {
             if (this.restartPhase === 'offered' || this.signalingState !== 'stable' || this.control?.readyState !== 'open') {
                 return false;
             }
+            if (this.firefoxEnd()) return false;
             clearTimeout(this.restartTimer);
             this.restartTimer = undefined;
             const before = await this.readLink();
@@ -413,7 +441,8 @@ export function upkeepPeerLinks(base: typeof RTCPeerConnection, options: LinkUpk
                 if (episode.tried) options.sink?.dropRestart?.(this, { kind: 'held', downMs: Math.max(0, Math.round(clock() - episode.at)) });
                 return;
             }
-            if (episode || options.dropRestartTimeoutMs === undefined) return;
+            // With Firefox there is nothing to act on: Trystero hears the drop, and the link often comes back by itself.
+            if (episode || options.dropRestartTimeoutMs === undefined || this.firefoxEnd()) return;
             this.dropEpisode = { at: clock(), tried: false };
             if (this.offeredConnection) {
                 void this.dropRestart();
@@ -438,7 +467,7 @@ export function upkeepPeerLinks(base: typeof RTCPeerConnection, options: LinkUpk
          */
         private async dropRestart(): Promise<void> {
             const timeoutMs = options.dropRestartTimeoutMs;
-            if (timeoutMs === undefined || this.restartPhase === 'offered') return;
+            if (timeoutMs === undefined || this.restartPhase === 'offered' || this.firefoxEnd()) return;
             if (this.signalingState !== 'stable' || this.control?.readyState !== 'open') return;
             const now = clock();
             if (now - this.lastDropRestartAt < timeoutMs) return;
