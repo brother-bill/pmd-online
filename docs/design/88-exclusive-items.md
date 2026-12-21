@@ -444,7 +444,9 @@ is still 910: an item is built only when its kind is wired as well.
   the audit reads too). While its kind is unwired it adds "Its effect is not
   in the game yet."
 - **The wiki and the site leave them out** (the item tables, `/wiki/items/`)
-  until a way to get them exists, EX-2 to EX-5.
+  until a way to get them exists, EX-2 to EX-5. So does the item manifest
+  (doc 43 M1, `item-manifest.ts`): an exclusive row no source hands out is
+  not listed, and the five egg items below are, under their hatch.
 - **The rows do nothing until their kind is wired** (EX-1's bag hook, then
   EX-6).
 - **Egg items.** Five egg items use these kinds: Thundershard, the Yellow,
