@@ -9,7 +9,7 @@ import { MAX_PARTY_SLOT } from '../../core/services/save/party-slots';
 import {
     CRAFT_RECIPES, CRAFT_STATIONS, starterCraftRecipeIds, type CraftStationId,
 } from '../../shared/config/craft-recipes.config';
-import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { FLOWER_SPECIES_DEFS, type FlowerStage } from '../../shared/config/flower-genetics';
 import { CROPS } from '../../shared/config/crops.config';
 import { stageFraction } from '../../shared/lib/garden/garden-growth';
@@ -24,7 +24,7 @@ import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
 import { firstClearRp } from '../../shared/lib/rank/rank-engine';
 import { PIT_BOSS_INTERVAL, PIT_NAME } from '../../shared/config/pit-config';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
-import { RESCUE_REWARD_ITEMS } from '../dungeon/lib/rescue-reward/rescue-reward';
+import { RESCUE_REWARD_ITEMS, rescueRewardRp } from '../dungeon/lib/rescue-reward/rescue-reward';
 import { SHARE_CODE_LENGTH } from '../../shared/lib/net/share-code';
 import { STORY_QUESTS } from '../story/config/story-quests';
 import { JIRACHI_WEEK_LENGTH } from '../story/lib/jirachi-week';
@@ -1221,6 +1221,16 @@ export const SIDE_QUEST_RP = rpSpan(STORY_QUESTS.map(quest => quest.reward.rp));
 /** What a first clear pays, over every dungeon on the quest (`firstClearRp` at its dungeon level). */
 export const FIRST_CLEAR_RP = rpSpan(DUNGEON_REGISTRY.map(def => firstClearRp(dungeonLevel(def.index))));
 
+/**
+ * What a player rescue pays, B1F to the deepest regular floor of the
+ * longest dungeon (`rescueRewardRp`): a boss-floor collapse waits on that
+ * floor too.
+ */
+export const RESCUE_RP = [rescueRewardRp(1), rescueRewardRp(MAX_DUNGEON_FLOORS)] as const;
+
+/** The rescue's depth rule in words, read from `rescueRewardRp` and the board's floor bonus. */
+export const RESCUE_RP_RULE = `${RP_AWARDS.playerRescue} on the first floor, plus ${percent(BOARD_REWARD_TUNING.floorDepthBonus)} for each floor below it that the fallen team waits on, rounded to whole points: ${rescueRewardRp(10)} on B10F, ${rescueRewardRp(MAX_DUNGEON_FLOORS)} on B${MAX_DUNGEON_FLOORS}F`;
+
 /** "10–19", or "30" when both ends meet. */
 const rpText = ([low, high]: readonly [number, number]): string => (low === high ? String(low) : `${low}–${high}`);
 
@@ -1238,7 +1248,7 @@ export const RP_SOURCE_TABLE: WikiTable = {
                 : `${BOARD_REWARD_TUNING.base[star].rp}, with the same floor bonus and random change.`,
         ]),
         [`A side quest (${STORY_QUESTS.length} of them)`, rpText(SIDE_QUEST_RP), 'Each quest pays its own fixed amount, more for the later ones.'],
-        ['Rescuing another player', String(RP_AWARDS.playerRescue), 'The same for an SOS from the board and for a rescue code, at any stars.'],
+        ['Rescuing another player', rpText(RESCUE_RP), `${RESCUE_RP_RULE}. The same for an SOS from the board and for a rescue code, at any stars.`],
         ['Clearing a dungeon for the first time', rpText(FIRST_CLEAR_RP),
             `${RP_AWARDS.firstClearBase}, plus 1 for every ${RP_AWARDS.firstClearDlDivisor} dungeon levels. Clearing it again pays nothing.`],
         ['Stealing from a Kecleon shop', `Minus up to ${BALANCE.kecleonTheftRpPenaltyCap}`,
@@ -1283,7 +1293,7 @@ export const RESCUE_SIDES_TABLE: WikiTable = {
             'Must set out soon after taking the SOS, or it goes back on the board. Once they set out, the claim lasts some hours. Giving it up puts it back for someone else, and they cannot take that SOS again.'],
         ['When the rescue lands',
             'Your team carries on from the floor where it fell, rested, with its bag.',
-            `${RP_AWARDS.playerRescue} rank points, the item you offered, and one item more: ${RESCUE_ITEM_TEXT} No Poké.`],
+            `Rank points by how deep your team fell (${RESCUE_RP_RULE}), the item you offered, and one item more: ${RESCUE_ITEM_TEXT} No Poké.`],
         ['After the rescue',
             `You may send a thank-you as well: one item, or up to ${commas(RESCUE_THANKS_POKE_CAP)} Poké.`,
             'Is paid when back in the square, and finds the thank-you there the next time.'],

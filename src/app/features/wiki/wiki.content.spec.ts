@@ -66,12 +66,12 @@ import {
 } from '../../shared/config/item-registry';
 import { bossDropItem, firstClearRp } from '../../shared/lib/rank/rank-engine';
 import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
-import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { haulFor } from '../../shared/lib/material-haul/material-haul';
 import { wardrobeKey } from '../../shared/config/accessories.config';
 import { PIT_NAME } from '../../shared/config/pit-config';
 import { STORY_QUESTS } from '../story/config/story-quests';
-import { RESCUE_REWARD_ITEMS, RESCUE_REWARD_RP, rescueJobToMission, rescueRewardItem } from '../dungeon/services/rescue.service';
+import { RESCUE_REWARD_ITEMS, RESCUE_REWARD_RP, rescueJobToMission, rescueRewardItem, rescueRewardRp } from '../dungeon/services/rescue.service';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { applyCollapseItemLoss } from '../dungeon/scenes/expedition-settlement';
 import { minecraftSendBlock } from '../../core/services/transfer/minecraft-transfer.service';
@@ -1653,7 +1653,10 @@ describe('rank points by source (#6139 audit)', () => {
         expect(SIDE_QUEST_RP).toEqual([20, 150]);
         expect(row('A side quest')).toEqual([`A side quest (${STORY_QUESTS.length} of them)`, '20–150', expect.any(String)]);
         expect(RESCUE_REWARD_RP).toBe(RP_AWARDS.playerRescue);
-        expect(row('Rescuing another player')[1]).toBe('30');
+        expect(row('Rescuing another player')[1]).toBe(`30–${rescueRewardRp(MAX_DUNGEON_FLOORS)}`);
+        expect(row('Rescuing another player')[1]).toBe('30–379');
+        expect(row('Rescuing another player')[2]).toBe(
+            `30 on the first floor, plus ${Math.round(BOARD_REWARD_TUNING.floorDepthBonus * 100)}% for each floor below it that the fallen team waits on, rounded to whole points: ${rescueRewardRp(10)} on B10F, 379 on B98F. The same for an SOS from the board and for a rescue code, at any stars.`);
         const clears = DUNGEON_REGISTRY.map(def => firstClearRp(dungeonLevel(def.index)));
         expect(FIRST_CLEAR_RP).toEqual([Math.min(...clears), Math.max(...clears)]);
         expect(row('Clearing a dungeon')[1]).toBe(span(...FIRST_CLEAR_RP));
@@ -1693,8 +1696,8 @@ describe('rescues spelled out (#6139 audit)', () => {
         const job = { id: 7, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 3, seed: 's', teamName: 'T', leaderSpecies: 'Pikachu', status: 'claimed', createdAt: '' } as RescueJob;
         const mission = rescueJobToMission(job);
         expect(mission.reward.money).toBe(0);
-        expect(mission.reward.rp).toBe(RESCUE_REWARD_RP);
-        expect(sides('When the rescue lands')[2]).toContain(`${RESCUE_REWARD_RP} rank points`);
+        expect(mission.reward.rp).toBe(rescueRewardRp(3));
+        expect(sides('When the rescue lands')[2]).toMatch(/^Rank points by how deep your team fell \(30 on the first floor, plus 12% for each floor/);
         expect(sides('When the rescue lands')[2]).toContain('No Poké.');
         // Each rung of the ladder, once, earliest first.
         expect([...new Set(RESCUE_REWARD_ITEMS)].map(id => getItemDef(id)!.name)).toEqual(['Reviver Seed', 'Max Elixir', 'Protein', 'Joy Seed']);

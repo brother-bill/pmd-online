@@ -5,6 +5,7 @@ import { answerPmdApi, failPmdApiOffline, type PmdApiAnswer } from '../../../../
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { RescueService } from './rescue.service';
 import {
+    RESCUE_POST_MAX_FLOOR,
     RESCUE_REWARD_RP,
     rescueJobIdFrom,
     rescueJobToMission,
@@ -15,8 +16,13 @@ import {
     rescueRewardWon,
     rescueMissionAsPaid,
     rescuePointsWithheld,
+    rescueRewardRp,
+    rescueTargetFloor,
     RESCUE_REWARD_ITEMS,
 } from './rescue.service';
+import { BOARD_REWARD_TUNING, MISSION_MAX_TARGET_FLOOR, MissionSchema } from '@singularity/pmd-contracts';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { RP_AWARDS } from '../../../shared/config/rank.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { RescueJob } from './rescue.service';
 
@@ -50,7 +56,7 @@ describe('rescue mission mapping (doc 05 §4)', () => {
         expect(mission.client).toBe('Team Poképals');
         // target doubles as the fallen-team marker sprite in-dungeon
         expect(mission.target).toBe('Pikachu');
-        expect(mission.reward.rp).toBe(RESCUE_REWARD_RP);
+        expect(mission.reward.rp).toBe(rescueRewardRp(3));
         expect(mission.reward.money).toBe(0);
     });
 
@@ -59,13 +65,13 @@ describe('rescue mission mapping (doc 05 §4)', () => {
             const mission = rescueJobToMission(job({ ...patch, rewardItemId: 'joy_seed' }));
             expect(mission.reward.item).toBe(rescueRewardItem(mission.difficulty, mission.id));
             expect(mission.reward.bonusItem).toBe('joy_seed');
-            expect(mission.reward.rp).toBe(RESCUE_REWARD_RP);
+            expect(mission.reward.rp).toBe(rescueRewardRp(3));
         }
     });
 
     it('pays the rescue points alone on a shared SOS a first rescue already took the reward from', () => {
         const mission = rescueJobToMission(job({ rewardClaimed: true, rewardItemId: 'joy_seed' }));
-        expect(mission.reward).toEqual({ money: 0, rp: RESCUE_REWARD_RP });
+        expect(mission.reward).toEqual({ money: 0, rp: rescueRewardRp(3) });
         expect(mission.reward.item).toBeUndefined();
         expect(mission.reward.bonusItem).toBeUndefined();
         // Everything else about the run is the same SOS.
@@ -74,7 +80,52 @@ describe('rescue mission mapping (doc 05 §4)', () => {
     });
 
     it('clamps boss-floor collapses onto the last regular floor', () => {
-        expect(rescueJobToMission(job({ floor: 6 })).targetFloor).toBe(5);
+        // Miracle Sea has twelve regular floors; its boss floor is 13.
+        expect(getDungeonById('miracle-sea')?.floors).toBe(12);
+        expect(rescueJobToMission(job({ floor: 13 })).targetFloor).toBe(12);
+        expect(rescueJobToMission(job({ floor: 6 })).targetFloor).toBe(6);
+    });
+
+    // Player report 2026-12-15 ("Do all rescues have a limit of 5 floors?"); owner 2026-12-16.
+    it('puts the marker on the floor the team fell on, however deep', () => {
+        const deep = job({ dungeonId: 'sky-tower', dungeonIndex: 20, floor: 23 });
+        expect(getDungeonById('sky-tower')?.floors).toBe(24);
+        const mission = rescueJobToMission(deep);
+        expect(mission.targetFloor).toBe(23);
+        expect(MissionSchema.safeParse(mission).success).toBe(true);
+        const chasm = getDungeonById('silent-chasm')!;
+        expect(rescueTargetFloor(chasm.id, chasm.index, chasm.floors + 1)).toBe(chasm.floors);
+        expect(rescueTargetFloor(chasm.id, chasm.index, 90)).toBe(90);
+        expect(chasm.floors).toBeLessThanOrEqual(MISSION_MAX_TARGET_FLOOR);
+    });
+
+    it('falls back to the unlock index for a dungeon this build does not know', () => {
+        expect(rescueTargetFloor('no-such-dungeon', 1, 9)).toBe(getDungeonById('tiny-woods')!.floors);
+        expect(rescueTargetFloor('no-such-dungeon', 104, 40)).toBe(40);
+    });
+
+    it('pays more rank points the deeper the team fell, by the board\'s floor bonus', () => {
+        expect(rescueRewardRp(1)).toBe(RESCUE_REWARD_RP);
+        expect(RESCUE_REWARD_RP).toBe(RP_AWARDS.playerRescue);
+        expect(rescueRewardRp(3)).toBe(Math.round(RP_AWARDS.playerRescue * (1 + 2 * BOARD_REWARD_TUNING.floorDepthBonus)));
+        expect(rescueRewardRp(3)).toBe(37);
+        expect(rescueRewardRp(23)).toBe(109);
+        expect(rescueRewardRp(98)).toBe(379);
+        const b3 = rescueJobToMission(job({ dungeonId: 'sky-tower', dungeonIndex: 20, floor: 3 }));
+        const b23 = rescueJobToMission(job({ dungeonId: 'sky-tower', dungeonIndex: 20, floor: 23 }));
+        expect(b23.reward.rp).toBeGreaterThan(b3.reward.rp);
+        // A shared SOS's points-only pay grows with depth too.
+        expect(rescueJobToMission(job({ dungeonId: 'sky-tower', dungeonIndex: 20, floor: 23, rewardClaimed: true })).reward)
+            .toEqual({ money: 0, rp: b23.reward.rp });
+        for (let floor = 1; floor < 98; floor++) expect(rescueRewardRp(floor + 1)).toBeGreaterThan(rescueRewardRp(floor));
+    });
+
+    it('keeps an older mission parked at B5F or above as it was', () => {
+        // A mission is stored whole (`missionJson`); nothing re-derives it, and it still parses.
+        const old = { ...rescueJobToMission(job({ floor: 5 })), reward: { money: 0, rp: RESCUE_REWARD_RP } };
+        expect(MissionSchema.safeParse(old).success).toBe(true);
+        expect(rescueJobIdFrom(old.id)).toBe(42);
+        expect(rescueMissionAsPaid(old, false)).toBe(old);
     });
 
     it('bands difficulty by unlock index', () => {
@@ -187,6 +238,13 @@ describe('rescue transport boundary', () => {
         expect(request.request.body).toEqual({ dungeonId: 'miracle-sea', dungeonIndex: 32,
             floor: 3, seed: '123456789', teamName: 'Team Poképals', leaderSpecies: 'Pikachu', rewardItemId: 'joy_seed' });
     });
+    it('posts the floor the team fell on, up to the deepest the board takes', async () => {
+        expect(RESCUE_POST_MAX_FLOOR).toBeGreaterThanOrEqual(6);
+        const deep = service.post({ ...job(), floor: 23 });
+        const request = answerPmdApi(http, 'POST', BOARD, { body: job() });
+        await deep;
+        expect(request.request.body.floor).toBe(Math.min(23, RESCUE_POST_MAX_FLOOR));
+    });
     it.each([null, 'no_such_item'])('posts no offer for %s', async rewardItemId => {
         const posting = service.post({ ...job(), rewardItemId });
         const request = answerPmdApi(http, 'POST', BOARD, { body: job() });
@@ -260,7 +318,7 @@ describe('rescue transport boundary', () => {
         expect(rescueMissionAsPaid(mission, false)).toBe(mission);
         const paid = rescueMissionAsPaid(mission, true);
         expect(paid.reward).toEqual({ ...mission.reward, rp: 0 });
-        expect(mission.reward.rp).toBe(RESCUE_REWARD_RP);
+        expect(mission.reward.rp).toBe(rescueRewardRp(3));
     });
     it('requires a rescued acknowledgment, including idempotent replays', async () => {
         expect(await answered(service.complete(42), 'POST', COMPLETE, { body: job({ status: 'rescued' }) }))
