@@ -219,7 +219,8 @@ describe('ally status ticks — damage over time', () => {
         const allyStart = ally.stats.hp;
         const leaderStart = playerAdapter.stats.hp;
 
-        await tickTo(BALANCE.statusDot.burn.everyTurns, personalPhase);
+        // EoS's first burn beat is at the end of the next turn (`firstTurn: 1`).
+        await tickTo(BALANCE.statusDot.burn.firstTurn, personalPhase);
         expect(ally.stats.hp).toBe(allyStart - BALANCE.statusDot.burn.damage);
         expect(playerAdapter.stats.hp).toBe(leaderStart); // unstatused, untouched
     });

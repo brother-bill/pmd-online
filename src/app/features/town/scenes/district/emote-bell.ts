@@ -28,7 +28,7 @@ const BELL_RINGER: Readonly<Partial<Record<StoryKeyItemId, string | null>>> = {
 
 /**
  * The sound a town speaker's emote rings with, or null: the bell's key
- * (`STORY_SFX.bell`, its stand-in until the file ships) when that speaker
+ * (`STORY_SFX.bell`, THE bell's own ring) when that speaker
  * holds a bell now. A bell passed on rings for nobody.
  */
 export function emoteBellSfx(

@@ -73,6 +73,14 @@
  * fails while the newest row is not this version, so a forgotten row goes
  * red, as v16's did (2026-12-12, its row added 2026-12-13).
  *
+ * The row's date is held too: `pnpm run build`, the production build,
+ * runs `scripts/check-seeded-pin.ts` after `ng build`, and it fails when
+ * neither today's nor tomorrow's game day plays this version (#7345: a
+ * generator-20 build shipped while its row said a day four days off, and
+ * every live client refused the seeded runs). Its fix is to move the row's
+ * `fromDay` to tomorrow's game day in pmd-shared, never onto a day api-time
+ * has already released. The e2e build does not run it.
+ *
  * Bumping invalidates every outstanding code, which is the point: a player
  * who types a stale one is told it is from an older version of the game
  * rather than being dropped onto the wrong floor.
@@ -371,8 +379,8 @@
  *     floor may promise a buried item or a Monster House a v20 floor does
  *     not have, so it is refused by name.
  * 21 — fewer traps in a Monster House, one trap a floor on DL 9-11, and
- *     Ghost types over chasms (the seeded runs play 21 from 2026-12-23,
- *     operator 2026-12-20, or 2026-12-21 if its deploy beats that day,
+ *     Ghost types over chasms (the seeded runs play 21 from 2026-12-22,
+ *     the game day after its deploy, operator 2026-12-20,
  *     pmd-contracts' `SEEDED_GENERATOR_PINS`; it was first pinned from
  *     2026-12-24, the day after 20's, before 20's row was dropped). 20
  *     shipped on 2026-12-19, so these take a version of their own.
@@ -402,20 +410,34 @@
  *     Sky's intangible mobility does; `terrain-traversal.ts` cites the ROM;
  *     written for 20 as #3163 and folded in here). `traversalFor` sets
  *     `chasm` for a Ghost, so `livesOnSecondary` (`enemy-spawner.ts`) admits
- *     Ghosts to a chasm tile's pool on every dungeon whose theme tags give a
- *     chasm (`secondaryTerrainFor`: sky or space, no fire). In the registry
- *     that is 17 of them: Pitfall Valley, Northern Range, Sky Tower, Meteor
- *     Cave, Temporal Tower, Spacial Rift, The Nightmare, Sky Peak Summit,
- *     Hidden Land, Sky Peak Pass, Wyvern Hill, Sky Peak 7th Pass, Spacial
- *     Cliffs, Solar Cave, Moonlit Courtyard, Hidden Highland and Future
- *     Temporal Tower. A chasm tile whose pool held a Ghost now draws one
+ *     Ghosts to a chasm tile's pool on every dungeon that draws a chasm:
+ *     Sky Tower, Spacial Rift, The Nightmare, Chasm Cave, Chasm Cave Depths
+ *     and Mystery Jungle Depths, by the tileset rule below.
+ *     A chasm tile whose pool held a Ghost now draws one
  *     (or draws over a longer list), and a pool that was empty, which
  *     spawned nothing and drew nothing, now draws, so those floors' wild
  *     Pokémon and every gameplay draw after the first such tile can differ.
  *     Tiles, floor items, traps, buried items and spawn tiles are untouched
  *     by that half, so no floor-purity fingerprint moved for it: none of
  *     them picks a species.
- *     A v20 code's floor may hold traps or wild Pokémon a v21 floor lacks,
- *     so it is refused by name.
+ *     Secondary terrain is what the tileset draws (2026-12-19, a Discord
+ *     report; `secondaryTerrainFor`), no longer what the dungeon's theme
+ *     tags say, and 19 dungeons changed kind. Chasm → water: Pitfall Valley,
+ *     Northern Range, Meteor Cave, Temporal Tower, Sky Peak Summit, Hidden
+ *     Land, Sky Peak Pass, Wyvern Hill, Sky Peak 7th Pass, Spacial Cliffs,
+ *     Solar Cave, Moonlit Courtyard, Hidden Highland and Future Temporal
+ *     Tower. Lava → water: Steam Cave and Golden Chamber. Water → chasm:
+ *     Chasm Cave, Chasm Cave Depths and Mystery Jungle Depths. The kind
+ *     decides which species `livesOnSecondary` admits to a secondary tile,
+ *     so those floors' wild Pokémon, and every gameplay draw after the
+ *     first such tile, can differ. The generator lays the same tiles, items
+ *     and traps either way, so no floor-purity fingerprint moved.
+ *     Shinies are rarer (owner 2026-12-19): the stream's coat draw compares
+ *     against 1/1024 for a wild Pokémon (1/256) and for a legendary (1/512).
+ *     It is still one draw a spawn, so every species, level and later draw
+ *     stays the seed's. Only a run with no contents salt (the Weekly Trial)
+ *     wears the stream's coat; every other run rolls its own.
+ *     A v20 code's floor may hold traps, wild Pokémon or a shiny a v21 floor
+ *     lacks, so it is refused by name.
  */
 export const GENERATOR_VERSION = 21;

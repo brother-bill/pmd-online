@@ -183,6 +183,8 @@ export function statsAfterRebuild(carry: PartyCarry): EntityStats {
         travelSpeedBase: undefined,
         charging: undefined,
         lastDamageTaken: undefined,
+        // Rage Fist's hits are the floor's: a new floor, none taken.
+        hitsTaken: undefined,
         // Emergency Exit's once-a-floor mark: a new floor, a new first hit.
         pinchWarped: undefined,
         // Ball Fetch's once-a-floor mark, the same.

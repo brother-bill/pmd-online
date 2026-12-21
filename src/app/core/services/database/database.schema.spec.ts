@@ -56,6 +56,15 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.required).not.toContain('storyDescentBeat');
     });
 
+    it('records the floors\' coat salt and the shinies knocked out at v20, required of no row (owner 2026-12-19)', () => {
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(20);
+        expect(pmdRunStateSchema.properties.coatSalt).toEqual({ type: 'integer', minimum: 1, maximum: 2147483647 });
+        expect(pmdRunStateSchema.properties.coatsTaken.maxItems).toBe(256);
+        expect(pmdRunStateSchema.properties.coatsTaken.items).toEqual({ type: 'integer', minimum: 0, maximum: 100000 });
+        expect(pmdRunStateSchema.required).not.toContain('coatSalt');
+        expect(pmdRunStateSchema.required).not.toContain('coatsTaken');
+    });
+
     it('records the story guest standing at the park at v19, null for none, without requiring it (bug #7010)', () => {
         expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(19);
         const guest = pmdRunStateSchema.properties.storyGuest;

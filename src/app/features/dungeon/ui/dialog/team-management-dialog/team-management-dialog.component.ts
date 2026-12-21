@@ -307,7 +307,13 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
  * - **Several**: the footer's Select toggle is a SELECT MODE, where a press
  *   marks a cell (✓ and a dashed frame, "selected to set free" in its name)
  *   instead of opening its menu, and "Set free (n)", shown only in that
- *   mode, asks about the lot.
+ *   mode, asks about the lot. "Select this page" beside it marks the
+ *   storage page in one press (doc 93 §5.3 item 5: a full page of 50 is one
+ *   press and one confirmation, and LT/RT still page between presses). It
+ *   leaves out what a press one by one still reaches: the party's cells,
+ *   which head every page and would be swept up on each of them, and a
+ *   starred Pokémon, which the player has said to keep. The anchors and the
+ *   leader it skips as every other path does.
  *
  * A freed Pokémon's held item goes to storage (`releaseFromRoster`). The
  * hero, the partner and the leader cannot be freed, and the UI says so rather
@@ -991,6 +997,16 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                          players read as release being broken. One Pokémon
                          is set free from its own cell's menu. -->
                     @if (selectMode()) {
+                    <!-- The storage page in front of the player, in one
+                         press (doc 93 §5.3 item 5): a press on a page whose
+                         every markable Pokémon is marked takes the marks
+                         back off, and the label says which it will do. -->
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action select-page"
+                        (click)="toggleSelectPage()">
+                        {{ t(pageMarked() ? 'story.register.free.unselect_page' : 'story.register.free.select_page') }}
+                    </button>
                     <button
                         type="button"
                         libGameBtn variant="secondary" class="action free"
@@ -2548,6 +2564,58 @@ export class TeamManagementDialogComponent {
         const next = new Map(this.selected());
         if (!next.delete(member.id)) next.set(member.id, member);
         this.selected.set(next);
+    }
+
+    /**
+     * What "Select this page" marks: the storage page's Pokémon that could be
+     * marked one by one, less the starred ones. Never the party's cells.
+     */
+    private readonly pageMarkable = computed(() =>
+        this.rows().filter(member => !member.favorite && !this.freeRefusal(member)),
+    );
+
+    /** Every one of them is marked already, so the button takes them back off. */
+    protected readonly pageMarked = computed(() => {
+        const markable = this.pageMarkable();
+        const selected = this.selected();
+        return markable.length > 0 && markable.every(member => selected.has(member.id));
+    });
+
+    /**
+     * Mark the storage page in one press, or, when it is all marked, unmark
+     * it. Marks on other pages stay either way. What it did is said in the
+     * notice line and the live region, starred Pokémon left out included.
+     */
+    protected toggleSelectPage(): void {
+        const markable = this.pageMarkable();
+        const next = new Map(this.selected());
+        if (this.pageMarked()) {
+            for (const member of markable) next.delete(member.id);
+            this.selected.set(next);
+            this.say(this.t('story.register.free.unselect_page_done'));
+            return;
+        }
+        if (markable.length === 0) {
+            this.say(this.t('story.register.free.select_page_none'));
+            return;
+        }
+        for (const member of markable) next.set(member.id, member);
+        this.selected.set(next);
+        const starred = this.rows().some(member => member.favorite && !next.has(member.id));
+        this.say(
+            this.t(
+                starred
+                    ? 'story.register.free.select_page_done_starred'
+                    : 'story.register.free.select_page_done',
+                { count: markable.length },
+            ),
+        );
+    }
+
+    /** One line on the notice and in the live region: the press answered. */
+    private say(line: string): void {
+        this.notice.set(line);
+        this.announcement.set(line);
     }
 
     /** aria-pressed: only in select mode, and never on an anchor. */

@@ -49,6 +49,10 @@ export const EXPECTED_NETWORK_KINDS = [
     { kind: 'party-drop:ice-failed', where: 'party/connectivity', prefix: 'Party link dropped: ice-failed' },
     { kind: 'party-drop:unbound', where: 'party/connectivity', prefix: 'Party link dropped: unbound' },
     { kind: 'party-drop:stalled', where: 'party/connectivity', prefix: 'Party link dropped: stalled' },
+    // A link that dropped and was connected again by an ICE restart before
+    // Trystero closed it (`MpEventLogService.noteDropRestart`, doc 49 §7.2
+    // item 5): counted on the drops' own budget, so the two compare.
+    { kind: 'party-held:ice-restart', where: 'party/connectivity', prefix: 'Party link held: ice-restart' },
     // A link that stayed bad (`PartyLinkHealthService`, PMD-ONLINE-46, -48,
     // -4G, -4C): slow pings, a full send buffer, repeated rejoins, a state
     // hash mismatch.

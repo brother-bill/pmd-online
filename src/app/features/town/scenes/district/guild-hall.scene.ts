@@ -21,6 +21,7 @@ import { readGuildHallStoryHandOff, type GuildHallStoryHandOff } from './guild-h
 import { GUILD_HALL_NAMES_DEX_NOS, guildHallNamesAnimations, playNamesInHall, type GuildHallNamesContext } from './guild-hall-names-cutscene';
 import { standAtData } from '../region/region-story-handoff';
 import { SentryDutyDialogComponent } from '../../ui/dialog/sentry-duty-dialog/sentry-duty-dialog.component';
+import { drawGuildHallStairFoot, queueGuildHallStairFoot } from './guild-hall-stair-foot';
 import {
     GUILD_HALL_DESCRIPTOR,
     GUILD_HALL_STATIONS,
@@ -38,7 +39,9 @@ export const GUILD_HALL_STAGING_BOUND_MS = 3000;
  *
  * Everything a map needs (the painting, the colliders, the camera, the
  * walker, the `[E]` prompt, the way out, presence and ghosts, the story host)
- * is `DistrictScene`'s. What is in this file is what the hall IS: the notice
+ * is `DistrictScene`'s. What is in this file is what the hall IS: the stairs'
+ * foot laid over the painting's ladder alcove (`guild-hall-stair-foot.ts`,
+ * once its sheet is published), the notice
  * board, which opens the Team Log the door used to, the board across from
  * it, which keeps the Guild Roll (doc 87 §6), and Sentret, the induction's
  * clerk, on the floor in front of the left board: a word for whoever walks
@@ -79,7 +82,13 @@ export class GuildHallScene extends DistrictScene {
         return GUILD_HALL_STATIONS;
     }
 
+    /** The stairs' foot over the ladder alcove, once its sheet is published (`guild-hall-stair-foot.ts`). */
+    protected override onDistrictPreload(): void {
+        queueGuildHallStairFoot(this, path => this.assetService.getAssetUrl(path));
+    }
+
     protected override async onDistrictCreate(): Promise<void> {
+        drawGuildHallStairFoot(this);
         await this.createStations();
     }
 

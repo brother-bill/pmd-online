@@ -414,10 +414,13 @@ export class PartyRejoinService {
      * again over signaling. Leaving and rejoining here would announce a page
      * the far side may still hold a half-finished offer for (see
      * `joinForWindow`). A drop with teammates still linked keeps the party
-     * playing, as before.
+     * playing, as before. Either way the lost link is re-paired with a relay
+     * allowed (`repairWithRelay`).
      */
     private linkLost(lost: PartyLinkLost): void {
-        if (lost.peersLeft > 0 || !this.session.isActive()) return;
+        if (!this.session.isActive()) return;
+        this.repairWithRelay(lost);
+        if (lost.peersLeft > 0) return;
         const status = this._status();
         if (status === 'rejoining' || status === 'full') return;
         const remembered = recallParty();
@@ -439,6 +442,25 @@ export class PartyRejoinService {
         // A hidden tab that just lost its link is the one a teammate's
         // offer has to reach now (`visibilityChanged`).
         this.releaseRelayLockWhileHidden('link lost');
+    }
+
+    /**
+     * The re-pair of a lost link, with a relay allowed (doc 49 §7.2 item 5).
+     * The link's ICE restart, if one was tried, did not hold it
+     * (`peer-link-upkeep.ts`), so it is paired afresh over signaling: by
+     * Trystero, which re-announces in the room as soon as it lets the link
+     * go, and by the far page, which saw the same drop. That pairing may end
+     * on a relay only if the room's TURN set is one the relay still takes,
+     * so the set is confirmed (`TurnCredentialsService.ensureFresh`) and a
+     * fresh one reaches the room's next offers and answers. Whatever teammates
+     * are still linked, so it runs before the window below is decided on;
+     * the 2026-12-19 read found most drops that never came back were on
+     * direct routes (doc 49 §7.6.4 (c)).
+     */
+    private repairWithRelay(lost: PartyLinkLost): void {
+        void this.turnCredentials.ensureFresh().then(turn => {
+            this.eventLog.system('party', 're-pair', { detail: `${lost.cause} restart=${lost.restart} turn=${turn}` });
+        });
     }
 
     /**

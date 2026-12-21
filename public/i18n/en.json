@@ -684,7 +684,11 @@
                 "in_progress": "Attempt in progress: B{{floor}}F",
                 "played": "Played today: B{{floor}}F · {{time}}",
                 "weekly_best": "Best this week: B{{floor}}F · {{time}}",
-                "weekly_none": "No attempt finished this week"
+                "weekly_none": "No attempt finished this week",
+                "older": "This build is out of date for this run. Reload for the update",
+                "newer_daily": "Today's run uses the previous floors. This build plays from {{date}}",
+                "newer_weekly": "This week's run uses the previous floors. This build plays from the week of {{date}}",
+                "newer_undated": "This run uses the previous floors. This build's floors have no date yet"
             },
             "panel": {
                 "heading_daily": "About the Daily Descent",
@@ -2418,7 +2422,16 @@
                         "keyboard": "Hold {{sprint}} and press {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view.",
                         "gamepad": "Hold {{sprint}} and press {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view.",
                         "touch": "Hold the {{sprint}} button on screen and tap {{attack}} to wait a turn without moving or attacking. Keep both held to rest turn after turn, until your HP is full or an enemy comes into view."
-                    }
+                    },
+                    "enemy-near_species_charmander": "My tail's flickering. There's an enemy nearby. Stay close and watch which tile you step onto.",
+                    "enemy-near_species_squirtle": "There's an enemy nearby. Cool. Cool cool cool. Stay close and watch which tile you step onto.",
+                    "enemy-near_species_cyndaquil": "Fwoomp! Sorry, grass. There's an enemy nearby. Stay close and watch which tile you step onto.",
+                    "enemy-near_species_treecko": "There's an enemy nearby. Whatever. …Not whatever. Stay close and watch which tile you step onto.",
+                    "enemy-near_species_torchic": "There's an enemy nearby. I'm puffing up so I look taller. Stay close and watch which tile you step onto.",
+                    "enemy-near_species_mudkip": "My fin's tingling. There's an enemy nearby. Stay close and watch which tile you step onto.",
+                    "enemy-near_species_chimchar": "There's an enemy nearby. Bet you can't beat me to it. …Actually, stay close and watch which tile you step onto.",
+                    "enemy-near_species_shinx": "I can see through these bushes. Mostly. There's an enemy nearby. Stay close and watch which tile you step onto.",
+                    "enemy-near_species_riolu": "Shh. I'm listening. There's an enemy nearby. Stay close and watch which tile you step onto."
                 },
                 "room": {
                     "child-found": "Oh, hello! Did you come to help me finish?",
@@ -2496,7 +2509,9 @@
             },
             "alakazam": {
                 "react": {
-                    "1": "That's Team Alakazam! THE Team Alakazam! Gold rank! They don't come this far out for ANYTHING."
+                    "1": "That's Team Alakazam! THE Team Alakazam! Gold rank! They don't come this far out for ANYTHING.",
+                    "storage": "Mm. Team Alakazam. Gold rank. Their file is on the top shelf.",
+                    "bank": "Team Alakazam. Gold rank, and they bank with me. …Yes. I arranged that myself."
                 },
                 "walk": {
                     "1": "…So this is the town\nthat sits beside Tiny Woods.\nHm. A modest place.",
@@ -2560,7 +2575,18 @@
                     "1": "Your charter: [item]a Lampkeeper's Badge[/item]. The board outside posts the work. Take jobs. Keep things lit. Come home."
                 },
                 "board": {
-                    "1": "The board! Jobs! US! Come on, I saw one about apples!"
+                    "1": "The board! Jobs! US! Come on, I saw one about apples!",
+                    "1_species_bulbasaur": "The board! Jobs! US! I saw one about apples! Forecast: sunny!",
+                    "1_species_charmander": "The board! Jobs! US! My tail says yes! I saw one about apples!",
+                    "1_species_pikachu": "The board! Jobs! US! I'm totally calm about it. Crackle. I saw one about apples!",
+                    "1_species_chikorita": "The board! Jobs! US! That one smells like apples. I call it!",
+                    "1_species_totodile": "The board! Jobs! US! Bit the corner. It's real. I saw one about apples!",
+                    "1_species_torchic": "The board! Jobs! US! I'm on fire. Figuratively. Also literally, a bit. Apples!",
+                    "1_species_turtwig": "The board! Jobs! US! Apples first. The rest? Give it a season.",
+                    "1_species_chimchar": "The board! Jobs! US! Bet you can't read them faster than me. Apples! Ha!",
+                    "1_species_piplup": "The board! Jobs! US! I am not bouncing. I am dignified. Apples!",
+                    "1_species_riolu": "The board! Jobs! US! Don't pretend you're not excited. Your aura says otherwise. Apples!",
+                    "1_species_phanpy": "The board! Jobs! US! Rolling! I saw one about apples!"
                 },
                 "tour": {
                     "ask": "Before the forms: you're new in town. Shall I show you around on the way up to the guild? It isn't far. I will try not to shout.",
@@ -2767,7 +2793,19 @@
                     "1": "Something glints where the Keeper stood… ({{money}} Poké)"
                 },
                 "after": {
-                    "1": "…Did it just give us homework?"
+                    "1": "…Did it just give us homework?",
+                    "1_species_bulbasaur": "…Did it just give us homework? I rate that plan overcast.",
+                    "1_species_squirtle": "…Did it just give us homework? Cool. Cool cool cool.",
+                    "1_species_pikachu": "…Did it just give us homework? I wasn't scared. Crackle.",
+                    "1_species_chikorita": "…Did it just give us homework? That plan smelled like wet bark.",
+                    "1_species_cyndaquil": "…Did it just give us… Fwoomp! Homework? Sorry, floor.",
+                    "1_species_totodile": "…Did it just give us homework? Should I bite it? To check?",
+                    "1_species_treecko": "…Did it just give us homework? Whatever. …Not whatever. It matters.",
+                    "1_species_mudkip": "…Did it just give us homework? My fin's tingling. That's never good.",
+                    "1_species_turtwig": "…Did it just give us homework? Give it a season. I'll get to it.",
+                    "1_species_piplup": "…Did it just give us homework? Excuse you.",
+                    "1_species_shinx": "…Did it just give us homework? I could see through that. Mostly.",
+                    "1_species_phanpy": "…Did it just give us homework? I'd spray it, but it's a Mewtwo."
                 }
             },
             "lugia": {
@@ -3649,6 +3687,15 @@
                         "1": "One more thing. Both my brothers came through here bragging that they won. Neither did. I've kept the score since before this was a desert. It's a tie.",
                         "2": "And an old farmer says I owe him a favor. He's right. Things get forgotten so fast these days. I'm glad that one wasn't."
                     }
+                },
+                "tiny-woods": {
+                    "intro": {
+                        "2": "I am {{species}}! Guardian of this place, and its chief executive"
+                    },
+                    "snap": {
+                        "4": "SILENCE, unsolicited associate! YOU DARE TRESPASS HERE!",
+                        "5": "YOU WILL PAY FOR YOUR INSOLENCE. IN INSTALLMENTS"
+                    }
                 }
             }
         },
@@ -3821,7 +3868,7 @@
                 "hint": "There's a plot registered to the guild: Form 9-A, 'dwelling, intent to'. Nobody ever filed the second page. Persian files it the day the guild takes a new team in; then the west road is yours to walk. Signed, Chansey",
                 "open": "The plot is cleared and staked, dear: end of the west road, straight out of the square. Your tent is already standing on it.",
                 "closed": "A rope across the gate, and a weathered sign: REGISTERED, AWAITING… the rest has faded. Chansey, filing: “The deed is Persian's to hand over, dear, and he only does that once the guild has taken your team in properly. After your induction, then.”",
-                "soon": "Chansey: “This board is only the town's copy, dear. The plot itself is at the end of the west road. Walk west out of the square, the gate is open. Standing on it now: your tent, the road sign for calling on other teams, and grass that already takes furniture. Walls come from Persian: a cabin deed, bought at the bank out of banked money, is the first room you may decorate indoors. Form 9-A, page two, filed.”",
+                "soon": "Chansey: “Your plot is at the end of the west road, dear: your tent, a road sign for calling on other teams and grass that takes furniture are already on it. Walls are Persian's cabin deed, bought at the bank out of banked money; Form 9-A, page two, filed.”",
                 "notice": "NOTICE: One (1) dwelling plot released for development. Correct paperwork WILL be involved. Signed, Chansey"
             },
             "appraisal": {
@@ -3859,17 +3906,17 @@
             "townsfolk": {
                 "lotad": {
                     "1": "The current's gentle by the bridge. I drift up, I drift down, I drift up again. It's a living.",
-                    "2": "Things fall off the bridge all the time. Apples, mostly. Once, a whole Oran Berry pie.",
+                    "2": "Things fall off the bridge all the time. Once, a whole Oran Berry pie. I'm waiting for another. It's a living.",
                     "3": "Upriver the water gets colder. It comes all the way down from the hills past the north road."
                 },
                 "sentret": {
                     "1": "I keep watch on the west road. Nothing gets past me! ...Except naps. Naps get past me.",
-                    "2": "The Kecleon brothers open up before anyone's awake. I've never once beaten them to it.",
+                    "2": "The Kecleon brothers opened before me AGAIN. Nothing gets past me! …Except the Kecleon brothers.",
                     "3": "See the gap in the fence out west? A road starts there. Somebody ought to remember where it goes."
                 },
                 "starly": {
                     "1": "From up on this fence you can see the whole square. Everybody's always hurrying somewhere!",
-                    "2": "The trees in that walled grove are older than the town. Nobody's allowed to perch in them. I checked.",
+                    "2": "Those grove trees are older than the town, and nobody may perch in them. I'd like a word with the rule. Chirp! Sorry. Habit.",
                     "3": "Chirp! Sorry. Habit."
                 },
                 "pachirisu": {
@@ -3881,12 +3928,12 @@
                 },
                 "buizel": {
                     "1": "Off on an expedition? The dungeon gate's right down this road. I'd race you there, but I just ate.",
-                    "2": "I tried swimming laps in the moat up north once. Turns out the town likes its moat calm.",
+                    "2": "The town likes its moat calm. I'd make some waves about it, but I just ate.",
                     "3": "Chansey says a good team checks in at the Register before heading out. I keep meaning to."
                 },
                 "shroomish": {
                     "1": "It's cool and damp under these hedges. Perfect, really. Just don't step on me!",
-                    "2": "The forest south of here goes on and on. Things grow in there that don't grow anywhere else.",
+                    "2": "Sun again. Rude. The forest down south gets all the rain. Just don't step on me!",
                     "3": "When it rains, Kangaskhan lets me wait it out by her storage. She's kind like that."
                 },
                 "cultivator": {
@@ -5073,6 +5120,12 @@
                 "select_hint": "Select mode: press Pokémon to mark them, then Set free.",
                 "select_on": "Select mode on. Pressing a Pokémon marks it to set free.",
                 "select_off": "Select mode off. Marks cleared.",
+                "select_page": "Select this page",
+                "unselect_page": "Unmark this page",
+                "select_page_done": "{{count}} Pokémon on this page marked to set free.",
+                "select_page_done_starred": "{{count}} Pokémon on this page marked to set free. Starred Pokémon were left unmarked: press one to mark it.",
+                "select_page_none": "Nobody on this page is marked at once. Starred Pokémon and the party are marked one by one.",
+                "unselect_page_done": "Marks on this page cleared.",
                 "button_count": "Set free ({{count}})",
                 "refused_leader": "The leader cannot be set free. Make another Pokémon leader first.",
                 "done_stored": "{{count}} Pokémon set free. Held items went to storage: {{items}}."
@@ -8141,7 +8194,8 @@
             },
             "kecleon-stones": {
                 "1": "Mega Stones. Very rare, very heavy, and not eighty. Nothing here is eighty.",
-                "2": "My brothers don't stock these. My brothers can't lift these."
+                "2": "My brothers don't stock these. My brothers can't lift these.",
+                "3": "A berry? Very rare? No. Very heavy? No. Next."
             },
             "persian-chansey-filing": {
                 "1": "Chansey. You have filed the guild's lamp receipts under L.",
@@ -8211,12 +8265,12 @@
                 "2": "I said it's a promise with a door on it. They wrote that down."
             },
             "wobbuffet-job": {
-                "1": "I don't tell you who you are. I ask. That's the whole job.",
-                "2": "Xatu tells them. That isn't the job. That's the end of the job."
+                "1": "I don't tell you who you are. I ask. That's the whole job, isn't it?",
+                "2": "Xatu tells them. Then what's left to ask?"
             },
             "wobbuffet-unasked": {
-                "1": "Nobody has ever asked me who I am.",
-                "2": "…I would answer. I would have to think about it. But I would answer."
+                "1": "Nobody has ever asked me who I am. Why is that?",
+                "2": "…I would answer. I would have to think about it. Would you wait?"
             },
             "munchlax-tell": {
                 "1": "I do not have a tell. Everyone says I have a tell. I don't.",
@@ -8286,7 +8340,8 @@
             },
             "sudowoodo-tree": {
                 "1": "…Rustle. That was the wind. Nothing here but an ordinary tree that sells chairs.",
-                "2": "Every chair on my shelf is real wood. So am I. Ask anyone. Just not with a watering can."
+                "2": "Every chair on my shelf is real wood. So am I. Ask anyone. Just not with a watering can.",
+                "3": "…Rustle. Wind again. Please put the watering can down."
             },
             "act3-kecleon-seventy-five": {
                 "1": "Eighty. …He'd say seventy-five. I'd let him, today."
@@ -8323,13 +8378,13 @@
                 "1": "That bird has sat on Tyranitar for three days. I am considering charging it rent."
             },
             "smeargle-brushstrokes": {
-                "1": "Every stone and every leaf on these grounds is a brushstroke, if you look closely enough."
+                "1": "Every stone on these grounds is a brushstroke. Some of them are mine. Signed, Smeargle."
             },
             "smeargle-xatu": {
                 "1": "I'm painting Xatu's house from memory. Even from memory, it stares back at me. Very distracting."
             },
             "smeargle-dusk": {
-                "1": "At dusk the whole stall row turns gold. That's the hour I live for."
+                "1": "At dusk the whole stall row turns gold for eleven minutes. I need twelve. Signed, Smeargle."
             },
             "smeargle-studio": {
                 "1": "New look? Come to the counter. I paint for free. Signed, Smeargle."
@@ -8339,6 +8394,9 @@
                 "2": "Seventy-five.",
                 "3": "…Eighty, then.",
                 "4": "Fine."
+            },
+            "munchlax-fence": {
+                "1": "The fence won again. The fence cheats. Best of five, fence."
             }
         },
         "grant": {
@@ -9915,7 +9973,7 @@
                 "sleep": "Cannot act until it wakes.",
                 "poison": "{{damage}} HP next turn, then every {{turns}} turns. No natural healing.",
                 "badPoison": "{{damage}} HP next turn, then every {{turns}} turns. No natural healing.",
-                "burn": "{{damage}} HP every {{turns}} turns, and physical moves deal x{{scalar}}.",
+                "burn": "{{damage}} HP next turn, then every {{turns}} turns. Every hit it lands deals about x{{scalar}}.",
                 "paralysis": "{{percent}}% chance to lose the turn.",
                 "freeze": "Cannot act until it thaws.",
                 "confusion": "{{percent}}% chance the chosen action goes somewhere else.",
@@ -9972,7 +10030,9 @@
                 "dropeye": "Sees {{tiles}} tiles around itself, even in a room (on a dark floor, that floor's own distance). The map still works.",
                 "slip": "Walks on water. Lava and chasms stay closed.",
                 "charged": "Its next Electric-type move deals x{{scalar}} damage.",
-                "throatChop": "Can't use sound-based moves."
+                "throatChop": "Can't use sound-based moves.",
+                "wideOpen": "Until its next turn, every move against it hits and deals x{{scalar}} damage.",
+                "grounded": "Held on the ground: Ground-type moves hit it."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -10069,7 +10129,7 @@
                 "reset": "Back to a new player's first floor",
                 "result": "Result",
                 "steps": "Step by step",
-                "not-counted": "Not counted here: IQ skills, low HP, conditions other than a burn, and floor effects. A move that misses does nothing.",
+                "not-counted": "Not counted here: IQ skills, low HP, conditions other than a burn, Wide Open or being grounded, and floor effects. A move that misses does nothing.",
                 "error": "This matchup could not be worked out. Try another move.",
                 "summary": {
                     "matchup": "Level {{attackerLevel}} {{attacker}} ({{attackerTypes}}) uses {{move}} ({{moveType}}) on level {{defenderLevel}} {{defender}} ({{defenderTypes}}).",
@@ -10140,7 +10200,7 @@
                         "move-rank": "The move's rank: ×{{factor}} = {{value}}."
                     },
                     "spread": "Random spread: {{base}} × 87.5% to 112.5% is {{low}} to {{high}}. Rounded down, at least 1, the 16 possible rolls run {{min}} to {{max}}, and one is picked at random.",
-                    "burn": "Burn: a physical move does ×{{factor}}, rounded down: {{min}} to {{max}}.",
+                    "burn": "Burn: every hit does ×{{numerator}}/256 (about ×{{factor}}), rounded down: {{min}} to {{max}}.",
                     "tuning": {
                         "wild": "An enemy hitting your team: ×{{factor}}, rounded, at least 1: {{min}} to {{max}}.",
                         "ranged": "An enemy hitting your team from a distance: ×{{factor}}, and ×{{ranged}} more for a ranged move, rounded, at least 1: {{min}} to {{max}}.",
@@ -10155,7 +10215,8 @@
                         "no-effect": "{{move}} does not affect {{defender}}, so the hit does nothing.",
                         "absorbed": "{{defender}}'s {{ability}} absorbs {{move}}, so the hit does nothing.",
                         "wonder-guard": "{{defender}}'s Wonder Guard stops every hit that is not super effective, so this one does nothing."
-                    }
+                    },
+                    "wide-open": "{{defender}} is Wide Open: ×{{factor}}, rounded down: {{min}} to {{max}}."
                 },
                 "type": {
                     "normal": "Normal",
@@ -10178,7 +10239,9 @@
                     "fairy": "Fairy",
                     "stellar": "Stellar",
                     "unknown": "???"
-                }
+                },
+                "wide-open": "The defender is Wide Open (it used Glaive Rush)",
+                "grounded": "The defender is grounded (Smack Down hit it)"
             },
             "floorGeneration": {
                 "intro": "Every floor is built fresh from its seed when you arrive. This table is read from the game's own floor generator, so it changes when the game does. A dungeon's level is its recommended level.",
@@ -12223,22 +12286,22 @@
         "quest": {
             "whismur-lost-sibling": {
                 "intro": {
-                    "1": "Whismur: \"M-my little sibling wandered into Tiny Woods chasing a berry…\"",
-                    "2": "Whismur: \"The Bidoof gang has been rowdy since you beat them. Please bring my sibling home!\""
+                    "1": "Whismur: \"M-m-my little sibling wandered into Tiny Woods chasing a berry. AND NOW THEY'RE LOST. S-sorry.\"",
+                    "2": "Whismur: \"Th-the Bidoof gang has been rowdy since you beat them. PLEASE BRING MY SIBLING HOME! S-sorry. Please.\""
                 },
                 "outro": {
-                    "1": "Whismur: \"You found them! Thank you, thank you!\"",
+                    "1": "Whismur: \"Y-you found them! THANK YOU! S-sorry. Thank you.\"",
                     "2": "The Whismur family cheers. Word of your team is spreading."
                 }
             },
             "whismur-frosty-echo": {
                 "intro": {
-                    "1": "Whismur: \"My sibling swears they heard a giant bird sing over Frosty Forest…\"",
-                    "2": "Whismur: \"Something shiny fell where it flew. Could you find it for us?\""
+                    "1": "Whismur: \"M-my sibling swears they heard a giant bird SING over Frosty Forest…\"",
+                    "2": "Whismur: \"S-something SHINY fell where it flew. C-could you find it for us?\""
                 },
                 "outro": {
-                    "1": "Whismur: \"A feather-shaped charm! It’s beautiful…\"",
-                    "2": "Whismur: \"Keep the finder’s fee. You’ve earned a friend for life.\""
+                    "1": "Whismur: \"A f-feather-shaped charm! IT’S BEAUTIFUL… S-sorry. It’s beautiful.\"",
+                    "2": "Whismur: \"K-keep the finder’s fee. You’ve earned a FRIEND FOR LIFE.\""
                 }
             },
             "poochyena-outlaw": {
@@ -12253,11 +12316,11 @@
             },
             "torchic-blaze-walk": {
                 "intro": {
-                    "1": "Torchic: \"I want to see the summit where Moltres blazed! But alone I’d roast…\"",
-                    "2": "Torchic: \"Walk me up Mt. Blaze. I promise I won’t slow you down. Much.\""
+                    "1": "Torchic: \"I want to see the summit where Moltres blazed! Alone I’d roast, but I’m not scared. …Much.\"",
+                    "2": "Torchic: \"Walk me up Mt. Blaze. I promise I won’t slow you down. …Much.\""
                 },
                 "outro": {
-                    "1": "Torchic: \"The summit! The cinders! I’ll remember this forever!\"",
+                    "1": "Torchic: \"The summit! The cinders! I’ll remember this forever. …Much. No, forever!\"",
                     "2": "Torchic struts home twice as bright. Your rank grows with the tale."
                 }
             },
@@ -19861,6 +19924,7 @@
                 "speed-slow-faded": "{{name}} is no longer slowed down!",
                 "mega-ended": "{{name}} is no longer {{forme}}: its Mega Stone came off.",
                 "mega-evolved": "{{name}} mega-evolved into {{forme}}!",
+                "mega-no-art": "{{forme}} has no sprite yet, so {{name}} keeps {{species}}'s look.",
                 "forme-changed": "{{name}} changed into its {{forme}}!",
                 "bide-storing": "{{name}} is storing energy!",
                 "beat-up": "{{name}} called its team! {{count}} came running!",
@@ -19880,6 +19944,7 @@
                 "switched-places": "{{name}} switched places with {{target}}!",
                 "stages-swapped": "{{name}} switched stat changes with {{target}}!",
                 "psyched-up": "{{name}} copied {{target}}'s stat changes!",
+                "stages-stolen": "{{name}} stole {{target}}'s raised stats!",
                 "stages-inverted": "{{name}}'s stat changes were turned over!",
                 "defogged": "{{name}}'s protection was blown away!",
                 "screens-broken": "{{move}} shattered {{name}}'s barrier!",
@@ -20264,6 +20329,14 @@
                 "throatChop": {
                     "applied": "{{name}} can't use sound-based moves!",
                     "expired": "{{name}}'s throat is free again."
+                },
+                "wideOpen": {
+                    "applied": "{{name}} is left wide open!",
+                    "expired": "{{name}} is no longer wide open."
+                },
+                "grounded": {
+                    "applied": "{{name}} was knocked to the ground!",
+                    "expired": "{{name}} can take to the air again."
                 }
             },
             "move": {
@@ -20760,7 +20833,8 @@
                 "page": "{{page}}/{{total}}",
                 "page_quick": "Quick slots {{from}} to {{to}}, page {{page}} of {{total}}",
                 "page_bag": "Rest of the bag, page {{page}} of {{total}}",
-                "page_hint": "{{label}} ({{key}} or {{pad}})"
+                "page_hint": "{{label}} ({{key}} or {{pad}})",
+                "system_aria": "Bag and menu"
             },
             "team": {
                 "aria": "Team",
@@ -20773,7 +20847,10 @@
                 "title": "Requests {{done}}/{{taken}}",
                 "title_aria": "Requests: {{done}} of {{taken}} done",
                 "none": "No requests taken. The square's board has some.",
-                "fold": "Requests"
+                "fold": "Requests",
+                "scroll_up": "Scroll the requests up",
+                "scroll_down": "Scroll the requests down",
+                "scroll_hint": "More requests than fit: the arrow keys or the d-pad scroll the list."
             },
             "toolbar": {
                 "aria": "HUD view",
@@ -20834,7 +20911,7 @@
             },
             "map": {
                 "label": "Floor map: walk to a spot",
-                "hint": "Click or tap a spot to walk there. Or move the cursor with the arrow keys or the d-pad, and press Enter, Space or Ⓐ to walk there. Esc or Ⓑ goes back.",
+                "hint": "Click or tap a spot to walk there. Or press Enter, Space or Ⓐ to bring up the cursor, move it with the arrow keys or the d-pad, and press Enter, Space or Ⓐ again to walk there. Esc or Ⓑ puts the cursor away.",
                 "cursor": "{{where}}: {{what}}",
                 "joiner": ", ",
                 "east": "{{n}} east",
@@ -20952,7 +21029,9 @@
                 "dropeye": "Dropeye",
                 "slip": "Slip",
                 "charged": "Charged",
-                "throatChop": "Throat Chop"
+                "throatChop": "Throat Chop",
+                "wideOpen": "Wide Open",
+                "grounded": "Grounded"
             }
         },
         "pit": {
@@ -20966,6 +21045,9 @@
             "refuse": {
                 "daily-generator": "This build plays a different version of today's Daily Descent (gen {{build}}; today's run is gen {{run}}), so its floors would come out different. Reload for the update.",
                 "weekly-generator": "This build plays a different version of this week's Weekly Trial (gen {{build}}; this week's run is gen {{run}}), so its floors would come out different. Reload for the update.",
+                "daily-generator-newer": "Today's Daily Descent is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play today's run. Its floors start with the Daily Descent of {{date}}.",
+                "weekly-generator-newer": "This week's Weekly Trial is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play this week's run. Its floors start with the Weekly Trial of the week of {{date}}.",
+                "newer-undated": "This run is still played on the previous floors (gen {{run}}), and this build lays newer ones (gen {{build}}), so it can't play it. No run on this build's floors has a date yet.",
                 "unknown-dungeon": "This build doesn't know one of the run's dungeons ({{dungeon}}), so it can't lay its floors. Reload for the update."
             },
             "give-up": {

@@ -64,6 +64,12 @@ export class EnemyEntity implements DungeonEntity {
     /** Ids it never attacks (`DungeonEntity.spares`): a story crew member's tell. */
     spares?: ReadonlySet<string>;
     isShiny = false;
+    /**
+     * The floor's coat draw that made this wild shiny (`ShinyRoll.drawn`),
+     * on a salted floor only. A park records it once the shiny is knocked
+     * out (`PmdRunState.coatsTaken`), so a resume brings it back plain.
+     */
+    coatDraw?: number;
     /** A party ally's nickname (`DungeonEntity.nickname`); wilds never set it. */
     nickname?: string;
     /** A roster partner's team move ranks (`DungeonEntity.moveRanks`, doc 87); wilds never set it. */

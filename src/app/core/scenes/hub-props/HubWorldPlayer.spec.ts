@@ -646,6 +646,62 @@ describe('HubWorldPlayer input yaw', () => {
 });
 
 /**
+ * The controller the player last touched (#7314): an idle device at a
+ * lower index (a virtual pad driver, a wheel, a headset) used to be the
+ * one gameplay read, so the walker stood still while the menus answered.
+ */
+describe('HubWorldPlayer on the second controller', () => {
+    function pad(index: number, axes: readonly number[]): Gamepad {
+        return {
+            id: `pad-${index}`,
+            index,
+            connected: true,
+            mapping: 'standard',
+            timestamp: 0,
+            axes,
+            buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })),
+        } as unknown as Gamepad;
+    }
+
+    function lastVelocity(f: ReturnType<typeof mount>): [number, number] {
+        const setVelocity = (f.player.sprite.body as unknown as { setVelocity: Mock }).setVelocity;
+        return setVelocity.mock.lastCall as [number, number];
+    }
+
+    const original = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
+    let pads: Gamepad[] = [];
+
+    afterEach(() => {
+        if (original) Object.defineProperty(navigator, 'getGamepads', original);
+        else Reflect.deleteProperty(navigator, 'getGamepads');
+    });
+
+    it('walks on the second pad\'s stick while pad 0 sits idle', async () => {
+        // ONE function over a list that changes: the touch state hangs off it.
+        Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => pads });
+        const f = mount();
+        await initialized(f);
+
+        pads = [pad(0, [0, 0, 0, 0]), pad(1, [0, 0, 0, 0])];
+        f.events.emit('update');
+        expect(lastVelocity(f)).toEqual([0, 0]);
+
+        pads = [pad(0, [0, 0, 0, 0]), pad(1, [1, 0, 0, 0])];
+        f.events.emit('update');
+        expect(lastVelocity(f)[0]).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 6);
+        expect(lastVelocity(f)[1]).toBe(0);
+
+        // Held there, frame after frame: still walking on pad 1.
+        f.events.emit('update');
+        expect(lastVelocity(f)[0]).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 6);
+
+        pads = [pad(0, [0, 0, 0, 0]), pad(1, [0, 0, 0, 0])];
+        f.events.emit('update');
+        expect(lastVelocity(f)).toEqual([0, 0]);
+    });
+});
+
+/**
  * Turn in place (wiki comments, owner reply 2026-12-09): while the hold is
  * down, a direction turns the walker and no step is taken. The routes are
  * the map's to give (`enableFaceInPlace`, `faceInPlaceRoutes`).

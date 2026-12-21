@@ -12,6 +12,7 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
 import { EnterClaimService } from '../../../../core/services/input/enter-claim.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
 import { FeatureGateService } from '../../../town/services/feature-gate.service';
 import { fakeFeatureGates } from '../../../../../testing/fake-feature-gates';
@@ -275,6 +276,8 @@ async function setup(
                 provide: DialogService,
                 useValue: {
                     hasOpenDialogs: modalOpen,
+                    // PageOwnerService's pane: no dialog drives input here.
+                    inputPane: () => null,
                     open: (component: unknown) => {
                         opened.push(component);
                         firstOpened();
@@ -2101,6 +2104,58 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         expect(ui.rows()[0].getAttribute('aria-label')).toBe(
             'story.chat.channel.team · Bronze Rank Team Ember: on my way',
         );
+    });
+
+    /**
+     * Doc 86 §6 row 7: at rest no row is a control, so the arrows scroll the
+     * log here, not by the browser: the pad's d-pad reaches the log as a
+     * synthesized arrow (the HUD's focus pad), which scrolls nothing on its
+     * own. An end leaves the arrow unanswered, so the pad's step moves on;
+     * LT / RT (the page owner) page it while focus is on it.
+     */
+    it('at rest, the arrows, Home, End and a page scroll the log, by key and by the pad alike', async () => {
+        const ui = await onAFloor();
+        const log = ui.root.querySelector<HTMLElement>('[role="log"]')!;
+        // A 60px log over rows 30px tall, 10px apart.
+        let scrollTop = 0;
+        Object.defineProperty(log, 'scrollTop', {
+            configurable: true,
+            get: () => scrollTop,
+            set: (value: number) => void (scrollTop = Math.max(0, Math.min(value, 240 - 60))),
+        });
+        Object.defineProperty(log, 'clientHeight', { configurable: true, value: 60 });
+        Object.defineProperty(log, 'scrollHeight', { configurable: true, value: 240 });
+        log.getBoundingClientRect = () => ({ top: 0, bottom: 60 }) as DOMRect;
+        const rows = Array.from(log.children) as HTMLElement[];
+        expect(rows.length).toBeGreaterThan(0);
+        for (let i = 0; i < 6; i++) {
+            const row = rows[i] ?? log.appendChild(document.createElement('p'));
+            row.getBoundingClientRect = () => ({ top: i * 40 - scrollTop, bottom: i * 40 + 30 - scrollTop }) as DOMRect;
+        }
+        log.focus();
+        expect(ui.rows().every(row => row.disabled)).toBe(true);
+        const press = (key: string) => {
+            const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+            log.dispatchEvent(event);
+            return event.defaultPrevented;
+        };
+        expect(press('ArrowUp'), 'at the top: the pad steps on').toBe(false);
+        expect(press('ArrowDown')).toBe(true);
+        // The second row (40-70) was cut off at 60.
+        expect(log.scrollTop).toBe(10);
+        expect(press('End')).toBe(true);
+        expect(log.scrollTop).toBe(180);
+        expect(press('ArrowDown'), 'at the bottom: the pad steps on').toBe(false);
+        expect(press('Home')).toBe(true);
+        expect(log.scrollTop).toBe(0);
+
+        // LT / RT (and PageUp / PageDown) reach it through the one page owner.
+        const pages = TestBed.inject(PageOwnerService);
+        expect(pages.active()?.element).toBe(log);
+        expect(pages.turn(1)).toBe(true);
+        expect(log.scrollTop).toBe(60);
+        expect(pages.turn(-1)).toBe(true);
+        expect(log.scrollTop).toBe(0);
     });
 
     it('turns every row back into a press that opens its actions once it is composing', async () => {

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { entityName } from '../../lib/turn-system/log-ref';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../lib/turn-system';
@@ -36,7 +36,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
 @Component({
     selector: 'app-dungeon-status-panel',
     standalone: true,
-    imports: [LibGameButtonDirective, DungeonHudNameRowComponent, DungeonHudPortraitComponent],
+    imports: [LibGameButtonDirective, LibRovingToolbarItemDirective, DungeonHudNameRowComponent, DungeonHudPortraitComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '[class.compact]': 'compact()' },
     template: `
@@ -50,6 +50,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
                 libGameBtn
                 variant="ghost"
                 class="member-hit"
+                libRovingToolbarItem
                 [attr.data-member-id]="leader.id"
                 [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: name() })"
                 (mousedown)="$event.preventDefault()"

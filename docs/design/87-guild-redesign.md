@@ -687,6 +687,27 @@ the EoS guild stair is its own style there. A straight strip of the stair
 laid into the alcove looked pasted (fourth round), so the foot is drawn in
 G-3 from the picked variant's stair, as an overlay the hall's scene draws.
 
+**As built (G-3, #6236, fleet job 10547, 2026-12-19).** The foot is
+`feature/district/guild-hall-stair-foot.png`, a 54×154 sheet laid at
+(306, 28) on the hall's painting, cut by
+`scripts/guild-entrance/tile_concepts.py hall` (records
+`review/guild-hall-stair-foot/`) and drawn by `guild-hall-stair-foot.ts`
+over the painting and under everything that stands (`DISTRICT_DEPTHS.patch`).
+Nothing in it is drawn new. Six of H2's earth steps rise north from the
+alcove floor (y 178), not flipped, 30 px wide at the foot and 26 at the head,
+into H2's flat arched opening (x 318 to 343, y 98 to 130) cut into the
+alcove's brick vault. Everything is in the hall's own colors (`HALL_COLORS`):
+the steps' ramp is the alcove floor's earth, and the opening is the painted
+hole's dark beside it. The vault, the roof and the rubble stay the
+painting's. The ladder's reach over the roof goes back to the hall's dark,
+and the roof band and brick behind its rungs are carried across from the
+painting's own columns east of it. Walling the steps with H2's CanyonCamp
+strata read as a pasted slab, so the alcove's own rubble flanks them instead.
+The alcove was already walled off (the map's top 184 px are one collider), so
+the obstacle fixture is unchanged. Until the operator uploads the sheet,
+`GUILD_HALL_STAIR_FOOT.shipped` is `false`, the game never asks for it, and
+the hall shows its ladder as before (`cdn-upload/README.md`).
+
 #### 3.5.5 How it lights at night
 
 Nothing is painted lit. These are the rows the captures used, the same in
@@ -809,7 +830,8 @@ approved concept (§3.5):
 - **The hall** leads up the stairs to the square from its front exit;
   coming down the stairs, or through the Grounds' door, lands on its spawn
   at the stairs' foot. The Travel page's "The Guild" stop lands at the
-  stairs' top.
+  stairs' top. The painted ladder in the hall's alcove gives way to the
+  stairs' foot once its sheet is uploaded (§3.5.4, as built).
 - **The tour (§4).** The square leg gains the stairs as its last stall
   (`story.act1.guild.tour.square.stairs`). The Grounds leg ends on the road
   back down to the square (`tour.grounds.hall` and `tour.grounds.partner`
@@ -988,7 +1010,10 @@ card counts members holding each, and a guild may mark itself "open to new
 players", listed first for accounts under a week old. **Not built, on
 purpose:** a shared bank or storage (a second trade channel outside doc
 28's verified Market), and any ranking from client claims (doc 26 §5); a
-guild card shows only server facts (confirmed rescues, raid claims).
+guild card shows only server facts (rescues, raid claims). The card's
+rescue count (#7037) is every board SOS a member was paid for, those from
+before they joined included, thanked or not; a rescue code never counts,
+and a member who leaves takes their rescues with them.
 
 ### 6.3 Moderation and abuse, from phase 1
 
@@ -1008,7 +1033,7 @@ guild card shows only server facts (confirmed rescues, raid claims).
 |---|---|---|
 | **1. The roll** (ticketed) | Found, invite, apply, join, leave, roles, emblems, the guild card at the hall's Guild Roll; the guild name and tag on the player card | pmd-contracts, api-time, pmd-online |
 | 2. In Zosma | The tag beside a member's alias; a Guild chat channel beside Team and Town (doc 84), the tag stamped from a ticket claim, never from presence | pmd-contracts, pmd-world, api-time |
-| 3. The board | Guild-only SOS beside friends-only; a weekly goal from confirmed rescues and clears, paid in a cosmetic | api-time, pmd-online |
+| 3. The board | Guild-only SOS beside friends-only; a weekly goal from rescues and clears, paid in a cosmetic. The card's rescue count (§6.2, #7037) is not that count: a player can collapse on purpose and rescue themselves from a second account, so it is open to alt accounts. Anything that pays from rescues has to choose a stricter count of its own | api-time, pmd-online |
 
 There is no phase 4: the hall is the Lampkeepers' (Owner). Phases 2 and 3
 are decided after phase 1 has players.
@@ -1058,10 +1083,12 @@ before G-3 the hall would have no way in.
 
 - #6763 done: the entrance's design, approved 2026-12-15 (H2, natural
   earth, §3.5).
-- #6236 done G-3: the code is built and the square's art is live (§3.6).
-  The ticket closed with the hall's foot left.
-- none (proposed as a fleet ticket by job 10667) The hall's foot
-  (§3.5.4): an overlay drawn from the H2 stair, with its own upload.
+- #6236 done: G-3. The code is built, the square's art is live (§3.6), and
+  the hall's foot is cut and wired behind its published flag (§3.5.4).
+- none (the operator's upload of the hall's foot,
+  `feature/district/guild-hall-stair-foot.png`, then flipping
+  `GUILD_HALL_STAIR_FOOT.shipped`: both are queued in `cdn-upload/README.md`
+  with the file's sha256, and the code waits on them without a 404) §3.5.4.
 - #6944 done: the v5 export carrying the H2 stairwell and the banner, built
   by `scripts/guild-entrance/tile_concepts.py ship` over the live export,
   uploaded after the pmd-online deploy carrying G-3 and live since

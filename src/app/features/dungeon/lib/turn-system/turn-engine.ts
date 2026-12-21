@@ -239,6 +239,7 @@ function chipImmune(entity: DungeonEntity, weather: string | null | undefined): 
     return weatherChipImmune(entity.stats.types, weather) || abilityBlocksWeatherChip(entity);
 }
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
+import { noteStageRaises } from './stats-rose';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
@@ -1003,6 +1004,15 @@ export class TurnEngine implements TurnEngineContext {
     private readonly sprungTraps: { holder: DungeonEntity; moveName: string }[] = [];
 
     /**
+     * Core Enforcer (doc 83 §3.11): the bodies that have used a move or the
+     * regular attack this turn (`noteActed`, from the resolver's every
+     * strike). Cleared with the Dancer record at the world phase, so "this
+     * turn" is the round: a speed sub-round's strike counts, and a step or
+     * an item does not. No draws.
+     */
+    private readonly actedThisTurn = new Set<string>();
+
+    /**
      * The leader's quick move earned it another action: the next pass of
      * the loop prompts it again in the same slot, without moving the speed
      * sub-rounds on.
@@ -1505,6 +1515,49 @@ export class TurnEngine implements TurnEngineContext {
      * carries it only above 1, where an absent count reads as 1.
      */
     private scatterItem(itemKey: string, from: GridPosition, fromBag = false, count = 1): boolean {
+        const pos = this.freeFloorItemTile(from);
+        if (!pos) return false;
+        this.dungeonState.setItemAt(pos.x, pos.y, itemKey, count);
+        EventBus.emit(AppEvents.ITEM_DROPPED, {
+            x: pos.x,
+            y: pos.y,
+            itemKey,
+            ...(count > 1 ? { count } : {}),
+            ...(fromBag ? { fromBag: true as const } : {}),
+        });
+        return true;
+    }
+
+    /**
+     * FLOOR HOST: an item the host itself orders onto the floor for the
+     * party, laid on our own board by `scatterItem`'s rule (the tile, else
+     * the nearest free one around it). Its `ITEM_DROPPED` is `replicated`,
+     * so the scene redraws it without reporting it as a `dropItem` intent:
+     * the caller hands it to `FloorHost` instead, which orders it as the
+     * host's own `itemDropped` (a teammate's Pay Day KO,
+     * `HostStrikeOutcome.drops`). Where it landed, or null when every tile
+     * around was taken.
+     */
+    layHostedItem(itemKey: string, from: GridPosition, count = 1): GridPosition | null {
+        const pos = this.freeFloorItemTile(from);
+        if (!pos) return null;
+        this.dungeonState.setItemAt(pos.x, pos.y, itemKey, count);
+        EventBus.emit(AppEvents.ITEM_DROPPED, {
+            x: pos.x,
+            y: pos.y,
+            itemKey,
+            ...(count > 1 ? { count } : {}),
+            replicated: true,
+        });
+        return pos;
+    }
+
+    /**
+     * `scatterItem`'s tile rule: `from` itself (whoever stands there), else
+     * the first walkable tile around it, never one that refuses a floor
+     * item (the stairs, one already holding an item).
+     */
+    private freeFloorItemTile(from: GridPosition): GridPosition | null {
         const candidates: GridPosition[] = [from, ...ALL_OFFSETS.map(o => ({
             x: from.x + o.x,
             y: from.y + o.y,
@@ -1512,17 +1565,9 @@ export class TurnEngine implements TurnEngineContext {
         for (const pos of candidates) {
             if (pos !== from && !this.isWalkable(pos)) continue;
             if (tileRefusesFloorItem(this.dungeonState.getTileStateAt(pos.x, pos.y))) continue;
-            this.dungeonState.setItemAt(pos.x, pos.y, itemKey, count);
-            EventBus.emit(AppEvents.ITEM_DROPPED, {
-                x: pos.x,
-                y: pos.y,
-                itemKey,
-                ...(count > 1 ? { count } : {}),
-                ...(fromBag ? { fromBag: true as const } : {}),
-            });
-            return true;
+            return { x: pos.x, y: pos.y };
         }
-        return false;
+        return null;
     }
 
     /** Fires after every world phase — bossScript runners hook in here (doc 03 §1). */
@@ -2406,6 +2451,7 @@ export class TurnEngine implements TurnEngineContext {
             this.quickEarned.clear();
             this.quickSpent.clear();
             this.dancedThisTurn.clear();
+            this.actedThisTurn.clear();
             await this.tracked('world-phase', this.processWorldPhase(this.activeExternalTick?.scope ?? this.worldScopeForRoundTick()));
             this.reportEndedEnemyStatuses();
             this.onRoundCompleted?.();
@@ -2813,9 +2859,10 @@ export class TurnEngine implements TurnEngineContext {
      * strike by our own side counts (the regular attack, a thrown item, a
      * trap never do), and only on a wild that is not a boss: a boss pays at
      * the clear, as with Collector. A teammate's KO arrives here with
-     * their mirror as the killer and drops nothing on this screen (the
-     * party's own drop is the next ticket's). A foe's Pay Day that fells
-     * one of our team drops nothing ("a foe" in the move's description).
+     * their mirror as the killer and drops nothing here: the floor host
+     * drops that pile for the party (`resolveHostedStrike`'s `payDay`). A
+     * foe's Pay Day that fells one of our team drops nothing ("a foe" in
+     * the move's description).
      * Never on a puppet, like `dropCarriedItem`. One gameplay draw, and
      * only on a Pay Day KO, so every other faint draws what it always did.
      */
@@ -4450,6 +4497,7 @@ export class TurnEngine implements TurnEngineContext {
                 charging: action.chargedRelease ? moveName : undefined,
                 movePp: this.ppTracker.getMoveSlotsForEntity(adapter.id),
                 belly: this.store.belly(),
+                statsRose: this.statsRoseThisTurn(adapter),
             }),
             hitDelayMs,
             animMs: Math.round(adapter.getAttackAnimMs?.() ?? 0),
@@ -6102,6 +6150,11 @@ export class TurnEngine implements TurnEngineContext {
      */
     floorItems(): { x: number; y: number; itemKey: string; count: number }[] {
         return this.dungeonState.getItemLocations();
+    }
+
+    /** The mission clients standing on this floor (`__pmdTestApi.missionClients()`). */
+    missionClients(): { x: number; y: number; missionId: string; kind: 'rescue' | 'deliver' }[] {
+        return this.dungeonState.getMissionClientLocations();
     }
 
     /**
@@ -8142,6 +8195,37 @@ export class TurnEngine implements TurnEngineContext {
         return this.arrivedOnTurn.get(entity.id) === this.store.turnNumber();
     }
 
+    /** TurnEngineContext: `entity` used a move or the regular attack this turn (Core Enforcer). */
+    noteActed(entity: DungeonEntity): void {
+        this.actedThisTurn.add(entity.id);
+    }
+
+    /** TurnEngineContext: has `entity` used a move or the regular attack this turn (Core Enforcer)? */
+    hasActedThisTurn(entity: DungeonEntity): boolean {
+        return this.actedThisTurn.has(entity.id);
+    }
+
+    /**
+     * Alluring Voice and Burning Jealousy (doc 83 §3.11, #7114): the turn
+     * each body's stats last rose, by id. "This turn" is one round of the
+     * loop, the turn counter's: the leader's action, the partners', the
+     * foes' (speed sub-rounds included) and the world phase. A raise in the
+     * world phase (Speed Boost) is on the turn that is ending, so no move
+     * after it reads it. Keyed by turn, so a new round needs no clearing;
+     * the engine is rebuilt for each floor, so this starts empty on each.
+     */
+    private readonly statsRoseOnTurn = new Map<string, number>();
+
+    /** TurnEngineContext: a raise just landed on `entity` (`noteStageRaises`). No draws. */
+    noteStatsRose(entity: DungeonEntity): void {
+        this.statsRoseOnTurn.set(entity.id, this.store.turnNumber());
+    }
+
+    /** TurnEngineContext: did one of `entity`'s stats rise this turn (`noteStatsRose`)? */
+    statsRoseThisTurn(entity: DungeonEntity): boolean {
+        return this.statsRoseOnTurn.get(entity.id) === this.store.turnNumber();
+    }
+
     /** Everybody on the floor, both sides (Damp's presence check, Bad Dreams). */
     private everyoneOnFloor(): DungeonEntity[] {
         return [this.playerAdapter, ...this.getAllAllies(), ...this.getAllEnemies()];
@@ -9163,7 +9247,9 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         if (self.boosts && Object.keys(self.boosts).length > 0) {
-            CombatResolver.applyStatStageDeltas(adapter, self.boosts, []);
+            // The host noted the raise on its mirror as it resolved; this is
+            // our own record, which our next strike's sheet reads.
+            noteStageRaises(this, adapter, CombatResolver.applyStatStageDeltas(adapter, self.boosts, []));
         }
         if (self.stockpile !== undefined) adapter.stats.stockpile = self.stockpile;
         if (self.lastMoveFailed !== undefined) adapter.stats.lastMoveFailed = self.lastMoveFailed || undefined;
@@ -9642,6 +9728,7 @@ export class TurnEngine implements TurnEngineContext {
         resetTravelSpeed(stats, permanentTravelSpeed(stats));
         stats.charging = undefined;
         stats.lastDamageTaken = undefined;
+        stats.hitsTaken = undefined;
         stats.practiceSwinger = undefined;
         stats.waryRetreat = undefined;
         stats.sealedMoves = undefined;
@@ -9658,6 +9745,8 @@ export class TurnEngine implements TurnEngineContext {
         this.quickEarned.clear();
         this.quickSpent.clear();
         this.dancedThisTurn.clear();
+        this.actedThisTurn.clear();
+        this.statsRoseOnTurn.clear();
         this.holdLeaderSlot = false;
         this.playerAttackedThisTurn = false;
         this.regenCounters.delete(adapter.id);

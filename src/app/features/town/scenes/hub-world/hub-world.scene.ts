@@ -86,7 +86,7 @@ import { RegistryService } from '../../../../core/services/registry/registry.ser
 import { parkedRaidBoss, resumeFrozenRaid } from './frozen-raid';
 import { classifyRejoinFollow, squareRunStartWay } from './rejoin-follow';
 import { parkedRunResume } from '../../../dungeon/services/parked-resume';
-import { startPartyRun, type PartyRunResume } from './party-run-start';
+import { saltExtras, startPartyRun, type PartyRunResume } from './party-run-start';
 import { parkedDescentBeat } from './parked-descent';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
@@ -382,7 +382,8 @@ import type { GhostLabelView } from '../district/town-peers';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { seededStatus, type PmdSeededRecord } from '../../../../shared/lib/records/seeded-records';
-import { seededGateId, seededModeOfGateId } from '../../../dungeon/lib/seeded-run';
+import type { LogLine } from '../../../../shared/lib/log-line/log-line';
+import { seededGateId, seededModeOfGateId, seededRunRefusal, seededServerGeneratorLine } from '../../../dungeon/lib/seeded-run';
 import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/generator-version';
 import type { SeededResultData } from '../../../dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component';
 import { DailyCycleService } from '../../../../core/services/daily-cycle/daily-cycle.service';
@@ -3563,6 +3564,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.crashReports.reportRejection('hub/camp-ledger')(error);
         }
         if (!alive()) return;
+        // And once per save: the accessories and camp pleas an older save
+        // kept for Pokémon long since freed (freed-pokemon-records.ts).
+        // Silent; a save with nothing left behind only gets its stamp.
+        try {
+            await this.save.pruneFreedPokemonRecords();
+        } catch (error) {
+            this.crashReports.reportRejection('hub/freed-pokemon-records')(error);
+        }
+        if (!alive()) return;
         // And before the bank counter can quote a balance: a deed whose loan
         // left the vault but whose tier never reached the home — a tab closed
         // mid-purchase — is refunded here (doc 22 §1.1). Silent unless it
@@ -5425,8 +5435,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private launchFrozenPit(state: PmdRunState): void {
         this.run.startPitRun(state.runSeed);
         this.run.pitAdvanceTo(state.floorNumber);
-        // Fresh contents on the parked floors, as any resume (owner
-        // 2026-12-06, `launchFrozenRun`).
+        // Fresh items on the parked floors and the same coats, as any
+        // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
         this.run.setResume({ ...parkedRunResume(state, state.floorNumber), pitParty: state.pitParty });
         if (this.session.isActive()) {
@@ -5462,8 +5472,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.raid.none.1')]);
             return;
         }
-        // Fresh contents on the parked floors, as any resume (owner
-        // 2026-12-06, `launchFrozenRun`).
+        // Fresh items on the parked floors and the same coats, as any
+        // resume (`launchFrozenRun`).
         this.run.rerollFloorContents();
         if (this.session.isActive()) {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
@@ -5477,14 +5487,13 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
-     * The run start's word on this visit's contents salt (`floor-contents.ts`),
-     * for the starts that do not go through `startPartyRun`, so every member
-     * rolls the starter's items and shiny coats: nothing when the run
-     * replays its contents.
+     * The run start's word on this visit's contents and coat salts
+     * (`floor-contents.ts`, `saltExtras`), for the starts that do not go
+     * through `startPartyRun`, so every member rolls the starter's items and
+     * shiny coats: nothing when the run replays its contents.
      */
-    private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt'> {
-        const salt = this.run.contentsSalt();
-        return salt === null ? {} : { contentsSalt: salt };
+    private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt' | 'coatSalt'> {
+        return saltExtras(this.run);
     }
 
     /** Relaunch a frozen run at its quicksaved floor with the same seed. */
@@ -5496,10 +5505,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // The parked run's own seeds: its layout seed, never asked again.
         this.run.startRun(def, runSeedsOf(state));
         // The parked floors keep their layout and their Pokémon and roll
-        // fresh items and shiny coats (owner 2026-12-06): a rescued team, or
-        // one that parked beside a shiny, does not find the same box or the
-        // same shiny waiting. Looted
-        // tiles stay looted (`lootedTiles`), so nothing taken comes back.
+        // fresh items (owner 2026-12-06): a rescued team does not find the
+        // same box waiting. Looted tiles stay looted (`lootedTiles`), so
+        // nothing taken comes back. The shiny COATS stay (owner 2026-12-19,
+        // epic #85: a reroll on resume was the farm): `setResume` below puts
+        // back the parked coat salt, and a shiny already knocked out on the
+        // parked floor comes back plain (`coatsTaken`).
         this.run.rerollFloorContents();
         // A parked run resumes as what it WAS (doc 68 §3.9): the descent it
         // was parked as, never whatever beat the director has due now — a
@@ -5651,7 +5662,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      * Solo by rule: nothing is broadcast, and the copies or the preset never
      * touch a team awaiting rescue, so neither the SOS block nor a parked
      * run's offer applies (the Pit's rule). The generator pin's refusal is
-     * said, and nothing is begun.
+     * said, and nothing is begun. A fresh attempt checks it on this device
+     * before the server's open (#7345), so a build ahead of the day's pin
+     * names the day its floors start, and is never told to reload.
      */
     private async launchSeeded(mode: SeededRunMode): Promise<void> {
         // Fetched on the first press, not with the square: the boot closure
@@ -5665,7 +5678,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
             return;
         }
-        const { seededKeyFor, seededResumeOf, seededRunOfAttempt, seededStartOf } = entry;
+        const { seededKeyFor, seededResumeOf, seededRunForKey, seededRunOfAttempt, seededStartOf } = entry;
         const clientKey = seededKeyFor(mode, this.storyClock);
         // An end the server never answered goes again before anything new
         // opens (SR-5). Not awaited: it decides nothing here.
@@ -5700,18 +5713,27 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             const run = seededRunOfAttempt(mode, resumed);
             start = run ? { run, attempt: resumed } : null;
         } else {
+            // The generator pin first, on this device (#7345): a build that
+            // cannot play the key's run says why (an older one reloads, a
+            // newer one names the day its floors start) before anything is
+            // asked of the server, so a signed-in player's open is never
+            // spent on a run this build would refuse.
+            const clientRun = seededRunForKey(mode, clientKey);
+            const local = clientRun ? seededRunRefusal(clientRun, GENERATOR_VERSION) : null;
+            if (local) {
+                await this.saySeededLine(local);
+                return;
+            }
             // Doc 87 §5.2: a signed-in player's attempt is opened on the
             // server and plays its seed; a guest plays the released seed;
             // with no answer it plays as phase 1, never recorded.
             const source = await this.seededAttempts.source(mode);
             if (source.kind === 'refused') {
-                await this.sayStory([
-                    this.storyText(
-                        source.code === 'seeded.daily-spent'
-                            ? 'story.hub.seeded.daily_spent_account'
-                            : 'story.hub.seeded.server_generator',
-                    ),
-                ]);
+                await this.saySeededLine(
+                    source.code === 'seeded.daily-spent'
+                        ? { key: 'story.hub.seeded.daily_spent_account' }
+                        : seededServerGeneratorLine(clientRun, GENERATOR_VERSION),
+                );
                 return;
             }
             start = seededStartOf(mode, clientKey, source);
@@ -5732,8 +5754,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                   : undefined,
         );
         if (refusal) {
-            const params = Object.fromEntries(Object.entries(refusal.params ?? {}).map(([name, value]) => [name, String(value)]));
-            await this.sayStory([this.storyText(refusal.key, params)]);
+            await this.saySeededLine(refusal);
             return;
         }
         if (!resumed) {
@@ -5758,6 +5779,12 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             }
         }
         void this.changeScene();
+    }
+
+    /** Say a seeded run's line (a refusal, the server's no) in the story box. */
+    private async saySeededLine(line: LogLine): Promise<void> {
+        const params = Object.fromEntries(Object.entries(line.params ?? {}).map(([name, value]) => [name, String(value)]));
+        await this.sayStory([this.storyText(line.key, params)]);
     }
 
     /**
@@ -5931,6 +5958,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // shiny coats on the seed's floors. No field (a starter that predates
         // per-run salts): the run replays them, as that starter does.
         this.run.setContentsSalt(payload.contentsSalt ?? null);
+        // …and the starter's coat salt, when a resume kept its coats apart.
+        this.run.setCoatSalt(payload.coatSalt ?? null);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);

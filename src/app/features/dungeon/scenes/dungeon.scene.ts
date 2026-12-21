@@ -305,9 +305,9 @@ import {
     assignArenaSlots,
     assignSpawnTiles,
     escortSpawnTile,
-    nearestStandableTile,
     reservedSpawnTiles,
 } from '../../multiplayer/lib/mp-spawn';
+import { isGroundAt, spawnRingWalkable, standableNear } from '../lib/party-tiles';
 import { spawnRankIds } from '../../multiplayer/lib/run-entrants';
 import type { EscortLiveState, FloorSimState } from '../../multiplayer/lib/floor-state';
 import { participantsFor, regularOnlyKill } from '../../multiplayer/lib/floor-state';
@@ -490,6 +490,7 @@ import {
     battleFormeDisplayName,
 } from '../../../shared/lib/pokemon-data';
 import {
+    drawsMegaArt,
     inBodyForme,
     megaFormeFor,
     spriteVariantFor,
@@ -2397,9 +2398,10 @@ export class DungeonScene extends BaseScene {
         if (this.cutsceneActive) return false;
         if (!this.playerAdapter || !this.entityGrid) return false;
         // The tile came from somewhere else (the host's copy, a remembered
-        // spot): never stand inside a wall of THIS floor (owner 2026-12-02).
-        // The nearest free walkable tile instead, and the host hears it, so
-        // the party's copy follows.
+        // spot): never stand inside a wall of THIS floor (owner 2026-12-02),
+        // nor in water or lava the leader cannot enter (#6099). The nearest
+        // free ground the stairs can be walked to from instead, and the host
+        // hears it, so the party's copy follows.
         const at = this.standableNear(target);
         if (!at) return false;
         const corrected = at.x !== target.x || at.y !== target.y;
@@ -2428,22 +2430,41 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * `at` when it is floor on this build, else the nearest walkable tile no
-     * other body stands on (`nearestStandableTile`); null when none is near.
+     * `at` when the leader can stand there on this build (no wall, and
+     * liquid only by its own traversal), else the nearest free ground the
+     * stairs can be walked to from (`standableNear`, `lib/party-tiles.ts`);
+     * null when none is near.
      */
     private standableNear(at: GridPosition): GridPosition | null {
         const data = this.dungeonRenderer?.getDataManager();
         if (!data) return { ...at };
-        const walkable = (x: number, y: number) => {
-            const tile = data.getTileAt(x, y);
-            return !!tile && tile.type !== 0;
-        };
-        if (walkable(at.x, at.y)) return { ...at };
-        return nearestStandableTile(at, (x, y) => {
-            if (!walkable(x, y)) return false;
-            const occupant = this.entityGrid?.getAt({ x, y });
-            return !occupant || occupant === this.playerAdapter;
+        const engine = this.turnEngine;
+        const leader = this.playerAdapter;
+        return standableNear(at, {
+            floor: data,
+            width: this.floorWidth(),
+            stairs: this.dungeonState.getStairLocations(),
+            canEnter: (x, y) => {
+                const tile = data.getTileAt(x, y);
+                if (!tile || tile.type === 0) return false;
+                return engine && leader
+                    ? engine.isWalkableFor(leader, { x, y })
+                    : isGroundAt(data, x, y);
+            },
+            free: (x, y) => {
+                const occupant = this.entityGrid?.getAt({ x, y });
+                return !occupant || occupant === leader;
+            },
         });
+    }
+
+    /** The built floor's width in tiles, the bound of a stairs flood. */
+    private floorWidth(): number {
+        return (
+            this.last(this.dungeonGenerationResult?.generationSteps)?.dungeon_data.list_tiles
+                // the standard PMD floor, as `TurnEngine.findRandomWalkableTile` reads it
+                .length ?? 56
+        );
     }
 
     /**
@@ -3939,16 +3960,22 @@ export class DungeonScene extends BaseScene {
                   totalFloors: this.run.totalFloors(),
                   // A share of the floor's mobs live in its river/lava/chasm,
                   // drawn only from species that can (doc 30 §1.3)
-                  secondaryTerrain: secondaryTerrainFor(this.run.dungeon()?.themeTags),
+                  secondaryTerrain: secondaryTerrainFor(this.run.floorTileset(this.dungeonTurnStore.floorNumber())),
                   // Each wild Pokémon rolls EoS's random moveset on its own
                   // stream off the floor's layout seed (`wild-moveset.ts`):
                   // the same on every client and every visit, salt or none.
                   movesetSeed: this.run.floorSeed(this.dungeonTurnStore.floorNumber()),
                   // Every run but an authored one rolls its own shiny coats
                   // on the seed's roster (`floor-contents.ts`, owner
-                  // 2026-12-06 and 2026-12-10).
+                  // 2026-12-06 and 2026-12-10), on the coat salt a resume
+                  // keeps, less the shinies already knocked out here
+                  // (owner 2026-12-19).
                   ...(this.run.contentsSalt() !== null
-                      ? { shinyRoll: contentsShinyRoll(this.run.floorContentsSeed(this.dungeonTurnStore.floorNumber())) }
+                      ? {
+                            shinyRoll: contentsShinyRoll(this.run.floorCoatSeed(this.dungeonTurnStore.floorNumber()), {
+                                taken: new Set(this.run.coatsTakenOn(this.dungeonTurnStore.floorNumber())),
+                            }),
+                        }
                       : {}),
               }
             : undefined;
@@ -4056,11 +4083,12 @@ export class DungeonScene extends BaseScene {
         this.turnEngine.setDungeonId(this.run.dungeon()?.id);
 
         // Type-based terrain (PMD rules): which liquid — or hole — a
-        // dungeon's secondary tiles are is a property of its theme tags
-        // (secondary-terrain.config). One policy drives the engine
+        // floor's secondary tiles are is a property of the tileset it wears
+        // (secondary-terrain.config), the run's own one rather than a
+        // stand-in, so a party agrees. One policy drives the engine
         // (enemies/allies) and the player's own move validation.
         const secondaryKind: SecondaryTerrainKind = secondaryTerrainFor(
-            this.run.dungeon()?.themeTags,
+            this.run.floorTileset(this.dungeonTurnStore.floorNumber()),
         );
         this.turnEngine.setSecondaryTerrain(secondaryKind);
         this.player.setTerrainPolicy((tileType, breakable, impassable) =>
@@ -6691,6 +6719,8 @@ export class DungeonScene extends BaseScene {
         });
 
         this.onBus(AppEvents.ENTITY_DEFEATED, data => {
+            // A shiny knocked out stays gone after a resume (owner 2026-12-19)
+            this.noteShinyKnockedOut(data.entityId);
             // Enemy lifecycle sync (doc 10 §2): our sim's KO is first-claim
             // arbitrated by the host so the enemy dies on every screen
             if (this.session.isActive() && isReplicatedEnemyId(data.entityId)) {
@@ -6725,20 +6755,8 @@ export class DungeonScene extends BaseScene {
                 return;
             }
             if (!data.entityId.startsWith('outlaw-')) return;
-            const missionId = data.entityId.slice('outlaw-'.length);
             say('dungeon.log.mission.outlaw-defeated');
-            if (this.session.isActive()) {
-                this.floorSync.reportMissionCompleted(missionId);
-                return;
-            }
-            // Not awaited (a bus handler), but not fire-and-forget either:
-            // the write rides SaveService's mission queue, so a claim at the
-            // board is ordered after it and a late one cannot undo a claim.
-            if (this.ownsMission(missionId)) {
-                void this.saveService.completeMission(missionId, { defeated: true });
-            }
-            this.markMissionObjectiveDone(missionId);
-            this.requestLeave.queue('done');
+            this.settleOutlawDefeat(data.entityId.slice('outlaw-'.length));
         });
 
         this.onBus(AppEvents.MISSION_CLIENT_REACHED, data => {
@@ -6839,48 +6857,7 @@ export class DungeonScene extends BaseScene {
             this.sendTeammateRevive(data.peerId, data.itemKey);
         });
 
-        this.onBus(AppEvents.ITEM_PICKED_UP, data => {
-            // MP first-claim arbitration (doc 10 §2): optimistic + rollback
-            if (this.session.isActive()) {
-                this.floorSync.claimItem(
-                    { x: data.x, y: data.y },
-                    data.itemKey,
-                    data.count,
-                    data.missionId,
-                );
-            }
-            // Owner-routed plan items settle only after the host confirms
-            // the exact physical instance. Solo has no arbitration step.
-            if (data.missionId) {
-                if (!this.session.isActive()) {
-                    this.recordFoundMissionItem(data.missionId, data.itemKey);
-                }
-                return;
-            }
-            // ONE pickup satisfies ONE job (owner, 2026-09-23): the oldest
-            // of ours still wanting this item. It used to mark every
-            // same-item job in the dungeon found, so two Mt. Thunder jobs
-            // were both paid for one item. The scene's copy of the doc is
-            // updated at once, so a second pickup this turn picks the next.
-            const satisfied = missionForPickup(
-                // Owner-aware plan jobs are tied to their staged physical
-                // instance; an ordinary berry cannot satisfy one while
-                // leaving its quest berry free to become extra loot.
-                this.activeMissions.filter(entry => !(entry.ownerPeerIds?.length)),
-                data.itemKey,
-            );
-            if (satisfied) {
-                (this.foundMissionItems ??= new Set<string>()).add(satisfied.mission.id);
-                this.dungeonTurnStore.addMessage('dungeon.log.mission.item-found');
-                satisfied.doc = {
-                    ...satisfied.doc,
-                    progress: { ...satisfied.doc.progress, found: true },
-                };
-                void this.saveService.updateMissionProgress(satisfied.mission.id, {
-                    found: true,
-                });
-            }
-        });
+        this.onBus(AppEvents.ITEM_PICKED_UP, data => this.onItemPickedUp(data));
 
         this.onBus(AppEvents.PLAY_ANIMATION, data => {
             if (!this.player?.sprite) return;
@@ -10280,11 +10257,12 @@ export class DungeonScene extends BaseScene {
         addCombatBonus(entity.stats, 'spDef', held.spDef ?? 0);
     }
 
+    /** A free ground tile beside `center` (never water, lava or a chasm, #6099). */
     private findAdjacentFreeTile(center: GridPosition): GridPosition | null {
+        const data = this.dungeonRenderer.getDataManager();
         for (const { x: dx, y: dy } of ALLY_SPAWN_OFFSETS) {
             const pos = { x: center.x + dx, y: center.y + dy };
-            const tile = this.dungeonRenderer.getDataManager().getTileAt(pos.x, pos.y);
-            if (tile && tile.type !== 0 && !this.entityGrid?.getAt(pos)) {
+            if (isGroundAt(data, pos.x, pos.y) && !this.entityGrid?.getAt(pos)) {
                 return pos;
             }
         }
@@ -10416,10 +10394,11 @@ export class DungeonScene extends BaseScene {
         const data = this.dungeonRenderer.getDataManager();
         // Two ranks: rank 0 is the tile we are on, rank 1 the first free ring
         // tile — exactly the "somebody else has my spawn" case this handles.
-        const free = assignSpawnTiles(['a', 'b'], here, (x, y) => {
-            const tile = data.getTileAt(x, y);
-            return !!tile && tile.type !== 0 && !occupied(x, y);
-        }).get('b');
+        const free = assignSpawnTiles(
+            ['a', 'b'],
+            here,
+            (x, y) => isGroundAt(data, x, y) && !occupied(x, y),
+        ).get('b');
         if (!free || (free.x === here.x && free.y === here.y)) return;
         this.rollbackPlayerTo(free);
     }
@@ -10746,8 +10725,9 @@ export class DungeonScene extends BaseScene {
      * resolved on our engine against our copies (`resolveHostedStrike`),
      * then the parts of a KO the resolver leaves to the engine's own defeat
      * pipeline, which a teammate's kill never runs here: the escort lost,
-     * and Aftermath. `FloorHost` orders the rest (the EXP roster, the shop,
-     * the outlaw) from the outcome.
+     * Aftermath, and a Pay Day pile (`payDay`, laid on our board and carried
+     * out as `outcome.drops`). `FloorHost` orders the rest (the EXP roster,
+     * the shop, the outlaw, the drops) from the outcome.
      */
     private resolveTeammateStrike(
         fromPeerId: string,
@@ -10771,6 +10751,13 @@ export class DungeonScene extends BaseScene {
                     ...[...this.peerMirrors].filter(([id]) => id !== peerId).map(([, mirror]) => mirror),
                 ],
                 note: message => mplog('host', message),
+                // A teammate's Pay Day KO: the pile lands on our board here
+                // and goes to the party as our own `itemDropped`.
+                payDay: {
+                    body: enemyId => engine.findEnemyBody(enemyId),
+                    rollPile: () => this.dungeonState.rollMoneyPile(gameplayRng),
+                    lay: (itemKey, at, count) => engine.layHostedItem(itemKey, at, count),
+                },
             },
             fromPeerId,
             seq,
@@ -12471,6 +12458,30 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A wild shiny was knocked out (owner 2026-12-19, epic #85). A resume
+     * keeps the floor's coats (`floor-contents.ts`), so without this a shiny
+     * recruited, Rested and resumed, or recruited before a reload, would
+     * stand up again for a second recruit. Its coat draw is spent on the
+     * run (`noteCoatTaken`, which the next park records) and, at once, on
+     * the parked row this floor's entry save wrote, which is what a reload
+     * resumes from. A body with no draw (a boss, a plain wild, an authored
+     * floor) records nothing.
+     */
+    private noteShinyKnockedOut(entityId: string): void {
+        // The engine's list holds a reinforcement or a Monster House wave
+        // too; the body is still on it while its faint plays.
+        const foe = ((this.turnEngine?.getAllEnemies() ?? this.enemies) as EnemyEntity[]).find(enemy => enemy.id === entityId);
+        if (!foe?.isShiny || foe.coatDraw === undefined) return;
+        const floor = this.dungeonTurnStore.floorNumber();
+        this.run.noteCoatTaken(floor, foe.coatDraw);
+        const def = this.run.dungeon();
+        if (!def || this.run.isTutorial?.() || this.run.isSeeded?.()) return;
+        this.db
+            .noteRunCoatTaken(savedRunIdFor(this.run, def), this.run.runSeed(), floor, foe.coatDraw)
+            .catch(this.crashReports.reportRejection('dungeon/coat-taken'));
+    }
+
+    /**
      * Snapshot the run at a floor boundary (doc 05 §4 quicksave).
      *
      * A story run parks too (R73), under its own id (`def.id`, never a
@@ -12528,6 +12539,9 @@ export class DungeonScene extends BaseScene {
             // The story guest standing with the team (bug #7010): a resume
             // spawns it again from this. The entry save's is the resume's.
             storyGuest: entry ? entry.storyGuest : DungeonScene.storyGuestAtPark(this, def.id),
+            // The floors' shiny coats and the ones knocked out here (owner
+            // 2026-12-19), so the resume stands the same shinies up.
+            ...this.run.coatRecord?.(this.dungeonTurnStore.floorNumber()),
             // Rank points earned since the last bank (doc 87 §5), so a reload
             // loses none. An SOS freeze carries none: the run's end banked them.
             ...parkedMoveRankPoints(DungeonScene.moveRankLedger(this)),
@@ -12743,6 +12757,8 @@ export class DungeonScene extends BaseScene {
             runSeed: this.run.runSeed(),
             ...this.run.seedRecord?.(),
             floorNumber: floor,
+            // The floors' coats, as a Rest parks them (owner 2026-12-19)
+            ...this.run.coatRecord?.(floor),
             belly: this.dungeonTurnStore.belly(),
             inventory: fromBag ?? inventory,
             party: this.snapshotPartyVitals(),
@@ -12852,6 +12868,8 @@ export class DungeonScene extends BaseScene {
             runSeed: this.run.runSeed(),
             ...this.run.seedRecord?.(),
             floorNumber: floor,
+            // The floors' coats, as a Rest parks them (owner 2026-12-19)
+            ...this.run.coatRecord?.(floor),
             belly: this.dungeonTurnStore.belly(),
             inventory: this.dungeonTurnStore
                 .inventory()
@@ -13189,6 +13207,10 @@ export class DungeonScene extends BaseScene {
         // just resolved off the live body; a debug species swap keeps its
         // base coat.
         const coat = this.leaderSpriteVariant();
+        // Whether the manifest that came back has no art of this Mega's own
+        // (#7348). Only a manifest in hand can say so: a load that threw or
+        // found nothing is a network fault, not "no sprite drawn yet".
+        let keepsBaseLook = false;
         try {
             const manager = await this.pokemonLoader.loadPokemon(
                 this,
@@ -13201,6 +13223,11 @@ export class DungeonScene extends BaseScene {
                 // across floors in its stats and not in its sprite.
                 this.holdLeaderSprite(manager, coat);
                 this.player.swapVisual(this.leaderDriver());
+                const manifest = manager.getManifest();
+                keepsBaseLook =
+                    manifest !== null &&
+                    coat.mega !== undefined &&
+                    !drawsMegaArt(manifest, { mega: coat.mega, shiny: coat.shiny === true });
             }
         } catch {
             /* keep the base sprite; stats still transform */
@@ -13228,6 +13255,17 @@ export class DungeonScene extends BaseScene {
             name: entityName(adapter),
             forme: forme.displayName,
         });
+        // The Mega with no sprite of its own (Mega Charizard Y, Mega Scizor)
+        // draws its base species on purpose (`pickSpriteVariant`), so the
+        // log says why its look did not change (owner, 2026-12-20). Ours
+        // only: a peer's `megaEvolve` cue never gets here.
+        if (keepsBaseLook) {
+            this.dungeonTurnStore.addMessage('dungeon.log.combat.mega-no-art', {
+                name: entityName(adapter),
+                forme: forme.displayName,
+                species: getPMDSpecies(forme.baseSpecies)?.name ?? forme.baseSpecies,
+            });
+        }
     }
 
     /**
@@ -13418,6 +13456,44 @@ export class DungeonScene extends BaseScene {
                 ),
             })),
         );
+    }
+
+    /** The leader picked an item up: its party claim, and any find-item job it satisfies. */
+    private onItemPickedUp(data: EventMap[typeof AppEvents.ITEM_PICKED_UP]): void {
+        // MP first-claim arbitration (doc 10 §2): optimistic + rollback
+        if (this.session.isActive()) {
+            this.floorSync.claimItem(
+                { x: data.x, y: data.y },
+                data.itemKey,
+                data.count,
+                data.missionId,
+            );
+        }
+        // Owner-routed plan items settle only after the host confirms
+        // the exact physical instance. Solo has no arbitration step.
+        if (data.missionId) {
+            if (!this.session.isActive()) {
+                this.recordFoundMissionItem(data.missionId, data.itemKey);
+            }
+            return;
+        }
+        // ONE pickup satisfies ONE job (owner, 2026-09-23): the oldest
+        // of ours still wanting this item. It used to mark every
+        // same-item job in the dungeon found, so two Mt. Thunder jobs
+        // were both paid for one item. The scene's copy of the doc is
+        // updated at once, so a second pickup this turn picks the next.
+        const satisfied = missionForPickup(
+            // Owner-aware plan jobs are tied to their staged physical
+            // instance; an ordinary berry cannot satisfy one while
+            // leaving its quest berry free to become extra loot.
+            this.activeMissions.filter(entry => !(entry.ownerPeerIds?.length)),
+            data.itemKey,
+        );
+        // The same record as a tagged quest item's, "Leave the
+        // dungeon?" included. A solo job's item is staged untagged, so
+        // this is the path every solo find-item takes; it used to write
+        // the evidence here by hand and never ask (Discord 2026-12-19).
+        if (satisfied) this.recordFoundMissionItem(satisfied.mission.id, data.itemKey);
     }
 
     /** Record exact find-item evidence; terminal collapse removes it again. */
@@ -13665,6 +13741,26 @@ export class DungeonScene extends BaseScene {
         if (offerLeave) this.requestLeave.queue('done', missionId);
     }
 
+    /**
+     * An outlaw fell. In a party the host orders the completion for everyone
+     * (`onMissionCompleted`); solo it is settled here, and either way it ends
+     * in "Leave the dungeon?".
+     */
+    private settleOutlawDefeat(missionId: string): void {
+        if (this.session.isActive()) {
+            this.floorSync.reportMissionCompleted(missionId);
+            return;
+        }
+        // Not awaited (a bus handler), but not fire-and-forget either:
+        // the write rides SaveService's mission queue, so a claim at the
+        // board is ordered after it and a late one cannot undo a claim.
+        if (this.ownsMission(missionId)) {
+            void this.saveService.completeMission(missionId, { defeated: true });
+        }
+        this.markMissionObjectiveDone(missionId);
+        this.requestLeave.queue('done', missionId);
+    }
+
     /** Settle an escort's shared arrival; only the mission owner writes the ledger. */
     private settleEscortCompletion(missionId: string): void {
         const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
@@ -13678,7 +13774,7 @@ export class DungeonScene extends BaseScene {
             void this.saveService.completeMission(missionId, { escorted: true });
         }
         this.markMissionObjectiveDone(missionId);
-        this.requestLeave.queue('done');
+        this.requestLeave.queue('done', missionId);
     }
 
     /** Save writes are the mission OWNER's job (doc 10 §2 owner authority). */
@@ -13936,13 +14032,9 @@ export class DungeonScene extends BaseScene {
                     if (multiplayer) {
                         this.pendingEscortCompletions.push(mission.id);
                     } else {
-                        this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-arrived', {
-                            name: mission.client,
-                        });
-                        this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-complete');
-                        void this.saveService.completeMission(mission.id, { escorted: true });
-                        this.markMissionObjectiveDone(mission.id);
-                        this.requestLeave.queue('done');
+                        // The party's ordered arrival and a solo one are
+                        // the same settlement, "Leave the dungeon?" included.
+                        this.settleEscortCompletion(mission.id);
                     }
                     this.allyCarry.delete(escortId);
                 }
@@ -14259,10 +14351,7 @@ export class DungeonScene extends BaseScene {
         const arena = this.dojoArena;
         const bossArena = this.bossArena;
         if (!spar && bossArena && this.run.onBossFloor()) {
-            return assignArenaSlots(ids, bossArena.partySpawns, (tx, ty) => {
-                const tile = data.getTileAt(tx, ty);
-                return !!tile && tile.type !== 0;
-            });
+            return assignArenaSlots(ids, bossArena.partySpawns, spawnRingWalkable(data));
         }
         if (spar && arena) {
             const assignments = new Map<string, { x: number; y: number }>();
@@ -14277,23 +14366,20 @@ export class DungeonScene extends BaseScene {
             const spectators = assignSpawnTiles(
                 ids.filter(id => !assignments.has(id)),
                 { x: Math.floor(arena.width / 2), y: 1 },
-                (tx, ty) => {
-                    const tile = data.getTileAt(tx, ty);
-                    return !!tile && tile.type !== 0 && !occupied.has(`${tx},${ty}`);
-                },
+                (tx, ty) => isGroundAt(data, tx, ty) && !occupied.has(`${tx},${ty}`),
             );
             return new Map([...assignments, ...spectators]);
         }
         return assignSpawnTiles(ids, { x, y }, this.ringWalkable());
     }
 
-    /** What a spawn ring may stand on: any non-wall tile of the built floor. */
+    /**
+     * What a spawn ring may stand on: ground of the built floor, never water,
+     * lava or a chasm (`spawnRingWalkable`, `lib/party-tiles.ts`, says why
+     * it is the same for every member).
+     */
     private ringWalkable(): (x: number, y: number) => boolean {
-        const data = this.dungeonRenderer.getDataManager();
-        return (tx, ty) => {
-            const tile = data.getTileAt(tx, ty);
-            return !!tile && tile.type !== 0;
-        };
+        return spawnRingWalkable(this.dungeonRenderer.getDataManager());
     }
 
     /**
