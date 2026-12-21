@@ -748,7 +748,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
             }
 
             /* The Bag's title strip: the slot count and Sort together at the
-               right end. In the band sheet Sort takes the sheet's 44px. */
+               right end. In the band sheet Sort takes the sheet's 44px,
+               wide as well as tall (ui-scale-probe's portrait phone). */
             .title-tools {
                 display: inline-flex;
                 align-items: center;
@@ -757,6 +758,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
 
             .sheet app-bag-sort-button {
                 --bag-sort-min-h: 44px;
+                --bag-sort-min-w: 44px;
             }
 
             .rank-line {

@@ -16,7 +16,7 @@ import {
 import { expect, test } from '../helpers/fixtures';
 import { openHubMenu } from '../helpers/hub-menu';
 import { dockLayoutFaults, readDockLayout } from '../helpers/hud-dock';
-import { phoneFloorFaultLines } from '../helpers/phone-floors';
+import { BAND_SHEET, phoneFloorFaultLines } from '../helpers/phone-floors';
 import { expectPartyChoiceFits, expectStoryBoxClearOfDeck } from '../helpers/story-box';
 import { phoneMoveWheel } from '../helpers/move-wheel';
 import { BALANCE } from '@pmd-app/shared/config/balance.config';
@@ -138,6 +138,12 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   party choice (R72) and holds both options inside the box with nothing
  *   scrolling, before and after a pick adds the waiting line
  *   (`expectPartyChoiceFits`).
+ *   In the square it opens the town menu's Bag by a tap, a band sheet on
+ *   a phone held upright, over three arranged stacks (a TM among them), and holds
+ *   each row at least `UI_TOUCH_TARGET_PX` tall and the sheet to the phone
+ *   floors at its 14px text floor (doc 85 §5, `helpers/phone-floors.ts`'s
+ *   `BAND_SHEET`). The row's height arithmetic is the stylesheet's; what
+ *   only a browser shows is whether the row's art and markers beat it.
  *   On the floor it holds the quick slots (doc 69 §7): upright, one row of
  *   four between its page arrows, each a finger's 44 CSS px with Bag and
  *   Menu, paged from slots 1-4 to 5-8 and back; on its side (where the log
@@ -1555,6 +1561,59 @@ test.describe('portrait phone, 390x844', () => {
         const squareCanvas = await page.locator('#game-container canvas').boundingBox();
         expect(squareCanvas!.height, 'the square canvas, taller than the phone is wide').toBeGreaterThanOrEqual(VIEWPORT.width);
         await expect(page.locator('app-hud-dock button.chat-icon')).toBeVisible();
+
+        // ─── the Bag in the band sheet (doc 85 §5) ───
+        // Held upright, the town menu is a sheet in the band under the
+        // canvas, and its Bag's rows grow with their art (doc 85 §4): each
+        // row a finger's 44 CSS px, and no text in the sheet under its 14px,
+        // the count, the TM's type badge and the Usable marker included.
+        await page.evaluate(() =>
+            (window as any).__pmdTestApi.arrange(async () => {
+                const api = (window as any).__pmdTestApi;
+                await api.addToBag('oran_berry', 3);
+                await api.addToBag('reviver_seed', 1);
+                await api.addToBag('tm_dig', 1);
+            }),
+        );
+        const bagMenu = await openHubMenu(page);
+        await expect(bagMenu, 'the town menu is the band sheet').toHaveClass(/\bsheet\b/);
+        // A finger opens it: the tap makes the input device touch, so the
+        // sheet is measured as a touch player sees it. The key caps (Sort's
+        // S, the list's PgUp/PgDn cue) draw only for a keyboard or a pad,
+        // and the sheet's 14px is a phone's floor.
+        await bagMenu.getByRole('button', { name: /^bag$/i }).tap();
+        const bagRows = bagMenu.locator('ul.menu-scroll button.item-entry');
+        await expect(bagRows.first(), 'the Bag lists the arranged stacks').toBeVisible();
+        await expect(
+            bagMenu.locator('lib-game-glyph').filter({ hasText: /\S/ }),
+            'on touch the Bag draws no key caps',
+        ).toHaveCount(0);
+        // Each drawn row's height, short ones named (0.5px of sub-pixel slack,
+        // as the floors' own check allows).
+        await expect
+            .poll(
+                () =>
+                    bagRows.evaluateAll(
+                        (rows, floor) =>
+                            rows
+                                .map(row => ({ name: row.getAttribute('aria-label'), h: row.getBoundingClientRect().height }))
+                                .filter(row => row.h < floor - 0.5)
+                                .map(row => `${row.name}: ${row.h.toFixed(1)}px`),
+                        UI_TOUCH_TARGET_PX,
+                    ),
+                { message: `portrait phone, the Bag: every row at least ${UI_TOUCH_TARGET_PX} CSS px tall` },
+            )
+            .toEqual([]);
+        expect(
+            await phoneFloorFaultLines(page, 'portrait phone, the Bag', BAND_SHEET),
+            'the Bag in the band sheet: 44px targets, no text under 14px',
+        ).toEqual([]);
+        // Back to the main page, then Close: the sheet's own buttons, since
+        // it covers the deck's B.
+        await bagMenu.locator('.sheet-dismiss').tap();
+        await expect(bagMenu.locator('ul.menu-scroll')).toHaveCount(0);
+        await bagMenu.locator('.sheet-dismiss').tap();
+        await page.waitForFunction(() => !(window as any).__pmdTestApi.hubMenu().open);
 
         // ─── the story box beside the touch deck ───
         // Hub UI audit 2026-11-06: the box sat on the stick, B and A (the
