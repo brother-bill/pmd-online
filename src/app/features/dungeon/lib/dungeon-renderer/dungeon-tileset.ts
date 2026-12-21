@@ -1,9 +1,12 @@
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import type { Scene } from 'phaser';
+import { STILL_SECONDARY_TILESETS } from '../../config/secondary-terrain.config';
 
 interface AnimationData {
     frames: string[];
     duration: number;
+    /** 'wall', 'secondary' or 'floor'. */
+    section: string;
 }
 
 export class DungeonTileset {
@@ -59,6 +62,7 @@ export class DungeonTileset {
                     this.animationMap.set(animKey, {
                         frames: [],
                         duration: parseInt(duration),
+                        section,
                     });
                 }
 
@@ -93,7 +97,7 @@ export class DungeonTileset {
             .setDepth(0);
 
         const animKeyCore = `${variant}_${section}_${tileIndex}`;
-        const anim = this.animationMap.get(animKeyCore);
+        const anim = this.animatesSection(section) ? this.animationMap.get(animKeyCore) : undefined;
         if (this.animationsEnabled && anim?.frames?.length) {
             const key = this.ns(animKeyCore);
             if (!this.scene.anims.exists(key)) {
@@ -119,9 +123,19 @@ export class DungeonTileset {
         return { base };
     }
 
+    /**
+     * Whether this tileset's `section` plays its atlas animation. A tileset
+     * whose secondary frames do not match its base tiles draws that layer
+     * still (`STILL_SECONDARY_TILESETS`).
+     */
+    private animatesSection(section: string): boolean {
+        return !(section === 'secondary' && STILL_SECONDARY_TILESETS.has(this.mapName));
+    }
+
     private setupAnimations() {
         if (!this.animationsEnabled) return;
         this.animationMap.forEach((anim, core) => {
+            if (!this.animatesSection(anim.section)) return;
             const key = this.ns(core);
             if (!this.scene.anims.exists(key) && anim.frames.length > 0) {
                 this.scene.anims.create({

@@ -881,7 +881,7 @@ roster Pokémon can be assigned to live at home from the team desk (Chansey:
   only), and wanders between authored `idle` points inside the house on a
   slow timer; shiny residents load `{ shiny: true }`.
 - **Interaction**: walk-up + `E`/`A`/tap → one line in register from
-  `story.home.resident.<mood>.<n>` with the doc 13 §13 `.species_<slug>`
+  `story.home.resident.<mood>.<n>` with the doc 13 §13 `_species_<slug>`
   variant fallback; moods rotate on the day key (content, no code).
 - **Rules**: moving a resident into the party (team desk) removes it from
   the house view until it returns; a resident that is the story Partner is

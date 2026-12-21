@@ -365,9 +365,11 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
     it('a solo leader is asked which move, and the pick rides the action', () => {
         const view = render('elixir', false, { leader: LEADER(), allies: [] });
         view.key('Enter');
+        // Each slot as its move row (doc 85 §3): PP now/max, and a full
+        // slot says so as its state word.
         expect(view.labels()).toEqual([
-            'Scratchstory.bag.target.pp',
-            'Emberstory.bag.target.pp-full',
+            'Scratch405/35',
+            'Emberstory.bag.target.pp-full4025/25',
         ]);
         expect(view.rows()[0].matches('.selected, .active')).toBe(true);
         expect(view.submitAction).not.toHaveBeenCalled();
@@ -432,7 +434,10 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
         view.key('Enter');
         const full = view.rows()[1];
         expect(full.getAttribute('aria-disabled')).toBe('true');
-        expect(full.getAttribute('aria-label')).toBe('Ember, story.bag.target.pp-full');
+        expect(full.getAttribute('aria-label')).toBe(
+            'Ember, Fire, story.moveDetails.category.Special, dungeon.hud.moves.row.power_aria, ' +
+                'dungeon.hud.move.pp_aria, story.bag.target.pp-full',
+        );
 
         full.click();
         view.fixture.detectChanges();
@@ -485,8 +490,8 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
         expect(view.rows()[1].matches('.selected, .active')).toBe(true);
         view.key('Enter');
         expect(view.labels()).toEqual([
-            'Tacklestory.bag.target.pp-full',
-            'Vine Whipstory.bag.target.pp',
+            'Tacklestory.bag.target.pp-full4035/35',
+            'Vine Whip451/25',
         ]);
         expect(view.rows()[1].matches('.selected, .active')).toBe(true);
 

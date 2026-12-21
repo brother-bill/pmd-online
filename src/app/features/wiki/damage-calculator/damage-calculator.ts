@@ -28,13 +28,12 @@ import {
     abilityWondersGuard,
     activeAbilities,
     activeAbility,
-    hasActiveAbility,
 } from '../../dungeon/lib/turn-system/ability-engine';
 import { createEntityStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import type { DungeonEntity, EntityStats, EntityStatus } from '../../dungeon/lib/turn-system/entity-types';
-import { landedDamage, type LandedDamage, type LandedDamageLayers } from '../../dungeon/lib/turn-system/landed-damage';
+import { burnWeakens, landedDamage, type LandedDamage, type LandedDamageLayers } from '../../dungeon/lib/turn-system/landed-damage';
 import { isMoveImplemented } from '../../dungeon/lib/turn-system/move-support';
-import { screenScalarFor } from '../../dungeon/lib/turn-system/status-engine';
+import { screenScalarFor, wideOpenScalarFor } from '../../dungeon/lib/turn-system/status-engine';
 import { CALCULATOR_SECTION_ID } from './calculator-link';
 
 /**
@@ -91,6 +90,10 @@ export interface CalcInputs {
     burned: boolean;
     /** The defender has Reflect (physical) or Light Screen (special) up. */
     screen: boolean;
+    /** The defender is Wide Open: it used Glaive Rush (doc 83 §3.11). */
+    wideOpen: boolean;
+    /** The defender is Grounded: Smack Down or Thousand Arrows hit it (doc 83 §3.11). */
+    grounded: boolean;
 }
 
 const gen = pmdGenerations.get(9);
@@ -143,6 +146,8 @@ export function defaultInputs(): CalcInputs {
         critical: false,
         burned: false,
         screen: false,
+        wideOpen: false,
+        grounded: false,
     };
 }
 
@@ -162,7 +167,7 @@ export function speciesNames(): string[] {
 const SHOWN_RULES: ReadonlySet<MoveDamageRule | undefined> = new Set<MoveDamageRule | undefined>([
     undefined, 'punishment', 'user-hp', 'user-hp-falloff', 'target-hp', 'target-half-hp', 'target-weight', 'weight-ratio',
     'half-speed', 'faster-user', 'moves-first', 'last-move-failed', 'empty-hand', 'poisoned-target', 'lowered-user',
-    'raised-user', 'user-type', 'pp', 'fixed', 'ohko', 'iq',
+    'raised-user', 'hits-taken', 'user-type', 'pp', 'fixed', 'ohko', 'iq',
 ]);
 const ROLLED_FIXED_MOVES: ReadonlySet<string> = new Set(['psywave']);
 
@@ -276,8 +281,10 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         ? [{ type: 'reflect', turnsLeft: -1 }, { type: 'lightScreen', turnsLeft: -1 }]
         : [];
     const burn: EntityStatus[] = inputs.burned ? [{ type: 'burn', turnsLeft: -1 }] : [];
+    const open: EntityStatus[] = inputs.wideOpen ? [{ type: 'wideOpen', turnsLeft: -1 }] : [];
     const attackerBody = paperBody('calc-attacker', attacker, burn, !foeAttacks);
-    const defenderBody = paperBody('calc-defender', defender, screens, foeAttacks);
+    const held: EntityStatus[] = inputs.grounded ? [{ type: 'grounded', turnsLeft: -1 }] : [];
+    const defenderBody = paperBody('calc-defender', defender, [...screens, ...open, ...held], foeAttacks);
 
     // A boss's wall (boss-floor.ts): only the foe gets one, and only when it is the one being hit.
     const bossDefender = !foeAttacks && inputs.foe !== 'wild';
@@ -290,7 +297,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
     defenderBody.stats.maxHp = defenderBody.stats.hp = defenderHp;
 
     const pmdMove = getPMDMove(inputs.move);
-    const { hits } = getMoveMechanics(inputs.move);
+    const { hits, breaksScreens } = getMoveMechanics(inputs.move);
     const rule = moveDamageRule(pmdMove.id);
     const attackStage = 10 + clamp(attacker.stage, -STAGE_CHANGE_MAX, STAGE_CHANGE_MAX);
     const defenseStage = 10 + clamp(defender.stage, -STAGE_CHANGE_MAX, STAGE_CHANGE_MAX);
@@ -303,6 +310,8 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         attackerHalfSpeed: false,
         attackerFaster: false,
         attackerLastMoveFailed: false,
+        // A fresh body has taken no hits: Rage Fist shows its 50.
+        attackerHitsTaken: 0,
         // The calculator has no held item: Acrobatics shows the empty hand.
         attackerHoldsItem: false,
         attackerIq: 0,
@@ -320,7 +329,8 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         defenderHpFraction: 1,
         // A burn is an afflicting status: Guts reads it.
         attackerHasStatus: inputs.burned,
-        defenderHasStatus: false,
+        // Wide Open and Grounded are afflictions, as the resolver reads them (Hex, Marvel Scale).
+        defenderHasStatus: inputs.wideOpen || inputs.grounded,
         defenderPoisoned: false,
         isCritical: inputs.critical,
         isTeamMember: !foeAttacks,
@@ -333,18 +343,23 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         defenderStats: defenderBody.stats,
         iqSkills: [],
         typeless: false,
+        // Smack Down's Grounded (doc 83 §3.11): Levitate and a Flying type
+        // lose their footing against Ground, as `strikeDamageContext` says.
+        ...(inputs.grounded ? { defenderGrounded: true } : {}),
     });
 
     const flat = rule === 'fixed' || rule === 'ohko';
     const layers: LandedDamageLayers = {
         flat,
-        burnWeakened: pmdMove.category === 'Physical' && inputs.burned
-            && !hasActiveAbility(attackerBody, 'Guts'),
+        // The paper attacker carries the burn the inputs asked for.
+        burnWeakened: burnWeakens(attackerBody, pmdMove),
         enemyTuning: foeAttacks
             ? { range: pmdMove.range ?? 'front-1', isBoss: inputs.foe === 'boss', isRaidBoss: inputs.foe === 'raid', attackerHpFraction: 1, attackerLevel: attacker.level }
             : null,
-        screenScalar: flat ? 1 : screenScalarFor(defenderBody, pmdMove.category, attackerBody),
+        // A screen breaker (Brick Break) takes the screen off before its hit lands.
+        screenScalar: flat || breaksScreens ? 1 : screenScalarFor(defenderBody, pmdMove.category, attackerBody),
         floorScalar: 1,
+        wideOpenScalar: flat ? 1 : wideOpenScalarFor(defenderBody),
     };
     const rolls = engine.damageRolls.map(roll => landedDamage(roll, layers));
 
@@ -434,6 +449,8 @@ export function matchupFragment(inputs: CalcInputs): string {
     if (inputs.critical) params.set('c', '1');
     if (inputs.burned) params.set('b', '1');
     if (inputs.screen) params.set('r', '1');
+    if (inputs.wideOpen) params.set('o', '1');
+    if (inputs.grounded) params.set('g', '1');
     return `${CALCULATOR_SECTION_ID}?${params.toString()}`;
 }
 
@@ -472,5 +489,7 @@ export function inputsFromFragment(fragment: string): CalcInputs | null {
         critical: params.get('c') === '1',
         burned: params.get('b') === '1',
         screen: params.get('r') === '1',
+        wideOpen: params.get('o') === '1',
+        grounded: params.get('g') === '1',
     };
 }

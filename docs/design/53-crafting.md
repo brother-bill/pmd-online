@@ -278,8 +278,8 @@ plant fiber. A cave brings home stone and iron ore.
 **Where the theme comes from.** `DungeonDef.themeTags`
 (`dungeon-registry.ts:116`) is a list over the 19-member `ThemeTag` union
 (`:18-37`). It already drives spawn tables, weather (`:249`, `:264-273`),
-music (`music-registry.ts:230`) and secondary terrain
-(`secondary-terrain.config.ts:33-38`). All 104 registry dungeons carry at
+music (`music-registry.ts:230`) and, until 2026-12-19, secondary terrain
+(now read from the tileset, `secondary-terrain.config.ts`). All 104 registry dungeons carry at
 least one tag, and many carry two. Raids inherit their source dungeon's tags
 (`raid-config.ts:65-73`).
 

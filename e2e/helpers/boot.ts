@@ -1,16 +1,18 @@
 import type { Locator, Page } from '@playwright/test';
 import {
     enterDungeon,
-    bootToHub as captureBootToHub,
     playFromMenu as capturePlayFromMenu,
 } from '@singularity/pmd-capture/automation';
 import type { BootOptions } from '@singularity/pmd-capture/automation';
+import { openApp } from './boot-stall';
+
+// The library's `openApp`, bounded, with a report of a boot that stalled (#7315).
+export { openApp };
 
 // Keep existing e2e imports stable; the shared library owns the implementation.
 export {
     DEFAULT_STARTER,
     type BootOptions,
-    openApp,
     HUB_ASSET,
     DUNGEON_ASSETS,
     assetsReachable,
@@ -43,9 +45,14 @@ export {
  */
 export const HUB_ENTRY_BEATS = ['square.pond', 'act1.awakening', 'act1.tutorial', 'square.chat-intro'] as const;
 
-/** The library's `bootToHub`, spending THIS suite's `HUB_ENTRY_BEATS` unless a spec passes its own. */
-export function bootToHub(page: Page, opts: BootOptions = {}): Promise<void> {
-    return captureBootToHub(page, { ...opts, beats: opts.beats ?? HUB_ENTRY_BEATS });
+/**
+ * The library's `bootToHub` (its `openApp`, then `playFromMenu`), on THIS
+ * file's `openApp` and spending THIS suite's `HUB_ENTRY_BEATS` unless a spec
+ * passes its own.
+ */
+export async function bootToHub(page: Page, opts: BootOptions = {}): Promise<void> {
+    await openApp(page, opts.params ?? {});
+    await playFromMenu(page, opts);
 }
 
 /** The library's `playFromMenu`, spending THIS suite's `HUB_ENTRY_BEATS` unless a spec passes its own. */

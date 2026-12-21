@@ -1,6 +1,7 @@
 import { movementCornersClear, movementWallBlocker, reachFor } from './movement-corners';
 import type { Direction8 } from '../../../../shared/types/grid';
 import {
+    answersWithStrike,
     calculatePMDDamage,
     calcPMDTypeEffectiveness,
     eosMoveAiWeight,
@@ -18,7 +19,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
 import { traversalOf } from './terrain-traversal';
-import { RangeResolver, passesWallCorner } from './range-resolver';
+import { RangeResolver, liveMoveReach, passesWallCorner } from './range-resolver';
 import {
     iqEfficiencyExpert,
     iqExpGoGetter,
@@ -186,6 +187,18 @@ type GrantedState = StatusType | 'decoy';
  * which is how G4b (Leech Seed, Taunt, Encore, Attract) and G4c's Ingrain,
  * Torment and Disable are known here without being named here.
  */
+/**
+ * The self-cast state a defensive or reactive move lays on this board
+ * (`DEFENSIVE_STATUS_MOVES`), or undefined. Shell Trap lays its trap only
+ * where one can be sprung (`trapsSpring`, doc 83 §3.15); anywhere else (a
+ * party floor, the Colosseum, no board) it is the strike it casts as.
+ */
+function selfStateOnBoard(moveName: string, context: TurnEngineContext | undefined): StatusType | undefined {
+    const state = DEFENSIVE_STATUS_MOVES[moveName];
+    if (state && answersWithStrike(moveName) && context?.trapsSpring?.() !== true) return undefined;
+    return state;
+}
+
 function grantedStateOf(moveName: string): GrantedState | null {
     const defensive = DEFENSIVE_STATUS_MOVES[moveName];
     if (defensive) return defensive;
@@ -239,6 +252,10 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
                 ? BALANCE.aiReactiveScoreMatched
                 : BALANCE.aiReactiveScoreUnmatched,
         metalBurst: () => BALANCE.aiReactiveScoreMatched,
+        // Shell Trap's trap holds until the user's next turn, and only a foe
+        // next to it can spring it, by any physical move or the regular
+        // attack, which every foe has (doc 83 §3.15).
+        shellTrap: s => (s.nearest <= 1 ? BALANCE.aiReactiveScoreMatched : BALANCE.aiReactiveScoreUnmatched),
         // A free body between you and the foe — worth most when the foe is
         // already on top of you, still worth something while it closes.
         decoy: s =>
@@ -335,6 +352,12 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // Charged (#6486, part 21): Wind Power and Electromorphosis lay it,
         // never a move (the move Charge only raises a stage here).
         charged: undefined,
+        // Wide Open (doc 83 §3.11): Glaive Rush lays it on its own user as
+        // the price of a damaging move, never a cast there is a weight for.
+        wideOpen: undefined,
+        // Grounded (doc 83 §3.11): Smack Down and Thousand Arrows lay it as
+        // a damaging move's rider, never a cast there is a weight for.
+        grounded: undefined,
 
         // The last three (doc 30 §1.1). Smokescreen, Worry Seed and Embargo
         // are plain afflictions aimed at a foe, and scored as the plain ones
@@ -383,6 +406,8 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
                 : 0,
         destinyBond: s => scoreIfAnyTargetLacks(s, 'destinyBond', BALANCE.aiStatusMoveScore),
         healBlock: undefined,
+        // Throat Chop rides a damaging move only; no status move lays it.
+        throatChop: undefined,
 
         // ─── Doc 83 §3.14: the team guards ───
         // Each turns one kind of move from the team in the room, so each is
@@ -1302,7 +1327,7 @@ export class EnemyAI {
                     if (dx !== 0 && dy !== 0) {
                         let moveCutsCorners = false;
                         try {
-                            moveCutsCorners = passesWallCorner(getPMDMove(bestMove), 'ai');
+                            moveCutsCorners = passesWallCorner(liveMoveReach(bestMove, getPMDMove(bestMove), entity, context), 'ai');
                         } catch {
                             /* default false */
                         }
@@ -1503,7 +1528,7 @@ export class EnemyAI {
         return entity.moves.some(moveName => {
             if (context.canEntityUseMove?.(entity.id, moveName) === false) return false;
             try {
-                return passesWallCorner(getPMDMove(moveName), 'ai');
+                return passesWallCorner(liveMoveReach(moveName, getPMDMove(moveName), entity, context), 'ai');
             } catch {
                 return false;
             }
@@ -2335,7 +2360,7 @@ export class EnemyAI {
             // — spend the turn on yourself — and because its whole weighting
             // is about the distance to the nearest foe, which this branch is
             // the only one that consults.
-            const state = SELF_SETUP_MOVES[moveName] ?? DEFENSIVE_STATUS_MOVES[moveName] ?? null;
+            const state = SELF_SETUP_MOVES[moveName] ?? selfStateOnBoard(moveName, context) ?? null;
             if (!state || this.setupAlreadyUp(entity, state, context)) continue;
             if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
             const share = STATUS_MOVE_SCORING[state]?.(situation) ?? 0;
@@ -2494,7 +2519,7 @@ export class EnemyAI {
         const gen = pmdGenerations.get(9);
         let best: { category: 'Physical' | 'Special'; score: number } | null = null;
         for (const moveName of entity.moves) {
-            if (DEFENSIVE_STATUS_MOVES[moveName]) continue;
+            if (selfStateOnBoard(moveName, context)) continue;
             if (context.canEntityUseMove?.(entity.id, moveName) === false) continue;
             let move;
             try {
@@ -2536,7 +2561,10 @@ export class EnemyAI {
                 continue;
             }
 
-            if (move.range === 'front-1' || move.range === 'self') continue;
+            // The floor's reach, not the row's: Grassy Glide on Grassy
+            // Terrain is a dash (`liveMoveReach`).
+            const range = liveMoveReach(moveName, move, entity, context).range;
+            if (range === 'front-1' || range === 'self') continue;
             if (move.category === 'Status') continue;
             // BP cap by dungeon level (balance.config.ts): capped-out moves are
             // treated as unknown so early dungeons feel like early dungeons.
@@ -2833,7 +2861,11 @@ export class EnemyAI {
         context: TurnEngineContext,
         isWalkable: (pos: GridPosition) => boolean,
     ): boolean {
-        if (isAdjacent(entity.position, target.position) && !passesWallCorner(move, 'ai') && !this.diagonalClear(entity, target, isWalkable)) {
+        if (
+            isAdjacent(entity.position, target.position) &&
+            !passesWallCorner(liveMoveReach(moveName, move, entity, context), 'ai') &&
+            !this.diagonalClear(entity, target, isWalkable)
+        ) {
             return false;
         }
         const facing = entity.direction;
@@ -2984,8 +3016,10 @@ export class EnemyAI {
     ): boolean {
         // Counter / Mirror Coat / Metal Burst keep a damaging category
         // (it is the category they answer), but casting one deals
-        // nothing: they are scored as the self-cast states they are.
-        const reactiveState = move.category !== 'Status' ? DEFENSIVE_STATUS_MOVES[moveName] : undefined;
+        // nothing: they are scored as the self-cast states they are. Shell
+        // Trap is one too, where a trap can be sprung (`trapsSpring`);
+        // anywhere else it is the strike it casts as (doc 83 §3.15).
+        const reactiveState = move.category !== 'Status' ? selfStateOnBoard(moveName, context) : undefined;
         if (reactiveState) {
             if (!context || !this.setupAlreadyUp(entity, reactiveState, context)) {
                 statusMoves.push(moveName);
@@ -3435,7 +3469,7 @@ export class EnemyAI {
             } catch {
                 continue;
             }
-            if (move.category === 'Status' || DEFENSIVE_STATUS_MOVES[moveName]) continue;
+            if (move.category === 'Status' || selfStateOnBoard(moveName, context)) continue;
             if (moveDamageRule(move.id) === 'ohko') continue;
             // A partner never picks a self-KO move (doc 83 §4.5), its
             // finisher included.

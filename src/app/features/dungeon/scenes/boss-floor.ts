@@ -80,7 +80,7 @@ import type { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loade
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import type { DungeonStateManager } from '../lib/dungeon-state';
 import { runFloorLootKey } from '../lib/run-loot-key';
-import { bossRecruitChance, bossRecruitRoll, rankForRp } from '../lib/progression';
+import { bossOfferOpen, bossRecruitChance, bossRecruitRoll, rankForRp } from '../lib/progression';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
 import { keeperCastOf, keeperSceneAnimations, keeperShapeAnimations, keeperStageAnimationsOf } from './cutscene-assets';
@@ -1519,8 +1519,8 @@ export class BossFloor {
      * Does the boss in spawn slot `i` (or a crew member rolled under its
      * place in the crew) wear the shiny coat? Pit trials guard SHINY
      * legendaries (guaranteed prize); story bosses roll
-     * BALANCE.shinyBossChance from the run seed under this visit's contents
-     * salt — a pure hash, not the shared rng stream, so every party member
+     * BALANCE.shinyBossChance from the run seed under this visit's coat
+     * salt, which a resume keeps (owner 2026-12-19) — a pure hash, not the shared rng stream, so every party member
      * (who all hold the starter's salt) sees the same coat no matter when
      * their boss floor builds, while a shared expedition code cannot promise
      * one (`floor-contents.ts`, owner 2026-12-10). A legendary story boss
@@ -3562,15 +3562,18 @@ export class BossFloor {
     }
 
     /**
-     * Boss revisit recruitment (doc 03 §2): 20% base, unique per species. A
-     * shiny guardian skips the roll and always asks, and joins in its shiny
-     * coat (owner, 2026-12-06, #5810): a boss cannot be rescued, so a failed
-     * roll lost the shiny for good. Still a revisit only, still one per
-     * species, still refused on a full roster.
+     * Boss revisit recruitment (doc 03 §2): 20% base. A shiny guardian skips
+     * the roll and always asks, and joins in its shiny coat (owner,
+     * 2026-12-06, #5810): a boss cannot be rescued, so a failed roll lost the
+     * shiny for good. Still a revisit only, still refused on a full roster.
+     *
+     * Owning one already (owner, 2026-12-20, #7036): solo, the boss asks
+     * anyway, in either coat. In a party, a member who already has one is
+     * not asked and the log says why, and the members without one are. The
+     * roll stays shared; only who is asked differs per client.
      */
     async maybeRecruitBoss(def: DungeonDef): Promise<void> {
         if ((def.boss.count ?? 1) > 1) return; // swarm gimmicks aren't recruitable
-        if (await this.host.saveService.hasBossRecruit(def.boss.species)) return;
         const shiny = this.guardianShiny;
         const profile = await this.host.saveService.getProfile();
         const leader = await this.host.saveService.getLeader();
@@ -3584,6 +3587,18 @@ export class BossFloor {
         // The coat is the same hash on every screen too, so a shiny asks
         // everyone.
         if (!shiny && bossRecruitRoll(this.host.run.runSeed(), def.id) >= bossRecruitChance(mods)) return;
+
+        // Checked after the roll, so the line below only appears when the
+        // boss would otherwise have asked. "In a party" is the run's
+        // entrants, the list the raid pick and the boss HP scaling read.
+        const inParty = this.host.session.isActive() && entrantPeers(this.host.session.peers()).length > 0;
+        const owned = await this.host.saveService.hasBossRecruit(def.boss.species);
+        if (!bossOfferOpen({ owned, inParty })) {
+            this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.boss-owned-party', {
+                name: def.boss.species,
+            });
+            return;
+        }
 
         // Roster cap (doc 28 §4). Refused BEFORE the offer, and the offer is
         // not consumed: declining writes nothing, so a boss that couldn't fit

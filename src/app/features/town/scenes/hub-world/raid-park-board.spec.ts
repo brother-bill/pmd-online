@@ -240,6 +240,7 @@ describe('home with a parked raid: the board comes before any rescue thank-you',
             },
         });
         (hub['save'] as unknown as Record<string, unknown>)['ensureCampLedger'] = async () => {};
+        (hub['save'] as unknown as Record<string, unknown>)['pruneFreedPokemonRecords'] = async () => 0;
         const enter = () => (HubWorldScene.prototype['performHubEntryFlow'] as (this: unknown) => Promise<void>).call(hub);
         return { order, enter };
     }

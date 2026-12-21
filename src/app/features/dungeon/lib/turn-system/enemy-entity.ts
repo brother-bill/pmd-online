@@ -64,6 +64,14 @@ export class EnemyEntity implements DungeonEntity {
     /** Ids it never attacks (`DungeonEntity.spares`): a story crew member's tell. */
     spares?: ReadonlySet<string>;
     isShiny = false;
+    /** A wild Spinda's spot seed (`DungeonEntity.spotSeed`). */
+    spotSeed?: number;
+    /**
+     * The floor's coat draw that made this wild shiny (`ShinyRoll.drawn`),
+     * on a salted floor only. A park records it once the shiny is knocked
+     * out (`PmdRunState.coatsTaken`), so a resume brings it back plain.
+     */
+    coatDraw?: number;
     /** A party ally's nickname (`DungeonEntity.nickname`); wilds never set it. */
     nickname?: string;
     /** A roster partner's team move ranks (`DungeonEntity.moveRanks`, doc 87); wilds never set it. */
@@ -73,8 +81,11 @@ export class EnemyEntity implements DungeonEntity {
     /** His own ring tile, to walk back to after a swap (`DungeonEntity.shopPost`). */
     shopPost?: GridPosition;
     /**
-     * Mega forme suffix. Never set on a party ally: only the leader Mega
-     * Evolves (owner, 2026-12-04), and the leader is a `PlayerEntityAdapter`.
+     * Mega forme suffix, set only on a party ally. Only the leader Mega
+     * Evolves, but the Mega stays on its member for the expedition (owner,
+     * 2026-12-20): a member that Mega Evolved while it led is still Mega as
+     * an ally (`carriedMega`), until its stone comes off
+     * (`endMegaIfStoneGone`). A foe is never Mega.
      */
     megaForme?: string;
     /** The forme a move switched a party ally into (`DungeonEntity.formeSpecies`); never set on a foe. */
@@ -846,7 +857,8 @@ export class EnemyEntity implements DungeonEntity {
         const oldShadow = this.shadow;
         if (!old?.scene) return;
         this.clearPendingIdle();
-        driver.setAccessories?.(this.animationDriver.getAccessories?.() ?? []);
+        // The look's nudges come along with its pieces (parent #7316).
+        driver.setAccessories?.(this.animationDriver.getAccessories?.() ?? [], this.animationDriver.getAccessoryFit?.());
         driver.setShadowTone?.(this.ally ? 'team' : 'plain');
         const { sprite, shadow } = driver.initSprites(old.x, old.y);
         this.animationDriver = driver;

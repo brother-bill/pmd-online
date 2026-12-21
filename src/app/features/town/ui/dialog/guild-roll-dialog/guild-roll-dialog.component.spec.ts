@@ -297,6 +297,8 @@ describe('GuildRollDialogComponent (doc 87 §6)', () => {
             text('story.guild_roll.emblem.label', { shape: 'Shield', primary: 'Navy', symbol: 'Beacon', secondary: 'Gold' }),
         );
         expect(el.textContent).toContain(text('story.guild_roll.card.rescues'));
+        // The count's label says what it counts (Discord 2026-12-18): every paid board SOS, codes left out.
+        expect(el.querySelector('.rescues-note')!.textContent!.trim()).toBe(text('story.guild_roll.card.rescues-note'));
         expect(el.textContent).toContain(text('story.player-card.badges.sos-rescuer.name'));
         // A badge this build does not know is left out, never shown raw.
         expect(el.textContent).not.toContain('from-the-future');

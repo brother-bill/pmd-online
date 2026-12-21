@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
-import { FakeCollection } from '../database/database.testing';
+import { FakeCollection, withFakeLocal } from '../database/database.testing';
 import type { PmdProfile, PmdRosterEntry } from '../database/database.service';
 import { TOWN_LOOK_SETTING, hasTownLook, townLookIdOf } from './town-look';
 
@@ -34,7 +34,7 @@ function setup(roster: PmdRosterEntry[], settings?: PmdProfile['settings']) {
         updatedAt: '2026-11-01T00:00:00.000Z',
         ...(settings ? { settings } : {}),
     } as PmdProfile;
-    const collections = {
+    const collections = withFakeLocal({
         pmdRoster: new FakeCollection<PmdRosterEntry & Record<string, unknown>>(
             'id',
             roster as (PmdRosterEntry & Record<string, unknown>)[],
@@ -47,7 +47,7 @@ function setup(roster: PmdRosterEntry[], settings?: PmdProfile['settings']) {
         pmdMissions: new FakeCollection('id', []),
         pmdTownRecords: new FakeCollection('id', []),
         pmdUnlockLedger: new FakeCollection('id', []),
-    };
+    });
     TestBed.configureTestingModule({
         providers: [
             {

@@ -247,6 +247,7 @@ type LoadState = 'loading' | 'ready' | 'error';
                     <div class="fact"><dt>{{ t(row.key) }}</dt><dd>{{ row.count }}</dd></div>
                     }
                 </dl>
+                <p class="note rescues-note">{{ t('story.guild_roll.card.rescues-note') }}</p>
 
                 <h4 class="sub-title">{{ t('story.guild_roll.card.roster') }}</h4>
                 <ul class="roster">

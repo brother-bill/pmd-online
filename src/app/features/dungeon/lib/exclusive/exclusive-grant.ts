@@ -1,0 +1,48 @@
+/**
+ * Putting the bag hook's answer on a body (doc 88 §3, EX-1b).
+ *
+ * Each body records what the bag gave it (`EntityStats.exclusiveGrant`), so
+ * the grant is applied as a DIFFERENCE from that record: applying the same
+ * grant twice changes nothing, and an item that left the bag comes off by
+ * exactly what it gave. The record lives on the stats it changed, so every
+ * carry that copies the stats (the stairs, a leader switch, a mega or forme
+ * change) copies the record with them, and a body rebuilt from its species
+ * starts with neither.
+ *
+ * - The four combat stats go up as a held item's bonus does
+ *   (`TurnEngine.applyHeldStatBonuses`): the stat itself, and the
+ *   `combatBonuses` record a floor host reads (`addCombatBonus`).
+ * - Max HP: `maxHp` and `hp` go up together (`applyPermanentBoosts`' rule).
+ *   A body that is down stays at 0 HP, so a grant never stands anyone up.
+ *   Coming off, `hp` is held to the new maximum.
+ */
+import { addCombatBonus } from '../turn-system/combat-bonus';
+import type { EntityStats } from '../turn-system/entity-types';
+import { EXCLUSIVE_GRANT_STATS, type ExclusiveGrant } from './exclusive-bag-hook';
+
+/**
+ * Bring `stats` from the grant it records to `grant`. Returns whether any
+ * stat moved.
+ */
+export function applyExclusiveGrant(stats: EntityStats, grant: ExclusiveGrant): boolean {
+    const had = stats.exclusiveGrant ?? {};
+    let changed = false;
+    const kept: Partial<Record<keyof ExclusiveGrant, number>> = {};
+    for (const stat of EXCLUSIVE_GRANT_STATS) {
+        const amount = grant[stat] ?? 0;
+        if (amount) kept[stat] = amount;
+        const delta = amount - (had[stat] ?? 0);
+        if (!delta) continue;
+        changed = true;
+        if (stat === 'maxHp') {
+            stats.maxHp += delta;
+            if (delta < 0) stats.hp = Math.min(stats.hp, stats.maxHp);
+            else if (stats.hp > 0) stats.hp += delta;
+        } else {
+            stats[stat] += delta;
+            addCombatBonus(stats, stat, delta);
+        }
+    }
+    if (changed) stats.exclusiveGrant = Object.keys(kept).length > 0 ? kept : undefined;
+    return changed;
+}

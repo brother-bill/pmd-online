@@ -72,6 +72,14 @@ describe('parkedRunResume', () => {
         expect(parkedRunResume(parked(), 4)).not.toHaveProperty('storyGuest');
     });
 
+    it('carries the floors\' coat salt and the shinies knocked out, and nothing for a row from before (owner 2026-12-19)', () => {
+        const resume = parkedRunResume(parked({ coatSalt: 0x51a7, coatsTaken: [1, 5] }), 4);
+        expect(resume.coatSalt).toBe(0x51a7);
+        expect(resume.coatsTaken).toEqual([1, 5]);
+        expect(parkedRunResume(parked({ coatSalt: 9, coatsTaken: [] }), 4)).not.toHaveProperty('coatsTaken');
+        expect(parkedRunResume(parked(), 4)).not.toHaveProperty('coatSalt');
+    });
+
     it('a resumed raid arms the run money too', async () => {
         TestBed.configureTestingModule({});
         const run = TestBed.inject(DungeonRunService);

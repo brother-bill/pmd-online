@@ -34,7 +34,7 @@ import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
 import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
 import { ONLINE_PLAY_GATE } from '../../../core/services/online/online-play-gate';
 import { clockSettled } from './nostr-clock';
-import { parseAccessoryIds } from '../../../shared/config/accessories.config';
+import { normalizeAccessoryLook } from '../../../shared/config/accessories.config';
 import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, isDevMode, signal, untracked, type Provider } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '../../../../environments/environment';
@@ -249,6 +249,7 @@ import { parseKitchenMessage } from '../../restaurant/services/kitchen-transport
 import { KITCHEN_ACTIONS } from '../../restaurant/lib/kitchen/kitchen-protocol';
 import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { megaFormeFor } from '../../../shared/lib/sprites/sprite-variant';
+import { spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
 import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../../shared/lib/grid/heading';
 import { createRosterStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import {
@@ -529,6 +530,17 @@ export interface PeerPresence {
      */
     lk?: number;
     /**
+     * The leader's Spinda spot seed (doc 94 §7, `spot-seed.ts`): the 32-bit
+     * number its own spot pattern is painted from; 0 / absent = not a Spinda
+     * (or stock art). IDENTITY, like `shiny`: read off the roster by
+     * `loadLocalIdentity` (`spotSeedOf`), never patched by a scene. Every
+     * ghost reads it through `peerSpriteVariant`, which draws it only on a
+     * Spinda, and a change rebuilds the ghost (`peerSpriteIdentity`).
+     * Party-only for now: not a `WORLD_PRESENCE_KEYS` entry, so Zosma
+     * strangers see stock spots.
+     */
+    sp?: number;
+    /**
      * The leader's moveset, comma-joined move names ('' = none/unknown).
      * Party-only (never a `WORLD_PRESENCE_KEYS` entry): teammates preload
      * its particle sheets when the ghost spawns, so the first cast of a move
@@ -712,6 +724,8 @@ interface PresencePayload {
     shiny: number;
     /** The body's look, alt n (0 = usual colors; identity — see PeerPresence.lk). */
     lk: number;
+    /** The leader's Spinda spot seed (0 = none; identity — see PeerPresence.sp). */
+    sp: number;
     /** The leader's held-stone forme in town ('' = base; see PeerPresence.tm). */
     tm: string;
     /** The leader's moves, comma-joined ('' = none) — see PeerPresence.mvs. */
@@ -1124,6 +1138,7 @@ export class PartySessionService {
         hi: '',
         shiny: 0,
         lk: 0,
+        sp: 0,
         tm: '',
         mvs: '',
         wab: '',
@@ -1728,7 +1743,8 @@ export class PartySessionService {
         // wait is over (`boundIceGathering`, see `trickleIce` below).
         const watched = this.eventLog.peerConnectionClass();
         // Outermost, the link's own upkeep: a ping that skips the game's
-        // queue and one ICE restart for a relayed link (`upkeepPeerLinks`).
+        // queue, one ICE restart for a relayed link, and one for a link that
+        // drops, before Trystero closes it (`upkeepPeerLinks`).
         const bounded = watched && boundIceGathering(watched, {
             capMs: BALANCE.partyIceGatherCapMs,
             extendedCapMs: BALANCE.partyIceGatherExtendedCapMs,
@@ -1737,6 +1753,8 @@ export class PartySessionService {
         const observed = bounded && upkeepPeerLinks(bounded, {
             restartAfterMs: BALANCE.partyIceRestartAfterMs,
             restartTimeoutMs: BALANCE.partyIceRestartTimeoutMs,
+            dropRestartTimeoutMs: BALANCE.partyIceDropRestartTimeoutMs,
+            dropRestartHoldMs: BALANCE.partyIceDropRestartHoldMs,
             sink: this.eventLog.linkUpkeepSink,
         });
         const testIce = this.testIceServers;
@@ -1898,7 +1916,7 @@ export class PartySessionService {
             const next = new Map(this._peers());
             next.set(context.peerId, {
                 ...parsed,
-                accessories: parseAccessoryIds(parsed.accessories).join(','),
+                accessories: normalizeAccessoryLook(parsed.accessories),
                 peerId: context.peerId, lastSeen: Date.now(),
             });
             this._peers.set(next);
@@ -2946,7 +2964,7 @@ export class PartySessionService {
                 next ??= new Map(current);
                 next.set(peerId, {
                     ...parsed,
-                    accessories: parseAccessoryIds(parsed.accessories).join(','),
+                    accessories: normalizeAccessoryLook(parsed.accessories),
                     peerId,
                     // The relay tick's place on its grid, not our receive time.
                     lastSeen: at,
@@ -3552,7 +3570,7 @@ export class PartySessionService {
         } else if (patch.dir !== undefined && isDirection8(patch.dir)) {
             next.hd = dir8ToHeading(patch.dir);
         }
-        next.accessories = parseAccessoryIds(next.accessories).join(',');
+        next.accessories = normalizeAccessoryLook(next.accessories);
         if (next.location !== 'zone') next.zoneId = '';
         // Doc 69 §8.1: a dungeon id only underground, a place key only above.
         if (next.location !== 'dungeon' || !isPresenceSlug(next.dungeonId)) next.dungeonId = '';
@@ -4515,7 +4533,7 @@ export class PartySessionService {
 }
 
 /** The presence fields that draw a body: who, and in which coat. */
-type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'tm'>;
+type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'sp' | 'tm'>;
 
 /** The body for each side of the dungeon door. */
 interface PresenceLooks {
@@ -4537,6 +4555,7 @@ function presenceLookOf(entry: PmdRosterEntry | undefined): PresenceLook {
         species: entry?.species ?? 'Unknown',
         shiny: entry?.shiny === true ? 1 : 0,
         lk: entry?.look ?? 0,
+        sp: (entry ? spotSeedOf(entry) : null) ?? 0,
         tm: megaFormeFor(entry, 'held-stone')?.forme ?? '',
     };
 }

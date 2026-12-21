@@ -116,8 +116,10 @@ describe('the Status panel', () => {
             // Status: the burn, its clock and its two numbers.
             expect(body).toContain('Burn');
             expect(body).toContain('5 turns left');
-            expect(body).toContain(`${BALANCE.statusDot.burn.damage} HP every`);
-            expect(body).toContain(`x${BALANCE.burnPhysicalScalar}`);
+            expect(body).toContain(
+                `${BALANCE.statusDot.burn.damage} HP next turn, then every ${BALANCE.statusDot.burn.everyTurns} turns.`,
+            );
+            expect(body).toContain(`Every hit it lands deals about x${Math.round(BALANCE.burnDamageScalar * 100) / 100}.`);
             // Weather: the chip and its cadence, from the same knobs the
             // engine ticks with (#5509 moved the cadence under regen's).
             expect(body).toContain(

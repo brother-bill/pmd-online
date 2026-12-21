@@ -102,8 +102,10 @@ export class StageSetCamera {
     private releasing = false;
 
     constructor(options: StageSetCameraOptions) {
+        // Every config is a shipped constant, held by `validateStageSetCameraConfig`
+        // in the spec (each caller's config listed there), not checked here:
+        // the camp's chunk has no room for the check (`camp-3d-chunk.spec.ts`).
         this.config = options.config ?? STAGE_SET_CAMERA;
-        validateConfig(this.config);
         this.reducedMotion = options.reducedMotion;
         this.startStop = this.config.stops.indexOf(this.config.startAzimuth);
         this.playerStop = this.startStop;
@@ -348,8 +350,13 @@ export class StageSetCamera {
     }
 }
 
-/** Refuse a config the camera could not keep its promises with. */
-function validateConfig(config: StageSetCameraConfig): void {
+/**
+ * Refuse a config the camera could not keep its promises with. Not called at
+ * run time: `stage-set-camera.spec.ts` runs it over every config that a
+ * camera built in the app passes, and fails a caller it does not
+ * list, so a bad config fails the unit suite instead of a player's view.
+ */
+export function validateStageSetCameraConfig(config: StageSetCameraConfig): void {
     const { stops } = config;
     if (stops.length === 0) throw new RangeError('StageSetCamera: no azimuth stops');
     stops.forEach((stop, i) => {

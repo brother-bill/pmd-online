@@ -680,6 +680,28 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * was: Levitate's footing, Klutz's held-item gate (read off the body's own
  * abilities) and the floor's weather and terrain. None of these draws.
  *
+ * ## Neutralizing Gas
+ *
+ * While a holder stands anywhere on the floor (as Damp does), every other
+ * body's abilities do nothing, on both sides (`suppressOtherAbilities`).
+ * It goes through the door Gastro Acid and Mold Breaker take:
+ * `activeAbilities` (ability-engine.ts) reads `abilitiesNeutralized`
+ * (held-abilities.ts), so every rule and the damage context hear it. The
+ * holder's own abilities work, and so does an ability bound to a species or
+ * form (`UNSWAPPABLE_ABILITIES`). The state is the floor's: the turn engine
+ * owns one cloud a floor, naming the bodies there that hold the ability,
+ * and hands it to every body on the floor (`TurnEngine.settleNeutralizingGas`)
+ * as the floor begins (before the weather roll, Pickup, Screen Cleaner and
+ * the terrain setters, so a suppressed Drizzle or Surge sets nothing), as a
+ * body arrives (`addEnemy`) or leaves (`removeEntity`), after an ability
+ * swap (`changeAbilities`) and as each round begins. Whether a holder's gas
+ * is on is read when asked: one that faints or takes Gastro Acid lets the
+ * others' abilities back at once. A holder that turns up partway through a
+ * floor leaves the weather and terrain as they were, as a copied weather
+ * ability does. On a party floor each screen works it out from the bodies it
+ * sees, a teammate's mirror among them (its abilities ride its combat
+ * sheet), with no wire field of its own. It reads no RNG.
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
  * lists them by name as not implemented yet. None of them is Explorers of
@@ -886,6 +908,12 @@ export type PMDAbilityMechanic =
     | { kind: 'unburdenSpeed' }
     /** No explosion resolves while the holder stands on the floor (Damp). */
     | { kind: 'suppressExplosions' }
+    /**
+     * While the holder stands anywhere on the floor, every other body's
+     * abilities do nothing, but for one bound to its species or form
+     * (Neutralizing Gas). See "Neutralizing Gas" in the header. Reads no RNG.
+     */
+    | { kind: 'suppressOtherAbilities' }
     /** Casting a move leaves the holder unable to act next turn (Truant). */
     | { kind: 'pauseAfterMove' }
     /** Sleeping entities within `radius` bleed every turn (Bad Dreams). */
@@ -1978,7 +2006,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Guts: {
         name: 'Guts',
-        description: 'While it has a harmful status, its physical hits deal double damage, and a burn does not weaken them.',
+        description: 'While it has a harmful status, its physical hits deal double damage, and a burn does not weaken any of its hits.',
         mechanic: { kind: 'smogonDamage' },
     },
     'Huge Power': {
@@ -2535,6 +2563,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     'Mega Launcher': {
         name: 'Mega Launcher',
         description: 'Its pulse moves, such as Dark Pulse and Aura Sphere, deal 1.5 times their damage.',
+        mechanic: { kind: 'smogonDamage' },
+    },
+    // Gallade's second ability since #7033 (today's pair for Gen 1-4).
+    Sharpness: {
+        name: 'Sharpness',
+        description: 'Its slicing moves, such as Leaf Blade and Night Slash, deal 1.5 times their damage.',
         mechanic: { kind: 'smogonDamage' },
     },
     'Sheer Force': {
@@ -3376,6 +3410,12 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
             kind: 'declined',
             reason: 'Its type comes from a held Memory, and this game has no Memory items to hold. The damage calculator also types a body from its species, so a held type could not reach a damage roll.',
         },
+    },    // ─── Neutralizing Gas (#7033): Koffing and Weezing's second ability ───
+    'Neutralizing Gas': {
+        name: 'Neutralizing Gas',
+        description:
+            "While it is anywhere on the floor, the abilities of every other Pokémon there, on both sides, do nothing: a foe's Intimidate no longer weakens a physical hit, and a Pokémon with Levitate is hit by Ground-type moves. Its own abilities still work, and so does an ability that belongs to a species or form, such as Stance Change, Schooling or Disguise. When it faints or leaves the floor, the others' abilities work again at once. When a floor begins with it there, the others' weather and terrain abilities, such as Drizzle or Electric Surge, set nothing; when it turns up partway through a floor, the weather and terrain already there stay. What a Pokémon's abilities did as it was built stays as it was: Levitate still carries it over water and lava. On a party floor it works the same way, on any player's team or on the wild side: each player's game reads it from the Pokémon it sees.",
+        mechanic: { kind: 'suppressOtherAbilities' },
     },
 };
 

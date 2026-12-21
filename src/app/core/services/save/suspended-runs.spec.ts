@@ -185,6 +185,53 @@ describe('a suspended run on the wire', () => {
         expect(parkedRunOf({ ...base, dungeonId: TUTORIAL_SKIP_ACTIVITY })).toBeNull();
     });
 
+    describe('the floors\' coats a resume keeps (owner 2026-12-19, epic #85)', () => {
+        const record = (row: PmdRunState): SuspendedRunRecord => ({ ...suspendedRunState(row)!, slot: 1, storedAt: '2026-12-09T13:40:01.000Z' });
+        const base = {
+            dungeonId: 'sky-tower', floor: 3, belly: 80, loot: [], bag: [], slot: 1 as const,
+            suspendedAt: '2026-12-09T13:40:00.000Z', storedAt: '2026-12-09T13:40:01.000Z',
+        };
+
+        it('the coat salt and the shinies knocked out ride the server copy and come back whole', () => {
+            const { id: _id, updatedAt: _at, ...expected } = { ...SKY_TOWER, coatSalt: 0x51a7, coatsTaken: [0, 4] };
+            expect(parkedRunOf(record({ ...SKY_TOWER, coatSalt: 0x51a7, coatsTaken: [0, 4] }))).toEqual(expected);
+            expect(parkedRunOf(record(SKY_TOWER))).not.toHaveProperty('coatSalt');
+        });
+
+        it('what does not read is dropped, and a record with no seed of its own keeps no coats', () => {
+            for (const bad of [0, -1, 1.5, 0x80000000, '7']) {
+                expect(parkedRunOf({ ...base, detail: { runSeed: 5, coatSalt: bad } }), String(bad)).not.toHaveProperty('coatSalt');
+            }
+            for (const bad of [[-1], [1.5], ['0'], 'x', Array.from({ length: 257 }, (_, i) => i)]) {
+                expect(parkedRunOf({ ...base, detail: { runSeed: 5, coatsTaken: bad } }), JSON.stringify(bad)).not.toHaveProperty('coatsTaken');
+            }
+            expect(parkedRunOf({ ...base, detail: { coatSalt: 9, coatsTaken: [1] } })).not.toHaveProperty('coatSalt');
+            expect(parkedRunOf({ ...base, detail: { coatSalt: 9, coatsTaken: [1] } })).not.toHaveProperty('coatsTaken');
+        });
+
+        it('a detail over the bound leaves the knocked-out shinies with the floor\'s tiles, and keeps the salt', () => {
+            const state = suspendedRunState({
+                ...SKY_TOWER,
+                coatSalt: 0x51a7,
+                coatsTaken: [2],
+                lootedTiles: Array.from({ length: 4000 }, (_, i) => `${i},${i}`),
+            })!;
+            const detail = state.detail as Record<string, unknown>;
+            expect(detail['lootedTiles']).toBeUndefined();
+            expect(detail['coatsTaken']).toBeUndefined();
+            expect(detail['coatSalt']).toBe(0x51a7);
+        });
+
+        it('a device-to-device carry keeps both, and drops what does not read', () => {
+            const parked: PmdRunState = { ...SKY_TOWER, coatSalt: 77, coatsTaken: [3] };
+            const wire = JSON.parse(JSON.stringify({ suspendedRuns: suspendedRunsForBlob([parked]) })) as { suspendedRuns: unknown };
+            expect(blobSuspendedRuns(wire)).toEqual([parked]);
+            const malformed = carriedRunOf({ ...SKY_TOWER, coatSalt: 0, coatsTaken: [-2] });
+            expect(malformed).not.toHaveProperty('coatSalt');
+            expect(malformed).not.toHaveProperty('coatsTaken');
+        });
+    });
+
     describe('the story guest standing at the park (bug #7010)', () => {
         const guest = {
             id: 'story-guest-tyranitar',

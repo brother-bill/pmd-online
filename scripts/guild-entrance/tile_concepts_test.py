@@ -1,10 +1,12 @@
-"""Tests for tile_concepts.py's `ship`:
+"""Tests for tile_concepts.py's `ship` and `hall`:
 `${PYTHON:-python3} -m unittest scripts/guild-entrance/tile_concepts_test.py` (from apps/pmd-online).
 
 A tiny synthetic v5 export and sources, built in a temporary folder: a grass painting the size
 of the square, the lamp the banner is made from, three plants (one in the hole, one under the
 banner, one far off) and two colliders. Then the constants the art and the code share, read out
-of `square-guild-stairs.ts`, so the two cannot drift apart.
+of `square-guild-stairs.ts`, so the two cannot drift apart. For `hall`, a synthetic hall painting
+(the hall's dark, a brick back wall in the hall's own colors, a two-tone ladder at the real
+ladder's place) and the foot's numbers read out of `guild-hall-stair-foot.ts`.
 """
 
 import hashlib
@@ -27,6 +29,8 @@ import square_v5_atlas as atlas  # noqa: E402
 import tile_concepts as tc  # noqa: E402
 
 STAIRS_TS = os.path.join(HERE, '..', '..', 'src', 'app', 'features', 'town', 'scenes', 'hub-world', 'square-guild-stairs.ts')
+FOOT_TS = os.path.join(HERE, '..', '..', 'src', 'app', 'features', 'town', 'scenes', 'district', 'guild-hall-stair-foot.ts')
+LADDER = [(0xff, 0xe7, 0x2f), (0x7f, 0x5f, 0x27)]
 #: The synthetic lamp: its sheet's top-left, and its collider 4 px right and 45 down of it.
 LAMP_AT = (100, 60)
 LAMP_COLLIDER = [104, 105, 16, 8]
@@ -194,6 +198,120 @@ class SharedWithTheCode(unittest.TestCase):
     def test_the_first_step(self):
         x, y, w, h = tc.step_rect(0)
         self.assertEqual(self.const('SQUARE_V5_GUILD_STEP'), {'x': x, 'y': y, 'w': w, 'h': h})
+
+
+def make_hall(root: str) -> str:
+    """A 696x456 hall: the dark, a back wall from y 72 striped in every one of `HALL_COLORS`, and
+    the ladder (x 319 to 342, y 32 to 175) in two bamboo tones over both."""
+    walls = sorted({tc.rgb(h) for h in tc.HALL_COLORS.values()} | {(0xc7, 0x77, 0x2f), (0x67, 0x47, 0x2f)})
+    a = np.zeros((456, 696, 4), np.uint8)
+    a[...] = (*tc.rgb(tc.HALL_VOID), 255)
+    a[72:] = np.array(pattern(696, 456 - 72, walls))
+    a[32:176, 319:343] = np.array(pattern(24, 144, LADDER))
+    path = os.path.join(root, 'hall.png')
+    Image.fromarray(a).save(path)
+    return path
+
+
+class Hall(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp()
+        _, cls.src = make_inputs(cls.tmp)
+        cls.hall = make_hall(cls.tmp)
+        cls.out = os.path.join(cls.tmp, 'hall')
+        cls.plan = tc.ship_hall(cls.hall, cls.src, cls.out)
+        cls.sheet = np.array(Image.open(os.path.join(cls.out, tc.HALL_FOOT_KEY)).convert('RGBA'))
+        cls.painting = np.array(Image.open(cls.hall).convert('RGBA'))
+        x, y = cls.plan['at']
+        h, w = cls.sheet.shape[:2]
+        cls.laid = cls.painting.copy()
+        region = cls.laid[y:y + h, x:x + w]
+        opaque = cls.sheet[..., 3] == 255
+        region[opaque] = cls.sheet[opaque]
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_the_ladder_is_gone(self):
+        lx0, lx1 = tc.HALL_FOOT['ladder']
+        box = self.laid[32:176, lx0:lx1, :3].reshape(-1, 3)
+        self.assertFalse(any(tuple(p) in LADDER for p in box))
+        self.assertEqual(tc.hall_audit(self.hall, Image.fromarray(self.sheet), self.plan['at']), [])
+
+    def test_over_the_roof_it_is_the_dark_again(self):
+        lx0, lx1 = tc.HALL_FOOT['ladder']
+        self.assertTrue((self.laid[32:72, lx0:lx1, :3] == tc.rgb(tc.HALL_VOID)).all())
+
+    def test_every_pixel_is_opaque_or_clear_and_the_paintings_own(self):
+        self.assertTrue(set(np.unique(self.sheet[..., 3])) <= {0, 255})
+        own = set(map(tuple, self.painting[..., :3].reshape(-1, 3)))
+        laid = {tuple(p[:3]) for p in self.sheet.reshape(-1, 4) if p[3]}
+        self.assertTrue(laid <= own, laid - own)
+
+    def test_it_stays_in_the_alcove_beside_the_ladder(self):
+        x, y = self.plan['at']
+        ys, xs = np.nonzero(self.sheet[..., 3])
+        self.assertGreaterEqual(xs.min() + x, 316)
+        self.assertLessEqual(xs.max() + x, 345)
+        self.assertLessEqual(ys.max() + y, tc.HALL_FOOT['floor'] - 1)
+
+    def test_the_steps_rise_into_the_mouth_over_the_ladder(self):
+        lx0, lx1 = tc.HALL_FOOT['ladder']
+        mx, my, mw, mh = self.plan['mouth']
+        self.assertLessEqual(mx, lx0)
+        self.assertGreaterEqual(mx + mw, lx1)
+        self.assertEqual(my + mh, self.plan['steps'][-1][1])
+        self.assertEqual([s[3] for s in self.plan['steps']], [8] * len(tc.HALL_FOOT['widths']))
+        self.assertEqual(self.plan['steps'][0][1] + 8, tc.HALL_FOOT['floor'])
+
+    def test_it_is_the_same_sheet_every_run(self):
+        again = os.path.join(self.tmp, 'again')
+        tc.ship_hall(self.hall, self.src, again)
+        self.assertEqual(read(os.path.join(again, tc.HALL_FOOT_KEY)), read(os.path.join(self.out, tc.HALL_FOOT_KEY)))
+
+    def test_publish_names_the_key_and_hashes_it(self):
+        with open(os.path.join(self.out, 'publish.json'), encoding='utf-8') as f:
+            p = json.load(f)
+        self.assertEqual(p['new'], [tc.HALL_FOOT_KEY])
+        self.assertEqual(p['sha256'][tc.HALL_FOOT_KEY], hashlib.sha256(read(os.path.join(self.out, tc.HALL_FOOT_KEY))).hexdigest())
+        self.assertEqual(p['pixels_sha256'], hashlib.sha256(self.sheet.tobytes()).hexdigest())
+        self.assertEqual(p['inputs']['hall'], hashlib.sha256(read(self.hall)).hexdigest())
+
+    def test_it_refuses_another_painting(self):
+        other = os.path.join(self.tmp, 'other.png')
+        Image.new('RGBA', (100, 100)).save(other)
+        with self.assertRaises(ValueError):
+            tc.hall_foot(other, self.src)
+
+
+class HallSharedWithTheCode(unittest.TestCase):
+    """The art and `guild-hall-stair-foot.ts` place the same sheet over the same ladder."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(FOOT_TS, encoding='utf-8') as f:
+            cls.ts = f.read()
+
+    def block(self, name: str) -> str:
+        m = re.search(r'export const ' + name + r'\s*:\s*\w+\s*=\s*\{(.*?)\n\};', self.ts, re.S)
+        self.assertIsNotNone(m, f'{name} not found in guild-hall-stair-foot.ts')
+        return m.group(1)
+
+    def test_the_sheet(self):
+        b = self.block('GUILD_HALL_STAIR_FOOT')
+        f = tc.HALL_FOOT
+        self.assertIn(f"file: '{tc.HALL_FOOT_KEY}'", b)
+        nums = {k: int(v) for k, v in re.findall(r'\b(x|y|w|h)\s*:\s*(\d+)', b)}
+        self.assertEqual(nums, {'x': f['x0'], 'y': f['y0'], 'w': f['x1'] - f['x0'], 'h': f['y1'] - f['y0']})
+
+    def test_the_ladder(self):
+        m = re.search(r'export const GUILD_HALL_LADDER: MapRect = \{([^}]*)\}', self.ts)
+        self.assertIsNotNone(m)
+        nums = {k: int(v) for k, v in re.findall(r'(\w+)\s*:\s*(\d+)', m.group(1))}
+        lx0, lx1 = tc.HALL_FOOT['ladder']
+        self.assertEqual(nums, {'x': lx0, 'y': 32, 'w': lx1 - lx0, 'h': tc.HALL_FOOT['floor'] - 32})
 
 
 if __name__ == '__main__':

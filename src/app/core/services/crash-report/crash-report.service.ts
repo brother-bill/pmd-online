@@ -32,7 +32,7 @@ import {
     type ForeignSummary,
     type TallyStorage,
 } from './foreign-reports';
-import { ALWAYS_SENT_WHERES, expectedNetworkKind, type ExpectedNetworkKind } from './expected-network';
+import { ALWAYS_SENT_WHERES, expectedNetworkKind, sentFromEveryDevice, type ExpectedNetworkKind } from './expected-network';
 import { RecentErrorRing, type RecentClientError } from './recent-errors';
 
 export type { RecentClientError } from './recent-errors';
@@ -577,6 +577,8 @@ export class CrashReportService extends SharedCrashReportService {
      *  - An expected-network kind is counted in today's tally, always, and
      *    passes only on a sampled day and only the first time this session,
      *    tagged with its kind and `sample_rate` so a count scales back up.
+     *    One every device sends (`sentFromEveryDevice`) passes on any day,
+     *    `BALANCE.crashReportRepeatedDropsPerDay` times.
      *  - Anything else passes untouched.
      *
      * A caller that sends its own `captureMessage` (link health, which builds
@@ -586,13 +588,19 @@ export class CrashReportService extends SharedCrashReportService {
         const kind = expectedNetworkKind(where, message);
         if (!kind && ALWAYS_SENT_WHERES.includes(where)) return {};
         let sampled = false;
+        let countToday = 0;
         if (kind) {
             const recorded = this.foreignTally.recordExpected(kind, Date.now());
             sampled = recorded.sampled;
+            countToday = recorded.count;
             if (recorded.summary) this.sendDailySummary(recorded.summary);
         }
         if (level === 'info') return this.withhold(where, message, level, kind, 'info');
         if (!kind) return {};
+        if (sentFromEveryDevice(kind)) {
+            if (countToday > BALANCE.crashReportRepeatedDropsPerDay) return this.withhold(where, message, level, kind, 'sent enough today');
+            return { budget_kind: kind, sample_rate: '1' };
+        }
         if (!sampled) return this.withhold(where, message, level, kind, 'unsampled day');
         if (this.networkKindsSent.has(kind)) return this.withhold(where, message, level, kind, 'already sent this session');
         this.networkKindsSent.add(kind);

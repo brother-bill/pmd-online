@@ -22,6 +22,7 @@ const EXPECTED: Record<ItemCategoryId, TradeRule> = {
     key: 'never',
     box: 'never',
     egg: 'never',
+    exclusive: 'never',
 };
 
 describe('TRADE_CATEGORY_RULES', () => {
@@ -49,9 +50,11 @@ describe('isTradeable', () => {
         expect(isTradeable(POKE_MONEY_ITEM_ID)).toBe(false);
     });
 
-    it('refuses key items, the deposit box, tools and the Egg', () => {
+    it('refuses key items, the deposit box, tools, the Egg and exclusive items', () => {
         expect(isTradeable(SEALED_KEY_ITEM_ID)).toBe(false);
         expect(isTradeable(EGG_ITEM_ID)).toBe(false);
+        // Doc 88 §9 Q5: off the market, as Explorers of Sky has none for them.
+        expect(isTradeable('grass_silk')).toBe(false);
         expect(isTradeable(LINK_BOX_ITEM_ID)).toBe(false);
         expect(isTradeable(WATERING_CAN_ID)).toBe(false);
         const box = Object.values(ITEM_REGISTRY).find(def => def.category === 'box');

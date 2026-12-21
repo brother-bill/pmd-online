@@ -12,7 +12,7 @@ import {
 import type { PresenceLocation } from '../../../shared/config/scene-registry';
 import { Scenes } from '../../../shared/enums/scenes';
 import { CLUB_WALK } from '../config/rhythm.config';
-import { parseAccessoryIds } from '../../../shared/config/accessories.config';
+import { parseAccessoryIds, parseAccessoryLook } from '../../../shared/config/accessories.config';
 import { accessoryDepth } from '../../../shared/lib/pokemon-sprite/pokemon-accessory-rig';
 import { sortClubActor, wardrobePresence } from './club-stage';
 import { PeerGhostLayer } from '../../town/scenes/district/peer-ghosts';
@@ -272,6 +272,27 @@ describe('what the club says you are wearing', () => {
         // will draw, and there is no second chance to disagree.
         expect(wardrobePresence(['not-a-hat']).accessories).toBe('');
         expect(wardrobePresence(['straw-hat', 'ribbon-hat']).accessories).toBe('straw-hat');
+    });
+
+    it('sends no nudge tokens without a fit, or with an empty one: the legacy string', () => {
+        expect(wardrobePresence(['straw-hat'])).toEqual({ accessories: 'straw-hat' });
+        expect(wardrobePresence(['straw-hat'], {})).toEqual({ accessories: 'straw-hat' });
+    });
+
+    it('puts a worn slot\'s nudge after the ids, and the other client reads it back (parent #7316)', () => {
+        const fit = { hat: { x: 2, y: -1, rotation: 15, layer: 'behind' as const } };
+        const sent = wardrobePresence(['straw-hat', 'gold-pendant'], fit);
+        expect(sent).toEqual({ accessories: 'straw-hat,gold-pendant,hat_2_-1_b_r15' });
+        // `PeerGhostLayer.step` parses this string whole: the ids as before,
+        // and the nudge the ghost is dressed with.
+        expect(parseAccessoryIds(sent.accessories)).toEqual(['straw-hat', 'gold-pendant']);
+        expect(parseAccessoryLook(sent.accessories)).toEqual({ ids: ['straw-hat', 'gold-pendant'], fit });
+    });
+
+    it('drops the nudge of a slot nothing is worn in', () => {
+        const fit = { hat: { x: 2, y: -1, rotation: 0, layer: 'auto' as const }, face: { x: 1, y: 1, rotation: 0, layer: 'auto' as const } };
+        expect(wardrobePresence(['straw-hat'], fit).accessories).toBe('straw-hat,hat_2_-1');
+        expect(wardrobePresence([], fit).accessories).toBe('');
     });
 });
 

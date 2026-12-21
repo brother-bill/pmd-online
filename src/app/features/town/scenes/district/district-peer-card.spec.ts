@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { LibGamepadButton } from '@singularity/ngx-ui';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 
 import { stageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
 import type { ClickWalk } from '../../../../core/scenes/district-kit/click-walk';
@@ -16,6 +17,7 @@ import { GuildGroundsScene } from './guild-grounds.scene';
 import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import { setVirtualButton, setVirtualPadEnabled } from '../../../../shared/lib/input/virtual-pad';
 import { ghostAtPoint, drawnGhostBox } from './peer-ghosts';
+import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { GhostSprite } from './peer-ghosts';
 
 /**
@@ -136,6 +138,29 @@ function standIn(options: { proto?: object; peers?: PeerPresence[]; stations?: {
 
 const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
+/**
+ * What each figure the map draws is dressed in (`snapshotFigure`'s
+ * `driver.setAccessories`), on a sheet that loads: the driver is stood in
+ * for up to the dressing, which records and then fails the draw (no figure,
+ * the card shows the portrait), so nothing past it needs a renderer.
+ */
+function recordFigureLooks(h: { loadPokemon: ReturnType<typeof vi.fn> }) {
+    const looks: { ids: readonly string[]; fit: AccessoryFit | undefined }[] = [];
+    h.loadPokemon.mockResolvedValue({});
+    const part = () => ({ setPosition() { return this; }, displayOriginX: 0, displayOriginY: 0, destroy: vi.fn() });
+    const spies = [
+        vi.spyOn(PMDAnimationDriver.prototype, 'initSprites').mockImplementation(() => ({ sprite: part(), shadow: part() }) as never),
+        vi.spyOn(PMDAnimationDriver.prototype, 'setIdle').mockImplementation(() => undefined),
+        vi.spyOn(PMDAnimationDriver.prototype, 'hasIntendedFrame').mockReturnValue(true),
+        vi.spyOn(PMDAnimationDriver.prototype, 'setAccessories').mockImplementation((ids, fit) => {
+            looks.push({ ids: [...ids], fit });
+            throw new Error('dressed: the draw stops here');
+        }),
+    ];
+    onTestFinished(() => spies.forEach(spy => spy.mockRestore()));
+    return looks;
+}
+
 describe('a click on a peer opens their card, and never walks', () => {
     it('opens the card on a click on their body, with the walker left standing', async () => {
         const h = standIn();
@@ -149,7 +174,7 @@ describe('a click on a peer opens their card, and never walks', () => {
             worldPeerId: 'w-friend',
             partyMate: true,
             presence: {
-                name: 'Team Ember', species: 'Charmander', shiny: true, accessories: [],
+                name: 'Team Ember', species: 'Charmander', shiny: true, accessories: [], fit: {},
                 badge: '⭐', rankTier: 3, level: 12, helper: false,
             },
             figure: null,
@@ -157,6 +182,17 @@ describe('a click on a peer opens their card, and never walks', () => {
         // The snapshot was asked for in the peer's own coat; a headless sheet is no figure.
         await settle();
         expect(h.loadPokemon).toHaveBeenCalledOnce();
+        expect(h.card.target()?.figure).toBeNull();
+    });
+
+    it('draws their figure in their look\'s nudges, read through the card\'s parser (parent #7316)', async () => {
+        const h = standIn({ peers: [{ ...FRIEND, accessories: 'straw-hat,hat_2_-1_b_r15,face_1_1' }] });
+        const looks = recordFigureLooks(h);
+        h.call('clickWalkTo', { x: 455, y: 430 });
+        const hat = { hat: { x: 2, y: -1, rotation: 15, layer: 'behind' } };
+        expect(h.card.target()?.presence).toMatchObject({ accessories: ['straw-hat'], fit: hat });
+        await settle();
+        expect(looks).toEqual([{ ids: ['straw-hat'], fit: hat }]);
         expect(h.card.target()?.figure).toBeNull();
     });
 
@@ -718,7 +754,7 @@ describe('your own card (#4561): a click, a tap or [E] on your own walker', () =
             peerId: 'self',
             worldPeerId: null,
             partyMate: false,
-            presence: { name: 'Team Me', species: 'Eevee', shiny: true, accessories: ['straw-hat'], badge: '⭐', rankTier: 2, level: 7, helper: false },
+            presence: { name: 'Team Me', species: 'Eevee', shiny: true, accessories: ['straw-hat'], fit: {}, badge: '⭐', rankTier: 2, level: 7, helper: false },
             figure: null,
             own: { rosterId: 'leader-1', origin: null },
         });
@@ -736,6 +772,24 @@ describe('your own card (#4561): a click, a tap or [E] on your own walker', () =
         await settle();
         expect(h.loadPokemon).toHaveBeenCalledTimes(2);
         expect(h.card.target()?.presence.accessories).toEqual(['top-hat']);
+    });
+
+    it('draws your figure in your saved nudges, and Edit look keeps the nudge of a slot still worn (parent #7316)', async () => {
+        const h = withWalker();
+        h.scene.session = { ...h.scene.session, localPresence: () => ({ ...SELF, accessories: 'straw-hat,hat_0_4' }) };
+        const looks = recordFigureLooks(h);
+        h.call('clickWalkTo', { x: START.x, y: START.y - 10 });
+        await settle();
+        const hat = { hat: { x: 0, y: 4, rotation: 0, layer: 'auto' } };
+        expect(looks).toEqual([{ ids: ['straw-hat'], fit: hat }]);
+        // A hat swapped for another keeps the hat's nudge, as the save does.
+        h.card.previewLook(h.card.opening(), ['top-hat']);
+        await settle();
+        expect(looks[1]).toEqual({ ids: ['top-hat'], fit: hat });
+        // No hat: the nudge goes with it.
+        h.card.previewLook(h.card.opening(), []);
+        await settle();
+        expect(looks[2]).toEqual({ ids: [], fit: {} });
     });
 
     it('anchors on the walker, and follows it', () => {

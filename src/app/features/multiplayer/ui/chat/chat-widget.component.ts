@@ -53,6 +53,9 @@ import type { TurnMessage } from '../../../../shared/types/turn-message';
 import { CHAT_CHANNEL_KEYS, CHAT_SELF, chatLineSpeech, worldCarriesChatKind } from '../../lib/chat/chat-protocol';
 import type { ChatChannel, ChatEntry } from '../../lib/chat/chat-protocol';
 import { domOwnsKey } from '../../../../shared/lib/input/scope-phaser-keyboard';
+import { SCROLL_KEYS, scrollListBy } from '../../../../shared/lib/input/scroll-step';
+import { PmdPagerDirective } from '../../../../shared/components/cursor-list/pmd-pager.directive';
+import type { PageDirection } from '../../../../core/services/input/dialog-page-input.service';
 /**
  * Scenes the pill belongs in: the ones you can be standing in with a party.
  * Boot/Preloader/MainMenu/PersonalityQuiz are pre-game, and a chat pill
@@ -295,6 +298,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         HudIconComponent,
         LibGameDragHandleDirective,
         LibGameCountComponent,
+        PmdPagerDirective,
     ],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
@@ -505,6 +509,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 data-hud-entry
                 aria-live="off"
                 tabindex="0"
+                appPmdPager
+                (pmdPageTurn)="pageLog($event)"
                 (scroll)="onLogScroll($event)"
                 (keydown)="onLogKeydown($event)"
                 [attr.aria-label]="panelTitle()">
@@ -2713,15 +2719,24 @@ export class ChatWidgetComponent {
      * Home and End go to the oldest and the newest, and from the log itself
      * the first arrow lands on the newest row, the one in view. CDK's
      * `FocusKeyManager` does the stepping (no wrap: the ends stay put), over the rows enabled now (the
-     * transcript grows under it, so it is built per press). At rest the
-     * rows are disabled, nothing here acts, and the arrows scroll the log
-     * as the browser scrolls any focused region.
+     * transcript grows under it, so it is built per press). With no row
+     * to walk (at rest the rows are disabled; a floor's own lines are never
+     * buttons) the arrows scroll the log a line, and Home and End to its
+     * ends, here rather than by the browser (doc 86 §6 row 7): the pad's
+     * d-pad arrives as a synthesized arrow, which scrolls nothing by itself,
+     * so a pad could not read back up the log. At either end the key is
+     * left unanswered, so the pad's step goes on to the next control.
+     * PageUp / PageDown, and the pad's LT / RT, page it (`pageLog`).
      */
     protected onLogKeydown(event: KeyboardEvent): void {
         if (!LOG_ROW_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
         const box = event.currentTarget as HTMLElement;
         const rows = Array.from(box.querySelectorAll<HTMLButtonElement>(LOG_ROW_SELECTOR));
-        if (rows.length === 0) return;
+        if (rows.length === 0) {
+            if (event.shiftKey) return;
+            if (scrollListBy(box, Array.from(box.children), SCROLL_KEYS[event.key])) event.preventDefault();
+            return;
+        }
         event.preventDefault();
         // Each row as the manager's option: its `focus(origin)` is not the
         // DOM's `focus(options)`.
@@ -2737,6 +2752,16 @@ export class ChatWidgetComponent {
             else keys.setNextItemActive();
         }
         keys.destroy();
+    }
+
+    /**
+     * A page of the log (PageUp / PageDown, the pad's LT / RT) while focus is
+     * on it or one of its rows: `appPmdPager` on the log, so it is the page
+     * owner then and the dungeon's wheels stand down (doc 86 §2.4).
+     */
+    protected pageLog(direction: PageDirection): void {
+        const box = this.logBox()?.nativeElement;
+        if (box) scrollListBy(box, Array.from(box.children), direction > 0 ? 'page-down' : 'page-up');
     }
 
     protected onPanelKeydown(event: KeyboardEvent): void {

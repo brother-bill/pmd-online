@@ -69,6 +69,7 @@ function makeContext(entities: DungeonEntity[], turn = { value: 1 }) {
         removeEntity: () => undefined,
         applyStatusToEntity: (target, status, source, data) =>
             statusEngine.apply(target, status, pushLog(messages), source, data),
+        cureStatusOnEntity: (target, status) => statusEngine.cure(target, status, pushLog(messages)),
     };
     return { context, messages, statusEngine, turn };
 }
@@ -155,6 +156,98 @@ describe('Reflect / Light Screen halve the matching category', () => {
         setGameplayRng(() => PINNED_RANDOM);
         cast(attacker, 'Karate Chop', context);
         expect(messages.some(m => m.includes("Rattata's Reflect softened the blow!"))).toBe(true);
+    });
+});
+
+describe('the screen breakers (doc 83 §3.14): Brick Break, Psychic Fangs, Raging Bull', () => {
+    /** Machop's `moveName` at a Rattata with `states` up; the target's `extra` patched on first. */
+    function breakAt(moveName: string, states: StatusType[], extra: { user?: string; species?: string; guard?: boolean; evasion?: number; roll?: number } = {}) {
+        const attacker = makeEntity({ id: 'player', speciesName: extra.user ?? 'Machop', position: { x: 1, y: 1 }, isPlayer: true });
+        const target = makeEntity({ id: 'enemy-1', speciesName: extra.species ?? 'Rattata', position: { x: 2, y: 1 } });
+        if (extra.evasion !== undefined) target.stats.statStages.evasion = extra.evasion;
+        const harness = makeContext([attacker, target]);
+        for (const state of states) harness.statusEngine.apply(target, state);
+        if (extra.guard) harness.statusEngine.apply(target, 'protect');
+        // Re-pin: applying a state consumes a duration roll on the shared stream.
+        const roll = extra.roll ?? PINNED_RANDOM;
+        setGameplayRng(() => roll);
+        const [result] = cast(attacker, moveName, harness.context);
+        return { attacker, target, result, ...harness };
+    }
+
+    it('Brick Break takes both screens off, and its own hit lands unscreened', () => {
+        const bare = breakAt('Brick Break', []);
+        const { target, result, messages } = breakAt('Brick Break', ['reflect', 'lightScreen']);
+        expect(result.hit).toBe(true);
+        expect(result.damage).toBe(bare.result.damage);
+        expect(hasStatus(target, 'reflect')).toBe(false);
+        expect(hasStatus(target, 'lightScreen')).toBe(false);
+        expect(result.cured).toEqual(['reflect', 'lightScreen']);
+        expect(messages).toContain("Brick Break shattered Rattata's barrier!");
+        expect(messages).toContain("Rattata's Reflect faded.");
+        expect(messages).toContain("Rattata's Light Screen faded.");
+        expect(messages.some(m => m.includes('softened the blow'))).toBe(false);
+        // One line for the break, before the hit's own damage line.
+        expect(messages.filter(m => m.includes('shattered'))).toHaveLength(1);
+        expect(messages.findIndex(m => m.includes('shattered'))).toBeLessThan(
+            messages.findIndex(m => m.includes('damage')),
+        );
+    });
+
+    it('breaks a lone Reflect, and a Karate Chop through the same Reflect is still halved', () => {
+        const { target, result } = breakAt('Brick Break', ['reflect']);
+        expect(hasStatus(target, 'reflect')).toBe(false);
+        expect(result.cured).toEqual(['reflect']);
+        const chop = breakAt('Karate Chop', ['reflect']);
+        expect(hasStatus(chop.target, 'reflect')).toBe(true);
+        expect(chop.result.cured).toBeUndefined();
+    });
+
+    it('Psychic Fangs and Raging Bull break screens by the same field', () => {
+        for (const moveName of ['Psychic Fangs', 'Raging Bull']) {
+            const { target, result, messages } = breakAt(moveName, ['reflect', 'lightScreen']);
+            expect(result.hit, moveName).toBe(true);
+            expect(hasStatus(target, 'reflect'), moveName).toBe(false);
+            expect(hasStatus(target, 'lightScreen'), moveName).toBe(false);
+            expect(messages, moveName).toContain(`${moveName} shattered Rattata's barrier!`);
+        }
+    });
+
+    it('a target with no screen up: no line and nothing cured', () => {
+        const { result, messages } = breakAt('Brick Break', []);
+        expect(result.cured).toBeUndefined();
+        expect(messages.some(m => m.includes('shattered'))).toBe(false);
+    });
+
+    it('breaks nothing on a miss', () => {
+        // Evasion at the top of the scale and a high roll: the one accuracy
+        // draw misses. Mankey, because a Machop may carry No Guard.
+        const { target, result } = breakAt('Brick Break', ['reflect', 'lightScreen'], { user: 'Mankey', evasion: 20, roll: 0.999 });
+        expect(result.hit).toBe(false);
+        expect(hasStatus(target, 'reflect')).toBe(true);
+        expect(hasStatus(target, 'lightScreen')).toBe(true);
+    });
+
+    it('breaks nothing through a Protect', () => {
+        const { target, result } = breakAt('Brick Break', ['reflect', 'lightScreen'], { guard: true });
+        expect(result.hit).toBe(false);
+        expect(hasStatus(target, 'reflect')).toBe(true);
+        expect(hasStatus(target, 'lightScreen')).toBe(true);
+    });
+
+    it('breaks nothing when Wonder Guard shrugs the hit off', () => {
+        const { target, result, messages } = breakAt('Brick Break', ['reflect'], { species: 'Shedinja' });
+        expect(result.damage).toBe(0);
+        expect(result.cured).toBeUndefined();
+        expect(hasStatus(target, 'reflect')).toBe(true);
+        expect(messages.some(m => m.includes('shattered'))).toBe(false);
+    });
+
+    it('breaks them on a Ghost: types grant no immunity here, so the halved hit lands', () => {
+        const { target, result } = breakAt('Brick Break', ['reflect'], { species: 'Gastly' });
+        expect(result.hit).toBe(true);
+        expect(result.damage).toBeGreaterThan(0);
+        expect(hasStatus(target, 'reflect')).toBe(false);
     });
 });
 
