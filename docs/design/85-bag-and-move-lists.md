@@ -576,6 +576,12 @@ wiki's pictures in `public/wiki-media/` do:
   sheet held to the phone floors at its 14px text floor
   (`helpers/phone-floors.ts`'s `BAND_SHEET`). Its first run found Sort
   35px wide on touch; the sheet now gives it 44px both ways.
+- none (built by fleet job 10998) the same sheet driven by keys: the probe
+  presses a key over a Bag of more than a page and holds the key caps a
+  touch player never sees (Sort's S, the list's PgUp/PgDn cue) to the 14px
+  floor. They drew at 11.9 and 11.6px; the sheet now sets `--ui-text-floor`
+  to 14px (`pmd-menu-panel.scss`), and Sort's word and key cap floor
+  against it as the cue already did.
 - none (proposed as a fleet ticket by job 10823) an `aria-describedby` for
   `lib-game-menu`'s options in `libs/ngx-ui`, so the dungeon item's submenu
   pages can point at the item box as the bag list does (§4 "Built"). The
