@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { PlayerCardService } from './player-card.service';
 import { ownCardTargetOf, playerCardTargetOf } from './player-card-target';
@@ -8,7 +9,7 @@ const TARGET: PlayerCardTarget = {
     peerId: 'p1',
     worldPeerId: 'w1',
     partyMate: false,
-    presence: { name: 'Team Ember', species: 'Charmander', shiny: false, accessories: ['straw-hat'], badge: '', rankTier: 2, level: 9, helper: false },
+    presence: { name: 'Team Ember', species: 'Charmander', shiny: false, accessories: ['straw-hat'], fit: {}, badge: '', rankTier: 2, level: 9, helper: false },
     figure: null,
 };
 
@@ -98,7 +99,7 @@ describe('playerCardTargetOf', () => {
             peerId: 'p1',
             worldPeerId: null,
             partyMate: true,
-            presence: { name: 'Team Ember', species: 'Charmander', shiny: true, accessories: [], badge: '⭐', rankTier: 4, level: 20, helper: false },
+            presence: { name: 'Team Ember', species: 'Charmander', shiny: true, accessories: [], fit: {}, badge: '⭐', rankTier: 4, level: 20, helper: false },
             figure: null,
         });
     });
@@ -115,6 +116,14 @@ describe('playerCardTargetOf', () => {
         expect(target.presence.rankTier).toBeNull();
         expect(target.presence.level).toBeNull();
         expect(target.presence.shiny).toBe(false);
+    });
+
+    it('reads a peer\'s nudges out of the look string, never a nudge for an unworn slot (parent #7316)', () => {
+        const target = playerCardTargetOf(session(false, true), { ...PEER, accessories: 'straw-hat,hat_2_-1_b_r15,face_1_1' });
+        expect(target.presence.accessories).toEqual(['straw-hat']);
+        expect(target.presence.fit).toEqual({ hat: { x: 2, y: -1, rotation: 15, layer: 'behind' } });
+        // A legacy string has none.
+        expect(playerCardTargetOf(session(false, true), { ...PEER, accessories: 'straw-hat' }).presence.fit).toEqual({});
     });
 
     it('a party-mate\'s world id is their wid; a stranger\'s is their own id, in a world', () => {
@@ -134,6 +143,8 @@ describe('playerCardTargetOf', () => {
 describe('the player\'s own card (#4561)', () => {
     const OWN: PlayerCardTarget = { ...TARGET, peerId: 'self', worldPeerId: null, own: { rosterId: 'r1', origin: null }, presence: { ...TARGET.presence, accessories: [] } };
     const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+    const HAT_NUDGE = { x: 2, y: -1, rotation: 15, layer: 'behind' } as const;
+    const FACE_NUDGE = { x: 1, y: 1, rotation: 0, layer: 'auto' } as const;
 
     /** A figure source whose draws the test settles by hand, in any order. */
     function deferredSource() {
@@ -151,10 +162,19 @@ describe('the player\'s own card (#4561)', () => {
             peerId: 'self',
             worldPeerId: null,
             partyMate: false,
-            presence: { name: 'Team Ember', species: 'Eevee', shiny: true, accessories: ['straw-hat'], badge: '⭐', rankTier: 4, level: 20, helper: false },
+            presence: { name: 'Team Ember', species: 'Eevee', shiny: true, accessories: ['straw-hat'], fit: {}, badge: '⭐', rankTier: 4, level: 20, helper: false },
             figure: null,
             own: { rosterId: 'r1', origin: null },
         });
+    });
+
+    it('reads the own nudges off the own presence row (parent #7316)', () => {
+        const target = ownCardTargetOf(
+            { ...PEER, peerId: 'self', accessories: 'straw-hat,gold-pendant,neck_0_3' },
+            { rosterId: 'r1', species: 'Eevee', shiny: false },
+        );
+        expect(target.presence.accessories).toEqual(['straw-hat', 'gold-pendant']);
+        expect(target.presence.fit).toEqual({ neck: { x: 0, y: 3, rotation: 0, layer: 'auto' } });
     });
 
     it('carries the own leader\'s roster origin, so the own card can mark one caught in Cobblemon', () => {
@@ -166,9 +186,42 @@ describe('the player\'s own card (#4561)', () => {
         const card = new PlayerCardService();
         const source = vi.fn(async (ids: readonly string[]) => `fig:${ids.join(',')}`);
         card.open({ ...OWN, presence: { ...OWN.presence, accessories: ['straw-hat'] } }, 'key', source);
-        expect(source).toHaveBeenCalledWith(['straw-hat']);
+        expect(source).toHaveBeenCalledWith(['straw-hat'], {});
         await flush();
         expect(card.target()?.figure).toBe('fig:straw-hat');
+    });
+
+    it('draws the figure with the look\'s nudges, and holds its own copy of them (parent #7316)', async () => {
+        const card = new PlayerCardService();
+        const source = vi.fn(async (_ids: readonly string[], _fit: AccessoryFit) => 'fig');
+        const fit: AccessoryFit = { hat: HAT_NUDGE };
+        card.open({ ...OWN, presence: { ...OWN.presence, accessories: ['straw-hat'], fit } }, 'key', source);
+        expect(source).toHaveBeenCalledExactlyOnceWith(['straw-hat'], { hat: HAT_NUDGE });
+        fit.face = FACE_NUDGE;
+        expect(card.target()?.presence.fit).toEqual({ hat: HAT_NUDGE });
+        await flush();
+    });
+
+    it('a preview keeps the saved nudge of each slot still worn and drops an emptied slot\'s, as a save does (parent #7316)', async () => {
+        const card = new PlayerCardService();
+        const source = vi.fn(async (_ids: readonly string[], _fit: AccessoryFit) => 'fig');
+        const opening = card.open(
+            { ...OWN, presence: { ...OWN.presence, accessories: ['straw-hat', 'monocle'], fit: { hat: HAT_NUDGE, face: FACE_NUDGE } } },
+            'key',
+            source,
+        );
+        // The hat swapped for another keeps its nudge; the monocle taken off loses its own.
+        card.previewLook(opening, ['top-hat']);
+        expect(card.target()?.presence.fit).toEqual({ hat: HAT_NUDGE });
+        expect(source).toHaveBeenLastCalledWith(['top-hat'], { hat: HAT_NUDGE });
+        // Putting a face piece back on does not bring the dropped nudge back.
+        card.previewLook(opening, ['top-hat', 'sunglasses']);
+        expect(card.target()?.presence.fit).toEqual({ hat: HAT_NUDGE });
+        // A look given with its nudges (a failed save putting the saved one back) wears them.
+        card.previewLook(opening, ['straw-hat', 'monocle'], { hat: HAT_NUDGE, face: FACE_NUDGE });
+        expect(card.target()?.presence.fit).toEqual({ hat: HAT_NUDGE, face: FACE_NUDGE });
+        expect(source).toHaveBeenLastCalledWith(['straw-hat', 'monocle'], { hat: HAT_NUDGE, face: FACE_NUDGE });
+        await flush();
     });
 
     it('a preview says what is worn at once, keeps the last figure until the new one is drawn, and the newest draw wins', async () => {
