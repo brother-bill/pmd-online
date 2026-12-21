@@ -72,7 +72,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { PokePurseComponent } from '../../../../shared/components/poke-purse/poke-purse.component';
-import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
+import { SETTINGS_DIALOG } from '../../../../core/dialogs/settings.dialog';
 import { openIssueReport } from '../../../../core/dialogs/issue-report.dialog';
 import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
 import { dungeonName } from '../../../../shared/config/dungeon-registry';
@@ -3125,7 +3125,7 @@ export class DungeonGroundMenuComponent {
 
     protected openAudioSettings(): void {
         this.closeMenu();
-        this.dialogService.openDialog(AUDIO_SETTINGS_DIALOG);
+        this.dialogService.openDialog(SETTINGS_DIALOG);
     }
 
     /**

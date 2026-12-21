@@ -25,7 +25,7 @@ import { SceneService } from '../../../../core/services/scene/scene.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
-import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
+import { SETTINGS_DIALOG } from '../../../../core/dialogs/settings.dialog';
 import { FRIENDS_DIALOG } from '../../../../core/dialogs/friends.dialog';
 import { openIssueReport } from '../../../../core/dialogs/issue-report.dialog';
 import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
@@ -1809,7 +1809,7 @@ export class HubMenuComponent {
 
     protected openAudioSettings(): void {
         this.closeMenu();
-        this.dialogService.openDialog(AUDIO_SETTINGS_DIALOG);
+        this.dialogService.openDialog(SETTINGS_DIALOG);
     }
 
     /** Dev tools: the menu closes, so the hub has the pad. */

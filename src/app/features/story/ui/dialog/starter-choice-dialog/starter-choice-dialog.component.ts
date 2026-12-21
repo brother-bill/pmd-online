@@ -12,7 +12,8 @@ import { PmdIconGridDirective } from '../../../../../shared/components/cursor-li
 import { TYPE_LABEL_KEYS } from '../../../../../shared/config/type-labels.config';
 import { getPMDSpecies } from '../../../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
+import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
+import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
 import { CHOOSABLE_STARTER_SPECIES } from '../../../scenes/personality-quiz/quiz-sitting';
 import { starterGender } from '../../../scenes/personality-quiz/starter-gender';
 import type { StarterGender } from '../../../scenes/personality-quiz/starter-gender';
@@ -449,7 +450,6 @@ interface StarterCard {
 export class StarterChoiceDialogComponent {
     private readonly dialogRef = inject<DialogRef<StarterChoiceResult>>(DialogRef);
     protected readonly data = inject<StarterChoiceData>(DIALOG_DATA);
-    private readonly portraits = inject(PortraitLoaderService);
     private readonly trans = inject(TranslationService);
     private readonly injector = inject(Injector);
 
@@ -461,15 +461,18 @@ export class StarterChoiceDialogComponent {
     /** The nature's two cards, or every starter (after "Neither, let me choose"). */
     protected readonly view = signal<'pair' | 'grid'>('pair');
     protected readonly selected = signal<string | null>(null);
-    private readonly portraitUrls = signal<ReadonlyMap<string, string>>(new Map());
+    /** The cards' portraits (`SpeciesArtCache`): a missing one is the placeholder. */
+    private readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
     /** Each species' gender, decided once per dialog: a roll is never shown twice differently. */
     private readonly genders = new Map<string, StarterGender | undefined>();
 
-    protected readonly pairCards = computed((): StarterCard[] => this.cardsFor(this.data.pair, this.portraitUrls()));
-    protected readonly allCards = computed((): StarterCard[] => this.cardsFor(CHOOSABLE_STARTER_SPECIES, this.portraitUrls()));
+    protected readonly pairCards = computed((): StarterCard[] => this.cardsFor(this.data.pair));
+    protected readonly allCards = computed((): StarterCard[] => this.cardsFor(CHOOSABLE_STARTER_SPECIES));
 
     constructor() {
-        void this.loadPortraits(this.data.pair).then(() => this.loadPortraits(CHOOSABLE_STARTER_SPECIES));
+        // The pair's two first, then the full list (the cache skips the two).
+        const subjects = (species: readonly string[]) => species.map(name => speciesPortrait(name));
+        void this.art.load(subjects(this.data.pair)).then(() => this.art.load(subjects(CHOOSABLE_STARTER_SPECIES)));
     }
 
     /** Choose a card and ask "Start as …?", focus on Yes once it has rendered. */
@@ -526,11 +529,11 @@ export class StarterChoiceDialogComponent {
         return this.genders.get(species);
     }
 
-    private cardsFor(species: readonly string[], urls: ReadonlyMap<string, string>): StarterCard[] {
+    private cardsFor(species: readonly string[]): StarterCard[] {
         return species.map(name => ({
             species: name,
             types: this.typesOf(name),
-            portraitUrl: urls.get(name) ?? null,
+            portraitUrl: this.art.url(speciesPortrait(name)),
             gender: this.genderOf(name),
             suggested: this.data.pair.includes(name),
         }));
@@ -539,17 +542,5 @@ export class StarterChoiceDialogComponent {
     private typesOf(species: string): string {
         const types = getPMDSpecies(species)?.types ?? [];
         return types.map(type => this.t(TYPE_LABEL_KEYS[type as TypeName] ?? TYPE_LABEL_KEYS['???'])).join(' / ') || '—';
-    }
-
-    /** Best-effort portraits, the pair's first; a missing one is the placeholder. */
-    private async loadPortraits(species: readonly string[]): Promise<void> {
-        await Promise.all(
-            species
-                .filter(name => !this.portraitUrls().has(name))
-                .map(async name => {
-                    const url = await loadSpeciesPortraitUrl(this.portraits, speciesPortrait(name));
-                    if (url) this.portraitUrls.update(m => new Map(m).set(name, url));
-                }),
-        );
     }
 }

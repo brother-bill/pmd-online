@@ -759,7 +759,7 @@ test.describe('desktop, 2560x1440', () => {
             .toBe('floating');
         const menu = await openHubMenu(page);
         await menu.getByRole('button', { name: /^settings$/i }).click();
-        const settings = page.locator('app-audio-settings-dialog');
+        const settings = page.locator('app-settings-dialog');
         await expect(settings).toBeVisible();
         const tab = settings.getByRole('tab', { name: 'Interface', exact: true });
         await tab.click();

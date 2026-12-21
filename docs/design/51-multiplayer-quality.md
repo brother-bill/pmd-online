@@ -557,7 +557,7 @@ release.
 
 - **Entry points:**
   - "Experiencing issues? Send a report" in the Options dialog
-    (`audio-settings-dialog.component.ts`, between the build line and Done).
+    (`settings-dialog.component.ts`, between the build line and Done).
     The Options dialog is reachable from the town menu, the dungeon ground
     menu and the title, so every scene has the entry.
   - The same button beside "Copy connection report" in the Party Status

@@ -49,7 +49,7 @@ import { provideFriendsDialog } from './features/home/ui/dialog/home-visit-dialo
 import { provideShopDialog } from './features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { provideBulletinBoardDialog } from './features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
 import { provideSquareBoardScenes } from './features/town/lib/board-notice/square-board-scenes';
-import { provideAudioSettingsDialog } from './features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
+import { provideSettingsDialog } from './features/settings/ui/dialog/settings-dialog/settings-dialog.component';
 import { provideLocalTeamCard } from './features/settings/services/local-team-card';
 import { provideControlsDialog } from './features/settings/ui/dialog/controls-dialog/controls-dialog.component';
 import { provideIssueReportDialog } from './features/settings/ui/dialog/issue-report-dialog/issue-report-dialog.component';
@@ -189,7 +189,7 @@ export const appConfig: ApplicationConfig = {
         provideFriendsDialog(),
         provideShopDialog(),
         provideBulletinBoardDialog(),
-        provideAudioSettingsDialog(),
+        provideSettingsDialog(),
         provideControlsDialog(),
         provideIssueReportDialog(),
         providePlantingGuideDialog(),
