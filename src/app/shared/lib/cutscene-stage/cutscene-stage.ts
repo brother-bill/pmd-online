@@ -7,6 +7,8 @@ import { spriteVariantKey } from '../sprites/sprite-variant';
 import type { SpriteVariant } from '../sprites/sprite-variant';
 import { getPMDSpriteInfo } from '../pokemon-data';
 import { selectAccessories } from '../../config/accessories.config';
+import { wornAccessoryFit } from '../pokemon-sprite/pokemon-accessory-rig';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import type { StageGround } from './stage-ground';
 import { STAGE_CURTAIN_DEPTH, clampToFrame, curtainRects } from './stage-frame';
 import type { DrawnSize, StageFrame, StageRect } from './stage-frame';
@@ -61,13 +63,16 @@ export type StageSort = (sprite: Phaser.GameObjects.Sprite, shadow: Phaser.GameO
 /**
  * Who a stage actor is, as `CutsceneStage.spawn` cast it: an id unique on
  * its stage, the species as the script named it, its coat, and what it
- * wears (the catalog ids the driver accepted; empty for a bare actor).
+ * wears (the catalog ids the driver accepted; empty for a bare actor) and
+ * the player's nudges on them (`fit`, only when a worn slot is nudged).
  */
 export interface StageActorCast {
     readonly id: string;
     readonly species: string;
     readonly variant: SpriteVariant;
     readonly accessories: readonly string[];
+    /** The worn slots' nudges (pmd-contracts `accessory-fit.ts`); absent is none. */
+    readonly fit?: AccessoryFit;
 }
 
 /**
@@ -151,6 +156,7 @@ export class StageActor {
         return {
             ...this.cast,
             accessories: [...this.cast.accessories],
+            ...(this.cast.fit ? { fit: { ...this.cast.fit } } : {}),
             x: this.sprite.x,
             y: this.sprite.y,
             dir: this.direction,
@@ -473,7 +479,9 @@ export class CutsceneStage {
      * NPC. Unknown ids are dropped and one piece per slot is kept
      * (`selectAccessories`), as everywhere else a look is drawn. Worn pieces
      * belong to the actor, not to its species' shared manager, so a bare NPC
-     * of the same species beside it stays bare.
+     * of the same species beside it stays bare. `opts.fit` is that look's
+     * player nudges (`parseAccessoryLook(...).fit`), kept on the cast member
+     * for the worn slots and drawn by the driver; absent is no nudge.
      *
      * `opts.footing` is how it meets the ground (`StageFooting`): a walker by
      * default, so `at` moves to the nearest spot it can stand on when the
@@ -493,6 +501,7 @@ export class CutsceneStage {
             walkSpeed?: number;
             variant?: SpriteVariant;
             accessories?: readonly string[];
+            fit?: AccessoryFit;
             footing?: StageFooting;
             post?: StagePoint;
         } = {},
@@ -506,7 +515,10 @@ export class CutsceneStage {
         const footing = opts.footing ?? 'ground';
         const spot = this.spotFor(at, footing);
         const driver = new PMDAnimationDriver(this.scene, manager);
-        const accessories = selectAccessories(opts.accessories ?? []).map(def => def.id);
+        const worn = selectAccessories(opts.accessories ?? []);
+        const accessories = worn.map(def => def.id);
+        const fit = wornAccessoryFit(worn, opts.fit);
+        const hasFit = Object.keys(fit).length > 0;
         const { sprite, shadow } = driver.initSprites(spot.x, spot.y);
         driver.ensureAnimations();
         driver.setIdle(opts.facing ?? 'down');
@@ -519,7 +531,7 @@ export class CutsceneStage {
             sprite,
             shadow,
             opts.walkSpeed,
-            { id: String(++this.lastId), species, variant: { ...opts.variant }, accessories },
+            { id: String(++this.lastId), species, variant: { ...opts.variant }, accessories, ...(hasFit ? { fit } : {}) },
             this.ground,
             footing,
             footing === 'post' ? { ...spot } : footing === 'ground' && opts.post ? { ...opts.post } : undefined,
@@ -530,7 +542,7 @@ export class CutsceneStage {
         // After the feet sort: the rig follows the body's depth on
         // `postupdate`, so it has to listen after the sort that sets it, or a
         // hat sorts a frame behind its wearer on every row a walk crosses.
-        driver.setAccessories(accessories);
+        driver.setAccessories(accessories, hasFit ? fit : undefined);
         this.actors.add(actor);
         return actor;
     }

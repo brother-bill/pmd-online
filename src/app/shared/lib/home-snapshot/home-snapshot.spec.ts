@@ -1,4 +1,5 @@
 import { HOME_LAYOUT_RULES_MAX, HOME_LIMITS, PmdHomeSchema } from '@singularity/pmd-contracts';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
 import { HOME_TIER_COUNT } from '../../config/home.config';
@@ -12,6 +13,7 @@ import {
     MAX_NAME_LENGTH,
     MAX_PLACED_PER_ROOM,
     MAX_RESIDENT_ACCESSORIES,
+    MAX_RESIDENT_FIT_TOKENS,
     MAX_SNAPSHOT_RESIDENTS,
     MAX_SNAPSHOT_ROOMS,
     MAX_TILESET_LENGTH,
@@ -20,6 +22,7 @@ import {
     homeSnapshotBytes,
     normalizeVisibility,
     publishableHomeSnapshot,
+    residentLook,
     sanitizeHomeSnapshot,
     sanitizePlaced,
 } from './home-snapshot';
@@ -451,6 +454,115 @@ describe('sanitizeHomeSnapshot (doc 22 §6, MP-1)', () => {
         expect(PmdHomeSchema.safeParse(dressed).success).toBe(false);
         // The live snapshot keeps them.
         expect(dressed.residents[0].accessories).toEqual(['straw-hat']);
+    });
+
+    describe("a resident's nudges (parent #7316)", () => {
+        const HAT_FIT: AccessoryFit = { hat: { x: 2, y: -1, rotation: 15, layer: 'behind' } };
+        const NECK_FIT: AccessoryFit = { neck: { x: 0, y: 3, rotation: 0, layer: 'front' } };
+
+        it('round-trips: the host builds tokens beside the ids, the sanitiser and the scene read the same look', () => {
+            const snap = homeResidentSnap({ species: 'Eevee', shiny: true }, ['straw-hat', 'gold-pendant'], {
+                ...HAT_FIT,
+                ...NECK_FIT,
+            });
+            expect(snap).toEqual({
+                species: 'Eevee',
+                shiny: true,
+                accessories: ['straw-hat', 'gold-pendant'],
+                fit: ['hat_2_-1_b_r15', 'neck_0_3_f'],
+            });
+            // Across the wire, as a live visit's `homeSnap` travels.
+            const wire = JSON.parse(JSON.stringify({ ...validSnapshot(), residents: [snap] })) as unknown;
+            const out = sanitizeHomeSnapshot(wire)!;
+            expect(out.residents).toEqual([snap]);
+            expect(residentLook(out.residents[0])).toEqual({
+                ids: ['straw-hat', 'gold-pendant'],
+                fit: { ...HAT_FIT, ...NECK_FIT },
+            });
+        });
+
+        it('writes no fit for a look with no nudge, and none for a slot it does not wear', () => {
+            expect(homeResidentSnap({ species: 'Eevee' }, ['straw-hat'])).toEqual({
+                species: 'Eevee', shiny: false, accessories: ['straw-hat'],
+            });
+            // A neck nudge with nothing on the neck is dropped, as the look string drops it.
+            expect(homeResidentSnap({ species: 'Eevee' }, ['straw-hat'], NECK_FIT)).toEqual({
+                species: 'Eevee', shiny: false, accessories: ['straw-hat'],
+            });
+            // A nudge on a bare resident is no look at all.
+            expect(homeResidentSnap({ species: 'Eevee' }, [], HAT_FIT)).toEqual({ species: 'Eevee', shiny: false });
+            // A default nudge is no nudge.
+            expect(homeResidentSnap({ species: 'Eevee' }, ['straw-hat'], {
+                hat: { x: 0, y: 0, rotation: 0, layer: 'auto' },
+            })).toEqual({ species: 'Eevee', shiny: false, accessories: ['straw-hat'] });
+        });
+
+        it.each([
+            ['junk tokens', ['https://evil.example/x.png', 'hat_two_1', 'hat_1_1_z', 'straw-hat'], {}],
+            ['a comma string', 'hat_2_-1_b_r15', {}],
+            ['a number', 7, {}],
+            ['an object', { hat: 'hat_2_-1' }, {}],
+            ['non-strings', [7, null, { hat: 1 }], {}],
+            ['an unworn slot', ['face_1_1'], {}],
+            ['a value out of range, clamped and snapped', ['hat_99_-99_r13'], { hat: { x: 6, y: -8, rotation: 15, layer: 'auto' } }],
+            ['two tokens for one slot, the first wins', ['hat_1_0', 'hat_-3_0'], { hat: { x: 1, y: 0, rotation: 0, layer: 'auto' } }],
+        ] as const)('reads %s through the contract parser', (_label, fit, expected) => {
+            const out = sanitizeHomeSnapshot({
+                ...validSnapshot(),
+                residents: [{ species: 'Bidoof', shiny: false, accessories: ['straw-hat'], fit }],
+            })!;
+            expect(out.residents[0].accessories).toEqual(['straw-hat']);
+            expect(residentLook(out.residents[0])).toEqual({ ids: ['straw-hat'], fit: expected });
+            if (Object.keys(expected).length === 0) expect('fit' in out.residents[0]).toBe(false);
+        });
+
+        it('reads no more tokens than there are slots', () => {
+            const flood = Array.from({ length: 500 }, () => 'not-a-token');
+            const out = sanitizeHomeSnapshot({
+                ...validSnapshot(),
+                residents: [{ species: 'Bidoof', shiny: false, accessories: ['straw-hat'], fit: [...flood, 'hat_2_0'] }],
+            })!;
+            // The hat's token sits past the bound, so it is never read.
+            expect('fit' in out.residents[0]).toBe(false);
+            expect(MAX_RESIDENT_FIT_TOKENS).toBe(3);
+        });
+
+        it('loads an old snapshot with ids and no fit as the pieces on their own seats', () => {
+            const out = sanitizeHomeSnapshot({
+                ...validSnapshot(),
+                residents: [{ species: 'Bidoof', shiny: false, accessories: ['straw-hat'] }],
+            })!;
+            expect(out.residents[0]).toEqual({ species: 'Bidoof', shiny: false, accessories: ['straw-hat'] });
+            expect(residentLook(out.residents[0])).toEqual({ ids: ['straw-hat'], fit: {} });
+            // And one from before looks at all draws bare.
+            expect(residentLook(sanitizeHomeSnapshot(validSnapshot())!.residents[0])).toEqual({ ids: [], fit: {} });
+        });
+
+        it('strips the nudges from the upload exactly as it strips the looks', () => {
+            const dressed: HomeSnapshot = {
+                ...validSnapshot(),
+                residents: [
+                    homeResidentSnap({ species: 'Eevee', shiny: true }, ['straw-hat'], HAT_FIT),
+                    { species: 'Bidoof', shiny: false },
+                ],
+            };
+            expect(dressed.residents[0].fit).toEqual(['hat_2_-1_b_r15']);
+            const upload = publishableHomeSnapshot(dressed);
+            expect(upload.residents).toEqual([
+                { species: 'Eevee', shiny: true },
+                { species: 'Bidoof', shiny: false },
+            ]);
+            expect(PmdHomeSchema.safeParse(upload).success).toBe(true);
+            expect(PmdHomeSchema.safeParse(dressed).success).toBe(false);
+            // The live snapshot keeps them.
+            expect(dressed.residents[0].fit).toEqual(['hat_2_-1_b_r15']);
+        });
+
+        it('strips a stray fit with no look too', () => {
+            const stray: HomeSnapshot = { ...validSnapshot(), residents: [{ species: 'Eevee', shiny: false, fit: ['hat_1_0'] }] };
+            expect(publishableHomeSnapshot(stray).residents).toEqual([{ species: 'Eevee', shiny: false }]);
+            expect(residentLook(stray.residents[0])).toEqual({ ids: [], fit: {} });
+        });
     });
 
     it('defaults an unknown tier and visibility to the safe end', () => {

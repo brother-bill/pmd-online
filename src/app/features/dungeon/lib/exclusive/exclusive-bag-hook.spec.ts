@@ -1,0 +1,61 @@
+import { exclusiveBagEntries } from '../../../../shared/lib/items/egg-item-binding';
+import { exclusiveGrants, type ExclusiveTeamMember } from './exclusive-bag-hook';
+
+/**
+ * The bag hook's rules (doc 88 §3, EX-1b), pure: the set in, each member's
+ * grant out. The engine's half is `exclusive-bag-hook.engine.spec.ts`.
+ */
+describe('exclusiveGrants', () => {
+    const member = (id: string, species: string, rosterId: string | null = id): ExclusiveTeamMember => ({
+        id,
+        species,
+        rosterId,
+    });
+
+    it('gives each member it helps the item\'s numbers, and every member an entry', () => {
+        const grants = exclusiveGrants(
+            [{ item: 'grass_silk' }],
+            [member('bulba', 'Bulbasaur'), member('char', 'Charmander')],
+        );
+        expect(grants.get('bulba')).toEqual({ spAtk: 10, spDef: 7 });
+        expect(grants.get('char')).toEqual({});
+    });
+
+    it('adds different items, and counts an item once however many entries name it', () => {
+        const grants = exclusiveGrants(
+            [{ item: 'grass_silk' }, { item: 'grass_dust' }, { item: 'grass_silk' }, { item: 'leafy_tie' }],
+            [member('bulba', 'Bulbasaur')],
+        );
+        expect(grants.get('bulba')).toEqual({ spAtk: 10, def: 7, spDef: 14, maxHp: 10 });
+    });
+
+    it('helps nobody with a kind that is not wired, an ordinary item or a name it does not know', () => {
+        // Grass Gem is `weatherSpeed` (EX-3); Overgrow Globe-style rows wait the same way.
+        const grants = exclusiveGrants(
+            [{ item: 'grass_gem' }, { item: 'oran_berry' }, { item: 'no_such_item' }],
+            [member('bulba', 'Bulbasaur')],
+        );
+        expect(grants.get('bulba')).toEqual({});
+    });
+
+    it('gives an egg item only to the Pokémon its owner\'s set binds it to', () => {
+        const team = [member('elekid-a', 'Elekid'), member('elekid-b', 'Elekid'), member('escort', 'Elekid', null)];
+        const set = exclusiveBagEntries(['yellow_jewel'], [{ itemId: 'yellow_jewel', rosterId: 'elekid-a' }], [
+            'elekid-a',
+            'elekid-b',
+        ]);
+        const grants = exclusiveGrants(set, team);
+        expect(grants.get('elekid-a')).toEqual({ maxHp: 10 });
+        expect(grants.get('elekid-b')).toEqual({});
+        expect(grants.get('escort')).toEqual({});
+        // Unbound, the item is not in the set at all.
+        expect(exclusiveGrants(exclusiveBagEntries(['yellow_jewel'], [], ['elekid-a']), team).get('elekid-a')).toEqual(
+            {},
+        );
+    });
+
+    it('helps a body that is nobody\'s (an escort client) by type and species', () => {
+        const grants = exclusiveGrants([{ item: 'scizor_wing' }], [member('escort-1', 'Scyther', null)]);
+        expect(grants.get('escort-1')).toEqual({ atk: 5 });
+    });
+});

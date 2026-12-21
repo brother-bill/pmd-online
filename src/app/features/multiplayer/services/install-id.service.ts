@@ -10,6 +10,7 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import type { PmdInstall } from '../../../core/services/database/database.service';
+import { localRows } from '../../../core/services/database/local-rows';
 import { storedDocOnConflict } from '../../../core/services/database/stored-doc-on-conflict';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
@@ -23,7 +24,8 @@ const INSTALL_ROW = 'main';
  * - **Minted on the first save.** The first time the profile exists (the
  *   first successful local save on a new browser, or the first boot of a
  *   save that predates this), a random id is written to the save database's
- *   `pmdInstall` row. Local-only, and `resetSave` keeps it (see
+ *   install row (`pmdLocal` kind `install`, the `pmdInstall` collection
+ *   until doc 74's switch). Local-only, and `resetSave` keeps it (see
  *   `pmdInstallSchema`).
  * - **Sent once.** `POST /api/pmd/installs { installId }` (`pmdRegisterInstall`), and `sentAt` is
  *   written only when api-time has answered 2xx. A first boot offline sends
@@ -88,7 +90,7 @@ export class InstallIdService {
         // is not a save anybody plays on.
         if (this.db.openFailure() || this.db.recreated()) return null;
         const collections = await this.db.collections();
-        let row = (await collections.pmdInstall.findOne(INSTALL_ROW).exec())?.toJSON() as PmdInstall | undefined;
+        let row = (await localRows(collections.pmdLocal, 'install').findOne(INSTALL_ROW))?.toJSON() as PmdInstall | undefined;
         if (!row) {
             const fresh: PmdInstall = {
                 id: INSTALL_ROW,
@@ -97,7 +99,7 @@ export class InstallIdService {
                 sentAt: null,
             };
             try {
-                await collections.pmdInstall.insert(fresh);
+                await localRows(collections.pmdLocal, 'install').insert(fresh);
                 row = fresh;
             } catch (error) {
                 // Another tab of the same browser minted it first: theirs is
@@ -105,7 +107,7 @@ export class InstallIdService {
                 // through a stale collection cache would miss again
                 // (`storedDocOnConflict`, PMD-ONLINE-4J).
                 row = storedDocOnConflict<PmdInstall>(error, INSTALL_ROW)
-                    ?? (await collections.pmdInstall.findOne(INSTALL_ROW).exec())?.toJSON() as PmdInstall | undefined;
+                    ?? (await localRows(collections.pmdLocal, 'install').findOne(INSTALL_ROW))?.toJSON() as PmdInstall | undefined;
             }
         }
         if (!row) return null;
@@ -129,7 +131,7 @@ export class InstallIdService {
 
     private async markSent(): Promise<void> {
         const collections = await this.db.collections();
-        const doc = await collections.pmdInstall.findOne(INSTALL_ROW).exec();
+        const doc = await localRows(collections.pmdLocal, 'install').findOne(INSTALL_ROW);
         if (doc && !doc.toJSON().sentAt) await doc.incrementalPatch({ sentAt: new Date().toISOString() });
     }
 

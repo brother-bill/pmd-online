@@ -19,7 +19,7 @@ wording below is this audit's own.
 - Legendary items: **33**, one each, at a fixed floor behind a Key.
 - Egg items: **15**, for the one Pokémon that hatched with it.
 - By rarity: 1★ 256, 2★ 128, 3★ 526.
-- Status: **910** not started, **0** built, **0** verified (the ratchet `EXCLUSIVE_ITEMS_NOT_BUILT` is 910).
+- Status: **520** not started, **385** built, **5** verified (the ratchet `EXCLUSIVE_ITEMS_NOT_BUILT` is 520).
 
 ## How to read the status
 
@@ -47,10 +47,10 @@ What stays open is in doc 88 §11.
 
 | Kind | Items | Engine today | Where | Wired from the bag |
 |---|---|---|---|---|
-| `statBoost` | 360 | exists | `addCombatBonus` (held bands, vitamins) | no |
+| `statBoost` | 360 | exists | the bag hook (`exclusive-bag-hook.ts`): the stat and `addCombatBonus`, as a held band's, applied with a sign by `applyExclusiveGrant` | yes |
 | `typeAbsorb` | 176 | exists | ability kind `typeAbsorb` (Volt Absorb) | no |
 | `counterStatus` | 58 | adapt | ability kinds `contactStatus` / `contactStatusAny` / `immobiliseAttacker`; Seal, Constriction and a male-only Cute Charm are new statuses or gates | no |
-| `maxHpBoost` | 30 | exists | `applyPermanentBoosts` maxHp path | no |
+| `maxHpBoost` | 30 | exists | the bag hook (`exclusive-bag-hook.ts`): `maxHp` and `hp` together, as `applyPermanentBoosts` does, HP held to the new max as it comes off (`applyExclusiveGrant`) | yes |
 | `weatherSpeed` | 26 | adapt | travel level (`CombatResolver.stepTravelSpeed`), gated on the floor weather | no |
 | `statusImmunity` | 19 | exists | ability kind `statusImmunity`, held `immuneStatuses`; `disable` and Seal need their statuses listed | no |
 | `typeGuard` | 18 | adapt | ability kind `typeAbsorb` without the heal (the Levitate / Volt Absorb reaction in `strike-inputs.ts`) | no |
@@ -165,76 +165,76 @@ the item's type, at the EoS floor number.
 
 | Family | Item | ROM id | ★ | Helps | Effect | Source | Status |
 |---|---|---|---|---|---|---|---|
-| type:Normal | White Silk | 506 | 1 | every Normal type | Atk +10, Def +7 | Zero Isle East B40F, locked chamber (Key) | not-started |
-| type:Normal | Normal Dust | 507 | 1 | every Normal type | Sp. Atk +10, Sp. Def +7 | "???" reward, job of 5★ or more | not-started |
+| type:Normal | White Silk | 506 | 1 | every Normal type | Atk +10, Def +7 | Zero Isle East B40F, locked chamber (Key) | built |
+| type:Normal | Normal Dust | 507 | 1 | every Normal type | Sp. Atk +10, Sp. Def +7 | "???" reward, job of 5★ or more | built |
 | type:Normal | White Gem | 508 | 2 | every Normal type | no negative status in Cloudy | swap: White Silk + Normal Dust | not-started |
 | type:Normal | Joy Globe | 509 | 3 | every Normal type | Fighting moves do no damage | swap: White Silk + Normal Dust + White Gem | not-started |
-| type:Fire | Red Silk | 510 | 1 | every Fire type | Sp. Atk +10, Sp. Def +7 | Midnight Forest B15F, locked chamber (Key) | not-started |
-| type:Fire | Fire Dust | 511 | 1 | every Fire type | Atk +10, Sp. Atk +10 | "???" reward, job of 5★ or more | not-started |
+| type:Fire | Red Silk | 510 | 1 | every Fire type | Sp. Atk +10, Sp. Def +7 | Midnight Forest B15F, locked chamber (Key) | built |
+| type:Fire | Fire Dust | 511 | 1 | every Fire type | Atk +10, Sp. Atk +10 | "???" reward, job of 5★ or more | built |
 | type:Fire | Fiery Gem | 512 | 2 | every Fire type | no negative status in Sunny | swap: Red Silk + Fire Dust | not-started |
 | type:Fire | Fiery Globe | 513 | 3 | every Fire type | Water moves do no damage | swap: Red Silk + Fire Dust + Fiery Gem | not-started |
-| type:Water | Blue Silk | 514 | 1 | every Water type | Sp. Atk +10, Sp. Def +7 | Lake Afar B15F, locked chamber (Key) | not-started |
-| type:Water | Water Dust | 515 | 1 | every Water type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | not-started |
+| type:Water | Blue Silk | 514 | 1 | every Water type | Sp. Atk +10, Sp. Def +7 | Lake Afar B15F, locked chamber (Key) | built |
+| type:Water | Water Dust | 515 | 1 | every Water type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | built |
 | type:Water | Aqua Gem | 516 | 2 | every Water type | no negative status in Rain | swap: Blue Silk + Water Dust | not-started |
 | type:Water | Aqua Globe | 517 | 3 | every Water type | Electric moves do no damage | swap: Blue Silk + Water Dust + Aqua Gem | not-started |
-| type:Grass | Grass Silk | 518 | 1 | every Grass type | Sp. Atk +10, Sp. Def +7 | Mt. Mistral B15F, locked chamber (Key) | not-started |
-| type:Grass | Grass Dust | 519 | 1 | every Grass type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | not-started |
+| type:Grass | Grass Silk | 518 | 1 | every Grass type | Sp. Atk +10, Sp. Def +7 | Mt. Mistral B15F, locked chamber (Key) | verified |
+| type:Grass | Grass Dust | 519 | 1 | every Grass type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | verified |
 | type:Grass | Grass Gem | 520 | 2 | every Grass type | speed +1 level in Sunny | swap: Grass Silk + Grass Dust | not-started |
 | type:Grass | Soothe Globe | 521 | 3 | every Grass type | Fire moves do no damage | swap: Grass Silk + Grass Dust + Grass Gem | not-started |
-| type:Electric | Yellow Silk | 522 | 1 | every Electric type | Sp. Atk +10, Sp. Def +7 | Shimmer Hill B15F, locked chamber (Key) | not-started |
-| type:Electric | Thunder Dust | 523 | 1 | every Electric type | Atk +10, Sp. Atk +10 | "???" reward, job of 5★ or more | not-started |
+| type:Electric | Yellow Silk | 522 | 1 | every Electric type | Sp. Atk +10, Sp. Def +7 | Shimmer Hill B15F, locked chamber (Key) | built |
+| type:Electric | Thunder Dust | 523 | 1 | every Electric type | Atk +10, Sp. Atk +10 | "???" reward, job of 5★ or more | built |
 | type:Electric | Thunder Gem | 524 | 2 | every Electric type | speed +1 level in Cloudy | swap: Yellow Silk + Thunder Dust | not-started |
 | type:Electric | Volt Globe | 525 | 3 | every Electric type | Ground moves do no damage | swap: Yellow Silk + Thunder Dust + Thunder Gem | not-started |
-| type:Ice | Clear Silk | 526 | 1 | every Ice type | Sp. Atk +10, Sp. Def +7 | Zero Isle North B16F, locked chamber (Key) | not-started |
-| type:Ice | Icy Dust | 527 | 1 | every Ice type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | not-started |
+| type:Ice | Clear Silk | 526 | 1 | every Ice type | Sp. Atk +10, Sp. Def +7 | Zero Isle North B16F, locked chamber (Key) | built |
+| type:Ice | Icy Dust | 527 | 1 | every Ice type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | built |
 | type:Ice | Icy Gem | 528 | 2 | every Ice type | no negative status in Hail | swap: Clear Silk + Icy Dust | not-started |
 | type:Ice | Icy Globe | 529 | 3 | every Ice type | Fire moves do no damage | swap: Clear Silk + Icy Dust + Icy Gem | not-started |
-| type:Fighting | Orange Silk | 530 | 1 | every Fighting type | Atk +10, Def +7 | Zero Isle North B26F, locked chamber (Key) | not-started |
-| type:Fighting | Courage Dust | 531 | 1 | every Fighting type | Atk +10, Sp. Atk +10 | "???" reward, job of 5★ or more | not-started |
+| type:Fighting | Orange Silk | 530 | 1 | every Fighting type | Atk +10, Def +7 | Zero Isle North B26F, locked chamber (Key) | built |
+| type:Fighting | Courage Dust | 531 | 1 | every Fighting type | Atk +10, Sp. Atk +10 | "???" reward, job of 5★ or more | built |
 | type:Fighting | Fight Gem | 532 | 2 | every Fighting type | speed +1 level in Clear | swap: Orange Silk + Courage Dust | not-started |
 | type:Fighting | Power Globe | 533 | 3 | every Fighting type | Psychic moves do no damage | swap: Orange Silk + Courage Dust + Fight Gem | not-started |
-| type:Poison | Pink Silk | 534 | 1 | every Poison type | Atk +10, Def +7 | Zero Isle West B9F, locked chamber (Key) | not-started |
-| type:Poison | Poison Dust | 535 | 1 | every Poison type | Atk +10, Sp. Atk +10 | "???" reward, job of 5★ or more | not-started |
+| type:Poison | Pink Silk | 534 | 1 | every Poison type | Atk +10, Def +7 | Zero Isle West B9F, locked chamber (Key) | built |
+| type:Poison | Poison Dust | 535 | 1 | every Poison type | Atk +10, Sp. Atk +10 | "???" reward, job of 5★ or more | built |
 | type:Poison | Poison Gem | 536 | 2 | every Poison type | no negative status in Cloudy | swap: Pink Silk + Poison Dust | not-started |
 | type:Poison | Poison Globe | 537 | 3 | every Poison type | Ground moves do no damage | swap: Pink Silk + Poison Dust + Poison Gem | not-started |
-| type:Ground | Brown Silk | 538 | 1 | every Ground type | Atk +10, Def +7 | Zero Isle North B10F, locked chamber (Key) | not-started |
-| type:Ground | Ground Dust | 539 | 1 | every Ground type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | not-started |
+| type:Ground | Brown Silk | 538 | 1 | every Ground type | Atk +10, Def +7 | Zero Isle North B10F, locked chamber (Key) | built |
+| type:Ground | Ground Dust | 539 | 1 | every Ground type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | built |
 | type:Ground | Earth Gem | 540 | 2 | every Ground type | no negative status in Sandstorm | swap: Brown Silk + Ground Dust | not-started |
 | type:Ground | Terra Globe | 541 | 3 | every Ground type | Grass moves do no damage | swap: Brown Silk + Ground Dust + Earth Gem | not-started |
-| type:Flying | Sky Silk | 542 | 1 | every Flying type | Atk +10, Def +7 | Zero Isle North B13F, locked chamber (Key) | not-started |
-| type:Flying | Sky Dust | 543 | 1 | every Flying type | Sp. Atk +10, Sp. Def +7 | "???" reward, job of 5★ or more | not-started |
+| type:Flying | Sky Silk | 542 | 1 | every Flying type | Atk +10, Def +7 | Zero Isle North B13F, locked chamber (Key) | built |
+| type:Flying | Sky Dust | 543 | 1 | every Flying type | Sp. Atk +10, Sp. Def +7 | "???" reward, job of 5★ or more | built |
 | type:Flying | Sky Gem | 544 | 2 | every Flying type | speed +1 level in Clear | swap: Sky Silk + Sky Dust | not-started |
 | type:Flying | Sky Globe | 545 | 3 | every Flying type | Electric moves do no damage | swap: Sky Silk + Sky Dust + Sky Gem | not-started |
-| type:Psychic | Gold Silk | 546 | 1 | every Psychic type | Sp. Atk +10, Sp. Def +7 | Zero Isle West B13F, locked chamber (Key) | not-started |
-| type:Psychic | Psyche Dust | 547 | 1 | every Psychic type | Atk +10, Sp. Atk +10 | "???" reward, job of 5★ or more | not-started |
+| type:Psychic | Gold Silk | 546 | 1 | every Psychic type | Sp. Atk +10, Sp. Def +7 | Zero Isle West B13F, locked chamber (Key) | built |
+| type:Psychic | Psyche Dust | 547 | 1 | every Psychic type | Atk +10, Sp. Atk +10 | "???" reward, job of 5★ or more | built |
 | type:Psychic | Psyche Gem | 548 | 2 | every Psychic type | no negative status in Fog | swap: Gold Silk + Psyche Dust | not-started |
 | type:Psychic | Psyche Globe | 549 | 3 | every Psychic type | Dark moves do no damage | swap: Gold Silk + Psyche Dust + Psyche Gem | not-started |
-| type:Bug | Green Silk | 550 | 1 | every Bug type | Atk +10, Def +7 | Zero Isle North B30F, locked chamber (Key) | not-started |
-| type:Bug | Wonder Dust | 551 | 1 | every Bug type | Atk +10, Sp. Atk +10 | "???" reward, job of 5★ or more | not-started |
+| type:Bug | Green Silk | 550 | 1 | every Bug type | Atk +10, Def +7 | Zero Isle North B30F, locked chamber (Key) | built |
+| type:Bug | Wonder Dust | 551 | 1 | every Bug type | Atk +10, Sp. Atk +10 | "???" reward, job of 5★ or more | built |
 | type:Bug | Guard Gem | 552 | 2 | every Bug type | no negative status in Clear | swap: Green Silk + Wonder Dust | not-started |
 | type:Bug | Defend Globe | 553 | 3 | every Bug type | Flying moves do no damage | swap: Green Silk + Wonder Dust + Guard Gem | not-started |
-| type:Rock | Gray Silk | 554 | 1 | every Rock type | Atk +10, Def +7 | Zero Isle West B21F, locked chamber (Key) | not-started |
-| type:Rock | Rock Dust | 555 | 1 | every Rock type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | not-started |
+| type:Rock | Gray Silk | 554 | 1 | every Rock type | Atk +10, Def +7 | Zero Isle West B21F, locked chamber (Key) | built |
+| type:Rock | Rock Dust | 555 | 1 | every Rock type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | built |
 | type:Rock | Stone Gem | 556 | 2 | every Rock type | speed +1 level in Sandstorm | swap: Gray Silk + Rock Dust | not-started |
 | type:Rock | Rock Globe | 557 | 3 | every Rock type | Steel moves do no damage | swap: Gray Silk + Rock Dust + Stone Gem | not-started |
-| type:Ghost | Purple Silk | 558 | 1 | every Ghost type | Atk +10, Def +7 | Zero Isle West B29F, locked chamber (Key) | not-started |
-| type:Ghost | Shady Dust | 559 | 1 | every Ghost type | Sp. Atk +10, Sp. Def +7 | "???" reward, job of 5★ or more | not-started |
+| type:Ghost | Purple Silk | 558 | 1 | every Ghost type | Atk +10, Def +7 | Zero Isle West B29F, locked chamber (Key) | built |
+| type:Ghost | Shady Dust | 559 | 1 | every Ghost type | Sp. Atk +10, Sp. Def +7 | "???" reward, job of 5★ or more | built |
 | type:Ghost | Shadow Gem | 560 | 2 | every Ghost type | speed +1 level in Fog | swap: Purple Silk + Shady Dust | not-started |
 | type:Ghost | Nether Globe | 561 | 3 | every Ghost type | Ghost moves do no damage | swap: Purple Silk + Shady Dust + Shadow Gem | not-started |
-| type:Dragon | Royal Silk | 562 | 1 | every Dragon type | Atk +10, Sp. Atk +10 | Zero Isle East B20F, locked chamber (Key) | not-started |
-| type:Dragon | Dragon Dust | 563 | 1 | every Dragon type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | not-started |
+| type:Dragon | Royal Silk | 562 | 1 | every Dragon type | Atk +10, Sp. Atk +10 | Zero Isle East B20F, locked chamber (Key) | built |
+| type:Dragon | Dragon Dust | 563 | 1 | every Dragon type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | built |
 | type:Dragon | Dragon Gem | 564 | 2 | every Dragon type | no negative status in Clear | swap: Royal Silk + Dragon Dust | not-started |
 | type:Dragon | Dragon Globe | 565 | 3 | every Dragon type | Dragon moves do no damage | swap: Royal Silk + Dragon Dust + Dragon Gem | not-started |
-| type:Dark | Black Silk | 566 | 1 | every Dark type | Atk +10, Sp. Atk +10 | Zero Isle West B33F, locked chamber (Key) | not-started |
-| type:Dark | Dark Dust | 567 | 1 | every Dark type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | not-started |
+| type:Dark | Black Silk | 566 | 1 | every Dark type | Atk +10, Sp. Atk +10 | Zero Isle West B33F, locked chamber (Key) | built |
+| type:Dark | Dark Dust | 567 | 1 | every Dark type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | built |
 | type:Dark | Dark Gem | 568 | 2 | every Dark type | no negative status in Fog | swap: Black Silk + Dark Dust | not-started |
 | type:Dark | Dusk Globe | 569 | 3 | every Dark type | Fighting moves do no damage | swap: Black Silk + Dark Dust + Dark Gem | not-started |
-| type:Steel | Iron Silk | 570 | 1 | every Steel type | Atk +10, Def +7 | Zero Isle North B35F, locked chamber (Key) | not-started |
-| type:Steel | Steel Dust | 571 | 1 | every Steel type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | not-started |
+| type:Steel | Iron Silk | 570 | 1 | every Steel type | Atk +10, Def +7 | Zero Isle North B35F, locked chamber (Key) | built |
+| type:Steel | Steel Dust | 571 | 1 | every Steel type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | built |
 | type:Steel | Metal Gem | 572 | 2 | every Steel type | no negative status in Sandstorm | swap: Iron Silk + Steel Dust | not-started |
 | type:Steel | Steel Globe | 573 | 3 | every Steel type | Ground moves do no damage | swap: Iron Silk + Steel Dust + Metal Gem | not-started |
-| type:Fairy | Pixie Silk (addition) | — | 1 | every Fairy type | Sp. Atk +10, Sp. Def +7 | Side Path B15F, locked chamber (Key) | not-started |
-| type:Fairy | Fairy Dust (addition) | — | 1 | every Fairy type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | not-started |
+| type:Fairy | Pixie Silk (addition) | — | 1 | every Fairy type | Sp. Atk +10, Sp. Def +7 | Side Path B15F, locked chamber (Key) | built |
+| type:Fairy | Fairy Dust (addition) | — | 1 | every Fairy type | Def +7, Sp. Def +7 | "???" reward, job of 5★ or more | built |
 | type:Fairy | Fairy Gem (addition) | — | 2 | every Fairy type | no negative status in Fog | swap: Pixie Silk + Fairy Dust | not-started |
 | type:Fairy | Pixie Globe (addition) | — | 3 | every Fairy type | Poison moves do no damage | swap: Pixie Silk + Fairy Dust + Fairy Gem | not-started |
 
@@ -294,446 +294,446 @@ the item's type, at the EoS floor number.
 | Hitmontop | Power Bangle | 455 | 3 | Hitmontop | moves pass Reflect and Light Screen | swap: Tyro-Sweat + Tyro-Card + Muscle Charm | not-started |
 | Phione | Marine Cache | 471 | 3 | Phione | status cured on water | swap: any 5 exclusive items | not-started |
 | Manaphy | Tidal Cape | 504 | 3 | Manaphy | 20 HP a turn on water | swap: any 5 exclusive items | not-started |
-| Bulbasaur | Bulba-Claw | 574 | 1 | Bulbasaur, Ivysaur, Venusaur | Atk +5 | Treasure Box | not-started |
-| Bulbasaur | Bulba-Fang | 575 | 1 | Bulbasaur, Ivysaur, Venusaur | Sp. Atk +5 | Treasure Box | not-started |
-| Bulbasaur | Grass-Guard | 576 | 2 | Bulbasaur, Ivysaur, Venusaur | Atk +5, Sp. Atk +5 | swap: Bulba-Claw + Bulba-Fang | not-started |
-| Bulbasaur | Leafy Tie | 577 | 3 | Bulbasaur, Ivysaur, Venusaur | max HP +10 | swap: Bulba-Claw + Bulba-Fang + Grass-Guard | not-started |
-| Ivysaur | Ivy-Claw | 578 | 1 | Bulbasaur, Ivysaur, Venusaur | Atk +5 | Treasure Box | not-started |
-| Ivysaur | Ivy-Fang | 579 | 1 | Bulbasaur, Ivysaur, Venusaur | Sp. Atk +5 | Treasure Box | not-started |
-| Ivysaur | Ivy-Crest | 580 | 2 | Bulbasaur, Ivysaur, Venusaur | Atk +5, Sp. Atk +5 | swap: Ivy-Claw + Ivy-Fang | not-started |
+| Bulbasaur | Bulba-Claw | 574 | 1 | Bulbasaur, Ivysaur, Venusaur | Atk +5 | Treasure Box | built |
+| Bulbasaur | Bulba-Fang | 575 | 1 | Bulbasaur, Ivysaur, Venusaur | Sp. Atk +5 | Treasure Box | built |
+| Bulbasaur | Grass-Guard | 576 | 2 | Bulbasaur, Ivysaur, Venusaur | Atk +5, Sp. Atk +5 | swap: Bulba-Claw + Bulba-Fang | built |
+| Bulbasaur | Leafy Tie | 577 | 3 | Bulbasaur, Ivysaur, Venusaur | max HP +10 | swap: Bulba-Claw + Bulba-Fang + Grass-Guard | verified |
+| Ivysaur | Ivy-Claw | 578 | 1 | Bulbasaur, Ivysaur, Venusaur | Atk +5 | Treasure Box | built |
+| Ivysaur | Ivy-Fang | 579 | 1 | Bulbasaur, Ivysaur, Venusaur | Sp. Atk +5 | Treasure Box | built |
+| Ivysaur | Ivy-Crest | 580 | 2 | Bulbasaur, Ivysaur, Venusaur | Atk +5, Sp. Atk +5 | swap: Ivy-Claw + Ivy-Fang | built |
 | Ivysaur | Plant Torc | 581 | 3 | Bulbasaur, Ivysaur, Venusaur | draining moves restore all damage dealt | swap: Ivy-Claw + Ivy-Fang + Ivy-Crest | not-started |
-| Venusaur | Venus-Claw | 582 | 1 | Bulbasaur, Ivysaur, Venusaur | Atk +5 | Treasure Box | not-started |
-| Venusaur | Venus-Fang | 583 | 1 | Bulbasaur, Ivysaur, Venusaur | Sp. Atk +5 | Treasure Box | not-started |
-| Venusaur | Venus-Seal | 584 | 2 | Bulbasaur, Ivysaur, Venusaur | Atk +5, Sp. Atk +5 | swap: Venus-Claw + Venus-Fang | not-started |
+| Venusaur | Venus-Claw | 582 | 1 | Bulbasaur, Ivysaur, Venusaur | Atk +5 | Treasure Box | built |
+| Venusaur | Venus-Fang | 583 | 1 | Bulbasaur, Ivysaur, Venusaur | Sp. Atk +5 | Treasure Box | built |
+| Venusaur | Venus-Seal | 584 | 2 | Bulbasaur, Ivysaur, Venusaur | Atk +5, Sp. Atk +5 | swap: Venus-Claw + Venus-Fang | built |
 | Venusaur | Solar Sash | 585 | 3 | Bulbasaur, Ivysaur, Venusaur | Fire damage heals instead | swap: Venus-Claw + Venus-Fang + Venus-Seal | not-started |
-| Charmander | Char-Claw | 586 | 1 | Charizard, Charmander, Charmeleon | Atk +5 | Treasure Box | not-started |
-| Charmander | Char-Fang | 587 | 1 | Charizard, Charmander, Charmeleon | Sp. Atk +5 | Treasure Box | not-started |
-| Charmander | Fiery Heart | 588 | 2 | Charizard, Charmander, Charmeleon | Atk +5, Sp. Atk +5 | swap: Char-Claw + Char-Fang | not-started |
-| Charmander | Heat Armlet | 589 | 3 | Charizard, Charmander, Charmeleon | max HP +10 | swap: Char-Claw + Char-Fang + Fiery Heart | not-started |
-| Charmeleon | Charme-Claw | 590 | 1 | Charizard, Charmander, Charmeleon | Atk +5 | Treasure Box | not-started |
-| Charmeleon | Charme-Fang | 591 | 1 | Charizard, Charmander, Charmeleon | Sp. Atk +5 | Treasure Box | not-started |
-| Charmeleon | Charme-Crest | 592 | 2 | Charizard, Charmander, Charmeleon | Atk +5, Sp. Atk +5 | swap: Charme-Claw + Charme-Fang | not-started |
+| Charmander | Char-Claw | 586 | 1 | Charizard, Charmander, Charmeleon | Atk +5 | Treasure Box | built |
+| Charmander | Char-Fang | 587 | 1 | Charizard, Charmander, Charmeleon | Sp. Atk +5 | Treasure Box | built |
+| Charmander | Fiery Heart | 588 | 2 | Charizard, Charmander, Charmeleon | Atk +5, Sp. Atk +5 | swap: Char-Claw + Char-Fang | built |
+| Charmander | Heat Armlet | 589 | 3 | Charizard, Charmander, Charmeleon | max HP +10 | swap: Char-Claw + Char-Fang + Fiery Heart | built |
+| Charmeleon | Charme-Claw | 590 | 1 | Charizard, Charmander, Charmeleon | Atk +5 | Treasure Box | built |
+| Charmeleon | Charme-Fang | 591 | 1 | Charizard, Charmander, Charmeleon | Sp. Atk +5 | Treasure Box | built |
+| Charmeleon | Charme-Crest | 592 | 2 | Charizard, Charmander, Charmeleon | Atk +5, Sp. Atk +5 | swap: Charme-Claw + Charme-Fang | built |
 | Charmeleon | Kindle Scarf | ? | 3 | Charizard, Charmander, Charmeleon | speed +1 level in Sunny | swap: Charme-Claw + Charme-Fang + Charme-Crest | not-started |
-| Charizard | Chariz-Claw | 594 | 1 | Charizard, Charmander, Charmeleon | Atk +5 | Treasure Box | not-started |
-| Charizard | Chariz-Fang | 595 | 1 | Charizard, Charmander, Charmeleon | Sp. Atk +5 | Treasure Box | not-started |
-| Charizard | Chariz-Seal | 596 | 2 | Charizard, Charmander, Charmeleon | Atk +5, Sp. Atk +5 | swap: Chariz-Claw + Chariz-Fang | not-started |
+| Charizard | Chariz-Claw | 594 | 1 | Charizard, Charmander, Charmeleon | Atk +5 | Treasure Box | built |
+| Charizard | Chariz-Fang | 595 | 1 | Charizard, Charmander, Charmeleon | Sp. Atk +5 | Treasure Box | built |
+| Charizard | Chariz-Seal | 596 | 2 | Charizard, Charmander, Charmeleon | Atk +5, Sp. Atk +5 | swap: Chariz-Claw + Chariz-Fang | built |
 | Charizard | Flame Bangle | 597 | 3 | Charizard, Charmander, Charmeleon | Water damage heals instead | swap: Chariz-Claw + Chariz-Fang + Chariz-Seal | not-started |
-| Squirtle | Squirt-Foam | 598 | 1 | Blastoise, Squirtle, Wartortle | Def +3 | Treasure Box | not-started |
-| Squirtle | Squirt-Card | 599 | 1 | Blastoise, Squirtle, Wartortle | Sp. Def +3 | Treasure Box | not-started |
-| Squirtle | Water-Guard | 600 | 2 | Blastoise, Squirtle, Wartortle | Def +3, Sp. Def +3 | swap: Squirt-Foam + Squirt-Card | not-started |
-| Squirtle | Aqua Tie | 601 | 3 | Blastoise, Squirtle, Wartortle | max HP +10 | swap: Squirt-Foam + Squirt-Card + Water-Guard | not-started |
-| Wartortle | Wartor-Claw | 602 | 1 | Blastoise, Squirtle, Wartortle | Atk +5 | Treasure Box | not-started |
-| Wartortle | Wartor-Fang | 603 | 1 | Blastoise, Squirtle, Wartortle | Sp. Atk +5 | Treasure Box | not-started |
-| Wartortle | Wartor-Crest | 604 | 2 | Blastoise, Squirtle, Wartortle | Atk +5, Sp. Atk +5 | swap: Wartor-Claw + Wartor-Fang | not-started |
+| Squirtle | Squirt-Foam | 598 | 1 | Blastoise, Squirtle, Wartortle | Def +3 | Treasure Box | built |
+| Squirtle | Squirt-Card | 599 | 1 | Blastoise, Squirtle, Wartortle | Sp. Def +3 | Treasure Box | built |
+| Squirtle | Water-Guard | 600 | 2 | Blastoise, Squirtle, Wartortle | Def +3, Sp. Def +3 | swap: Squirt-Foam + Squirt-Card | built |
+| Squirtle | Aqua Tie | 601 | 3 | Blastoise, Squirtle, Wartortle | max HP +10 | swap: Squirt-Foam + Squirt-Card + Water-Guard | built |
+| Wartortle | Wartor-Claw | 602 | 1 | Blastoise, Squirtle, Wartortle | Atk +5 | Treasure Box | built |
+| Wartortle | Wartor-Fang | 603 | 1 | Blastoise, Squirtle, Wartortle | Sp. Atk +5 | Treasure Box | built |
+| Wartortle | Wartor-Crest | 604 | 2 | Blastoise, Squirtle, Wartortle | Atk +5, Sp. Atk +5 | swap: Wartor-Claw + Wartor-Fang | built |
 | Wartortle | BubbleBangle | 605 | 3 | Blastoise, Squirtle, Wartortle | explosions do half damage | swap: Wartor-Claw + Wartor-Fang + Wartor-Crest | not-started |
-| Blastoise | Blasto-Claw | 606 | 1 | Blastoise, Squirtle, Wartortle | Atk +5 | Treasure Box | not-started |
-| Blastoise | Blasto-Card | 607 | 1 | Blastoise, Squirtle, Wartortle | Sp. Def +3 | Treasure Box | not-started |
-| Blastoise | Blasto-Seal | 608 | 2 | Blastoise, Squirtle, Wartortle | Atk +5, Sp. Def +3 | swap: Blasto-Claw + Blasto-Card | not-started |
+| Blastoise | Blasto-Claw | 606 | 1 | Blastoise, Squirtle, Wartortle | Atk +5 | Treasure Box | built |
+| Blastoise | Blasto-Card | 607 | 1 | Blastoise, Squirtle, Wartortle | Sp. Def +3 | Treasure Box | built |
+| Blastoise | Blasto-Seal | 608 | 2 | Blastoise, Squirtle, Wartortle | Atk +5, Sp. Def +3 | swap: Blasto-Claw + Blasto-Card | built |
 | Blastoise | Hydro Band | 609 | 3 | Blastoise, Squirtle, Wartortle | Electric damage heals instead | swap: Blasto-Claw + Blasto-Card + Blasto-Seal | not-started |
-| Pichu | Pichu Hair | 610 | 1 | Pichu, Pikachu, Raichu | Def +3 | Treasure Box | not-started |
-| Pichu | Pichu Card | 611 | 1 | Pichu, Pikachu, Raichu | Sp. Def +5 | Treasure Box | not-started |
-| Pichu | Express Tag | 612 | 2 | Pichu, Pikachu, Raichu | Atk +3, Sp. Def +3 | swap: Pichu Hair + Pichu Card | not-started |
+| Pichu | Pichu Hair | 610 | 1 | Pichu, Pikachu, Raichu | Def +3 | Treasure Box | built |
+| Pichu | Pichu Card | 611 | 1 | Pichu, Pikachu, Raichu | Sp. Def +5 | Treasure Box | built |
+| Pichu | Express Tag | 612 | 2 | Pichu, Pikachu, Raichu | Atk +3, Sp. Def +3 | swap: Pichu Hair + Pichu Card | built |
 | Pichu | Shocker Cape | 613 | 3 | Pichu, Pikachu, Raichu | +2 PP on every move | swap: Pichu Hair + Pichu Card + Express Tag | not-started |
-| Pikachu | Pikachu Hair | 614 | 1 | Pichu, Pikachu, Raichu | Def +3 | Treasure Box | not-started |
-| Pikachu | Pikachu Card | 615 | 1 | Pichu, Pikachu, Raichu | Sp. Def +3 | Treasure Box | not-started |
-| Pikachu | Volt Charm | 616 | 2 | Pichu, Pikachu, Raichu | Def +5, Sp. Def +5 | swap: Pikachu Hair + Pikachu Card | not-started |
+| Pikachu | Pikachu Hair | 614 | 1 | Pichu, Pikachu, Raichu | Def +3 | Treasure Box | built |
+| Pikachu | Pikachu Card | 615 | 1 | Pichu, Pikachu, Raichu | Sp. Def +3 | Treasure Box | built |
+| Pikachu | Volt Charm | 616 | 2 | Pichu, Pikachu, Raichu | Def +5, Sp. Def +5 | swap: Pikachu Hair + Pikachu Card | built |
 | Pikachu | Volt Torc | 617 | 3 | Pichu, Pikachu, Raichu | moves pass Reflect and Light Screen | swap: Pikachu Hair + Pikachu Card + Volt Charm | not-started |
-| Raichu | Raichu Hair | 618 | 1 | Pichu, Pikachu, Raichu | Def +3 | Treasure Box | not-started |
-| Raichu | Raichu Card | 619 | 1 | Pichu, Pikachu, Raichu | Sp. Def +3 | Treasure Box | not-started |
-| Raichu | Raichu Crest | 620 | 2 | Pichu, Pikachu, Raichu | Def +3, Sp. Def +3 | swap: Raichu Hair + Raichu Card | not-started |
+| Raichu | Raichu Hair | 618 | 1 | Pichu, Pikachu, Raichu | Def +3 | Treasure Box | built |
+| Raichu | Raichu Card | 619 | 1 | Pichu, Pikachu, Raichu | Sp. Def +3 | Treasure Box | built |
+| Raichu | Raichu Crest | 620 | 2 | Pichu, Pikachu, Raichu | Def +3, Sp. Def +3 | swap: Raichu Hair + Raichu Card | built |
 | Raichu | Zapper Scarf | 621 | 3 | Pichu, Pikachu, Raichu | Ground damage heals instead | swap: Raichu Hair + Raichu Card + Raichu Crest | not-started |
-| Meowth | Meowth Claw | 622 | 1 | Meowth, Persian | Atk +5 | Treasure Box | not-started |
-| Meowth | Meowth Fang | 623 | 1 | Meowth, Persian | Sp. Atk +5 | Treasure Box | not-started |
-| Meowth | Coin Charm | 624 | 2 | Meowth, Persian | Atk +5, Sp. Atk +5 | swap: Meowth Claw + Meowth Fang | not-started |
-| Meowth | Bling Ruff | 625 | 3 | Meowth, Persian | max HP +10 | swap: Meowth Claw + Meowth Fang + Coin Charm | not-started |
-| Persian | Persian Claw | 626 | 1 | Meowth, Persian | Atk +5 | Treasure Box | not-started |
-| Persian | Persian Fang | 627 | 1 | Meowth, Persian | Sp. Atk +5 | Treasure Box | not-started |
-| Persian | Insight Rock | 628 | 2 | Meowth, Persian | Atk +5, Sp. Atk +5 | swap: Persian Claw + Persian Fang | not-started |
+| Meowth | Meowth Claw | 622 | 1 | Meowth, Persian | Atk +5 | Treasure Box | built |
+| Meowth | Meowth Fang | 623 | 1 | Meowth, Persian | Sp. Atk +5 | Treasure Box | built |
+| Meowth | Coin Charm | 624 | 2 | Meowth, Persian | Atk +5, Sp. Atk +5 | swap: Meowth Claw + Meowth Fang | built |
+| Meowth | Bling Ruff | 625 | 3 | Meowth, Persian | max HP +10 | swap: Meowth Claw + Meowth Fang + Coin Charm | built |
+| Persian | Persian Claw | 626 | 1 | Meowth, Persian | Atk +5 | Treasure Box | built |
+| Persian | Persian Fang | 627 | 1 | Meowth, Persian | Sp. Atk +5 | Treasure Box | built |
+| Persian | Insight Rock | 628 | 2 | Meowth, Persian | Atk +5, Sp. Atk +5 | swap: Persian Claw + Persian Fang | built |
 | Persian | Noble Scarf | 629 | 3 | Meowth, Persian | Fighting damage heals instead | swap: Persian Claw + Persian Fang + Insight Rock | not-started |
-| Chikorita | Chiko-Claw | 630 | 1 | Bayleef, Chikorita, Meganium | Atk +5 | Treasure Box | not-started |
-| Chikorita | Chiko-Card | 631 | 1 | Bayleef, Chikorita, Meganium | Sp. Def +3 | Treasure Box | not-started |
-| Chikorita | Dawn Jewel | 632 | 2 | Bayleef, Chikorita, Meganium | Atk +5, Sp. Def +3 | swap: Chiko-Claw + Chiko-Card | not-started |
-| Chikorita | Fresh Bow | 633 | 3 | Bayleef, Chikorita, Meganium | max HP +10 | swap: Chiko-Claw + Chiko-Card + Dawn Jewel | not-started |
-| Bayleef | Bayleef Claw | 634 | 1 | Bayleef, Chikorita, Meganium | Atk +5 | Treasure Box | not-started |
-| Bayleef | Bayleef Card | 635 | 1 | Bayleef, Chikorita, Meganium | Sp. Def +3 | Treasure Box | not-started |
-| Bayleef | Bayleef Seal | 636 | 2 | Bayleef, Chikorita, Meganium | Atk +5, Sp. Def +3 | swap: Bayleef Claw + Bayleef Card | not-started |
+| Chikorita | Chiko-Claw | 630 | 1 | Bayleef, Chikorita, Meganium | Atk +5 | Treasure Box | built |
+| Chikorita | Chiko-Card | 631 | 1 | Bayleef, Chikorita, Meganium | Sp. Def +3 | Treasure Box | built |
+| Chikorita | Dawn Jewel | 632 | 2 | Bayleef, Chikorita, Meganium | Atk +5, Sp. Def +3 | swap: Chiko-Claw + Chiko-Card | built |
+| Chikorita | Fresh Bow | 633 | 3 | Bayleef, Chikorita, Meganium | max HP +10 | swap: Chiko-Claw + Chiko-Card + Dawn Jewel | built |
+| Bayleef | Bayleef Claw | 634 | 1 | Bayleef, Chikorita, Meganium | Atk +5 | Treasure Box | built |
+| Bayleef | Bayleef Card | 635 | 1 | Bayleef, Chikorita, Meganium | Sp. Def +3 | Treasure Box | built |
+| Bayleef | Bayleef Seal | 636 | 2 | Bayleef, Chikorita, Meganium | Atk +5, Sp. Def +3 | swap: Bayleef Claw + Bayleef Card | built |
 | Bayleef | Spice Bow | 637 | 3 | Bayleef, Chikorita, Meganium | draining moves restore all damage dealt | swap: Bayleef Claw + Bayleef Card + Bayleef Seal | not-started |
-| Meganium | Megani-Claw | 638 | 1 | Bayleef, Chikorita, Meganium | Atk +5 | Treasure Box | not-started |
-| Meganium | Megani-Card | 639 | 1 | Bayleef, Chikorita, Meganium | Sp. Def +3 | Treasure Box | not-started |
-| Meganium | Shiny Charm | 640 | 2 | Bayleef, Chikorita, Meganium | Atk +5, Sp. Def +3 | swap: Megani-Claw + Megani-Card | not-started |
+| Meganium | Megani-Claw | 638 | 1 | Bayleef, Chikorita, Meganium | Atk +5 | Treasure Box | built |
+| Meganium | Megani-Card | 639 | 1 | Bayleef, Chikorita, Meganium | Sp. Def +3 | Treasure Box | built |
+| Meganium | Shiny Charm | 640 | 2 | Bayleef, Chikorita, Meganium | Atk +5, Sp. Def +3 | swap: Megani-Claw + Megani-Card | built |
 | Meganium | Bright Veil | 641 | 3 | Bayleef, Chikorita, Meganium | Fire damage heals instead | swap: Megani-Claw + Megani-Card + Shiny Charm | not-started |
-| Cyndaquil | Cynda-Hair | 642 | 1 | Cyndaquil, Quilava, Typhlosion | Sp. Def +3 | Treasure Box | not-started |
-| Cyndaquil | Cynda-Claw | 643 | 1 | Cyndaquil, Quilava, Typhlosion | Atk +5 | Treasure Box | not-started |
-| Cyndaquil | Blazing Rock | 644 | 2 | Cyndaquil, Quilava, Typhlosion | Atk +5, Sp. Def +3 | swap: Cynda-Hair + Cynda-Claw | not-started |
-| Cyndaquil | Storm Sash | 645 | 3 | Cyndaquil, Quilava, Typhlosion | max HP +10 | swap: Cynda-Hair + Cynda-Claw + Blazing Rock | not-started |
-| Quilava | Quila-Hair | 646 | 1 | Cyndaquil, Quilava, Typhlosion | Def +3 | Treasure Box | not-started |
-| Quilava | Quila-Card | 647 | 1 | Cyndaquil, Quilava, Typhlosion | Sp. Def +3 | Treasure Box | not-started |
-| Quilava | Quila-Crest | 648 | 2 | Cyndaquil, Quilava, Typhlosion | Def +3, Sp. Def +3 | swap: Quila-Hair + Quila-Card | not-started |
+| Cyndaquil | Cynda-Hair | 642 | 1 | Cyndaquil, Quilava, Typhlosion | Sp. Def +3 | Treasure Box | built |
+| Cyndaquil | Cynda-Claw | 643 | 1 | Cyndaquil, Quilava, Typhlosion | Atk +5 | Treasure Box | built |
+| Cyndaquil | Blazing Rock | 644 | 2 | Cyndaquil, Quilava, Typhlosion | Atk +5, Sp. Def +3 | swap: Cynda-Hair + Cynda-Claw | built |
+| Cyndaquil | Storm Sash | 645 | 3 | Cyndaquil, Quilava, Typhlosion | max HP +10 | swap: Cynda-Hair + Cynda-Claw + Blazing Rock | built |
+| Quilava | Quila-Hair | 646 | 1 | Cyndaquil, Quilava, Typhlosion | Def +3 | Treasure Box | built |
+| Quilava | Quila-Card | 647 | 1 | Cyndaquil, Quilava, Typhlosion | Sp. Def +3 | Treasure Box | built |
+| Quilava | Quila-Crest | 648 | 2 | Cyndaquil, Quilava, Typhlosion | Def +3, Sp. Def +3 | swap: Quila-Hair + Quila-Card | built |
 | Quilava | Volcano Torc | 649 | 3 | Cyndaquil, Quilava, Typhlosion | speed +1 level in Sunny | swap: Quila-Hair + Quila-Card + Quila-Crest | not-started |
-| Typhlosion | Typhlo-Gasp | 650 | 1 | Cyndaquil, Quilava, Typhlosion | Sp. Atk +5 | Treasure Box | not-started |
-| Typhlosion | Typhlo-Fang | 651 | 1 | Cyndaquil, Quilava, Typhlosion | Atk +5 | Treasure Box | not-started |
-| Typhlosion | Typhlo-Seal | 652 | 2 | Cyndaquil, Quilava, Typhlosion | Atk +5, Sp. Atk +5 | swap: Typhlo-Gasp + Typhlo-Fang | not-started |
+| Typhlosion | Typhlo-Gasp | 650 | 1 | Cyndaquil, Quilava, Typhlosion | Sp. Atk +5 | Treasure Box | built |
+| Typhlosion | Typhlo-Fang | 651 | 1 | Cyndaquil, Quilava, Typhlosion | Atk +5 | Treasure Box | built |
+| Typhlosion | Typhlo-Seal | 652 | 2 | Cyndaquil, Quilava, Typhlosion | Atk +5, Sp. Atk +5 | swap: Typhlo-Gasp + Typhlo-Fang | built |
 | Typhlosion | Blast Bangle | 653 | 3 | Cyndaquil, Quilava, Typhlosion | Water damage heals instead | swap: Typhlo-Gasp + Typhlo-Fang + Typhlo-Seal | not-started |
-| Totodile | Totodi-Dew | 654 | 1 | Croconaw, Feraligatr, Totodile | Def +3 | Treasure Box | not-started |
-| Totodile | Totodi-Fang | 655 | 1 | Croconaw, Feraligatr, Totodile | Sp. Atk +5 | Treasure Box | not-started |
-| Totodile | Water Heart | 656 | 2 | Croconaw, Feraligatr, Totodile | Sp. Atk +5, Def +3 | swap: Totodi-Dew + Totodi-Fang | not-started |
-| Totodile | Wash Bow | 657 | 3 | Croconaw, Feraligatr, Totodile | max HP +10 | swap: Totodi-Dew + Totodi-Fang + Water Heart | not-started |
-| Croconaw | Croco-Fang | 658 | 1 | Croconaw, Feraligatr, Totodile | Sp. Atk +5 | Treasure Box | not-started |
-| Croconaw | Croco-Card | 659 | 1 | Croconaw, Feraligatr, Totodile | Sp. Def +3 | Treasure Box | not-started |
-| Croconaw | Swirl Rock | 660 | 2 | Croconaw, Feraligatr, Totodile | Sp. Atk +5, Sp. Def +3 | swap: Croco-Fang + Croco-Card | not-started |
+| Totodile | Totodi-Dew | 654 | 1 | Croconaw, Feraligatr, Totodile | Def +3 | Treasure Box | built |
+| Totodile | Totodi-Fang | 655 | 1 | Croconaw, Feraligatr, Totodile | Sp. Atk +5 | Treasure Box | built |
+| Totodile | Water Heart | 656 | 2 | Croconaw, Feraligatr, Totodile | Sp. Atk +5, Def +3 | swap: Totodi-Dew + Totodi-Fang | built |
+| Totodile | Wash Bow | 657 | 3 | Croconaw, Feraligatr, Totodile | max HP +10 | swap: Totodi-Dew + Totodi-Fang + Water Heart | built |
+| Croconaw | Croco-Fang | 658 | 1 | Croconaw, Feraligatr, Totodile | Sp. Atk +5 | Treasure Box | built |
+| Croconaw | Croco-Card | 659 | 1 | Croconaw, Feraligatr, Totodile | Sp. Def +3 | Treasure Box | built |
+| Croconaw | Swirl Rock | 660 | 2 | Croconaw, Feraligatr, Totodile | Sp. Atk +5, Sp. Def +3 | swap: Croco-Fang + Croco-Card | built |
 | Croconaw | Anger Scarf | 661 | 3 | Croconaw, Feraligatr, Totodile | 1/4 of physical damage returned | swap: Croco-Fang + Croco-Card + Swirl Rock | not-started |
-| Feraligatr | Feral-Claw | 662 | 1 | Croconaw, Feraligatr, Totodile | Atk +5 | Treasure Box | not-started |
-| Feraligatr | Feral-Fang | 663 | 1 | Croconaw, Feraligatr, Totodile | Sp. Atk +5 | Treasure Box | not-started |
-| Feraligatr | Feral-Crest | 664 | 2 | Croconaw, Feraligatr, Totodile | Atk +5, Sp. Atk +5 | swap: Feral-Claw + Feral-Fang | not-started |
+| Feraligatr | Feral-Claw | 662 | 1 | Croconaw, Feraligatr, Totodile | Atk +5 | Treasure Box | built |
+| Feraligatr | Feral-Fang | 663 | 1 | Croconaw, Feraligatr, Totodile | Sp. Atk +5 | Treasure Box | built |
+| Feraligatr | Feral-Crest | 664 | 2 | Croconaw, Feraligatr, Totodile | Atk +5, Sp. Atk +5 | swap: Feral-Claw + Feral-Fang | built |
 | Feraligatr | Hydro Jaw | 665 | 3 | Croconaw, Feraligatr, Totodile | Electric damage heals instead | swap: Feral-Claw + Feral-Fang + Feral-Crest | not-started |
-| Treecko | Treeck-Thorn | 666 | 1 | Grovyle, Sceptile, Treecko | Atk +5 | Treasure Box | not-started |
-| Treecko | Treeck-Card | 667 | 1 | Grovyle, Sceptile, Treecko | Sp. Def +3 | Treasure Box | not-started |
-| Treecko | Forest Ore | 668 | 2 | Grovyle, Sceptile, Treecko | Atk +5, Sp. Def +3 | swap: Treeck-Thorn + Treeck-Card | not-started |
-| Treecko | Guard Ring | 669 | 3 | Grovyle, Sceptile, Treecko | max HP +10 | swap: Treeck-Thorn + Treeck-Card + Forest Ore | not-started |
-| Grovyle | Grovy-Shoot | 670 | 1 | Grovyle, Sceptile, Treecko | Def +3 | Treasure Box | not-started |
-| Grovyle | Grovy-Card | 671 | 1 | Grovyle, Sceptile, Treecko | Sp. Def +3 | Treasure Box | not-started |
-| Grovyle | Jungle-Tag | 672 | 2 | Grovyle, Sceptile, Treecko | Def +3, Sp. Def +3 | swap: Grovy-Shoot + Grovy-Card | not-started |
+| Treecko | Treeck-Thorn | 666 | 1 | Grovyle, Sceptile, Treecko | Atk +5 | Treasure Box | built |
+| Treecko | Treeck-Card | 667 | 1 | Grovyle, Sceptile, Treecko | Sp. Def +3 | Treasure Box | built |
+| Treecko | Forest Ore | 668 | 2 | Grovyle, Sceptile, Treecko | Atk +5, Sp. Def +3 | swap: Treeck-Thorn + Treeck-Card | built |
+| Treecko | Guard Ring | 669 | 3 | Grovyle, Sceptile, Treecko | max HP +10 | swap: Treeck-Thorn + Treeck-Card + Forest Ore | built |
+| Grovyle | Grovy-Shoot | 670 | 1 | Grovyle, Sceptile, Treecko | Def +3 | Treasure Box | built |
+| Grovyle | Grovy-Card | 671 | 1 | Grovyle, Sceptile, Treecko | Sp. Def +3 | Treasure Box | built |
+| Grovyle | Jungle-Tag | 672 | 2 | Grovyle, Sceptile, Treecko | Def +3, Sp. Def +3 | swap: Grovy-Shoot + Grovy-Card | built |
 | Grovyle | Grass Blade | 673 | 3 | Grovyle, Sceptile, Treecko | 1/4 of physical damage returned | swap: Grovy-Shoot + Grovy-Card + Jungle-Tag | not-started |
-| Sceptile | Scept-Claw | 674 | 1 | Grovyle, Sceptile, Treecko | Atk +5 | Treasure Box | not-started |
-| Sceptile | Scept-Card | 675 | 1 | Grovyle, Sceptile, Treecko | Sp. Def +3 | Treasure Box | not-started |
-| Sceptile | Scept-Seal | 676 | 2 | Grovyle, Sceptile, Treecko | Atk +5, Sp. Def +3 | swap: Scept-Claw + Scept-Card | not-started |
+| Sceptile | Scept-Claw | 674 | 1 | Grovyle, Sceptile, Treecko | Atk +5 | Treasure Box | built |
+| Sceptile | Scept-Card | 675 | 1 | Grovyle, Sceptile, Treecko | Sp. Def +3 | Treasure Box | built |
+| Sceptile | Scept-Seal | 676 | 2 | Grovyle, Sceptile, Treecko | Atk +5, Sp. Def +3 | swap: Scept-Claw + Scept-Card | built |
 | Sceptile | Drain Bangle | 677 | 3 | Grovyle, Sceptile, Treecko | Fire damage heals instead | swap: Scept-Claw + Scept-Card + Scept-Seal | not-started |
-| Torchic | Torchic Hair | 678 | 1 | Blaziken, Combusken, Torchic | Def +3 | Treasure Box | not-started |
-| Torchic | Torchic Card | 679 | 1 | Blaziken, Combusken, Torchic | Sp. Def +3 | Treasure Box | not-started |
-| Torchic | Hot Pebble | 680 | 2 | Blaziken, Combusken, Torchic | Def +3, Sp. Def +3 | swap: Torchic Hair + Torchic Card | not-started |
-| Torchic | Fire Cape | 681 | 3 | Blaziken, Combusken, Torchic | max HP +10 | swap: Torchic Hair + Torchic Card + Hot Pebble | not-started |
-| Combusken | Combus-Sweat | 682 | 1 | Blaziken, Combusken, Torchic | Atk +5 | Treasure Box | not-started |
-| Combusken | Combus-Claw | 683 | 1 | Blaziken, Combusken, Torchic | Sp. Atk +5 | Treasure Box | not-started |
-| Combusken | Charge Tag | 684 | 2 | Blaziken, Combusken, Torchic | Atk +5, Sp. Atk +5 | swap: Combus-Sweat + Combus-Claw | not-started |
+| Torchic | Torchic Hair | 678 | 1 | Blaziken, Combusken, Torchic | Def +3 | Treasure Box | built |
+| Torchic | Torchic Card | 679 | 1 | Blaziken, Combusken, Torchic | Sp. Def +3 | Treasure Box | built |
+| Torchic | Hot Pebble | 680 | 2 | Blaziken, Combusken, Torchic | Def +3, Sp. Def +3 | swap: Torchic Hair + Torchic Card | built |
+| Torchic | Fire Cape | 681 | 3 | Blaziken, Combusken, Torchic | max HP +10 | swap: Torchic Hair + Torchic Card + Hot Pebble | built |
+| Combusken | Combus-Sweat | 682 | 1 | Blaziken, Combusken, Torchic | Atk +5 | Treasure Box | built |
+| Combusken | Combus-Claw | 683 | 1 | Blaziken, Combusken, Torchic | Sp. Atk +5 | Treasure Box | built |
+| Combusken | Charge Tag | 684 | 2 | Blaziken, Combusken, Torchic | Atk +5, Sp. Atk +5 | swap: Combus-Sweat + Combus-Claw | built |
 | Combusken | Gutsy Band | 685 | 3 | Blaziken, Combusken, Torchic | speed +1 level in Sunny | swap: Combus-Sweat + Combus-Claw + Charge Tag | not-started |
-| Blaziken | Blazi-Claw | 686 | 1 | Blaziken, Combusken, Torchic | Atk +5 | Treasure Box | not-started |
-| Blaziken | Blazi-Card | 687 | 1 | Blaziken, Combusken, Torchic | Sp. Def +3 | Treasure Box | not-started |
-| Blaziken | Blazi-Seal | 688 | 2 | Blaziken, Combusken, Torchic | Atk +5, Sp. Def +3 | swap: Blazi-Claw + Blazi-Card | not-started |
+| Blaziken | Blazi-Claw | 686 | 1 | Blaziken, Combusken, Torchic | Atk +5 | Treasure Box | built |
+| Blaziken | Blazi-Card | 687 | 1 | Blaziken, Combusken, Torchic | Sp. Def +3 | Treasure Box | built |
+| Blaziken | Blazi-Seal | 688 | 2 | Blaziken, Combusken, Torchic | Atk +5, Sp. Def +3 | swap: Blazi-Claw + Blazi-Card | built |
 | Blaziken | Blaze Torc | 689 | 3 | Blaziken, Combusken, Torchic | Water damage heals instead | swap: Blazi-Claw + Blazi-Card + Blazi-Seal | not-started |
-| Mudkip | Mudkip Mud | 690 | 1 | Marshtomp, Mudkip, Swampert | Sp. Atk +5 | Treasure Box | not-started |
-| Mudkip | Mudkip Card | 691 | 1 | Marshtomp, Mudkip, Swampert | Sp. Def +3 | Treasure Box | not-started |
-| Mudkip | Mud Jewel | 692 | 2 | Marshtomp, Mudkip, Swampert | Sp. Atk +5, Sp. Def +3 | swap: Mudkip Mud + Mudkip Card | not-started |
+| Mudkip | Mudkip Mud | 690 | 1 | Marshtomp, Mudkip, Swampert | Sp. Atk +5 | Treasure Box | built |
+| Mudkip | Mudkip Card | 691 | 1 | Marshtomp, Mudkip, Swampert | Sp. Def +3 | Treasure Box | built |
+| Mudkip | Mud Jewel | 692 | 2 | Marshtomp, Mudkip, Swampert | Sp. Atk +5, Sp. Def +3 | swap: Mudkip Mud + Mudkip Card | built |
 | Mudkip | Speed Scarf | 693 | 3 | Marshtomp, Mudkip, Swampert | thrown items bounce off | swap: Mudkip Mud + Mudkip Card + Mud Jewel | not-started |
-| Marshtomp | Marsh-Mud | 694 | 1 | Marshtomp, Mudkip, Swampert | Sp. Atk +5 | Treasure Box | not-started |
-| Marshtomp | Marsh-Card | 695 | 1 | Marshtomp, Mudkip, Swampert | Sp. Def +3 | Treasure Box | not-started |
-| Marshtomp | Marsh-Crest | 696 | 2 | Marshtomp, Mudkip, Swampert | Sp. Atk +5, Sp. Def +3 | swap: Marsh-Mud + Marsh-Card | not-started |
+| Marshtomp | Marsh-Mud | 694 | 1 | Marshtomp, Mudkip, Swampert | Sp. Atk +5 | Treasure Box | built |
+| Marshtomp | Marsh-Card | 695 | 1 | Marshtomp, Mudkip, Swampert | Sp. Def +3 | Treasure Box | built |
+| Marshtomp | Marsh-Crest | 696 | 2 | Marshtomp, Mudkip, Swampert | Sp. Atk +5, Sp. Def +3 | swap: Marsh-Mud + Marsh-Card | built |
 | Marshtomp | Marsh Torc | 697 | 3 | Marshtomp, Mudkip, Swampert | an attacker sometimes gets Shadow Hold | swap: Marsh-Mud + Marsh-Card + Marsh-Crest | not-started |
-| Swampert | Swamp-Mud | 698 | 1 | Marshtomp, Mudkip, Swampert | Sp. Atk +5 | Treasure Box | not-started |
-| Swampert | Swamp-Card | 699 | 1 | Marshtomp, Mudkip, Swampert | Sp. Def +3 | Treasure Box | not-started |
-| Swampert | Swamp-Seal | 700 | 2 | Marshtomp, Mudkip, Swampert | Sp. Atk +5, Sp. Def +3 | swap: Swamp-Mud + Swamp-Card | not-started |
+| Swampert | Swamp-Mud | 698 | 1 | Marshtomp, Mudkip, Swampert | Sp. Atk +5 | Treasure Box | built |
+| Swampert | Swamp-Card | 699 | 1 | Marshtomp, Mudkip, Swampert | Sp. Def +3 | Treasure Box | built |
+| Swampert | Swamp-Seal | 700 | 2 | Marshtomp, Mudkip, Swampert | Sp. Atk +5, Sp. Def +3 | swap: Swamp-Mud + Swamp-Card | built |
 | Swampert | Swamp Bangle | 701 | 3 | Marshtomp, Mudkip, Swampert | Grass damage heals instead | swap: Swamp-Mud + Swamp-Card + Swamp-Seal | not-started |
-| Skitty | Skitty Fang | 702 | 1 | Delcatty, Skitty | Sp. Atk +5 | Treasure Box | not-started |
-| Skitty | Skitty Card | 703 | 1 | Delcatty, Skitty | Sp. Def +3 | Treasure Box | not-started |
-| Skitty | Smile Pebble | 704 | 2 | Delcatty, Skitty | Sp. Atk +5, Sp. Def +3 | swap: Skitty Fang + Skitty Card | not-started |
+| Skitty | Skitty Fang | 702 | 1 | Delcatty, Skitty | Sp. Atk +5 | Treasure Box | built |
+| Skitty | Skitty Card | 703 | 1 | Delcatty, Skitty | Sp. Def +3 | Treasure Box | built |
+| Skitty | Smile Pebble | 704 | 2 | Delcatty, Skitty | Sp. Atk +5, Sp. Def +3 | swap: Skitty Fang + Skitty Card | built |
 | Skitty | Heal Pendant | 705 | 3 | Delcatty, Skitty | HP recovery ×2 | swap: Skitty Fang + Skitty Card + Smile Pebble | not-started |
-| Delcatty | Delcat-Hair | 706 | 1 | Delcatty, Skitty | Sp. Def +3 | Treasure Box | not-started |
-| Delcatty | Delcat-Fang | 707 | 1 | Delcatty, Skitty | Sp. Atk +5 | Treasure Box | not-started |
-| Delcatty | Prim Pebble | 708 | 2 | Delcatty, Skitty | Sp. Atk +5, Sp. Def +3 | swap: Delcat-Hair + Delcat-Fang | not-started |
+| Delcatty | Delcat-Hair | 706 | 1 | Delcatty, Skitty | Sp. Def +3 | Treasure Box | built |
+| Delcatty | Delcat-Fang | 707 | 1 | Delcatty, Skitty | Sp. Atk +5 | Treasure Box | built |
+| Delcatty | Prim Pebble | 708 | 2 | Delcatty, Skitty | Sp. Atk +5, Sp. Def +3 | swap: Delcat-Hair + Delcat-Fang | built |
 | Delcatty | Guard Collar | 709 | 3 | Delcatty, Skitty | Fighting damage heals instead | swap: Delcat-Hair + Delcat-Fang + Prim Pebble | not-started |
-| Turtwig | Lucky Leaf | 710 | 1 | Grotle, Torterra, Turtwig | Def +3 | Treasure Box | not-started |
-| Turtwig | Turtwig Card | 711 | 1 | Grotle, Torterra, Turtwig | Sp. Def +3 | Treasure Box | not-started |
-| Turtwig | Sprout Rock | 712 | 2 | Grotle, Torterra, Turtwig | Def +3, Sp. Def +3 | swap: Lucky Leaf + Turtwig Card | not-started |
-| Turtwig | Leafy Hat | 713 | 3 | Grotle, Torterra, Turtwig | max HP +10 | swap: Lucky Leaf + Turtwig Card + Sprout Rock | not-started |
-| Grotle | Grotle Twig | 714 | 1 | Grotle, Torterra, Turtwig | Def +3 | Treasure Box | not-started |
-| Grotle | Grotle Claw | 715 | 1 | Grotle, Torterra, Turtwig | Atk +5 | Treasure Box | not-started |
-| Grotle | Grotle Crest | 716 | 2 | Grotle, Torterra, Turtwig | Atk +5, Def +3 | swap: Grotle Twig + Grotle Claw | not-started |
+| Turtwig | Lucky Leaf | 710 | 1 | Grotle, Torterra, Turtwig | Def +3 | Treasure Box | built |
+| Turtwig | Turtwig Card | 711 | 1 | Grotle, Torterra, Turtwig | Sp. Def +3 | Treasure Box | built |
+| Turtwig | Sprout Rock | 712 | 2 | Grotle, Torterra, Turtwig | Def +3, Sp. Def +3 | swap: Lucky Leaf + Turtwig Card | built |
+| Turtwig | Leafy Hat | 713 | 3 | Grotle, Torterra, Turtwig | max HP +10 | swap: Lucky Leaf + Turtwig Card + Sprout Rock | built |
+| Grotle | Grotle Twig | 714 | 1 | Grotle, Torterra, Turtwig | Def +3 | Treasure Box | built |
+| Grotle | Grotle Claw | 715 | 1 | Grotle, Torterra, Turtwig | Atk +5 | Treasure Box | built |
+| Grotle | Grotle Crest | 716 | 2 | Grotle, Torterra, Turtwig | Atk +5, Def +3 | swap: Grotle Twig + Grotle Claw | built |
 | Grotle | Woody Scarf | 717 | 3 | Grotle, Torterra, Turtwig | draining moves restore all damage dealt | swap: Grotle Twig + Grotle Claw + Grotle Crest | not-started |
-| Torterra | Tort-Claw | 718 | 1 | Grotle, Torterra, Turtwig | Sp. Atk +5 | Treasure Box | not-started |
-| Torterra | Tort-Horn | 719 | 1 | Grotle, Torterra, Turtwig | Atk +5 | Treasure Box | not-started |
-| Torterra | Tort-Seal | 720 | 2 | Grotle, Torterra, Turtwig | Atk +5, Sp. Atk +5 | swap: Tort-Claw + Tort-Horn | not-started |
+| Torterra | Tort-Claw | 718 | 1 | Grotle, Torterra, Turtwig | Sp. Atk +5 | Treasure Box | built |
+| Torterra | Tort-Horn | 719 | 1 | Grotle, Torterra, Turtwig | Atk +5 | Treasure Box | built |
+| Torterra | Tort-Seal | 720 | 2 | Grotle, Torterra, Turtwig | Atk +5, Sp. Atk +5 | swap: Tort-Claw + Tort-Horn | built |
 | Torterra | Forest Torc | 721 | 3 | Grotle, Torterra, Turtwig | Grass damage heals instead | swap: Tort-Claw + Tort-Horn + Tort-Seal | not-started |
-| Chimchar | Chim-Hair | 722 | 1 | Chimchar, Infernape, Monferno | Sp. Def +3 | Treasure Box | not-started |
-| Chimchar | Chim-Fang | 723 | 1 | Chimchar, Infernape, Monferno | Sp. Atk +5 | Treasure Box | not-started |
-| Chimchar | Nimble Charm | 724 | 2 | Chimchar, Infernape, Monferno | Sp. Atk +5, Sp. Def +3 | swap: Chim-Hair + Chim-Fang | not-started |
+| Chimchar | Chim-Hair | 722 | 1 | Chimchar, Infernape, Monferno | Sp. Def +3 | Treasure Box | built |
+| Chimchar | Chim-Fang | 723 | 1 | Chimchar, Infernape, Monferno | Sp. Atk +5 | Treasure Box | built |
+| Chimchar | Nimble Charm | 724 | 2 | Chimchar, Infernape, Monferno | Sp. Atk +5, Sp. Def +3 | swap: Chim-Hair + Chim-Fang | built |
 | Chimchar | Ember Cap | 725 | 3 | Chimchar, Infernape, Monferno | an attacker sometimes gets burn | swap: Chim-Hair + Chim-Fang + Nimble Charm | not-started |
-| Monferno | Monfer-Hair | 726 | 1 | Chimchar, Infernape, Monferno | Sp. Def +3 | Treasure Box | not-started |
-| Monferno | Monfer-Fang | 727 | 1 | Chimchar, Infernape, Monferno | Sp. Atk +5 | Treasure Box | not-started |
-| Monferno | Monfer-Crest | 728 | 2 | Chimchar, Infernape, Monferno | Sp. Atk +5, Sp. Def +3 | swap: Monfer-Hair + Monfer-Fang | not-started |
+| Monferno | Monfer-Hair | 726 | 1 | Chimchar, Infernape, Monferno | Sp. Def +3 | Treasure Box | built |
+| Monferno | Monfer-Fang | 727 | 1 | Chimchar, Infernape, Monferno | Sp. Atk +5 | Treasure Box | built |
+| Monferno | Monfer-Crest | 728 | 2 | Chimchar, Infernape, Monferno | Sp. Atk +5, Sp. Def +3 | swap: Monfer-Hair + Monfer-Fang | built |
 | Monferno | Burst Sash | 729 | 3 | Chimchar, Infernape, Monferno | speed +1 level in Sunny | swap: Monfer-Hair + Monfer-Fang + Monfer-Crest | not-started |
-| Infernape | Infern-Hair | 730 | 1 | Chimchar, Infernape, Monferno | Sp. Def +3 | Treasure Box | not-started |
-| Infernape | Infern-Fang | 731 | 1 | Chimchar, Infernape, Monferno | Sp. Atk +5 | Treasure Box | not-started |
-| Infernape | Infern-Seal | 732 | 2 | Chimchar, Infernape, Monferno | Sp. Atk +5, Sp. Def +3 | swap: Infern-Hair + Infern-Fang | not-started |
+| Infernape | Infern-Hair | 730 | 1 | Chimchar, Infernape, Monferno | Sp. Def +3 | Treasure Box | built |
+| Infernape | Infern-Fang | 731 | 1 | Chimchar, Infernape, Monferno | Sp. Atk +5 | Treasure Box | built |
+| Infernape | Infern-Seal | 732 | 2 | Chimchar, Infernape, Monferno | Sp. Atk +5, Sp. Def +3 | swap: Infern-Hair + Infern-Fang | built |
 | Infernape | Blazing Ruff | 733 | 3 | Chimchar, Infernape, Monferno | Water damage heals instead | swap: Infern-Hair + Infern-Fang + Infern-Seal | not-started |
-| Piplup | Piplup Foam | 734 | 1 | Empoleon, Piplup, Prinplup | Def +3 | Treasure Box | not-started |
-| Piplup | Piplup Card | 735 | 1 | Empoleon, Piplup, Prinplup | Sp. Def +3 | Treasure Box | not-started |
-| Piplup | Sea Ore | 736 | 2 | Empoleon, Piplup, Prinplup | Def +3, Sp. Def +3 | swap: Piplup Foam + Piplup Card | not-started |
-| Piplup | Water Cape | 737 | 3 | Empoleon, Piplup, Prinplup | max HP +10 | swap: Piplup Foam + Piplup Card + Sea Ore | not-started |
-| Prinplup | Prin-Foam | 738 | 1 | Empoleon, Piplup, Prinplup | Def +3 | Treasure Box | not-started |
-| Prinplup | Prin-Card | 739 | 1 | Empoleon, Piplup, Prinplup | Sp. Def +3 | Treasure Box | not-started |
-| Prinplup | Prin-Crest | 740 | 2 | Empoleon, Piplup, Prinplup | Def +3, Sp. Def +3 | swap: Prin-Foam + Prin-Card | not-started |
+| Piplup | Piplup Foam | 734 | 1 | Empoleon, Piplup, Prinplup | Def +3 | Treasure Box | built |
+| Piplup | Piplup Card | 735 | 1 | Empoleon, Piplup, Prinplup | Sp. Def +3 | Treasure Box | built |
+| Piplup | Sea Ore | 736 | 2 | Empoleon, Piplup, Prinplup | Def +3, Sp. Def +3 | swap: Piplup Foam + Piplup Card | built |
+| Piplup | Water Cape | 737 | 3 | Empoleon, Piplup, Prinplup | max HP +10 | swap: Piplup Foam + Piplup Card + Sea Ore | built |
+| Prinplup | Prin-Foam | 738 | 1 | Empoleon, Piplup, Prinplup | Def +3 | Treasure Box | built |
+| Prinplup | Prin-Card | 739 | 1 | Empoleon, Piplup, Prinplup | Sp. Def +3 | Treasure Box | built |
+| Prinplup | Prin-Crest | 740 | 2 | Empoleon, Piplup, Prinplup | Def +3, Sp. Def +3 | swap: Prin-Foam + Prin-Card | built |
 | Prinplup | Aqua Blade | 741 | 3 | Empoleon, Piplup, Prinplup | 1/4 of physical damage returned | swap: Prin-Foam + Prin-Card + Prin-Crest | not-started |
-| Empoleon | Empol-Claw | 742 | 1 | Empoleon, Piplup, Prinplup | Sp. Atk +5 | Treasure Box | not-started |
-| Empoleon | Empol-Horn | 743 | 1 | Empoleon, Piplup, Prinplup | Atk +5 | Treasure Box | not-started |
-| Empoleon | Empol-Seal | 744 | 2 | Empoleon, Piplup, Prinplup | Atk +5, Sp. Atk +5 | swap: Empol-Claw + Empol-Horn | not-started |
+| Empoleon | Empol-Claw | 742 | 1 | Empoleon, Piplup, Prinplup | Sp. Atk +5 | Treasure Box | built |
+| Empoleon | Empol-Horn | 743 | 1 | Empoleon, Piplup, Prinplup | Atk +5 | Treasure Box | built |
+| Empoleon | Empol-Seal | 744 | 2 | Empoleon, Piplup, Prinplup | Atk +5, Sp. Atk +5 | swap: Empol-Claw + Empol-Horn | built |
 | Empoleon | Marine Crown | 745 | 3 | Empoleon, Piplup, Prinplup | Ground damage heals instead | swap: Empol-Claw + Empol-Horn + Empol-Seal | not-started |
-| Munchlax | Munch-Drool | 746 | 1 | Munchlax, Snorlax | Sp. Atk +5 | Treasure Box | not-started |
-| Munchlax | Munch-Claw | 747 | 1 | Munchlax, Snorlax | Atk +5 | Treasure Box | not-started |
-| Munchlax | Tummy Charm | 748 | 2 | Munchlax, Snorlax | Atk +5, Sp. Atk +5 | swap: Munch-Drool + Munch-Claw | not-started |
-| Munchlax | Glutton Cape | 749 | 3 | Munchlax, Snorlax | max HP +10 | swap: Munch-Drool + Munch-Claw + Tummy Charm | not-started |
-| Snorlax | Snorlax Gasp | 750 | 1 | Munchlax, Snorlax | Sp. Atk +5 | Treasure Box | not-started |
-| Snorlax | Snorlax Fang | 751 | 1 | Munchlax, Snorlax | Atk +5 | Treasure Box | not-started |
-| Snorlax | Valor Charm | 752 | 2 | Munchlax, Snorlax | Atk +5, Sp. Atk +5 | swap: Snorlax Gasp + Snorlax Fang | not-started |
+| Munchlax | Munch-Drool | 746 | 1 | Munchlax, Snorlax | Sp. Atk +5 | Treasure Box | built |
+| Munchlax | Munch-Claw | 747 | 1 | Munchlax, Snorlax | Atk +5 | Treasure Box | built |
+| Munchlax | Tummy Charm | 748 | 2 | Munchlax, Snorlax | Atk +5, Sp. Atk +5 | swap: Munch-Drool + Munch-Claw | built |
+| Munchlax | Glutton Cape | 749 | 3 | Munchlax, Snorlax | max HP +10 | swap: Munch-Drool + Munch-Claw + Tummy Charm | built |
+| Snorlax | Snorlax Gasp | 750 | 1 | Munchlax, Snorlax | Sp. Atk +5 | Treasure Box | built |
+| Snorlax | Snorlax Fang | 751 | 1 | Munchlax, Snorlax | Atk +5 | Treasure Box | built |
+| Snorlax | Valor Charm | 752 | 2 | Munchlax, Snorlax | Atk +5, Sp. Atk +5 | swap: Snorlax Gasp + Snorlax Fang | built |
 | Snorlax | Glee Scarf | 753 | 3 | Munchlax, Snorlax | Fighting damage heals instead | swap: Snorlax Gasp + Snorlax Fang + Valor Charm | not-started |
-| Scyther | Scyther Fang | 754 | 1 | Scizor, Scyther | Sp. Atk +5 | Treasure Box | not-started |
-| Scyther | Scyther Card | 755 | 1 | Scizor, Scyther | Sp. Def +3 | Treasure Box | not-started |
-| Scyther | Ambush Rock | 756 | 2 | Scizor, Scyther | Sp. Atk +5, Sp. Def +3 | swap: Scyther Fang + Scyther Card | not-started |
+| Scyther | Scyther Fang | 754 | 1 | Scizor, Scyther | Sp. Atk +5 | Treasure Box | built |
+| Scyther | Scyther Card | 755 | 1 | Scizor, Scyther | Sp. Def +3 | Treasure Box | built |
+| Scyther | Ambush Rock | 756 | 2 | Scizor, Scyther | Sp. Atk +5, Sp. Def +3 | swap: Scyther Fang + Scyther Card | built |
 | Scyther | Strike Ruff | 757 | 3 | Scizor, Scyther | protected from thrown items | swap: Scyther Fang + Scyther Card + Ambush Rock | not-started |
-| Scizor | Scizor Wing | 758 | 1 | Scizor, Scyther | Atk +5 | Treasure Box | not-started |
-| Scizor | Scizor Card | 759 | 1 | Scizor, Scyther | Sp. Def +3 | Treasure Box | not-started |
-| Scizor | Steel Charm | 760 | 2 | Scizor, Scyther | Atk +5, Sp. Def +3 | swap: Scizor Wing + Scizor Card | not-started |
+| Scizor | Scizor Wing | 758 | 1 | Scizor, Scyther | Atk +5 | Treasure Box | verified |
+| Scizor | Scizor Card | 759 | 1 | Scizor, Scyther | Sp. Def +3 | Treasure Box | built |
+| Scizor | Steel Charm | 760 | 2 | Scizor, Scyther | Atk +5, Sp. Def +3 | swap: Scizor Wing + Scizor Card | built |
 | Scizor | Red Armlet | 761 | 3 | Scizor, Scyther | Flying damage heals instead | swap: Scizor Wing + Scizor Card + Steel Charm | not-started |
-| Lapras | Lapras Song | 762 | 1 | Lapras | Sp. Atk +5 | Treasure Box | not-started |
-| Lapras | Lapras Card | 763 | 1 | Lapras | Sp. Def +3 | Treasure Box | not-started |
+| Lapras | Lapras Song | 762 | 1 | Lapras | Sp. Atk +5 | Treasure Box | built |
+| Lapras | Lapras Card | 763 | 1 | Lapras | Sp. Def +3 | Treasure Box | built |
 | Lapras | Wavy Charm | 764 | 2 | Lapras | explosions do half damage | swap: Lapras Song + Lapras Card | not-started |
 | Lapras | Mystic Scarf | 765 | 3 | Lapras | Fire damage heals instead | swap: Lapras Song + Lapras Card + Wavy Charm | not-started |
-| Eevee | Eevee Tail | 766 | 1 | Eevee, Espeon, Flareon, Glaceon, Jolteon, Leafeon, Umbreon, Vaporeon | Def +3 | Treasure Box | not-started |
-| Eevee | Eevee Card | 767 | 1 | Eevee, Espeon, Flareon, Glaceon, Jolteon, Leafeon, Umbreon, Vaporeon | Sp. Def +3 | Treasure Box | not-started |
+| Eevee | Eevee Tail | 766 | 1 | Eevee, Espeon, Flareon, Glaceon, Jolteon, Leafeon, Umbreon, Vaporeon | Def +3 | Treasure Box | built |
+| Eevee | Eevee Card | 767 | 1 | Eevee, Espeon, Flareon, Glaceon, Jolteon, Leafeon, Umbreon, Vaporeon | Sp. Def +3 | Treasure Box | built |
 | Eevee | Evolve Charm | 768 | 2 | Eevee, Espeon, Flareon, Glaceon, Jolteon, Leafeon, Umbreon, Vaporeon | extra Exp. Points (amount not given) | swap: Eevee Tail + Eevee Card | not-started |
-| Cleffa | Cleffa Dew | 770 | 1 | Clefable, Clefairy, Cleffa | Sp. Atk +5 | Treasure Box | not-started |
-| Cleffa | Cleffa Card | 771 | 1 | Clefable, Clefairy, Cleffa | Sp. Def +3 | Treasure Box | not-started |
-| Cleffa | Starry Ore | 772 | 2 | Clefable, Clefairy, Cleffa | Sp. Atk +5, Sp. Def +3 | swap: Cleffa Dew + Cleffa Card | not-started |
+| Cleffa | Cleffa Dew | 770 | 1 | Clefable, Clefairy, Cleffa | Sp. Atk +5 | Treasure Box | built |
+| Cleffa | Cleffa Card | 771 | 1 | Clefable, Clefairy, Cleffa | Sp. Def +3 | Treasure Box | built |
+| Cleffa | Starry Ore | 772 | 2 | Clefable, Clefairy, Cleffa | Sp. Atk +5, Sp. Def +3 | swap: Cleffa Dew + Cleffa Card | built |
 | Cleffa | Comet Ring | 773 | 3 | Clefable, Clefairy, Cleffa | an attacker sometimes gets confusion | swap: Cleffa Dew + Cleffa Card + Starry Ore | not-started |
-| Clefairy | Clef-Claw | 774 | 1 | Clefable, Clefairy, Cleffa | Atk +5 | Treasure Box | not-started |
-| Clefairy | Clef-Fang | 775 | 1 | Clefable, Clefairy, Cleffa | Sp. Atk +5 | Treasure Box | not-started |
-| Clefairy | Moon Jewel | 776 | 2 | Clefable, Clefairy, Cleffa | Atk +5, Sp. Atk +5 | swap: Clef-Claw + Clef-Fang | not-started |
+| Clefairy | Clef-Claw | 774 | 1 | Clefable, Clefairy, Cleffa | Atk +5 | Treasure Box | built |
+| Clefairy | Clef-Fang | 775 | 1 | Clefable, Clefairy, Cleffa | Sp. Atk +5 | Treasure Box | built |
+| Clefairy | Moon Jewel | 776 | 2 | Clefable, Clefairy, Cleffa | Atk +5, Sp. Atk +5 | swap: Clef-Claw + Clef-Fang | built |
 | Clefairy | Moon Scarf | 777 | 3 | Clefable, Clefairy, Cleffa | +2 PP on every move | swap: Clef-Claw + Clef-Fang + Moon Jewel | not-started |
-| Clefable | Clefa-Claw | 778 | 1 | Clefable, Clefairy, Cleffa | Atk +5 | Treasure Box | not-started |
-| Clefable | Clefa-Card | 779 | 1 | Clefable, Clefairy, Cleffa | Sp. Def +3 | Treasure Box | not-started |
-| Clefable | Moon Rock | 780 | 2 | Clefable, Clefairy, Cleffa | Atk +5, Sp. Def +3 | swap: Clefa-Claw + Clefa-Card | not-started |
+| Clefable | Clefa-Claw | 778 | 1 | Clefable, Clefairy, Cleffa | Atk +5 | Treasure Box | built |
+| Clefable | Clefa-Card | 779 | 1 | Clefable, Clefairy, Cleffa | Sp. Def +3 | Treasure Box | built |
+| Clefable | Moon Rock | 780 | 2 | Clefable, Clefairy, Cleffa | Atk +5, Sp. Def +3 | swap: Clefa-Claw + Clefa-Card | built |
 | Clefable | Fairy Bow | 781 | 3 | Clefable, Clefairy, Cleffa | Fighting damage heals instead | swap: Clefa-Claw + Clefa-Card + Moon Rock | not-started |
-| Igglybuff | Iggly-Dew | 782 | 1 | Igglybuff, Jigglypuff, Wigglytuff | Sp. Atk +5 | Treasure Box | not-started |
-| Igglybuff | Iggly-Card | 783 | 1 | Igglybuff, Jigglypuff, Wigglytuff | Sp. Def +3 | Treasure Box | not-started |
-| Igglybuff | Bouncy Charm | 784 | 2 | Igglybuff, Jigglypuff, Wigglytuff | Sp. Atk +5, Sp. Def +3 | swap: Iggly-Dew + Iggly-Card | not-started |
-| Igglybuff | Pretty Bow | 785 | 3 | Igglybuff, Jigglypuff, Wigglytuff | max HP +10 | swap: Iggly-Dew + Iggly-Card + Bouncy Charm | not-started |
-| Jigglypuff | Jiggly-Song | 786 | 1 | Igglybuff, Jigglypuff, Wigglytuff | Sp. Atk +5 | Treasure Box | not-started |
-| Jigglypuff | Jiggly-Card | 787 | 1 | Igglybuff, Jigglypuff, Wigglytuff | Sp. Def +3 | Treasure Box | not-started |
-| Jigglypuff | Slumber Rock | 788 | 2 | Igglybuff, Jigglypuff, Wigglytuff | Sp. Atk +5, Sp. Def +3 | swap: Jiggly-Song + Jiggly-Card | not-started |
+| Igglybuff | Iggly-Dew | 782 | 1 | Igglybuff, Jigglypuff, Wigglytuff | Sp. Atk +5 | Treasure Box | built |
+| Igglybuff | Iggly-Card | 783 | 1 | Igglybuff, Jigglypuff, Wigglytuff | Sp. Def +3 | Treasure Box | built |
+| Igglybuff | Bouncy Charm | 784 | 2 | Igglybuff, Jigglypuff, Wigglytuff | Sp. Atk +5, Sp. Def +3 | swap: Iggly-Dew + Iggly-Card | built |
+| Igglybuff | Pretty Bow | 785 | 3 | Igglybuff, Jigglypuff, Wigglytuff | max HP +10 | swap: Iggly-Dew + Iggly-Card + Bouncy Charm | built |
+| Jigglypuff | Jiggly-Song | 786 | 1 | Igglybuff, Jigglypuff, Wigglytuff | Sp. Atk +5 | Treasure Box | built |
+| Jigglypuff | Jiggly-Card | 787 | 1 | Igglybuff, Jigglypuff, Wigglytuff | Sp. Def +3 | Treasure Box | built |
+| Jigglypuff | Slumber Rock | 788 | 2 | Igglybuff, Jigglypuff, Wigglytuff | Sp. Atk +5, Sp. Def +3 | swap: Jiggly-Song + Jiggly-Card | built |
 | Jigglypuff | Snooze Ring | 789 | 3 | Igglybuff, Jigglypuff, Wigglytuff | an attacker sometimes gets sleep | swap: Jiggly-Song + Jiggly-Card + Slumber Rock | not-started |
-| Wigglytuff | Wiggly-Hair | 790 | 1 | Igglybuff, Jigglypuff, Wigglytuff | Def +3 | Treasure Box | not-started |
-| Wigglytuff | Wiggly-Card | 791 | 1 | Igglybuff, Jigglypuff, Wigglytuff | Sp. Def +3 | Treasure Box | not-started |
-| Wigglytuff | Buddy Rock | 792 | 2 | Igglybuff, Jigglypuff, Wigglytuff | Def +3, Sp. Def +3 | swap: Wiggly-Hair + Wiggly-Card | not-started |
+| Wigglytuff | Wiggly-Hair | 790 | 1 | Igglybuff, Jigglypuff, Wigglytuff | Def +3 | Treasure Box | built |
+| Wigglytuff | Wiggly-Card | 791 | 1 | Igglybuff, Jigglypuff, Wigglytuff | Sp. Def +3 | Treasure Box | built |
+| Wigglytuff | Buddy Rock | 792 | 2 | Igglybuff, Jigglypuff, Wigglytuff | Def +3, Sp. Def +3 | swap: Wiggly-Hair + Wiggly-Card | built |
 | Wigglytuff | Friend Torc | 793 | 3 | Igglybuff, Jigglypuff, Wigglytuff | Fighting damage heals instead | swap: Wiggly-Hair + Wiggly-Card + Buddy Rock | not-started |
-| Togepi | Togepi Dew | 794 | 1 | Togekiss, Togepi, Togetic | Sp. Atk +5 | Treasure Box | not-started |
-| Togepi | Togepi Card | 795 | 1 | Togekiss, Togepi, Togetic | Sp. Def +3 | Treasure Box | not-started |
-| Togepi | Pure Heart | 796 | 2 | Togekiss, Togepi, Togetic | Sp. Atk +5, Sp. Def +3 | swap: Togepi Dew + Togepi Card | not-started |
-| Togepi | Angel Scarf | 797 | 3 | Togekiss, Togepi, Togetic | max HP +10 | swap: Togepi Dew + Togepi Card + Pure Heart | not-started |
-| Togetic | Togetic Wing | 798 | 1 | Togekiss, Togepi, Togetic | Atk +5 | Treasure Box | not-started |
-| Togetic | Togetic Card | 799 | 1 | Togekiss, Togepi, Togetic | Sp. Def +3 | Treasure Box | not-started |
-| Togetic | Happy Rock | 800 | 2 | Togekiss, Togepi, Togetic | Atk +5, Sp. Def +3 | swap: Togetic Wing + Togetic Card | not-started |
+| Togepi | Togepi Dew | 794 | 1 | Togekiss, Togepi, Togetic | Sp. Atk +5 | Treasure Box | built |
+| Togepi | Togepi Card | 795 | 1 | Togekiss, Togepi, Togetic | Sp. Def +3 | Treasure Box | built |
+| Togepi | Pure Heart | 796 | 2 | Togekiss, Togepi, Togetic | Sp. Atk +5, Sp. Def +3 | swap: Togepi Dew + Togepi Card | built |
+| Togepi | Angel Scarf | 797 | 3 | Togekiss, Togepi, Togetic | max HP +10 | swap: Togepi Dew + Togepi Card + Pure Heart | built |
+| Togetic | Togetic Wing | 798 | 1 | Togekiss, Togepi, Togetic | Atk +5 | Treasure Box | built |
+| Togetic | Togetic Card | 799 | 1 | Togekiss, Togepi, Togetic | Sp. Def +3 | Treasure Box | built |
+| Togetic | Happy Rock | 800 | 2 | Togekiss, Togepi, Togetic | Atk +5, Sp. Def +3 | swap: Togetic Wing + Togetic Card | built |
 | Togetic | Luck Brooch | 801 | 3 | Togekiss, Togepi, Togetic | moves sometimes use no PP | swap: Togetic Wing + Togetic Card + Happy Rock | not-started |
-| Togekiss | Togek-Wing | 802 | 1 | Togekiss, Togepi, Togetic | Atk +5 | Treasure Box | not-started |
-| Togekiss | Togek-Card | 803 | 1 | Togekiss, Togepi, Togetic | Sp. Def +3 | Treasure Box | not-started |
-| Togekiss | Ovation Rock | 804 | 2 | Togekiss, Togepi, Togetic | Atk +5, Sp. Def +3 | swap: Togek-Wing + Togek-Card | not-started |
+| Togekiss | Togek-Wing | 802 | 1 | Togekiss, Togepi, Togetic | Atk +5 | Treasure Box | built |
+| Togekiss | Togek-Card | 803 | 1 | Togekiss, Togepi, Togetic | Sp. Def +3 | Treasure Box | built |
+| Togekiss | Ovation Rock | 804 | 2 | Togekiss, Togepi, Togetic | Atk +5, Sp. Def +3 | swap: Togek-Wing + Togek-Card | built |
 | Togekiss | Glitter Robe | 805 | 3 | Togekiss, Togepi, Togetic | Electric damage heals instead | swap: Togek-Wing + Togek-Card + Ovation Rock | not-started |
-| Sneasel | Sneasel Claw | 806 | 1 | Sneasel, Weavile | Atk +5 | Treasure Box | not-started |
-| Sneasel | Sneasel Card | 807 | 1 | Sneasel, Weavile | Sp. Def +3 | Treasure Box | not-started |
-| Sneasel | Dusk Jewel | 808 | 2 | Sneasel, Weavile | Atk +5, Sp. Def +3 | swap: Sneasel Claw + Sneasel Card | not-started |
+| Sneasel | Sneasel Claw | 806 | 1 | Sneasel, Weavile | Atk +5 | Treasure Box | built |
+| Sneasel | Sneasel Card | 807 | 1 | Sneasel, Weavile | Sp. Def +3 | Treasure Box | built |
+| Sneasel | Dusk Jewel | 808 | 2 | Sneasel, Weavile | Atk +5, Sp. Def +3 | swap: Sneasel Claw + Sneasel Card | built |
 | Sneasel | Cruel Ring | 809 | 3 | Sneasel, Weavile | immune to infatuation | swap: Sneasel Claw + Sneasel Card + Dusk Jewel | not-started |
-| Weavile | Weavile Claw | 810 | 1 | Sneasel, Weavile | Atk +5 | Treasure Box | not-started |
-| Weavile | Weavile Fang | 811 | 1 | Sneasel, Weavile | Sp. Atk +5 | Treasure Box | not-started |
-| Weavile | Vile Tag | 812 | 2 | Sneasel, Weavile | Atk +5, Sp. Atk +5 | swap: Weavile Claw + Weavile Fang | not-started |
+| Weavile | Weavile Claw | 810 | 1 | Sneasel, Weavile | Atk +5 | Treasure Box | built |
+| Weavile | Weavile Fang | 811 | 1 | Sneasel, Weavile | Sp. Atk +5 | Treasure Box | built |
+| Weavile | Vile Tag | 812 | 2 | Sneasel, Weavile | Atk +5, Sp. Atk +5 | swap: Weavile Claw + Weavile Fang | built |
 | Weavile | Ruin Armlet | 813 | 3 | Sneasel, Weavile | Fighting damage heals instead | swap: Weavile Claw + Weavile Fang + Vile Tag | not-started |
-| Teddiursa | Teddi-Claw | 814 | 1 | Teddiursa, Ursaring | Atk +5 | Treasure Box | not-started |
-| Teddiursa | Teddi-Card | 815 | 1 | Teddiursa, Ursaring | Sp. Def +3 | Treasure Box | not-started |
-| Teddiursa | Honey Rock | 816 | 2 | Teddiursa, Ursaring | Atk +5, Sp. Def +3 | swap: Teddi-Claw + Teddi-Card | not-started |
+| Teddiursa | Teddi-Claw | 814 | 1 | Teddiursa, Ursaring | Atk +5 | Treasure Box | built |
+| Teddiursa | Teddi-Card | 815 | 1 | Teddiursa, Ursaring | Sp. Def +3 | Treasure Box | built |
+| Teddiursa | Honey Rock | 816 | 2 | Teddiursa, Ursaring | Atk +5, Sp. Def +3 | swap: Teddi-Claw + Teddi-Card | built |
 | Teddiursa | Heal Scarf | 817 | 3 | Teddiursa, Ursaring | HP recovery ×2 | swap: Teddi-Claw + Teddi-Card + Honey Rock | not-started |
-| Ursaring | Ursa-Claw | 818 | 1 | Teddiursa, Ursaring | Atk +5 | Treasure Box | not-started |
-| Ursaring | Ursa-Fang | 819 | 1 | Teddiursa, Ursaring | Sp. Atk +5 | Treasure Box | not-started |
-| Ursaring | Calming Rock | 820 | 2 | Teddiursa, Ursaring | Atk +5, Sp. Atk +5 | swap: Ursa-Claw + Ursa-Fang | not-started |
+| Ursaring | Ursa-Claw | 818 | 1 | Teddiursa, Ursaring | Atk +5 | Treasure Box | built |
+| Ursaring | Ursa-Fang | 819 | 1 | Teddiursa, Ursaring | Sp. Atk +5 | Treasure Box | built |
+| Ursaring | Calming Rock | 820 | 2 | Teddiursa, Ursaring | Atk +5, Sp. Atk +5 | swap: Ursa-Claw + Ursa-Fang | built |
 | Ursaring | Hiber Scarf | 821 | 3 | Teddiursa, Ursaring | Fighting damage heals instead | swap: Ursa-Claw + Ursa-Fang + Calming Rock | not-started |
-| Tyrogue | Tyro-Sweat | 822 | 1 | Hitmonchan, Hitmonlee, Hitmontop, Tyrogue | Atk +5 | Treasure Box | not-started |
-| Tyrogue | Tyro-Card | 823 | 1 | Hitmonchan, Hitmonlee, Hitmontop, Tyrogue | Sp. Atk +5 | Treasure Box | not-started |
+| Tyrogue | Tyro-Sweat | 822 | 1 | Hitmonchan, Hitmonlee, Hitmontop, Tyrogue | Atk +5 | Treasure Box | built |
+| Tyrogue | Tyro-Card | 823 | 1 | Hitmonchan, Hitmonlee, Hitmontop, Tyrogue | Sp. Atk +5 | Treasure Box | built |
 | Tyrogue | Muscle Charm | 824 | 2 | Hitmonchan, Hitmonlee, Hitmontop, Tyrogue | Long Toss | swap: Tyro-Sweat + Tyro-Card | not-started |
-| Smoochum | Smooch-Song | 826 | 1 | Jynx, Smoochum | Sp. Atk +5 | Treasure Box | not-started |
-| Smoochum | Smooch-Card | 827 | 1 | Jynx, Smoochum | Sp. Def +3 | Treasure Box | not-started |
-| Smoochum | Kiss Charm | 828 | 2 | Jynx, Smoochum | Sp. Atk +5, Sp. Def +3 | swap: Smooch-Song + Smooch-Card | not-started |
+| Smoochum | Smooch-Song | 826 | 1 | Jynx, Smoochum | Sp. Atk +5 | Treasure Box | built |
+| Smoochum | Smooch-Card | 827 | 1 | Jynx, Smoochum | Sp. Def +3 | Treasure Box | built |
+| Smoochum | Kiss Charm | 828 | 2 | Jynx, Smoochum | Sp. Atk +5, Sp. Def +3 | swap: Smooch-Song + Smooch-Card | built |
 | Smoochum | Heart Tiara | 829 | 3 | Jynx, Smoochum | a male attacker sometimes gets infatuation | swap: Smooch-Song + Smooch-Card + Kiss Charm | not-started |
-| Jynx | Jynx Song | 830 | 1 | Jynx, Smoochum | Sp. Atk +5 | Treasure Box | not-started |
-| Jynx | Jynx Card | 831 | 1 | Jynx, Smoochum | Sp. Def +3 | Treasure Box | not-started |
-| Jynx | Frozen Ore | 832 | 2 | Jynx, Smoochum | Sp. Atk +5, Sp. Def +3 | swap: Jynx Song + Jynx Card | not-started |
+| Jynx | Jynx Song | 830 | 1 | Jynx, Smoochum | Sp. Atk +5 | Treasure Box | built |
+| Jynx | Jynx Card | 831 | 1 | Jynx, Smoochum | Sp. Def +3 | Treasure Box | built |
+| Jynx | Frozen Ore | 832 | 2 | Jynx, Smoochum | Sp. Atk +5, Sp. Def +3 | swap: Jynx Song + Jynx Card | built |
 | Jynx | Ruin Scarf | 833 | 3 | Jynx, Smoochum | Dark damage heals instead | swap: Jynx Song + Jynx Card + Frozen Ore | not-started |
-| Elekid | Elekid Claw | 834 | 1 | Electabuzz, Electivire, Elekid | Atk +5 | Treasure Box | not-started |
-| Elekid | Elekid Card | 835 | 1 | Electabuzz, Electivire, Elekid | Sp. Def +3 | Treasure Box | not-started |
-| Elekid | Jolt Charm | 836 | 2 | Electabuzz, Electivire, Elekid | Atk +5, Sp. Def +3 | swap: Elekid Claw + Elekid Card | not-started |
+| Elekid | Elekid Claw | 834 | 1 | Electabuzz, Electivire, Elekid | Atk +5 | Treasure Box | built |
+| Elekid | Elekid Card | 835 | 1 | Electabuzz, Electivire, Elekid | Sp. Def +3 | Treasure Box | built |
+| Elekid | Jolt Charm | 836 | 2 | Electabuzz, Electivire, Elekid | Atk +5, Sp. Def +3 | swap: Elekid Claw + Elekid Card | built |
 | Elekid | Current Ring | 837 | 3 | Electabuzz, Electivire, Elekid | +2 PP on every move | swap: Elekid Claw + Elekid Card + Jolt Charm | not-started |
-| Electabuzz | Electa-Claw | 838 | 1 | Electabuzz, Electivire, Elekid | Atk +5 | Treasure Box | not-started |
-| Electabuzz | Electa-Fang | 839 | 1 | Electabuzz, Electivire, Elekid | Sp. Atk +5 | Treasure Box | not-started |
-| Electabuzz | Charge Seal | 840 | 2 | Electabuzz, Electivire, Elekid | Atk +5, Sp. Atk +5 | swap: Electa-Claw + Electa-Fang | not-started |
+| Electabuzz | Electa-Claw | 838 | 1 | Electabuzz, Electivire, Elekid | Atk +5 | Treasure Box | built |
+| Electabuzz | Electa-Fang | 839 | 1 | Electabuzz, Electivire, Elekid | Sp. Atk +5 | Treasure Box | built |
+| Electabuzz | Charge Seal | 840 | 2 | Electabuzz, Electivire, Elekid | Atk +5, Sp. Atk +5 | swap: Electa-Claw + Electa-Fang | built |
 | Electabuzz | Volt Bangle | 841 | 3 | Electabuzz, Electivire, Elekid | immune to paralysis | swap: Electa-Claw + Electa-Fang + Charge Seal | not-started |
-| Electivire | Electi-Claw | 842 | 1 | Electabuzz, Electivire, Elekid | Atk +5 | Treasure Box | not-started |
-| Electivire | Electi-Card | 843 | 1 | Electabuzz, Electivire, Elekid | Sp. Def +3 | Treasure Box | not-started |
-| Electivire | Voltaic Rock | 844 | 2 | Electabuzz, Electivire, Elekid | Atk +5, Sp. Def +3 | swap: Electi-Claw + Electi-Card | not-started |
+| Electivire | Electi-Claw | 842 | 1 | Electabuzz, Electivire, Elekid | Atk +5 | Treasure Box | built |
+| Electivire | Electi-Card | 843 | 1 | Electabuzz, Electivire, Elekid | Sp. Def +3 | Treasure Box | built |
+| Electivire | Voltaic Rock | 844 | 2 | Electabuzz, Electivire, Elekid | Atk +5, Sp. Def +3 | swap: Electi-Claw + Electi-Card | built |
 | Electivire | Voltaic Band | 845 | 3 | Electabuzz, Electivire, Elekid | Ground damage heals instead | swap: Electi-Claw + Electi-Card + Voltaic Rock | not-started |
-| Magby | Magby Claw | 846 | 1 | Magby, Magmar, Magmortar | Atk +5 | Treasure Box | not-started |
-| Magby | Magby Card | 847 | 1 | Magby, Magmar, Magmortar | Sp. Def +3 | Treasure Box | not-started |
-| Magby | Ember Jewel | 848 | 2 | Magby, Magmar, Magmortar | Atk +5, Sp. Def +3 | swap: Magby Claw + Magby Card | not-started |
+| Magby | Magby Claw | 846 | 1 | Magby, Magmar, Magmortar | Atk +5 | Treasure Box | built |
+| Magby | Magby Card | 847 | 1 | Magby, Magmar, Magmortar | Sp. Def +3 | Treasure Box | built |
+| Magby | Ember Jewel | 848 | 2 | Magby, Magmar, Magmortar | Atk +5, Sp. Def +3 | swap: Magby Claw + Magby Card | built |
 | Magby | Coal Ring | 849 | 3 | Magby, Magmar, Magmortar | +2 PP on every move | swap: Magby Claw + Magby Card + Ember Jewel | not-started |
-| Magmar | Magmar Claw | 850 | 1 | Magby, Magmar, Magmortar | Atk +5 | Treasure Box | not-started |
-| Magmar | Magmar Card | 851 | 1 | Magby, Magmar, Magmortar | Sp. Def +3 | Treasure Box | not-started |
-| Magmar | Erupt Ore | 852 | 2 | Magby, Magmar, Magmortar | Atk +5, Sp. Def +3 | swap: Magmar Claw + Magmar Card | not-started |
+| Magmar | Magmar Claw | 850 | 1 | Magby, Magmar, Magmortar | Atk +5 | Treasure Box | built |
+| Magmar | Magmar Card | 851 | 1 | Magby, Magmar, Magmortar | Sp. Def +3 | Treasure Box | built |
+| Magmar | Erupt Ore | 852 | 2 | Magby, Magmar, Magmortar | Atk +5, Sp. Def +3 | swap: Magmar Claw + Magmar Card | built |
 | Magmar | Magma Scarf | 853 | 3 | Magby, Magmar, Magmortar | speed +1 level in Sunny | swap: Magmar Claw + Magmar Card + Erupt Ore | not-started |
-| Magmortar | Magmor-Claw | 854 | 1 | Magby, Magmar, Magmortar | Atk +5 | Treasure Box | not-started |
-| Magmortar | Magmor-Card | 855 | 1 | Magby, Magmar, Magmortar | Sp. Def +3 | Treasure Box | not-started |
-| Magmortar | Vulcan Rock | 856 | 2 | Magby, Magmar, Magmortar | Atk +5, Sp. Def +3 | swap: Magmor-Claw + Magmor-Card | not-started |
+| Magmortar | Magmor-Claw | 854 | 1 | Magby, Magmar, Magmortar | Atk +5 | Treasure Box | built |
+| Magmortar | Magmor-Card | 855 | 1 | Magby, Magmar, Magmortar | Sp. Def +3 | Treasure Box | built |
+| Magmortar | Vulcan Rock | 856 | 2 | Magby, Magmar, Magmortar | Atk +5, Sp. Def +3 | swap: Magmor-Claw + Magmor-Card | built |
 | Magmortar | Burning Torc | 857 | 3 | Magby, Magmar, Magmortar | Water damage heals instead | swap: Magmor-Claw + Magmor-Card + Vulcan Rock | not-started |
-| Azurill | Azuri-Dew | 858 | 1 | Azumarill, Azurill, Marill | Sp. Atk +5 | Treasure Box | not-started |
-| Azurill | Azuri-Card | 859 | 1 | Azumarill, Azurill, Marill | Sp. Def +3 | Treasure Box | not-started |
-| Azurill | Fount Charm | 860 | 2 | Azumarill, Azurill, Marill | Sp. Atk +5, Sp. Def +3 | swap: Azuri-Dew + Azuri-Card | not-started |
+| Azurill | Azuri-Dew | 858 | 1 | Azumarill, Azurill, Marill | Sp. Atk +5 | Treasure Box | built |
+| Azurill | Azuri-Card | 859 | 1 | Azumarill, Azurill, Marill | Sp. Def +3 | Treasure Box | built |
+| Azurill | Fount Charm | 860 | 2 | Azumarill, Azurill, Marill | Sp. Atk +5, Sp. Def +3 | swap: Azuri-Dew + Azuri-Card | built |
 | Azurill | Water Float | 861 | 3 | Azumarill, Azurill, Marill | +2 PP on every move | swap: Azuri-Dew + Azuri-Card + Fount Charm | not-started |
-| Marill | Marill Dew | 862 | 1 | Azumarill, Azurill, Marill | Def +3 | Treasure Box | not-started |
-| Marill | Marill Card | 863 | 1 | Azumarill, Azurill, Marill | Sp. Def +3 | Treasure Box | not-started |
-| Marill | Surfer Rock | 864 | 2 | Azumarill, Azurill, Marill | Def +3, Sp. Def +3 | swap: Marill Dew + Marill Card | not-started |
+| Marill | Marill Dew | 862 | 1 | Azumarill, Azurill, Marill | Def +3 | Treasure Box | built |
+| Marill | Marill Card | 863 | 1 | Azumarill, Azurill, Marill | Sp. Def +3 | Treasure Box | built |
+| Marill | Surfer Rock | 864 | 2 | Azumarill, Azurill, Marill | Def +3, Sp. Def +3 | swap: Marill Dew + Marill Card | built |
 | Marill | Brine Scarf | 865 | 3 | Azumarill, Azurill, Marill | an attacker sometimes gets Shadow Hold | swap: Marill Dew + Marill Card + Surfer Rock | not-started |
-| Azumarill | Azuma-Dew | 866 | 1 | Azumarill, Azurill, Marill | Def +3 | Treasure Box | not-started |
-| Azumarill | Azuma-Card | 867 | 1 | Azumarill, Azurill, Marill | Sp. Def +3 | Treasure Box | not-started |
-| Azumarill | Stream Charm | 868 | 2 | Azumarill, Azurill, Marill | Def +3, Sp. Def +3 | swap: Azuma-Dew + Azuma-Card | not-started |
+| Azumarill | Azuma-Dew | 866 | 1 | Azumarill, Azurill, Marill | Def +3 | Treasure Box | built |
+| Azumarill | Azuma-Card | 867 | 1 | Azumarill, Azurill, Marill | Sp. Def +3 | Treasure Box | built |
+| Azumarill | Stream Charm | 868 | 2 | Azumarill, Azurill, Marill | Def +3, Sp. Def +3 | swap: Azuma-Dew + Azuma-Card | built |
 | Azumarill | Dotted Scarf | 869 | 3 | Azumarill, Azurill, Marill | Electric damage heals instead | swap: Azuma-Dew + Azuma-Card + Stream Charm | not-started |
-| Plusle | Plusle Tail | 870 | 1 | Plusle | Def +3 | Treasure Box | not-started |
-| Plusle | Plusle Card | 871 | 1 | Plusle | Sp. Def +3 | Treasure Box | not-started |
+| Plusle | Plusle Tail | 870 | 1 | Plusle | Def +3 | Treasure Box | built |
+| Plusle | Plusle Card | 871 | 1 | Plusle | Sp. Def +3 | Treasure Box | built |
 | Plusle | Cheer Rock | 872 | 2 | Plusle | Exp. Points ×1.1 | swap: Plusle Tail + Plusle Card | not-started |
 | Plusle | Pulse Bow | 873 | 3 | Plusle | sometimes PP back to one move when hit | swap: Plusle Tail + Plusle Card + Cheer Rock | not-started |
-| Minun | Minun Tail | 874 | 1 | Minun | Def +3 | Treasure Box | not-started |
-| Minun | Minun Card | 875 | 1 | Minun | Sp. Def +3 | Treasure Box | not-started |
+| Minun | Minun Tail | 874 | 1 | Minun | Def +3 | Treasure Box | built |
+| Minun | Minun Card | 875 | 1 | Minun | Sp. Def +3 | Treasure Box | built |
 | Minun | Volt Heart | 876 | 2 | Minun | Exp. Points ×1.1 | swap: Minun Tail + Minun Card | not-started |
 | Minun | Spark Tie | 877 | 3 | Minun | sometimes PP back to one move when hit | swap: Minun Tail + Minun Card + Volt Heart | not-started |
-| Castform | Cast-Dew | 878 | 1 | Castform | Def +3 | Treasure Box | not-started |
-| Castform | Cast-Card | 879 | 1 | Castform | Sp. Def +3 | Treasure Box | not-started |
+| Castform | Cast-Dew | 878 | 1 | Castform | Def +3 | Treasure Box | built |
+| Castform | Cast-Card | 879 | 1 | Castform | Sp. Def +3 | Treasure Box | built |
 | Castform | Cloud Rock | 880 | 2 | Castform | explosions do 1 damage | swap: Cast-Dew + Cast-Card | not-started |
 | Castform | Weather Cape | 881 | 3 | Castform | immune to status in Clear | swap: Cast-Dew + Cast-Card + Cloud Rock | not-started |
-| Wynaut | Wynaut Tail | 882 | 1 | Wobbuffet, Wynaut | Def +3 | Treasure Box | not-started |
-| Wynaut | Wynaut Card | 883 | 1 | Wobbuffet, Wynaut | Sp. Def +3 | Treasure Box | not-started |
-| Wynaut | Grin Charm | 884 | 2 | Wobbuffet, Wynaut | Def +3, Sp. Def +3 | swap: Wynaut Tail + Wynaut Card | not-started |
-| Wynaut | Cheery Scarf | 885 | 3 | Wobbuffet, Wynaut | max HP +10 | swap: Wynaut Tail + Wynaut Card + Grin Charm | not-started |
-| Wobbuffet | Wobbu-Sweat | 886 | 1 | Wobbuffet, Wynaut | Atk +5 | Treasure Box | not-started |
-| Wobbuffet | Wobbu-Card | 887 | 1 | Wobbuffet, Wynaut | Sp. Def +3 | Treasure Box | not-started |
-| Wobbuffet | Endure Rock | 888 | 2 | Wobbuffet, Wynaut | Atk +5, Sp. Def +3 | swap: Wobbu-Sweat + Wobbu-Card | not-started |
+| Wynaut | Wynaut Tail | 882 | 1 | Wobbuffet, Wynaut | Def +3 | Treasure Box | built |
+| Wynaut | Wynaut Card | 883 | 1 | Wobbuffet, Wynaut | Sp. Def +3 | Treasure Box | built |
+| Wynaut | Grin Charm | 884 | 2 | Wobbuffet, Wynaut | Def +3, Sp. Def +3 | swap: Wynaut Tail + Wynaut Card | built |
+| Wynaut | Cheery Scarf | 885 | 3 | Wobbuffet, Wynaut | max HP +10 | swap: Wynaut Tail + Wynaut Card + Grin Charm | built |
+| Wobbuffet | Wobbu-Sweat | 886 | 1 | Wobbuffet, Wynaut | Atk +5 | Treasure Box | built |
+| Wobbuffet | Wobbu-Card | 887 | 1 | Wobbuffet, Wynaut | Sp. Def +3 | Treasure Box | built |
+| Wobbuffet | Endure Rock | 888 | 2 | Wobbuffet, Wynaut | Atk +5, Sp. Def +3 | swap: Wobbu-Sweat + Wobbu-Card | built |
 | Wobbuffet | Suffer Scarf | 889 | 3 | Wobbuffet, Wynaut | Dark damage heals instead | swap: Wobbu-Sweat + Wobbu-Card + Endure Rock | not-started |
-| Bidoof | Bidoof Tooth | 890 | 1 | Bibarel, Bidoof | Atk +5 | Treasure Box | not-started |
-| Bidoof | Bidoof Card | 891 | 1 | Bibarel, Bidoof | Sp. Def +3 | Treasure Box | not-started |
-| Bidoof | Fall Charm | 892 | 2 | Bibarel, Bidoof | Atk +5, Sp. Def +3 | swap: Bidoof Tooth + Bidoof Card | not-started |
+| Bidoof | Bidoof Tooth | 890 | 1 | Bibarel, Bidoof | Atk +5 | Treasure Box | built |
+| Bidoof | Bidoof Card | 891 | 1 | Bibarel, Bidoof | Sp. Def +3 | Treasure Box | built |
+| Bidoof | Fall Charm | 892 | 2 | Bibarel, Bidoof | Atk +5, Sp. Def +3 | swap: Bidoof Tooth + Bidoof Card | built |
 | Bidoof | Stolid Scarf | 893 | 3 | Bibarel, Bidoof | immune to infatuation | swap: Bidoof Tooth + Bidoof Card + Fall Charm | not-started |
-| Bibarel | Biba-Tooth | 894 | 1 | Bibarel, Bidoof | Atk +5 | Treasure Box | not-started |
-| Bibarel | Biba-Card | 895 | 1 | Bibarel, Bidoof | Sp. Def +3 | Treasure Box | not-started |
-| Bibarel | River Charm | 896 | 2 | Bibarel, Bidoof | Atk +5, Sp. Def +3 | swap: Biba-Tooth + Biba-Card | not-started |
+| Bibarel | Biba-Tooth | 894 | 1 | Bibarel, Bidoof | Atk +5 | Treasure Box | built |
+| Bibarel | Biba-Card | 895 | 1 | Bibarel, Bidoof | Sp. Def +3 | Treasure Box | built |
+| Bibarel | River Charm | 896 | 2 | Bibarel, Bidoof | Atk +5, Sp. Def +3 | swap: Biba-Tooth + Biba-Card | built |
 | Bibarel | Dam Scarf | 897 | 3 | Bibarel, Bidoof | Electric damage heals instead | swap: Biba-Tooth + Biba-Card + River Charm | not-started |
-| Shinx | Shinx Claw | 898 | 1 | Luxio, Luxray, Shinx | Atk +5 | Treasure Box | not-started |
-| Shinx | Shinx Fang | 899 | 1 | Luxio, Luxray, Shinx | Sp. Atk +5 | Treasure Box | not-started |
-| Shinx | Flash Tag | 900 | 2 | Luxio, Luxray, Shinx | Atk +5, Sp. Atk +5 | swap: Shinx Claw + Shinx Fang | not-started |
+| Shinx | Shinx Claw | 898 | 1 | Luxio, Luxray, Shinx | Atk +5 | Treasure Box | built |
+| Shinx | Shinx Fang | 899 | 1 | Luxio, Luxray, Shinx | Sp. Atk +5 | Treasure Box | built |
+| Shinx | Flash Tag | 900 | 2 | Luxio, Luxray, Shinx | Atk +5, Sp. Atk +5 | swap: Shinx Claw + Shinx Fang | built |
 | Shinx | Energy Scarf | 901 | 3 | Luxio, Luxray, Shinx | +2 PP on every move | swap: Shinx Claw + Shinx Fang + Flash Tag | not-started |
-| Luxio | Luxio Claw | 902 | 1 | Luxio, Luxray, Shinx | Atk +5 | Treasure Box | not-started |
-| Luxio | Luxio Fang | 903 | 1 | Luxio, Luxray, Shinx | Sp. Atk +5 | Treasure Box | not-started |
-| Luxio | Spark Tag | 904 | 2 | Luxio, Luxray, Shinx | Atk +5, Sp. Atk +5 | swap: Luxio Claw + Luxio Fang | not-started |
+| Luxio | Luxio Claw | 902 | 1 | Luxio, Luxray, Shinx | Atk +5 | Treasure Box | built |
+| Luxio | Luxio Fang | 903 | 1 | Luxio, Luxray, Shinx | Sp. Atk +5 | Treasure Box | built |
+| Luxio | Spark Tag | 904 | 2 | Luxio, Luxray, Shinx | Atk +5, Sp. Atk +5 | swap: Luxio Claw + Luxio Fang | built |
 | Luxio | Spark Scarf | 905 | 3 | Luxio, Luxray, Shinx | an attacker sometimes gets paralysis | swap: Luxio Claw + Luxio Fang + Spark Tag | not-started |
-| Luxray | Luxray Claw | 906 | 1 | Luxio, Luxray, Shinx | Atk +5 | Treasure Box | not-started |
-| Luxray | Luxray Fang | 907 | 1 | Luxio, Luxray, Shinx | Sp. Atk +5 | Treasure Box | not-started |
-| Luxray | Glare Tag | 908 | 2 | Luxio, Luxray, Shinx | Atk +5, Sp. Atk +5 | swap: Luxray Claw + Luxray Fang | not-started |
+| Luxray | Luxray Claw | 906 | 1 | Luxio, Luxray, Shinx | Atk +5 | Treasure Box | built |
+| Luxray | Luxray Fang | 907 | 1 | Luxio, Luxray, Shinx | Sp. Atk +5 | Treasure Box | built |
+| Luxray | Glare Tag | 908 | 2 | Luxio, Luxray, Shinx | Atk +5, Sp. Atk +5 | swap: Luxray Claw + Luxray Fang | built |
 | Luxray | Glare Sash | 909 | 3 | Luxio, Luxray, Shinx | Ground damage heals instead | swap: Luxray Claw + Luxray Fang + Glare Tag | not-started |
-| Pachirisu | Pachi-Tooth | 910 | 1 | Pachirisu | Atk +5 | Treasure Box | not-started |
-| Pachirisu | Pachi-Card | 911 | 1 | Pachirisu | Sp. Def +3 | Treasure Box | not-started |
-| Pachirisu | Rouse Charm | 912 | 2 | Pachirisu | Atk +5, Sp. Def +3 | swap: Pachi-Tooth + Pachi-Card | not-started |
+| Pachirisu | Pachi-Tooth | 910 | 1 | Pachirisu | Atk +5 | Treasure Box | built |
+| Pachirisu | Pachi-Card | 911 | 1 | Pachirisu | Sp. Def +3 | Treasure Box | built |
+| Pachirisu | Rouse Charm | 912 | 2 | Pachirisu | Atk +5, Sp. Def +3 | swap: Pachi-Tooth + Pachi-Card | built |
 | Pachirisu | Miracle Bow | 913 | 3 | Pachirisu | Ground damage heals instead | swap: Pachi-Tooth + Pachi-Card + Rouse Charm | not-started |
-| Buizel | Buizel Fang | 914 | 1 | Buizel, Floatzel | Sp. Atk +5 | Treasure Box | not-started |
-| Buizel | Buizel Card | 915 | 1 | Buizel, Floatzel | Sp. Def +3 | Treasure Box | not-started |
-| Buizel | Swimmer Rock | 916 | 2 | Buizel, Floatzel | Sp. Atk +5, Sp. Def +3 | swap: Buizel Fang + Buizel Card | not-started |
+| Buizel | Buizel Fang | 914 | 1 | Buizel, Floatzel | Sp. Atk +5 | Treasure Box | built |
+| Buizel | Buizel Card | 915 | 1 | Buizel, Floatzel | Sp. Def +3 | Treasure Box | built |
+| Buizel | Swimmer Rock | 916 | 2 | Buizel, Floatzel | Sp. Atk +5, Sp. Def +3 | swap: Buizel Fang + Buizel Card | built |
 | Buizel | Screw Torc | 917 | 3 | Buizel, Floatzel | speed +1 level in Rain | swap: Buizel Fang + Buizel Card + Swimmer Rock | not-started |
-| Floatzel | Float-Fang | 918 | 1 | Buizel, Floatzel | Sp. Atk +5 | Treasure Box | not-started |
-| Floatzel | Float-Card | 919 | 1 | Buizel, Floatzel | Sp. Def +3 | Treasure Box | not-started |
-| Floatzel | Rescue Rock | 920 | 2 | Buizel, Floatzel | Sp. Atk +5, Sp. Def +3 | swap: Float-Fang + Float-Card | not-started |
+| Floatzel | Float-Fang | 918 | 1 | Buizel, Floatzel | Sp. Atk +5 | Treasure Box | built |
+| Floatzel | Float-Card | 919 | 1 | Buizel, Floatzel | Sp. Def +3 | Treasure Box | built |
+| Floatzel | Rescue Rock | 920 | 2 | Buizel, Floatzel | Sp. Atk +5, Sp. Def +3 | swap: Float-Fang + Float-Card | built |
 | Floatzel | Float Aid | 921 | 3 | Buizel, Floatzel | Electric damage heals instead | swap: Float-Fang + Float-Card + Rescue Rock | not-started |
-| Drifloon | Drifloo-Gasp | 922 | 1 | Drifblim, Drifloon | Sp. Atk +5 | Treasure Box | not-started |
-| Drifloon | Drifloo-Card | 923 | 1 | Drifblim, Drifloon | Sp. Def +3 | Treasure Box | not-started |
-| Drifloon | Wind Heart | 924 | 2 | Drifblim, Drifloon | Sp. Atk +5, Sp. Def +3 | swap: Drifloo-Gasp + Drifloo-Card | not-started |
+| Drifloon | Drifloo-Gasp | 922 | 1 | Drifblim, Drifloon | Sp. Atk +5 | Treasure Box | built |
+| Drifloon | Drifloo-Card | 923 | 1 | Drifblim, Drifloon | Sp. Def +3 | Treasure Box | built |
+| Drifloon | Wind Heart | 924 | 2 | Drifblim, Drifloon | Sp. Atk +5, Sp. Def +3 | swap: Drifloo-Gasp + Drifloo-Card | built |
 | Drifloon | Draft Ring | 925 | 3 | Drifblim, Drifloon | protected from thrown items | swap: Drifloo-Gasp + Drifloo-Card + Wind Heart | not-started |
-| Drifblim | Drifbli-Gasp | 926 | 1 | Drifblim, Drifloon | Sp. Atk +5 | Treasure Box | not-started |
-| Drifblim | Drifbli-Card | 927 | 1 | Drifblim, Drifloon | Sp. Def +3 | Treasure Box | not-started |
-| Drifblim | Easy Charm | 928 | 2 | Drifblim, Drifloon | Sp. Atk +5, Sp. Def +3 | swap: Drifbli-Gasp + Drifbli-Card | not-started |
+| Drifblim | Drifbli-Gasp | 926 | 1 | Drifblim, Drifloon | Sp. Atk +5 | Treasure Box | built |
+| Drifblim | Drifbli-Card | 927 | 1 | Drifblim, Drifloon | Sp. Def +3 | Treasure Box | built |
+| Drifblim | Easy Charm | 928 | 2 | Drifblim, Drifloon | Sp. Atk +5, Sp. Def +3 | swap: Drifbli-Gasp + Drifbli-Card | built |
 | Drifblim | Breeze Scarf | 929 | 3 | Drifblim, Drifloon | Ghost damage heals instead | swap: Drifbli-Gasp + Drifbli-Card + Easy Charm | not-started |
-| Cherubi | Cherubi Seed | 930 | 1 | Cherrim, Cherubi | Def +3 | Treasure Box | not-started |
-| Cherubi | Cherubi Card | 931 | 1 | Cherrim, Cherubi | Sp. Def +3 | Treasure Box | not-started |
-| Cherubi | Cute Ore | 932 | 2 | Cherrim, Cherubi | Def +3, Sp. Def +3 | swap: Cherubi Seed + Cherubi Card | not-started |
+| Cherubi | Cherubi Seed | 930 | 1 | Cherrim, Cherubi | Def +3 | Treasure Box | built |
+| Cherubi | Cherubi Card | 931 | 1 | Cherrim, Cherubi | Sp. Def +3 | Treasure Box | built |
+| Cherubi | Cute Ore | 932 | 2 | Cherrim, Cherubi | Def +3, Sp. Def +3 | swap: Cherubi Seed + Cherubi Card | built |
 | Cherubi | Charm Bow | 933 | 3 | Cherrim, Cherubi | +2 PP on every move | swap: Cherubi Seed + Cherubi Card + Cute Ore | not-started |
-| Cherrim | Cherrim Dew | 934 | 1 | Cherrim, Cherubi | Def +3 | Treasure Box | not-started |
-| Cherrim | Cherrim Card | 935 | 1 | Cherrim, Cherubi | Sp. Def +3 | Treasure Box | not-started |
-| Cherrim | Sweet Aroma | 936 | 2 | Cherrim, Cherubi | Def +3, Sp. Def +3 | swap: Cherrim Dew + Cherrim Card | not-started |
+| Cherrim | Cherrim Dew | 934 | 1 | Cherrim, Cherubi | Def +3 | Treasure Box | built |
+| Cherrim | Cherrim Card | 935 | 1 | Cherrim, Cherubi | Sp. Def +3 | Treasure Box | built |
+| Cherrim | Sweet Aroma | 936 | 2 | Cherrim, Cherubi | Def +3, Sp. Def +3 | swap: Cherrim Dew + Cherrim Card | built |
 | Cherrim | Petal Dress | 937 | 3 | Cherrim, Cherubi | Fire damage heals instead | swap: Cherrim Dew + Cherrim Card + Sweet Aroma | not-started |
-| Bonsly | Bonsly Dew | 938 | 1 | Bonsly, Sudowoodo | Sp. Atk +5 | Treasure Box | not-started |
-| Bonsly | Bonsly Card | 939 | 1 | Bonsly, Sudowoodo | Sp. Def +3 | Treasure Box | not-started |
-| Bonsly | Arid Tag | 940 | 2 | Bonsly, Sudowoodo | Sp. Atk +5, Sp. Def +3 | swap: Bonsly Dew + Bonsly Card | not-started |
+| Bonsly | Bonsly Dew | 938 | 1 | Bonsly, Sudowoodo | Sp. Atk +5 | Treasure Box | built |
+| Bonsly | Bonsly Card | 939 | 1 | Bonsly, Sudowoodo | Sp. Def +3 | Treasure Box | built |
+| Bonsly | Arid Tag | 940 | 2 | Bonsly, Sudowoodo | Sp. Atk +5, Sp. Def +3 | swap: Bonsly Dew + Bonsly Card | built |
 | Bonsly | Teary Cape | 941 | 3 | Bonsly, Sudowoodo | no critical hits taken | swap: Bonsly Dew + Bonsly Card + Arid Tag | not-started |
-| Sudowoodo | Sudo-Sweat | 942 | 1 | Bonsly, Sudowoodo | Atk +5 | Treasure Box | not-started |
-| Sudowoodo | Sudo-Card | 943 | 1 | Bonsly, Sudowoodo | Sp. Def +3 | Treasure Box | not-started |
-| Sudowoodo | Drain Rock | 944 | 2 | Bonsly, Sudowoodo | Atk +5, Sp. Def +3 | swap: Sudo-Sweat + Sudo-Card | not-started |
+| Sudowoodo | Sudo-Sweat | 942 | 1 | Bonsly, Sudowoodo | Atk +5 | Treasure Box | built |
+| Sudowoodo | Sudo-Card | 943 | 1 | Bonsly, Sudowoodo | Sp. Def +3 | Treasure Box | built |
+| Sudowoodo | Drain Rock | 944 | 2 | Bonsly, Sudowoodo | Atk +5, Sp. Def +3 | swap: Sudo-Sweat + Sudo-Card | built |
 | Sudowoodo | Fake Torc | 945 | 3 | Bonsly, Sudowoodo | Steel damage heals instead | swap: Sudo-Sweat + Sudo-Card + Drain Rock | not-started |
-| Mime Jr. | Junior Beam | 946 | 1 | Mime Jr., Mr. Mime | Sp. Atk +5 | Treasure Box | not-started |
-| Mime Jr. | Junior Card | 947 | 1 | Mime Jr., Mr. Mime | Sp. Def +3 | Treasure Box | not-started |
-| Mime Jr. | Mimic Pebble | 948 | 2 | Mime Jr., Mr. Mime | Sp. Atk +5, Sp. Def +3 | swap: Junior Beam + Junior Card | not-started |
+| Mime Jr. | Junior Beam | 946 | 1 | Mime Jr., Mr. Mime | Sp. Atk +5 | Treasure Box | built |
+| Mime Jr. | Junior Card | 947 | 1 | Mime Jr., Mr. Mime | Sp. Def +3 | Treasure Box | built |
+| Mime Jr. | Mimic Pebble | 948 | 2 | Mime Jr., Mr. Mime | Sp. Atk +5, Sp. Def +3 | swap: Junior Beam + Junior Card | built |
 | Mime Jr. | Copy Mask | 949 | 3 | Mime Jr., Mr. Mime | 5 Exp. Points when hit | swap: Junior Beam + Junior Card + Mimic Pebble | not-started |
-| Mr. Mime | Mime Key | 950 | 1 | Mime Jr., Mr. Mime | Def +3 | Treasure Box | not-started |
-| Mr. Mime | Mime Card | 951 | 1 | Mime Jr., Mr. Mime | Sp. Def +3 | Treasure Box | not-started |
-| Mr. Mime | Bulwark Rock | 952 | 2 | Mime Jr., Mr. Mime | Def +3, Sp. Def +3 | swap: Mime Key + Mime Card | not-started |
+| Mr. Mime | Mime Key | 950 | 1 | Mime Jr., Mr. Mime | Def +3 | Treasure Box | built |
+| Mr. Mime | Mime Card | 951 | 1 | Mime Jr., Mr. Mime | Sp. Def +3 | Treasure Box | built |
+| Mr. Mime | Bulwark Rock | 952 | 2 | Mime Jr., Mr. Mime | Def +3, Sp. Def +3 | swap: Mime Key + Mime Card | built |
 | Mr. Mime | Barrier Bow | 953 | 3 | Mime Jr., Mr. Mime | Dark damage heals instead | swap: Mime Key + Mime Card + Bulwark Rock | not-started |
-| Happiny | Happiny Dew | 954 | 1 | Blissey, Chansey, Happiny | Sp. Atk +5 | Treasure Box | not-started |
-| Happiny | Happiny Card | 955 | 1 | Blissey, Chansey, Happiny | Sp. Def +3 | Treasure Box | not-started |
-| Happiny | Play Tag | 956 | 2 | Blissey, Chansey, Happiny | Sp. Atk +5, Sp. Def +3 | swap: Happiny Dew + Happiny Card | not-started |
+| Happiny | Happiny Dew | 954 | 1 | Blissey, Chansey, Happiny | Sp. Atk +5 | Treasure Box | built |
+| Happiny | Happiny Card | 955 | 1 | Blissey, Chansey, Happiny | Sp. Def +3 | Treasure Box | built |
+| Happiny | Play Tag | 956 | 2 | Blissey, Chansey, Happiny | Sp. Atk +5, Sp. Def +3 | swap: Happiny Dew + Happiny Card | built |
 | Happiny | Nurture Cape | 957 | 3 | Blissey, Chansey, Happiny | 5 Exp. Points when hit | swap: Happiny Dew + Happiny Card + Play Tag | not-started |
-| Chansey | Chansey Song | 958 | 1 | Blissey, Chansey, Happiny | Sp. Atk +5 | Treasure Box | not-started |
-| Chansey | Chansey Card | 959 | 1 | Blissey, Chansey, Happiny | Sp. Def +3 | Treasure Box | not-started |
-| Chansey | Lucky Charm | 960 | 2 | Blissey, Chansey, Happiny | Sp. Atk +5, Sp. Def +3 | swap: Chansey Song + Chansey Card | not-started |
+| Chansey | Chansey Song | 958 | 1 | Blissey, Chansey, Happiny | Sp. Atk +5 | Treasure Box | built |
+| Chansey | Chansey Card | 959 | 1 | Blissey, Chansey, Happiny | Sp. Def +3 | Treasure Box | built |
+| Chansey | Lucky Charm | 960 | 2 | Blissey, Chansey, Happiny | Sp. Atk +5, Sp. Def +3 | swap: Chansey Song + Chansey Card | built |
 | Chansey | Lucky Scarf | 961 | 3 | Blissey, Chansey, Happiny | sometimes PP back when hit | swap: Chansey Song + Chansey Card + Lucky Charm | not-started |
-| Blissey | Blissey Song | 962 | 1 | Blissey, Chansey, Happiny | Sp. Atk +5 | Treasure Box | not-started |
-| Blissey | Blissey Card | 963 | 1 | Blissey, Chansey, Happiny | Sp. Def +3 | Treasure Box | not-started |
-| Blissey | Amity Rock | 964 | 2 | Blissey, Chansey, Happiny | Sp. Atk +5, Sp. Def +3 | swap: Blissey Song + Blissey Card | not-started |
+| Blissey | Blissey Song | 962 | 1 | Blissey, Chansey, Happiny | Sp. Atk +5 | Treasure Box | built |
+| Blissey | Blissey Card | 963 | 1 | Blissey, Chansey, Happiny | Sp. Def +3 | Treasure Box | built |
+| Blissey | Amity Rock | 964 | 2 | Blissey, Chansey, Happiny | Sp. Atk +5, Sp. Def +3 | swap: Blissey Song + Blissey Card | built |
 | Blissey | Faith Ring | 965 | 3 | Blissey, Chansey, Happiny | Fighting damage heals instead | swap: Blissey Song + Blissey Card + Amity Rock | not-started |
-| Gible | Gible Fang | 966 | 1 | Gabite, Garchomp, Gible | Sp. Atk +5 | Treasure Box | not-started |
-| Gible | Gible Card | 967 | 1 | Gabite, Garchomp, Gible | Sp. Def +3 | Treasure Box | not-started |
-| Gible | Dragon Jewel | 968 | 2 | Gabite, Garchomp, Gible | Sp. Atk +5, Sp. Def +3 | swap: Gible Fang + Gible Card | not-started |
-| Gible | Dragon Tie | 969 | 3 | Gabite, Garchomp, Gible | max HP +10 | swap: Gible Fang + Gible Card + Dragon Jewel | not-started |
-| Gabite | Gabite Claw | 970 | 1 | Gabite, Garchomp, Gible | Atk +5 | Treasure Box | not-started |
-| Gabite | Gabite Fang | 971 | 1 | Gabite, Garchomp, Gible | Sp. Atk +5 | Treasure Box | not-started |
-| Gabite | Star Rock | 972 | 2 | Gabite, Garchomp, Gible | Atk +5, Sp. Atk +5 | swap: Gabite Claw + Gabite Fang | not-started |
+| Gible | Gible Fang | 966 | 1 | Gabite, Garchomp, Gible | Sp. Atk +5 | Treasure Box | built |
+| Gible | Gible Card | 967 | 1 | Gabite, Garchomp, Gible | Sp. Def +3 | Treasure Box | built |
+| Gible | Dragon Jewel | 968 | 2 | Gabite, Garchomp, Gible | Sp. Atk +5, Sp. Def +3 | swap: Gible Fang + Gible Card | built |
+| Gible | Dragon Tie | 969 | 3 | Gabite, Garchomp, Gible | max HP +10 | swap: Gible Fang + Gible Card + Dragon Jewel | built |
+| Gabite | Gabite Claw | 970 | 1 | Gabite, Garchomp, Gible | Atk +5 | Treasure Box | built |
+| Gabite | Gabite Fang | 971 | 1 | Gabite, Garchomp, Gible | Sp. Atk +5 | Treasure Box | built |
+| Gabite | Star Rock | 972 | 2 | Gabite, Garchomp, Gible | Atk +5, Sp. Atk +5 | swap: Gabite Claw + Gabite Fang | built |
 | Gabite | Meteor Torc | 973 | 3 | Gabite, Garchomp, Gible | moves pass Reflect and Light Screen | swap: Gabite Claw + Gabite Fang + Star Rock | not-started |
-| Garchomp | Gar-Claw | 974 | 1 | Gabite, Garchomp, Gible | Atk +5 | Treasure Box | not-started |
-| Garchomp | Gar-Fang | 975 | 1 | Gabite, Garchomp, Gible | Sp. Atk +5 | Treasure Box | not-started |
-| Garchomp | Speed Tag | 976 | 2 | Gabite, Garchomp, Gible | Atk +5, Sp. Atk +5 | swap: Gar-Claw + Gar-Fang | not-started |
+| Garchomp | Gar-Claw | 974 | 1 | Gabite, Garchomp, Gible | Atk +5 | Treasure Box | built |
+| Garchomp | Gar-Fang | 975 | 1 | Gabite, Garchomp, Gible | Sp. Atk +5 | Treasure Box | built |
+| Garchomp | Speed Tag | 976 | 2 | Gabite, Garchomp, Gible | Atk +5, Sp. Atk +5 | swap: Gar-Claw + Gar-Fang | built |
 | Garchomp | Mach Scarf | 977 | 3 | Gabite, Garchomp, Gible | Dragon damage heals instead | swap: Gar-Claw + Gar-Fang + Speed Tag | not-started |
-| Riolu | Riolu Tail | 978 | 1 | Lucario, Riolu | Def +3 | Treasure Box | not-started |
-| Riolu | Riolu Card | 979 | 1 | Lucario, Riolu | Sp. Def +3 | Treasure Box | not-started |
-| Riolu | Valiant Rock | 980 | 2 | Lucario, Riolu | Def +3, Sp. Def +3 | swap: Riolu Tail + Riolu Card | not-started |
+| Riolu | Riolu Tail | 978 | 1 | Lucario, Riolu | Def +3 | Treasure Box | built |
+| Riolu | Riolu Card | 979 | 1 | Lucario, Riolu | Sp. Def +3 | Treasure Box | built |
+| Riolu | Valiant Rock | 980 | 2 | Lucario, Riolu | Def +3, Sp. Def +3 | swap: Riolu Tail + Riolu Card | built |
 | Riolu | Emit Ring | 981 | 3 | Lucario, Riolu | Normal and Fighting moves hit Ghost harder | swap: Riolu Tail + Riolu Card + Valiant Rock | not-started |
-| Lucario | Lucario Fang | 982 | 1 | Lucario, Riolu | Sp. Atk +5 | Treasure Box | not-started |
-| Lucario | Lucario Card | 983 | 1 | Lucario, Riolu | Sp. Def +3 | Treasure Box | not-started |
-| Lucario | Pledge Rock | 984 | 2 | Lucario, Riolu | Sp. Atk +5, Sp. Def +3 | swap: Lucario Fang + Lucario Card | not-started |
+| Lucario | Lucario Fang | 982 | 1 | Lucario, Riolu | Sp. Atk +5 | Treasure Box | built |
+| Lucario | Lucario Card | 983 | 1 | Lucario, Riolu | Sp. Def +3 | Treasure Box | built |
+| Lucario | Pledge Rock | 984 | 2 | Lucario, Riolu | Sp. Atk +5, Sp. Def +3 | swap: Lucario Fang + Lucario Card | built |
 | Lucario | Ravage Ring | 985 | 3 | Lucario, Riolu | Psychic damage heals instead | swap: Lucario Fang + Lucario Card + Pledge Rock | not-started |
-| Mantyke | Mantyke Beam | 986 | 1 | Mantine, Mantyke | Sp. Atk +5 | Treasure Box | not-started |
-| Mantyke | Mantyke Card | 987 | 1 | Mantine, Mantyke | Sp. Def +3 | Treasure Box | not-started |
-| Mantyke | Waft Rock | 988 | 2 | Mantine, Mantyke | Sp. Atk +5, Sp. Def +3 | swap: Mantyke Beam + Mantyke Card | not-started |
-| Mantyke | Ocean Bow | 989 | 3 | Mantine, Mantyke | max HP +10 | swap: Mantyke Beam + Mantyke Card + Waft Rock | not-started |
-| Mantine | Mantine Foam | 990 | 1 | Mantine, Mantyke | Def +3 | Treasure Box | not-started |
-| Mantine | Mantine Card | 991 | 1 | Mantine, Mantyke | Sp. Def +3 | Treasure Box | not-started |
-| Mantine | Sunset Rock | 992 | 2 | Mantine, Mantyke | Def +3, Sp. Def +3 | swap: Mantine Foam + Mantine Card | not-started |
+| Mantyke | Mantyke Beam | 986 | 1 | Mantine, Mantyke | Sp. Atk +5 | Treasure Box | built |
+| Mantyke | Mantyke Card | 987 | 1 | Mantine, Mantyke | Sp. Def +3 | Treasure Box | built |
+| Mantyke | Waft Rock | 988 | 2 | Mantine, Mantyke | Sp. Atk +5, Sp. Def +3 | swap: Mantyke Beam + Mantyke Card | built |
+| Mantyke | Ocean Bow | 989 | 3 | Mantine, Mantyke | max HP +10 | swap: Mantyke Beam + Mantyke Card + Waft Rock | built |
+| Mantine | Mantine Foam | 990 | 1 | Mantine, Mantyke | Def +3 | Treasure Box | built |
+| Mantine | Mantine Card | 991 | 1 | Mantine, Mantyke | Sp. Def +3 | Treasure Box | built |
+| Mantine | Sunset Rock | 992 | 2 | Mantine, Mantyke | Def +3, Sp. Def +3 | swap: Mantine Foam + Mantine Card | built |
 | Mantine | Horizon Bow | 993 | 3 | Mantine, Mantyke | Electric damage heals instead | swap: Mantine Foam + Mantine Card + Sunset Rock | not-started |
-| Phione | Phione Song | 994 | 1 | Phione | Def +3 | Treasure Box | not-started |
-| Phione | Phione Card | 995 | 1 | Phione | Sp. Def +3 | Treasure Box | not-started |
-| Phione | Wave Jewel | 996 | 2 | Phione | Def +3, Sp. Def +3 | swap: Phione Song + Phione Card | not-started |
+| Phione | Phione Song | 994 | 1 | Phione | Def +3 | Treasure Box | built |
+| Phione | Phione Card | 995 | 1 | Phione | Sp. Def +3 | Treasure Box | built |
+| Phione | Wave Jewel | 996 | 2 | Phione | Def +3, Sp. Def +3 | swap: Phione Song + Phione Card | built |
 | Phione | Ripple Cape | 997 | 3 | Phione | 20 HP a turn on water | swap: Phione Song + Phione Card + Wave Jewel | not-started |
-| Vulpix | Vulpix Tail | 998 | 1 | Ninetales, Vulpix | Def +3 | Treasure Box | not-started |
-| Vulpix | Vulpix Card | 999 | 1 | Ninetales, Vulpix | Sp. Def +3 | Treasure Box | not-started |
-| Vulpix | Vulpix Tag | 1000 | 2 | Ninetales, Vulpix | Def +3, Sp. Def +3 | swap: Vulpix Tail + Vulpix Card | not-started |
+| Vulpix | Vulpix Tail | 998 | 1 | Ninetales, Vulpix | Def +3 | Treasure Box | built |
+| Vulpix | Vulpix Card | 999 | 1 | Ninetales, Vulpix | Sp. Def +3 | Treasure Box | built |
+| Vulpix | Vulpix Tag | 1000 | 2 | Ninetales, Vulpix | Def +3, Sp. Def +3 | swap: Vulpix Tail + Vulpix Card | built |
 | Vulpix | Glowing Bow | 1001 | 3 | Ninetales, Vulpix | special damage taken ×1/2 | swap: Vulpix Tail + Vulpix Card + Vulpix Tag | not-started |
-| Ninetales | Nine-Hair | 1002 | 1 | Ninetales, Vulpix | Def +3 | Treasure Box | not-started |
-| Ninetales | Nine-Card | 1003 | 1 | Ninetales, Vulpix | Sp. Def +3 | Treasure Box | not-started |
-| Ninetales | Nine-Seal | 1004 | 2 | Ninetales, Vulpix | Def +3, Sp. Def +3 | swap: Nine-Hair + Nine-Card | not-started |
+| Ninetales | Nine-Hair | 1002 | 1 | Ninetales, Vulpix | Def +3 | Treasure Box | built |
+| Ninetales | Nine-Card | 1003 | 1 | Ninetales, Vulpix | Sp. Def +3 | Treasure Box | built |
+| Ninetales | Nine-Seal | 1004 | 2 | Ninetales, Vulpix | Def +3, Sp. Def +3 | swap: Nine-Hair + Nine-Card | built |
 | Ninetales | Afire Collar | 1005 | 3 | Ninetales, Vulpix | Water damage heals instead | swap: Nine-Hair + Nine-Card + Nine-Seal | not-started |
-| Phanpy | Phanpy Claw | 1006 | 1 | Donphan, Phanpy | Atk +5 | Treasure Box | not-started |
-| Phanpy | Phanpy Card | 1007 | 1 | Donphan, Phanpy | Sp. Def +3 | Treasure Box | not-started |
-| Phanpy | Phanpy Tag | 1008 | 2 | Donphan, Phanpy | Atk +5, Sp. Def +3 | swap: Phanpy Claw + Phanpy Card | not-started |
+| Phanpy | Phanpy Claw | 1006 | 1 | Donphan, Phanpy | Atk +5 | Treasure Box | built |
+| Phanpy | Phanpy Card | 1007 | 1 | Donphan, Phanpy | Sp. Def +3 | Treasure Box | built |
+| Phanpy | Phanpy Tag | 1008 | 2 | Donphan, Phanpy | Atk +5, Sp. Def +3 | swap: Phanpy Claw + Phanpy Card | built |
 | Phanpy | Value Ruff | 1009 | 3 | Donphan, Phanpy | more Hidden Stairs | swap: Phanpy Claw + Phanpy Card + Phanpy Tag | not-started |
-| Donphan | Donphan Fang | 1010 | 1 | Donphan, Phanpy | Sp. Atk +5 | Treasure Box | not-started |
-| Donphan | Donphan Card | 1011 | 1 | Donphan, Phanpy | Sp. Def +3 | Treasure Box | not-started |
-| Donphan | Don-Crest | 1012 | 2 | Donphan, Phanpy | Sp. Atk +5, Sp. Def +3 | swap: Donphan Card + Donphan Fang | not-started |
+| Donphan | Donphan Fang | 1010 | 1 | Donphan, Phanpy | Sp. Atk +5 | Treasure Box | built |
+| Donphan | Donphan Card | 1011 | 1 | Donphan, Phanpy | Sp. Def +3 | Treasure Box | built |
+| Donphan | Don-Crest | 1012 | 2 | Donphan, Phanpy | Sp. Atk +5, Sp. Def +3 | swap: Donphan Card + Donphan Fang | built |
 | Donphan | Armor Scarf | 1013 | 3 | Donphan, Phanpy | Grass damage heals instead | swap: Donphan Fang + Donphan Card + Don-Crest | not-started |
 | Caterpie | Cater-Belt | 1014 | 3 | Butterfree, Caterpie, Metapod | Berries and Apples also heal | swap: any 5 exclusive items | not-started |
-| Metapod | Defense Bow | 1015 | 3 | Butterfree, Caterpie, Metapod | max HP +10 | swap: any 5 exclusive items | not-started |
+| Metapod | Defense Bow | 1015 | 3 | Butterfree, Caterpie, Metapod | max HP +10 | swap: any 5 exclusive items | built |
 | Butterfree | Glittery Bow | 1016 | 3 | Butterfree, Caterpie, Metapod | Rock damage heals instead | swap: any 5 exclusive items | not-started |
 | Weedle | Weedle Bow | 1017 | 3 | Beedrill, Kakuna, Weedle | Berries and Apples also heal | swap: any 5 exclusive items | not-started |
 | Kakuna | Kakuna Scarf | 1018 | 3 | Beedrill, Kakuna, Weedle | thrown items bounce off | swap: any 5 exclusive items | not-started |
@@ -752,7 +752,7 @@ the item's type, at the EoS floor number.
 | Nidoran♀ | Pointy Scarf | 1031 | 3 | Nidoran♀, Nidorina, Nidoqueen | +2 PP on every move | swap: any 5 exclusive items | not-started |
 | Nidorina | Return Scarf | 1032 | 3 | Nidoqueen, Nidoran♀, Nidorina | 5 Exp. Points when hit | swap: any 5 exclusive items | not-started |
 | Nidoqueen | Impact Torc | 1033 | 3 | Nidoqueen, Nidoran♀, Nidorino | Psychic damage heals instead | swap: any 5 exclusive items | not-started |
-| Nidoran♂ | Halve Scarf | 1034 | 3 | Nidoking, Nidoran♂, Nidorino | max HP +10 | swap: any 5 exclusive items | not-started |
+| Nidoran♂ | Halve Scarf | 1034 | 3 | Nidoking, Nidoran♂, Nidorino | max HP +10 | swap: any 5 exclusive items | built |
 | Nidorino | Thorny Scarf | 1035 | 3 | Nidoking, Nidoran♂, Nidorino | sometimes PP back when hit | swap: any 5 exclusive items | not-started |
 | Nidoking | King Sash | 1036 | 3 | Nidoking, Nidoran♂, Nidorino | Psychic damage heals instead | swap: any 5 exclusive items | not-started |
 | Zubat | Dodge Bow | 1037 | 3 | Crobat, Golbat, Zubat | evasion +2 in Cloudy | swap: any 5 exclusive items | not-started |
@@ -877,7 +877,7 @@ the item's type, at the EoS floor number.
 | Misdreavus | Misdrea-Cape | 1156 | 3 | Misdreavus, Mismagius | an attacker sometimes gets Perish Song | swap: any 5 exclusive items | not-started |
 | Unown | Cryptic Sash | 1157 | 3 | Unown A, Unown B, Unown C, Unown D, Unown E, Unown F, Unown G, Unown H, Unown I, Unown J, Unown K, Unown L, Unown M, Unown N, Unown O, Unown P, Unown Q, Unown R, Unown S, Unown T, Unown U, Unown V, Unown W, Unown X, Unown Y, Unown Z, Unown ?, Unown ! | an attacker sometimes gets confusion | swap: any 5 exclusive items | not-started |
 | Girafarig | Reverse Bow | 1158 | 3 | Girafarig | an attacker sometimes gets confusion | swap: any 5 exclusive items | not-started |
-| Pineco | Robust Bow | 1159 | 3 | Forretress, Pineco | max HP +10 | swap: any 5 exclusive items | not-started |
+| Pineco | Robust Bow | 1159 | 3 | Forretress, Pineco | max HP +10 | swap: any 5 exclusive items | built |
 | Forretress | Dense Poncho | 1160 | 3 | Forretress, Pineco | Flying damage heals instead | swap: any 5 exclusive items | not-started |
 | Dunsparce | Escape Scarf | 1161 | 3 | Dunsparce | speed +1 level in Cloudy | swap: any 5 exclusive items | not-started |
 | Gligar | Takeoff Ruff | 1162 | 3 | Gligar, Gliscor | speed +1 level in Sandstorm | swap: any 5 exclusive items | not-started |
@@ -915,10 +915,10 @@ the item's type, at the EoS floor number.
 | Beautifly | Vivid Silk | 1194 | 3 | Beautifly, Cascoon, Dustox, Silcoon, Wurmple | Rock damage heals instead | swap: any 5 exclusive items | not-started |
 | Cascoon | Guard Bow | 1195 | 3 | Beautifly, Cascoon, Dustox, Silcoon, Wurmple | no weather damage | swap: any 5 exclusive items | not-started |
 | Dustox | Dustox Bow | 1196 | 3 | Beautifly, Cascoon, Dustox, Silcoon, Wurmple | Psychic damage heals instead | swap: any 5 exclusive items | not-started |
-| Lotad | Kelp Hat | 1197 | 3 | Lombre, Lotad, Ludicolo | max HP +10 | swap: any 5 exclusive items | not-started |
+| Lotad | Kelp Hat | 1197 | 3 | Lombre, Lotad, Ludicolo | max HP +10 | swap: any 5 exclusive items | built |
 | Lombre | Jolly Scarf | 1198 | 3 | Lombre, Lotad, Ludicolo | evasion +2 in Rain | swap: any 5 exclusive items | not-started |
 | Ludicolo | Ludicolo Hat | 1199 | 3 | Lombre, Lotad, Ludicolo | Bug damage heals instead | swap: any 5 exclusive items | not-started |
-| Seedot | Seedot Hat | 1200 | 3 | Nuzleaf, Seedot, Shiftry | max HP +10 | swap: any 5 exclusive items | not-started |
+| Seedot | Seedot Hat | 1200 | 3 | Nuzleaf, Seedot, Shiftry | max HP +10 | swap: any 5 exclusive items | built |
 | Nuzleaf | Nuzleaf Bow | 1201 | 3 | Nuzleaf, Seedot, Shiftry | evasion +2 in Sunny | swap: any 5 exclusive items | not-started |
 | Shiftry | Shiftry Belt | 1202 | 3 | Nuzleaf, Seedot, Shiftry | Bug damage heals instead | swap: any 5 exclusive items | not-started |
 | Taillow | Taillow Bow | 1203 | 3 | Swellow, Taillow | 5 Exp. Points when hit | swap: any 5 exclusive items | not-started |
@@ -962,7 +962,7 @@ the item's type, at the EoS floor number.
 | Sharpedo | Vicious Bow | 1241 | 3 | Carvanha, Sharpedo | Bug damage heals instead | swap: any 5 exclusive items | not-started |
 | Wailmer | Spout Scarf | 1242 | 3 | Wailmer, Wailord | sometimes PP back when hit | swap: any 5 exclusive items | not-started |
 | Wailord | Huge Bow | 1243 | 3 | Wailmer, Wailord | Electric damage heals instead | swap: any 5 exclusive items | not-started |
-| Numel | Numel Bow | 1244 | 3 | Camerupt, Numel | max HP +10 | swap: any 5 exclusive items | not-started |
+| Numel | Numel Bow | 1244 | 3 | Camerupt, Numel | max HP +10 | swap: any 5 exclusive items | built |
 | Camerupt | Erupt Scarf | 1245 | 3 | Camerupt, Numel | Water damage heals instead | swap: any 5 exclusive items | not-started |
 | Torkoal | Sooty Sash | 1246 | 3 | Torkoal | an attacker sometimes gets burn | swap: any 5 exclusive items | not-started |
 | Spoink | Spring Bow | 1247 | 3 | Grumpig, Spoink | foes drop more Poké | swap: any 5 exclusive items | not-started |
@@ -987,7 +987,7 @@ the item's type, at the EoS floor number.
 | Claydol | Claydol Torc | 1266 | 3 | Baltoy, Claydol | Dark damage heals instead | swap: any 5 exclusive items | not-started |
 | Lileep | Bind Scarf | 1267 | 3 | Cradily, Lileep | an attacker sometimes gets Shadow Hold | swap: any 5 exclusive items | not-started |
 | Cradily | Cradily Bow | 1268 | 3 | Cradily, Lileep | Ground damage heals instead | swap: any 5 exclusive items | not-started |
-| Anorith | Guard Claw | 1269 | 3 | Anorith, Armaldo | max HP +10 | swap: any 5 exclusive items | not-started |
+| Anorith | Guard Claw | 1269 | 3 | Anorith, Armaldo | max HP +10 | swap: any 5 exclusive items | built |
 | Armaldo | Rigid Cape | 1270 | 3 | Anorith, Armaldo | Water damage heals instead | swap: any 5 exclusive items | not-started |
 | Feebas | Admire Scarf | 1271 | 3 | Feebas, Milotic | foes drop more Poké | swap: any 5 exclusive items | not-started |
 | Milotic | Grace Scarf | 1272 | 3 | Feebas, Milotic | Electric damage heals instead | swap: any 5 exclusive items | not-started |
@@ -1018,7 +1018,7 @@ the item's type, at the EoS floor number.
 | Starly | Starly Bow | 1297 | 3 | Staraptor, Staravia, Starly | an attacker sometimes gets confusion | swap: any 5 exclusive items | not-started |
 | Staravia | Regret Torc | 1298 | 3 | Staraptor, Staravia, Starly | no critical hits taken | swap: any 5 exclusive items | not-started |
 | Staraptor | Guts Sash | 1299 | 3 | Staraptor, Staravia, Starly | Rock damage heals instead | swap: any 5 exclusive items | not-started |
-| Kricketot | Still Bow | 1300 | 3 | Kricketot, Kricketune | max HP +10 | swap: any 5 exclusive items | not-started |
+| Kricketot | Still Bow | 1300 | 3 | Kricketot, Kricketune | max HP +10 | swap: any 5 exclusive items | built |
 | Kricketune | Kricke-Torc | 1301 | 3 | Kricketot, Kricketune | Flying damage heals instead | swap: any 5 exclusive items | not-started |
 | Budew | Budew Scarf | 1302 | 3 | Budew, Roselia, Roserade | sometimes PP back when hit | swap: any 5 exclusive items | not-started |
 | Roserade | Bouquet Cape | 1303 | 3 | Budew, Roselia, Roserade | Fire damage heals instead | swap: any 5 exclusive items | not-started |
@@ -1026,7 +1026,7 @@ the item's type, at the EoS floor number.
 | Rampardos | Skull Helmet | 1305 | 3 | Cranidos, Rampardos | Ground damage heals instead | swap: any 5 exclusive items | not-started |
 | Shieldon | Rebound Bow | 1306 | 3 | Bastiodon, Shieldon | thrown items bounce off | swap: any 5 exclusive items | not-started |
 | Bastiodon | Block Brooch | 1307 | 3 | Bastiodon, Shieldon | Fighting damage heals instead | swap: any 5 exclusive items | not-started |
-| Burmy | Straw Cape | 1308 | 3 | Burmy (Sandy Cloak), Burmy (Plant Cloak), Burmy (Trash Cloak), Mothim, Wormadam (Sandy Cloak), Wormadam (Plant Cloak), Wormadam (Trash Cloak) | max HP +10 | swap: any 5 exclusive items | not-started |
+| Burmy | Straw Cape | 1308 | 3 | Burmy (Sandy Cloak), Burmy (Plant Cloak), Burmy (Trash Cloak), Mothim, Wormadam (Sandy Cloak), Wormadam (Plant Cloak), Wormadam (Trash Cloak) | max HP +10 | swap: any 5 exclusive items | built |
 | Wormadam | Worma-Bow | 1309 | 3 | Burmy (Sandy Cloak), Burmy (Plant Cloak), Burmy (Trash Cloak), Mothim, Wormadam (Sandy Cloak), Wormadam (Plant Cloak), Wormadam (Trash Cloak) | an attacker sometimes gets poison or paralysis or sleep | swap: any 5 exclusive items | not-started |
 | Mothim | Mothim Bow | 1310 | 3 | Burmy (Sandy Cloak), Burmy (Plant Cloak), Burmy (Trash Cloak), Mothim, Wormadam (Sandy Cloak), Wormadam (Plant Cloak), Wormadam (Trash Cloak) | Rock damage heals instead | swap: any 5 exclusive items | not-started |
 | Combee | Nectar Bow | 1311 | 3 | Combee, Vespiquen | no critical hits taken | swap: any 5 exclusive items | not-started |
@@ -1081,11 +1081,11 @@ the item's type, at the EoS floor number.
 | Togepi | Egg Shard | 459 | 3 | Togepi | thrown items bounce off | hatches with Togepi | not-started |
 | Tyrogue | Heroic Medal | 460 | 3 | Tyrogue | Normal and Fighting moves hit Ghost harder | hatches with Tyrogue | not-started |
 | Smoochum | Chic Shard | 461 | 3 | Smoochum | Psychic moves hit Dark harder | hatches with Smoochum | not-started |
-| Elekid | Yellow Jewel | 462 | 3 | Elekid | max HP +10 | hatches with Elekid | not-started |
-| Magby | Red Jewel | 463 | 3 | Magby | max HP +10 | hatches with Magby | not-started |
-| Azurill | Blue Jewel | 464 | 3 | Azurill | max HP +10 | hatches with Azurill | not-started |
+| Elekid | Yellow Jewel | 462 | 3 | Elekid | max HP +10 | hatches with Elekid | verified |
+| Magby | Red Jewel | 463 | 3 | Magby | max HP +10 | hatches with Magby | built |
+| Azurill | Blue Jewel | 464 | 3 | Azurill | max HP +10 | hatches with Azurill | built |
 | Wynaut | Laugh Dust | 465 | 3 | Wynaut | foes drop more Treasure Boxes | hatches with Wynaut | not-started |
-| Bonsly | Guard Sand | 466 | 3 | Bonsly | max HP +10 | hatches with Bonsly | not-started |
+| Bonsly | Guard Sand | 466 | 3 | Bonsly | max HP +10 | hatches with Bonsly | built |
 | Mime Jr. | Purple Jewel | 467 | 3 | Mime Jr. | Psychic moves hit Dark harder | hatches with Mime Jr. | not-started |
 | Happiny | White Jewel | 468 | 3 | Happiny | foes drop more Treasure Boxes | hatches with Happiny | not-started |
 | Riolu | Brave Dust | 469 | 3 | Riolu | foes drop more Treasure Boxes | hatches with Riolu | not-started |

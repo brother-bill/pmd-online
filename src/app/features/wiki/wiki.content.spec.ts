@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import {
-    ACQUISITION_CONFIG, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
+    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
     stallSlotsForTier, type BoardDifficulty, type RescueJob,
 } from '@singularity/pmd-contracts';
 import {
@@ -13,11 +13,11 @@ import {
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
-    MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
+    MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     BASIC_SCROLL_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
-    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS,
-    ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
+    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
+    ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_EOS_SOURCE, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT, RECRUIT_KNOCKOUT_LINE,
     REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_REGISTER_PENDING, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
     REGIONAL_WILD_COUNT, REGISTER_SECTION_ID, SEAL_TABLE,
     FIRST_CLEAR_RP, RP_SOURCE_TABLE, SIDE_QUEST_RP, boardRpRange,
@@ -66,12 +66,12 @@ import {
 } from '../../shared/config/item-registry';
 import { bossDropItem, firstClearRp } from '../../shared/lib/rank/rank-engine';
 import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
-import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, MAX_DUNGEON_FLOORS, dungeonLevel } from '../../shared/config/dungeon-registry';
 import { haulFor } from '../../shared/lib/material-haul/material-haul';
 import { wardrobeKey } from '../../shared/config/accessories.config';
 import { PIT_NAME } from '../../shared/config/pit-config';
 import { STORY_QUESTS } from '../story/config/story-quests';
-import { RESCUE_REWARD_ITEMS, RESCUE_REWARD_RP, rescueJobToMission, rescueRewardItem } from '../dungeon/services/rescue.service';
+import { RESCUE_REWARD_ITEMS, RESCUE_REWARD_RP, rescueJobToMission, rescueRewardItem, rescueRewardRp } from '../dungeon/services/rescue.service';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
 import { applyCollapseItemLoss } from '../dungeon/scenes/expedition-settlement';
 import { minecraftSendBlock } from '../../core/services/transfer/minecraft-transfer.service';
@@ -334,7 +334,10 @@ describe('battle calculations', () => {
                     : `×${row.scalar} from level ${rows[i - 1]!.maxLevel + 1}`,
             ),
         );
-        expect(text).toContain(`×${BALANCE.burnPhysicalScalar}`);
+        expect(text).toContain(BURN_WORDS);
+        expect(BURN_WORDS).toContain(`${Math.round(BALANCE.burnDamageScalar * 256)}/256`);
+        expect(BURN_WORDS).toContain('physical or special');
+        expect(BURN_WORDS).toContain('unless it has Guts');
         expect(text).toContain(`The chance is ${Math.round(BALANCE.critRate * 1000) / 10}%`);
         expect(text).toContain(`The Super Luck ability adds ${Math.round(BALANCE.abilities.superLuckCritBonus * 100)} points`);
         expect(STAT_STAGES.rows).toHaveLength(21);
@@ -423,6 +426,11 @@ describe('player wiki derived tables', () => {
 
     it('lists every status the engine models, and none it does not', () => {
         expect(STATUS_TABLE.rows).toHaveLength(Object.keys(STATUS_META).length);
+        // Wide Open (Glaive Rush) lasts until its holder's next turn, the
+        // clock only bounding it, and a boss keeps the whole bound.
+        expect(STATUS_TABLE.rows.find(row => row[0] === 'Wide Open')?.slice(2)).toEqual([
+            `Until its next turn, ${BALANCE.wideOpenTurns} turns at most`, 'None', 'Full length',
+        ]);
         const labels = new Set(Object.values(STATUS_META).map(meta => meta.label));
         for (const missing of WIKI_CURATED.unmodelledStatuses) {
             expect(labels.has(missing), `${missing} now exists: update the wiki`).toBe(false);
@@ -437,6 +445,14 @@ describe('player wiki derived tables', () => {
         expect(new Set(listed).size).toBe(listed.length);
         for (const name of listed) expect(isMoveImplemented(name), name).toBe(false);
         for (const row of BLOCKED_MOVES.rows) expect(Number(row[1]), row[0]).toBe(row[2].split(', ').length);
+    });
+
+    it('links the withheld moves and every ability to the public page of what is still open (#7235)', () => {
+        const topic = (id: string, title: string) => section(id).topics.find(t => t.title === title)!;
+        for (const [id, title] of [['moves', 'Withheld moves'], ['abilities', 'Every ability']]) {
+            expect(topic(id, title).links, `${id} / ${title}`).toContainEqual({ label: 'Moves and abilities still open', href: OPEN_MOVES_URL });
+        }
+        expect(OPEN_MOVES_URL).toBe('https://pmd-online.com/wiki/open-moves/');
     });
 
     it('gives the move ranks table one row per rank, every cell read from BALANCE.moveRanks (doc 87 §7)', () => {
@@ -663,7 +679,7 @@ describe('player wiki derived tables', () => {
         expect(covered).toBe(100);
     });
 
-    it('builds the item catalogue from the registry and covers everything but furniture, retired items and the Egg', () => {
+    it('builds the item catalogue from the registry and covers everything but furniture, retired items, the Egg and exclusive items', () => {
         // The lookalikes have a table of their own (doc 06 §3.12), and are in
         // no category table: there their row would tell their disguise.
         const catalogue = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
@@ -674,8 +690,9 @@ describe('player wiki derived tables', () => {
         expect(new Set(listed).size).toBe(listed.length);
         expect(listed).toHaveLength(
             // The Egg gets its own Eggs entry with the hatch (doc 91 §9, EG-6),
-            // not a row in an item table.
-            Object.values(ITEM_REGISTRY).filter(i => i.category !== 'furniture' && i.category !== 'egg' && !i.retired).length,
+            // not a row in an item table. Exclusive items get none until a way
+            // to get them exists (doc 88 §8, EX-2 to EX-5).
+            Object.values(ITEM_REGISTRY).filter(i => !['furniture', 'egg', 'exclusive'].includes(i.category) && !i.retired).length,
         );
         // Heat Wave's disc was the first retired item, and is sold again.
         expect(listed).toContain('TM Heat Wave');
@@ -714,7 +731,9 @@ describe('player wiki derived tables', () => {
     it('says "Tradable at the Trade Post" only of what the Post will list', () => {
         const rows = [HELD_TABLE, STONE_TABLE, FOOD_TABLE, SEED_ORB_TABLE, THROWABLE_TM_TABLE, KEY_BOX_TABLE]
             .flatMap(table => table.rows);
-        const byName = new Map(Object.values(ITEM_REGISTRY).map(item => [item.name, item.id]));
+        // No table lists an exclusive item, and Chansey's Lucky Charm shares the
+        // garden charm's name (`exclusiveItemId`), so they are not looked up.
+        const byName = new Map(Object.values(ITEM_REGISTRY).filter(item => item.category !== 'exclusive').map(item => [item.name, item.id]));
         for (const [name, line] of rows) {
             expect(line.includes('Tradable at the Trade Post'), name).toBe(isVaultEligible(byName.get(name)!));
         }
@@ -723,7 +742,9 @@ describe('player wiki derived tables', () => {
     it('says "Does not stack" of exactly the items the bag and storage count one per copy', () => {
         const rows = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
             KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE].flatMap(table => table.rows);
-        const byName = new Map(Object.values(ITEM_REGISTRY).map(item => [item.name, item.id]));
+        // No table lists an exclusive item, and Chansey's Lucky Charm shares the
+        // garden charm's name (`exclusiveItemId`), so they are not looked up.
+        const byName = new Map(Object.values(ITEM_REGISTRY).filter(item => item.category !== 'exclusive').map(item => [item.name, item.id]));
         for (const [name, line] of rows) {
             expect(line.includes('Does not stack.'), name).toBe(!isStackable(byName.get(name)!));
         }
@@ -738,10 +759,18 @@ describe('player wiki derived tables', () => {
         expect(XRAY_ITEMS.length).toBeGreaterThan(0);
         expect(ZOOM_ITEMS.length).toBeGreaterThan(0);
         for (const item of XRAY_ITEMS) {
-            for (const kind of minimapRevealsFor(item.id) as readonly string[]) expect(['items', 'foes', 'buried']).toContain(kind);
+            for (const kind of minimapRevealsFor(item.id) as readonly string[]) expect(['items', 'foes', 'buried', 'traps']).toContain(kind);
         }
         for (const item of ZOOM_ITEMS) expect(canZoomDungeon(item.id), item.name).toBe(true);
         expect(canZoomDungeon(null)).toBe(!BALANCE.dungeonZoomRequiresSpecs);
+    });
+
+    it('says the Goggle Specs show every trap on the map only, in the held table', () => {
+        const goggles = XRAY_ITEMS.filter(i => minimapRevealsFor(i.id).includes('traps'));
+        expect(goggles.map(i => i.id)).toEqual(['goggle_specs']);
+        const row = HELD_TABLE.rows.find(([name]) => name === 'Goggle Specs');
+        expect(row?.[1]).toContain('the minimap shows every trap');
+        expect(row?.[1]).toContain('an unfound trap is still hidden on the floor');
     });
 
     it('says the X-Ray Specs mark buried items in the held table', () => {
@@ -1072,6 +1101,26 @@ describe('player wiki lines the #5448 audits corrected', () => {
         expect(recruiting).toContain('The leader level bonus and Fast Friend do not count for a boss');
     });
 
+    it('states the boss revisit rule (owner 2026-12-20, #7036): solo repeats ask, a party member who has it is not asked', () => {
+        const recruiting = section('recruitment').topics.find(t => t.title === 'Recruiting')!.paragraphs!.join(' ');
+        expect(recruiting).toContain('even if you already have one, regular or shiny, in either order');
+        expect(recruiting).toContain('You do not need to release the one you have');
+        expect(recruiting).toContain('In a party, a teammate who already has that boss is not asked');
+        expect(recruiting).toContain('one from the weekly raid or a trial of the Pit');
+        expect(recruiting).toContain('the log tells the one who was passed over why');
+        expect(recruiting).toContain('A beaten boss can join only on a later visit');
+        expect(recruiting).toContain('A swarm boss never asks to join');
+        const bossRow = SHINY_TABLE.rows[1][2];
+        expect(bossRow).not.toContain('One of each boss species');
+        expect(bossRow).toContain('always asks to join');
+        expect(bossRow).toContain('even if you already have that boss');
+        expect(bossRow).toContain('In a party, a teammate who already has it is not asked');
+        expect(bossRow).toContain('Never on the first clear, and never a swarm boss');
+        const getting = section('shiny').topics.find(t => t.title === 'Getting a shiny')!.bullets!.join(' ');
+        expect(getting).not.toContain('unless you already have that boss');
+        expect(getting).toContain('even if you already have that boss, regular or shiny');
+    });
+
     it('says rank points can go down for theft, by BALANCE’s numbers (economy-claims: "rank points CAN go down")', () => {
         const text = prose('rank');
         expect(text).not.toMatch(/only go up/);
@@ -1389,6 +1438,15 @@ describe('wiki: Mega Evolution (player report 2026-12-03)', () => {
         expect(text).toContain('Dragon Ascent');
     });
 
+    it('says a Mega stays on its member through a leader switch, and the stone coming off a partner ends it (owner 2026-12-20)', () => {
+        const text = MEGA_EVOLUTION_TEXT.join(' ');
+        expect(text).toContain('Switch leaders and it fights on as a Mega partner');
+        expect(text).toContain('the whole team can be Mega at once');
+        expect(text).toContain('Take the stone off any Mega, leader or partner');
+        expect(text).toContain('has never led is not Mega');
+        expect(text).not.toContain('the old leader goes back to its base form');
+    });
+
     it('no longer claims a held stone makes its holder enter dungeons Mega Evolved', () => {
         expect(stoneRows.length).toBeGreaterThanOrEqual(40);
         for (const [name, line] of stoneRows) {
@@ -1441,6 +1499,17 @@ describe('the wiki gaps players hit in #chat (dec7 pass, owner 2026-12-06)', () 
         expect(RECRUIT_ALWAYS.length).toBeGreaterThan(0);
         expect(RECRUIT_FLAT.every(row => row.rate === 0.5)).toBe(true);
         expect(prose('recruitment')).toContain('IQ alone does not help');
+    });
+
+    it('writes which knockouts recruit from RECRUIT_KNOCKOUTS, the table recruit-knockouts.spec.ts plays through the engine', () => {
+        const topic = section('recruitment').topics.find(t => t.title === 'What raises the recruit chance')!;
+        expect(topic.bullets).toContain(RECRUIT_KNOCKOUT_LINE);
+        expect(RECRUIT_KNOCKOUT_LINE).toBe(
+            'Your leader’s knockout can recruit, whatever landed it: a move, a thrown item or regular attacks alone. ' +
+            'A Pokémon that falls to your partner, a status such as poison or a trap never asks to join. ' +
+            'Explorers of Sky has no regular-attack rule for recruiting either: there too, regular attacks alone change only the experience a foe pays.',
+        );
+        expect(topic.links).toContain(RECRUIT_EOS_SOURCE);
     });
 
     it('states the Trade Post price band as the Import stall’s own prices', () => {
@@ -1560,13 +1629,17 @@ describe('rank points by source (#6139 audit)', () => {
         expect(Object.keys(T.base).map(Number)).toEqual([...stars]);
         for (const star of stars) {
             const base = T.base[star].rp;
-            // The shallowest floor at the lowest step, the deepest (5) at the highest.
+            // The shallowest floor at the lowest step, the deepest the BOARD
+            // rolls at the highest: never the mission schema's cap (99 since
+            // pmd-contracts #103), which only a player rescue reaches.
             const low = Math.max(1, Math.round(base * (1 + Math.min(...T.jitterSteps))));
-            const high = Math.round(base * (1 + 4 * T.floorDepthBonus) * (1 + Math.max(...T.jitterSteps)));
+            const high = Math.round(base * (1 + (BOARD_MAX_TARGET_FLOOR - 1) * T.floorDepthBonus) * (1 + Math.max(...T.jitterSteps)));
             expect(boardRpRange(star), `${star}★`).toEqual([low, high]);
             expect(row(`A bulletin board job, ${star} star`)[1]).toBe(span(low, high));
         }
-        // Today's numbers, so a retune is read again here.
+        // Today's numbers (a board that rolls floors 1-5), so a retune or a
+        // deeper board is read again here.
+        expect(BOARD_MAX_TARGET_FLOOR).toBe(5);
         expect(boardRpRange(1)).toEqual([9, 19]);
         expect(boardRpRange(5)).toEqual([128, 278]);
         expect(row('A bulletin board job, 1 star')[2]).toContain('plus 12% for each floor below the first');
@@ -1593,7 +1666,10 @@ describe('rank points by source (#6139 audit)', () => {
         expect(SIDE_QUEST_RP).toEqual([20, 150]);
         expect(row('A side quest')).toEqual([`A side quest (${STORY_QUESTS.length} of them)`, '20–150', expect.any(String)]);
         expect(RESCUE_REWARD_RP).toBe(RP_AWARDS.playerRescue);
-        expect(row('Rescuing another player')[1]).toBe('30');
+        expect(row('Rescuing another player')[1]).toBe(`30–${rescueRewardRp(MAX_DUNGEON_FLOORS)}`);
+        expect(row('Rescuing another player')[1]).toBe('30–379');
+        expect(row('Rescuing another player')[2]).toBe(
+            `30 on the first floor, plus ${Math.round(BOARD_REWARD_TUNING.floorDepthBonus * 100)}% for each floor below it that the fallen team waits on, rounded to whole points: ${rescueRewardRp(10)} on B10F, 379 on B98F. The same for an SOS from the board and for a rescue code, at any stars.`);
         const clears = DUNGEON_REGISTRY.map(def => firstClearRp(dungeonLevel(def.index)));
         expect(FIRST_CLEAR_RP).toEqual([Math.min(...clears), Math.max(...clears)]);
         expect(row('Clearing a dungeon')[1]).toBe(span(...FIRST_CLEAR_RP));
@@ -1633,8 +1709,8 @@ describe('rescues spelled out (#6139 audit)', () => {
         const job = { id: 7, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 3, seed: 's', teamName: 'T', leaderSpecies: 'Pikachu', status: 'claimed', createdAt: '' } as RescueJob;
         const mission = rescueJobToMission(job);
         expect(mission.reward.money).toBe(0);
-        expect(mission.reward.rp).toBe(RESCUE_REWARD_RP);
-        expect(sides('When the rescue lands')[2]).toContain(`${RESCUE_REWARD_RP} rank points`);
+        expect(mission.reward.rp).toBe(rescueRewardRp(3));
+        expect(sides('When the rescue lands')[2]).toMatch(/^Rank points by how deep your team fell \(30 on the first floor, plus 12% for each floor/);
         expect(sides('When the rescue lands')[2]).toContain('No Poké.');
         // Each rung of the ladder, once, earliest first.
         expect([...new Set(RESCUE_REWARD_ITEMS)].map(id => getItemDef(id)!.name)).toEqual(['Reviver Seed', 'Max Elixir', 'Protein', 'Joy Seed']);

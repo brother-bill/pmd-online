@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { parseAccessoryIds } from '../../../shared/config/accessories.config';
+import { parseAccessoryLook } from '../../../shared/config/accessories.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DUNGEON_ACTOR_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { addReadableWorldText } from '../../../shared/lib/canvas-text/screen-text-size';
@@ -279,7 +279,8 @@ export class PartyPresence {
                 existing.shadow.destroy();
                 this.ghosts.delete(peer.peerId);
             } else if (existing) {
-                existing.driver.setAccessories(parseAccessoryIds(peer.accessories));
+                const look = parseAccessoryLook(peer.accessories);
+                existing.driver.setAccessories(look.ids, look.fit);
                 // During boss intros the party is staged as cutscene
                 // stand-ins — hide the live ghost so nobody appears twice
                 const hidden = this.host.bossIntroActive || peer.inCutscene === 1;

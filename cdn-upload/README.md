@@ -12,6 +12,24 @@ Waiting (2026-12-20), each for the same key on the bucket:
   `pnpm run encode:mp3 -- --from-cdn` from the rip's own Ogg of each key.
   Both are on `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`), which comes
   back off once they answer 200. Until then a throw is silent, as it was.
+- `feature/district/guild-hall-stair-foot.png` (54×154, sha256
+  `4c542736dd8f51b668a15512c023c11776341063c60bdb4670f5c149996f755c`): the
+  stairs' foot in the guild hall (doc 87 §3.5.4, #6236). It is NOT in this
+  folder: it is cut from Explorers of Sky's pixels (the hall's painting and
+  the earth stairs), and third-party art stays out of this tree (epic 74), so
+  it waits in the records folder,
+  `records/review/guild-hall-stair-foot/feature/district/` on the box that
+  cut it (2026-12-19), with the run's README. Anywhere else,
+  `scripts/guild-entrance/tile_concepts.py hall` cuts it again from the two
+  CDN inputs that README pins by sha256. A re-cut's pixels are the same, and
+  its PNG bytes can differ with the zlib that wrote them, so check its
+  `publish.json`'s `pixels_sha256`
+  (`7f5e044827fd52a5f41611a82e1e2fc7afa841216503046f150a352c44b11e13`). The
+  key answered 404 on 2026-12-19: it is new and needs no purge. The game
+  never asks for it before the flip: after the upload, set
+  `GUILD_HALL_STAIR_FOOT.shipped` to `true`
+  (`src/app/features/town/scenes/district/guild-hall-stair-foot.ts`) and run
+  `pnpm run audit:asset-refs -- --write`.
 
 ## Sounds are MP3, one file each
 

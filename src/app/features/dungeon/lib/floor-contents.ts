@@ -42,6 +42,16 @@
  * - a story boss's shiny coat (`BossFloor`, off
  *   `DungeonRunService.contentsRunSeed`).
  *
+ * A parked run's resume (a Rest, a reload, an SOS answered) is the same
+ * visit for its COATS (owner 2026-12-19, epic #85, reversing 2026-12-06 for
+ * coats only): a reroll on every resume was the farm, a park and a resume
+ * until a shiny showed. So the shiny rolls go on a COAT salt
+ * (`DungeonRunService.coatSalt`), which is the contents salt until a resume,
+ * and which the park records (`PmdRunState.coatSalt`) and the resume puts
+ * back, with the draws whose shiny was already knocked out on the parked
+ * floor (`coatsTaken`), which come back plain. Items still roll again on a
+ * resume (`floor-gains.ts` is built on that).
+ *
  * A run with no salt (`null`) is an authored one, the tutorial or a dojo
  * bout or spar, or a party run whose starter predates per-run salts: its
  * contents seed IS its floor seed and none of the rerolls run, so those
@@ -76,17 +86,53 @@ export function freshContentsSalt(random: () => number = Math.random): number {
 }
 
 /**
+ * A floor's coat roll (`SpawnOptions.shinyRoll`): true when the spawn it is
+ * asked for wears the shiny coat. `drawn` is how many coats the floor has
+ * rolled so far, so the draw just taken is `drawn - 1`: the spawner stamps
+ * that on a shiny body (`EnemyEntity.coatDraw`), and a knocked-out shiny's
+ * draw is what a park records (`coatsTaken`).
+ */
+export interface ShinyRoll {
+    (legendary?: boolean): boolean;
+    readonly drawn?: number;
+}
+
+/** What a salted floor's coats roll at, and which of its draws are spent. */
+export interface ContentsShinyRollOptions {
+    /** A wild Pokémon's odds; `BALANCE.shinySpawnChance` by default. */
+    odds?: number;
+    /** A legendary or mythical's odds; `BALANCE.legendaryShinyChance` by default. */
+    legendaryOdds?: number;
+    /**
+     * Draws whose shiny was knocked out before the run was parked (a
+     * resume's `coatsTaken`): the draw is still taken, so every later coat
+     * is the one it was, and comes back plain.
+     */
+    taken?: ReadonlySet<number>;
+}
+
+/**
  * The shiny roll for a salted floor's wild Pokémon: one draw of its own
  * stream per spawn, at `BALANCE.shinySpawnChance`, or at
  * `BALANCE.legendaryShinyChance` for a legendary (the spawner says which).
  * Built once per floor build and called in spawn order, which every member
  * of a party walks identically, so every client rolls the same coats.
+ *
+ * The seed is the floor's COAT seed (`DungeonRunService.floorCoatSeed`),
+ * which a parked run keeps (owner 2026-12-19, epic #85): a resume puts the
+ * same shinies back on the floor, never fresh ones, and one already knocked
+ * out stays gone (`taken`).
  */
-export function contentsShinyRoll(
-    contentsSeed: number,
-    odds: number = BALANCE.shinySpawnChance,
-    legendaryOdds: number = BALANCE.legendaryShinyChance,
-): (legendary?: boolean) => boolean {
+export function contentsShinyRoll(contentsSeed: number, options: ContentsShinyRollOptions = {}): ShinyRoll {
+    const odds = options.odds ?? BALANCE.shinySpawnChance;
+    const legendaryOdds = options.legendaryOdds ?? BALANCE.legendaryShinyChance;
+    const taken = options.taken;
     const rng = mulberry32(mixSeed(contentsSeed, SHINY_STREAM_SALT));
-    return (legendary = false) => rng() < (legendary ? legendaryOdds : odds);
+    let drawn = 0;
+    const roll = (legendary = false): boolean => {
+        const draw = drawn++;
+        const shiny = rng() < (legendary ? legendaryOdds : odds);
+        return shiny && !taken?.has(draw);
+    };
+    return Object.defineProperty(roll, 'drawn', { get: () => drawn }) as ShinyRoll;
 }

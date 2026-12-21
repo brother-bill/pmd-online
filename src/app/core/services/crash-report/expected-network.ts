@@ -14,6 +14,8 @@ import { SAVE_CLOSED_BY_VERSIONCHANGE_REPORT, SAVE_CLOSED_REPORT, SAVE_REOPENED_
  *  - a kind below sends at most ONE event per kind per session, and only on a
  *    sampled share of devices' days (`BALANCE.crashReportExpectedNetworkSampleRate`,
  *    the event's `sample_rate` tag, so a count scales back up);
+ *  - except a link that keeps dropping (`sentFromEveryDevice`): every device
+ *    sends it, at most `BALANCE.crashReportRepeatedDropsPerDay` times a day;
  *  - every occurrence of a kind is still counted, per device and UTC day, and
  *    that day's counts ride on the existing daily summary
  *    (`ForeignReportTally`, "filtered N foreign reports").
@@ -49,6 +51,10 @@ export const EXPECTED_NETWORK_KINDS = [
     { kind: 'party-drop:ice-failed', where: 'party/connectivity', prefix: 'Party link dropped: ice-failed' },
     { kind: 'party-drop:unbound', where: 'party/connectivity', prefix: 'Party link dropped: unbound' },
     { kind: 'party-drop:stalled', where: 'party/connectivity', prefix: 'Party link dropped: stalled' },
+    // A link that dropped and was connected again by an ICE restart before
+    // Trystero closed it (`MpEventLogService.noteDropRestart`, doc 49 §7.2
+    // item 5): counted on the drops' own budget, so the two compare.
+    { kind: 'party-held:ice-restart', where: 'party/connectivity', prefix: 'Party link held: ice-restart' },
     // A link that stayed bad (`PartyLinkHealthService`, PMD-ONLINE-46, -48,
     // -4G, -4C): slow pings, a full send buffer, repeated rejoins, a state
     // hash mismatch.
@@ -93,6 +99,18 @@ export type ExpectedNetworkKind = (typeof EXPECTED_NETWORK_KINDS)[number]['kind'
 
 /** Every kind, for a reader that validates stored counts. */
 export const EXPECTED_NETWORK_KIND_IDS: readonly ExpectedNetworkKind[] = EXPECTED_NETWORK_KINDS.map(row => row.kind);
+
+/**
+ * A kind every device sends, not a sampled share (owner, 2026-12-20). A
+ * party link that rejoined three times in five minutes is what a player
+ * calls "constant disconnects", and sampling hid it: Firefox dropped its
+ * relayed players every 30 s for 17 days, and each drop read as one of a
+ * few, recovered in seconds. It is rare enough to send whole (about 8 a day
+ * across all players, 2026-12); the single drops behind it stay sampled.
+ */
+export function sentFromEveryDevice(kind: ExpectedNetworkKind): boolean {
+    return kind === 'link-degraded:rejoins';
+}
 
 /** The kind a degradation is, or null when it is not on the list (and so sends as before). */
 export function expectedNetworkKind(where: string, message: string): ExpectedNetworkKind | null {

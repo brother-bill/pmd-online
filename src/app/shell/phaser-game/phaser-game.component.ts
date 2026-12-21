@@ -27,6 +27,7 @@ import { BootScene } from '../scenes/boot/boot.scene';
 import { SceneCatalog } from '../../core/scenes/scene-catalog';
 import { warmDungeonAtIdle } from './dungeon-warmup';
 import { whenIdle } from './when-idle';
+import { FigureSnapshotHost } from './figure-snapshot.provider';
 import { loadCosmeticFit } from '../../shared/lib/sprites/cosmetic-fit';
 import { BALANCE } from '../../shared/config/balance.config';
 import { PreloaderScene } from '../scenes/preloader/preloader.scene';
@@ -74,6 +75,7 @@ import { MapPreviewBannerComponent } from '../../features/dev-tools/ui/map-previ
 import { StoryDevBannerComponent } from '../../features/dev-tools/ui/story-dev/story-dev-banner.component';
 import { SceneLedgerStageService } from '../../features/town/services/story-stage/scene-ledger-stage.service';
 import { SceneReplayBannerComponent } from '../../features/town/ui/scene-replay/scene-replay-banner.component';
+import { GatheringLineComponent } from '../../features/town/ui/gathering-line/gathering-line.component';
 import { PondOverlayComponent } from '../../features/fishing/ui/pond/pond-overlay.component';
 import { PondOverlayService } from '../../features/fishing/services/pond-overlay.service';
 import { Home3dWalkHostComponent } from '../../features/home/ui/home-3d/home-3d-walk-host.component';
@@ -153,6 +155,7 @@ import { webglRendererName } from '../../shared/lib/rendering/software-renderer'
         MapPreviewBannerComponent,
         StoryDevBannerComponent,
         SceneReplayBannerComponent,
+        GatheringLineComponent,
         PondOverlayComponent,
         Home3dOverlayComponent,
         View3dHandoverComponent,
@@ -198,6 +201,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly dungeon = inject(DungeonTurnStore);
     private readonly bootWatch = inject(BootWatchService);
     private readonly sceneLoading = inject(SceneLoadingService);
+    private readonly figureSnapshots = inject(FigureSnapshotHost);
 
     /**
      * Why this browser cannot draw the game with WebGL, while the
@@ -481,6 +485,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly orphansReported = new Set<string>();
     private releaseSfxGuard?: () => void;
     private releaseLoopWatch?: () => void;
+    private releaseFigureSnapshots?: () => void;
     /** The one stopped-loop report a page sends (`loopStoppedReport`). */
     private loopStopReported = false;
     private releaseTextureGuard?: () => void;
@@ -521,6 +526,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
             this.releaseOrphanGuard,
             this.releaseSfxGuard,
             this.releaseLoopWatch,
+            this.releaseFigureSnapshots,
         ]) {
             release?.();
         }
@@ -533,6 +539,7 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         this.releaseOrphanGuard = undefined;
         this.releaseSfxGuard = undefined;
         this.releaseLoopWatch = undefined;
+        this.releaseFigureSnapshots = undefined;
     }
 
     /**
@@ -700,6 +707,8 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         }
         const game = built.game;
         this.game = game;
+        // A dialog's figure pictures are drawn on this game (`FIGURE_SNAPSHOT`)
+        this.releaseFigureSnapshots = this.figureSnapshots.attach(game);
         // Phaser's first uploads (its default textures) run from an image's
         // onload after the constructor returns, out of reach of the catch.
         this.releaseTextureGuard = guardTextureUploads(game.renderer, error => this.onTextureBlocked(game, error));

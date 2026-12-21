@@ -17,16 +17,18 @@ function setup() {
                 writes.push({ rosterId, ids, done: ok => (ok ? resolve([...ids]) : reject(new Error('db closed'))) }),
             ),
     );
+    // Edit look never writes a nudge: `setLook` is there so a call to it would show.
+    const setLook = vi.fn();
     const markDirty = vi.fn();
     const load = vi.fn(async () => new Set(['top-hat']));
     TestBed.configureTestingModule({
         providers: [
-            { provide: AppearanceService, useValue: { set } },
+            { provide: AppearanceService, useValue: { set, setLook } },
             { provide: SyncService, useValue: { markDirty } },
             { provide: WardrobeOwnershipService, useValue: { load } },
         ],
     });
-    return { looks: TestBed.inject(OwnLookService), set, markDirty, load, writes };
+    return { looks: TestBed.inject(OwnLookService), set, setLook, markDirty, load, writes };
 }
 
 const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0));
@@ -45,6 +47,16 @@ describe('OwnLookService', () => {
         h.writes[0].done(true);
         expect(await saved).toBe(true);
         expect(h.markDirty).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the saved nudge alone: ids only, through set, which keeps each worn slot\'s nudge (parent #7316)', async () => {
+        const h = setup();
+        const saved = h.looks.wear('r1', ['ribbon-hat', 'gold-pendant']);
+        expect(h.set).toHaveBeenCalledOnce();
+        expect(h.set.mock.calls[0]).toEqual(['r1', ['ribbon-hat', 'gold-pendant']]);
+        h.writes[0].done(true);
+        expect(await saved).toBe(true);
+        expect(h.setLook).not.toHaveBeenCalled();
     });
 
     it('one write at a time, and only the newest look that waited is written', async () => {

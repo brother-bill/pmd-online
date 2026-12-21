@@ -209,9 +209,9 @@ describe('the quick item slots', () => {
 
     it('are ONE roving toolbar named Quick items: eight buttons, every kind of cell a control, one page when the bag holds nothing else', () => {
         const view = render([stack(BERRY, 3)], slotsOf(BERRY, SEED));
+        // Two toolbars: the quick strip, and Bag and Menu beside it (doc 86 §6 row 2).
         const toolbars = view.host.querySelectorAll('[role="toolbar"]');
-        expect(toolbars).toHaveLength(1);
-        expect(toolbars[0].getAttribute('aria-label')).toBe('Quick items');
+        expect(Array.from(toolbars, bar => bar.getAttribute('aria-label'))).toEqual(['Quick items', 'Bag and menu']);
         const cells = view.host.querySelectorAll('[data-quick-slot]');
         expect(cells).toHaveLength(8);
         for (const cell of cells) expect(cell.tagName).toBe('BUTTON');

@@ -4106,7 +4106,7 @@ export class TestApiService implements TestApiHookSink {
             stageEnemy: (enemyId: string, x: number, y: number) =>
                 this.turnEngine?.debugStageEnemy(enemyId, { x, y }) ?? false,
             /**
-             * Flag enemy `enemyId` as a wild shiny, as its 1-in-256 spawn roll
+             * Flag enemy `enemyId` as a wild shiny, as its 1-in-1,024 spawn roll
              * would have (`BALANCE.shinySpawnChance`), so a probe can stage
              * the first-sight cue (`shiny-sighting.ts`: the sparkle, the
              * sound, the log line) and the minimap's star without searching
@@ -4716,6 +4716,14 @@ export class TestApiService implements TestApiHookSink {
                     .sort((a, b) => a.x - b.x || a.y - b.y),
                 claimed: [...this.floorSync.claimedTiles()].sort(),
             }),
+            /**
+             * The rescue and delivery clients standing on this floor, so a
+             * probe can walk the leader up to one and finish a request the
+             * way a player does ("Leave the dungeon?", Discord 2026-12-19).
+             */
+            missionClients: () =>
+                (this.turnEngine?.missionClients() ?? [])
+                    .sort((a, b) => a.x - b.x || a.y - b.y),
 
             /**
              * What THIS client believes about the floor's traps, and what the

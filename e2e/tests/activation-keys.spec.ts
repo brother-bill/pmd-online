@@ -229,8 +229,15 @@ test.describe('Enter and Space press every button-like control', () => {
             await page.locator('[data-testid="player-story-new"]').press('Enter');
             const editor = page.locator('[data-testid="scene-editor"][data-state="opened"]');
             await editor.waitFor({ state: 'visible' });
+            // Enter on a row opens its entry and puts focus in it, one
+            // render later (`openRow` → `focusFirstIn`, an afterNextRender).
+            // The entry itself is up before that: focusing the row already
+            // moved the cursor onto it. So the walk waits for the focus, not
+            // the field. Nightly 2026-12-19 (run 50469125890) focused Script
+            // first, the late render took focus to the title, and Enter
+            // went to the field: "Script, enter: false, space: true".
             await editor.locator('[data-row="a0s0"]').press('Enter');
-            await editor.locator('[data-field="sceneTitle"]').waitFor({ state: 'visible' });
+            await expect(editor.locator('[data-field="sceneTitle"]')).toBeFocused();
             // The rows last: focusing one moves the cursor, and the entry
             // follows it, so the scene's buttons are pressed first.
             const sceneEditor = await walk(page, 'scene editor', '.pmd-dialog-pane', '.outline-row');

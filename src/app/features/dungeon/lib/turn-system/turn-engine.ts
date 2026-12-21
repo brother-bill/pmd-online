@@ -1,5 +1,6 @@
 import { bellyDrainScale, floorMaxBelly, linkedChainBellyCost } from './max-belly';
 import { rollFaintSong } from './faint-song';
+import { isPayDay, payDayPile } from './pay-day';
 import type { WallBreakOptions } from '../wall-break/wall-break';
 import {
     cafeMealBellyDrainSteps,
@@ -61,7 +62,7 @@ import {
 } from './entity-queries';
 import { onPlayerTeam } from './strike-inputs';
 import { DungeonPathfinder } from './dungeon-pathfinder';
-import type { AbilityField, ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
+import type { AbilityField, ApplyStatusOptions, ConfusionRedirect, DamageTrace, DungeonEntity, DungeonEntitySnapshot, EntityAction, EntityStats, EntityStatus, MoveLockReason, MoveSlotSnapshot, TurnEngineContext, TurnPhase } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import {
@@ -75,6 +76,7 @@ import {
     isBlinded,
     hasDropeye,
     isHealBlocked,
+    isThroatChopped,
     isRooted,
     losesTurnOutright,
     statusBeamKey,
@@ -163,7 +165,7 @@ import {
     isLevelCapped,
 } from '../progression';
 import type { ExperienceCatchUp, RecruitModifiers } from '../progression';
-import { breaksIntoTile, burnsOnTile, canEnterTile, traversalOf, isLavaTile } from './terrain-traversal';
+import { breaksIntoTile, burnsOnTile, canEnterTile, curesBurnOnTile, traversalOf, isLavaTile } from './terrain-traversal';
 import {
     iqXpMultiplier,
     iqQuickHealer,
@@ -189,7 +191,7 @@ import { wholeFloorTiles } from './whole-floor-tiles';
 import { addCombatBonus, reformStats } from './entity-stats-factory';
 import type { CombatSheet, PeerSelfEffect, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import type { SecondaryTerrainKind } from './terrain-traversal';
-import type { DungeonTurnStore, UnpaidItem } from './dungeon-turn.store';
+import type { DungeonTurnStore, InventoryItem, UnpaidItem } from './dungeon-turn.store';
 import type { PlayerEntityAdapter } from './player-entity-adapter';
 import type { AllyTactic } from './ally-tactics';
 import { takesMoveSwitches } from './ally-move-switch';
@@ -209,7 +211,7 @@ import {
     type RegularOnlyMark,
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem } from '../../../../shared/config/item-registry';
+import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem, isExclusiveItem } from '../../../../shared/config/item-registry';
 import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
 import type { CombatResult } from './combat-resolver';
@@ -221,6 +223,7 @@ import {
     hitsAllySide,
     isCallableMove,
     isHealBlockedMove,
+    isSoundMove,
     strikesOnCast,
     TERRAIN_ENDING_MOVE,
     TERRAINS,
@@ -231,11 +234,20 @@ import {
 import { activeTerrain, floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 
-/** Weather chip passes this body by: its type, Overcoat, or Magic Guard (only a direct hit hurts it). */
+/**
+ * Weather chip passes this body by: its type, Overcoat, Magic Guard (only a
+ * direct hit hurts it), or a held Weather Band (doc 06 §3.14; `heldBonuses`,
+ * so Klutz turns it off).
+ */
 function chipImmune(entity: DungeonEntity, weather: string | null | undefined): boolean {
-    return weatherChipImmune(entity.stats.types, weather) || abilityBlocksWeatherChip(entity);
+    return (
+        weatherChipImmune(entity.stats.types, weather) ||
+        abilityBlocksWeatherChip(entity) ||
+        heldBonuses(entity)?.weatherProof === true
+    );
 }
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
+import { noteStageRaises } from './stats-rose';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
@@ -261,6 +273,9 @@ import { megaHoldHint, megaHoldLogLine } from '../mega-floor-hint';
 import { bellyWarningLevel, type BellyWarningLevel } from './belly-warning';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
 import type { PlayerInput } from './player-input';
+import { exclusiveBagEntries, type EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
+import { exclusiveGrants, type ExclusiveTeamMember } from '../exclusive/exclusive-bag-hook';
+import { applyExclusiveGrant } from '../exclusive/exclusive-grant';
 
 /**
  * The two log keys this file says most often (doc 30 §1.7). Named so a
@@ -442,6 +457,27 @@ export type LeaveAnswer = boolean | null;
 
 export type WorldPhaseScope = 'all' | 'shared' | 'personal';
 
+/**
+ * What the bag hook needs from the scene (doc 88 §3, EX-1b): the player's
+ * egg item bindings (`CARRIED_EGG.itemBindings()`), and who a team body is.
+ */
+export interface ExclusiveBagSource {
+    readonly bindings: readonly EggItemBinding[];
+    /**
+     * The roster id of a team body (null for one that is nobody's: an
+     * escort client, a story guest, a fresh recruit), or null as the whole
+     * answer when the player's set does not reach that body here.
+     */
+    member(body: DungeonEntity): { rosterId: string | null } | null;
+}
+
+/** One team body as `syncExclusiveGrants` last saw it. */
+interface ExclusiveSeenBody {
+    readonly body: DungeonEntity;
+    readonly stats: EntityStats;
+    readonly species: string;
+}
+
 export class TurnEngine implements TurnEngineContext {
     private running = false;
     private enemies: DungeonEntity[] = [];
@@ -615,6 +651,8 @@ export class TurnEngine implements TurnEngineContext {
         position: GridPosition;
         /** The fallen wild wore the shiny coat — the recruit keeps it. */
         shiny?: boolean;
+        /** The fallen wild Spinda's spot seed (`DungeonEntity.spotSeed`) — the recruit keeps it. */
+        spotSeed?: number;
     }) => Promise<'party' | 'storage' | null>;
 
     /**
@@ -625,6 +663,15 @@ export class TurnEngine implements TurnEngineContext {
      * can never leave a stale or doubled bonus behind.
      */
     recruitRankBonus = 0;
+
+    /**
+     * Where the bag's exclusive items reach (doc 88 §3, EX-1b), set by the
+     * scene for a dungeon run or boss floor, or null where they do nothing
+     * (a dojo bout, a bare engine). `syncExclusiveGrants` reads it.
+     */
+    private exclusiveBag: ExclusiveBagSource | null = null;
+    /** The bag and team the grants were last worked out for (`syncExclusiveGrants`). */
+    private exclusiveSeen: { inventory: readonly InventoryItem[]; team: readonly ExclusiveSeenBody[] } | null = null;
 
     /**
      * Multiplayer combat-lock gate (doc 10 §3): when set and false, the
@@ -991,6 +1038,22 @@ export class TurnEngine implements TurnEngineContext {
 
     /** Dancer (#6486, part 21): the holders that have copied a dance this turn. */
     private readonly dancedThisTurn = new Set<string>();
+
+    /**
+     * Shell Trap (doc 83 §3.15): the traps the strike being played has
+     * sprung, each holder with the move that laid its trap, in the order
+     * they went off (`springTrap`, `answerTraps`).
+     */
+    private readonly sprungTraps: { holder: DungeonEntity; moveName: string }[] = [];
+
+    /**
+     * Core Enforcer (doc 83 §3.11): the bodies that have used a move or the
+     * regular attack this turn (`noteActed`, from the resolver's every
+     * strike). Cleared with the Dancer record at the world phase, so "this
+     * turn" is the round: a speed sub-round's strike counts, and a step or
+     * an item does not. No draws.
+     */
+    private readonly actedThisTurn = new Set<string>();
 
     /**
      * The leader's quick move earned it another action: the next pass of
@@ -1405,9 +1468,10 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage('dungeon.log.shop.no-deal');
             return;
         }
-        // An Egg is never sold (doc 91 §8): it stays in the bag, asked about
-        // before the offer so no price is ever named for it.
-        if (isEggItem(itemKey)) {
+        // An Egg is never sold (doc 91 §8), nor an exclusive item (doc 88
+        // §3): it stays in the bag, asked about before the offer so no price
+        // is ever named for it.
+        if (isEggItem(itemKey) || isExclusiveItem(itemKey)) {
             this.addMessage('dungeon.log.shop.wont-buy', { item: name });
             return;
         }
@@ -1490,8 +1554,53 @@ export class TurnEngine implements TurnEngineContext {
      * tile around was taken. `fromBag` marks a drop that left OUR bag (the
      * leader's Trip-trap fall, the debug drop) for a co-op refund (#6482);
      * the Collector's box and an ally's or a foe's fall leave it off.
+     * `count` is the stack laid down (a Pay Day pile's Poké); the event
+     * carries it only above 1, where an absent count reads as 1.
      */
-    private scatterItem(itemKey: string, from: GridPosition, fromBag = false): boolean {
+    private scatterItem(itemKey: string, from: GridPosition, fromBag = false, count = 1): boolean {
+        const pos = this.freeFloorItemTile(from);
+        if (!pos) return false;
+        this.dungeonState.setItemAt(pos.x, pos.y, itemKey, count);
+        EventBus.emit(AppEvents.ITEM_DROPPED, {
+            x: pos.x,
+            y: pos.y,
+            itemKey,
+            ...(count > 1 ? { count } : {}),
+            ...(fromBag ? { fromBag: true as const } : {}),
+        });
+        return true;
+    }
+
+    /**
+     * FLOOR HOST: an item the host itself orders onto the floor for the
+     * party, laid on our own board by `scatterItem`'s rule (the tile, else
+     * the nearest free one around it). Its `ITEM_DROPPED` is `replicated`,
+     * so the scene redraws it without reporting it as a `dropItem` intent:
+     * the caller hands it to `FloorHost` instead, which orders it as the
+     * host's own `itemDropped` (a teammate's Pay Day KO,
+     * `HostStrikeOutcome.drops`). Where it landed, or null when every tile
+     * around was taken.
+     */
+    layHostedItem(itemKey: string, from: GridPosition, count = 1): GridPosition | null {
+        const pos = this.freeFloorItemTile(from);
+        if (!pos) return null;
+        this.dungeonState.setItemAt(pos.x, pos.y, itemKey, count);
+        EventBus.emit(AppEvents.ITEM_DROPPED, {
+            x: pos.x,
+            y: pos.y,
+            itemKey,
+            ...(count > 1 ? { count } : {}),
+            replicated: true,
+        });
+        return pos;
+    }
+
+    /**
+     * `scatterItem`'s tile rule: `from` itself (whoever stands there), else
+     * the first walkable tile around it, never one that refuses a floor
+     * item (the stairs, one already holding an item).
+     */
+    private freeFloorItemTile(from: GridPosition): GridPosition | null {
         const candidates: GridPosition[] = [from, ...ALL_OFFSETS.map(o => ({
             x: from.x + o.x,
             y: from.y + o.y,
@@ -1499,16 +1608,9 @@ export class TurnEngine implements TurnEngineContext {
         for (const pos of candidates) {
             if (pos !== from && !this.isWalkable(pos)) continue;
             if (tileRefusesFloorItem(this.dungeonState.getTileStateAt(pos.x, pos.y))) continue;
-            this.dungeonState.setItemAt(pos.x, pos.y, itemKey, 1);
-            EventBus.emit(AppEvents.ITEM_DROPPED, {
-                x: pos.x,
-                y: pos.y,
-                itemKey,
-                ...(fromBag ? { fromBag: true as const } : {}),
-            });
-            return true;
+            return { x: pos.x, y: pos.y };
         }
-        return false;
+        return null;
     }
 
     /** Fires after every world phase — bossScript runners hook in here (doc 03 §1). */
@@ -1755,6 +1857,10 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.pendingPpRestore.clear();
 
+        // The bag's exclusive items on the team as the floor begins (doc 88
+        // §3), before anything reads a stat this floor.
+        this.syncExclusiveGrants();
+
         // Neutralizing Gas before anything an ability does as the floor
         // begins (Pickup, Screen Cleaner, the terrain setters and the rest),
         // so a suppressed body's does nothing. A leader switch is the same
@@ -1822,6 +1928,9 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
 
         while (this.running && this.store.dungeonActive()) {
+            // The bag hook (doc 88 §3): whatever the last round did to the
+            // bag or the team is on the bodies before the leader acts.
+            this.syncExclusiveGrants();
             // A Monster House that sprang on the last turn: its wave lands
             // before anyone acts again (`waitForHouseWave`, bounded).
             if (this.houseWaveLanding) {
@@ -2392,6 +2501,7 @@ export class TurnEngine implements TurnEngineContext {
             this.quickEarned.clear();
             this.quickSpent.clear();
             this.dancedThisTurn.clear();
+            this.actedThisTurn.clear();
             await this.tracked('world-phase', this.processWorldPhase(this.activeExternalTick?.scope ?? this.worldScopeForRoundTick()));
             this.reportEndedEnemyStatuses();
             this.onRoundCompleted?.();
@@ -2546,6 +2656,11 @@ export class TurnEngine implements TurnEngineContext {
         // The Egg is walked in the bag, never held (doc 91 §2.2, §8).
         if (isEggItem(itemKey)) {
             this.addMessage('dungeon.log.egg.kept', { item: def.name });
+            return;
+        }
+        // An exclusive item works from the bag, never held (doc 88 §3).
+        if (isExclusiveItem(itemKey)) {
+            this.addMessage('dungeon.log.item.exclusive', { item: def.name });
             return;
         }
         // A sticky pile can't be handed over either (doc 30 §1.4) — only a
@@ -2788,6 +2903,95 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Pay Day (#7339): a wild it knocks out drops one of the floor's Poké
+     * piles where it fell, through the one scatter path, whose
+     * `ITEM_DROPPED` carries the amount to the party. Only a cast Pay Day
+     * strike by our own side counts (the regular attack, a thrown item, a
+     * trap never do), and only on a wild that is not a boss: a boss pays at
+     * the clear, as with Collector. A teammate's KO arrives here with
+     * their mirror as the killer and drops nothing here: the floor host
+     * drops that pile for the party (`resolveHostedStrike`'s `payDay`). A
+     * foe's Pay Day that fells one of our team drops nothing ("a foe" in
+     * the move's description).
+     * Never on a puppet, like `dropCarriedItem`. One gameplay draw, and
+     * only on a Pay Day KO, so every other faint draws what it always did.
+     */
+    private dropPayDayMoney(
+        defeated: DungeonEntity,
+        killer: DungeonEntity | undefined,
+        killingMove: string | undefined,
+        candidate: { position: GridPosition; isEnemy: boolean; isBoss: boolean },
+    ): void {
+        if (!isPayDay(killingMove) || !candidate.isEnemy || candidate.isBoss) return;
+        if (!killer || killer.isRemotePeer || !(killer.isPlayer || killer.isAlly) || this.isPuppet()) return;
+        const amount = payDayPile(() => this.dungeonState.rollMoneyPile(gameplayRng));
+        if (!this.scatterItem(POKE_MONEY_ITEM_ID, candidate.position, false, amount)) return;
+        this.addMessage('dungeon.log.item.pay-day-dropped', { name: who(defeated), amount });
+    }
+
+    /**
+     * Turn the bag hook on for this floor (doc 88 §3, EX-1b), or off with
+     * null. The scene sets it for a dungeon run and a boss floor, and leaves
+     * a dojo bout without it.
+     */
+    setExclusiveBag(source: ExclusiveBagSource | null): void {
+        this.exclusiveBag = source;
+        this.exclusiveSeen = null;
+    }
+
+    /**
+     * The bag hook (doc 88 §3, EX-1b): the bag's exclusive items, worked out
+     * for the team by `exclusiveGrants` and put on each body with a sign
+     * (`applyExclusiveGrant`), the way a held item's bonus goes on and comes
+     * off. The ONE path: it runs as the floor starts (the run's first floor,
+     * the stairs, a leader switch's rebuild) and before every turn anyone
+     * takes, so a bag change or a member joining (a recruit, a revive, an
+     * escort client, a body a switch stood up) is on the team before the
+     * next swing. The store makes a new `inventory` array on every change, so
+     * a bag and team it has already seen cost one comparison. No RNG.
+     *
+     * Its team is this client's own bodies: the leader and the allies on the
+     * grid, never a teammate's mirror, whose owner applies their own. A
+     * sticky pile does not work from the bag, as in Explorers of Sky.
+     */
+    syncExclusiveGrants(): void {
+        const source = this.exclusiveBag;
+        if (!source) return;
+        const inventory = this.store.inventory();
+        const bodies = [this.playerAdapter as DungeonEntity, ...this.entityGrid.getAllAllies()].filter(
+            body => !body.isRemotePeer,
+        );
+        const seen = this.exclusiveSeen;
+        if (
+            seen &&
+            seen.inventory === inventory &&
+            seen.team.length === bodies.length &&
+            seen.team.every(
+                (was, i) => was.body === bodies[i] && was.stats === bodies[i].stats && was.species === bodies[i].speciesName,
+            )
+        ) {
+            return;
+        }
+        this.exclusiveSeen = {
+            inventory,
+            team: bodies.map(body => ({ body, stats: body.stats, species: body.speciesName })),
+        };
+        const team: (ExclusiveTeamMember & { body: DungeonEntity })[] = [];
+        for (const body of bodies) {
+            const member = source.member(body);
+            if (member) team.push({ id: body.id, species: body.speciesName, rosterId: member.rosterId, body });
+        }
+        const set = exclusiveBagEntries(
+            inventory.filter(slot => slot.count > 0 && !slot.sticky).map(slot => slot.itemKey),
+            source.bindings,
+            team.flatMap(member => (member.rosterId === null ? [] : [member.rosterId])),
+        );
+        const grants = exclusiveGrants(set, team);
+        // A body the set no longer reaches gives back what it was given.
+        for (const body of bodies) applyExclusiveGrant(body.stats, grants.get(body.id) ?? {});
+    }
+
+    /**
      * A held item's flat stat bonus, added as it is given and taken away as
      * it leaves, through the Klutz gate: a Klutz holder neither gains it nor
      * loses it (`abilityDisablesHeldItem` reads the abilities the body has,
@@ -2871,6 +3075,10 @@ export class TurnEngine implements TurnEngineContext {
                 }
             }
             this.entityGrid.swapEntities(this.playerAdapter, occupant);
+            // The ally's half of the swap is a step onto the leader's old
+            // tile, and that tile's terrain acts on it (a Water-type partner
+            // traded back onto water is cured of a burn).
+            if (!shopkeeper) this.applyTerrainHazard(occupant, oldPos);
             this.recordShopCheckoutBoundary('movement-commit', 'swap');
             return occupant.executeAction(
                 {
@@ -4401,6 +4609,7 @@ export class TurnEngine implements TurnEngineContext {
                 charging: action.chargedRelease ? moveName : undefined,
                 movePp: this.ppTracker.getMoveSlotsForEntity(adapter.id),
                 belly: this.store.belly(),
+                statsRose: this.statsRoseThisTurn(adapter),
             }),
             hitDelayMs,
             animMs: Math.round(adapter.getAttackAnimMs?.() ?? 0),
@@ -5170,6 +5379,59 @@ export class TurnEngine implements TurnEngineContext {
         // Dancer (#6486, part 21): once the dance has resolved. A weather
         // repeat is the same use, so it is answered once.
         if (!repeat) await this.answerDance(attacker, action);
+        // Shell Trap (doc 83 §3.15): a trap this use sprang goes off now.
+        await this.answerTraps();
+    }
+
+    /**
+     * TurnEngineContext: Shell Trap (doc 83 §3.15). A trap is laid only on
+     * a solo floor: a party floor's strikes are resolved on the floor host
+     * and told to the other players as they happened, and the wire has no
+     * out-of-turn strike to tell, so there the move is the plain strike on
+     * its own turn.
+     */
+    trapsSpring(): boolean {
+        return this.puppetEnemyPhase === undefined;
+    }
+
+    /**
+     * TurnEngineContext: a physical hit sprang `holder`'s trap. The trap is
+     * spent at once (one hit springs it, and nothing is said: the resolver
+     * already said it went off), and the holder strikes once the strike
+     * that sprang it has resolved (`answerTraps`). A trap whose move is not
+     * on record is spent with no strike.
+     */
+    springTrap(holder: DungeonEntity, state: StatusType): void {
+        const moveName = holder.statuses?.find(status => status.type === state)?.data?.moveName;
+        this.statusEngine.cure(holder, state);
+        if (moveName) this.sprungTraps.push({ holder, moveName });
+    }
+
+    /**
+     * Shell Trap (doc 83 §3.15): each sprung trap's holder uses the move that
+     * laid it, out of its own turn: a strike through the damage calc, at
+     * every foe around it (the move's own `around-1`), with the same flashes,
+     * faints and EXP as any strike. The cast paid the PP, so this pays none;
+     * it is the move's own use, so it fights at the team's rank and earns
+     * its point like any cast (unlike a called move). A holder that fell
+     * before its turn to answer, or that the hit left unable to act (asleep,
+     * frozen, cringing: `losesTurnOutright`, as Dancer reads it), does not.
+     * Reads no RNG of its own.
+     */
+    private async answerTraps(): Promise<void> {
+        while (this.sprungTraps.length > 0) {
+            const { holder, moveName } = this.sprungTraps.shift()!;
+            if (!this.running || this.playerAdapter.stats.hp <= 0) {
+                this.sprungTraps.length = 0;
+                return;
+            }
+            if (holder.stats.hp <= 0 || losesTurnOutright(holder)) continue;
+            const blast: EntityAction = { type: 'attack', moveName, direction: holder.direction, sprungTrap: true };
+            const animDone = holder.executeAction(blast, this);
+            const hitDelay = holder.getAttackHitDelayMs?.() ?? 0;
+            if (hitDelay > 0) await this.delayMs(hitDelay);
+            await this.playCombatStrikes(holder, blast, animDone);
+        }
     }
 
     /**
@@ -5359,6 +5621,9 @@ export class TurnEngine implements TurnEngineContext {
         },
     ): Promise<void> {
         const deferMoveAnim = opts?.deferMoveAnim;
+        // The bag hook (doc 88 §3): the leader's action, or the last body's,
+        // may have changed the bag or the team.
+        this.syncExclusiveGrants();
         // Never act while fainted (removal may still be pending this phase)
         if (entity.stats.hp <= 0) return;
         if (!this.statusEngine.canAct(entity, (key, params) => this.addMessage(key, params))) {
@@ -5404,6 +5669,7 @@ export class TurnEngine implements TurnEngineContext {
             // cosmetic, so the caller may let it play out instead of
             // stalling the round on it.
             const swap = this.commitStep(entity, oldPos, action.targetPosition);
+            this.applyTerrainHazard(entity, action.targetPosition);
             this.announceEscortMove(entity, action.targetPosition, action.direction);
             this.reportShopkeeperSwap(swap);
             this.queueTrapStep(entity, action.targetPosition);
@@ -5415,6 +5681,7 @@ export class TurnEngine implements TurnEngineContext {
 
             if (action.type === 'move' && action.targetPosition) {
                 const swap = this.commitStep(entity, oldPos, action.targetPosition);
+                this.applyTerrainHazard(entity, action.targetPosition);
                 this.announceEscortMove(entity, action.targetPosition, action.direction);
                 this.reportShopkeeperSwap(swap);
                 await this.checkEntityTrap(entity, action.targetPosition);
@@ -6000,6 +6267,11 @@ export class TurnEngine implements TurnEngineContext {
         return this.dungeonState.getItemLocations();
     }
 
+    /** The mission clients standing on this floor (`__pmdTestApi.missionClients()`). */
+    missionClients(): { x: number; y: number; missionId: string; kind: 'rescue' | 'deliver' }[] {
+        return this.dungeonState.getMissionClientLocations();
+    }
+
     /**
      * This client's traps, revealed or not — the twin of `floorItems` and
      * for the same reason. A trap that sprang, revealed or was SMASHED on
@@ -6530,12 +6802,20 @@ export class TurnEngine implements TurnEngineContext {
         });
     }
 
-    /** Landing on lava burns non-Fire crossers (PMD rule). */
+    /**
+     * What the tile a step ended on does to the body (EoS
+     * `ActivateTerrainEffects`): lava burns a non-Fire crosser, and water
+     * washes a burn off anyone, a floater included (`curesBurnOnTile`). Run
+     * for the leader's step, every enemy step and every ally step (its own,
+     * or the leader's swap into its tile). No draws: the cure is not a roll.
+     */
     private applyTerrainHazard(entity: DungeonEntity, pos: GridPosition): void {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
         if (!tile) return;
         if (burnsOnTile(tile.type, traversalOf(entity.stats), this.secondaryTerrain)) {
             this.applyStatusToEntity(entity, 'burn');
+        } else if (curesBurnOnTile(tile.type, this.secondaryTerrain)) {
+            this.statusEngine.cure(entity, 'burn', (key, params) => this.addMessage(key, params));
         }
     }
 
@@ -6952,7 +7232,8 @@ export class TurnEngine implements TurnEngineContext {
      * player can do something about: the category states first, then the
      * named-move ones (Blood Moon's and Gigaton Hammer's own repeat lockout
      * beside Torment), then Heal Block (dungeon moves 2/2: a status move the
-     * dex flags as healing), then Encore — which never refuses a cast, it
+     * dex flags as healing), then Throat Chop (doc 83 §3.11: a move the dex
+     * flags as sound, damaging or not), then Encore — which never refuses a cast, it
      * rewrites it (`applyEncore`), so it grays every slot but the locked one
      * and is left out of `canEntityUseMove`.
      */
@@ -6964,6 +7245,7 @@ export class TurnEngine implements TurnEngineContext {
         if (repeatLockoutBlocksMove(entity, moveName)) return 'repeatLockout';
         if (disabledMove(entity) === moveName) return 'disable';
         if (isHealBlocked(entity) && isHealBlockedMove(moveName)) return 'healBlock';
+        if (isThroatChopped(entity) && isSoundMove(moveName)) return 'throatChop';
         const locked = encoredMove(entity);
         if (locked && locked !== moveName) return 'encore';
         return null;
@@ -6994,6 +7276,8 @@ export class TurnEngine implements TurnEngineContext {
                 return 'dungeon.log.move.disabled';
             case 'healBlock':
                 return 'dungeon.log.move.heal-blocked';
+            case 'throatChop':
+                return 'dungeon.log.move.throat-chopped';
             default:
                 return null;
         }
@@ -8026,6 +8310,37 @@ export class TurnEngine implements TurnEngineContext {
         return this.arrivedOnTurn.get(entity.id) === this.store.turnNumber();
     }
 
+    /** TurnEngineContext: `entity` used a move or the regular attack this turn (Core Enforcer). */
+    noteActed(entity: DungeonEntity): void {
+        this.actedThisTurn.add(entity.id);
+    }
+
+    /** TurnEngineContext: has `entity` used a move or the regular attack this turn (Core Enforcer)? */
+    hasActedThisTurn(entity: DungeonEntity): boolean {
+        return this.actedThisTurn.has(entity.id);
+    }
+
+    /**
+     * Alluring Voice and Burning Jealousy (doc 83 §3.11, #7114): the turn
+     * each body's stats last rose, by id. "This turn" is one round of the
+     * loop, the turn counter's: the leader's action, the partners', the
+     * foes' (speed sub-rounds included) and the world phase. A raise in the
+     * world phase (Speed Boost) is on the turn that is ending, so no move
+     * after it reads it. Keyed by turn, so a new round needs no clearing;
+     * the engine is rebuilt for each floor, so this starts empty on each.
+     */
+    private readonly statsRoseOnTurn = new Map<string, number>();
+
+    /** TurnEngineContext: a raise just landed on `entity` (`noteStageRaises`). No draws. */
+    noteStatsRose(entity: DungeonEntity): void {
+        this.statsRoseOnTurn.set(entity.id, this.store.turnNumber());
+    }
+
+    /** TurnEngineContext: did one of `entity`'s stats rise this turn (`noteStatsRose`)? */
+    statsRoseThisTurn(entity: DungeonEntity): boolean {
+        return this.statsRoseOnTurn.get(entity.id) === this.store.turnNumber();
+    }
+
     /** Everybody on the floor, both sides (Damp's presence check, Bad Dreams). */
     private everyoneOnFloor(): DungeonEntity[] {
         return [this.playerAdapter, ...this.getAllAllies(), ...this.getAllEnemies()];
@@ -8901,6 +9216,8 @@ export class TurnEngine implements TurnEngineContext {
                 pos => this.isWalkable(pos) || this.isWalkableFor(this.playerAdapter, pos),
                 passesWallCorner(move),
                 pos => this.getRoomIndex(pos),
+                // ...and its terrain read, where a line stops (`LINE_RANGES`).
+                pos => this.isWalkable(pos),
             );
             let inBlast = 0;
             for (const tile of tiles) {
@@ -9045,7 +9362,9 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         if (self.boosts && Object.keys(self.boosts).length > 0) {
-            CombatResolver.applyStatStageDeltas(adapter, self.boosts, []);
+            // The host noted the raise on its mirror as it resolved; this is
+            // our own record, which our next strike's sheet reads.
+            noteStageRaises(this, adapter, CombatResolver.applyStatStageDeltas(adapter, self.boosts, []));
         }
         if (self.stockpile !== undefined) adapter.stats.stockpile = self.stockpile;
         if (self.lastMoveFailed !== undefined) adapter.stats.lastMoveFailed = self.lastMoveFailed || undefined;
@@ -9524,6 +9843,7 @@ export class TurnEngine implements TurnEngineContext {
         resetTravelSpeed(stats, permanentTravelSpeed(stats));
         stats.charging = undefined;
         stats.lastDamageTaken = undefined;
+        stats.hitsTaken = undefined;
         stats.practiceSwinger = undefined;
         stats.waryRetreat = undefined;
         stats.sealedMoves = undefined;
@@ -9540,6 +9860,8 @@ export class TurnEngine implements TurnEngineContext {
         this.quickEarned.clear();
         this.quickSpent.clear();
         this.dancedThisTurn.clear();
+        this.actedThisTurn.clear();
+        this.statsRoseOnTurn.clear();
         this.holdLeaderSlot = false;
         this.playerAttackedThisTurn = false;
         this.regenCounters.delete(adapter.id);
@@ -9922,8 +10244,8 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
-     * Stairs + live floor items + seen traps + buried items for the minimap (cheap; runs
-     * per step). A hidden staircase joins the map the moment it has been
+     * Stairs + live floor items + seen traps + buried items + unfound traps
+     * for the minimap (cheap; runs per step). A hidden staircase joins the map the moment it has been
      * SEEN and stays there — the PMD promise that the minimap never forgets.
      *
      * Traps join it the moment the floor gives one up, by any of the routes
@@ -9938,20 +10260,21 @@ export class TurnEngine implements TurnEngineContext {
      * symbol would be worse than no marker at all.
      */
     private syncMinimapPois(): void {
+        const hazards = this.dungeonState.getTrapLocations().filter(t => trapDef(t.trapType)?.kind !== 'tile');
         this.store.setMinimapPois(
             this.dungeonState
                 .getStairLocations()
                 .filter(s => !s.hidden || s.seen)
                 .map(s => ({ x: s.x, y: s.y, hidden: s.hidden })),
             this.dungeonState.getItemLocations(),
-            this.dungeonState
-                .getTrapLocations()
-                .filter(t => t.revealed && trapDef(t.trapType)?.kind !== 'tile')
-                .map(t => ({ x: t.x, y: t.y, trapType: t.trapType })),
+            hazards.filter(t => t.revealed).map(t => ({ x: t.x, y: t.y, trapType: t.trapType })),
             // Every buried item, unfiltered: whether the map may SHOW one is
             // the minimap's `shows('buried', …)`, which only X-Ray Specs
             // open. One dug out or taken leaves this list on the next sync.
             this.dungeonState.getBuriedItemLocations().map(b => ({ x: b.x, y: b.y })),
+            // Every hazard nobody has found, the same way: only the Goggle
+            // Specs' `traps` reveal draws one (doc 06 §3.14).
+            hazards.filter(t => !t.revealed).map(t => ({ x: t.x, y: t.y })),
         );
     }
 
@@ -10454,6 +10777,7 @@ export class TurnEngine implements TurnEngineContext {
             reportEnemyBoosts: (enemyId, boosts) => this.onEnemyEffectApplied?.(enemyId, [], boosts),
             isMpPuppet: () => this.isPuppet(),
             partyFloor: () => this.puppetEnemyPhase !== undefined,
+            trapsSpring: () => this.trapsSpring(),
             getTurnNumber: () => this.getTurnNumber(),
             getPhase: () => this.getPhase(),
             addMessage: (key, params) => this.addMessage(key, params),
@@ -10729,6 +11053,7 @@ export class TurnEngine implements TurnEngineContext {
             isBoss: !!defeated.isBoss,
             isEnemy: wasEnemy,
             shiny: defeated.isShiny === true,
+            ...(defeated.spotSeed !== undefined ? { spotSeed: defeated.spotSeed } : {}),
         };
 
         // Aftermath explodes on the fallen holder before it's removed.
@@ -10744,6 +11069,9 @@ export class TurnEngine implements TurnEngineContext {
         this.removeEntity(defeated);
         // What a thief took comes back down where it fell (#6486, part 13).
         this.dropCarriedItem(defeated, recruitCandidate.position);
+        // Pay Day's pile, before the recruit roll so a recruit that takes
+        // the fallen tile leaves the pile next door, not under itself.
+        if (byStrike) this.dropPayDayMoney(defeated, killer, killingMove, recruitCandidate);
         // What the blast felled goes down now, before the recruit roll: a
         // solo leader who fell to it has ended the run, and the roll asks
         // nothing of a run that is over.
@@ -10777,6 +11105,7 @@ export class TurnEngine implements TurnEngineContext {
         moves: string[];
         position: GridPosition;
         shiny?: boolean;
+        spotSeed?: number;
     }): Promise<void> {
         if (!this.onWildRecruit) return;
         if (!this.running) return; // annihilation victory already ended the run

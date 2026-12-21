@@ -8,6 +8,7 @@ import { FRIEND_AREA_SLUGS } from '../../../shared/lib/camp-housing/camps.config
 import { sanitizeHomeSnapshot } from '../../../shared/lib/home-snapshot/home-snapshot';
 import { MODEL_HOMES } from '../config/model-homes';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { accessorySettingsKey } from '../../../shared/config/accessories.config';
 import { tentRoom } from '../../../shared/lib/home-layout/placement';
 import { HomeService } from './home.service';
 import { HomeResidentsService } from './home-residents.service';
@@ -85,8 +86,11 @@ class FakeSave {
         return this.home as never;
     }
 
+    /** The synced settings bag: a resident's look is `accessories:<rosterId>` (AppearanceService). */
+    settings: Record<string, string> = {};
+
     async getProfile() {
-        return { teamName: 'Team Test', rankPoints: 0 } as never;
+        return { teamName: 'Team Test', rankPoints: 0, settings: this.settings } as never;
     }
 
     async getLeader() {
@@ -95,7 +99,7 @@ class FakeSave {
 }
 
 class FakeResidents {
-    entries: { species: string; shiny?: boolean }[] = [{ species: 'Bidoof' }];
+    entries: { id?: string; species: string; shiny?: boolean }[] = [{ species: 'Bidoof' }];
     async residents() {
         return this.entries as never;
     }
@@ -459,6 +463,18 @@ describe('HomeService (doc 22 §6.2)', () => {
             expect(snapshot.teamName).toBe('Team Test');
         });
 
+        it("dresses each resident in its saved look and nudges, so a live visitor sees them (parent #7316)", async () => {
+            residents.entries = [{ id: 'r-eevee', species: 'Eevee', shiny: true }, { id: 'r-bidoof', species: 'Bidoof' }];
+            save.settings = { [accessorySettingsKey('r-eevee')]: 'straw-hat,hat_2_-1_b_r15' };
+
+            const snapshot = (await service.buildMine())!;
+
+            expect(snapshot.residents).toEqual([
+                { species: 'Eevee', shiny: true, accessories: ['straw-hat'], fit: ['hat_2_-1_b_r15'] },
+                { species: 'Bidoof', shiny: false },
+            ]);
+        });
+
         it('stands the original hero\'s house above tier 0, never a stored tent (#2474)', async () => {
             save.home = { ...save.home, house: 'tent_charmander' };
             expect((await service.buildMine())!.house).toBe('h1s02');
@@ -732,6 +748,17 @@ describe('HomeService (doc 22 §6.2)', () => {
             const body = wireBody<{ visibility: string; rooms: { placed: { furnitureId: string }[] }[] }>(put.request);
             expect(body.visibility).toBe('public');
             expect(body.rooms[0].placed[0].furnitureId).toBe('chest');
+        });
+
+        it("uploads the residents without their looks or nudges, which api-time's schema refuses (parent #7316)", async () => {
+            auth.signedIn = true;
+            residents.entries = [{ id: 'r-eevee', species: 'Eevee', shiny: true }];
+            save.settings = { [accessorySettingsKey('r-eevee')]: 'straw-hat,hat_2_-1_b_r15' };
+
+            const put = await answered(service.publishNow(), 'PUT', MINE);
+
+            expect(put.result).toBe(true);
+            expect(wireBody<{ residents: unknown[] }>(put.request).residents).toEqual([{ species: 'Eevee', shiny: true }]);
         });
 
         it('returns false offline instead of throwing', async () => {

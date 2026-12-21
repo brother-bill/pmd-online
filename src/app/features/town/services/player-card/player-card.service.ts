@@ -1,4 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
+import type { AccessoryFit } from '@singularity/pmd-contracts';
+import { wornAccessoryFit } from '../../../../shared/config/accessories.config';
 import type { PlayerCardTarget } from './player-card-target';
 
 /**
@@ -32,8 +34,9 @@ export type PlayerCardOpenedBy = 'pointer' | 'key';
  * its own scene, with the body's species and coat already bound. Handed to
  * `open` for the player's own card, so Edit look can redraw the figure for
  * every piece put on or taken off without knowing anything about Phaser.
+ * `fit` is the worn slots' nudges (parent #7316).
  */
-export type PlayerCardFigureSource = (accessories: readonly string[]) => Promise<string | null>;
+export type PlayerCardFigureSource = (accessories: readonly string[], fit: AccessoryFit) => Promise<string | null>;
 
 /** How an opening starts, beyond who it is for. */
 export interface PlayerCardOpenOptions {
@@ -124,7 +127,7 @@ export class PlayerCardService {
         this._target.set(copyTarget(target));
         this._opening.set(opening);
         this.figureSource = figure ?? null;
-        if (figure) this.drawFigure(opening, target.presence.accessories);
+        if (figure) this.drawFigure(opening, target.presence.accessories, target.presence.fit);
         return opening;
     }
 
@@ -135,15 +138,22 @@ export class PlayerCardService {
      * picture never blinks to the portrait between looks, and a draw that a
      * later change overtook is dropped. Ignored on a peer's card, or once
      * another card is up.
+     *
+     * The nudges go with the look the way a save keeps them
+     * (`AppearanceService.set`): each slot still worn keeps its nudge, a
+     * piece swapped for another in its slot included, and a slot left empty
+     * loses its own. `fit` replaces them instead (a failed save putting the
+     * last saved look back, nudges and all).
      */
-    previewLook(opening: number, accessories: readonly string[]): void {
+    previewLook(opening: number, accessories: readonly string[], fit?: AccessoryFit): void {
         const target = this._target();
         if (!target?.own || opening !== this._opening()) return;
-        this._target.set({ ...target, presence: { ...target.presence, accessories: [...accessories] } });
-        this.drawFigure(opening, accessories);
+        const kept = wornAccessoryFit(accessories, fit ?? target.presence.fit);
+        this._target.set({ ...target, presence: { ...target.presence, accessories: [...accessories], fit: kept } });
+        this.drawFigure(opening, accessories, kept);
     }
 
-    private drawFigure(opening: number, accessories: readonly string[]): void {
+    private drawFigure(opening: number, accessories: readonly string[], fit: AccessoryFit): void {
         const source = this.figureSource;
         if (!source) return;
         const draw = ++this.figureDraws;
@@ -152,7 +162,7 @@ export class PlayerCardService {
         };
         let pending: Promise<string | null>;
         try {
-            pending = source([...accessories]);
+            pending = source([...accessories], { ...fit });
         } catch {
             land(null);
             return;
@@ -193,7 +203,7 @@ export class PlayerCardService {
 function copyTarget(target: PlayerCardTarget): PlayerCardTarget {
     return {
         ...target,
-        presence: { ...target.presence, accessories: [...target.presence.accessories] },
+        presence: { ...target.presence, accessories: [...target.presence.accessories], fit: { ...target.presence.fit } },
         ...(target.own ? { own: { ...target.own } } : {}),
     };
 }

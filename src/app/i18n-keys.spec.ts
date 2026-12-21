@@ -294,10 +294,10 @@ const STATUS_TYPES = members<StatusType>()([
     'encore', 'infatuation', 'ingrain', 'perishSong', 'torment', 'disable',
     'napping', 'nightmare', 'blinker', 'terrified', 'muzzled', 'exposed',
     'invisible', 'magnetRise', 'whiffer', 'sleepless', 'embargo',
-    'counter', 'mirrorCoat', 'metalBurst',
+    'counter', 'mirrorCoat', 'metalBurst', 'shellTrap',
     'enduring', 'focusEnergy', 'aquaRing', 'wish', 'sureShot', 'setDamage', 'luckyChant', 'followMe',
     'paused', 'healBlock', 'gastroAcid', 'destinyBond', 'wideGuard', 'quickGuard',
-    'craftyShield', 'matBlock', 'dropeye', 'slip', 'charged',
+    'craftyShield', 'matBlock', 'dropeye', 'slip', 'charged', 'throatChop', 'wideOpen', 'grounded',
 ]);
 const STATION_TAGS = members<StationTag | HudStage>()([
     'crate', 'board', 'pan', 'pot', 'stove', 'press', 'sink', 'rack', 'bin',

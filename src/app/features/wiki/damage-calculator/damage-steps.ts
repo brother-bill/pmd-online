@@ -3,6 +3,7 @@ import type { TypeName } from '@pkmn/data';
 import { BALANCE, enemyDamageScalarFor, isMeleeRange } from '../../../shared/config/balance.config';
 import { TYPE_LABEL_KEYS } from '../../../shared/config/type-labels.config';
 import { getPMDMove, type PMDDamageModifierId } from '../../../shared/lib/pokemon-data';
+import { landedDamage } from '../../dungeon/lib/turn-system/landed-damage';
 import type { CalcWeather, MatchupResult, NoDamageReason } from './damage-calculator';
 
 /**
@@ -187,7 +188,13 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
         // one-hit KO into a main-series immune matchup. Nothing else applies.
     } else {
         if (!layers.flat && layers.burnWeakened) {
-            step('story.wiki.calculator.step.burn', { factor: BALANCE.burnPhysicalScalar, ...span(rolls.map(roll => roll.afterBurn)) });
+            // EoS's own fraction (204/256) beside the two-place factor the
+            // step prints, so the rounded rolls can be checked by hand.
+            step('story.wiki.calculator.step.burn', {
+                numerator: Math.round(BALANCE.burnDamageScalar * 256),
+                factor: BALANCE.burnDamageScalar,
+                ...span(rolls.map(roll => roll.afterBurn)),
+            });
         }
         const tuning = layers.flat ? null : layers.enemyTuning;
         if (tuning) {
@@ -202,9 +209,20 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
                 step('story.wiki.calculator.step.tuning.wild', { factor: enemyDamageScalarFor(inputs.attacker.level), ...after });
             }
         }
+        // The screen and Wide Open are one product, floored once
+        // (`landedDamage`): the screen's line shows the hit without Wide
+        // Open, and Wide Open's the hit that lands.
         if (layers.screenScalar !== 1) {
+            const screened = layers.wideOpenScalar === 1
+                ? rolls.map(roll => roll.landed)
+                : rolls.map(roll => landedDamage(roll.roll, { ...layers, wideOpenScalar: 1 }).landed);
             step(result.category === 'Physical' ? 'story.wiki.calculator.step.reflect' : 'story.wiki.calculator.step.light-screen', {
-                defender, factor: layers.screenScalar, ...span(rolls.map(roll => roll.landed)),
+                defender, factor: layers.screenScalar, ...span(screened),
+            });
+        }
+        if (!layers.flat && layers.wideOpenScalar !== 1) {
+            step('story.wiki.calculator.step.wide-open', {
+                defender, factor: layers.wideOpenScalar, ...span(rolls.map(roll => roll.landed)),
             });
         }
     }

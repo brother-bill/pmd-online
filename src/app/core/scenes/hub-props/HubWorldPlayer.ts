@@ -808,6 +808,8 @@ export class HubWorldPlayer {
         }
 
         const accessories = this.animationDriver.getAccessories();
+        // The look's nudges ride with its pieces onto the new driver (parent #7316).
+        const accessoryFit = this.animationDriver.getAccessoryFit();
         const oldX = this.sprite.x;
         const oldY = this.sprite.y;
         const oldManager = this.pokemonManager;
@@ -825,7 +827,7 @@ export class HubWorldPlayer {
         this.pokemonManager = nextManager;
         this.animationDriver = new PMDAnimationDriver(this.scene, nextManager, nextId, this.readinessPolicy);
 
-        this.animationDriver.setAccessories(accessories);
+        this.animationDriver.setAccessories(accessories, accessoryFit);
 
         // Create new sprites at same position
         const sprites = this.animationDriver.initSprites(oldX, oldY);

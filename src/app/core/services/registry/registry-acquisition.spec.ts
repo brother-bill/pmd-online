@@ -23,6 +23,7 @@ import type { PmdProfile, PmdRosterEntry, PmdTownRecords } from '../database/dat
 import type { QueuedAcquisition } from '../../../shared/lib/registry/registry-types';
 import { SAVE_SLOT_POINTER_KEY } from '../save-slots/save-slot-pointer';
 import { AcquisitionCatalogMismatchService } from './acquisition-catalog-mismatch';
+import { isSpotSeed } from '../../../shared/lib/sprites/spot-seed';
 
 /**
  * The wild-recruit acquisition client (doc 28 §3.1, ticket 6). The server is
@@ -220,13 +221,17 @@ function setup(roster: PmdRosterEntry[] = [], opts: { signedIn?: boolean } = {})
 }
 
 /** A granted slot through the real client: run, then slot. */
-async function grantedSlot(registry: RegistryService, floor = 1): Promise<AcquisitionSlotGrant> {
-    const run = await registry.requestRunGrant({ dungeonId: DUNGEON, requestKey: crypto.randomUUID() });
+async function grantedSlot(
+    registry: RegistryService,
+    floor = 1,
+    ask: { dungeonId: string; species: string } = { dungeonId: DUNGEON, species: SPECIES },
+): Promise<AcquisitionSlotGrant> {
+    const run = await registry.requestRunGrant({ dungeonId: ask.dungeonId, requestKey: crypto.randomUUID() });
     if (!run.ok) throw new Error(`no run: ${run.reason}`);
     const slot = await registry.requestSlot({
         run: run.grant,
         floor,
-        species: SPECIES,
+        species: ask.species,
         requestKey: crypto.randomUUID(),
     });
     if (!slot.ok) throw new Error(`no slot: ${slot.reason}`);
@@ -543,6 +548,44 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
             await registry.acceptGrant(grant, { level: 4 });
 
             expect((await entry(grant.acquisitionKey))?.gender).toBeUndefined();
+        });
+
+        describe("a Spinda's spots (doc 94 §7)", () => {
+            /** Apple Woods holds Spinda on every floor; the fixtures stand on the generated catalog. */
+            const SPINDA = { dungeonId: 'apple-woods', species: 'Spinda' };
+            beforeAll(() => expect(isAcquisitionPoolMember(SPINDA.dungeonId, 1, SPINDA.species)).toBe(true));
+
+            it('keeps the seed the wild Spinda was seen with, through the seal', async () => {
+                fakeServer();
+                const { registry, entry } = setup();
+                const grant = await grantedSlot(registry, 1, SPINDA);
+
+                const accepted = await registry.acceptGrant(grant, { level: 4, spotSeed: 0x2c05_809a });
+
+                expect(accepted.seal).toBe('sealed');
+                expect(accepted.entry).toMatchObject({ species: 'Spinda', spotSeed: 0x2c05_809a });
+                expect((await entry(grant.acquisitionKey))?.spotSeed).toBe(0x2c05_809a);
+            });
+
+            it('rolls a seed of its own for a Spinda seen with stock spots', async () => {
+                fakeServer();
+                const { registry, entry } = setup();
+                const grant = await grantedSlot(registry, 1, SPINDA);
+
+                await registry.acceptGrant(grant, { level: 4 });
+
+                expect(isSpotSeed((await entry(grant.acquisitionKey))?.spotSeed)).toBe(true);
+            });
+
+            it('writes no seed for another species', async () => {
+                fakeServer();
+                const { registry, entry } = setup();
+                const grant = await grantedSlot(registry);
+
+                await registry.acceptGrant(grant, { level: 4, spotSeed: 0x2c05_809a });
+
+                expect((await entry(grant.acquisitionKey))?.spotSeed).toBeUndefined();
+            });
         });
 
         it('writes a recruit over the level cap at MAX_LEVEL, and still seals it (Discord 2026-12-12)', async () => {

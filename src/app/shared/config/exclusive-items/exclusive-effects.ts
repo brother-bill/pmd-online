@@ -168,8 +168,8 @@ export interface EngineMapping {
 
 /** The plan's engine map (doc 88 §4). A new kind does not compile until it has a row. */
 export const EXCLUSIVE_EFFECT_ENGINE: Readonly<Record<Exclude<ExclusiveEffectKind, 'unclassified'>, EngineMapping>> = {
-    statBoost: { support: 'exists', path: '`addCombatBonus` (held bands, vitamins)' },
-    maxHpBoost: { support: 'exists', path: '`applyPermanentBoosts` maxHp path' },
+    statBoost: { support: 'exists', path: 'the bag hook (`exclusive-bag-hook.ts`): the stat and `addCombatBonus`, as a held band\'s, applied with a sign by `applyExclusiveGrant`' },
+    maxHpBoost: { support: 'exists', path: 'the bag hook (`exclusive-bag-hook.ts`): `maxHp` and `hp` together, as `applyPermanentBoosts` does, HP held to the new max as it comes off (`applyExclusiveGrant`)' },
     weatherSpeed: { support: 'adapt', path: 'travel level (`CombatResolver.stepTravelSpeed`), gated on the floor weather' },
     weatherEvasion: { support: 'exists', path: 'ability kind `weatherEvasion` (Sand Veil); `clear` needs the null-weather case' },
     weatherStatusGuard: { support: 'adapt', path: 'ability kind `statusImmunity`, gated on the floor weather' },

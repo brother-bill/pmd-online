@@ -18,8 +18,14 @@ import { nearestStandableTile } from '../../multiplayer/lib/mp-spawn';
  */
 describe('a tile from elsewhere is never a wall to stand in (owner 2026-12-02)', () => {
     const WALLS = new Set(['5,5', '5,4', '4,5']);
+    /** The dungeon's secondary terrain (water, say) at (12,12) and around it. */
+    const WATER = new Set(['12,12', '11,12', '13,12', '12,11', '12,13']);
 
-    function scene(at: GridPosition, others: GridPosition[] = []) {
+    function scene(
+        at: GridPosition,
+        others: GridPosition[] = [],
+        opts: { swims?: boolean; stairs?: GridPosition[] } = {},
+    ) {
         const grid = new EntityGrid();
         const player = {
             id: 'player', speciesName: 'Pikachu', pokemonId: '0025',
@@ -41,8 +47,17 @@ describe('a tile from elsewhere is never a wall to stand in (owner 2026-12-02)',
             dungeonRenderer: {
                 getDataManager: () => ({
                     getTileAt: (x: number, y: number) =>
-                        x < 0 || y < 0 || x > 20 || y > 20 ? null : { type: WALLS.has(`${x},${y}`) ? 0 : 2, roomIndex: 0 },
+                        x < 0 || y < 0 || x > 20 || y > 20
+                            ? null
+                            : { type: WALLS.has(`${x},${y}`) ? 0 : WATER.has(`${x},${y}`) ? 1 : 2, roomIndex: 0 },
                 }),
+            },
+            dungeonState: { getStairLocations: () => opts.stairs ?? [] },
+            // The leader's own traversal, as `TurnEngine.isWalkableFor` reads it.
+            turnEngine: {
+                isWalkableFor: (_: unknown, pos: GridPosition) =>
+                    !WALLS.has(`${pos.x},${pos.y}`) && (opts.swims === true || !WATER.has(`${pos.x},${pos.y}`)),
+                swapBackShopkeeper: () => false,
             },
             session: { isActive: () => true },
             floorSync: { isSyncing: () => true, reportMove },
@@ -74,6 +89,24 @@ describe('a tile from elsewhere is never a wall to stand in (owner 2026-12-02)',
         expect(player.position).not.toEqual(blocker);
         expect(WALLS.has(`${player.position.x},${player.position.y}`)).toBe(false);
         expect(grid.getAt(player.position)).toBe(player);
+    });
+
+    it('a shared tile that is water here, for a leader who cannot swim: the nearest ground (#6099)', () => {
+        const { player, reportMove, rollback } = scene({ x: 2, y: 2 }, [], { stairs: [{ x: 1, y: 1 }] });
+
+        expect(rollback({ x: 12, y: 12 })).toBe(true);
+
+        expect(WATER.has(`${player.position.x},${player.position.y}`)).toBe(false);
+        expect(WALLS.has(`${player.position.x},${player.position.y}`)).toBe(false);
+        expect(Math.max(Math.abs(player.position.x - 12), Math.abs(player.position.y - 12))).toBe(1);
+        expect(reportMove).toHaveBeenCalledWith(player.position, 0);
+    });
+
+    it('the same water tile is kept for a leader who swims', () => {
+        const { player, reportMove, rollback } = scene({ x: 2, y: 2 }, [], { swims: true, stairs: [{ x: 1, y: 1 }] });
+        expect(rollback({ x: 12, y: 12 })).toBe(true);
+        expect(player.position).toEqual({ x: 12, y: 12 });
+        expect(reportMove).not.toHaveBeenCalled();
     });
 
     it('a walkable shared tile is taken as it is, with nothing more sent', () => {

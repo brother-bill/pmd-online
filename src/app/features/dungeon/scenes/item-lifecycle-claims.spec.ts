@@ -152,12 +152,12 @@ describe('stacks and slots', () => {
         expect(stacking.map(item => item.id)).toEqual([]);
     });
 
-    it('doc 30 §1.4 table (STALE TEXT, fixed): the registry has 13 orbs and 258 TMs, not "orbs (8)" and "TMs (10)"', () => {
+    it('doc 30 §1.4 table (STALE TEXT, fixed): the registry has 13 orbs and 265 TMs, not "orbs (8)" and "TMs (10)"', () => {
         const count = (category: string) => Object.values(ITEM_REGISTRY).filter(item => item.category === category).length;
         // 13: the twelve orbs and the Tunnel Wand, filed with them (used from the bag, spent on use).
         expect(count('orb')).toBe(13);
-        // 258: doc 06 section 3.10's 129 and section 3.11's 129 Scarlet and Violet discs.
-        expect(count('tm')).toBe(258);
+        // 265: doc 06 section 3.10's 129 and section 3.11's 136 Scarlet and Violet discs.
+        expect(count('tm')).toBe(265);
     });
 
     it('item-stacking.ts addStacked: a sticky stack is never topped up by a pickup', () => {
@@ -476,7 +476,7 @@ describe('held items', () => {
             allyCarry: new Map(),
             allyRoster: new Map(),
             pokemonLoader: { loadPokemon: vi.fn(async () => ({})) },
-            appearance: { get: async () => [] },
+            appearance: { getLook: async () => ({ ids: [], fit: {} }) },
             session: { isActive: () => false },
             playerAdapter: { stats: createEntityStats('Charmander', 10), moves: ['Scratch'] },
             turnEngine: undefined,

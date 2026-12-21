@@ -1,5 +1,13 @@
-import { FRIEND_PLOT_CONFIG, FriendPlotSchema, HOME_LAYOUT_RULES_MAX, HOME_LIMITS } from '@singularity/pmd-contracts';
-import type { FriendPlot } from '@singularity/pmd-contracts';
+import {
+    ACCESSORY_FIT_SLOTS,
+    FRIEND_PLOT_CONFIG,
+    FriendPlotSchema,
+    HOME_LAYOUT_RULES_MAX,
+    HOME_LIMITS,
+    formatAccessoryFitTokens,
+    parseAccessoryFitTokens,
+} from '@singularity/pmd-contracts';
+import type { AccessoryFit, FriendPlot } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../config/balance.config';
 import { clampHomeTier } from '../../config/home.config';
 import { getFurnitureDef } from '../../config/furniture-registry';
@@ -11,7 +19,7 @@ import type { HouseId } from '../../config/home/house-registry';
 import { sanitizeSwatchRef } from '../../config/swatch-registry';
 import type { SwatchRef } from '../../config/swatch-registry';
 import { RANK_TIERS } from '../../config/rank.config';
-import { selectAccessories } from '../../config/accessories.config';
+import { formatAccessoryLook, parseAccessoryLook, selectAccessories, type AccessoryLook } from '../../config/accessories.config';
 import { ACCESSORY_SLOTS } from '../sprites/accessory-pose';
 import { sanitizeFlowerState } from '../garden/garden';
 import { EXTERIOR_ID, PERCH_RULES, layerAllowed } from '../home-layout/placement';
@@ -61,6 +69,16 @@ export interface HomeResidentSnap {
      * does not ship, as a peer's presence look is read (`parseAccessoryIds`).
      */
     accessories?: string[];
+    /**
+     * Its nudges (parent #7316): one pmd-contracts `accessory-fit.ts` token
+     * per nudged slot it wears (`hat_2_-1_b_r15`), in slot order, beside
+     * `accessories` as the look string keeps them beside the ids. Absent
+     * when it wears nothing or nudges nothing, and on every snapshot from
+     * before the field, which therefore draw every piece on its own seat.
+     * Read through the contract's parser, so a junk token is dropped and a
+     * value out of range is clamped, as a peer's presence look is read.
+     */
+    fit?: string[];
 }
 
 /**
@@ -69,30 +87,54 @@ export interface HomeResidentSnap {
  */
 export const MAX_RESIDENT_ACCESSORIES = ACCESSORY_SLOTS.length;
 
+/** The most nudge tokens a resident's look may carry: one per slot a nudge is kept for. */
+export const MAX_RESIDENT_FIT_TOKENS = ACCESSORY_FIT_SLOTS.length;
+
 /**
  * A resident as a snapshot carries it: the species, its coat and its worn
- * look (`AppearanceService.get(rosterId)`), normalised the way the
- * sanitiser reads it back, with no `accessories` at all when it wears
- * nothing. For a host building its own snapshot (`HomeService.buildMine`).
+ * look with its nudges (`AppearanceService.getLook(rosterId)`), normalised
+ * the way the sanitiser reads it back: no `accessories` at all when it
+ * wears nothing, no `fit` when it nudges nothing, and a nudge only for a
+ * slot it wears (as `formatAccessoryLook` keeps them). For a host building
+ * its own snapshot (`HomeService.buildMine`).
  */
 export function homeResidentSnap(
     entry: { species: string; shiny?: boolean | null },
     accessories: readonly string[] = [],
+    fit: AccessoryFit = {},
 ): HomeResidentSnap {
-    const worn = selectAccessories(accessories).map(def => def.id);
-    return { species: entry.species, shiny: !!entry.shiny, ...(worn.length > 0 ? { accessories: worn } : {}) };
+    const look = parseAccessoryLook(formatAccessoryLook(accessories, fit));
+    const tokens = formatAccessoryFitTokens(look.fit);
+    return {
+        species: entry.species,
+        shiny: !!entry.shiny,
+        ...(look.ids.length > 0 ? { accessories: look.ids } : {}),
+        ...(tokens.length > 0 ? { fit: tokens } : {}),
+    };
+}
+
+/**
+ * What a visited resident wears and how it is nudged, for the scene that
+ * draws it (`PMDAnimationDriver.setAccessories(ids, fit)`). A bare or
+ * pre-field resident wears nothing; a resident with ids and no `fit` wears
+ * them on their own seats.
+ */
+export function residentLook(snap: HomeResidentSnap): AccessoryLook {
+    const ids = selectAccessories(snap.accessories ?? []).map(def => def.id);
+    if (ids.length === 0) return { ids, fit: {} };
+    return parseAccessoryLook([...ids, ...(snap.fit ?? [])].join(','));
 }
 
 /**
  * The snapshot as `PUT /pmd/homes/mine` may carry it: residents without
- * their looks. api-time's visitor home schema (`PmdHomeSchema` in
+ * their looks or their nudges. api-time's visitor home schema (`PmdHomeSchema` in
  * `@singularity/pmd-contracts`) holds a resident to exactly
  * `{ species, shiny }`, so a look would turn the whole upload away. A live
  * visit (`homeSnap` between peers) carries them; an async visit shows the
  * residents bare until that schema accepts the field.
  */
 export function publishableHomeSnapshot(snapshot: HomeSnapshot): HomeSnapshot {
-    if (!snapshot.residents.some(resident => resident.accessories)) return snapshot;
+    if (!snapshot.residents.some(resident => resident.accessories || resident.fit)) return snapshot;
     return {
         ...snapshot,
         residents: snapshot.residents.map(({ species, shiny }) => ({ species, shiny })),
@@ -368,6 +410,18 @@ function sanitizeResidentAccessories(value: unknown): string[] {
     return selectAccessories(ids).map(def => def.id);
 }
 
+/**
+ * A resident's nudges, read by the contract's own parser
+ * (`parseAccessoryFitTokens`): at most one token a slot is read, anything
+ * that is not a token is dropped, values are clamped and snapped. Anything
+ * that is not a list is no nudge, never an error. `homeResidentSnap` then
+ * keeps only the nudges of slots the resident wears.
+ */
+function sanitizeResidentFit(value: unknown): AccessoryFit {
+    if (!Array.isArray(value)) return {};
+    return parseAccessoryFitTokens(value.slice(0, MAX_RESIDENT_FIT_TOKENS));
+}
+
 function sanitizeResident(value: unknown): HomeResidentSnap | null {
     if (typeof value === 'string') {
         return value ? { species: value.slice(0, MAX_NAME_LENGTH), shiny: false } : null;
@@ -376,7 +430,11 @@ function sanitizeResident(value: unknown): HomeResidentSnap | null {
     const raw = value as Record<string, unknown>;
     const species = str(raw['species'], MAX_NAME_LENGTH);
     if (!species) return null;
-    return homeResidentSnap({ species, shiny: raw['shiny'] === true }, sanitizeResidentAccessories(raw['accessories']));
+    return homeResidentSnap(
+        { species, shiny: raw['shiny'] === true },
+        sanitizeResidentAccessories(raw['accessories']),
+        sanitizeResidentFit(raw['fit']),
+    );
 }
 
 /**

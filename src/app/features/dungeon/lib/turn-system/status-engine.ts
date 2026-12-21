@@ -43,7 +43,7 @@ import {
     type GuardedAttack,
 } from '../../../../shared/lib/pokemon-data/move-rules/protection';
 import { who } from './log-ref';
-import { activeTerrain } from './floor-conditions';
+import { activeTerrain, isAloft } from './floor-conditions';
 import type { FloorConditionType } from './floor-condition-type';
 
 /**
@@ -123,6 +123,31 @@ function scaleTickDamage(damage: number, scale: number): number {
     if (scale === 1 || damage <= 0) return damage;
     if (scale <= 0) return 0;
     return Math.max(0, Math.round(damage * scale));
+}
+
+/**
+ * A beat sized off the body's own max HP: `max(minimum, floor(maxHp *
+ * fraction))`, before the tick scale (`scaleTickDamage`) is applied.
+ */
+function maxHpBeat(maxHp: number, fraction: number, minimum: number): number {
+    return Math.max(minimum, Math.floor(maxHp * fraction));
+}
+
+/**
+ * One Curse beat on `entity`, unscaled: EoS's quarter of max HP (at least
+ * `curseMinDamage`), and on a boss no more than `curseBossMaxHpFraction` of
+ * its own (BALANCE's Curse knobs say where each number comes from).
+ */
+export function curseBeatDamage(entity: DungeonEntity): number {
+    const { maxHp } = entity.stats;
+    const beat = maxHpBeat(maxHp, BALANCE.curseMaxHpFraction, BALANCE.curseMinDamage);
+    if (!entity.isBoss) return beat;
+    return Math.min(beat, maxHpBeat(maxHp, BALANCE.curseBossMaxHpFraction, BALANCE.curseMinDamage));
+}
+
+/** One Bind / Wrap squeeze on `entity`, unscaled: a share of its max HP, at least `bindMinDamage`. */
+export function bindBeatDamage(entity: DungeonEntity): number {
+    return maxHpBeat(entity.stats.maxHp, BALANCE.bindMaxHpFraction, BALANCE.bindMinDamage);
 }
 
 /** Hallway marker shared with the dungeon data manager's room indices. */
@@ -212,6 +237,14 @@ interface StatusMeta {
     
     /** [min, max] turns rolled on application; null = until cured / floor end. */
     duration: [number, number] | null;
+    /**
+     * The state also ends as its holder's own next turn starts (`canAct`),
+     * with its `expireMsg`, whether or not that turn is then taken: Shell
+     * Trap's trap, which holds "that turn" only (doc 83 §3.15), and Glaive
+     * Rush's Wide Open, which lasts "until the user's next turn" (§3.11).
+     * `duration` is then only the bound for a holder that never gets one.
+     */
+    endsAtOwnTurn?: boolean;
     /** Types that can never receive this status. */
     immuneTypes: TypeName[];
     /**
@@ -478,9 +511,11 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         glyph: '👻',
         icon: 'Skull_DarkBlue.None',
         major: false,
-        duration: [BALANCE.curseTurns, BALANCE.curseTurns],
+        duration: [BALANCE.curseTurns.min, BALANCE.curseTurns.max],
         immuneTypes: [],
-        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        // One beat at most, and none when the halved length is shorter than
+        // the cadence (`curseBossMaxHpFraction` sizes that beat).
+        bossMaxTurns: BALANCE.curseEveryTurns,
         applyMsg: msg('dungeon.log.status.curse.applied'),
         expireMsg: msg('dungeon.log.status.curse.expired'),
     },
@@ -799,6 +834,24 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.metalBurst.applied'),
         expireMsg: msg('dungeon.log.status.metalBurst.expired'),
     },
+    // Shell Trap (doc 83 §3.15): the fourth reactive state, laid until the
+    // holder's next turn. A physical hit from a foe next to it springs it
+    // (`CombatResolver.reflectDamage`), and the holder answers with Shell
+    // Trap itself, once (`TurnEngine.answerTraps`). Beneficial for the
+    // same reason as the three above.
+    shellTrap: {
+        label: 'Shell Trap',
+        glyph: '🐢',
+        icon: 'Sword_Shield_Tan.None',
+        major: false,
+        beneficial: true,
+        duration: [...REACTIVE_STATE_RULES.shellTrap.turns],
+        endsAtOwnTurn: true,
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.shellTrap.applied'),
+        expireMsg: msg('dungeon.log.status.shellTrap.expired'),
+    },
 
     // ─── The self and team states (dungeon moves 1/2) ───
     // Each is the EoS status its move gives, cast on the user or its team,
@@ -1057,6 +1110,70 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.charged.applied'),
         expireMsg: msg('dungeon.log.status.charged.expired'),
     },
+
+    // ─── Throat Chop (doc 83 §3.11, #7114) ───
+    // Laid by a landed Throat Chop. Its holder cannot use a sound-based move
+    // (`isSoundMove`), which `canEntityUseMove` refuses as Heal Block refuses
+    // a heal move, so the menu grays the slot. An affliction: a Wonder Tile,
+    // a Heal Seed or a team cure takes it off.
+    throatChop: {
+        label: 'Throat Chop',
+        glyph: '🤐',
+        // A chop, in the Dark type's blue.
+        icon: 'Fist_DarkBlue.None',
+        major: false,
+        duration: [BALANCE.throatChopTurns, BALANCE.throatChopTurns],
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.throatChop.applied'),
+        expireMsg: msg('dungeon.log.status.throatChop.expired'),
+    },
+
+    // ─── Wide Open (doc 83 §3.11) ───
+    // Glaive Rush's drawback, laid on its own user when the move lands
+    // (`MoveMechanicFields.selfStatus`). Until the holder's next turn every
+    // strike on it skips the accuracy roll (`strikeIsSureHit`) and deals
+    // `BALANCE.wideOpenDamageScalar` times the damage (`wideOpenScalarFor`).
+    wideOpen: {
+        label: 'Wide Open',
+        glyph: '🎯',
+        // An alarm over the holder: open to every strike. A 16-px sheet no
+        // other row wears (the Exposed_* sheets are 8 px, too small).
+        icon: 'Exclaim_Purple.None',
+        major: false,
+        // A price the holder pays, not a boon it holds: an affliction, as a
+        // recharge is. Timed, so a Wonder Tile, a Heal Seed or a team cure
+        // takes it off, and Hex and Guts read it as any affliction.
+        duration: [BALANCE.wideOpenTurns, BALANCE.wideOpenTurns],
+        endsAtOwnTurn: true,
+        // A boss keeps the whole bound: halved, it would end at the close of
+        // the round that laid it, before the team's next move.
+        bossFullDuration: true,
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.wideOpen.applied'),
+        expireMsg: msg('dungeon.log.status.wideOpen.expired'),
+    },
+
+    // ─── Grounded (doc 83 §3.11) ───
+    // Smack Down's and Thousand Arrows' top-level `smackdown` volatile, on
+    // every landed hit. The holder is on the ground for `isGrounded` and the
+    // damage calc (`defenderGrounded`): a Flying type takes Ground moves at
+    // the chart's neutral, a Levitate holder takes them at all, and a Magnet
+    // Rise comes down (`supersededBy`). Refused on a body that does not fly
+    // or float (`statusRefused`). Where it may WALK does not change: a flier
+    // over water or a chasm is never stranded there.
+    grounded: {
+        label: 'Grounded',
+        glyph: '⬇️',
+        // Knocked down: the brown (earth) arrow no other row wears.
+        icon: 'Arrow_Down_Brown.None',
+        major: false,
+        // A foe's doing, so an affliction: timed, a Wonder Tile or a Heal
+        // Seed takes it off, and Hex and Guts read it as any affliction.
+        duration: [BALANCE.groundedTurns, BALANCE.groundedTurns],
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.grounded.applied'),
+        expireMsg: msg('dungeon.log.status.grounded.expired'),
+    },
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -1195,6 +1312,7 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     counter: FREE,
     mirrorCoat: FREE,
     metalBurst: FREE,
+    shellTrap: FREE,
     enduring: FREE,
     focusEnergy: FREE,
     aquaRing: FREE,
@@ -1219,6 +1337,13 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     slip: FREE,
     // Charged powers up a move (`chargedPowerScalar`); it takes no action.
     charged: FREE,
+    // Throat Chop shuts the sound moves through `canEntityUseMove`
+    // (`isThroatChopped`); every other action is left alone.
+    throatChop: FREE,
+    // Wide Open only changes what strikes on the holder do; it takes no action.
+    wideOpen: FREE,
+    // Grounded only changes what Ground moves do to the holder; it takes no action.
+    grounded: FREE,
 };
 
 /**
@@ -1354,8 +1479,8 @@ export function isRecovering(entity: DungeonEntity, type: StatusType): boolean {
 /**
  * One damage-over-time rule: `damage` HP on tick `firstTurn` of the state's
  * own counter, then every `everyTurns` ticks after it. Leaving `firstTurn`
- * out puts the first beat on tick `everyTurns`, so burn and nightmare wait a
- * whole period, while the EoS poisons hit at the end of the next turn
+ * out puts the first beat on tick `everyTurns`, so nightmare waits a
+ * whole period, while the EoS poisons and burn hit at the end of the next turn
  * (`BALANCE.statusDot`).
  */
 export interface DotRule {
@@ -1702,6 +1827,15 @@ export function isHealBlocked(entity: DungeonEntity): boolean {
 }
 
 /**
+ * Throat Chop (doc 83 §3.11, #7114): its holder cannot use a sound-based
+ * move. Asked by `canEntityUseMove` with `isSoundMove` (move-support.ts), so
+ * the menu grays the slot and the cast is refused, as Heal Block's are.
+ */
+export function isThroatChopped(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'throatChop');
+}
+
+/**
  * Destiny Bond (dungeon moves 2/2, EoS): every body `caster` has linked —
  * each one holds a `destinyBond` whose `sourceId` is the caster. Read by
  * `CombatResolver.shareDestinyBond` whenever the caster takes move damage.
@@ -1787,7 +1921,17 @@ export function statusTraversal(entity: Pick<DungeonEntity, 'stats' | 'statuses'
  * the same shape the damage calc's own 0× effectiveness already prints.
  */
 export function floatsOverGround(entity: DungeonEntity, moveType?: string): boolean {
-    return moveType === 'Ground' && hasStatus(entity, 'magnetRise');
+    return moveType === 'Ground' && hasStatus(entity, 'magnetRise') && !isHeldDown(entity);
+}
+
+/**
+ * Grounded (Smack Down, Thousand Arrows, doc 83 §3.11): the holder is on the
+ * ground whatever its type, ability or Magnet Rise. `isGrounded` reads it for
+ * the floor's rules, `floatsOverGround` for Magnet Rise, and the damage calc
+ * through `defenderGrounded` for Levitate and a Flying type.
+ */
+export function isHeldDown(entity: Pick<DungeonEntity, 'statuses'>): boolean {
+    return entity.statuses?.some(s => s.type === 'grounded') === true;
 }
 
 /**
@@ -1848,6 +1992,24 @@ export function isCharged(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'charged');
 }
 
+/**
+ * Wide Open (Glaive Rush, doc 83 §3.11): until the holder's next turn, every
+ * strike on it is a sure hit (`strikeIsSureHit`) and deals
+ * `wideOpenScalarFor` times the damage.
+ */
+export function isWideOpen(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'wideOpen');
+}
+
+/**
+ * The factor a strike on `target` deals for Wide Open: `BALANCE.
+ * wideOpenDamageScalar` on a Wide Open body, 1 on any other. The damage
+ * layer (`landedDamage`'s `wideOpenScalar`) applies it after the screens.
+ */
+export function wideOpenScalarFor(target: DungeonEntity): number {
+    return isWideOpen(target) ? BALANCE.wideOpenDamageScalar : 1;
+}
+
 /** Lucky Chant (EoS): no critical hit lands on the holder. */
 export function blocksIncomingCrits(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'luckyChant');
@@ -1895,6 +2057,37 @@ function isItemImmune(entity: DungeonEntity, type: StatusType): boolean {
 }
 
 /**
+ * Explorers of Sky's one-slot statuses that this table models (doc 06
+ * §3.12). Sky's `statuses` struct (pmdsky-debug) keeps each of these
+ * families in ONE field, so a Pokémon holds at most one of a family, and a
+ * new one written into the field replaces the one already there:
+ *
+ *  - `blinded_class_status`: Blinker, Cross-Eyed, Eyedrops, Dropeye, in
+ *    that order. Cross-Eyed and Eyedrops are not modeled, so the row here
+ *    is Blinker and Dropeye.
+ *  - `invisible_class_status`: Invisible, Transformed, Mobile, Slip, in
+ *    that order. Transformed and Mobile are not modeled, so the row here
+ *    is Invisible and Slip.
+ *
+ * The same status again is still refused (`statusRefused`'s "already up"),
+ * as Sky's inflict routines log "already" for the value the field holds.
+ * A family member that IS refused (an immunity, a boss's block) leaves the
+ * one already there alone. The replaced state comes off quietly: the new
+ * state's own line is the news, as with Nightmare over a sleep.
+ * (Y-Ray Specs blindness is derived from the hand, not a status, so it
+ * sits outside the slot.)
+ */
+export const STATUS_SLOTS: readonly (readonly StatusType[])[] = [
+    ['blinker', 'dropeye'],
+    ['invisible', 'slip'],
+];
+
+/** The one-slot family `type` belongs to (`STATUS_SLOTS`), if any. */
+export function statusSlotOf(type: StatusType): readonly StatusType[] | undefined {
+    return STATUS_SLOTS.find(slot => slot.includes(type));
+}
+
+/**
  * The sleeps a new `type` would take off its holder rather than be refused
  * by. Nightmare is the one major that lands ON a sleeper: a bad dream is
  * something that happens to somebody already asleep, and both of its
@@ -1906,11 +2099,19 @@ function isItemImmune(entity: DungeonEntity, type: StatusType): boolean {
  * reason read the other way round: it takes the sleep (or the drowsiness)
  * OFF, which is how Uproar wakes a room. Being minor, it can never be
  * refused by the one-major check, so only the refusals before it matter.
- * Nothing else in the table supersedes anything.
+ *
+ * The third case is a one-slot family (`STATUS_SLOTS`): Dropeye takes a
+ * Blinker off and Blinker a Dropeye, Slip takes Invisible off and Invisible
+ * Slip. Nothing else in the table supersedes anything.
  */
 function supersededBy(entity: DungeonEntity, type: StatusType): StatusType[] {
+    // Smack Down brings a Magnet Rise floater down (doc 83 §3.11), as the
+    // main series' Smack Down ends Magnet Rise.
+    if (type === 'grounded') return hasStatus(entity, 'magnetRise') ? ['magnetRise'] : [];
     if (type === 'nightmare') return SLEEP_STATUSES.filter(s => s !== 'nightmare' && hasStatus(entity, s));
     if (type === 'sleepless') return SLEEPLESS_BLOCKS.filter(s => hasStatus(entity, s));
+    const slot = statusSlotOf(type);
+    if (slot) return slot.filter(s => s !== type && hasStatus(entity, s));
     return [];
 }
 
@@ -1931,7 +2132,8 @@ function bossAdmits(entity: DungeonEntity, type: StatusType): boolean {
  *
  * Checks, in order: the states with a rule of their own (Attract's gender,
  * a seed with no seeder, a Disable naming no move, Foresight on a
- * non-Ghost), Sleepless, type immunity (which a Corrosion `source` passes
+ * non-Ghost, Smack Down on a body that neither flies nor floats, Magnet Rise
+ * on a Grounded one), Sleepless, type immunity (which a Corrosion `source` passes
  * for poison), the boss block, held-item, ability
  * and IQ immunity, a team veil (Sweet Veil, Aroma Veil, Flower Veil, on the
  * body or a teammate near it), Safeguard (majors only: Yawn lands, its
@@ -1968,6 +2170,11 @@ export function statusRefused(
     // said the opposite of what it means (the immune list is a blocklist,
     // and this is the one state with an allow-list of exactly one type).
     if (type === 'exposed' && !entity.stats.types.includes('Ghost')) return true;
+    // Grounded (Smack Down) holds a flier or a floater on the ground, so a
+    // body already standing there has nothing to lose (doc 83 §3.11). And a
+    // body held down cannot rise on Magnet Rise until it lets go.
+    if (type === 'grounded' && !isAloft(entity)) return true;
+    if (type === 'magnetRise' && isHeldDown(entity)) return true;
     // Sleepless: the whole sleep slot is taken (see SLEEPLESS_BLOCKS).
     if (SLEEPLESS_BLOCKS.includes(type) && isSleepless(entity)) return true;
     // Just woke, or just shook off a paralysis (RECOVERY_GUARDS).
@@ -2067,9 +2274,10 @@ export class StatusEngine {
         if (statusRefused(entity, type, source, data, this.getWeather?.(), this.getFloorBodies?.())) return refuse();
 
         entity.statuses ??= [];
-        // Nightmare and Sleepless take the sleep they supersede OFF (see
-        // `supersededBy`), only now that nothing refused them, so a refusal
-        // never costs the victim the sleep it already had.
+        // Nightmare and Sleepless take the sleep they supersede OFF, and a
+        // one-slot status the other member of its slot (see `supersededBy`),
+        // only now that nothing refused them, so a refusal never costs the
+        // holder the state it already had.
         const superseded = supersededBy(entity, type);
         for (const slept of superseded) this.remove(entity, slept);
         if (type === 'sleepless' && superseded.length > 0) {
@@ -2447,7 +2655,7 @@ export class StatusEngine {
                 damage: this.cadenceDamage(
                     status,
                     BALANCE.curseEveryTurns,
-                    scaleTickDamage(BALANCE.curseDamage, scale),
+                    scaleTickDamage(curseBeatDamage(entity), scale),
                     d =>
                         addMessage?.('dungeon.log.status.curse.sapping', {
                             name: who(entity),
@@ -2504,7 +2712,7 @@ export class StatusEngine {
                 damage: this.cadenceDamage(
                     status,
                     BALANCE.bindEveryTurns,
-                    scaleTickDamage(BALANCE.bindDamage, scale),
+                    scaleTickDamage(bindBeatDamage(entity), scale),
                     d =>
                         addMessage?.('dungeon.log.status.bind.squeezed', {
                             name: who(entity),
@@ -2553,6 +2761,12 @@ export class StatusEngine {
         // guard waits for (RECOVERY_GUARDS). No draw.
         if (entity.stats.statusRecovery) entity.stats.statusRecovery = undefined;
         if (getStatuses(entity).length === 0) return true;
+        // A state that holds until this turn (Shell Trap's trap, Glaive
+        // Rush's Wide Open) ends here, whether or not the turn is then
+        // taken. No draw.
+        for (const type of getStatuses(entity).map(s => s.type).filter(t => STATUS_META[t].endsAtOwnTurn)) {
+            this.cure(entity, type, addMessage);
+        }
         for (const [type, rule] of TURN_RULES) {
             if (!hasStatus(entity, type)) continue;
             const turn = rule.turn!;

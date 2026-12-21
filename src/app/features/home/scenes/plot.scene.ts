@@ -129,7 +129,8 @@ import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
 import type { FriendAreaSlug } from '../../../shared/lib/camp-housing/camps.config';
 import type { ZoneSceneData } from '../../../core/scenes/district-kit/zone-scene-data';
 import type { HomeVisitResult } from '../ui/dialog/home-visit-dialog/home-visit-dialog.component';
-import type { HomeResidentSnap } from '../../../shared/lib/home-snapshot/home-snapshot';
+import { residentLook, type HomeResidentSnap } from '../../../shared/lib/home-snapshot/home-snapshot';
+import type { AccessoryLook } from '../../../shared/config/accessories.config';
 import { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
 import { ParticleLoaderService } from '../../dungeon/lib/particle/particle-loader.service';
 import type { ParticleInstance } from '../../dungeon/lib/particle/particle-loader.service';
@@ -6627,7 +6628,9 @@ export class PlotScene extends DistrictScene {
     private async spawnResidents(room: RoomLayout): Promise<void> {
         if (this.lotView()) return;
         const visit = this.stagingGeneration;
-        let residents: { id: string; species: string; shiny: boolean; coat: SpriteVariant; label?: string }[];
+        // `look` is a visited resident's, off the host's snapshot; an owned
+        // resident's is read from its saved appearance as it is staged.
+        let residents: { id: string; species: string; shiny: boolean; coat: SpriteVariant; label?: string; look?: AccessoryLook }[];
         const visited = this.visits.snapshot();
         if (visited) {
             // A visited house's people arrive as SPECIES, never as roster
@@ -6635,7 +6638,12 @@ export class PlotScene extends DistrictScene {
             // roster, and the picture does not need it to.
             residents = visited.residents.map((snap, index) => {
                 const resident = residentFromSnap(snap, index);
-                return { ...resident, coat: spriteVariantFor({ species: resident.species, shiny: resident.shiny }) };
+                return {
+                    ...resident,
+                    coat: spriteVariantFor({ species: resident.species, shiny: resident.shiny }),
+                    // What it wears and its nudges, as the host has them (parent #7316).
+                    look: residentLook(snap),
+                };
             });
         } else {
             try {
@@ -6660,7 +6668,7 @@ export class PlotScene extends DistrictScene {
             const cell = cells[index];
             if (!cell) break;
             try {
-                const accessoryIds = visited ? [] : await this.appearance.get(entry.id);
+                const look = entry.look ?? await this.appearance.getLook(entry.id);
                 if (!this.scene.isActive() || visit !== this.stagingGeneration) return;
                 const spriteInfo = getPMDSpriteInfo(entry.species);
                 const manager = await this.pokemonLoader.loadPokemon(
@@ -6680,7 +6688,7 @@ export class PlotScene extends DistrictScene {
                 if (!manager || !this.houseOpen || this.residentSprites.has(entry.id)) continue;
                 const world = cellToWorld(this.houseOrigin, cell.x, cell.y);
                 const driver = new PMDAnimationDriver(this, manager);
-                driver.setAccessories(accessoryIds);
+                driver.setAccessories(look.ids, look.fit);
                 const sprites = driver.initSprites(world.x + CELL_PX / 2, world.y + CELL_PX / 2);
                 driver.ensureAnimations();
                 this.idleResident(driver, 'down');

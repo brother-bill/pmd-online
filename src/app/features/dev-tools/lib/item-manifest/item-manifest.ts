@@ -432,7 +432,20 @@ export function buildItemManifest(
             };
             return entry;
         })
+        .filter(isObtainableOrMeantToBe)
         .sort(byKey);
+}
+
+/**
+ * Explorers of Sky's exclusive items (doc 88 §8 EX-1a) have registry rows
+ * before anything hands them out: chambers, jobs, appraisal and the Swap
+ * Shop are EX-2 to EX-5. Until a source gives one, it stays out of the
+ * manifest, as it stays out of the wiki and the site, rather than reading
+ * as a row somebody forgot. One a source does give (an egg item handed over
+ * at a hatch) is in, like any other item.
+ */
+function isObtainableOrMeantToBe(entry: ManifestEntry): boolean {
+    return !(entry.kind === 'item' && entry.group === 'exclusive' && entry.sources.length === 0);
 }
 
 /** The tallies the generator prints and the JSON's head carries. */

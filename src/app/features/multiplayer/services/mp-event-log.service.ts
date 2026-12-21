@@ -45,7 +45,7 @@ import {
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { PARTY_SIGNALING_RELAYS } from '../config/signaling.config';
 import { SignalingClock, type SignalingSocket } from '../lib/signaling-clock';
-import type { LinkUpkeepSink } from '../lib/peer-link-upkeep';
+import type { LinkDropRestartEvent, LinkUpkeepSink } from '../lib/peer-link-upkeep';
 
 /** Round trips kept per peer for `summary()` — the party service keeps as many. */
 const RTT_SAMPLES_KEPT = 12;
@@ -85,6 +85,18 @@ export const connectionFailedMessage = (category: JoinFailureCategory): string =
 /** The message of a link drop's report: one Sentry issue per cause. */
 export const linkDroppedMessage = (cause: LinkDropCause): string => `Party link dropped: ${cause}`;
 
+/**
+ * The message of a link's report when a drop restart (`peer-link-upkeep.ts`)
+ * had it connected again before Trystero closed it: a drop that never
+ * became one. Its `past_close` tag says whether the link was down past
+ * Trystero's own close (`TRYSTERO_DISCONNECTED_CLOSE_MS`), which is what
+ * makes it a drop the last read would have counted (doc 49 §7.6.4 (c)).
+ */
+export const LINK_HELD_MESSAGE = 'Party link held: ice-restart';
+
+/** Trystero 0.26 closes a link this long after ICE reads `disconnected` (`peer.mjs`, `disconnectedCloseDelayMs`). */
+export const TRYSTERO_DISCONNECTED_CLOSE_MS = 5_000;
+
 /** Every `LinkDropCause`, so a report's drop counts always list all of them. */
 export const DROP_CAUSES: readonly LinkDropCause[] = ['graceful', 'ice-disconnected', 'ice-failed', 'unbound', 'stalled'];
 
@@ -120,6 +132,10 @@ interface PendingLinkDrop {
     migrationMs: number | null;
     /** Party peers still linked right after this one left. */
     peersLeft: number;
+    /** A drop restart was tried on the link before it closed (`tried`), or none was (`none`). */
+    restart: 'tried' | 'none';
+    /** Whether the page was hidden when the link went (`page`). */
+    page: 'hidden' | 'visible';
     timer: ReturnType<typeof setTimeout>;
 }
 
@@ -147,6 +163,8 @@ export interface PartyLinkLost {
     cause: LinkDropCause;
     /** Party peers still linked right after this one left. */
     peersLeft: number;
+    /** A drop restart was tried on the link before it closed (`peer-link-upkeep.ts`). */
+    restart: 'tried' | 'none';
 }
 
 /**
@@ -595,6 +613,7 @@ export class MpEventLogService {
         this.linkSnapshots.delete(peerId);
         this.endFallbackLink(peerId);
         const cause: LinkDropCause = this.stalledLinks.delete(peerId) ? 'stalled' : linkDropCause(snapshot ?? fallback);
+        const restart = this.dropRestarts.delete(peerId);
         this.dropCounts[cause] += 1;
         this.linkConnections.delete(peerId);
         this.health.forget(alias);
@@ -610,10 +629,51 @@ export class MpEventLogService {
             recoveredMs: null,
             migrationMs: null,
             peersLeft: this.linkedPeers.size,
+            restart: restart ? 'tried' : 'none',
+            page: this.pageHidden ? 'hidden' : 'visible',
             timer: setTimeout(() => this.reportLinkDrop(peerId), BALANCE.partyLinkRecoverWindowMs),
         });
         this.push({ room: 'party', dir: 'sys', kind: 'link-drop', peer: alias, detail: cause });
-        if (cause !== 'graceful') this.onLinkLost?.({ cause, peersLeft: this.linkedPeers.size });
+        if (cause !== 'graceful') this.onLinkLost?.({ cause, peersLeft: this.linkedPeers.size, restart: restart ? 'tried' : 'none' });
+    }
+
+    /**
+     * A drop episode's step on a party link (`peer-link-upkeep.ts`). `tried`
+     * marks the link, so its drop, if it comes, is tagged `restart:tried`.
+     * `held` is the link connected again before Trystero closed it: no drop
+     * is ever recorded for it, so it is reported on its own
+     * (`LINK_HELD_MESSAGE`), with how long it was down and whether that was
+     * past Trystero's close. A warning, not `info`, on purpose: an `info`
+     * degradation is never an event, and this one has to be counted on the
+     * same budget as the drops it stands beside (`expected-network.ts`). A connection no admitted
+     * peer is bound to (still pairing, or refused) is logged only.
+     */
+    private noteDropRestart(pc: object, event: LinkDropRestartEvent): void {
+        const peerId = this.pcPeers.get(pc);
+        const linked = peerId !== undefined && this.linkedPeers.has(peerId);
+        const peer = peerId !== undefined ? this.aliases.alias(peerId) : (this.pcLabels.get(pc) ?? 'pc?');
+        if (event.kind === 'tried') {
+            if (linked) this.dropRestarts.add(peerId);
+            this.push({ room: 'party', dir: 'sys', kind: 'link-restart', peer, detail: `tried by=${event.by}` });
+            return;
+        }
+        const down = durationBucket(event.downMs);
+        const pastClose = event.downMs >= TRYSTERO_DISCONNECTED_CLOSE_MS;
+        this.push({ room: 'party', dir: 'sys', kind: 'link-held', peer, detail: `down=${down}${pastClose ? ' past-close' : ''}` });
+        if (!linked) return;
+        this.dropRestarts.delete(peerId);
+        const route = this.routes.get(peer) ?? 'unknown';
+        this.crashReports.captureDegradation(CONNECTIVITY_WHERE, LINK_HELD_MESSAGE, {
+            route,
+            turn: this.lastTurn ?? 'none',
+            down_ms: down,
+            past_close: pastClose ? 'yes' : 'no',
+            page: this.pageHidden ? 'hidden' : 'visible',
+            peers: String(this.linkedPeers.size),
+            ...turnReportTags({ offered: this.turnPresent, route, intent: (this.currentAttempt ?? this.endedAttempt)?.intent ?? null, account: this.lastAccount }),
+            ...this.tagFact(),
+            transport: routeTransport(route),
+        });
     }
 
     private endFallbackLink(peerId: string): void {
@@ -673,6 +733,8 @@ export class MpEventLogService {
             was_host: drop.wasHost ? 'yes' : 'no',
             ...(drop.wasHost ? { migration_ms: drop.migrationMs === null ? 'none' : durationBucket(drop.migrationMs) } : {}),
             peers: String(drop.peersLeft),
+            restart: drop.restart,
+            page: drop.page,
             ...turnReportTags({ offered: drop.offered, route: drop.route, intent: drop.intent, account: drop.account }),
             ...this.tagFact(),
         };
@@ -776,7 +838,12 @@ export class MpEventLogService {
     readonly linkUpkeepSink: LinkUpkeepSink = {
         report: (pc, detail, route, relayProtocol) =>
             this.notePeerConnection(pc, route ? { kind: 'ice-restart', detail, route, relayProtocol } : { kind: 'ice-restart', detail }),
+        dropRestart: (pc, event) => this.noteDropRestart(pc, event),
     };
+    /** Linked peers whose current link had a drop restart tried (by this side's offer, or its ask). */
+    private readonly dropRestarts = new Set<string>();
+    /** The page was hidden at its last lifecycle entry (`page`). */
+    private pageHidden = false;
     private readonly pcSink: PeerConnectionSink = {
         observing: pc => this.watched.has(pc),
         scope: () => this.currentAttempt ?? (this.attemptOrdinal === 0 ? this : null),
@@ -1005,6 +1072,7 @@ export class MpEventLogService {
             this.linkSnapshots.clear();
             for (const peer of [...this.fallbackLinks.keys()]) this.endFallbackLink(peer);
             this.stalledLinks.clear();
+            this.dropRestarts.clear();
         }
         else if (kind === 'peerJoin' && extra.peer) this.notePeerAdmitted(extra.peer);
         else if (kind === 'peerLeave' && extra.peer) this.noteLinkDrop(extra.peer);
@@ -1167,6 +1235,7 @@ export class MpEventLogService {
 
     /** The page lifecycle: `hidden`, `visible`, `pagehide persisted=true`. */
     page(detail: 'hidden' | 'visible' | `pagehide persisted=${boolean}`): void {
+        if (detail === 'hidden' || detail === 'visible') this.pageHidden = detail === 'hidden';
         this.push({ room: 'party', dir: 'sys', kind: 'page', detail });
     }
 

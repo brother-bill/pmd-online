@@ -128,6 +128,11 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     // powerful it will be"); Power Trip is the same move in Dark.
     storedpower: { damageRule: 'raised-user' },
     powertrip: { damageRule: 'raised-user' },
+    // +50 power for each hit its user has taken, at most 350 after six (the
+    // main series'). "During the battle" is the floor (doc 83 §3.2, by §4.2's
+    // conversion of a battle rule into a floor rule). No Mystery Dungeon game
+    // has it.
+    ragefist: { damageRule: 'hits-taken' },
     // The user's primary type (main series; no Mystery Dungeon game has it).
     revelationdance: { damageRule: 'user-type' },
     // Fixed damage (pmd-move-power.ts `FIXED_DAMAGE`), read off the real
@@ -181,6 +186,15 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     avalanche: { damageRule: 'resolver' }, // the Bide status (EoS)
 
     punishment: { pmdPower: 60, damageRule: 'punishment' }, // main series with no boosts; EoS adds them to Attack and ignores boosted Defense
+
+    // Fury Cutter strikes twice, as in every Mystery Dungeon game from Rescue
+    // Team to Explorers (`EOS_HITS` in move-rules/multi-hit.ts), not once
+    // with the main series' doubling on a consecutive use. The dex's 40 is
+    // that single strike's power, so each of the two strikes takes 20: one
+    // use deals what one strike did before it struck twice. Explorers' own
+    // power bars put it there too, below Double Kick's and Twineedle's
+    // strikes (Fury Cutter 2 a strike, Double Kick and Twineedle 6).
+    furycutter: { pmdPower: 20 },
 
     // ─── Particles for common melee (ranges come from canon/classifier) ───
     tackle: { particleKey: 'Hit_Neutral' },
@@ -817,6 +831,15 @@ export const PMD_VARIABLE_DAMAGE = {
      */
     raisedUserPowerPerStep: 20,
     raisedUserMaxStepsPerStat: 6,
+    /**
+     * Rage Fist, which no Mystery Dungeon game has: the main series' +50
+     * power for each time a damaging move hit the user, on the dex's 50, up
+     * to 350 after six hits. The hits are the floor's
+     * (`EntityStats.hitsTaken`), the dungeon's reading of "during the
+     * battle" (doc 83 §3.2).
+     */
+    hitsTakenPowerPerHit: 50,
+    hitsTakenMaxHits: 6,
     /**
      * Heavy Slam and Heat Crash, which EoS never had: the Mystery Dungeon
      * games that have them read both weights (Bulbapedia: "the lighter the

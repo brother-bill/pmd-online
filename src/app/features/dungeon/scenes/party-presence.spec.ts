@@ -372,6 +372,22 @@ describe('reconciling ghosts with the teammates on this floor', () => {
         expect(ghost.direction).toBe('left');
         expect(driver.setAccessories).toHaveBeenCalledOnce();
     });
+
+    it('dresses a ghost in the peer\'s look, nudges and all (parent #7316)', () => {
+        const clock = { now: 0 };
+        const { host } = makeHost();
+        const presence = new PartyPresence(host);
+        const { ghost, driver } = fakeGhost(clock);
+        presence.ghosts.set('peer-a', ghost);
+
+        presence.reconcile([peer({ accessories: 'straw-hat,sunglasses,hat_2_-1_b_r15,neck_1_1' })]);
+
+        // The neck token has no piece worn: dropped, as the session drops it.
+        expect(driver.setAccessories).toHaveBeenCalledExactlyOnceWith(
+            ['straw-hat', 'sunglasses'],
+            { hat: { x: 2, y: -1, rotation: 15, layer: 'behind' } },
+        );
+    });
 });
 
 describe('the per-frame drive', () => {

@@ -5,6 +5,7 @@ import { RxDBMigrationSchemaPlugin } from 'rxdb/plugins/migration-schema';
 import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
 import { validatedSaveStorage } from '../database/save-validation';
 import { saveCollections, tutorialSkipCompletedFlag, tutorialSkipGrantId } from '../database/database.service';
+import { localRows } from '../database/local-rows';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { TestBed } from '@angular/core/testing';
 import { from } from 'rxjs';
@@ -754,7 +755,7 @@ describe('skip-owned grants across actual background session rejection', () => {
             const grants = TestBed.inject(ItemGrantService);
             await save.setStoryFlag(tutorialSkipCompletedFlag('ac32da03-cc66-4d8c-8f93-8820b31bfd64'));
             const collections = await db.collections();
-            await collections.pmdPendingGrants.insert({
+            await localRows(collections.pmdLocal, 'grant').insert({
                 id, itemId: 'oran_berry', qty: 2, status: 'queued',
                 createdAt: new Date().toISOString(), source: 'loot',
             });
