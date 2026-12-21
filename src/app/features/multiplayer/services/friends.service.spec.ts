@@ -91,6 +91,28 @@ describe('FriendsService canonical account API', () => {
         expect(service.consumeOutcome()).toBeNull();
     });
 
+    it('moves friendIds only when who is on the list changes, and reads it unknown for another account', async () => {
+        const seen: (readonly number[] | null)[] = [];
+        const record = () => {
+            const ids = service.friendIds();
+            if (seen.at(-1) !== ids) seen.push(ids);
+        };
+        record();
+        friends = { friends: [{ ...friend, userId: 3 }, friend] };
+        await refreshed();
+        record();
+        // The same people again, in another order: the same value, not a new one.
+        friends = { friends: [friend, { ...friend, userId: 3 }] };
+        await refreshed();
+        record();
+        friends = { friends: [friend] };
+        await refreshed();
+        record();
+        expect(seen).toEqual([null, [2, 3], [2]]);
+        switchAccount(4);
+        expect(service.friendIds()).toBeNull();
+    });
+
     it('parses canonical player cards and refreshes a reverse request into mutual friendship', async () => {
         requests = { incoming: [request], outgoing: [] };
         await refreshed();

@@ -1,4 +1,4 @@
-import { WORLD_PROTOCOL_VERSION, WORLD_REGION_ROOMS, mulberry32, type WorldRoomKey } from '@singularity/pmd-contracts';
+import { WORLD_FRIENDS_TOKEN_MAX_CHARS, WORLD_PROTOCOL_VERSION, WORLD_REGION_ROOMS, mulberry32, type WorldRoomKey } from '@singularity/pmd-contracts';
 import type { DataPayload } from 'trystero';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FakeWorldSocket as FakeSocket, fakeCafeState } from '../../../../testing/fake-world-socket';
@@ -374,6 +374,115 @@ describe('WorldRoom (doc 50 §7)', () => {
             await h.openIn('hub', [{ id: 'alice', d: ALICE }]);
             await h.room.leave();
             expect(h.room.report('alice', 'mean words')).toBe(false);
+        });
+    });
+
+    describe('Friends chat (doc 84 §4)', () => {
+        it('sends the friends token with the open bit, past WORLD_MAX_FRAME_BYTES up to the friends frame cap', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            expect(h.room.sendFriends('f.tok.en', true)).toBe(true);
+            expect(h.room.sendFriends('f.tok.en', false)).toBe(true);
+            expect(h.socket().framesOf('friends')).toEqual([
+                { t: 'friends', token: 'f.tok.en', open: 1 },
+                { t: 'friends', token: 'f.tok.en', open: 0 },
+            ]);
+            // A full token (every friend and every block) does not fit an ordinary frame.
+            const widest = 'x'.repeat(WORLD_FRIENDS_TOKEN_MAX_CHARS);
+            expect(h.room.sendFriends(widest, true)).toBe(true);
+            expect(h.socket().framesOf('friends').at(-1)).toEqual({ t: 'friends', token: widest, open: 1 });
+            // One the contract refuses never leaves.
+            expect(h.room.sendFriends('', true)).toBe(false);
+            expect(h.room.sendFriends(`${widest}x`, true)).toBe(false);
+            expect(h.socket().framesOf('friends')).toHaveLength(3);
+        });
+
+        it('sends a direct message by account id from no room too, Quick Chat or free text only', async () => {
+            const h = harness();
+            await h.openIn(null);
+            const quick = { k: 'q', p: 'greet.hello', t: '', ts: 1, seq: 1 };
+            const text = { k: 't', p: '', t: 'hi there', ts: 2, seq: 2 };
+            expect(h.room.sendDm('42', quick)).toBe(true);
+            expect(h.room.sendDm('42', text)).toBe(true);
+            expect(h.room.sendDm('42', { k: 'e', p: 'wave', t: '', ts: 3, seq: 3 })).toBe(false);
+            expect(h.room.sendDm('42', { k: 't', p: '', t: 'x'.repeat(141), ts: 4, seq: 4 })).toBe(false);
+            expect(h.room.sendDm('', quick)).toBe(false);
+            expect(h.socket().framesOf('dm')).toEqual([
+                { t: 'dm', to: '42', d: quick },
+                { t: 'dm', to: '42', d: text },
+            ]);
+        });
+
+        it('sends neither before welcome nor once the room has closed', async () => {
+            const h = harness();
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            expect(h.room.sendFriends('f.tok.en', true)).toBe(false);
+            expect(h.room.sendDm('42', { k: 'q', p: 'greet.hello', t: '', ts: 1, seq: 1 })).toBe(false);
+            h.socket().frame(WELCOME);
+            await h.room.leave();
+            expect(h.room.sendFriends('f.tok.en', true)).toBe(false);
+            expect(h.room.sendDm('42', { k: 'q', p: 'greet.hello', t: '', ts: 1, seq: 1 })).toBe(false);
+            expect(h.sockets[0].framesOf('friends')).toEqual([]);
+            expect(h.sockets[0].framesOf('dm')).toEqual([]);
+        });
+
+        it('reports a direct message by the sender’s account id', async () => {
+            const h = harness();
+            await h.openIn('hub');
+            expect(h.room.report({ from: '42' }, '  mean words  ')).toBe(true);
+            expect(h.room.report({ from: '' }, 'mean words')).toBe(false);
+            expect(h.socket().framesOf('report')).toEqual([{ t: 'report', from: '42', line: 'mean words' }]);
+        });
+
+        it('hands on a dm, a dmRe and friendsOnline, wherever we stand, and nothing before welcome', async () => {
+            const h = harness();
+            const dms: [string, unknown][] = [];
+            const unreachable: string[] = [];
+            const online: (readonly string[])[] = [];
+            h.room.onDm = (from, d) => dms.push([from, d]);
+            h.room.onDmUnreachable = to => unreachable.push(to);
+            h.room.onFriendsOnline = ids => online.push(ids);
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            const d = { k: 't', p: '', t: 'hi', ts: 1, seq: 1 };
+            h.socket().frame({ t: 'dm', from: '42', d });
+            h.socket().frame({ t: 'friendsOnline', ids: ['42'] });
+            expect(dms).toEqual([]);
+            expect(h.room.friendsOnline()).toEqual([]);
+
+            h.socket().frame(WELCOME);
+            h.room.setRoom(null, 'tiny-woods');
+            h.socket().frame({ t: 'dm', from: '42', d });
+            h.socket().frame({ t: 'dmRe', to: '43', r: 'unreachable' });
+            h.socket().frame({ t: 'friendsOnline', ids: ['42', '44'] });
+            // The same list again is no change.
+            h.socket().frame({ t: 'friendsOnline', ids: ['42', '44'] });
+            // An emote is not a direct message: the contract drops the frame.
+            h.socket().frame({ t: 'dm', from: '42', d: { k: 'e', p: 'wave', t: '', ts: 2, seq: 2 } });
+            expect(dms).toEqual([['42', d]]);
+            expect(unreachable).toEqual(['43']);
+            expect(h.room.friendsOnline()).toEqual(['42', '44']);
+            expect(online).toEqual([['42', '44']]);
+        });
+
+        it('empties friendsOnline when the socket drops, and when the room is left', async () => {
+            const h = harness();
+            const online: (readonly string[])[] = [];
+            h.room.onFriendsOnline = ids => online.push(ids);
+            await h.openIn('hub');
+            h.socket().frame({ t: 'friendsOnline', ids: ['42'] });
+            h.socket().drop();
+            expect(h.room.friendsOnline()).toEqual([]);
+            expect(online).toEqual([['42'], []]);
+
+            await vi.advanceTimersByTimeAsync(longestWait);
+            h.socket().open();
+            h.socket().frame(WELCOME);
+            h.socket().frame({ t: 'friendsOnline', ids: ['44'] });
+            expect(h.room.friendsOnline()).toEqual(['44']);
+            await h.room.leave();
+            expect(h.room.friendsOnline()).toEqual([]);
         });
     });
 

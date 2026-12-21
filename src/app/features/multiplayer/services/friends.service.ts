@@ -48,6 +48,17 @@ export class FriendsService {
         return this.current(state.owner) ? state : this.empty(this.owner());
     });
     readonly friends = computed(() => this.visible().friends);
+    /**
+     * The friends' account ids, ascending, or null while the list is unknown.
+     * It moves only when who is on the list changes, not on every read that
+     * lands the same people again: Friends chat fetches a new friends token
+     * on each move (doc 84 §4.1), and drops the local history of a friend
+     * who left the list (§4.4).
+     */
+    readonly friendIds = computed(
+        () => this.friends()?.map(friend => friend.userId).sort((a, b) => a - b) ?? null,
+        { equal: (a, b) => a === b || (a !== null && b !== null && a.length === b.length && a.every((id, i) => id === b[i])) },
+    );
     readonly incoming = computed(() => this.visible().incoming);
     readonly outgoing = computed(() => this.visible().outgoing);
     readonly loading = computed(() => this.visible().loading);
