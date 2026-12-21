@@ -528,9 +528,9 @@ export interface PeerPresence {
      * (the Town look's in town, the leader's in a dungeon), never patched by
      * a scene. Every ghost reads it through `peerSpriteVariant`, on the
      * peer's species and coat, so a look its species has no art for draws
-     * the usual colors. Party-only for now: not a `WORLD_PRESENCE_KEYS`
-     * entry until the world contract (pmd-contracts) lists it, so Zosma
-     * strangers see the usual colors.
+     * the usual colors. A `WORLD_PRESENCE_KEYS` entry too (pmd-contracts):
+     * a stranger's look is as public as its coat, so Zosma strangers see it
+     * once pmd-world runs that contract (until then the relay drops the key).
      */
     lk?: number;
     /**
