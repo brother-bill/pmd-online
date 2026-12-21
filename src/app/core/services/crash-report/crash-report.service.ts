@@ -331,7 +331,10 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    captured or the deduplicated paths took as the game's, whether or not
  *    the SDK is on, and repeats the dedupe did not re-send. Not the drops
  *    that are no fault (a foreign script, a cancelled cutscene, the
- *    browser's media refusals).
+ *    browser's media refusals). Beside them, every `warning` degradation
+ *    (`captureDegradation`: a stopped game loop, a blocked recovery), sent
+ *    or withheld by the budget: those are the "nothing happens" reports.
+ *    One row per warning, and never at the cost of an error's row.
  *
  * The player's issue report (doc 51 §6) is `captureFeedback`, on the same
  * project. `provideCrashReporting()` provides this class for the shared one,
@@ -372,7 +375,7 @@ export class CrashReportService extends SharedCrashReportService {
     });
     /** The expected-network kinds this session has already sent its one event for. */
     private readonly networkKindsSent = new Set<ExpectedNetworkKind>();
-    /** The latest errors, for the bug report (`recentErrors`). Per instance, never module state. */
+    /** The latest errors and handled warnings, for the bug report (`recentErrors`). Per instance, never module state. */
     private readonly recent = new RecentErrorRing({
         capacity: BALANCE.bugReport.recentErrors,
         messageChars: BALANCE.bugReport.recentErrorMessageChars,
@@ -436,9 +439,10 @@ export class CrashReportService extends SharedCrashReportService {
     }
 
     /**
-     * The newest `BALANCE.bugReport.recentErrors` errors, oldest first, for
-     * the bug report's diagnostics (#6342): when, where and the error's name
-     * and message, cut short. A copy, never persisted.
+     * The newest `BALANCE.bugReport.recentErrors` errors and handled
+     * warnings, oldest first, for the bug report's diagnostics (#6342): when,
+     * where and the error's name and message (a warning's message alone), cut
+     * short. Errors are kept before warnings. A copy, never persisted.
      */
     recentErrors(): readonly RecentClientError[] {
         return this.recent.list();
@@ -541,6 +545,10 @@ export class CrashReportService extends SharedCrashReportService {
      * as before when `admitDegradation` lets it through, with the budget's
      * tags added, and only a breadcrumb otherwise. `extra` (not searched on:
      * a stack, a long detail) rides on the event when one is sent.
+     *
+     * A `warning` is kept for the player's own bug report first
+     * (`recentErrors`), whatever the budget then says: its `where` and
+     * message only, never the tags or `extra`.
      */
     override captureDegradation(
         where: string,
@@ -549,6 +557,7 @@ export class CrashReportService extends SharedCrashReportService {
         level: 'warning' | 'info' = 'warning',
         extra?: Record<string, unknown>,
     ): void {
+        if (level === 'warning') this.recent.recordWarning(message, where);
         const admitted = this.admitDegradation(where, message, level);
         if (!admitted) return;
         this.degradationExtra = extra && Object.keys(extra).length ? extra : null;
