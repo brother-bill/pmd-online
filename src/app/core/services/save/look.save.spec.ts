@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { PmdRosterEntrySchema, PmdSaveBlobSchema } from '@singularity/pmd-contracts';
+import { PmdSaveBlobSchema } from '@singularity/pmd-contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRxDatabase, type RxJsonSchema } from 'rxdb';
 import { SaveService } from './save.service';
@@ -16,8 +16,8 @@ import { spriteVariantFor } from '../../../shared/lib/sprites/sprite-variant';
  * The look (schema v16): alt n of a Pokémon's SpriteCollab alternate colors,
  * picked at Chansey, absent for its usual colors. Through the real
  * `SaveService` it is a whole number or no key at all; through a REAL RxDB
- * it survives a reload. The cloud contract does not declare it yet, so it
- * stays on the device.
+ * it survives a reload, and the save blob carries it (pmd-contracts declares
+ * it since 2026-12-21), so a restore elsewhere shows the same colors.
  */
 const entry = (overrides: Partial<PmdRosterEntry> & { id: string }): PmdRosterEntry => ({
     species: 'Bulbasaur',
@@ -174,22 +174,15 @@ describe('the look in a real save', () => {
         await third.close();
     });
 
-    it('stays on this device for now: the save blob, cloud or file, does not carry it', async () => {
+    it('travels with the save blob, cloud or file, through the contract', async () => {
         quiet();
         const { db, save, close } = await boot(uniqueDbName('look-blob'));
         try {
             await (await db.collections()).pmdRoster.insert(entry({ id: 'bulb', partySlot: 0 }));
             await save.setLook('bulb', 1);
-            // Local for now, like `iqSkillsOff`: `PmdRosterEntrySchema`
-            // (pmd-contracts) does not declare `look`, and the blob holds what
-            // the contract does. When it declares it, this flips and the look
-            // travels with the cloud save; until then a restore elsewhere shows
-            // the usual colors, and never a malformed save.
-            expect(PmdRosterEntrySchema.shape).not.toHaveProperty('look');
             const exported = await TestBed.inject(SyncService).buildSaveBlob();
             const wire = PmdSaveBlobSchema.parse(JSON.parse(JSON.stringify(exported)));
-            expect(wire.roster.find(r => r.id === 'bulb')).not.toHaveProperty('look');
-            // The device's own save still has it.
+            expect(wire.roster.find(r => r.id === 'bulb')).toHaveProperty('look', 1);
             expect((await save.getRoster())[0].look).toBe(1);
         } finally {
             await close();
