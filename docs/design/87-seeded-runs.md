@@ -291,9 +291,9 @@ filed (§10.9).
   whose row's day is never reached has its row dropped before that day,
   never kept: 18 never shipped, and 20 shipped (build 2026.12.19+579d11c)
   while its row said 2026-12-23, so every live client refused the days
-  still pinned to 19 (#7345). Its row went, and 21 plays from 2026-12-23
-  (operator, 2026-12-20), a one-line date that may move to 2026-12-21 if the
-  deploy is live before that day's release (07:00 UTC). A released day is
+  still pinned to 19 (#7345). Its row went, and 21 plays from 2026-12-22
+  (operator, 2026-12-20), the game day after the owner's deploy on the
+  evening of 2026-12-21, New York time. A released day is
   never re-pinned. A tab still on 20 keeps its layout seeds through 21's
   first day, since the oldest live version is the day before's pin (§9.2.2).
 - **The build holds the deploy rule** (#7345). `pnpm run build`, the

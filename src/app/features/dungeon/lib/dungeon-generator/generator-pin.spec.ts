@@ -42,13 +42,11 @@ describe('the seeded-run generator pin', () => {
         expect(seededGeneratorVersionFor('2026-12-20')).toBe(19);
     });
 
-    it('plays generator 21 from 2026-12-23, or 2026-12-21 if the deploy beats that day (#7345)', () => {
-        // One line in pmd-contracts: the operator may move it to 2026-12-21
-        // if the deploy is live before 07:00 UTC that day, never earlier.
+    it('plays generator 21 from 2026-12-22, the game day after its deploy (#7345)', () => {
         const v21 = SEEDED_GENERATOR_PINS.find(pin => pin.version === 21);
-        expect(['2026-12-21', '2026-12-23']).toContain(v21?.fromDay);
+        expect(v21?.fromDay).toBe('2026-12-22');
         expect(seededGeneratorVersionFor(v21?.fromDay ?? '')).toBe(21);
-        expect(seededGeneratorVersionFor('2026-12-20')).toBe(19);
+        expect(seededGeneratorVersionFor('2026-12-21')).toBe(19);
         expect(seededGeneratorVersionFor('2026-12-24')).toBe(21);
     });
 });
