@@ -12,10 +12,15 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
  *
  * Called by `applyStageSteps` (moves, Defiant and its kin, Opportunist's
  * copy, abilities through `applyStatStages`), `applyStatStageDeltas` when it
- * has a context (a replicated hit, Retaliate, an enemy's replicated stages,
- * an owner applying its host-resolved strike), Anger Point, Belly Drum,
- * Motor Drive's level, the item writers (stat seeds, Quick Seed, All-Mach
- * Orb) and the trap writer.
+ * has a context (a replicated hit, Retaliate, an enemy's replicated stages),
+ * Anger Point, Belly Drum, Motor Drive's level, the item writers (stat
+ * seeds, Quick Seed, All-Mach Orb) and the trap writer.
+ *
+ * A party member's own strike is resolved on the floor host
+ * (`resolvePartyStrike`), which notes a raise on the mirror here and tells
+ * the owner so in `PeerSelfEffect.statsRose`. The owner reads that flag,
+ * never its `boosts` (`TurnEngine.applyOwnStrikeSelf`): a copy or a steal
+ * moves stages up too.
  *
  * Left out on purpose (doc 83 §3.11): Psych Up, the stage swaps,
  * Topsy-Turvy and Haze SET stages rather than raise them (Mist and Clear

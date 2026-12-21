@@ -1087,7 +1087,14 @@ Behavior (decided):
   member's mirror. A raise on the member's own game (an item, a trap) rides
   the member's next strike in the same round as `CombatSheet.statsRose`, and
   the host records it as it folds the sheet (`resolveHostedStrike`). A host
-  built before this ignores the field.
+  built before this ignores the field. A raise from the member's own strike
+  is the host's to note on the mirror as it resolves, and it says so in
+  `PeerSelfEffect.statsRose`. The member records the raise on its own engine
+  from that flag, never from `self.boosts`: a Psych Up copy or a Spectral
+  Thief steal moves stages up too, and on one screen neither counts
+  (#7114's party half, 2026-12-21). A host built before the flag sends
+  only `boosts`, so the member records nothing, and the host's own record
+  still has the raise.
 - **The Colosseum's pit** keeps the same record, by its own turn counter
   (`ColosseumSim`), so both moves work the same in a bout.
 

@@ -569,6 +569,17 @@ export interface PeerSelfEffect {
      * An older owner ignores it, and its next sheet says it holds its own.
      */
     ability?: string;
+    /**
+     * The strike RAISED one of the attacker's stats (doc 83 §3.11): the
+     * host's engine noted a raise on the mirror as it resolved
+     * (`noteStageRaises`). Absent when `boosts` only copied, swapped or stole
+     * stages (Psych Up, Spectral Thief), which set them rather than raise
+     * them. The owner notes the raise on its own engine only when this says
+     * so (`TurnEngine.applyOwnStrikeSelf`), so its next strike's
+     * `CombatSheet.statsRose` agrees with the host's record. A host built
+     * before this never sends it, and its own record already holds the raise.
+     */
+    statsRose?: true;
 }
 
 /** One swing of a resolved action: its particles, its sound, what it hit. */

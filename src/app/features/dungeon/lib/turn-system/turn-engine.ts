@@ -247,7 +247,6 @@ function chipImmune(entity: DungeonEntity, weather: string | null | undefined): 
     );
 }
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
-import { noteStageRaises } from './stats-rose';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
 import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolver';
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
@@ -9442,10 +9441,14 @@ export class TurnEngine implements TurnEngineContext {
             }
         }
         if (self.boosts && Object.keys(self.boosts).length > 0) {
-            // The host noted the raise on its mirror as it resolved; this is
-            // our own record, which our next strike's sheet reads.
-            noteStageRaises(this, adapter, CombatResolver.applyStatStageDeltas(adapter, self.boosts, []));
+            CombatResolver.applyStatStageDeltas(adapter, self.boosts, []);
         }
+        // The host noted a raise on its mirror as it resolved, and says so;
+        // this is our own record, which our next strike's sheet reads. Read
+        // off the flag, never off `boosts`: a Psych Up copy or a Spectral
+        // Thief steal moves stages up and is no raise (doc 83 §3.11), and a
+        // raise the same strike took back again nets to nothing there.
+        if (self.statsRose) this.noteStatsRose(adapter);
         if (self.stockpile !== undefined) adapter.stats.stockpile = self.stockpile;
         if (self.lastMoveFailed !== undefined) adapter.stats.lastMoveFailed = self.lastMoveFailed || undefined;
         // Dungeon moves 1/2: what lives only on this client — the cures of
