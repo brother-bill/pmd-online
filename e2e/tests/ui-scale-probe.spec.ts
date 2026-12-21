@@ -138,8 +138,8 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   party choice (R72) and holds both options inside the box with nothing
  *   scrolling, before and after a pick adds the waiting line
  *   (`expectPartyChoiceFits`).
- *   In the square it opens the town menu's Bag, a band sheet on a phone
- *   held upright, over three arranged stacks (a TM among them), and holds
+ *   In the square it opens the town menu's Bag by a tap, a band sheet on
+ *   a phone held upright, over three arranged stacks (a TM among them), and holds
  *   each row at least `UI_TOUCH_TARGET_PX` tall and the sheet to the phone
  *   floors at its 14px text floor (doc 85 §5, `helpers/phone-floors.ts`'s
  *   `BAND_SHEET`). The row's height arithmetic is the stylesheet's; what
@@ -1575,11 +1575,19 @@ test.describe('portrait phone, 390x844', () => {
                 await api.addToBag('tm_dig', 1);
             }),
         );
-        const menu = await openHubMenu(page);
-        await expect(menu, 'the town menu is the band sheet').toHaveClass(/\bsheet\b/);
-        await menu.getByRole('button', { name: /^bag$/i }).click();
-        const bagRows = menu.locator('ul.menu-scroll button.item-entry');
+        const bagMenu = await openHubMenu(page);
+        await expect(bagMenu, 'the town menu is the band sheet').toHaveClass(/\bsheet\b/);
+        // A finger opens it: the tap makes the input device touch, so the
+        // sheet is measured as a touch player sees it. The key caps (Sort's
+        // S, the list's PgUp/PgDn cue) draw only for a keyboard or a pad,
+        // and the sheet's 14px is a phone's floor.
+        await bagMenu.getByRole('button', { name: /^bag$/i }).tap();
+        const bagRows = bagMenu.locator('ul.menu-scroll button.item-entry');
         await expect(bagRows.first(), 'the Bag lists the arranged stacks').toBeVisible();
+        await expect(
+            bagMenu.locator('lib-game-glyph').filter({ hasText: /\S/ }),
+            'on touch the Bag draws no key caps',
+        ).toHaveCount(0);
         // Each drawn row's height, short ones named (0.5px of sub-pixel slack,
         // as the floors' own check allows).
         await expect
@@ -1602,9 +1610,9 @@ test.describe('portrait phone, 390x844', () => {
         ).toEqual([]);
         // Back to the main page, then Close: the sheet's own buttons, since
         // it covers the deck's B.
-        await menu.locator('.sheet-dismiss').click();
-        await expect(menu.locator('ul.menu-scroll')).toHaveCount(0);
-        await menu.locator('.sheet-dismiss').click();
+        await bagMenu.locator('.sheet-dismiss').tap();
+        await expect(bagMenu.locator('ul.menu-scroll')).toHaveCount(0);
+        await bagMenu.locator('.sheet-dismiss').tap();
         await page.waitForFunction(() => !(window as any).__pmdTestApi.hubMenu().open);
 
         // ─── the story box beside the touch deck ───

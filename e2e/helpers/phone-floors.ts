@@ -28,7 +28,8 @@ import { UI_FIELD_FONT_MIN_PX, UI_TEXT_FLOOR_PX, UI_TOUCH_TARGET_PX } from '@pmd
  *   effective zoom (`currentCSSZoom`), i.e. what the screen shows.
  * - **A field** is a text input, textarea or select. Its font is at least
  *   `UI_FIELD_FONT_MIN_PX` both computed and drawn, or iOS zooms the page in
- *   when it is tapped (styles.scss, "Text fields never zoom the page"). *
+ *   when it is tapped (styles.scss, "Text fields never zoom the page").
+ *
  * The surface is the topmost dialog pane by default. A band sheet (the hub
  * Tab menu on a phone held upright, `PmdBandSheetDirective`) is measured by
  * passing its root and its own text floor: the sheet's is 14px

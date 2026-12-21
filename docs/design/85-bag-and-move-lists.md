@@ -464,8 +464,8 @@ What is built so far is the row's art:
   `scripts/capture-bag-rows.cjs` measures both pages.
 - The rest of BM-4 is built (§4 "Built"): the item box in place of the
   info line, the category words, the Use marker in town and a TM's type
-  badge. The phone's row height in `ui-scale-probe` is `bm4-probe` (Open
-  items).
+  badge. The phone's row height is held by `ui-scale-probe`'s portrait
+  phone (Open items).
 
 ## §10 Children
 
@@ -538,8 +538,12 @@ wiki's pictures in `public/wiki-media/` do:
 - none (built by fleet job 10823, see §4 "Built") BM-4, `app-bag-row` and
   the item box with category word keys, on the dungeon Items and Throw
   pages, the hub Bag and the TM facts and learners (§4, §5, §10).
-- none (proposed as a fleet ticket, `bm4-probe`) the bag row's height on
-  `ui-scale-probe`'s portrait phone, the browser half of §5.
+- none (built by fleet job 10988) the bag row's height on
+  `ui-scale-probe`'s portrait phone, the browser half of §5: the town Bag
+  opened by a tap in the band sheet, each row at least 44 CSS px and the
+  sheet held to the phone floors at its 14px text floor
+  (`helpers/phone-floors.ts`'s `BAND_SHEET`). Its first run found Sort
+  35px wide on touch; the sheet now gives it 44px both ways.
 - none (proposed as a fleet ticket by job 10823) an `aria-describedby` for
   `lib-game-menu`'s options in `libs/ngx-ui`, so the dungeon item's submenu
   pages can point at the item box as the bag list does (§4 "Built").

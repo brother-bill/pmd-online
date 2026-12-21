@@ -55,7 +55,9 @@ function ariaKeyName(token: string): string {
                the town panel, screen space in the band sheet), so the word
                follows --ui-font-scale wherever it is drawn. The floor is
                SC 2.5.8's 24 CSS px in design space; the band sheet raises it
-               to its 44px through --bag-sort-min-h. */
+               to its 44px on both axes through --bag-sort-min-h and
+               --bag-sort-min-w (on touch the word alone is 35px wide, with
+               no key cap beside it). */
             :host {
                 display: inline-flex;
                 flex: none;
@@ -64,8 +66,10 @@ function ariaKeyName(token: string): string {
             .bag-sort {
                 display: inline-flex;
                 align-items: center;
+                justify-content: center;
                 gap: 6px;
                 min-height: var(--bag-sort-min-h, calc(24.5px / var(--ui-scale, 1)));
+                min-width: var(--bag-sort-min-w, auto);
                 padding: 0 8px;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.2;
