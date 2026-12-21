@@ -98,6 +98,7 @@ import { yardCellsWalkable, type YardCell } from './yard-walkable';
 import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.config';
 import { releaseCollider } from '../../../core/scenes/district-kit/collider-swap';
 import { activeGamepad, padButtonPressed, padDirection } from '../../../shared/lib/input/gamepad-poll';
+import { domOwnsKey } from '../../../shared/lib/input/scope-phaser-keyboard';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
 import { CAMP_3D_CAMERA_ACTIONS, INPUT_ACTIONS, PLOT_ACTIONS, type InputAction } from '../../../shared/config/input-bindings.config';
 import { Home3dWalkService } from '../services/home-3d-walk.service';
@@ -1726,10 +1727,12 @@ export class PlotScene extends DistrictScene {
         // already said the Phaser side must not poll while the editor owns
         // input — this is that line being true).
         this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
-            // Native controls retain their keyboard activation.
-            if (event.target instanceof Element && event.target.closest(
-                'button, input, textarea, select, [contenteditable="true"]',
-            )) return;
+            // A focused control keeps the keys it acts on (`domOwnsKey`): a
+            // text field every key, a button Enter and Space. Never every key
+            // on a button: Decorate clicked with the mouse keeps focus, and
+            // Done gives it back to that button, so E at the door did
+            // nothing until a reload (in-game report 2026-12-19).
+            if (domOwnsKey(event)) return;
             // Sitting is held by nothing but the absence of input: ANY key
             // stands the leader up, including the ones that mean something
             // else, and that press does nothing besides (doc 31 §2.3).
