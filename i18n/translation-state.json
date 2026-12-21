@@ -11315,6 +11315,7 @@
         "story.register.notice.item-gone": ["46e460ab5a05baae","46e460ab5a05baae"],
         "story.register.notice.joined": ["758d59e544edf039","758d59e544edf039"],
         "story.register.notice.leader": ["b675591df483dac3","b675591df483dac3"],
+        "story.register.notice.leader_town_look": ["462874e578b455d6","462874e578b455d6"],
         "story.register.notice.named": ["eb4be5e3c175732a","eb4be5e3c175732a"],
         "story.register.notice.party-full": ["fc4b856c4a9859f0","fc4b856c4a9859f0"],
         "story.register.notice.stored": ["117a9f52e63a31e0","117a9f52e63a31e0"],

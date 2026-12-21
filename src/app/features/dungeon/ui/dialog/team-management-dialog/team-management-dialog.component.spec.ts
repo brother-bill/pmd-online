@@ -1499,6 +1499,36 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(note()).toBeNull();
     });
 
+    it('says on Make leader when the town still draws a Town look on another Pokémon, and where to end it (#7367)', async () => {
+        await windowOf(COLS * 3);
+        const notice = () => pane().querySelector('.notice[role="status"]')!.textContent!.trim();
+
+        // No Town look: the plain line, nothing about the town.
+        await chooseFromMenu(cell('mon-0012'), 'Make leader');
+        expect(notice()).toBe('Poliwag is now the leader.');
+
+        // A Town look on Cubone: the new leader is not what the town draws.
+        await chooseFromMenu(cell('mon-0009'), 'Town look');
+        await chooseFromMenu(cell('mon-0011'), 'Make leader');
+        expect(save.setLeader).toHaveBeenLastCalledWith('mon-0011');
+        expect(notice()).toBe(
+            'Psyduck is now the leader. In town you still look like Cubone, your Town look. ' +
+                'To change that, open Cubone\'s menu here and choose “End town look”.',
+        );
+        // The menu entry it names is the one Cubone's menu offers.
+        await pressCell(cell('mon-0009'));
+        expect(menuLabels()).toContain('End town look');
+        await chooseFromMenu(cell('mon-0009'), 'End town look');
+
+        // The Town look IS the new leader: the town draws the leader, so the
+        // plain line again.
+        await chooseFromMenu(cell('mon-0010'), 'Town look');
+        await chooseFromMenu(cell('mon-0010'), 'Make leader');
+        expect(notice()).toBe('Magnemite is now the leader.');
+        // Only the words changed: the look was never touched by Make leader.
+        expect(save['setTownLook']).toHaveBeenCalledTimes(3);
+    });
+
     it('stars a Pokémon from its menu: a star on its face, first in storage, and on the Favorites tab', async () => {
         // Three rows: all ten resting Pokémon on one page.
         await windowOf(COLS * 3);

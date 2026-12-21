@@ -3452,6 +3452,7 @@
             },
             "notice": {
                 "leader": "{{name}} es ahora el líder.",
+                "leader_town_look": "{{name}} es ahora el líder. En el pueblo sigues luciendo como {{look}}, tu aspecto en el pueblo. Para cambiarlo, abre aquí el menú de {{look}} y elige «{{end}}».",
                 "joined": "{{name}} se unió al equipo.",
                 "party-full": "El equipo está lleno (líder + {{count}}).",
                 "stored": "{{name}} descansa en el almacén.",

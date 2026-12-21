@@ -3360,13 +3360,32 @@ export class TeamManagementDialogComponent {
             return;
         }
         await this.save.setLeader(member.id);
-        this.notice.set(this.t('story.register.notice.leader', { name: this.nameOf(member) }));
+        this.notice.set(this.leaderLine(member));
         // Everything presence says about us describes the LEADER — the species
         // teammates dress our ghost as, the level their sidebar reads, and the
         // seal it carries (doc 28 §2). Re-derived from the save rather than
         // patched from this row, so the roster stays the single writer.
         await this.session.reannounceIdentity();
         await this.refresh();
+    }
+
+    /**
+     * What Make leader says. A Town look on another Pokémon keeps drawing in
+     * town whoever leads (owner 2026-12-06), so the line says so and names
+     * the menu entry that ends it (#7367: a player changed leader and still
+     * saw the old one in town). The menu's own label is passed in, so the
+     * line and the menu cannot disagree in any language.
+     */
+    private leaderLine(member: PmdRosterEntry): string {
+        const look = this.townLook();
+        if (!look || look.id === member.id) {
+            return this.t('story.register.notice.leader', { name: this.nameOf(member) });
+        }
+        return this.t('story.register.notice.leader_town_look', {
+            name: this.nameOf(member),
+            look: this.nameOf(look),
+            end: this.t('story.register.menu.town_look_end'),
+        });
     }
 
     protected async toParty(member: PmdRosterEntry): Promise<void> {
