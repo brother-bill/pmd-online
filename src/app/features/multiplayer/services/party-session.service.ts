@@ -536,8 +536,9 @@ export interface PeerPresence {
      * `loadLocalIdentity` (`spotSeedOf`), never patched by a scene. Every
      * ghost reads it through `peerSpriteVariant`, which draws it only on a
      * Spinda, and a change rebuilds the ghost (`peerSpriteIdentity`).
-     * Party-only for now: not a `WORLD_PRESENCE_KEYS` entry, so Zosma
-     * strangers see stock spots.
+     * A `WORLD_PRESENCE_KEYS` entry too (pmd-contracts): a stranger's
+     * pattern is as public as its coat, so Zosma strangers see it once
+     * pmd-world runs that contract (until then the relay drops the key).
      */
     sp?: number;
     /**
