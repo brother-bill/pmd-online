@@ -2937,6 +2937,8 @@ export class TurnEngine implements TurnEngineContext {
     setExclusiveBag(source: ExclusiveBagSource | null): void {
         this.exclusiveBag = source;
         this.exclusiveSeen = null;
+        // Off, it reaches nobody, and the bag's "Helps:" line says so.
+        if (!source) this.store.setExclusiveTeam({ set: [], members: [] });
     }
 
     /**
@@ -2987,6 +2989,11 @@ export class TurnEngine implements TurnEngineContext {
             team.flatMap(member => (member.rosterId === null ? [] : [member.rosterId])),
         );
         const grants = exclusiveGrants(set, team);
+        // The bag's "Helps:" line (doc 88 §6, EX-1f) reads the same inputs.
+        this.store.setExclusiveTeam({
+            set,
+            members: team.map(({ id, species, rosterId }) => ({ id, species, rosterId })),
+        });
         // A body the set no longer reaches gives back what it was given.
         for (const body of bodies) applyExclusiveGrant(body.stats, grants.get(body.id) ?? {});
     }

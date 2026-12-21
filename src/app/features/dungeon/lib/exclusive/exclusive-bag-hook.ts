@@ -12,8 +12,9 @@
  *   - different items add up, and a second copy of one item adds nothing
  *     (doc 88 §3, rule 2): the set names each item once, and an item is
  *     counted once per member however many entries name it;
- *   - who an item helps is `exclusiveItemHelps`, and an egg item (group
- *     `egg`) goes through `eggItemHelps` with the owner's set (doc 91 §6).
+ *   - who an item helps is `exclusiveItemHelpsMember`: `exclusiveItemHelps`,
+ *     and for an egg item (group `egg`) `eggItemHelps` with the owner's set
+ *     (doc 91 §6). The bag's "Helps:" line (EX-1f) asks the same function.
  *
  * The input is a set of `ExclusiveBagEntry`, the shape the party channel
  * carries, so the party's sets (EX-1e) can be handed in without changing it.
@@ -27,8 +28,7 @@ import { EXCLUSIVE_ITEMS_BY_ID } from '../../../../shared/config/exclusive-items
 import { EXCLUSIVE_EFFECT_KINDS_WIRED } from '../../../../shared/config/exclusive-items/exclusive-items.tracking';
 import { ITEM_REGISTRY } from '../../../../shared/config/item-registry';
 import type { ExclusiveBagEntry } from '../../../../shared/lib/items/exclusive-bag-set';
-import { eggItemHelps } from '../../../../shared/lib/items/egg-item-binding';
-import { exclusiveItemHelps } from '../../../../shared/lib/items/exclusive-item-helps';
+import { exclusiveItemHelpsMember } from '../../../../shared/lib/items/exclusive-team-helps';
 
 /** A stat the bag can raise: the four combat stats (`statBoost`) and max HP (`maxHpBoost`). */
 export type ExclusiveGrantStat = 'atk' | 'spAtk' | 'def' | 'spDef' | 'maxHp';
@@ -76,14 +76,11 @@ export function exclusiveGrants(
     const items = [...new Set(set.map(entry => entry.item))].sort();
     for (const item of items) {
         const facts = ITEM_REGISTRY[item]?.exclusive;
-        const row = EXCLUSIVE_ITEMS_BY_ID.get(item);
-        if (!facts || !row || !EXCLUSIVE_EFFECT_KINDS_WIRED.has(facts.effect.kind)) continue;
+        if (!facts || !EXCLUSIVE_ITEMS_BY_ID.has(item) || !EXCLUSIVE_EFFECT_KINDS_WIRED.has(facts.effect.kind)) continue;
         const grant = statsOf(facts.effect);
         if (!grant) continue;
         for (const member of team) {
-            const helps =
-                row.group === 'egg' ? eggItemHelps(item, member, set) : exclusiveItemHelps(facts, member.species);
-            if (!helps) continue;
+            if (!exclusiveItemHelpsMember(item, member, set)) continue;
             const total = totals.get(member.id)!;
             for (const stat of EXCLUSIVE_GRANT_STATS) {
                 const amount = grant[stat];

@@ -6913,6 +6913,11 @@
                 "heldBlocked": "¡La {{item}} está pegada a {{pokemon}}! No se despega. Busca un Orbe Limpieza.",
                 "cantDeposit": "Kangaskhan: «Mm. Ese está bien pegado a tu bolsa. Entonces, un Orbe Limpieza.»"
             },
+            "exclusive": {
+                "marker": "Funciona en la bolsa",
+                "helps": "Ayuda a: {{names}}.",
+                "helps_nobody": "No ayuda a nadie de este equipo."
+            },
             "target": {
                 "title": "Usar {{item}} en…",
                 "you": "(tú)",

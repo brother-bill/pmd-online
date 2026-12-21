@@ -89,8 +89,16 @@ import {
     LINK_BOX_ITEM_ID,
     describeItem,
     getItemDef,
+    isExclusiveItem,
     isThrowOnlyItem,
 } from '../../../../shared/config/item-registry';
+import {
+    EXCLUSIVE_BAG_GLYPH,
+    EXCLUSIVE_BAG_KEYS,
+    exclusiveHelpsLine,
+    teamHelpedBy,
+} from '../../../../shared/lib/items/exclusive-team-helps';
+import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 import { describeMove, moveRankAria, moveRankDetail, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
 import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
 import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
@@ -386,6 +394,14 @@ function groundRow(
                                 @if (item.sticky) {
                                 <span class="sticky-mark">🔒 {{ stickyMark() }}</span>
                                 }
+                                <!-- An exclusive item works from the bag (doc 88
+                                     §6): glyph AND word, and the word is in the
+                                     row's aria-label. Doc 85's app-bag-row (BM-4)
+                                     carries this marker over when it replaces
+                                     these rows. -->
+                                @if (isExclusive(item.itemKey)) {
+                                <span class="exclusive-mark">{{ exclusiveGlyph }} {{ exclusiveMark() }}</span>
+                                }
                                 <!-- In a quick slot (owner playtest 2026-12-10):
                                      the slot's number in words on a chip, never
                                      color alone, and in the row's name too. The
@@ -646,6 +662,15 @@ function groundRow(
                 white-space: nowrap;
             }
 
+            /* Works from the bag (doc 88 §6): the word carries it, the
+               info color is the second signal. */
+            .exclusive-mark {
+                margin-left: 6px;
+                color: var(--pmd-info);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                white-space: nowrap;
+            }
+
             /* The quick slot an item is in: a framed chip in the slot
                cell's gold, matching the corner number on the bar's cells */
             .quick-mark {
@@ -879,7 +904,11 @@ export class DungeonGroundMenuComponent {
         }
         if (state === 'items' || state === 'throw') {
             const item = this.inventoryItems()[idx];
-            return item ? describeItem(item.itemKey) : '';
+            if (!item) return '';
+            // Who an exclusive item helps goes FIRST, so the info box never
+            // clips it under the long effect text (doc 88 §6).
+            if (!isExclusiveItem(item.itemKey)) return describeItem(item.itemKey);
+            return `${this.exclusiveHelps(item.itemKey)} ${describeItem(item.itemKey)}`;
         }
         if (state === 'restore-pp') {
             const offer = this.ppOffers()[idx];
@@ -3500,14 +3529,45 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
-     * Screen-reader label: the name, the count, whether it's stuck, and the
-     * quick slot it is in ("Oran Berry, 3, in quick slot 2").
+     * Screen-reader label: the name, the count, whether it's stuck, whether
+     * it works from the bag, and the quick slot it is in ("Oran Berry, 3,
+     * in quick slot 2").
      */
     protected itemAriaLabel(item: InventoryItem): string {
         const base = `${this.getItemName(item.itemKey)}, ${item.count}`;
         const stuck = item.sticky ? `${base}, ${this.stickyMark()}` : base;
+        const marked = this.isExclusive(item.itemKey) ? `${stuck}, ${this.exclusiveMark()}` : stuck;
         const slot = this.quickSlotOf(item.itemKey);
-        return slot === null ? stuck : `${stuck}, ${this.t('dungeon.hud.menu.quick_mark_aria', { slot })}`;
+        return slot === null ? marked : `${marked}, ${this.t('dungeon.hud.menu.quick_mark_aria', { slot })}`;
+    }
+
+    /** An exclusive item (doc 88 §3): it works from the bag, and its row says so. */
+    protected isExclusive(itemKey: string): boolean {
+        return isExclusiveItem(itemKey);
+    }
+
+    /** The "works from the bag" marker's glyph, always beside its word. */
+    protected readonly exclusiveGlyph = EXCLUSIVE_BAG_GLYPH;
+
+    /** The "works from the bag" marker's word. */
+    protected exclusiveMark(): string {
+        return this.t(EXCLUSIVE_BAG_KEYS.marker);
+    }
+
+    /**
+     * "Helps: …" for an exclusive item (doc 88 §6): the team members the bag
+     * hook reaches (`store.exclusiveTeam`, which the engine publishes) that
+     * the item helps, by the hook's own test, named as the party list names
+     * them. In a dojo bout the hook is off and the line says it helps nobody.
+     */
+    private exclusiveHelps(itemKey: string): string {
+        const team = this.store.exclusiveTeam();
+        const bodies = new Map(this.store.entities().map(entity => [entity.id, entity]));
+        const names = teamHelpedBy(itemKey, team.members, team.set).flatMap(member => {
+            const body = bodies.get(member.id);
+            return body ? [entityName(body)] : [];
+        });
+        return exclusiveHelpsLine(names, (key, params) => this.t(key, params), documentLocale(this.doc));
     }
 
     /** Which quick slot (1-based) holds `itemKey`, or null (an item holds one slot at most). */
