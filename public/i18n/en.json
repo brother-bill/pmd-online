@@ -8710,6 +8710,11 @@
                 "heldBlocked": "The {{item}} is stuck to {{pokemon}}! It won't come off until a Cleanse Orb or the way out of the dungeon frees it.",
                 "cantDeposit": "Kangaskhan: “Mm. That one is stuck fast to your bag. A Cleanse Orb, then.”"
             },
+            "exclusive": {
+                "marker": "Works from bag",
+                "helps": "Helps: {{names}}.",
+                "helps_nobody": "Helps nobody on this team."
+            },
             "target": {
                 "title": "Use the {{item}} on…",
                 "you": "(you)",

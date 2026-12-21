@@ -43,6 +43,8 @@ import { ISSUE_REPORT_DIALOG } from '../../../../core/dialogs/issue-report.dialo
 import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { TownTravelService, type TownTravelRow } from '../../services/town-travel.service';
 import { TOWN_TRAVEL_STOPS, isTravelStopHere } from '../../config/town-travel';
+import { CARRIED_EGG } from '../../../../core/services/town-ledger/carried-egg';
+import type { EggItemBinding } from '../../../../shared/lib/items/egg-item-binding';
 
 const MOVES = ['Tackle', 'Growl', 'Ember', 'Quick Attack'];
 
@@ -115,6 +117,8 @@ function harness(options: {
     online?: boolean;
     /** The Travel page's rows; none when absent. */
     travelRows?: (sceneKey: string | undefined) => Promise<readonly TownTravelRow[]>;
+    /** The save's egg item bindings (doc 91 §6); the token's default (none) when absent. */
+    itemBindings?: EggItemBinding[];
 }) {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
@@ -177,6 +181,13 @@ function harness(options: {
         } },
         { provide: ONLINE_FEATURES, useValue: options.online ?? true },
         { provide: TownTravelService, useValue: { rows: options.travelRows ?? (async () => []) } },
+        ...(options.itemBindings
+            ? [{ provide: CARRIED_EGG, useValue: {
+                walking: async () => null,
+                addSteps: async () => null,
+                itemBindings: async () => options.itemBindings,
+            } }]
+            : []),
     ] });
     return TestBed.createComponent(HubMenuComponent);
 }
@@ -2408,5 +2419,80 @@ describe('hub menu — Travel', () => {
             fixture.destroy();
             TestBed.resetTestingModule();
         }
+    });
+});
+
+/**
+ * An exclusive item's Bag row (doc 88 §6, EX-1f): a "works from the bag"
+ * marker in glyph AND word, the word in the row's accessible name, and an
+ * Info line naming who on the saved team it helps, by the bag hook's test.
+ * The party is `PARTY`: Bulbasaur leads, Charmander follows.
+ */
+describe('hub menu — exclusive items in the Bag', () => {
+    async function openBag(bag: { itemId: string; qty: number }[], itemBindings?: EggItemBinding[]) {
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), bag, instant: enInstant, itemBindings });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        key('Escape');
+        await fixture.whenStable();
+        const bagRow = () =>
+            [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'Bag')!;
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(bagRow().disabled).toBe(false);
+        });
+        bagRow().click();
+        fixture.detectChanges();
+        const rows = () => [...root.querySelectorAll<HTMLElement>('.item-entry')];
+        const info = () => root.querySelector('.menu-info')?.textContent?.trim() ?? '';
+        return { fixture, root, key, rows, info };
+    }
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it('marks an exclusive row with the glyph and the word, and only that row', async () => {
+        const view = await openBag([{ itemId: 'oran-berry', qty: 1 }, { itemId: 'grass_silk', qty: 1 }]);
+        const [berry, silk] = view.rows();
+        expect(berry.querySelector('.exclusive-mark')).toBeNull();
+        const mark = silk.querySelector('.exclusive-mark')!;
+        expect(mark.textContent).toContain('🎒');
+        expect(mark.textContent).toContain('Works from bag');
+        // The glyph stays out of the accessible name; the word joins it.
+        expect(mark.querySelector('[aria-hidden="true"]')!.textContent).toBe('🎒');
+        expect(silk.getAttribute('aria-label')).toBeNull();
+        view.fixture.destroy();
+    });
+
+    it('names who on the team it helps, first, before the item text', async () => {
+        const view = await openBag([
+            { itemId: 'grass_silk', qty: 1 },
+            { itemId: 'red_silk', qty: 1 },
+            { itemId: 'blue_silk', qty: 1 },
+        ]);
+        expect(view.info().startsWith('Helps: Bulbasaur. An exclusive item.')).toBe(true);
+        view.key('ArrowDown');
+        expect(view.info().startsWith('Helps: Charmander. ')).toBe(true);
+        view.key('ArrowDown');
+        expect(view.info().startsWith('Helps nobody on this team. ')).toBe(true);
+        view.fixture.destroy();
+    });
+
+    it("helps with an egg item only the Pokémon it hatched with", async () => {
+        // Bulbasaur's own egg item would be bound to its roster id; a Yellow
+        // Jewel is Elekid's, and nobody on this team hatched with one.
+        const unbound = await openBag([{ itemId: 'yellow_jewel', qty: 1 }]);
+        expect(unbound.info().startsWith('Helps nobody on this team. ')).toBe(true);
+        unbound.fixture.destroy();
+        TestBed.resetTestingModule();
+
+        // Bound to a team member whose species it is not for: still nobody.
+        const wrongSpecies = await openBag([{ itemId: 'yellow_jewel', qty: 1 }], [
+            { itemId: 'yellow_jewel', rosterId: 'lead' },
+        ]);
+        expect(wrongSpecies.info().startsWith('Helps nobody on this team. ')).toBe(true);
+        wrongSpecies.fixture.destroy();
     });
 });

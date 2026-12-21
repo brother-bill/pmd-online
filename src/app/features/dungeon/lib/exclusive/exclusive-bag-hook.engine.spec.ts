@@ -304,6 +304,33 @@ describe('the exclusive bag hook in a dungeon run (doc 88 §3, EX-1b)', () => {
         expect(vitals(off.player.stats)).toEqual(offBefore);
     });
 
+    it("publishes its set and team to the store for the bag's Helps line (EX-1f), and nothing while off", async () => {
+        const f = fixture({
+            leader: 'Bulbasaur',
+            allies: [{ id: 'elekid-hatched', species: 'Elekid' }],
+            bindings: [{ itemId: 'yellow_jewel', rosterId: 'elekid-hatched' }],
+        });
+        f.store.addToInventory('yellow_jewel', 1);
+        f.store.addToInventory('grass_silk', 1);
+        await f.engine.run();
+        expect(f.store.exclusiveTeam()).toEqual({
+            set: [{ item: 'grass_silk' }, { item: 'yellow_jewel', rosterId: 'elekid-hatched' }],
+            members: [
+                { id: 'player', species: 'Bulbasaur', rosterId: LEADER_ROSTER_ID },
+                { id: 'elekid-hatched', species: 'Elekid', rosterId: 'elekid-hatched' },
+            ],
+        });
+
+        // The scene turns it off for a dojo bout: it reaches nobody.
+        f.engine.setExclusiveBag(null);
+        expect(f.store.exclusiveTeam()).toEqual({ set: [], members: [] });
+
+        const off = fixture({ leader: 'Bulbasaur', hook: false });
+        off.store.addToInventory('grass_silk', 1);
+        await off.engine.run();
+        expect(off.store.exclusiveTeam()).toEqual({ set: [], members: [] });
+    });
+
     it('does not apply it twice to stats carried down the stairs or across a leader switch', async () => {
         const first = fixture({ leader: 'Bulbasaur' });
         const fresh = vitals(first.player.stats);
