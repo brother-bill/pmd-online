@@ -267,6 +267,11 @@ measured worst case leaves it out.
 **Raising the cap makes this certain for every large collector. It is the
 first thing to fix whatever path is chosen (§6, option A0).**
 
+Fixed by A0 (2026-12-21): the cached attestation stays in the device's
+`pmdTownRecords` and is left out of the save's `townRecords`
+(`townRecordsForSave`), so a new device, or this one after a restore, asks
+api-time for its own.
+
 ### §3.2 Everything keyed on the number
 
 | What | Where | Breaks at | What breaks |
@@ -501,7 +506,7 @@ raised. Whatever raises one decides the other in the same change.
 
 ## Open items
 
-- none (§7 ticket 1, the attestation out of the synced town records: proposed from this doc's pull request; its id goes here once filed)
+- none (§7 ticket 1, the attestation out of the synced town records: built. `townRecordsForSave` (`shared/lib/records/device-only-records.ts`) leaves `attestation` out of the save `buildSaveBlob` sends, out of a restore and out of the content comparison; `save-size.spec.ts` in pmd-contracts pins why with a full attestation at `rosterCap` rows)
 - none (§7 ticket 2, §5.3 items 1 and 4: built on 2026-12-21, see the notes under those items)
 - none (§7 tickets 3 and 4, §5.3 items 2, 3 and 5: proposed from this doc's pull request)
 - none (proposed: a stable `code` on api-time's two Egg mint 409s, so the client stops reading the message; until then `isEggRosterFullRefusal` matches it)

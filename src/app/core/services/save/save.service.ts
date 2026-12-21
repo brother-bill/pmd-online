@@ -102,6 +102,7 @@ import {
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/crafting-records';
+import { townRecordsForSave } from '../../../shared/lib/records/device-only-records';
 import { eggRecordOf, withEggPlace } from '../../../shared/lib/records/egg-records';
 import { mergePlaytime, playtimeRecordOf, samePlaytime, type PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import {
@@ -4001,7 +4002,10 @@ export class SaveService {
         // Opaque extras last: their collections may not exist in this build,
         // in which case the blob keys are carried but not applied.
         await this.importSyncExtra('home', blob.home);
-        await this.importSyncExtra('townRecords', blob.townRecords);
+        // Never a cached attestation from the cloud copy (doc 93 §6 A0): it
+        // names another device's key, or this one's over an older register,
+        // and this device asks for its own.
+        await this.importSyncExtra('townRecords', townRecordsForSave(blob.townRecords));
         const recipesKept = await this.keepKnownRecipes(knownBefore);
         const playtimeRaised = playtimeBefore ? await this.keepPlaytime(playtimeBefore) : false;
 
