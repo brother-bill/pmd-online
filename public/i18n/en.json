@@ -3939,7 +3939,8 @@
                 "team": "Team Register",
                 "guild": "Lampkeepers' Guild",
                 "appraisal": "Xatu",
-                "stairs": "The Lampkeepers' Guild"
+                "stairs": "The Lampkeepers' Guild",
+                "swapshop": "Swap Shop"
             },
             "restaurant": {
                 "name": "Spinda's Café",
@@ -4105,6 +4106,61 @@
             },
             "stairs": {
                 "dark": "Stairs. Going down. Dark all the way."
+            },
+            "swapshop": {
+                "title": "Croagunk Swap Shop",
+                "lede": "Kekeke! Hand me exclusive items and I'll swap them for a rarer one. Items in your bag and in storage both count.",
+                "tabs": "Swap lists",
+                "tab": {
+                    "named": "Swaps",
+                    "any": "Any five"
+                },
+                "list": {
+                    "named": "Swaps for items you hold",
+                    "any": "Items that any five exclusive items buy"
+                },
+                "empty": {
+                    "named": "You hold none of the items a swap here takes.",
+                    "any": "None of these items helps a Pokémon on your team."
+                },
+                "row": {
+                    "ready": "Ready",
+                    "not-ready": "Not ready",
+                    "any": "Any five"
+                },
+                "stars": {
+                    "1": "1★ (one star)",
+                    "2": "2★ (two stars)",
+                    "3": "3★ (three stars)"
+                },
+                "takes": "Takes",
+                "held": "Held",
+                "missing": "Missing",
+                "any": {
+                    "pay": "Pay with any {{need}} exclusive items",
+                    "less": "One fewer {{item}}",
+                    "more": "One more {{item}}",
+                    "count": "{{chosen}} of {{held}}",
+                    "chosen": "Chosen: {{count}} of {{need}}",
+                    "none-held": "You hold no exclusive items."
+                },
+                "swap": "Swap",
+                "why": {
+                    "none": "Choose a swap from the list.",
+                    "loading": "Checking your bag and storage…",
+                    "short": "Missing: {{items}}.",
+                    "picks": "Choose {{need}} items to pay with ({{count}} chosen)."
+                },
+                "announce": {
+                    "bag": "Swapped for {{item}}.",
+                    "storage": "Swapped for {{item}}. It went to storage.",
+                    "owed": "Swapped for {{item}}. There is no room for it yet; it will be waiting when you are back in town.",
+                    "declined": "Swapped for {{item}}, and left it behind."
+                },
+                "refused": {
+                    "unknown": "Croagunk does not swap for that."
+                },
+                "error": "The swap did not go through. Please try again."
             }
         },
         "daily": {

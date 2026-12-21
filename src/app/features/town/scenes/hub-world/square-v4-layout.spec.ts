@@ -4,6 +4,7 @@ import { SQUARE_POIS, SQUARE_TOWNSFOLK } from './square-pois';
 import { SQUARE_LAYOUT, gateTriggerHolds, squareV4Layout } from './square-layout';
 import { SQUARE_GUILD_CROSSROADS, SQUARE_GUILD_DOORSTEP } from './square-stations';
 import { parseSquareV4Contract } from './square-v4-contract';
+import { SWAP_SHOP_STATION } from './square-swap-shop';
 import type { SquareV4Contract } from './square-v4-contract';
 import {
     SQUARE_V4_CACHE_KEY,
@@ -11,6 +12,7 @@ import {
     V4_GATE_MIN_W,
     v4GateTrigger,
     v4GuildOnCrossroads,
+    v4PresenceAnchors,
     v4ReturnSpawn,
     v4Spawn,
     v4StageGate,
@@ -83,7 +85,10 @@ describe('the square a contract builds', () => {
         // This contract is the r4 export's, which still stands the guild on
         // the crossroads, so its guild pairs with the crossroads on the wire.
         expect(v4GuildOnCrossroads(contract())).toBe(true);
-        for (const station of layout.stations) {
+        // Croagunk has no anchor: his two squares' points are across the
+        // plaza from each other (`square-swap-shop.ts`), so the test below
+        // holds that leaving him out moves nobody.
+        for (const station of layout.stations.filter(s => s.key !== SWAP_SHOP_STATION)) {
             const wire = station.key === 'guild' ? SQUARE_GUILD_CROSSROADS : shippedAt[station.key];
             const here = layout.presence.fromWire({ x: wire.x, y: wire.y });
             expect(here.x, station.key).toBeCloseTo(station.x, 6);
@@ -92,6 +97,17 @@ describe('the square a contract builds', () => {
             expect(back.x, station.key).toBeCloseTo(wire.x, 6);
             expect(back.y, station.key).toBeCloseTo(wire.y, 6);
         }
+    });
+
+    it("gives Croagunk no presence anchor, so his two squares' points drag no ground between them", () => {
+        const anchors = v4PresenceAnchors(contract(), {
+            stations: SQUARE_LAYOUT.stations,
+            visitor: SQUARE_LAYOUT.visitorPoint,
+            roads: SQUARE_LAYOUT.roads,
+            wireSize: { width: 944, height: 704 },
+        });
+        expect(anchors.map(anchor => anchor.name)).not.toContain(SWAP_SHOP_STATION);
+        expect(anchors.map(anchor => anchor.name)).toContain('appraisal');
     });
 
     it('stages "the gate" where Set Out opens: the feet box centered in the gate strip (owner R8, point 163)', () => {
@@ -135,10 +151,11 @@ describe("the guild desk on either contract value (owner 2026-11-22)", () => {
         expect(v4GuildOnCrossroads(moved)).toBe(false);
         expect(squareV4Layout(contract(), url).stations.find(s => s.key === 'guild')!.swappable).toBe(true);
         expect(squareV4Layout(moved, url).stations.find(s => s.key === 'guild')!.swappable ?? false).toBe(false);
-        // Nobody else on a contract square is walked into.
+        // Nobody else on a contract square is walked into but Croagunk, who
+        // stands on open grass with no counter (`square-swap-shop.ts`).
         const walkedInto = (c: SquareV4Contract) => squareV4Layout(c, url).stations.filter(s => s.swappable).map(s => s.key);
-        expect(walkedInto(contract())).toEqual(['guild']);
-        expect(walkedInto(moved)).toEqual([]);
+        expect(walkedInto(contract())).toEqual(['guild', SWAP_SHOP_STATION]);
+        expect(walkedInto(moved)).toEqual([SWAP_SHOP_STATION]);
     });
 
     it("pairs his presence anchor with the same place on the wire: the shipped desk once moved, the crossroads before", () => {
