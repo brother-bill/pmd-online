@@ -129,9 +129,10 @@ export type QueuedRunReport = QueuedRegistryWrite<RunStartReport | RunEndReport>
 };
 
 /**
- * A raid legendary won but not yet taken home because the roster was at cap.
- * It waits on the register (doc 28 §4) instead of evaporating — the Register
- * page claims it the moment there is space.
+ * A Pokémon the player earned but could not take home because the roster was
+ * at cap: a raid legendary, a Pit trial's, or an ordinary shiny recruit
+ * (doc 93 §5.3). It waits on the register (doc 28 §4) instead of
+ * evaporating — the Register page claims it the moment there is space.
  */
 export interface PendingPrize {
     /** Stable id so a double-claim can't materialize the same prize twice. */
@@ -148,15 +149,21 @@ export interface PendingPrize {
      */
     weekKey?: string;
     /** How the register files it once claimed. */
-    origin: 'raid' | 'boss';
+    origin: 'raid' | 'boss' | 'wild' | 'pond';
     /**
      * The prize rule it was won under, handed to `addToRoster` when it is
      * claimed so the unlock audit ledger records the prize the holder won —
      * never re-derived from `origin`, which cannot tell a Pit trial from an
-     * ordinary boss recruit. Absent on prizes held by a build that predates
-     * it; `RegistryService.claimPrize` says what those read as.
+     * ordinary boss recruit.
+     *
+     * `null` and absent are different answers. `null` says it is an ordinary
+     * recruit and no prize, so claiming it writes no ledger row. Absent means
+     * it was held by a build that predates the field;
+     * `RegistryService.claimPrize` says what those read as.
      */
-    prizeSource?: PrizeSource;
+    prizeSource?: PrizeSource | null;
+    /** The spots a shiny Spinda was seen with (doc 94 §7), kept through the hold. */
+    spotSeed?: number;
     /**
      * The run it was won in — dungeon, floor and the party's shared run seed.
      * Carried through the hold so the unlock audit ledger's row still names
@@ -168,6 +175,19 @@ export interface PendingPrize {
     run?: { dungeonId: string; floor: number; seed: string };
     wonAt: string;
 }
+
+/**
+ * What `RegistryService.holdPrize` takes. Every caller answers whether it is
+ * a prize: a raid always names its rule, a wild or pond recruit never has
+ * one, and a `boss` row says which of the two it is (a Pit trial names
+ * `pit-trial`, a guardian who asked to join is `null`).
+ */
+export type PrizeToHold = Omit<PendingPrize, 'id' | 'wonAt' | 'origin' | 'prizeSource'> &
+    (
+        | { origin: 'raid'; prizeSource: PrizeSource }
+        | { origin: 'boss'; prizeSource: PrizeSource | null }
+        | { origin: 'wild' | 'pond'; prizeSource: null }
+    );
 
 /** Canonical API envelope; exact signed bytes travel unchanged to peers and cache. */
 export type {

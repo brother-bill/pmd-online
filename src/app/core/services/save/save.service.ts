@@ -1393,7 +1393,8 @@ export class SaveService {
              * audit ledger. Set by the three places a prize is actually won:
              * the Pit's arena victory (`pit-trial`), the raid legendary
              * (`weekly-raid`) and `RegistryService.claimPrize`, which carries
-             * whichever of the two the held prize was won under.
+             * whichever of the two the held prize was won under (and nothing
+             * for a held recruit that was no prize).
              *
              * Deliberately NOT derived from `origin`. `boss` is also the
              * ordinary revisit recruit (`maybeRecruitBoss`), which has no run
