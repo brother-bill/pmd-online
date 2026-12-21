@@ -4,6 +4,7 @@ import { fakePhaserScene } from '../../../../testing/phaser-scene.fake';
 import { TestBed } from '@angular/core/testing';
 import { PokemonLoaderService } from './pokemon-loader.service';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
+import { installCanvasTextures } from './canvas-textures.fixture';
 import type { PokemonManifest } from '../../types/sprite-manifest';
 import {
     HUB_NPC_ANIMATIONS,
@@ -439,6 +440,21 @@ describe('PokemonLoaderService coats', () => {
         // A form the caller names wins over the name's.
         const named = await service.loadPokemon(scene, '0413', 'Wormadam-Sandy', { form: '0000', animations: ['Idle'] });
         expect(named?.getCurrentVariantId()).toBe('0000');
+    });
+
+    it('gives every Spinda seed its own manager, and the same seed the cached one', async () => {
+        const manifest = makeManifest(['Idle']);
+        Object.assign(manifest, { id: '0327', name: 'Spinda' });
+        const { scene } = makeFakeScene(manifest);
+        installCanvasTextures(scene);
+        const first = await service.loadPokemon(scene, '0327', 'Spinda', { spots: 1, animations: ['Idle'] });
+        const second = await service.loadPokemon(scene, '0327', 'Spinda', { spots: 2, animations: ['Idle'] });
+        const plain = await service.loadPokemon(scene, '0327', 'Spinda', { animations: ['Idle'] });
+        expect(new Set([first, second, plain]).size).toBe(3);
+        expect(first?.getAnimTextureKey('Idle')).toBe('Idle_Anim_0327_0000:spots:1');
+        expect(second?.getAnimTextureKey('Idle')).toBe('Idle_Anim_0327_0000:spots:2');
+        expect(plain?.getAnimTextureKey('Idle')).toBe('Idle_Anim_0327_0000');
+        expect(await service.loadPokemon(scene, '0327', 'Spinda', { spots: 1, animations: ['Idle'] })).toBe(first);
     });
 
     it('a species with no shiny art loads the base coat, without an error', async () => {

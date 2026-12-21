@@ -12,7 +12,7 @@ anything is built. **Nothing under `src/` is changed.** The evidence is
 `spinda-spots/numbers.json`. The code was read at pmd-online `2c05809a0`.
 The painter of §10.1 was built on 2026-12-21 (§12), and since then the
 prototype draws its sheets with it. The roster seed of §10.2 was built the
-same day (§13)._
+same day (§13), and Phaser's painted copies of §10.3 the same day (§14)._
 
 ## 1. The answer in short
 
@@ -552,12 +552,48 @@ and the DOM read `SpriteVariant.spots` in their own tickets.
   an import. A recruit seen with stock art (no spawn seed) rolls its own
   seed for now.
 
+## 14. Phaser as built (2026-12-21)
+
+§10.3's Phaser half is built: a manager whose coat carries `spots` paints
+atlases of its own. Every Phaser body draws them with no caller change (the
+dungeon, `HubWorldPlayer`, party ghosts, the café crowd, the club,
+cutscenes and `figure-snapshot.ts`), since they all pass `spriteVariantFor`
+or `peerSpriteVariant`, and the loader's cache key already carried the seed.
+
+- **`pokemon-sprite/spotted-atlas.ts`**: `paintSpottedAtlas` draws a loaded
+  Anim atlas into a canvas texture (`textures.createCanvas`, as the
+  accessory rig does), copies every frame under its own name, size, trim and
+  pivot, and paints the seed's spots with `paintSpotFrames`, in the coat its
+  sheet is in (`spindaCoatOfVariant`). The copy's key is
+  `<anim key>:spots:<seed>`; `stockAtlasKey` reads it back.
+- **`PokemonSpriteManager`**: each Anim atlas still loads under its plain
+  key. The pass waits for that animation's `offset_data` to settle, then
+  paints before the animations are made, so the stock spots never show
+  first. The body's texture key (`getAnimTextureKey`, `_getAnimAtlasKey`)
+  and its animation keys (`<id>_<variant>:spots:<seed>_<anim>_<dir>`) are
+  the painted copy's. Shadows and their animations stay the stock ones,
+  shared with the plain coat. `getFrameOffsetData` resolves a painted key
+  to its stock offsets, which the accessory rig reads, and the cosmetic fit
+  table reads a painted key as its stock body.
+- **Eviction** is the manager's as before: the painted key is held per
+  holder on the game's registry from the moment its atlas is queued, and the
+  last holder's `destroy()` removes it. A copy evicted under a live manager
+  is painted again the next time the driver asks for that animation.
+- **Missing offsets** leave the copy as the stock art, never blank. So does
+  a sheet whose pixels cannot be read back.
+- **Not repacked.** The copy is the stock atlas's size (§6.1's 6.54 MB for
+  the dungeon set, 1.12 MB for a ghost), not the trimmed repack §6.1
+  recommends. Painting is synchronous, all of a pass's atlases in one task
+  (§12's 28.4 ms at 4× for the dungeon set).
+
 ## Open items
 
 - #7054 done, build ticket 1, the shared painter and the 0327 tables with their reviewed per-frame headings (§10.1): built on 2026-12-21 (§12)
 - #7054 done, build ticket 2, the roster `spotSeed`, schema v17 and the seed rules of §7 (§10.2): built on 2026-12-21 (§13), except a wild seed carried through recruitment, which needs the wild seeds of build ticket 3
 - #7054 build ticket 3 also passes a wild Spinda's seed to `addToRoster` as `spotSeed` when it is recruited, and decides whether a stock-art recruit keeps stock art (a stored 0, which v17 refuses, §13)
-- #7054 build ticket 3, Phaser's painted and repacked copy, and wild seeds (§10.3): proposed from this doc
+- #7054 done, build ticket 3's Phaser half, `PokemonSpriteManager`'s painted copy per spotted Spinda (§10.3): built on 2026-12-21 (§14), unrepacked
+- #7054 build ticket 3, repack each painted copy to its frames' opaque boxes (§6.1's 1.09 MB a dungeon Spinda against 6.54 MB), and paint one atlas per task rather than a pass's in one: proposed from §14
+- #7054 build ticket 3, wild seeds: `enemy-spawner.ts` derives a wild Spinda's seed (§10.3): proposed from this doc
 - #7054 build ticket 4, presence `sp`, then Zosma (§10.4): proposed from this doc
 - #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): proposed from this doc
 - #7054 trades keep the pattern (§9): not in this plan; filed only if the owner wants it

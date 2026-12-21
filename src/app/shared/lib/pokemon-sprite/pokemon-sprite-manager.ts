@@ -12,6 +12,8 @@ import type { SpriteVariant } from '../sprites/sprite-variant';
 import type { SpriteFaultReason } from './sprite-fallback';
 import type { PokemonVariant, AnimationMetadata, PokemonManifest } from '../../types/sprite-manifest';
 import { isLoopingAnimation } from './looping-animation';
+import { isSpotSeed } from '../sprites/spot-seed';
+import { paintSpottedAtlas, spindaCoatOfVariant, spottedAtlasKey, stockAtlasKey } from './spotted-atlas';
 
 // The looping rule lives in its own Phaser-free file, so a 3D chunk reads it too.
 export { isLoopingAnimation };
@@ -52,6 +54,14 @@ export class PokemonSpriteManager {
     private onVariantChangeCallbacks: ((variant: string) => void)[] = [];
     /** `initialize`'s coat, as asked (`getRequestedVariant`). */
     private requestedVariant: SpriteVariant | undefined;
+    /**
+     * A Spinda's spot seed (`SpriteVariant.spots`, doc 94 §7), set by
+     * `initialize`, or undefined for the stock art. With one, each Anim atlas
+     * still loads under its plain key, and the body draws from a painted copy
+     * of it (`spottedAtlasKey`, `paintSpots`); shadows and offsets stay the
+     * stock atlas's, shared with the plain coat.
+     */
+    private spots: number | undefined;
     private readonly resolveUrl: (rel: string) => string;
     private readonly baseRel: string;
     /**
@@ -116,7 +126,12 @@ export class PokemonSpriteManager {
     private readonly cancellation = new AbortController();
     private manifestRequest?: SpriteResourceRequest;
     private manifestLoad?: Promise<void>;
-    private queuedRequests: { request: SpriteResourceRequest; required: boolean }[] = [];
+    /**
+     * The requests the next `runLoad` pass waits on: a `required` one must
+     * arrive, an `awaited` one only has to settle either way (a spotted
+     * Spinda's offsets, which its painting reads but which may be missing).
+     */
+    private queuedRequests: { request: SpriteResourceRequest; required: boolean; awaited?: boolean }[] = [];
     private destroyed = false;
     /**
      * Set by `lockToOwner`: this manager has ONE owner (the loader's cache),
@@ -259,7 +274,7 @@ export class PokemonSpriteManager {
     hasAnimationLoaded(animName: string, variantId = this.currentVariant): boolean {
         const source = this.animSource(variantId, animName);
         const files = this.animEntry(variantId, animName)?.files;
-        return !!files?.Anim && this.scene.textures.exists(this.getAnimKey(animName, source)) &&
+        return !!files?.Anim && this.scene.textures.exists(this.bodyKey(animName, source)) &&
             (!files.Shadow || this.scene.textures.exists(this.getShadowKey(animName, source)));
     }
 
@@ -319,10 +334,10 @@ export class PokemonSpriteManager {
         return load;
     }
 
-    private queueResource(type: 'json' | 'xml' | 'atlas', key: string, queue: () => void, required = true): void {
+    private queueResource(type: 'json' | 'xml' | 'atlas', key: string, queue: () => void, required = true, awaited = false): void {
         const present = () => type === 'atlas' ? this.scene.textures.exists(key)
             : !!this.scene.cache[type].get(key);
-        this.queuedRequests.push({ request: this.retainResource(queueSpriteResource(this.scene, type, key, present, queue)), required });
+        this.queuedRequests.push({ request: this.retainResource(queueSpriteResource(this.scene, type, key, present, queue)), required, awaited });
     }
 
     private retainResource(request: SpriteResourceRequest): SpriteResourceRequest {
@@ -375,7 +390,7 @@ export class PokemonSpriteManager {
 
     getAnimationNames(variantId?: string): string[] {
         const v = variantId ?? this.currentVariant;
-        return this.animNames(v).filter(n => this.scene.textures.exists(this.getAnimKey(n, this.animSource(v, n))));
+        return this.animNames(v).filter(n => this.scene.textures.exists(this.bodyKey(n, this.animSource(v, n))));
     }
 
     /**
@@ -390,7 +405,7 @@ export class PokemonSpriteManager {
         }
 
         // Fallback: detect from loaded textures
-        const atlas = this.getAnimKey(animName, this.animSource(v, animName));
+        const atlas = this.bodyKey(animName, this.animSource(v, animName));
         if (!atlas || !this.scene.textures.exists(atlas)) return [];
 
         const available: string[] = [];
@@ -413,6 +428,7 @@ export class PokemonSpriteManager {
     async initialize(variant?: SpriteVariant): Promise<void> {
         if (this.destroyed) return;
         this.requestedVariant = variant;
+        this.spots = isSpotSeed(variant?.spots) ? variant.spots : undefined;
         const manifestKey = this.getManifestKey();
         this.manifest = this.scene.cache.json.get(manifestKey);
 
@@ -483,6 +499,7 @@ export class PokemonSpriteManager {
             this.loadedVariants.add(variantId);
             this.currentVariant = variantId;
             this.parseAnimationData(variantId);
+            this.paintSpots(variantId, names);
             this.createAnimations(variantId);
             this.notifyVariantChange();
         });
@@ -537,6 +554,7 @@ export class PokemonSpriteManager {
             this.queueAnimationFiles(variantId, missing);
             const load = this.runLoad('animations', variantId, () => {
                 this.parseAnimationData(variantId);
+                this.paintSpots(variantId, missing);
                 this.createAnimations(variantId, missing);
             }).finally(() => {
                 for (const n of missing) this.pendingAnimations.delete(`${variantId}:${n}`);
@@ -587,7 +605,8 @@ export class PokemonSpriteManager {
             this.cancellation.signal.addEventListener('abort', cancel, { once: true });
             this.scene.events?.once('shutdown', shutdown);
             this.scene.events?.once('destroy', shutdown);
-            void Promise.all(requests.filter(item => item.required).map(item => item.request.result))
+            void Promise.all(requests.flatMap(item => item.required ? [item.request.result]
+                : item.awaited ? [item.request.result.catch(() => {})] : []))
                 .then(() => finish(), error => finish(error));
             if (this.destroyed) { finish(); return; }
             try { this.scene.load.start(); } catch (error) { finish(error); }
@@ -671,6 +690,8 @@ export class PokemonSpriteManager {
             if (anim) {
                 const key = this.getAnimKey(animName, source);
                 this.hold('tex', key);
+                // The painted copy is this manager's too: freed with its last holder.
+                if (this.spots !== undefined) this.hold('tex', spottedAtlasKey(key, this.spots));
                 if (!this.scene.textures.exists(key)) this.queueResource('atlas', key, () => {
                     this.scene.load.atlas(key, this.url(`${rel}${anim.image}`), this.url(`${rel}${anim.json}`));
                 });
@@ -685,9 +706,11 @@ export class PokemonSpriteManager {
             if (animData.files.offset_data) {
                 const key = this.getOffsetKey(animName, source);
                 this.hold('json', key);
+                // Not required: a sprite draws without its dots. A spotted Spinda's
+                // pass waits for them to settle, since its painting reads them.
                 this.queueResource('json', key, () => {
                     this.scene.load.json(key, this.url(`${rel}${animData.files.offset_data}`));
-                }, false);
+                }, false, this.spots !== undefined);
             }
         }
 
@@ -784,7 +807,7 @@ export class PokemonSpriteManager {
             directionIndices.forEach(dirIndex => {
                 const direction = PMD_DIRECTIONS[dirIndex];
                 const animKey = this.getAnimationKey(animName, direction, variantId);
-                const atlasKey = this.getAnimKey(animName, source);
+                const atlasKey = this.bodyKey(animName, source);
 
                 if (this.scene.textures.exists(atlasKey)) {
                     this.hold('anim', animKey);
@@ -876,9 +899,16 @@ export class PokemonSpriteManager {
         this.onVariantChangeCallbacks.forEach(cb => cb(this.currentVariant));
     }
 
+    /**
+     * The registered animation for a row. A spotted Spinda's carries its seed
+     * (`<id>_<variant>:spots:<seed>_<anim>_<dir>`): it plays the painted
+     * copy's frames, and the animation registry is the game's, shared by
+     * every Spinda in it.
+     */
     getAnimationKey(animName: string, direction: string, variantId?: string): string {
         const variant = variantId || this.currentVariant;
-        return `${this.pokemonId}_${variant}_${animName}_${direction}`;
+        const spots = this.spots === undefined ? '' : `:spots:${this.spots}`;
+        return `${this.pokemonId}_${variant}${spots}_${animName}_${direction}`;
     }
 
     getShadowAnimationKey(animName: string, direction: string, variantId?: string): string {
@@ -889,7 +919,7 @@ export class PokemonSpriteManager {
     /** The texture key of `animName`'s loaded sheet (one untrimmed grid of frames). */
     getAnimTextureKey(animName: string, variantId?: string): string {
         const v = variantId || this.currentVariant;
-        return this.getAnimKey(animName, this.animSource(v, animName));
+        return this.bodyKey(animName, this.animSource(v, animName));
     }
 
     getOffsetData(animName: string): any {
@@ -900,8 +930,10 @@ export class PokemonSpriteManager {
     /** Match the displayed atlas even while a variant swap holds its previous frame. */
     getFrameOffsetData(animName: string, textureKey: string): OffsetData | undefined {
         const prefix = `${animName}_Anim_${this.pokemonId}_`;
-        if (!textureKey.startsWith(prefix)) return undefined;
-        return this.scene.cache.json.get(this.getOffsetKey(animName, textureKey.slice(prefix.length)));
+        // A painted copy's dots are its stock atlas's (`stockAtlasKey`).
+        const stock = stockAtlasKey(textureKey);
+        if (!stock.startsWith(prefix)) return undefined;
+        return this.scene.cache.json.get(this.getOffsetKey(animName, stock.slice(prefix.length)));
     }
 
     private getManifestKey(): string {
@@ -916,6 +948,42 @@ export class PokemonSpriteManager {
         return `${animName}_Anim_${this.pokemonId}_${variantId}`;
     }
 
+    /** The texture a body draws `animName` from: the stock atlas, or a spotted Spinda's painted copy of it. */
+    private bodyKey(animName: string, variantId: string): string {
+        const key = this.getAnimKey(animName, variantId);
+        return this.spots === undefined ? key : spottedAtlasKey(key, this.spots);
+    }
+
+    /**
+     * Paint a spotted Spinda's copy of each of `animNames`' Anim atlases
+     * that is in and not painted yet (`paintSpottedAtlas`), from its own
+     * `offset_data`, in the coat of the sheet it came from. Called once the
+     * pass that loaded them has settled, before the animations are made, so
+     * a body never shows the stock spots first.
+     */
+    private paintSpots(variantId: string, animNames: readonly string[]): void {
+        const seed = this.spots;
+        if (seed === undefined) return;
+        for (const animName of new Set(animNames)) {
+            if (!this.animEntry(variantId, animName)?.files.Anim) continue;
+            const source = this.animSource(variantId, animName);
+            const stock = this.getAnimKey(animName, source);
+            const offsets: unknown = this.scene.cache.json.get(this.getOffsetKey(animName, source));
+            try {
+                paintSpottedAtlas(this.scene.textures, stock, spottedAtlasKey(stock, seed), {
+                    animation: animName,
+                    seed,
+                    coat: spindaCoatOfVariant(source),
+                    offsets: Array.isArray(offsets) ? offsets as OffsetData : undefined,
+                });
+            } catch (error) {
+                // One sheet that could not be copied must not fail the whole
+                // load: the driver falls back from an animation it cannot play.
+                console.error(`Spinda spots: could not paint ${stock}`, error);
+            }
+        }
+    }
+
     private getShadowKey(animName: string, variantId: string): string {
         return `${animName}_Shadow_${this.pokemonId}_${variantId}`;
     }
@@ -925,7 +993,7 @@ export class PokemonSpriteManager {
     }
 
     _getAnimAtlasKey(animName: string): string {
-        return this.getAnimKey(animName, this.animSource(this.currentVariant, animName));
+        return this.bodyKey(animName, this.animSource(this.currentVariant, animName));
     }
 
     _getAnimMetadata(animName: string): any {
