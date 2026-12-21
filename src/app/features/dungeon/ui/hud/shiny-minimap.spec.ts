@@ -90,6 +90,7 @@ function mountMinimap(opts: { bodies: Body[]; explored: string[] }) {
                     minimapStairs: signal([]),
                     minimapItems: signal([]),
                     minimapTraps: signal([]),
+                    minimapHiddenTraps: signal([]),
                     minimapBuried: signal([]),
                     downedTeammates: signal([]),
                 },

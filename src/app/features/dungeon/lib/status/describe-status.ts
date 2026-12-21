@@ -327,6 +327,7 @@ const REVEAL_KEY: Record<MinimapReveal, string> = {
     items: 'story.status.reveal.items',
     foes: 'story.status.reveal.foes',
     buried: 'story.status.reveal.buried',
+    traps: 'story.status.reveal.traps',
 };
 
 function heldItemRows(subject: StatusSubject): StatusModifierRow[] {
@@ -399,6 +400,10 @@ function heldItemRows(subject: StatusSubject): StatusModifierRow[] {
     }
     if (held?.dungeonZoom) rows.push(row('zoom', logLine('story.status.item.zoom')));
     if (held?.thrownPierce) rows.push(row('pierce', logLine('story.status.item.pierce')));
+    if (held?.critBonus) {
+        rows.push(row('crit', logLine('story.status.item.crit', { percent: round2(held.critBonus * 100) })));
+    }
+    if (held?.weatherProof) rows.push(row('weather', logLine('story.status.item.weather')));
     // Everything the bag can be made to hold is holdable, and most of it does
     // nothing there. Say so rather than leaving an item off the panel that
     // the player can see on the sprite.
