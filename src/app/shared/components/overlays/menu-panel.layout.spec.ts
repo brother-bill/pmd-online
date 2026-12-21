@@ -10,6 +10,7 @@ import { RANK_TIERS } from '../../config/rank.config';
 import { MOVE_CATEGORY_GLYPHS } from '../move-row/move-category-icon.component';
 import { BAG_ROW_ART_PX } from '../../config/list-rows.config';
 import { ITEM_BOX_ART_PX, ITEM_BOX_LINES } from '../bag-row/item-box.component';
+import { MOVE_BOX_LINES } from '../move-box/move-box.component';
 import { INPUT_ACTIONS } from '../../config/input-bindings.config';
 import { InputDeviceService } from '../../../core/services/input/input-device.service';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
@@ -49,6 +50,8 @@ const MOVE_ROW = read('src/app/shared/components/move-row/move-row.component.ts'
 /** The bag pages' rows and item box (doc 85 §4). */
 const BAG_ROW = read('src/app/shared/components/bag-row/bag-row.component.ts');
 const ITEM_BOX = read('src/app/shared/components/bag-row/item-box.component.ts');
+/** The move pages' box (doc 85 §3). */
+const MOVE_BOX = read('src/app/shared/components/move-box/move-box.component.ts');
 const HUB = read('src/app/features/town/ui/hub-menu/hub-menu.component.ts');
 const STYLES = read('src/styles.scss');
 const CHROME = read('src/app/features/dungeon/ui/hud/_dungeon-hud-chrome.scss');
@@ -251,6 +254,30 @@ describe('the dungeon Tab menu panel (owner playtest 2026-10-07)', () => {
         expect(ITEM_BOX).toMatch(/:host\s*\{[^}]*overflow:\s*hidden/);
     });
 
+    it('keeps the move box one fixed height for every move, the lines of its size (doc 85 §3, Q3)', () => {
+        // The info line's rule at its 11px type (and the sheet's 14px), in
+        // the lines the box sets for its size: the compact box is the item
+        // box's five, so the bag and move pages keep one box height.
+        expect(PANEL).toMatch(
+            /\n\.menu-info\.move-box\s*\{[^}]*height:\s*calc\(var\(--move-box-lines, 5\) \* 1\.35 \* 11px \* var\(--ui-font-scale, 1\) \+ 8px\);/,
+        );
+        expect(PANEL).toMatch(
+            /\.ground-menu\.sheet \.menu-info\.move-box\s*\{[^}]*height:\s*calc\(var\(--move-box-lines, 5\) \* 1\.35 \* 14px \* var\(--ui-font-scale, 1\) \+ 8px\);/,
+        );
+        expect(MOVE_BOX_LINES.compact).toBe(5);
+        expect(MOVE_BOX_LINES.compact).toBe(ITEM_BOX_LINES);
+        expect(MOVE_BOX_LINES.full).toBeGreaterThan(MOVE_BOX_LINES.compact);
+        expect(MOVE_BOX).toMatch(/'\[style\.--move-box-lines\]':\s*'lines\(\)'/);
+        // Both menus give it the info line's place and class, and neither
+        // builds the old one-line move text any more.
+        for (const menu of [MENU, HUB]) {
+            expect(menu).toContain('class="menu-info move-box"');
+            expect(menu).not.toMatch(/\bdescribeMove\(/);
+        }
+        expect(MOVE_BOX).toMatch(/:host\s*\{[^}]*overflow:\s*hidden/);
+        expect(MOVE_BOX).not.toMatch(/:host\s*\{[^}]*\bheight:/);
+    });
+
     it('never wraps the title row or the page counter — it clips, at worst', () => {
         expect(PANEL).toMatch(/\.menu-title\.counted\s*\{[^}]*white-space:\s*nowrap/);
         expect(PANEL).toMatch(/\.capacity\s*\{[^}]*white-space:\s*nowrap/);
@@ -389,11 +416,11 @@ describe('the Tab menus’ colours on the panel surface', () => {
         ['row text (white)', WHITE],
         ['info line (--pmd-info)', hex(resolve('pmd-info'))],
         ['sticky / hits-allies (--pmd-warn)', hex(resolve('pmd-warn'))],
-        ['usable in town, learners, town cue (--pmd-ok)', hex(resolve('pmd-ok'))],
+        ['usable in town, learners, town cue, move box hint (--pmd-ok)', hex(resolve('pmd-ok'))],
         ['hits allies, armed (--dhud-ally-armed)', hex(resolve('dhud-ally-armed'))],
         ['empty PP (--dhud-pp-out)', hex(resolve('dhud-pp-out'))],
-        ['chain bracket (--pmd-gold)', hex(resolve('pmd-gold'))],
-        ['rank line (--pmd-gold-bright)', hex(resolve('pmd-gold-bright'))],
+        ['chain bracket, move box labels (--pmd-gold)', hex(resolve('pmd-gold'))],
+        ['rank line, move box rank (--pmd-gold-bright)', hex(resolve('pmd-gold-bright'))],
     ];
 
     it('reads the spent-move and armed colours from those tokens', () => {
@@ -430,6 +457,10 @@ describe('the Tab menus’ colours on the panel surface', () => {
         expect(BAG_ROW).toMatch(/\.mark\.town\s*\{[^}]*color:\s*var\(--pmd-ok\)/);
         expect(ITEM_BOX).toMatch(/\.category\s*\{[^}]*color:\s*var\(--pmd-gold\)/);
         expect(ITEM_BOX).toMatch(/\.learners,\s*\.town\s*\{[^}]*color:\s*var\(--pmd-ok\)/);
+        expect(MOVE_BOX).toMatch(/\.label\s*\{[^}]*color:\s*var\(--pmd-gold\)/);
+        expect(MOVE_BOX).toMatch(/\.rank\s*\{[^}]*color:\s*var\(--pmd-gold-bright\)/);
+        expect(MOVE_BOX).toMatch(/\.hint\s*\{[^}]*color:\s*var\(--pmd-ok\)/);
+        expect(MOVE_BOX).not.toMatch(/(?<![-\w])(?:background|color):\s*(?:#[0-9a-f]{3,8}|rgba?\()/i);
         expect(BAG_ROW).not.toMatch(/(?<![-\w])(?:background|color):\s*(?:#[0-9a-f]{3,8}|rgba?\()/i);
     });
 

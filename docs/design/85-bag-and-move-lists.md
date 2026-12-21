@@ -136,6 +136,38 @@ pad or touch player gets it with no hover. It is tied to the list with
 **Behavior (decided):** the Link moves and Reorder moves rows stay rows at
 the foot of the Moves page, drawn as today (they are actions, not moves).
 
+**Built (BM-2, fleet job 10989):** `shared/components/move-box/`
+(`app-move-box`, display only), in the info line's place on the dungeon
+ground menu's Moves, a partner's Moves and the restore picker, and on the
+hub Tab menu's Moves page. The Link moves and Reorder moves rows, and the
+Link, partner and Reorder pages, keep the info line's own text. Q3's answer
+is one constant, `MOVE_BOX_SIZE` in `list-rows.config.ts` (`'compact'`
+until the owner answers; `'full'` draws `app-move-details` in its taller
+slot through the same component). The choices made while building it:
+
+- **Behavior (decided):** the box is five lines of the info line's type
+  tall (`MOVE_BOX_LINES.compact`), the item box's height and one more than
+  the four-line info line: the chip and category, the four values, then
+  three lines the rank line (doc 87 §7, `moveRankDetail`, kept from the
+  info line) and the effect share, the rank first. A page with a hint of
+  its own spends one of those three on it.
+- **Behavior (decided):** the Range value is the move card's short word
+  (`dungeon.hud.moves.range.*`, "Line 10 tiles"), as the Q3 preview drew
+  it, not the long `story.moveDetails.range.*` sentence, which cannot share
+  a line with three other values. The labels are `story.moveDetails.label.*`
+  and a Status move's power is `story.moveDetails.power.none`. No new keys.
+- **Behavior (decided):** the hub has no PP, so its box shows the move's
+  own max PP; a partner whose slots carry no PP does the same.
+- **Behavior (decided):** a partner's Moves page keeps its rule ("never
+  uses a move you switch off") as the box's last line, since it was the
+  info line's text there.
+- **Behavior (decided):** the box describes the cursor row. On the hub's
+  windowed list that is the row's own `aria-describedby`; on the ground
+  menu's `lib-game-menu` it is `appMenuDescribedBy`
+  (`shared/directives/menu-described-by.directive.ts`), which writes the
+  one attribute onto the menu's active option until the menu takes an
+  input for it (Open items).
+
 **The hub's Moves page** draws the same rows. It gains the PP column and the
 link brackets it never had, and stays read-only in town.
 
@@ -530,7 +562,7 @@ wiki's pictures in `public/wiki-media/` do:
 - none (proposed as a fleet ticket by job 10667) BM-1, `app-move-row`
   with the vector category glyphs and the move row's label keys, adopted on
   the dungeon Moves, teammate Moves, restore and Link pages (§3, §10).
-- none (proposed as a fleet ticket by job 10667) BM-2, the move box in
+- none (built by fleet job 10989, see §3 "Built") BM-2, the move box in
   place of `menu-info` on every move page, with `story.moveDetails.*`
   words (§3, §10).
 - none (proposed as a fleet ticket by job 10667) BM-3, the hub Moves page
@@ -546,7 +578,9 @@ wiki's pictures in `public/wiki-media/` do:
   35px wide on touch; the sheet now gives it 44px both ways.
 - none (proposed as a fleet ticket by job 10823) an `aria-describedby` for
   `lib-game-menu`'s options in `libs/ngx-ui`, so the dungeon item's submenu
-  pages can point at the item box as the bag list does (§4 "Built").
+  pages can point at the item box as the bag list does (§4 "Built"). The
+  move pages use the stand-in `appMenuDescribedBy` until then (§3 "Built"),
+  which goes when the menu takes the input.
 - none (proposed as a fleet ticket by job 10667) BM-5, the Team box Info
   panel's move rows with `appMovePreview` and matchup badges (§10).
 - none (proposed as a fleet ticket by job 10667) BM-6, `app-move-row` in
