@@ -38,6 +38,8 @@ describe('the item manifest', () => {
         const expected = [
             ...Object.keys(ITEM_REGISTRY)
                 .filter(id => !NOT_IN_MANIFEST.has(id))
+                // An exclusive item nothing hands out yet is left out (the next test).
+                .filter(id => ITEM_REGISTRY[id].category !== 'exclusive' || byKey.has(`item:${id}`))
                 .map(id =>
                     FURNITURE_REGISTRY[id] ? `furniture:${id}` : SWATCH_LIST.some(s => s.id === id) ? `swatch:${id}` : `item:${id}`,
                 ),
@@ -46,6 +48,16 @@ describe('the item manifest', () => {
         ].sort();
         expect(manifest.map(entry => entry.key).sort()).toEqual(expected);
         expect(byKey.size).toBe(manifest.length);
+    });
+
+    it('lists an exclusive item only once something hands it out (doc 88 §8 EX-1a)', () => {
+        // Chambers, jobs, appraisal and the Swap Shop (EX-2 to EX-5) give the
+        // rest; today the only source is a hatch, for these five egg items.
+        const listed = manifest.filter(entry => entry.kind === 'item' && entry.group === 'exclusive');
+        expect(listed.map(entry => entry.id).sort()).toEqual(['blue_jewel', 'guard_sand', 'red_jewel', 'thundershard', 'yellow_jewel']);
+        for (const entry of listed) expect(entry.sources.map(source => source.kind), entry.id).toEqual(['derived']);
+        const rows = Object.values(ITEM_REGISTRY).filter(def => def.category === 'exclusive');
+        expect(rows.length).toBeGreaterThan(listed.length);
     });
 
     it('leaves out only the wallet', () => {

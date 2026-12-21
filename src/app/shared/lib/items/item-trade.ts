@@ -41,6 +41,9 @@ export const TRADE_CATEGORY_RULES: Record<ItemCategoryId, TradeRule> = {
     // Doc 91 §8: an Egg is one of a kind, held one at a time, and its record
     // (species, steps, arrival) stays in the save that walked it.
     egg: 'never',
+    // Doc 88 §9 Q5: Explorers of Sky has no player market for them, so they
+    // stay off this one.
+    exclusive: 'never',
 };
 
 /**

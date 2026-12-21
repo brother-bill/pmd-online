@@ -4,6 +4,8 @@ import type { TypeName } from '@pkmn/data';
 import { BALANCE } from './balance.config';
 import { DEPOSIT_BOXES } from './deposit-box.config';
 import type { EvolutionBand } from './evolution-band.config';
+import { EXCLUSIVE_ITEM_DEFS } from './exclusive-items/exclusive-item-defs';
+import { describeExclusiveItem } from './exclusive-items/exclusive-effect-text';
 import type { EosExclusiveItem } from './exclusive-items/exclusive-item-source';
 import { COMPOST_ITEM_ID, LUCKY_CHARM_ITEM_ID, SHOVEL_ITEM_ID } from './flower-genetics';
 import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from './furniture-registry';
@@ -141,6 +143,14 @@ export type ItemEffect =
      */
     | { kind: 'egg' }
     /**
+     * An Explorers of Sky exclusive item (doc 88 §3). It works from the bag
+     * by being there, never by being used, so using it says so and keeps
+     * the item and the turn (the `egg` treatment). What it does is the row's
+     * `exclusive.effect`, which the engine reads from the bag once that
+     * effect's kind is wired (`EXCLUSIVE_EFFECT_KINDS_WIRED`).
+     */
+    | { kind: 'exclusive' }
+    /**
      * A lookalike item (doc 06 §3.12, #6643): Explorers of Sky's pun on a real
      * item, which wears that item's icon and Info text and does something
      * else. A kind of its own, with one `variant` per novel effect, so that
@@ -274,7 +284,14 @@ export type ItemCategoryId =
      * (`eggRecordOf`). A category of its own so every `Record` over
      * categories (trade, bag sort, the shop's kind label) has to decide it.
      */
-    | 'egg';
+    | 'egg'
+    /**
+     * An Explorers of Sky exclusive item (doc 88 §3): it works from the bag,
+     * and is never held, thrown, eaten, sold or stocked by a shop. One copy
+     * per bag slot (doc 88 §6). The rows are `EXCLUSIVE_ITEM_DEFS`, built
+     * from the source table (`exclusive-item-defs.ts`).
+     */
+    | 'exclusive';
 
 /**
  * A family of minimap markers a held item can show on UNEXPLORED ground
@@ -432,7 +449,9 @@ export interface ItemDef {
      * An Explorers of Sky exclusive item (doc 88): it works from the bag. The
      * name of its row in `EOS_EXCLUSIVE_ITEMS`, and the facts this row
      * implements, which `exclusive-items-fidelity.spec.ts` holds equal to
-     * that row. No registry row carries one yet (doc 88 §8).
+     * that row. Set on every `exclusive` row and on no other
+     * (`exclusiveItemDef`); the row does nothing until its effect's kind is
+     * wired (doc 88 §8).
      */
     exclusive?: { eosName: string } & Pick<EosExclusiveItem, 'stars' | 'appliesTo' | 'effect'>;
     /**
@@ -1815,6 +1834,12 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
             vaultEligible: false,
         }),
 
+        // ─── Explorers of Sky exclusive items (doc 88, EX-1a) ───
+        // One row per source item whose effect kind is one of EX-1's ten,
+        // built from the source row (`exclusiveItemDef`): never on a shelf,
+        // a stall or a floor, worth nothing to a counter, never vault-eligible.
+        ...EXCLUSIVE_ITEM_DEFS,
+
         // ─── lookalikes (doc 06 §3.12, #6643) ───
         // Explorers of Sky's puns on real items. Each wears its counterpart's
         // icon (the `texture` below is the counterpart's own) and shows its
@@ -2018,6 +2043,15 @@ export function getItemDef(id: string): ItemDef | undefined {
  */
 export function isEggItem(itemId: string): boolean {
     return itemId === EGG_ITEM_ID;
+}
+
+/**
+ * Whether `itemId` is an Explorers of Sky exclusive item (doc 88 §3). What
+ * the sale and hold doors ask before they offer Poké, a swap or a slot for a
+ * bag row: an exclusive item works from the bag and is never sold or held.
+ */
+export function isExclusiveItem(itemId: string): boolean {
+    return ITEM_REGISTRY[itemId]?.category === 'exclusive';
 }
 
 // ─── The Specs: two rules, two predicates, read nowhere else (doc 06 §3.7–§3.8) ───
@@ -2302,6 +2336,11 @@ function describeItemEffect(effect: ItemEffect): string {
             return 'Digs a tunnel through the line of walls in front of the user, up to a wall that will not break. Anything buried in them comes out. It is not used up when there is no wall to dig.';
         case 'egg':
             return 'An Egg. It cannot be used: carry it in your bag through dungeons to help it hatch.';
+        case 'exclusive':
+            // Never reached through `describeItem`, which describes the row's
+            // `exclusive` facts (`describeExclusiveItem`); here only so the
+            // switch stays exhaustive.
+            return 'An exclusive item. It works from the bag.';
         case 'lookalike':
             // Never reached through `describeItem`, which shows a lookalike
             // its counterpart's text (`lookalikeInfoText`); here only so the
@@ -2364,6 +2403,7 @@ export function describeItem(itemId: string): string {
     if (def.evolutionItem) return EVOLUTION_ITEM_TEXT;
     if (def.lookalike) return lookalikeInfoText(def);
     if (def.id === PLAIN_SEED_ITEM_ID) return PLAIN_SEED_TEXT;
+    if (def.exclusive) return describeExclusiveItem(def.exclusive);
     // A stone's whole use is the Mega Evolve row, which nothing else in the
     // game points at (player report 2026-12-03).
     const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : describeItemEffect(def.effect)];
