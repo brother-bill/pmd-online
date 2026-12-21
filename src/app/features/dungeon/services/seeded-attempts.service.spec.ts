@@ -328,3 +328,89 @@ describe('SeededAttemptsService: the friends board', () => {
         expect(await board).toEqual({ kind: 'unavailable' });
     });
 });
+
+describe('SeededAttemptsService: the public board and Report (doc 87 §5.3, SR-7)', () => {
+    const PUBLIC = {
+        mode: 'weekly',
+        key: WEEK,
+        heldRows: 10,
+        rows: [
+            { rank: 1, entryId: 4, you: false, alias: 'Misty', aliasAvatar: 'staryu', floor: 47, outcome: 'gave-up', timeMs: 1_000, review: 'pending' },
+        ],
+        own: { rank: 60, entryId: 9, you: true, alias: 'Ash', aliasAvatar: 'pikachu', floor: 3, outcome: 'fainted', timeMs: 9_000, review: null },
+    };
+
+    it('reads the public board for a guest too, and asks nothing in a build with no server', async () => {
+        const offline = setup({ online: false });
+        expect(await offline.attempts.publicBoard('weekly', WEEK)).toEqual({ kind: 'unavailable' });
+        expect(offline.attempts.reportOffered()).toBe(false);
+        offline.http.expectNone(() => true);
+        TestBed.resetTestingModule();
+
+        const { attempts, http } = setup({ signedIn: false });
+        expect(attempts.reportOffered()).toBe(false);
+        const board = attempts.publicBoard('weekly', WEEK);
+        const read = await next(http, '/pmd/seeded/board/public');
+        expect(read.request.params.get('mode')).toBe('weekly');
+        expect(read.request.params.get('key')).toBe(WEEK);
+        expect(read.request.withCredentials).toBe(true);
+        read.flush(PUBLIC);
+        expect(await board).toEqual({ kind: 'board', board: PUBLIC });
+    });
+
+    it('says the public board is unavailable on a 5xx or an answer it cannot read', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const failed = attempts.publicBoard('weekly', WEEK);
+        (await next(http, '/pmd/seeded/board/public')).flush(null, { status: 503, statusText: 'Unavailable' });
+        expect(await failed).toEqual({ kind: 'unavailable' });
+        const odd = attempts.publicBoard('weekly', WEEK);
+        (await next(http, '/pmd/seeded/board/public')).flush({ mode: 'weekly', key: WEEK, rows: 'nope' });
+        expect(await odd).toEqual({ kind: 'unavailable' });
+    });
+
+    it('tells a guest Report needs an account, without a request', async () => {
+        const { attempts, http } = setup({ signedIn: false });
+        expect(await attempts.reportEntry(4, 'odd')).toBe('signed-out');
+        http.expectNone(() => true);
+    });
+
+    it('files a report with its trimmed note, and none when the note is blank', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        expect(attempts.reportOffered()).toBe(true);
+        const sent = attempts.reportEntry(4, '  too fast  ');
+        const post = await next(http, '/pmd/seeded/board/reports');
+        expect(post.request.method).toBe('POST');
+        expect(post.request.body).toEqual({ entryId: 4, note: 'too fast' });
+        post.flush(null, { status: 204, statusText: 'No Content' });
+        expect(await sent).toBe('sent');
+
+        const bare = attempts.reportEntry(5, '   ');
+        const plain = await next(http, '/pmd/seeded/board/reports');
+        expect(plain.request.body).toEqual({ entryId: 5 });
+        plain.flush(null, { status: 204, statusText: 'No Content' });
+        expect(await bare).toBe('sent');
+    });
+
+    it.each([
+        [404, 'seeded.entry-unknown', 'entry-unknown'],
+        [400, 'seeded.self-report', 'self-report'],
+        [409, 'seeded.already-reported', 'already-reported'],
+        [429, 'seeded.report-limit', 'report-limit'],
+        [429, 'Too many requests', 'rate-limited'],
+        [400, 'invalid body', 'unavailable'],
+        [500, 'boom', 'unavailable'],
+        [401, 'Unauthorized', 'signed-out'],
+    ] as const)('reads a %i %s as %s', async (status, message, outcome) => {
+        const { attempts, http } = setup({ signedIn: true });
+        const sent = attempts.reportEntry(4, '');
+        (await next(http, '/pmd/seeded/board/reports')).flush({ statusCode: status, message }, { status, statusText: 'No' });
+        expect(await sent).toBe(outcome);
+    });
+
+    it('reads a network error as offline', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const sent = attempts.reportEntry(4, '');
+        (await next(http, '/pmd/seeded/board/reports')).error(new ProgressEvent('error'));
+        expect(await sent).toBe('offline');
+    });
+});
