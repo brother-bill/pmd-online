@@ -7125,6 +7125,9 @@
                 "and-more": "{{names}} y {{more}} más",
                 "cell": "{{count}} de tus Pokémon pueden aprenderlo",
                 "cell-none": "ninguno de tus Pokémon puede aprenderlo"
+            },
+            "tm-tutor": {
+                "info": "¿Buscas un movimiento concreto? Electivire, en el Recinto del Gremio, enseña el movimiento de cualquier MT sin disco, a cambio de materiales fabricados."
             }
         },
         "dungeon": {

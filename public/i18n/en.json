@@ -8922,6 +8922,9 @@
                 "and-more": "{{names}} and {{more}} more",
                 "cell": "{{count}} of your Pokémon can learn it",
                 "cell-none": "none of your Pokémon can learn it"
+            },
+            "tm-tutor": {
+                "info": "Looking for one move? Electivire on the Guild Grounds teaches any TM's move, no disc needed, for crafted materials."
             }
         },
         "dungeon": {
