@@ -21634,6 +21634,7 @@
         "home": {
             "advanceDay": "Avanzar el huerto un día",
             "deeds": "Comprar todas las escrituras de casa (→ jardín)",
+            "exclusiveItems": "Dar un lote de prueba de objetos exclusivos",
             "furniture": "Dar todos los muebles",
             "furniture3d": "Muebles en 3D",
             "gardenGrewHours": "Han crecido {{beds}} bancal(es) {{hours}} h de tiempo del servidor",
