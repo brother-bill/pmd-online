@@ -552,6 +552,33 @@ and the DOM read `SpriteVariant.spots` in their own tickets.
   an import. A recruit seen with stock art (no spawn seed) rolls its own
   seed for now.
 
+## 14. The portraits as built (2026-12-21)
+
+§8's portraits are built for every static portrait of a Pokémon somebody
+has, the ones `loadSpeciesPortraitUrl` / `loadSpeciesArt` draw.
+
+- **The subject carries the seed.** `PortraitSubject.spotSeed`, read by
+  `portraitOf` through `spotSeedOf` (a roster entry's `spotSeed`, else its
+  `id`, else a peer's `sp`). `speciesPortrait` keeps null, so a Spinda that
+  is nobody's (an NPC, a dex page) wears the stock art.
+  `portraitSubjectKey` ends in `:spots:<seed>`.
+- **The painted face** (`shared/lib/portraits/spot-portrait.ts`): the stock
+  portrait's pixels, `paintSpotPortrait` on the trait it shows, in the coat
+  of the variant actually picked (a shiny with no recolor is painted in the
+  plain ramps it shows), written back as a PNG object URL. One paint per
+  loader and subject key. Any failure, or a portrait that is not 40×40, is
+  the stock face, and a failed paint is tried again on the next ask.
+- **Revoke policy: never.** A painted URL lives as long as the loader (the
+  page), because an `<img>` handed it may set it again; about 2 KB a
+  Spinda and coat met in a session.
+- **Still stock:** a portrait built by hand outside the portrait library
+  (the emote bubble and preview, the story box, the sprite viewer;
+  `portrait-subject.guard.spec.ts` says so per file), a `portraitOf` given
+  only a species and coat (the dungeon HUD's leader portrait, the player
+  card), and a register, vault or market row, which carries no seed until
+  §9: those read `spotSeedOf`'s id-derived pattern, not the owner's rolled
+  one.
+
 ## Open items
 
 - #7054 done, build ticket 1, the shared painter and the 0327 tables with their reviewed per-frame headings (§10.1): built on 2026-12-21 (§12)
@@ -559,6 +586,6 @@ and the DOM read `SpriteVariant.spots` in their own tickets.
 - #7054 build ticket 3 also passes a wild Spinda's seed to `addToRoster` as `spotSeed` when it is recruited, and decides whether a stock-art recruit keeps stock art (a stored 0, which v17 refuses, §13)
 - #7054 build ticket 3, Phaser's painted and repacked copy, and wild seeds (§10.3): proposed from this doc
 - #7054 build ticket 4, presence `sp`, then Zosma (§10.4): proposed from this doc
-- #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): proposed from this doc
+- #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): the static portraits are built (§14); three.js, the emote preview strip and the hand-built portraits remain
 - #7054 trades keep the pattern (§9): not in this plan; filed only if the owner wants it
 - #7054 done, the owner's approval of §6.5's approach: approach A, 2026-12-20 (§11)

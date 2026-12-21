@@ -53,12 +53,12 @@ describe('settingOutMembers', () => {
         expect(kept.face).toBe('Meloetta-Pirouette');
         expect(aria.face).toBeUndefined();
         // The portrait is the face, in its own coat (both rules at once).
-        expect(kept.portrait).toEqual({ species: 'Meloetta-Pirouette', shiny: false, arrivedAs: null, look: null });
-        expect(aria.portrait).toEqual({ species: 'Meloetta', shiny: false, arrivedAs: null, look: null });
+        expect(kept.portrait).toEqual({ species: 'Meloetta-Pirouette', shiny: false, arrivedAs: null, look: null, spotSeed: null });
+        expect(aria.portrait).toEqual({ species: 'Meloetta', shiny: false, arrivedAs: null, look: null, spotSeed: null });
         expect(settingOutMembers(input()).every(m => m.face === undefined)).toBe(true);
         const [you] = settingOutMembers(input({ party: [{ ...muse, shiny: true }] as never[], online: true }));
         expect(you.face).toBe('Meloetta-Pirouette');
-        expect(you.portrait).toEqual({ species: 'Meloetta-Pirouette', shiny: true, arrivedAs: null, look: null });
+        expect(you.portrait).toEqual({ species: 'Meloetta-Pirouette', shiny: true, arrivedAs: null, look: null, spotSeed: null });
     });
 
     it("gives each card its own face: a shiny leader's coat, an arrival's form, a peer's coat (owner 2026-12-10)", () => {
@@ -68,8 +68,8 @@ describe('settingOutMembers', () => {
         ] as never[];
         const solo = settingOutMembers(input({ party }));
         expect(solo.map(m => m.portrait)).toEqual([
-            { species: 'Groudon', shiny: true, arrivedAs: null, look: null },
-            { species: 'Unown', shiny: false, arrivedAs: { id: 'unownb', name: 'Unown-B' }, look: null },
+            { species: 'Groudon', shiny: true, arrivedAs: null, look: null, spotSeed: null },
+            { species: 'Unown', shiny: false, arrivedAs: { id: 'unownb', name: 'Unown-B' }, look: null, spotSeed: null },
         ]);
         const online = settingOutMembers(
             input({
@@ -81,8 +81,8 @@ describe('settingOutMembers', () => {
             }),
         );
         expect(online.map(m => m.portrait)).toEqual([
-            { species: 'Groudon', shiny: true, arrivedAs: null, look: null },
-            { species: 'Pikachu', shiny: true, arrivedAs: null, look: null },
+            { species: 'Groudon', shiny: true, arrivedAs: null, look: null, spotSeed: null },
+            { species: 'Pikachu', shiny: true, arrivedAs: null, look: null, spotSeed: null },
             // An invite has no face yet.
             null,
         ]);
