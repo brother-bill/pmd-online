@@ -24,6 +24,12 @@ import { getItemDef } from '../../../shared/config/item-registry';
 import { rosterPickerOrder } from '../../../shared/lib/team/roster-picker-order';
 import { pokemonName } from '../../../shared/lib/team/pokemon-nickname';
 import { canLearnMove } from '../../dungeon/lib/progression';
+import {
+    learnerNamesLine,
+    tmLearnersSentence,
+    TM_LEARNERS_NAMED,
+    type TmLearnerNames,
+} from '../../../shared/components/bag-row/bag-row-label';
 
 /** Who of the player's Pokémon a move is for, each list in `rosterPickerOrder`. */
 export interface TmLearners {
@@ -76,40 +82,36 @@ export async function tmLearners(
     };
 }
 
-/** How many names a learner line spells out before it says "and N more". */
-export const TM_LEARNERS_NAMED = 5;
+/** How many names a learner line spells out before it says "and N more" (the shared line's). */
+export { TM_LEARNERS_NAMED };
 
 export type LearnersTranslate = (key: string, params?: Record<string, string | number>) => string;
 
 /**
  * The names in a learner line: the first `TM_LEARNERS_NAMED`, joined with
- * the pack's separator, then "and N more" for the rest.
+ * the pack's separator, then "and N more" for the rest (`learnerNamesLine`,
+ * which the bag's item box shares).
  */
 export function learnerNames(entries: readonly PmdRosterEntry[], t: LearnersTranslate): string {
-    const shown = entries.slice(0, TM_LEARNERS_NAMED).map(entry => pokemonName(entry));
-    const names = shown.join(t('story.shop.tm-learners.separator'));
-    const more = entries.length - shown.length;
-    return more > 0 ? t('story.shop.tm-learners.and-more', { names, more }) : names;
+    return learnerNamesLine(entries.map(entry => pokemonName(entry)), t);
 }
 
 /**
  * The Buy panel's line about who can learn the disc ("Can learn it:
  * Pikachu, Eevee."), with who already knows it after. `undefined` is the
- * learnsets still being read.
+ * learnsets still being read. The words are `tmLearnersSentence`'s, which
+ * the bag's item box says too.
  */
 export function tmLearnersLine(learners: TmLearners | undefined, t: LearnersTranslate): string {
-    if (!learners) return t('story.shop.tm-learners.checking');
-    const { can, knows } = learners;
-    const parts: string[] = [];
-    if (can.length > 0) {
-        parts.push(t('story.shop.tm-learners.can', { names: learnerNames(can, t) }));
-    } else {
-        parts.push(t(knows.length > 0 ? 'story.shop.tm-learners.none-other' : 'story.shop.tm-learners.none'));
-    }
-    if (knows.length > 0) {
-        parts.push(t('story.shop.tm-learners.knows', { names: learnerNames(knows, t) }));
-    }
-    return parts.join(' ');
+    return tmLearnersSentence(learners && learnerNamesOf(learners), t);
+}
+
+/** A learner set as the names its line says. */
+export function learnerNamesOf(learners: TmLearners): TmLearnerNames {
+    return {
+        can: learners.can.map(entry => pokemonName(entry)),
+        knows: learners.knows.map(entry => pokemonName(entry)),
+    };
 }
 
 /**

@@ -6956,6 +6956,27 @@
                 "label": "整理",
                 "done": "バッグを整理しました。",
                 "already": "バッグはもう整理されています。"
+            },
+            "category": {
+                "food": "たべもの",
+                "berry": "きのみ",
+                "seed": "タネ",
+                "orb": "ふしぎだま",
+                "drink": "ドリンク",
+                "held": "もちもの",
+                "tm": "わざマシン",
+                "throwable": "なげる どうぐ",
+                "key": "だいじなもの",
+                "box": "はこ",
+                "furniture": "かぐ",
+                "material": "そざい",
+                "tool": "どうぐ",
+                "egg": "タマゴ",
+                "exclusive": "専用"
+            },
+            "row": {
+                "town": "つかえる",
+                "town_aria": "まちで つかえる"
             }
         },
         "shop": {

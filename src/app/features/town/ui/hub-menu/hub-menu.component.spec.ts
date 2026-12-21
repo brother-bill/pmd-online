@@ -442,11 +442,11 @@ describe('hub menu — Bag rows (doc 85 BM-4)', () => {
                     `item/${getItemDef(id)!.texture}.png`,
                 );
                 // The town Bag's box is the text's size: no fixed px (owner 2026-12-20)
-                expect(row.querySelector<HTMLElement>('app-bag-row')!.style.getPropertyValue('--bag-row-art-size')).toBe('');
+                expect(row.querySelector<HTMLElement>('app-bag-row')!.style.getPropertyValue('--bag-row-art')).toBe('');
                 // The art is aria-hidden with alt="": the name from content is unchanged
                 expect(row.querySelector('app-bag-row .art')?.getAttribute('aria-hidden')).toBe('true');
             });
-            expect(rows[0].textContent?.replace(/\s+/g, '')).toBe(`${getItemDef('oran_berry')!.name}x3`.replace(/\s+/g, ''));
+            expect(rows[0].textContent?.replace(/\s+/g, '')).toBe(`${getItemDef('oran_berry')!.name}×3`.replace(/\s+/g, ''));
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();
@@ -467,7 +467,7 @@ describe('hub menu — Bag pages', () => {
         const fixture = harness({ scene: sceneStream(Scenes.HubWorld), bag });
         const root = fixture.nativeElement as HTMLElement;
         const pages = TestBed.inject(DialogPageInputService);
-        const first = () => root.querySelector('.item-entry .item-name')?.textContent?.trim();
+        const first = () => root.querySelector('.item-entry app-bag-row .name')?.textContent?.trim();
         try {
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
             await fixture.whenStable();
@@ -568,8 +568,8 @@ describe('hub menu — Sort on the Bag page', () => {
             expect(view.list().cursor()).toBe(0);
             expect(view.status()).toBe('story.bag.sort.done');
             // The stuck count and the quantities are the save's, untouched
-            const shown = view.root.querySelectorAll('.item-entry .item-count');
-            expect([...shown].map(n => n.textContent?.trim())).toEqual(['x2', 'x120', 'x1', 'x1']);
+            const shown = view.root.querySelectorAll('.item-entry app-bag-row .count');
+            expect([...shown].map(n => n.textContent?.trim())).toEqual(['×2', '×120', '×1', '×1']);
 
             view.key('s');
             expect(view.ids()).toEqual(SORTED);
@@ -656,18 +656,19 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
             bagRow().click();
             fixture.detectChanges();
         };
-        const info = () => root.querySelector('.menu-info')?.textContent?.trim() ?? '';
+        // The item box's town cue (doc 85 §4): its own line, under the description.
+        const cue = () => root.querySelector('app-item-box .town')?.textContent?.trim() ?? '';
         try {
             await openBag();
-            // The berry: its description alone, and Enter does nothing.
-            expect(info().startsWith('story.town_use.menu_hint')).toBe(false);
+            // The berry: no cue, and Enter does nothing.
+            expect(cue()).toBe('');
             key('Enter');
             expect(openDialog).not.toHaveBeenCalled();
             expect(root.querySelector('.ground-menu')).not.toBeNull();
 
-            // The Gummi says it can be used, first, and Enter opens its use.
+            // The Gummi says it can be used, and Enter opens its use.
             key('ArrowDown');
-            expect(info().startsWith('story.town_use.menu_hint')).toBe(true);
+            expect(cue()).toBe('story.town_use.menu_hint');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(TownItemUseDialogComponent, {
                 data: { itemId: 'grass_gummi', source: 'bag' },
@@ -690,6 +691,76 @@ describe('hub menu — using a Gummi or a TM from the Bag', () => {
             await openBag();
             (root.querySelectorAll('.item-entry')[1] as HTMLButtonElement).click();
             expect(openDialog).toHaveBeenCalledTimes(3);
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('draws each pile as a bag row and the cursor’s pile in the item box (doc 85 §4)', async () => {
+        const TM = tmItemId('Energy Ball');
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            bag: [
+                { itemId: 'oran_berry', qty: 2 },
+                { itemId: 'grass_gummi', qty: 1 },
+                { itemId: TM, qty: 1 },
+            ],
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        try {
+            key('Escape');
+            await fixture.whenStable();
+            const bagRow = () =>
+                [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'story.hub_menu.bag')!;
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(bagRow().disabled).toBe(false);
+            });
+            bagRow().click();
+            fixture.detectChanges();
+
+            const rows = [...root.querySelectorAll<HTMLButtonElement>('.item-entry')];
+            expect(rows.map(row => row.querySelector('app-bag-row')?.getAttribute('data-item'))).toEqual([
+                'oran_berry',
+                'grass_gummi',
+                TM,
+            ]);
+            // The town Bag's sprite is the text's size: no fixed box (owner question Q2).
+            for (const row of rows) {
+                expect(row.querySelector<HTMLElement>('app-bag-row')!.style.getPropertyValue('--bag-row-art')).toBe('');
+            }
+            // The town Use marker: on what town can use, never on the berry,
+            // and said in the row's name too.
+            expect(rows.map(row => !!row.querySelector('.mark.town'))).toEqual([false, true, true]);
+            expect(rows[0].getAttribute('aria-label')).toBe('Oran Berry, 2');
+            expect(rows[1].getAttribute('aria-label')).toBe('Grass Gummi, 1, story.bag.row.town_aria');
+            // A TM's row carries its move's type badge, and says the type.
+            expect(rows[2].querySelector<HTMLElement>('app-type-icon')!.dataset['type']).toBe('Grass');
+            expect(rows[2].getAttribute('aria-label')).toBe('TM Energy Ball, 1, Grass, story.bag.row.town_aria');
+
+            // The box follows the cursor and describes the cursor row.
+            const box = () => root.querySelector<HTMLElement>('app-item-box')!;
+            expect(root.querySelector('.ground-menu > .menu-info:not(.item-box)')).toBeNull();
+            expect(box().dataset['item']).toBe('oran_berry');
+            expect(rows[0].getAttribute('aria-describedby')).toBe(box().id);
+            expect(rows[1].getAttribute('aria-describedby')).toBeNull();
+            key('ArrowDown');
+            key('ArrowDown');
+            expect(box().dataset['item']).toBe(TM);
+            const active = root.querySelector<HTMLButtonElement>('.item-entry.selected')!;
+            expect(active.getAttribute('aria-describedby')).toBe(box().id);
+            expect(box().querySelector('app-type-chip')!.textContent!.trim()).toBe('Grass');
+            expect(box().querySelector('.town')!.textContent!.trim()).toBe('story.town_use.menu_hint');
+            // Who in the party can learn it: Bulbasaur can, once the dex answers.
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(box().querySelector('.learners')?.textContent?.trim()).toBe('story.shop.tm-learners.can');
+            });
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();
@@ -2489,7 +2560,10 @@ describe('hub menu — exclusive items in the Bag', () => {
         bagRow().click();
         fixture.detectChanges();
         const rows = () => [...root.querySelectorAll<HTMLElement>('.item-entry')];
-        const info = () => root.querySelector('.menu-info')?.textContent?.trim() ?? '';
+        // The item box's Helps line, then its description: what the info
+        // line used to say, in that order (doc 85 §4 put the box in its place).
+        const boxLine = (part: string) => root.querySelector(`app-item-box .${part}`)?.textContent?.trim() ?? '';
+        const info = () => [boxLine('helps'), boxLine('desc')].filter(Boolean).join(' ');
         return { fixture, root, key, rows, info };
     }
 
@@ -2498,13 +2572,14 @@ describe('hub menu — exclusive items in the Bag', () => {
     it('marks an exclusive row with the glyph and the word, and only that row', async () => {
         const view = await openBag([{ itemId: 'oran-berry', qty: 1 }, { itemId: 'grass_silk', qty: 1 }]);
         const [berry, silk] = view.rows();
-        expect(berry.querySelector('.exclusive-mark')).toBeNull();
-        const mark = silk.querySelector('.exclusive-mark')!;
+        expect(berry.querySelector('app-bag-row .mark.exclusive')).toBeNull();
+        const mark = silk.querySelector('app-bag-row .mark.exclusive')!;
         expect(mark.textContent).toContain('🎒');
         expect(mark.textContent).toContain('Works from bag');
-        // The glyph stays out of the accessible name; the word joins it.
+        // The glyph stays out of the accessible name; the word is in it.
         expect(mark.querySelector('[aria-hidden="true"]')!.textContent).toBe('🎒');
-        expect(silk.getAttribute('aria-label')).toBeNull();
+        expect(silk.getAttribute('aria-label')).toBe('Grass Silk, 1, Works from bag');
+        expect(berry.getAttribute('aria-label')).not.toMatch(/works from bag/i);
         view.fixture.destroy();
     });
 
