@@ -183,6 +183,9 @@ export function hasActiveAbility(entity: DungeonEntity, name: string): boolean {
  * Own Tempo, Inner Focus, Water Veil, Magma Armor, Vital Spirit, Comatose).
  * A row with a `weather` holds only under that sky (Leaf Guard in sun), so
  * the caller passes the floor's weather; without it such a row never holds.
+ * A bag item's `clear` row (Castform's Weather Cape, doc 88 §8 EX-6a) holds
+ * when the floor has no weather (`null`, read through `weatherHolds`); a
+ * caller that passed no weather at all still gets no weather row.
  * A row with a `forme` holds only while the body is in it (Shields Down's
  * Meteor Form).
  */
@@ -195,7 +198,7 @@ export function abilityBlocksStatus(
         h =>
             h.mechanic.kind === 'statusImmunity' &&
             h.mechanic.statuses.includes(status) &&
-            (h.mechanic.weather === undefined || h.mechanic.weather === weather) &&
+            (h.mechanic.weather === undefined || (weather !== undefined && weatherHolds(weather, h.mechanic.weather))) &&
             // Shields Down's Meteor Form (#6486, part 18): only in that forme.
             (h.mechanic.forme === undefined || h.mechanic.forme === entity.formeSpecies),
     );

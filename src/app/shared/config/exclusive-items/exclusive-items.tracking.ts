@@ -23,7 +23,7 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
  * more items than this are unbuilt (an implementation was removed, or the
  * source table grew) and when fewer are (lower it to the new count).
  */
-export const EXCLUSIVE_ITEMS_NOT_BUILT = 281;
+export const EXCLUSIVE_ITEMS_NOT_BUILT = 243;
 
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when
@@ -39,7 +39,11 @@ export const EXCLUSIVE_ITEMS_NOT_BUILT = 281;
  * `statDropImmunity`. EX-1d wired the last three, closing EX-1 at 281
  * unbuilt: 28 items, 18 `weatherEvasion` (four of them in Clear), 5
  * `weatherDoubleStrike` (one in Clear) and 5 `ppSaver` (Thundershard, an
- * egg item, among them).
+ * egg item, among them). EX-6a (doc 88 §8 EX-6) wired the first six `adapt`
+ * kinds, with their registry rows, at 243 unbuilt: 38 items, 13
+ * `pierceScreens`, 10 `physicalCounter`, 8 `damageTakenScale`, 5
+ * `weatherDamageImmunity`, 1 `weatherStatusImmunity` and 1
+ * `damageDealtScale`.
  */
 export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'statBoost',
@@ -52,6 +56,12 @@ export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = ne
     'weatherEvasion',
     'weatherDoubleStrike',
     'ppSaver',
+    'weatherDamageImmunity',
+    'weatherStatusImmunity',
+    'pierceScreens',
+    'damageTakenScale',
+    'damageDealtScale',
+    'physicalCounter',
 ]);
 
 /**
@@ -83,4 +93,15 @@ export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {
     'Snow Brooch': 'src/app/features/dungeon/lib/exclusive/exclusive-weather-pp-kinds.verified.spec.ts',
     'SkyHigh Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-weather-pp-kinds.verified.spec.ts',
     'Luck Brooch': 'src/app/features/dungeon/lib/exclusive/exclusive-weather-pp-kinds.verified.spec.ts',
+    // EX-6a: one item per kind (two for the halving, one each category, and
+    // both shares of the counter), given by a real turn engine's bag hook
+    // and met by a real strike, a real status or the engine's weather chip.
+    'Prism Ruff': 'src/app/features/dungeon/lib/exclusive/exclusive-adapt-kinds.verified.spec.ts',
+    'Weather Cape': 'src/app/features/dungeon/lib/exclusive/exclusive-adapt-kinds.verified.spec.ts',
+    'Volt Torc': 'src/app/features/dungeon/lib/exclusive/exclusive-adapt-kinds.verified.spec.ts',
+    'Rock Sash': 'src/app/features/dungeon/lib/exclusive/exclusive-adapt-kinds.verified.spec.ts',
+    'Glowing Bow': 'src/app/features/dungeon/lib/exclusive/exclusive-adapt-kinds.verified.spec.ts',
+    'Air Blade': 'src/app/features/dungeon/lib/exclusive/exclusive-adapt-kinds.verified.spec.ts',
+    'Counter Ruff': 'src/app/features/dungeon/lib/exclusive/exclusive-adapt-kinds.verified.spec.ts',
+    'Anger Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-adapt-kinds.verified.spec.ts',
 };

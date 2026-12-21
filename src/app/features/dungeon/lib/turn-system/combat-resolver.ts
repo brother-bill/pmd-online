@@ -1,6 +1,7 @@
 import { EventBus, AppEvents, type EventMap } from '../../../../shared/events';
 import { areHostile, isEnemy } from './entity-queries';
 import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
+import { exclusiveCounter, exclusiveDamageScalar, type ExclusiveCounter } from '../exclusive/exclusive-mechanics';
 import { DIR_ORDER, DIRECTION_OFFSETS, chebyshev, dirToDelta, manhattan } from '../../../../shared/lib/grid/grid-util';
 import { isDevMode } from '@angular/core';
 import {
@@ -2660,6 +2661,10 @@ export class CombatResolver {
         // Wide Open (Glaive Rush, doc 83 §3.11): a strike on the holder
         // deals double. A fixed number is the effect, so it stays as it is.
         const wideOpenScalar = flat ? 1 : wideOpenScalarFor(target);
+        // The bag's exclusive items (doc 88 §8 EX-6a): the attacker's damage
+        // dealt and the target's damage taken of this category. 1 without
+        // them; a flat hit is left alone, as by every layer here.
+        const bagScalar = flat ? 1 : exclusiveDamageScalar(attacker, target, move?.category);
 
         // The layers themselves are `landedDamage` (landed-damage.ts), the
         // arithmetic the wiki's damage calculator runs too.
@@ -2682,6 +2687,7 @@ export class CombatResolver {
             screenScalar,
             floorScalar,
             wideOpenScalar,
+            bagScalar,
         });
         return { ...landed, screenScalar };
     }
@@ -5541,6 +5547,12 @@ export class CombatResolver {
      * adjacent opponents"), so a hit from range goes unanswered. One state
      * answers one hit, in that order. Only a hostile attacker is answered:
      * confused friendly fire is not something to retaliate for.
+     *
+     * A bag item's Counter (`physicalCounter`, doc 88 §8 EX-6a:
+     * `exclusiveCounter`) is a permanent Counter status of the item's share
+     * (all of it, or a quarter), under the same rules. It answers only a hit
+     * no reactive state answered: the status and the item are one question,
+     * as an ability and an item of one kind are (EX-1c).
      */
     private static reflectDamage(
         holder: DungeonEntity,
@@ -5557,7 +5569,11 @@ export class CombatResolver {
             const { answers } = REACTIVE_STATE_RULES[reactive];
             return hasStatus(holder, reactive) && (answers === 'any' || answers === category);
         });
-        if (!state) return;
+        if (!state) {
+            const counter = category === 'Physical' ? exclusiveCounter(holder.stats) : null;
+            if (counter) this.reflectForItem(holder, attacker, counter, damage, context);
+            return;
+        }
         const rule = REACTIVE_STATE_RULES[state];
         if (rule.reply === 'strike') {
             if (!context.springTrap) return;
@@ -5575,6 +5591,46 @@ export class CombatResolver {
         context.addMessage(ANSWERED_KEYS[state], {
             name: who(attacker),
             source: who(holder),
+            amount,
+        });
+        emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+            entityId: attacker.id,
+            damage: amount,
+            remainingHp: attacker.stats.hp,
+            visualDelayMs: 0,
+        });
+        if (attacker.stats.hp <= 0) {
+            context.addMessage(fainted(attacker));
+            emitCombat(context, AppEvents.ENTITY_DEFEATED, {
+                entityId: attacker.id,
+                defeatedBy: holder.id,
+            });
+        }
+    }
+
+    /**
+     * A bag item's Counter answering a physical hit (`reflectDamage`): its
+     * share of the damage, floored and at least 1, flat as a Counter status's
+     * is, named by the item in the log.
+     */
+    private static reflectForItem(
+        holder: DungeonEntity,
+        attacker: DungeonEntity,
+        counter: ExclusiveCounter,
+        damage: number,
+        context: TurnEngineContext,
+    ): void {
+        const amount = Math.max(1, Math.floor(damage * counter.fraction));
+        context.recordFatalDamage?.(attacker, {
+            source: holder.speciesName,
+            move: counter.name,
+            damage: amount,
+        });
+        attacker.stats.hp = Math.max(0, attacker.stats.hp - amount);
+        context.addMessage('dungeon.log.item.exclusive-counter', {
+            name: who(attacker),
+            source: who(holder),
+            item: counter.name,
             amount,
         });
         emitCombat(context, AppEvents.ENTITY_DAMAGED, {

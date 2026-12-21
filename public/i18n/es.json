@@ -19617,6 +19617,7 @@
                 "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}.",
                 "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar.",
                 "exclusive": "{{item}} funciona desde la bolsa. No se puede usar, equipar ni arrojar.",
+                "exclusive-counter": "¡{{item}} de {{source}} devolvió el golpe! ¡{{name}} recibió {{amount}} de daño!",
                 "dropped-carried": "¡A {{name}} se le cayó {{item}}!",
                 "pay-day-dropped": "¡A {{name}} se le cayeron {{amount}} Poké!",
                 "wild-picked-up": "¡{{name}} recogió {{item}}!"

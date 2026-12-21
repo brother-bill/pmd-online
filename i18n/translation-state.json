@@ -930,6 +930,7 @@
         "dungeon.log.item.egg": ["da0313481ea387b8","da0313481ea387b8"],
         "dungeon.log.item.escape": ["0cf8ddd7364cf076","0cf8ddd7364cf076"],
         "dungeon.log.item.exclusive": ["ee3bbe813c9664e1","ee3bbe813c9664e1"],
+        "dungeon.log.item.exclusive-counter": ["8385ee5dce2d54bb","8385ee5dce2d54bb"],
         "dungeon.log.item.floor-lit": ["a4161473f85638ab","a4161473f85638ab"],
         "dungeon.log.item.foes-scattered": ["7677630741372815","7677630741372815"],
         "dungeon.log.item.gave-held": ["3051aef221d91786","3051aef221d91786"],

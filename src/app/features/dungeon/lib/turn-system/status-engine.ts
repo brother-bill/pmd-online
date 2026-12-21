@@ -24,6 +24,7 @@ import {
 } from './ability-engine';
 import { MAJOR_STATUSES_AND_DROWSY } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
+import { exclusivePiercesScreens } from '../exclusive/exclusive-mechanics';
 import { isOppositeGender } from './gender';
 import type { ApplyStatusOptions, DungeonEntity, EntityStatus } from './entity-types';
 import { screenScalar } from './landed-damage';
@@ -1663,10 +1664,13 @@ export function guardAgainst(holder: DungeonEntity, attack: GuardedAttack): Enti
  * Damage multiplier the target's screens let through for a move of this
  * category. Reflect covers Physical (the regular attack included — it is
  * cast with Tackle's Physical category), Light Screen covers Special. An
- * `attacker` with Infiltrator passes both (`abilityBypassesScreens`).
+ * `attacker` with Infiltrator passes both (`abilityBypassesScreens`), and so
+ * does one whose bag item pierces them (`exclusivePiercesScreens`, doc 88
+ * §8 EX-6a), which passes these two and not Safeguard or Mist.
  */
 export function screenScalarFor(entity: DungeonEntity, category?: string, attacker?: DungeonEntity): number {
     if (abilityBypassesScreens(attacker, entity)) return 1;
+    if (attacker && attacker.id !== entity.id && exclusivePiercesScreens(attacker.stats)) return 1;
     return screenScalar(category, {
         reflect: hasStatus(entity, 'reflect'),
         lightScreen: hasStatus(entity, 'lightScreen'),

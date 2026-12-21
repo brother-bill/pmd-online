@@ -19617,6 +19617,7 @@
                 "mega-not-leader": "メガシンカ できるのは リーダーだけだ。 {{stone}}を つかうには {{name}}を リーダーにしよう。",
                 "egg": "{{item}}は つかえない。 バッグに いれて ダンジョンを あるけば かえるのを てつだえる。",
                 "exclusive": "{{item}}は バッグに あるだけで はたらく。 つかったり もたせたり なげたり できない。",
+                "exclusive-counter": "{{source}}の {{item}}が はねかえした！ {{name}}に {{amount}}の ダメージ！",
                 "dropped-carried": "{{name}}は {{item}}を おとした！",
                 "pay-day-dropped": "{{name}}は {{amount}}ポケを おとした！",
                 "wild-picked-up": "{{name}}は {{item}}を ひろった！"
