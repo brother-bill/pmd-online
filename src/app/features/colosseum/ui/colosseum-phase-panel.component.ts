@@ -25,7 +25,7 @@ import { PmdDialogScrollDirective } from '../../../shared/components/dialog/pmd-
 import { ColosseumPieceComponent } from './colosseum-piece.component';
 import { TypeChipComponent } from '../../../shared/components/type-chip/type-chip.component';
 import { MovePreviewDirective } from '../../../shared/components/move-details/move-preview.directive';
-import { affixLines, colosseumT, kitHitsCap, kitLineParams, kitTotalLines, pct, scoutSide } from './colosseum-hud.model';
+import { affixLines, colosseumT, kitHitsCap, kitLineParams, kitTotalLines, pct, reinforceNote, scoutSide } from './colosseum-hud.model';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
@@ -113,6 +113,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                             <ng-container [ngTemplateOutlet]="sideTpl" [ngTemplateOutletContext]="{ title: t('story.colosseum.scout.army'), groups: s.army, count: s.armyCount, side: 'red' }" />
                         } @else {
                             <p class="lede">{{ t('story.colosseum.book.closed') }}</p>
+                        }
+                        @if (reinforceLine(); as line) {
+                            <p class="note kit-line" [class.short]="line.short" data-testid="colosseum-kit-reinforce">{{ line.text }}</p>
                         }
                         @if (kitTotals().length > 0) {
                             <p class="note kit-line" data-testid="colosseum-kit-totals">
@@ -487,7 +490,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .kit-line {
                 font-size: calc(11px * var(--ui-font-scale, 1));
             }
-            .cap {
+            .cap,
+            .note.short {
                 color: var(--pmd-warn, #ffb347);
             }
         `,
@@ -574,6 +578,13 @@ export class ColosseumPhasePanelComponent {
         this.kitLines().map(line => this.t(`story.colosseum.affix.${line.key}`, kitLineParams(line))),
     );
     protected readonly kitCapped = computed(() => kitHitsCap(this.kitLines()));
+    /** Who the kit's reinforcements bring this bout, or how many the side cap stops (#7349). */
+    protected readonly reinforceLine = computed(() => {
+        const r = this.receipt();
+        const m = this.run.nextMatchup();
+        const note = r && m ? reinforceNote(r.run.kit, m, 'red') : null;
+        return note ? { text: this.t(note.key, note.params), short: note.short } : null;
+    });
     protected readonly capNote = this.t('story.colosseum.kit.cap', {
         cap: pct(BALANCE.colosseum.kitStatCapPct),
         regenCap: pct(BALANCE.colosseum.kitRegenCapPct),

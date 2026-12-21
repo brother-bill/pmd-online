@@ -1,6 +1,8 @@
 import { estimateOdds } from './colosseum-odds';
 import { makePiece } from './colosseum-kit';
-import { evolvedSpecies, kittedMatchup, teraTypeFor, tutoredMoves } from './colosseum-kit-effects';
+import { armyLevelFor, armyPitFor } from './colosseum-army';
+import { evolvedSpecies, kitReinforcements, kittedMatchup, teraTypeFor, tutoredMoves } from './colosseum-kit-effects';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { ColosseumSim, formationArea, spawnTiles } from './colosseum-sim';
 import type { ColosseumEvent, ColosseumFighterSpec, ColosseumMatchup, KitPiece, KitRarity } from './colosseum-types';
 import { getPMDMove } from '../../../shared/lib/pokemon-data';
@@ -75,6 +77,42 @@ describe('kit effects that change who fights', () => {
         const sim = new ColosseumSim(base, { seed: 1, kits: { red: [piece('callForBackup', 'rare')] }, formation: { red: placed } });
         expect(sim.entities.slice(0, 2).map(e => e.position)).toEqual(placed);
         expect(sim.entities).toHaveLength(4);
+    });
+});
+
+describe('Rescue Team on the reported army (#7349)', () => {
+    // The player's army in the semi-final (bout 4 of 0-5, five members) and
+    // the Final (bout 5, six), every member at the bout's army level, as
+    // `armyFighters` builds it, with the kit they reported.
+    const SEMI = ['Lumineon', 'Combusken', 'Girafarig', 'Froslass', 'Gengar'];
+    const FINAL = [...SEMI, 'Slaking'];
+    const army = (species: readonly string[], bout: number): ColosseumMatchup => ({
+        id: 'army:report',
+        bout,
+        archetype: 'spec',
+        red: species.map(s => f(s, armyLevelFor(bout), ['Tackle'])),
+        blue: species.map(() => f('Geodude', armyLevelFor(bout), ['Tackle'])),
+        pit: armyPitFor(bout),
+        sideCap: BALANCE.colosseum.teamCap,
+    });
+    const kit = [piece('leftovers', 'uncommon', { value: 2 }), piece('rescueTeam', 'legendary'), piece('tm', 'uncommon', { param: 'Sludge Bomb' })];
+
+    it('copies the strongest member, not the first, when the whole army shares one level', () => {
+        const m = kittedMatchup(army(SEMI, 4), { red: kit });
+        // The side cap (6) leaves room for one of the three.
+        expect(m.red).toHaveLength(BALANCE.colosseum.teamCap);
+        // Gengar (base stats 500) over Froslass (480) and Lumineon (460).
+        expect(m.red[5]!.species).toBe('Gengar');
+    });
+
+    it('says how many of the promised fighters join, and why the rest do not', () => {
+        expect(kitReinforcements(army(SEMI, 4), 'red', kit)).toEqual({ promised: 3, joining: 1, cap: 6, species: 'Gengar' });
+        expect(kitReinforcements(army(FINAL, 5), 'red', kit)).toEqual({ promised: 3, joining: 0, cap: 6, species: null });
+        expect(kittedMatchup(army(FINAL, 5), { red: kit }).red).toHaveLength(6);
+        // Three join while the side has room for them.
+        expect(kitReinforcements(army(['Lumineon', 'Gengar', 'Slaking'], 2), 'red', kit)).toEqual({ promised: 3, joining: 3, cap: 6, species: 'Slaking' });
+        // No reinforcement in the kit: nothing to say.
+        expect(kitReinforcements(army(SEMI, 4), 'red', [piece('leftovers', 'uncommon', { value: 2 })])).toBeNull();
     });
 });
 
