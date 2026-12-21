@@ -249,6 +249,7 @@ import { parseKitchenMessage } from '../../restaurant/services/kitchen-transport
 import { KITCHEN_ACTIONS } from '../../restaurant/lib/kitchen/kitchen-protocol';
 import { rankForRp } from '../../../shared/lib/rank/rank-engine';
 import { megaFormeFor } from '../../../shared/lib/sprites/sprite-variant';
+import { spotSeedOf } from '../../../shared/lib/sprites/spot-seed';
 import { dir8ToHeading, headingToDir8, isDirection8, quantizeHeading } from '../../../shared/lib/grid/heading';
 import { createRosterStats } from '../../dungeon/lib/turn-system/entity-stats-factory';
 import {
@@ -529,6 +530,17 @@ export interface PeerPresence {
      */
     lk?: number;
     /**
+     * The leader's Spinda spot seed (doc 94 §7, `spot-seed.ts`): the 32-bit
+     * number its own spot pattern is painted from; 0 / absent = not a Spinda
+     * (or stock art). IDENTITY, like `shiny`: read off the roster by
+     * `loadLocalIdentity` (`spotSeedOf`), never patched by a scene. Every
+     * ghost reads it through `peerSpriteVariant`, which draws it only on a
+     * Spinda, and a change rebuilds the ghost (`peerSpriteIdentity`).
+     * Party-only for now: not a `WORLD_PRESENCE_KEYS` entry, so Zosma
+     * strangers see stock spots.
+     */
+    sp?: number;
+    /**
      * The leader's moveset, comma-joined move names ('' = none/unknown).
      * Party-only (never a `WORLD_PRESENCE_KEYS` entry): teammates preload
      * its particle sheets when the ghost spawns, so the first cast of a move
@@ -712,6 +724,8 @@ interface PresencePayload {
     shiny: number;
     /** The body's look, alt n (0 = usual colors; identity — see PeerPresence.lk). */
     lk: number;
+    /** The leader's Spinda spot seed (0 = none; identity — see PeerPresence.sp). */
+    sp: number;
     /** The leader's held-stone forme in town ('' = base; see PeerPresence.tm). */
     tm: string;
     /** The leader's moves, comma-joined ('' = none) — see PeerPresence.mvs. */
@@ -1124,6 +1138,7 @@ export class PartySessionService {
         hi: '',
         shiny: 0,
         lk: 0,
+        sp: 0,
         tm: '',
         mvs: '',
         wab: '',
@@ -4518,7 +4533,7 @@ export class PartySessionService {
 }
 
 /** The presence fields that draw a body: who, and in which coat. */
-type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'tm'>;
+type PresenceLook = Pick<PresencePayload, 'species' | 'shiny' | 'lk' | 'sp' | 'tm'>;
 
 /** The body for each side of the dungeon door. */
 interface PresenceLooks {
@@ -4540,6 +4555,7 @@ function presenceLookOf(entry: PmdRosterEntry | undefined): PresenceLook {
         species: entry?.species ?? 'Unknown',
         shiny: entry?.shiny === true ? 1 : 0,
         lk: entry?.look ?? 0,
+        sp: (entry ? spotSeedOf(entry) : null) ?? 0,
         tm: megaFormeFor(entry, 'held-stone')?.forme ?? '',
     };
 }
