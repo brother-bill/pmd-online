@@ -278,8 +278,8 @@ plant fiber. A cave brings home stone and iron ore.
 **Where the theme comes from.** `DungeonDef.themeTags`
 (`dungeon-registry.ts:116`) is a list over the 19-member `ThemeTag` union
 (`:18-37`). It already drives spawn tables, weather (`:249`, `:264-273`),
-music (`music-registry.ts:230`) and secondary terrain
-(`secondary-terrain.config.ts:33-38`). All 104 registry dungeons carry at
+music (`music-registry.ts:230`) and, until 2026-12-19, secondary terrain
+(now read from the tileset, `secondary-terrain.config.ts`). All 104 registry dungeons carry at
 least one tag, and many carry two. Raids inherit their source dungeon's tags
 (`raid-config.ts:65-73`).
 
@@ -1443,3 +1443,35 @@ the signal tile), stone, paper and dye, eight power-ups, ten Wardrobe looks and
 do not exist yet, so those recipes are scrolls for now. Stone is a haul find in
 rock, cave, mountain and ruin dungeons.
 
+
+---
+
+## §16 Open items
+
+What the v1 plan and the v2 book leave undone. Of §12's tickets, every one
+but CR-8 landed (see the provenance note).
+
+- none (proposed as a fleet ticket by job 10667) CR-8, the `'recipe'` prize
+  kind on the Play Yard and pond walls (§3.3, §12): it was never built (doc 58
+  §5 and §8 item 3 say so too; no `'recipe'` kind exists in
+  `yard-prizes.ts` or `fishing.config.ts`).
+- none (proposed as a fleet ticket by job 10667) A `story` and a `rank`
+  recipe learn source (§15): the Lugia, Jirachi, Manaphy and Groudon statues
+  and the guild badge are to be learned from story beats, and the five rank
+  trophies at rank-ups (`docs/art/orders/2026-11-18-crafting-art-order.md`
+  rows 9 to 19 and 43). Neither source exists, so those recipes are scrolls
+  for now.
+- none (proposed as a fleet ticket by job 10667) Page the Kecleon workshop
+  shelf, then raise `BALANCE.crafting.workshopScrolls` above 5 (§15: eight
+  overflowed the shelf's first page of twelve cells).
+- none (proposed as a fleet ticket by job 10667) Take the craft-gated pieces
+  off Kecleon Imports (§13 Q2): the owner's 2026-10-05 ruling took them off
+  the Wares counter, but Imports can still stock them; the doc calls it a
+  market-table regeneration plus an api-time contract change.
+- none (idea, needs its own design; not approved) Gardening and tree
+  harvest: a harvestable object, a regrowth clock and an axe verb (§2.4).
+- none (held by §2.4 until the v1 economy has been played; not approved)
+  Breaking furniture down for a share of its inputs (§2.4).
+- none (a finding outside this feature, not approved) Reseed the boss drop
+  from `hashString('boss:' + id + ':' + runSeed)` instead of `gameplayRng`
+  (§14.1).

@@ -468,3 +468,25 @@ key, both of which fall back to the local day key identically.
 - [ ] Every feature document's offline face implemented, not just handled
 - [ ] No feature writes progression from a P2P claim (spec-enforced where a reducer exists)
 - [ ] WCAG 2.2 AA on every new surface, all three input worlds
+
+## Open items
+
+- none (proposed as a fleet ticket by job 10667) Match the feature ledger
+  to the owner's 2026-11-03 order (§3.1's note, doc 68 §0): charter, then
+  the chat badge and the plot, then the pond, the yard and the post. In
+  `town-features.ts` chat still opens on the guild induction alone, the plot
+  on the charter plus rank tier 3 and the post on the charter plus rank tier
+  4, and the guild desk still hands the chat badge over straight after the
+  induction (`guildBeatWithoutDirector`). The yard's row and the pond's
+  campaign beat (R76) already follow the order.
+- #4541 done: the player card and Add friend (doc 50 §8). The Definition of
+  done box above, written 2026-09-28 when the owner parked it, predates them.
+- none (owned by doc 21 §7 row M-E) The pond's recommended anchor wants
+  Tiny Woods cleared twice (§3.1 row 2); clear counts are not persisted
+  until the revisit economy lands, so the shipped row reads one clear.
+- none (proposed as a fleet ticket by job 10667) Check the umbrella's last
+  three Definition of done boxes and tick or ticket each: every feature's
+  §7 offline face implemented, no feature writing progression from a P2P
+  claim (spec-enforced where a reducer exists), and WCAG 2.2 AA on every new
+  surface in all three input worlds. Nobody has checked them since the
+  boxes were written.

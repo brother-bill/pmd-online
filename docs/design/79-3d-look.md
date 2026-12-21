@@ -1062,3 +1062,29 @@ SwiftShader rather than this change, so it is not a reading.
 +773 B), under its 176,128 B cap: the GLSL is written tight and the
 grade's blend reuses the rig's `blendRowColour` / `blendRowNumber`. The
 camp's chunk stays under its cap. No cap was raised.
+
+## §14 Open items
+
+§4's fix order 1–3 and ranks 5, 6 and 8 were closed by the sibling tickets
+of #4819 (§6–§13). What is left:
+
+- none (proposed as a fleet ticket by job 10667) The camp's half of fix order
+  1 (§4, §7): lift the camp's dark pieces out of ACES's toe (a lower
+  contrast or a higher exposure on the rows, against doc 67's reviewed
+  grade). The room moved onto ACES in §7, and its spread widened until this
+  and #4820 close it.
+- #4820 Fix order 4: normalize the furniture's albedo, the spread no light
+  or curve change closes (§4, "What lighting does not explain"; §9, §10).
+- #4882 The camp chunk's payback for the light rig's 400 B under
+  `CAMP_3D.maxGzipBytes` (§6, "Cost").
+- none (proposed as a fleet ticket by job 10667) The probe runs §5 lists and
+  no later section took: the software row for the camp and the room, the
+  camp at High (golden's last four switches and the night row), the room at
+  High with every switch, the dome (`PROBE_VIEWS=dome`), and the yard shell
+  (`PROBE_VIEWS=yard`, which also answers whether a player can reach the
+  room's outdoor shell), merged into `results.json` with `PROBE_MERGE=1`.
+- none (needs a GPU box, which the fleet does not have) Ultra, and a GPU
+  bench of the room's AO at High (§5, §12, "Bench").
+- none (conditional: only if fix orders 1–4 leave a gap) Fix order 5's
+  environment map for the PBR models (§4, §7); AO in the room at High and
+  Ultra is built (§12).

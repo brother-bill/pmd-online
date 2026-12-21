@@ -194,6 +194,22 @@ Their release treatment remains the owner's recorded decision under ticket
 How the files were normalized (letterbox trims, palette expansion, nothing else) is in
 [`reference/zone-paintings/README.md`](reference/zone-paintings/README.md).
 
+### Sentry Duty footprint cards (`feature/sentry-duty/footprints/`)
+
+The 42 footprint prints Sentry Duty shows beside a visitor's silhouette
+(doc 87 §5.3) are **the main series' footprint art**, © Nintendo /
+Creatures Inc. / GAME FREAK inc.: 36 from Brilliant Diamond / Shining
+Pearl, 6 from the Generation V games, each taken from its Bulbagarden
+Archives file page and recolored to one brown (`#5c3e24`) on a transparent
+32×32 canvas. The owner decided on 2026-12-20 to ship them with credits.
+Each file's `manual.json` row names the species, the games and the file
+page; no individual artist, ripper or editor is recorded, and the rows
+carry no sha256 yet, because the files were staged for an upload (job
+10702) and were not on the CDN when the rows were written. No reuse
+license is established for them; the credit records where they came from.
+The seven blank cards (species that leave no print) are transparent files
+the game never fetches, so they have no row.
+
 ### The guild stairwell on square v5 (`feature/hub-world/square-v5/`)
 
 The Lampkeepers' Guild's stairwell, east of Ampharos's shop, and its banner
@@ -211,6 +227,17 @@ in the run's `publish.json` (records `review/guild-entrance-h2-ship/`).
 | The five steps | Explorers of Sky's earth stairs, `feature/zone/eos/p01p03a-png-878/frame0.png`, the treads at x 192 to 240 from y 304 | Its `manual.json` row: same sha256 (`12faa34b…`), Project Pokémon as source host, artist, editor and ripper unknown. An original-game render; no reuse license is established for it |
 | The banner | Square v5's own lamp post (`objects/lamp-w-hedge-s-208-393.png`) with a pennant cut from Xatu's carpet in the square v5 painting, the square's lantern on the cloth | Square v5's own art, recut; its corners and outline are hand edits made in PixelLab's pixelart_workbench, which the script replays (`BANNER_CORNERS`). Credited as square v5 is (below) |
 | The grass lip | The grass blades off Ampharos's sand pad in the square v5 painting | Square v5's own art, recut. Credited as square v5 is (below) |
+
+**The stairs' foot in the guild hall** (`feature/district/guild-hall-stair-foot.png`,
+doc 87 §3.5.4, cut 2026-12-19 and waiting on its upload) is cut by the same
+script's `hall` from two sources, with nothing drawn new: the hall's own
+painting, Explorers of Sky's guild middle level
+(`feature/zone/eos/g01p03a-png-878/frame0.png`, its own `manual.json` row,
+an original-game render with no reuse license established), for its colors,
+its roof band and its brick, and the earth stairs above (`p01p03a`, the same
+sha256) for its steps. The sha256 of the
+inputs and the sheet are in the run's `publish.json` (records
+`review/guild-hall-stair-foot/`).
 
 **Square v5 itself has no row in this inventory today.** It has been every
 player's square since 2026-10-23 (doc 42 §13), and neither `manual.json` nor

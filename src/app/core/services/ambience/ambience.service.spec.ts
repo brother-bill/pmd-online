@@ -305,13 +305,12 @@ describe('AmbienceService', () => {
         expect(played).toHaveLength(2);
     });
 
-    it('today two generated loops are shipped and the summit\'s wind is wanted, each under the owner\'s ambience track of its kind as the place\'s music', () => {
+    it('the three generated place loops are shipped (the summit\'s wind since 2026-12-20), each under the owner\'s ambience track of its kind as the place\'s music', () => {
         const places = AMBIENCE_TRACKS.filter(track => !ACTS_3_AND_4_BEDS.includes(track.id));
         expect(places.map(track => track.id).sort()).toEqual(['landing-sea', 'pond-lake', 'summit-wind']);
         for (const track of places) {
             expect(track.file?.startsWith('sound/ambience/'), track.id).toBe(true);
-            // The summit's loop is not generated yet (R20): named, never fetched.
-            expect(track.shipped, track.id).toBe(track.id !== 'summit-wind');
+            expect(track.shipped, track.id).toBe(true);
             const music = track.music ? catalogTrack(track.music) : undefined;
             expect(music?.uses, track.id).toContain('ambience');
             expect(ambienceTracks(track.kind).map(t => t.id), track.id).toContain(track.music);
@@ -322,7 +321,7 @@ describe('AmbienceService', () => {
         expect(AMBIENCE_BGM.pondLake).toBe(LAKE_TRACK);
     });
 
-    it('the Acts 3 and 4 beds (ticket #6495) are pure loops in the ambience folder, each named and none fetched until it ships', () => {
+    it('the Acts 3 and 4 beds (ticket #6495) are pure loops in the ambience folder, each shipped under its own key', () => {
         expect(AMBIENCE_TRACKS.map(track => track.id)).toEqual(expect.arrayContaining([...ACTS_3_AND_4_BEDS]));
         for (const id of ACTS_3_AND_4_BEDS) {
             const track = AMBIENCE_TRACKS.find(row => row.id === id);
@@ -331,8 +330,8 @@ describe('AmbienceService', () => {
             // Keeper's is never replaced by it (it ducks under them).
             expect(track?.music, id).toBeUndefined();
             expect(track?.level, id).toBeLessThanOrEqual(1);
-            // Not generated yet: a row flips with its upload.
-            expect(track?.shipped, id).toBe(false);
+            // On the CDN since 2026-12-20 (cdn-keys.json records each).
+            expect(track?.shipped, id).toBe(true);
         }
     });
 

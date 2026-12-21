@@ -55,7 +55,8 @@ describe('storyBossShinyChance (owner 2026-12-12)', () => {
         }
         expect(storyBossShinyChance('Skarmory')).toBe(BALANCE.shinyBossChance);
         expect(storyBossShinyChance('Gengar')).toBe(BALANCE.shinyBossChance);
-        expect(BALANCE.legendaryShinyChance).toBe(1 / 512);
+        expect(BALANCE.legendaryShinyChance).toBe(1 / 1024);
+        expect(BALANCE.shinyBossChance).toBe(1 / 256);
     });
 
     it('every raid boss is a legendary, and the raid still never rolls: it is always shiny', () => {

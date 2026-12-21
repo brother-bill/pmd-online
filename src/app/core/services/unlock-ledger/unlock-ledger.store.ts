@@ -11,6 +11,7 @@ import {
     type PmdProfile,
     type PmdUnlockLedgerRow,
 } from '../database/database.service';
+import { localRows } from '../database/local-rows';
 import { backfillUnlockedIds } from '../progress/progress.service';
 import { mintId } from '../../../shared/lib/util/mint-id';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
@@ -175,7 +176,7 @@ export class UnlockLedgerStore {
             // Budget expiry can release the caller while preparation still
             // runs. A retired owner must not append a false grant later.
             if (options.isActive?.() === false) return;
-            await collections.pmdUnlockLedger.insert(row);
+            await localRows(collections.pmdLocal, 'unlock').insert(row);
         }, undefined);
     }
 
@@ -190,9 +191,7 @@ export class UnlockLedgerStore {
             // baseline up by — it is identified by its KIND, and only a query
             // can ask that. Queued or sent both count; the question is whether
             // this device has ever stated one, not whether it landed.
-            const found = await collections.pmdUnlockLedger
-                .find({ selector: { kind: 'baseline' }, limit: 1 })
-                .exec();
+            const found = await localRows(collections.pmdLocal, 'unlock').find({ kind: 'baseline' }, { limit: 1 });
             return found.length > 0;
         }, true);
     }
@@ -201,9 +200,7 @@ export class UnlockLedgerStore {
     async queued(limit: number = UNLOCK_LEDGER_CONFIG.maxBatch): Promise<PmdUnlockLedgerRow[]> {
         return this.budgeted(async () => {
             const collections = await this.db.collections();
-            const docs = await collections.pmdUnlockLedger
-                .find({ selector: { status: 'queued' } })
-                .exec();
+            const docs = await localRows(collections.pmdLocal, 'unlock').find({ status: 'queued' });
             return docs
                 .map(doc => doc.toJSON() as PmdUnlockLedgerRow)
                 .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id))
@@ -223,7 +220,7 @@ export class UnlockLedgerStore {
             const collections = await this.db.collections();
             const sentAt = new Date().toISOString();
             for (const id of eventIds) {
-                const doc = await collections.pmdUnlockLedger.findOne(id).exec();
+                const doc = await localRows(collections.pmdLocal, 'unlock').findOne(id);
                 if (!doc || doc.status === 'sent') continue;
                 await doc.incrementalPatch({ status: 'sent', sentAt });
             }
@@ -264,9 +261,7 @@ export class UnlockLedgerStore {
      */
     private async prune(keep = UnlockLedgerStore.TOMBSTONE_LIMIT): Promise<void> {
         const collections = await this.db.collections();
-        const docs = await collections.pmdUnlockLedger
-            .find({ selector: { status: 'sent' } })
-            .exec();
+        const docs = await localRows(collections.pmdLocal, 'unlock').find({ status: 'sent' });
         const prunable = docs.filter(doc => doc.kind !== 'baseline');
         if (prunable.length <= keep) return;
         const stale = prunable

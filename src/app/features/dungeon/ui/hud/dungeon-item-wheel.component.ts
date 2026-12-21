@@ -7,6 +7,7 @@ import { DungeonTurnStore } from '../../lib/turn-system';
 import { resolveQuickSlots } from '../../lib/quick-slots/quick-slots';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { UiSfxService } from '../../../../core/services/ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
@@ -255,6 +256,7 @@ export class DungeonItemWheelComponent {
     private readonly store = inject(DungeonTurnStore);
     private readonly quickSlots = inject(QuickSlotsService);
     private readonly dialogService = inject(DialogService);
+    private readonly pageOwners = inject(PageOwnerService);
     private readonly uiSfx = inject(UiSfxService);
     private readonly gamepad = inject(LibGamepadService);
     private readonly inputDevice = inject(InputDeviceService);
@@ -316,7 +318,11 @@ export class DungeonItemWheelComponent {
                 if (e.action === PAD_HOLD) {
                     if (e.type === 'down') {
                         this.triggerDown = true;
-                        this.tryOpen();
+                        // One pull, one meaning (doc 86 §2.4, §6 row 5): RT
+                        // pages whatever holds focus and pages (the quick
+                        // strip, the requests card), so it opens no wheel
+                        // there, in focus mode or out of it.
+                        if (!this.pageOwners.active()) this.tryOpen();
                     } else {
                         this.triggerDown = false;
                         // Touch LATCHES: the R pill is a tap, and closing on

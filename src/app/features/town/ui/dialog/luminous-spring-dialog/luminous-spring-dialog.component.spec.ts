@@ -15,6 +15,7 @@ import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { RosterIdentityService } from '../../../../../core/services/save/roster-identity.service';
 import { TownLightingService } from '../../../../../core/services/scene-lighting/town-lighting.service';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
+import { hourFormFixedFlag } from '../../../../../shared/config/hour-form-rule';
 
 const shinyCharmander: PmdRosterEntry = {
     id: 'shiny-charmander',
@@ -30,6 +31,10 @@ const shinyCharmander: PmdRosterEntry = {
     shiny: true,
     gender: 'M',
 };
+
+/** The rule line the Spring shows wherever a row depends on the hour (owner 2026-12-19). */
+const FORM_RULE =
+    "A Lycanroc's form is permanent: a Rockruff keeps the form it evolves into. A Lycanroc you had before this rule may change once, free, into the form of the hour.";
 
 const profile: PmdProfile = {
     id: 'main',
@@ -148,6 +153,10 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
     let fixture: ReturnType<typeof TestBed.createComponent<LuminousSpringDialogComponent>>;
     /** The game clock the Spring reads (`TownLightingService.now()`): noon in New York, EST. */
     let springNow = new Date('2026-12-14T17:00:00Z');
+    /** The answer the Spring's confirm gets (a Lycanroc's one change of form asks first). */
+    let confirmAnswer = true;
+    /** The profile's story flags the Spring opens over. */
+    let springFlags: Record<string, boolean> = {};
 
     function member(id: string, species: string, dexNo: number, extra: Partial<PmdRosterEntry> = {}): PmdRosterEntry {
         return { ...shinyCharmander, id, species, dexNo, level: 30, shiny: false, partySlot: -1, ...extra };
@@ -165,7 +174,7 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
                 members as (PmdRosterEntry & Record<string, unknown>)[],
             ),
             pmdProfile: new FakeCollection<PmdProfile & Record<string, unknown>>('id', [
-                profile as PmdProfile & Record<string, unknown>,
+                { ...profile, storyFlags: { ...springFlags } } as PmdProfile & Record<string, unknown>,
             ]),
             pmdBag: new FakeCollection('itemId', bag),
             pmdStorage: new FakeCollection('itemId', storage),
@@ -183,7 +192,7 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
                 },
                 { provide: TranslateService, useValue: translate },
                 { provide: TranslationService, useValue: translate },
-                { provide: DialogService, useValue: { open: vi.fn() } },
+                { provide: DialogService, useValue: { open: vi.fn(), confirm: vi.fn(async () => confirmAnswer) } },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
                 { provide: EvolutionSceneService, useValue: { playRoster: vi.fn() } },
                 { provide: DIALOG_DATA, useValue: data },
@@ -202,6 +211,8 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
     afterEach(() => {
         fixture?.destroy();
         springNow = new Date('2026-12-14T17:00:00Z');
+        confirmAnswer = true;
+        springFlags = {};
     });
 
     const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -436,6 +447,22 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
             ]);
         });
 
+        it('says the form is permanent, and fixes the form of a Rockruff that evolves here, however long it has been on the team', async () => {
+            springNow = at('2026-12-15T05:00:00Z'); // 00:00 in New York
+            // Joined long before the hour rule: evolving now is still evolving under it.
+            const el = await open([rockruff()]);
+            expect(text(el.querySelector('[data-testid="spring-form-rule"]'))).toBe(FORM_RULE);
+            el.querySelector<HTMLButtonElement>('li.hour[data-hour="night"] button.action')!.click();
+            await settle();
+
+            const save = TestBed.inject(SaveService);
+            expect((await save.getProfile()).storyFlags).toEqual({ [hourFormFixedFlag('rockruff')]: true });
+            // The new Lycanroc-Midnight has no row: no change of form at any hour.
+            expect(el.querySelector('[data-testid="spring-form-change"]')).toBeNull();
+            expect(el.querySelector('[data-testid="spring-form-current"]')).toBeNull();
+            expect(el.querySelector('li.hour')).toBeNull();
+        });
+
         it.each([
             ['2026-12-15T00:00:00Z', 'dusk', 'Lycanroc-Dusk'], // 19:00, dusk's first minute
             ['2026-12-15T01:59:00Z', 'dusk', 'Lycanroc-Dusk'], // 20:59, its last
@@ -489,16 +516,20 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
     });
 
     /**
-     * Owner 2026-12-15 (#6651): a Lycanroc may change into the form of the
-     * current hour at the Spring, free and as often as wanted, and only
-     * when it is not already that form. The Spring says the rule.
+     * Owner 2026-12-19 (option B): a Lycanroc's form is permanent. One from
+     * before the hour rule (joined before `HOUR_RULE_SINCE`) gets ONE free
+     * change into the form of the hour, and then its form is fixed too; one
+     * from after gets none. The Spring says the rule.
      */
     describe('a Lycanroc and the form of the hour', () => {
         const at = (iso: string) => new Date(iso);
         const local = (instant: string) =>
             new Intl.DateTimeFormat(documentLocale(), { hour: 'numeric', minute: '2-digit' }).format(at(instant));
+        /** Joined on 2026-09-01 (`member`'s default): before the hour rule. */
         const lycanroc = (species = 'Lycanroc', extra: Partial<PmdRosterEntry> = {}) =>
             member('lycanroc', species, 745, { level: 32, moves: ['Bite', 'Rock Throw', 'Howl'], iq: 60, ...extra });
+        /** Joined after the hour rule shipped. */
+        const newLycanroc = (species = 'Lycanroc') => lycanroc(species, { recruitedAt: '2026-12-19T15:00:00.000Z' });
         const settle = async () => {
             for (let i = 0; i < 3; i++) {
                 await new Promise(resolve => setTimeout(resolve, 0));
@@ -507,22 +538,33 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
         };
         /** The stand-ins `open` provides, as spies. */
         const spy = <T>(token: new (...args: never[]) => T) => TestBed.inject(token) as unknown as Record<string, ReturnType<typeof vi.fn>>;
-        const RULE = 'A Lycanroc may change to the form of the hour, free, as often as you like.';
         // 00:00 in New York: the night window is 21:00 to 05:00.
         const MIDNIGHT = '2026-12-15T05:00:00Z';
+        const NOON = '2026-12-15T17:00:00Z';
         const nightWindow = () => `Night: ${local('2026-12-15T02:00:00Z')} to ${local('2026-12-15T10:00:00Z')}`;
+        const FIXED = hourFormFixedFlag('lycanroc');
 
-        it('offers a Midday Lycanroc at night Lycanroc-Midnight, free, spends nothing, and keeps its moves', async () => {
+        it('gives a Lycanroc from before the rule one free change, asked first, then refuses another', async () => {
             springNow = at(MIDNIGHT);
             const el = await open([lycanroc()], [{ itemId: 'luminous_ribbon', qty: 1 }]);
             const button = el.querySelector<HTMLButtonElement>('[data-testid="spring-form-change"]');
-            expect(button?.getAttribute('aria-label')).toBe(`Change Lycanroc into Lycanroc-Midnight, ${nightWindow()}, free`);
-            expect(text(button)).toBe(`→ Lycanroc-Midnight Rock ${nightWindow()} Free`);
+            expect(button?.getAttribute('aria-label')).toBe(
+                `Change Lycanroc into Lycanroc-Midnight, ${nightWindow()}, free, its one change of form`,
+            );
+            expect(text(button)).toBe(`→ Lycanroc-Midnight Rock ${nightWindow()} Free, once`);
             expect(el.querySelectorAll('button.action')).toHaveLength(1);
-            expect(text(el.querySelector('[data-testid="spring-form-rule"]'))).toBe(RULE);
+            expect(text(el.querySelector('[data-testid="spring-form-rule"]'))).toBe(FORM_RULE);
 
             button!.click();
             await settle();
+            // Asked first, opening on the answer that changes nothing.
+            expect(spy(DialogService)['confirm']).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    title: 'Change form for good?',
+                    body: 'Lycanroc will become Lycanroc-Midnight. This is its one free change of form: after it, its form is permanent.',
+                    defaultTo: 'cancel',
+                }),
+            );
             const save = TestBed.inject(SaveService);
             expect(await save.getRoster()).toEqual([
                 expect.objectContaining({
@@ -535,34 +577,86 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
                     heldItem: 'power_band',
                 }),
             ]);
-            // Free: the Ribbon is still in the bag, and the held item still held.
+            // Free: the Ribbon is still in the bag. Spent: the flag is on the save.
             expect((await save.getBag()).find(entry => entry.itemId === 'luminous_ribbon')?.qty).toBe(1);
+            expect((await save.getProfile()).storyFlags).toEqual({ [FIXED]: true });
             expect(spy(SyncService)['markDirty']).toHaveBeenCalled();
-            // The scene says a change of form, not an evolution.
             expect(spy(EvolutionSceneService)['playRoster']).toHaveBeenCalledWith(
                 expect.objectContaining({ species: 'Lycanroc' }),
                 expect.objectContaining({ species: 'Lycanroc-Midnight' }),
                 'form',
             );
-            // Now in the hour's form: the quiet line, no button.
+            // Spent: no button and no line, not even the "already" one.
             expect(el.querySelector('[data-testid="spring-form-change"]')).toBeNull();
-            expect(el.querySelector('[data-testid="spring-form-current"]')).not.toBeNull();
+            expect(el.querySelector('[data-testid="spring-form-current"]')).toBeNull();
         });
 
-        it('gives a Lycanroc-Midnight at night a quiet line naming its form and when the next opens, and no button', async () => {
+        it('refuses a second change at another hour once the one change is spent', async () => {
+            springNow = at(NOON); // Lycanroc-Midnight would be offered Midday by day
+            springFlags = { [FIXED]: true };
+            const el = await open([lycanroc('Lycanroc-Midnight')]);
+            expect(el.querySelector('[data-testid="spring-form-change"]')).toBeNull();
+            expect(el.querySelector('[data-testid="spring-form-current"]')).toBeNull();
+            expect(el.querySelector('button.action')).toBeNull();
+        });
+
+        it('changes nothing and spends nothing when the player answers Not now', async () => {
+            springNow = at(MIDNIGHT);
+            confirmAnswer = false;
+            const el = await open([lycanroc()]);
+            el.querySelector<HTMLButtonElement>('[data-testid="spring-form-change"]')!.click();
+            await settle();
+            const save = TestBed.inject(SaveService);
+            expect(await save.getRoster()).toEqual([expect.objectContaining({ id: 'lycanroc', species: 'Lycanroc' })]);
+            expect((await save.getProfile()).storyFlags).toEqual({});
+            expect(spy(EvolutionSceneService)['playRoster']).not.toHaveBeenCalled();
+            expect(el.querySelector('[data-testid="spring-form-change"]')).not.toBeNull();
+        });
+
+        it('never spends the change twice: a press whose change another tab spent meanwhile changes nothing', async () => {
+            springNow = at(MIDNIGHT);
+            const el = await open([lycanroc()]);
+            const button = el.querySelector<HTMLButtonElement>('[data-testid="spring-form-change"]');
+            // Spent elsewhere after the rows were read.
+            await TestBed.inject(SaveService).setStoryFlag(FIXED);
+            button!.click();
+            await settle();
+            expect(await TestBed.inject(SaveService).getRoster()).toEqual([
+                expect.objectContaining({ id: 'lycanroc', species: 'Lycanroc' }),
+            ]);
+            expect(spy(EvolutionSceneService)['playRoster']).not.toHaveBeenCalled();
+            expect(el.querySelector('[data-testid="spring-form-change"]')).toBeNull();
+        });
+
+        it.each([
+            ['midnight', MIDNIGHT],
+            ['noon', NOON],
+            ['dusk', '2026-12-15T00:30:00Z'],
+        ])('gives a Lycanroc from after the rule no change at %s', async (_name, instant) => {
+            springNow = at(instant);
+            const el = await open([newLycanroc(), { ...newLycanroc('Lycanroc-Dusk'), id: 'dusk' }]);
+            expect(el.querySelector('[data-testid="spring-form-change"]')).toBeNull();
+            expect(el.querySelector('[data-testid="spring-form-current"]')).toBeNull();
+            expect(el.querySelector('button.action')).toBeNull();
+            // Nothing on the roster depends on the hour, so no clock and no rule line either.
+            expect(el.querySelector('[data-testid="spring-clock"]')).toBeNull();
+            expect(text(el)).toContain('Nobody on the roster is ready to evolve yet.');
+        });
+
+        it('gives a Lycanroc-Midnight from before the rule, at night, a quiet line about its one change, and no button', async () => {
             springNow = at(MIDNIGHT);
             const el = await open([lycanroc('Lycanroc-Midnight')]);
             expect(el.querySelector('button.action')).toBeNull();
             expect(text(el.querySelector('[data-testid="spring-form-current"]'))).toBe(
-                `Already Lycanroc-Midnight, the form of this hour. It can become Lycanroc from ${local('2026-12-15T10:00:00Z')} (Day).`,
+                `Already Lycanroc-Midnight, the form of this hour. Its one free change could make it Lycanroc from ${local('2026-12-15T10:00:00Z')} (Day).`,
             );
             // The rule still reads, and the clock beside it.
-            expect(text(el.querySelector('[data-testid="spring-form-rule"]'))).toBe(RULE);
+            expect(text(el.querySelector('[data-testid="spring-form-rule"]'))).toBe(FORM_RULE);
             expect(el.querySelector('[data-testid="spring-clock"]')).not.toBeNull();
             expect(text(el)).not.toContain('Nobody on the roster is ready to evolve yet.');
         });
 
-        it('shows the clock line for a roster holding only a Lycanroc', async () => {
+        it('shows the clock line for a roster holding only a Lycanroc from before the rule', async () => {
             const el = await open([lycanroc()]); // noon: already Midday
             expect(text(el.querySelector('[data-testid="spring-clock"]'))).toContain('Town time: ');
             expect(el.querySelector('li.hour')).toBeNull();
@@ -580,18 +674,22 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
             expect(await TestBed.inject(SaveService).getRoster()).toEqual([
                 expect.objectContaining({ id: 'lycanroc', species: 'Lycanroc' }),
             ]);
+            expect(spy(DialogService)['confirm']).not.toHaveBeenCalled();
             expect(spy(EvolutionSceneService)['playRoster']).not.toHaveBeenCalled();
+            expect((await TestBed.inject(SaveService).getProfile()).storyFlags).toEqual({});
             expect(text(el)).toContain('The hour has turned: the Spring now offers a different form.');
             expect(el.querySelector('[data-testid="spring-form-change"]')?.getAttribute('aria-label')).toContain(
                 'into Lycanroc-Midnight,',
             );
         });
 
-        it('offers a registered Lycanroc the change: the Guild Register accepts a form of the hour', async () => {
+        it('offers a registered Lycanroc from before the rule its change: the Guild Register accepts a form of the hour', async () => {
             springNow = at(MIDNIGHT);
             const el = await open([lycanroc('Lycanroc-Dusk', { registered: true })]);
             const button = el.querySelector<HTMLButtonElement>('[data-testid="spring-form-change"]');
-            expect(button?.getAttribute('aria-label')).toBe(`Change Lycanroc-Dusk into Lycanroc-Midnight, ${nightWindow()}, free`);
+            expect(button?.getAttribute('aria-label')).toBe(
+                `Change Lycanroc-Dusk into Lycanroc-Midnight, ${nightWindow()}, free, its one change of form`,
+            );
             expect(el.querySelector('.need')).toBeNull();
         });
     });

@@ -6,7 +6,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { LibGamepadButton, LibGamepadService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslateService } from '@ngx-translate/core';
 import { TranslationService } from '@singularity/ngx-utils';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { DialogPageInputService } from '../../../../../core/services/input/dialog-page-input.service';
@@ -31,9 +31,10 @@ import { rosterStatusSubject } from '../../../lib/status/describe-status';
 // Direct file import: the turn-system barrel pulls Phaser into jsdom suites
 import { createEntityStats, createRosterStats } from '../../../lib/turn-system/entity-stats-factory';
 import { enText } from '../../../../../../testing/en-pack';
+import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
 import { getPMDMove, unlockedIqSkills } from '../../../../../shared/lib/pokemon-data';
 import { checkNickname } from '../../../../../shared/lib/team/pokemon-nickname';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { ReleaseConfirmDialogComponent } from '../release-confirm-dialog/release-confirm-dialog.component';
 import { MinecraftTransferService } from '../../../../../core/services/transfer/minecraft-transfer.service';
 import type { MinecraftListState } from '../../../../../core/services/transfer/minecraft-transfer.service';
@@ -59,11 +60,21 @@ import type { ReleaseConfirmData } from '../release-confirm-dialog/release-confi
  */
 
 /** The real en.json, so a missing `story.register.*` key fails here. */
+function enInstant(key: string, params?: Record<string, unknown>): string {
+    return enText(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) => String(params?.[name] ?? ''));
+}
+
+/**
+ * Both translation services, over that pack. `get` and the change streams
+ * are what ngx-translate's pipe reads, which the move card in the Info
+ * panel's move preview (`app-move-details`) renders with.
+ */
 const transStub = {
-    instant: (key: string, params?: Record<string, unknown>) =>
-        enText(key).replace(/\{\{\s*(\w+)\s*\}\}/g, (_, name: string) =>
-            String(params?.[name] ?? ''),
-        ),
+    instant: enInstant,
+    get: (key: string, params?: Record<string, unknown>) => of(enInstant(key, params)),
+    onTranslationChange: NEVER,
+    onLangChange: NEVER,
+    onDefaultLangChange: NEVER,
 };
 
 const SPECIES = [
@@ -115,9 +126,17 @@ const BOX_ORDER = roster()
     .reverse()
     .map(r => r.id);
 
-/** The party, in slot order: the first cells of every page. */
+/** The party, in slot order: the first filled cells of every page. */
 const PARTY = ['mon-0001', 'mon-0002'];
-const PARTY_CELLS = PARTY.length;
+/**
+ * The party's cells at the head of every page: the leader and each party
+ * slot, filled or open (`MAX_PARTY_SLOT`). The two above, then `OPEN_SLOTS`
+ * open ones (P2 since the team of three, owner 2026-12-19).
+ */
+const PARTY_CELLS = MAX_PARTY_SLOT + 1;
+const OPEN_SLOTS = PARTY_CELLS - PARTY.length;
+/** The party cells' member ids: the party, then an open slot's `undefined`. */
+const PARTY_IDS: (string | undefined)[] = [...PARTY, ...Array.from({ length: OPEN_SLOTS }, () => undefined)];
 
 /** Pages of storage behind a measured window of `window` cells. */
 function pagesFor(window: number): number {
@@ -571,8 +590,8 @@ describe('team & guild register — the party as the first cells of one box of i
     // ─── the layout: the party's cells, then storage, in one grid ───
 
     it('puts the party in the box’s first cells — leader first — and everyone else after', () => {
-        expect(boxCells().map(c => c.dataset['memberId'])).toEqual([...PARTY, ...BOX_ORDER]);
-        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY);
+        expect(boxCells().map(c => c.dataset['memberId'])).toEqual([...PARTY_IDS, ...BOX_ORDER]);
+        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY_IDS);
         // Chips in words on the face, not a coloured border.
         expect(partyCells()[0].querySelector('.slot')!.textContent).toContain('LEAD');
         expect(partyCells()[1].querySelector('.slot')!.textContent).toContain('P1');
@@ -594,7 +613,8 @@ describe('team & guild register — the party as the first cells of one box of i
 
     it('draws every cell as a portrait with a level badge, chunked into rows', () => {
         expect(boxRows().length).toBe(Math.ceil((PARTY_CELLS + BOX_ORDER.length) / COLS));
-        for (const c of boxCells()) {
+        // Every Pokémon's cell; an open party slot has no portrait to draw.
+        for (const c of boxCells().filter(icon => icon.dataset['memberId'])) {
             expect(c.querySelector('app-pokemon-icon')).not.toBeNull();
             expect(c.querySelector('.level')!.textContent).toMatch(/^Lv\d+$/);
         }
@@ -696,7 +716,7 @@ describe('team & guild register — the party as the first cells of one box of i
         await windowOf(COLS);
         await turnPageDown();
         expect(counter()).toBe(`Page 2 / ${pagesFor(COLS)}`);
-        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY);
+        expect(partyCells().map(c => c.dataset['memberId'])).toEqual(PARTY_IDS);
         expect(storageCells().map(c => c.dataset['memberId'])).toEqual(
             BOX_ORDER.slice(COLS - PARTY_CELLS, 2 * (COLS - PARTY_CELLS)),
         );
@@ -948,27 +968,153 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(sheet.querySelector('[role="heading"]')!.getAttribute('aria-level')).toBe('4');
     });
 
-    it('gives each rankable move on the Info panel a rank meter of its own, and every move its rank in words (doc 87 §7)', async () => {
+    // ─── The Info panel's moves as rows, and its matchups as badges (doc 85 §3, BM-5) ───
+
+    /** The Info panel's move buttons, in list order. */
+    function moveButtons(): HTMLButtonElement[] {
+        return [...pane().querySelectorAll<HTMLButtonElement>('.panel [data-move-list] button')];
+    }
+
+    function moveButton(move: string): HTMLButtonElement {
+        const found = moveButtons().find(b => b.dataset['move'] === move);
+        expect(found, `no move button for ${move}`).toBeDefined();
+        return found!;
+    }
+
+    /** The one move card the panel mounts. */
+    function moveCard(): HTMLElement {
+        return pane().querySelector<HTMLElement>('.panel app-move-preview')!;
+    }
+
+    /** The move the card shows, or null while it is hidden. */
+    function shownMove(): string | null {
+        return moveCard().hidden ? null : moveCard().getAttribute('data-move');
+    }
+
+    it('draws each move as a focusable libGameBtn row with appMovePreview, inside the data-move-list', async () => {
         await chooseFromMenu(cell('mon-0004'), 'Info');
-        const item = (move: string) =>
-            [...pane().querySelectorAll<HTMLElement>('.detail-moves li')].find(
-                li => li.querySelector('strong')!.textContent!.trim() === move,
-            )!;
-        // The list item is not a control, so the meter is a meter.
-        const tackle = item('Tackle').querySelector('[role="meter"]')!;
-        expect(tackle.getAttribute('aria-label')).toBe('Tackle rank');
-        expect(tackle.getAttribute('aria-valuenow')).toBe('32');
-        expect(tackle.getAttribute('aria-valuetext')).toBe('Rank 2 of 5, 32 of 50 points');
-        expect(item('Tackle').querySelector('.chip')!.textContent!.trim()).toBe('R2');
-        expect(item('Tackle').querySelector('.rank-detail')!.textContent!.trim()).toBe('Rank 2 (32 / 50): Power 41 (+1), PP 30');
-        expect(item('Bite').querySelector('.max-word')!.textContent!.trim()).toBe('Max');
-        // A move the team never used: rank 1, an empty bar.
-        expect(item('Quick Attack').querySelector('[role="meter"]')!.getAttribute('aria-valuetext')).toBe(
-            'Rank 1 of 5, 0 of 15 points',
+        expect(pane().querySelectorAll('.panel app-move-preview')).toHaveLength(1);
+        const details = moveCard().querySelector('app-move-details')!;
+        expect(moveCard().hidden).toBe(true);
+        expect(moveButtons().map(b => b.dataset['move'])).toEqual(['Tackle', 'Quick Attack', 'Sand Attack', 'Bite']);
+        for (const button of moveButtons()) {
+            const name = button.dataset['move']!;
+            expect(button.classList, name).toContain('lib-game-btn');
+            expect(button.disabled, name).toBe(false);
+            expect(tabbables(), name).toContain(button);
+            // The row inside, drawing the move; the card named in words.
+            expect(button.querySelector('app-move-row')!.getAttribute('data-move'), name).toBe(name);
+            expect(button.getAttribute('aria-describedby'), name).toBe(details.id);
+        }
+        // PP is now/max from the save; Bite saved none, so it is full.
+        const ppOf = (move: string) => moveButton(move).querySelector('app-move-row .pp')!.textContent!.trim();
+        expect(ppOf('Tackle')).toBe(`3/${getPMDMove('Tackle').maxPp}`);
+        expect(ppOf('Bite')).toBe(`${getPMDMove('Bite').maxPp}/${getPMDMove('Bite').maxPp}`);
+        // The button's name says what the row draws, in the move card's order.
+        expect(moveButton('Tackle').getAttribute('aria-label')).toMatch(
+            new RegExp(`^Tackle, Normal, Physical, power \\d+, 3 of ${getPMDMove('Tackle').maxPp} PP, Rank 2 of 5, 32 of 50 points$`),
         );
+        expect(moveButton('Sand Attack').getAttribute('aria-label')).toBe(
+            `Sand Attack, Ground, Status, 15 of ${getPMDMove('Sand Attack').maxPp} PP`,
+        );
+        // The prose list is gone: no effect sentence beside the rows.
+        expect(pane().querySelector('.panel [data-move-list] strong')).toBeNull();
+    });
+
+    it('says No PP on a move with none left, in words and in the row', async () => {
+        team.find(e => e.id === 'mon-0004')!.pp = [0, 30, 15];
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const tackle = moveButton('Tackle');
+        expect(tackle.querySelector('app-move-row .state')!.textContent!.trim()).toBe(enText('dungeon.hud.moves.no_pp'));
+        expect(tackle.getAttribute('aria-label')).toContain(`0 of ${getPMDMove('Tackle').maxPp} PP, No PP`);
+        expect(moveButton('Quick Attack').querySelector('app-move-row .state')).toBeNull();
+    });
+
+    it('opens the move card when a move is focused by keyboard, and a pad step moves it to the next move', async () => {
+        // jsdom lays nothing out, and the dialog's walk skips what has no offsetParent.
+        onTestFinished(makeElementsVisible());
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const pad = TestBed.inject(LibGamepadService);
+        const pressPad = async (button: number) => {
+            pad.setVirtualButton(button, true);
+            pad.setVirtualButton(button, false);
+            await settle();
+        };
+
+        moveButton('Tackle').focus();
+        await settle();
+        expect(shownMove()).toBe('Tackle');
+        expect(moveCard().querySelector('[data-field="name"]')!.textContent!.trim()).toBe('Tackle');
+
+        await pressPad(LibGamepadButton.DPAD_DOWN);
+        expect(document.activeElement).toBe(moveButton('Quick Attack'));
+        expect(shownMove()).toBe('Quick Attack');
+
+        // Escape puts the card away where it stands; the panel stays open.
+        press(document.activeElement!, 'Escape');
+        await settle();
+        expect(shownMove()).toBeNull();
+        expect(dialog.panel()).toBe('details');
+        expect(document.activeElement).toBe(moveButton('Quick Attack'));
+
+        // Off the moves, the card goes.
+        pane().querySelector<HTMLElement>('.panel .back')!.focus();
+        await settle();
+        expect(shownMove()).toBeNull();
+    });
+
+    it('opens the move card on a tap, for touch', async () => {
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        moveButton('Bite').dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }));
+        await settle();
+        expect(shownMove()).toBe('Bite');
+    });
+
+    it('keeps each move\'s rank meter in its row and its rank detail line under it (doc 87 §7)', async () => {
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const item = (move: string) => moveButton(move).closest('li')!;
+        // The button is the control, so its name carries the rank's words
+        // and the meter inside the row is drawn only.
+        const meter = moveButton('Tackle').querySelector('app-move-row .marks app-move-rank-meter')!;
+        expect(meter.querySelector('[role="meter"]')).toBeNull();
+        expect(meter.querySelector('.chip')!.textContent!.trim()).toBe('R2');
+        expect(item('Tackle').querySelector('.rank-detail')!.textContent!.trim()).toBe('Rank 2 (32 / 50): Power 41 (+1), PP 30');
+        expect(moveButton('Bite').querySelector('.max-word')!.textContent!.trim()).toBe('Max');
+        // A move the team never used: rank 1, an empty bar.
+        expect(moveButton('Quick Attack').getAttribute('aria-label')).toContain('Rank 1 of 5, 0 of 15 points');
         // A status move: no chip, no bar, and says so in words.
-        expect(item('Sand Attack').querySelector('app-move-rank-meter')).toBeNull();
+        expect(moveButton('Sand Attack').querySelector('app-move-rank-meter')).toBeNull();
         expect(item('Sand Attack').querySelector('.rank-detail')!.textContent!.trim()).toBe("Doesn't rank");
+    });
+
+    it('draws a type badge beside each type and matchup, aria-hidden, the line\'s words unchanged', async () => {
+        // Bulbasaur, Grass and Poison: a badge on each side of every line.
+        await chooseFromMenu(cell('mon-0001'), 'Info');
+        const line = (kind: string) => pane().querySelector<HTMLElement>(`.panel [data-matchups="${kind}"]`)!;
+        // The words are what the line always said, label first, the PMD
+        // chart's factors in words (1.4 and 0.7 a type, multiplied).
+        expect(line('types').textContent).toBe('TypeGrass · Poison');
+        expect(line('weak').textContent).toBe('Weak toFire ×1.4, Flying ×1.4, Ice ×1.4, Psychic ×1.4');
+        expect(line('resist').textContent).toBe('ResistsBug ×0.98, Electric ×0.7, Fairy ×0.7, Fighting ×0.7, Grass ×0.49, Ground ×0.98, Poison ×0.98, Water ×0.7');
+        for (const kind of ['types', 'weak', 'resist']) {
+            const entries = [...line(kind).querySelectorAll<HTMLElement>('.matchup')];
+            expect(entries.length, kind).toBeGreaterThan(0);
+            for (const entry of entries) {
+                const badge = entry.querySelector('app-type-icon')!;
+                expect(badge.getAttribute('aria-hidden'), kind).toBe('true');
+                // The badge draws the type its words name.
+                expect(entry.textContent!.startsWith(badge.getAttribute('data-type')!), kind).toBe(true);
+            }
+        }
+    });
+
+    it('gives a one-type line one badge, beside its one word', async () => {
+        // Eevee, Normal: weak to Fighting alone.
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const weak = pane().querySelector<HTMLElement>('.panel [data-matchups="weak"]')!;
+        expect(weak.textContent).toBe('Weak toFighting ×1.4');
+        expect([...weak.querySelectorAll('app-type-icon')].map(b => b.getAttribute('data-type'))).toEqual(['Fighting']);
+        expect(weak.querySelector('.sep')).toBeNull();
     });
 
     // ─── IQ skills on and off (owner 2026-12-10) ───
@@ -1112,7 +1258,7 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane()).not.toBeNull();
         expect(pane().querySelector('.detail-reorder')).toBeNull();
         expect(dialog.panel()).toBe('details');
-        const listed = [...pane().querySelectorAll('.detail-moves strong')].map(el => el.textContent!.trim());
+        const listed = [...pane().querySelectorAll<HTMLElement>('.detail-moves button')].map(el => el.dataset['move']);
         expect(listed).toEqual(['Sand Attack', 'Tackle', 'Quick Attack', 'Bite']);
     });
 
@@ -1208,7 +1354,8 @@ describe('team & guild register — the party as the first cells of one box of i
     });
 
     it('drops the hover card when its Pokémon is paged off the screen', async () => {
-        await windowOf(COLS);
+        // Two rows: the party's cells and room for Psyduck, second in storage.
+        await windowOf(2 * COLS);
         // A resting MOUSE on the cell, and a chevron press: focus is on the
         // chevron, so nothing follows the turn into the new page.
         const hover = new Event('pointerenter');
@@ -1876,6 +2023,102 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().querySelector('.free')).toBeNull();
         expect(cell('mon-0005').querySelector('.check')).toBeNull();
         expect(cell('mon-0005').getAttribute('aria-pressed')).toBeNull();
+    });
+
+    // ─── Select this page: a page in one press (doc 93 §5.3 item 5) ───
+
+    const selectPage = () => pane().querySelector<HTMLButtonElement>('.select-page');
+    const freeLabel = () => pane().querySelector('.free')!.textContent!.trim();
+
+    it('selects the storage page in one press, and frees it with one confirm', async () => {
+        const asked = answerRelease(true);
+        expect(selectPage()).toBeNull();
+        await selectMode();
+        // A footer button, so Tab, the pad's walk and a click all reach it,
+        // and Enter and Space press it natively.
+        expect(selectPage()!.textContent!.trim()).toBe('Select this page');
+        expect(tabbables()).toContain(selectPage());
+
+        selectPage()!.click();
+        await settle();
+        // The whole storage page, and none of the party's cells.
+        expect(storageCells().every(c => c.getAttribute('aria-pressed') === 'true')).toBe(true);
+        expect(partyCells().some(c => c.getAttribute('aria-pressed') === 'true')).toBe(false);
+        expect(freeLabel()).toBe(`Set free (${BOX_ORDER.length})`);
+        const said = `${BOX_ORDER.length} Pokémon on this page marked to set free.`;
+        expect(pane().querySelector('.notice')!.textContent).toContain(said);
+        expect(pane().querySelector('.live')!.textContent).toContain(said);
+        expect(selectPage()!.textContent!.trim()).toBe('Unmark this page');
+
+        pane().querySelector<HTMLButtonElement>('.free')!.click();
+        await settle();
+        expect(asked).toHaveLength(1);
+        expect(asked[0].members).toHaveLength(BOX_ORDER.length);
+        expect(save.releaseFromRoster).toHaveBeenCalledTimes(1);
+        expect(save.releaseFromRoster).toHaveBeenCalledWith(BOX_ORDER);
+        expect(release).toHaveBeenCalledWith(BOX_ORDER);
+    });
+
+    it('adds a page to the marks on every press, and unmarks only the page in front', async () => {
+        const perPage = COLS - PARTY_CELLS;
+        await windowOf(COLS);
+        await selectMode();
+        selectPage()!.click();
+        await settle();
+        expect(freeLabel()).toBe(`Set free (${perPage})`);
+
+        await turnPageDown();
+        expect(selectPage()!.textContent!.trim()).toBe('Select this page');
+        selectPage()!.click();
+        await settle();
+        const twoPages = Math.min(2 * perPage, BOX_ORDER.length);
+        expect(freeLabel()).toBe(`Set free (${twoPages})`);
+
+        // All marked here: the same press takes this page's marks back off,
+        // and the first page's stay.
+        selectPage()!.click();
+        await settle();
+        expect(freeLabel()).toBe(`Set free (${perPage})`);
+        expect(pane().querySelector('.notice')!.textContent).toContain('Marks on this page cleared.');
+        expect(storageCells().some(c => c.getAttribute('aria-pressed') === 'true')).toBe(false);
+    });
+
+    it('leaves the anchors, a party member and a starred Pokémon unmarked, and says so', async () => {
+        // The hero rests in storage, Machop joins the party, Eevee is starred.
+        team.find(e => e.id === 'mon-0001')!.partySlot = -1;
+        team.find(e => e.id === 'mon-0002')!.partySlot = 0;
+        team.find(e => e.id === 'mon-0005')!.partySlot = 1;
+        team.find(e => e.id === 'mon-0004')!.favorite = true;
+        await (dialog as unknown as { refresh(): Promise<void> }).refresh();
+        await settle();
+        await selectMode();
+
+        selectPage()!.click();
+        await settle();
+        const kept = ['mon-0001', 'mon-0002', 'mon-0004', 'mon-0005'];
+        for (const id of kept) expect(cell(id).getAttribute('aria-pressed')).not.toBe('true');
+        const marked = team.filter(e => !kept.includes(e.id)).length;
+        expect(freeLabel()).toBe(`Set free (${marked})`);
+        expect(pane().querySelector('.notice')!.textContent).toContain(
+            'Starred Pokémon were left unmarked',
+        );
+        // One by one, the party member and the starred one can still be marked.
+        await pressCell(cell('mon-0004'));
+        await pressCell(cell('mon-0005'));
+        expect(freeLabel()).toBe(`Set free (${marked + 2})`);
+    });
+
+    it('says why when nobody on the page can be marked at once', async () => {
+        for (const entry of team) if (entry.partySlot < 0) entry.favorite = true;
+        await (dialog as unknown as { refresh(): Promise<void> }).refresh();
+        await settle();
+        await selectMode();
+        selectPage()!.click();
+        await settle();
+        expect(freeLabel()).toBe('Set free (0)');
+        expect(pane().querySelector('.notice')!.textContent).toContain(
+            'Nobody on this page is marked at once.',
+        );
     });
 
     // ─── helpers that need the DOM above ───

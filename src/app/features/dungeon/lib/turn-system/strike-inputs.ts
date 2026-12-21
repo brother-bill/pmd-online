@@ -35,7 +35,9 @@ import {
     hasStatus,
     hasSureShot,
     isExposed,
+    isHeldDown,
     isPoisoned,
+    isWideOpen,
     statusAccuracyStages,
 } from './status-engine';
 import {
@@ -134,17 +136,21 @@ function wonderSkinScalar(move: Pick<PMDMove, 'id' | 'category'>, target: Dungeo
 /**
  * True when the strike cannot miss, so the resolver draws NO accuracy roll
  * for it: a PMD sure-hit move (accuracy 0), the Sure-Hit Attacker IQ skill,
- * or Sure Shot (Lock-On, Mind Reader). Kept apart from `strikeHitChance`
- * because the draw is skipped only for these, never for a chance that the
- * stages merely push to 1 or above.
+ * Sure Shot (Lock-On, Mind Reader), or a Wide Open `target` (Glaive Rush,
+ * doc 83 §3.11). Kept apart from `strikeHitChance` because the draw is
+ * skipped only for these, never for a chance that the stages merely push to
+ * 1 or above. Wide Open is the target's, so it skips the draw only for a
+ * strike on its holder: every other strike keeps its draw.
  */
-export function strikeIsSureHit(moveAccuracy: number, attacker: DungeonEntity): boolean {
+export function strikeIsSureHit(moveAccuracy: number, attacker: DungeonEntity, target: DungeonEntity): boolean {
     // "Sure hit" moves (accuracy === 0 means always hits in PMD)
     if (moveAccuracy === 0) return true;
     // Sure-Hit Attacker IQ skill — the holder's attacks never miss.
     if (iqSureHit(attacker)) return true;
     // Sure Shot (Lock-On, Mind Reader, EoS): the same, for a while.
-    return hasSureShot(attacker);
+    if (hasSureShot(attacker)) return true;
+    // Wide Open (Glaive Rush): every strike on the holder hits.
+    return isWideOpen(target);
 }
 
 /**
@@ -171,7 +177,7 @@ export function strikeHitChance(
     moveId?: string,
     accuracyScalar = 1,
 ): number {
-    if (strikeIsSureHit(moveAccuracy, attacker)) return 1;
+    if (strikeIsSureHit(moveAccuracy, attacker, target)) return 1;
 
     // No Guard on either side (EoS): accuracy and evasion changes, good and
     // bad, count for nothing, and so do the holder's own accuracy and
@@ -519,6 +525,8 @@ export function strikeDamageContext(
         // Stomping Tantrum: the record the user's previous use left
         // (`move-outcome.ts`), not yet overwritten by this one.
         attackerLastMoveFailed: attacker.stats.lastMoveFailed === true,
+        // Rage Fist: the hits the user has taken on this floor.
+        attackerHitsTaken: attacker.stats.hitsTaken ?? 0,
         // Acrobatics doubles only for an empty hand.
         attackerHoldsItem: !!attacker.heldItem,
         // A body with no roster IQ (a wild Pokémon, an escort) has 0.
@@ -595,6 +603,10 @@ export function strikeDamageContext(
         ...damageAurasOf(attacker, target, context),
         // The floor conditions the calc has to know (floor-conditions.ts).
         ...(conditions.includes('gravity') ? { gravity: true } : {}),
+        // Smack Down's Grounded (doc 83 §3.11): Gravity for the target alone.
+        // Written only for a held-down target, so every other strike's
+        // context is what it always was.
+        ...(isHeldDown(target) ? { defenderGrounded: true } : {}),
         ...(wonderRoomActive(conditions) ? { wonderRoom: true } : {}),
         ...(floorType ? { moveType: floorType } : formeType ? { moveType: formeType } : {}),
         // The attacker's rank in this move (doc 87 §3.1). Only a rank above

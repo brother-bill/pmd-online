@@ -6,6 +6,7 @@ import { InputBindingsService } from './input-bindings.service';
 import { padFamilyOf, padGlyph, type PadFamily } from './pad-glyphs';
 import { padButtonName, padNamesJoined } from '../../../shared/lib/controls-labels/controls-labels';
 import { acceptsTypedText } from '../../../shared/lib/input/typed-text';
+import { NO_PAD_FRAMES, stepPadTouch, type PadFrames } from '../../../shared/lib/input/pad-touch';
 import { TOUCH_DEVICE_QUERY } from '../touch-device/touch-device.service';
 
 export type InputDevice = 'keyboard' | 'gamepad' | 'touch';
@@ -94,7 +95,7 @@ export class InputDeviceService {
      * to keys or touch, so a prompt is already right when the pad comes back.
      */
     readonly padFamily = this.family.asReadonly();
-    private frames = new Map<number, { id: string; buttons: boolean[]; axes: number[] }>();
+    private frames: PadFrames = NO_PAD_FRAMES;
     private started = false;
     private lastInput: number | null = null;
     private readonly inputListeners = new Set<(at: number) => void>();
@@ -186,43 +187,19 @@ export class InputDeviceService {
      * Releases, idle connected pads and stick drift are not new input. For
      * `lastInputAt` a button HELD or a stick past the deadzone is, every
      * frame it lasts: walking with the stick is play, though only its first
-     * frame switches the device.
+     * frame switches the device. The touch rule is `pad-touch.ts`'s
+     * `stepPadTouch`, the same step gameplay's active pad reads
+     * (`gamepad-poll.ts`), so the two cannot drift apart.
      */
     observeGamepads(pads: readonly (Gamepad | null)[]): void {
-        const next = new Map<number, { id: string; buttons: boolean[]; axes: number[] }>();
-        let held = false;
-        for (const pad of pads) {
-            if (!pad?.connected) continue;
-            const previous = this.frames.get(pad.index);
-            const prev = previous?.id === pad.id ? previous : undefined;
-            const buttons = pad.buttons.map(button => button.pressed);
-            // Keep the last meaningful stick position, rather than the last
-            // frame: a slow deliberate movement must count too. A held stick
-            // or small jitter must not steal the device back after a key/tap.
-            const axes: number[] = [];
-            let stickInput = false;
-            for (let i = 0; i < pad.axes.length; i += 2) {
-                const x = pad.axes[i] ?? 0;
-                const y = pad.axes[i + 1] ?? 0;
-                const px = prev?.axes[i] ?? 0;
-                const py = prev?.axes[i + 1] ?? 0;
-                const active = Math.hypot(x, y) >= BALANCE.inputDeviceDeadzone;
-                held ||= active;
-                const moved = active && ((px === 0 && py === 0) ||
-                    Math.hypot(x - px, y - py) >= BALANCE.inputDeviceDeadzone);
-                stickInput ||= moved;
-                axes.push(active ? (moved ? x : px) : 0, active ? (moved ? y : py) : 0);
-            }
-            held ||= buttons.some(Boolean);
-            if (buttons.some((pressed, i) => pressed && !prev?.buttons[i]) || stickInput) {
-                this.family.set(padFamilyOf(pad.id));
-                this.use('gamepad');
-            }
-            next.set(pad.index, { id: pad.id, buttons, axes });
+        const step = stepPadTouch(this.frames, pads, BALANCE.inputDeviceDeadzone);
+        this.frames = step.frames;
+        if (step.touched) {
+            this.family.set(padFamilyOf(step.touched.pad.id));
+            this.use('gamepad');
         }
-        this.frames = next;
-        if (held) this.stampInput();
-        if (next.size === 0 && this.device() === 'gamepad') this.use('keyboard');
+        if (step.held) this.stampInput();
+        if (step.frames.size === 0 && this.device() === 'gamepad') this.use('keyboard');
     }
 
     choose(keyboard: string, gamepad: string, touch = ''): string {

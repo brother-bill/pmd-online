@@ -116,7 +116,7 @@ const PROBE_HP = [1, 0.2] as const;
 /** A neutral body on both sides: it holds Synchronize, which no hit reads. */
 const PROBE_BODY = 'Mew';
 
-interface ProbeHit {
+export interface ProbeHit {
     side: 'attacker' | 'defender';
     move: string;
     weather?: string;
@@ -259,7 +259,8 @@ function names(bodies: readonly Holder[], limit = 12): string {
     return list.length > limit ? `${list.slice(0, limit).join(', ')} and ${list.length - limit} more` : list.join(', ');
 }
 
-function probeText(probe: ProbeHit): string {
+/** Where the damage probe first saw an ability, as the report's Probe column says it. */
+export function probeText(probe: ProbeHit): string {
     const where = probe.weather ? ` in ${probe.weather}` : '';
     const hp = probe.hp < 1 ? ` at ${Math.round(probe.hp * 100)}% HP` : '';
     return `${probe.side === 'attacker' ? 'its' : 'into it:'} ${probe.move}${where}${hp} ×${probe.ratio.toFixed(2)}`;
@@ -452,9 +453,9 @@ export function renderAudit(
     lines.push('currently non functional"). The owner\'s call (2026-12-06): audit first, then');
     lines.push('implement the missing ones, most common first, and no hidden-ability swaps.');
     lines.push('');
-    lines.push('A Pokémon holds BOTH of its species\' regular abilities at once (`eosAbilities`;');
-    lines.push('generation 4\'s pair for the Explorers of Sky dex, today\'s for the rest). A hidden');
-    lines.push('ability is never held, so none is counted. A Mega forme holds its one ability.');
+    lines.push('A Pokémon holds BOTH of its species\' regular abilities at once (`eosAbilities`:');
+    lines.push('slots 0 and 1 of today\'s dex, for every species). A hidden ability is never');
+    lines.push('held, so none is counted. A Mega forme holds its one ability.');
     lines.push('Counts cover every species in the dex; **bold** names, and the "In game" counts,');
     lines.push('are the species a player meets: a dungeon spawn table, a quiz starter or a partner.');
     lines.push('');

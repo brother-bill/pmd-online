@@ -5,7 +5,7 @@ import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { pmdGenerations } from './pmd-generations';
 import type { PMDMoveRange } from './pmd-types';
 import { counterRule } from './move-rules/counter';
-import { deferredRule, resolveCharge, resolveRecharge } from './move-rules/deferred';
+import { deferredRule, resolveCharge, resolveRecharge, resolveRepeatLockout } from './move-rules/deferred';
 import { resolveSwapsBehind } from './move-rules/teammate-swap';
 import { resolveAllyHeal } from './move-rules/ally-heal';
 import { mapDexStatus } from './move-rules/dex-status';
@@ -23,7 +23,7 @@ import {
     type Resolved,
 } from './move-rules/move-rule';
 import { multiHitRule, resolveHits } from './move-rules/multi-hit';
-import { protectionRule, resolveGuard } from './move-rules/protection';
+import { protectionRule, resolveBreaksScreens, resolveGuard } from './move-rules/protection';
 import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
 import { recoilDrainRule, resolveCrash, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
 import { resolveExplosion, resolveHpCost, resolveSelfKo, selfKoRule } from './move-rules/self-ko';
@@ -32,17 +32,22 @@ import {
     resolveBoosts,
     resolveSelfBoosts,
     resolveStageEffect,
+    resolveStageRider,
     stageEffectChance,
     statStagesRule,
 } from './move-rules/stat-stages';
 import {
     eosStatusMoveAccuracy,
     randomStatusChoices,
+    fixedStatusEffect,
     randomStatusEffectChance,
+    resolveMovedTargetStatus,
+    resolveSelfStatus,
     resolveStatus,
     resolveVolatileStatus,
     statusChanceRule,
     statusEffectChance,
+    statsRoseStatus,
 } from './move-rules/status-chance';
 import { resolveTrap, trapEffectChance, trappingRule } from './move-rules/trapping';
 
@@ -154,13 +159,21 @@ function effectOf(input: MoveRuleInput, secondary: SecondaryEffect): MoveEffect 
         return effectOf(input, { chance: secondary.chance, boosts: volatileStages } as SecondaryEffect);
     }
     const lays = secondary.volatileStatus ?? secondary.status;
-    const laid = lays ? mapDexStatus(String(lays)) : null;
     const dexChance = secondary.chance ?? 100;
     // A secondary with nothing to lay but a chance is the dex's `onHit`
-    // picking a status (Tri Attack, Dire Claw), which combat never runs; the
-    // status rule file names the list it picks from.
+    // laying a status (Throat Chop), picking one (Tri Attack, Dire Claw), or
+    // laying one only on a target whose stats rose this turn (Alluring Voice,
+    // Burning Jealousy), which combat never runs; the status rule file names
+    // the state, or the list it picks from.
     const bare = !lays && !secondary.boosts && !secondary.self?.boosts;
-    const laysOneOf = bare ? randomStatusChoices(input.id) : null;
+    const whenRaised = bare ? statsRoseStatus(input.id) : null;
+    if (whenRaised) {
+        const effect = effectOf(input, { chance: secondary.chance, ...whenRaised } as SecondaryEffect);
+        return Object.freeze({ ...effect, whenStatsRose: true });
+    }
+    const fixed = bare ? fixedStatusEffect(input.id) : null;
+    const laid = fixed ?? (lays ? mapDexStatus(String(lays)) : null);
+    const laysOneOf = bare && !fixed ? randomStatusChoices(input.id) : null;
     let resolved: Resolved<number>;
     if (laysOneOf) resolved = randomStatusEffectChance(input, laysOneOf, dexChance);
     else if (laid === 'cringe') resolved = flinchChance(input, dexChance);
@@ -175,6 +188,7 @@ function effectOf(input: MoveRuleInput, secondary: SecondaryEffect): MoveEffect 
         status: secondary.status ?? null,
         volatileStatus: secondary.volatileStatus ? String(secondary.volatileStatus) : null,
         laysOneOf: laysOneOf ? Object.freeze([...laysOneOf]) : null,
+        whenStatsRose: false,
         boosts: stages?.boosts ?? null,
         selfBoosts: stages?.selfBoosts ?? null,
         stagesSource: stages?.source ?? null,
@@ -213,8 +227,10 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hits: resolveHits(input),
         boosts: resolveBoosts(input),
         selfBoosts: resolveSelfBoosts(input),
+        stageRider: resolveStageRider(input),
         status: resolveStatus(input),
         volatileStatus: resolveVolatileStatus(input),
+        selfStatus: resolveSelfStatus(input),
         recoil: resolveRecoil(input),
         drain: resolveDrain(input),
         crash: resolveCrash(input),
@@ -226,10 +242,13 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolveHpCost(input),
         charge: resolveCharge(input),
         recharge: resolveRecharge(input),
+        repeatLockout: resolveRepeatLockout(input),
         trap: resolveTrap(input),
         guard: resolveGuard(input),
+        breaksScreens: resolveBreaksScreens(input),
         swapsBehind: resolveSwapsBehind(input),
         allyHeal: resolveAllyHeal(input),
+        movedTargetStatus: resolveMovedTargetStatus(input),
     };
     const fields: MoveMechanicFields = {
         accuracy: input.accuracy,
@@ -237,8 +256,10 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hits: resolved.hits.value,
         boosts: resolved.boosts.value,
         selfBoosts: resolved.selfBoosts.value,
+        stageRider: resolved.stageRider.value,
         status: resolved.status.value,
         volatileStatus: resolved.volatileStatus.value,
+        selfStatus: resolved.selfStatus.value,
         recoil: resolved.recoil.value,
         drain: resolved.drain.value,
         crash: resolved.crash.value,
@@ -250,18 +271,23 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolved.hpCost.value,
         charge: resolved.charge.value,
         recharge: resolved.recharge.value,
+        repeatLockout: resolved.repeatLockout.value,
         trap: resolved.trap.value,
         guard: resolved.guard.value,
+        breaksScreens: resolved.breaksScreens.value,
         swapsBehind: resolved.swapsBehind.value,
         allyHeal: resolved.allyHeal.value,
+        movedTargetStatus: resolved.movedTargetStatus.value,
     };
     const sources: Readonly<Record<MechanicField, MechanicSource>> = Object.freeze({
         accuracy: accuracySource(id),
         hits: resolved.hits.source,
         boosts: resolved.boosts.source,
         selfBoosts: resolved.selfBoosts.source,
+        stageRider: resolved.stageRider.source,
         status: resolved.status.source,
         volatileStatus: resolved.volatileStatus.source,
+        selfStatus: resolved.selfStatus.source,
         recoil: resolved.recoil.source,
         drain: resolved.drain.source,
         crash: resolved.crash.source,
@@ -273,10 +299,13 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         hpCost: resolved.hpCost.source,
         charge: resolved.charge.source,
         recharge: resolved.recharge.source,
+        repeatLockout: resolved.repeatLockout.source,
         trap: resolved.trap.source,
         guard: resolved.guard.source,
+        breaksScreens: resolved.breaksScreens.source,
         swapsBehind: resolved.swapsBehind.source,
         allyHeal: resolved.allyHeal.source,
+        movedTargetStatus: resolved.movedTargetStatus.source,
     });
 
     return Object.freeze({

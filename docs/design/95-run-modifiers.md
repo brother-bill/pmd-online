@@ -1,4 +1,4 @@
-# 94. Run modifiers on the Weekly Trial: Hallucination and Trawl first
+# 95. Run modifiers on the Weekly Trial: Hallucination and Trawl first
 
 _Provenance: **a design for the owner to approve; nothing built** (fleet
 job 10618, 2026-12-20, epic #85). The player request is painnodanna's "Run

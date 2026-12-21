@@ -51,7 +51,7 @@
             "reason": "internal 1: move name -> SFX file key map (lookup key)"
         },
         "src/app/core/services/crash-report/expected-network.ts": {
-            "count": 19,
+            "count": 20,
             "reason": "internal 14: Sentry degradation message prefixes matched to budget kinds; never rendered"
         },
         "src/app/core/services/crash-report/foreign-reports.ts": {
@@ -73,6 +73,14 @@
         "src/app/core/services/database/save-database-deleted.ts": {
             "count": 4,
             "reason": "internal 3: browser error text matched to detect a deleted database"
+        },
+        "src/app/core/services/database/save-fold.ts": {
+            "count": 3,
+            "reason": "internal 3: orphan reasons and fold error text: sent to the crash reporter, and shown only as the failure dialog's technical detail, as RxDB's own messages are"
+        },
+        "src/app/core/services/database/save-samples.testing.ts": {
+            "count": 3,
+            "reason": "internal 3: test-only sample save rows (a team name, two IQ skill names) the save-migration specs write and read back, never rendered"
         },
         "src/app/core/services/database/save-storage-unavailable.ts": {
             "count": 4,
@@ -101,6 +109,14 @@
         "src/app/features/colosseum/ui/army-picker/colosseum-army-picker.model.ts": {
             "count": 1,
             "reason": "internal 1: CSS grid template"
+        },
+        "src/app/features/dev-tools/lib/item-manifest/grant-tables.ts": {
+            "count": 21,
+            "reason": "dev-only: developer tools"
+        },
+        "src/app/features/dev-tools/lib/item-manifest/item-manifest.ts": {
+            "count": 22,
+            "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/music-page/music-usage.ts": {
             "count": 57,
@@ -223,7 +239,7 @@
             "reason": "internal 1: move name passed to the move lookup"
         },
         "src/app/features/dungeon/lib/turn-system/floor-condition-type.ts": {
-            "count": 3,
+            "count": 4,
             "reason": "internal 3: move name compared with the move being resolved"
         },
         "src/app/features/dungeon/lib/turn-system/iq-skills.ts": {
@@ -231,12 +247,12 @@
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
-            "count": 149,
-            "reason": "internal 149: move-name key of a lookup table"
+            "count": 150,
+            "reason": "internal 150: move-name key of a lookup table"
         },
         "src/app/features/dungeon/lib/turn-system/status-engine.ts": {
-            "count": 19,
-            "reason": "data-known 19: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
+            "count": 22,
+            "reason": "data-known 20: STATUS_META English labels, the source the wiki reads; game UI shows dungeon.status.name.* (statusNameLine)"
         },
         "src/app/features/dungeon/lib/turn-system/strike-inputs.ts": {
             "count": 1,
@@ -371,7 +387,7 @@
             "reason": "internal 26: mplog debug log; stays-english 14: desync reason: logged + reported, and shown as the {{reason}} param of dungeon.log.mp.desync / story.party.…"
         },
         "src/app/features/multiplayer/services/mp-event-log.service.ts": {
-            "count": 2,
+            "count": 4,
             "reason": "internal 2: Sentry connectivity report messages"
         },
         "src/app/features/multiplayer/services/party-link-health.service.ts": {
@@ -471,7 +487,7 @@
             "reason": "internal 8: sidecar validator problems; logged/tested only"
         },
         "src/app/features/town/lib/story-script/story-script-catalog.ts": {
-            "count": 713,
+            "count": 716,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-script/story-script-repeats.ts": {
@@ -521,6 +537,10 @@
         "src/app/features/town/scenes/hub-world/square-v5-contract.ts": {
             "count": 10,
             "reason": "internal 10: contract validator problems; logged/tested only"
+        },
+        "src/app/features/town/scenes/hub-world/square-v5-manifest.ts": {
+            "count": 2,
+            "reason": "internal 2: manifest validator problems; logged/tested only"
         },
         "src/app/features/town/scenes/zone/zone-lamps.ts": {
             "count": 2,
@@ -590,6 +610,10 @@
             "count": 16,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/wiki-floor-loot.content.ts": {
+            "count": 41,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/wiki-friend-areas.content.ts": {
             "count": 41,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
@@ -599,15 +623,15 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-shops.content.ts": {
-            "count": 87,
+            "count": 91,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {
-            "count": 151,
+            "count": 152,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1488,
+            "count": 1511,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -617,6 +641,10 @@
         "src/app/shared/config/cafe/recipes.config.ts": {
             "count": 1,
             "reason": "data-known 1: kitchen-only ingredient name; ingredientName() treats it exactly as a registry item name (HUD ticket steps,…"
+        },
+        "src/app/shared/config/catalog/releases.ts": {
+            "count": 1,
+            "reason": "dev-only: the item manifest's hand-declared grant sites, shown only in the Dev tools asset map"
         },
         "src/app/shared/config/deposit-box.config.ts": {
             "count": 8,
@@ -629,6 +657,14 @@
         "src/app/shared/config/dungeon-registry.ts": {
             "count": 102,
             "reason": "internal 102: English source of dungeon.name.<id> (already translated en/es/ja); displayName is the no-pack fallback, rea…"
+        },
+        "src/app/shared/config/exclusive-item-art.config.ts": {
+            "count": 4,
+            "reason": "internal 4: the Fairy items' names as lookup keys into the exclusive item table (doc 88 §8 EX-7); never rendered"
+        },
+        "src/app/shared/config/exclusive-items/eos-exclusive-item-sprites.generated.ts": {
+            "count": 715,
+            "reason": "internal 715: Explorers of Sky exclusive item names as lookup keys for their sprite and palette (doc 88 §8 EX-7); never rendered"
         },
         "src/app/shared/config/exclusive-items/eos-exclusive-items.generated.ts": {
             "count": 1219,
@@ -655,7 +691,7 @@
             "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 384,
+            "count": 385,
             "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line, the Stamina Band's held line and the lookalikes' names, disguise lines and wiki-only truth lines (doc 06 §3.12) included: #5348; TM_LIST's and SCARLET_VIOLET_TM_LIST's move names, which stay English (owner)"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
@@ -707,7 +743,7 @@
             "reason": "data-known: generated registry data"
         },
         "src/app/shared/lib/credits/credits.generated.ts": {
-            "count": 312,
+            "count": 321,
             "reason": "data-known: credits and licence notices"
         },
         "src/app/shared/lib/credits/notice-packages.ts": {
@@ -755,7 +791,7 @@
             "reason": "internal 6: EOS_NOT_STAGES reasons, why an EoS move keeps the dex stages; read by specs and developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
-            "count": 635,
+            "count": 639,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {
@@ -783,7 +819,7 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-move-overrides.ts": {
-            "count": 9,
+            "count": 11,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-move-power.ts": {

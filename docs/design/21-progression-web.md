@@ -707,3 +707,35 @@ itself is `shared/config/regions/regions.config.ts`; the evaluator is
       behaviorally (the whole web evaluated with `fetch`/`XMLHttpRequest`
       sabotaged gives byte-identical answers)
 - [ ] WCAG 2.2 AA on the region map and both minigames (§4.3)
+
+## Open items
+
+What this proposal leaves undone, as of 2026-12-20. The unbuilt milestones
+are still an automated job's proposal (the provenance line); none of them
+was approved by the owner, so none has a ticket.
+
+- none (automated-job proposal, never approved by the owner) M-C, the
+  difficulty decoupling: `dungeonLevel` and the floor count still take
+  `index`; there is no `tier` / `levelOffset`, no retune and no spawn-pool
+  regeneration (§7 M-C, Definition of done). Authored floors shipped
+  2026-10-26.
+- none (automated-job proposal, never approved by the owner) M-E, the
+  revisit economy: tokens and their day caps, persisted clear counts (so
+  §2.4c's two rubbings are one today), revisit boss variants, Refrain
+  fragments, the collection UI, and the acorn road to the Northern Reach
+  (§2.4d, §7).
+- none (automated-job proposal, never approved by the owner) M-G's four
+  visitor kinds; the 24 daily personas ship without them (§7 M-G).
+- none (automated-job proposal, never approved by the owner) M-I's
+  `story.standing`: the chatter reads it and nothing writes it (§7 M-I).
+- #155 #153 M-H, Munchlax's rock-paper-scissors and the well's coin flip
+  (§4, §4.3). Doc 26 builds the Play Yard around them. The code has an
+  `rps` station on the Guild Grounds and a coin flip in the casino; no doc
+  records either ticket closed.
+- none (owned by doc 68) M-J, threads on the web: re-scoped on 2026-11-03
+  to doc 68's four-act spine, one act at a time with owner approval.
+- none (verification, not build work; the SOS flow was rebuilt since) The
+  Definition of done's unticked checks: the §6.2 offline audit in airplane
+  mode, the §6.3 SOS rule and the §4.3 WCAG pass. The SOS flow now has
+  offline rescue codes and a local Abandon on the expedition board, so
+  §6.3's wording may no longer match the code; re-check it before filing.

@@ -38,11 +38,15 @@ export const DEFENSIVE_STATUS_MOVES: Record<string, StatusType> = {
     // where EoS's Payback lays Counter too); `move-rules-parity.spec.ts`
     // holds them equal. Spelled out rather than built from the dex, which is
     // not loaded yet when this module is. Their dex category stays
-    // Physical/Special, but none of them deals damage itself.
+    // Physical/Special, but none of them deals damage itself. Shell Trap's
+    // trap answers with the move itself, so where no trap can be sprung it
+    // is that strike on its own turn instead (`answersWithStrike`,
+    // `TurnEngineContext.trapsSpring`).
     Counter: 'counter',
     Payback: 'counter',
     'Mirror Coat': 'mirrorCoat',
     'Metal Burst': 'metalBurst',
+    'Shell Trap': 'shellTrap',
 };
 
 /**
@@ -354,14 +358,16 @@ export type MoveHealRule =
     | { kind: 'stockpile' };
 
 /**
- * The heals. Heal Pulse is Gates to Infinity's 25% (its first PMD game);
- * Floral Healing, Jungle Healing, Lunar Blessing and Shore Up are in no PMD
- * game and keep the mainline share. Moonlight and Morning Sun reach the team
+ * The heals. Heal Pulse heals the mainline half its description promises
+ * (owner 2026-12-19: "Match mainline descriptions"; it was Gates to
+ * Infinity's 25%, and the move panel said 50%). Floral Healing, Jungle
+ * Healing, Lunar Blessing and Shore Up are in no PMD game and keep the
+ * mainline share too. `heal-lines.spec.ts` holds each heal's line to it. Moonlight and Morning Sun reach the team
  * on the whole floor (EoS), which `RangeResolver` answers for a floor-wide
  * `party` range.
  */
 export const MOVE_HEALS: Readonly<Record<string, MoveHealRule>> = {
-    'Heal Pulse': { kind: 'fraction', num: 1, den: 4 },
+    'Heal Pulse': { kind: 'fraction', num: 1, den: 2 },
     'Floral Healing': { kind: 'fraction', num: 1, den: 2 },
     'Jungle Healing': { kind: 'fraction', num: 1, den: 4 },
     'Lunar Blessing': { kind: 'fraction', num: 1, den: 4 },
@@ -727,6 +733,16 @@ export function metronomeMoves(): readonly string[] {
 export function isHealBlockedMove(moveName: string): boolean {
     const move = pmdGenerations.get(9).moves.get(moveName);
     return !!move && move.category === 'Status' && !!move.flags.heal;
+}
+
+/**
+ * Is this a sound-based move (the dex's `sound` flag: Sing, Growl, Hyper
+ * Voice, Boomburst)? Throat Chop refuses one (`canEntityUseMove`), damaging
+ * or not, and it is the same flag Soundproof reads to turn one away
+ * (`abilityBlocksMoveFlag`).
+ */
+export function isSoundMove(moveName: string): boolean {
+    return !!pmdGenerations.get(9).moves.get(moveName)?.flags.sound;
 }
 
 /**

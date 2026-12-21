@@ -3,6 +3,7 @@ import { rescueJobToMission } from '../../../dungeon/services/rescue.service';
 import type { RescueJob } from '../../../dungeon/services/rescue.service';
 import { offlineSeeds, saltedSeeds, type RunSeeds } from '../../../../shared/lib/run-seeds/run-seeds';
 import type { LayoutSeedRefusal } from '../../../dungeon/services/layout-seed.service';
+import { GatheringLineService } from '../../services/gathering-line.service';
 
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
@@ -37,14 +38,17 @@ function seedFor(
 ) {
     const listOpen = vi.fn(async () => open);
     const listMine = vi.fn(async () => mine);
+    const gatheringLine = new GatheringLineService();
+    const during = vi.spyOn(gatheringLine, 'during');
     const scene = Object.assign(Object.create(HubWorldScene.prototype), {
         save: { getMissions: async () => missions },
         rescue: { listMine, listOpen },
         rescueCodes: { read },
         layoutSeeds: layoutSeeds(layout),
+        gatheringLine,
     }) as HubWorldScene;
     const run = (HubWorldScene.prototype as unknown as Record<string, (id: string) => Promise<ClaimedSeed | null>>)['claimedRescueSeed'];
-    return { seed: run.call(scene, dungeonId), listOpen, listMine };
+    return { seed: run.call(scene, dungeonId), listOpen, listMine, during, gatheringLine };
 }
 
 /** The read without the job it returns, for the plain seed cases. */
@@ -80,6 +84,28 @@ describe("a claimed rescue replays the fallen team's seed", () => {
     it('has no seed when the job is gone, or for another dungeon', async () => {
         expect(await seedFor([], [job({ id: 7 })]).seed).toBeNull();
         expect(await seedFor([job()], [job()], 'mt-steel').seed).toBeNull();
+    });
+});
+
+// The claim read is HTTP on the live square, before the handoff: the
+// "Gathering the party…" line is held over it (doc 66 §4), and only over a
+// read that actually goes out.
+describe('the gathering line over the claim read', () => {
+    it('holds the line over both board reads, and lets it go once they answer', async () => {
+        const h = seedFor([], [job({ status: 'open' })]);
+        await h.seed;
+        expect(h.during).toHaveBeenCalledTimes(2);
+        expect(h.gatheringLine.visible()).toBe(false);
+    });
+
+    it('raises nothing when no rescue is carried, or for a code rescue', async () => {
+        const none = seedFor([job()], [], 'tiny-woods', []);
+        expect(await none.seed).toBeNull();
+        expect(none.during).not.toHaveBeenCalled();
+        const code = [{ id: 'player-rescue-code-ABCDEFGH', status: 'accepted', missionJson: { dungeonId: 'tiny-woods' } }];
+        const offline = seedFor([], [], 'tiny-woods', code, () => ({ ok: true, seed: 55, code: { offline: true }, dungeon: { id: 'tiny-woods' } }));
+        await offline.seed;
+        expect(offline.during).not.toHaveBeenCalled();
     });
 });
 

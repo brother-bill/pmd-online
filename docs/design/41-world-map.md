@@ -1167,3 +1167,14 @@ square's own country would anchor "you are here"). Beyond those, a drawn
 **Alakazam's map** of its own, his hand-inked parchment with the blank corner
 in it, would replace the sepia-toned painting this step borrows, and would be
 the one picture to make first.
+
+## §13 Open items
+
+W1 and W2 shipped, and §11 is answered. Since 2026-11-03 the gate opens doc
+69's Set Out dialog first, with this map one press inside it (doc 69 G1).
+
+- none (the owner's art, outside the code) W3's `sea.png` and `sky.png` strips (§4.4). They are wired in `WORLD_MAP_STRIPS` with `shipped: false` and mount once uploaded and flipped.
+- none (dropped: the "you are here" marker is drawn in CSS, so no file is wanted) W3's `marker-party.png`.
+- none (owned by doc 69, which now holds the gate and the map's region panel) The narrower scoped panel that would keep a middle node clear of the docked dialog (§7.2, "As built").
+- none (hooks the plan names, not approved as work) §9 W4: the recolor as Keepers are freed, a story beacon on a node, keeping "you are here" across a reload or for a teammate's run, and a music sting per region.
+- none (no art commissioned; the owner's art call) §12's regional maps for the Lantern Marches, the Riftfall Isles, the Sunless Span and the Hometown Wilds, and a drawn Alakazam's map.

@@ -3,6 +3,7 @@ import en from '../../../../../public/i18n/en.json';
 import es from '../../../../../public/i18n/es.json';
 import ja from '../../../../../public/i18n/ja.json';
 import {
+    BIDOOF_GUARDIAN_VOICE,
     GUARDIAN_NOTE_SLOTS,
     GUARDIAN_TEMPLATE_SLOTS,
     GUARDIAN_VOICES,
@@ -65,6 +66,23 @@ describe('guardian voices', () => {
             Object.entries(groups).flatMap(([group, lines]) => Object.keys(lines).map(n => `${id}.${group}.${n}`)),
         );
         expect(inPack.filter(line => !listed.has(line))).toEqual([]);
+    });
+
+    it("keeps Bidoof's first-battle voice apart from the nine, to the intro's boss lines, each its own and with a business title (doc 60 §7 R4)", () => {
+        expect(guardianVoice('tiny-woods')).toBeNull();
+        const { dungeonId, voice } = BIDOOF_GUARDIAN_VOICE;
+        const bossIntroLines = ['intro.1', 'intro.2', 'snap.1', 'snap.4', 'snap.5', 'snap.6', 'snap.7'];
+        expect(voice.lines.every(slot => bossIntroLines.includes(slot))).toBe(true);
+        for (const slot of voice.lines) {
+            const key = guardianVoiceKey(dungeonId, slot);
+            for (const [lang, pack] of Object.entries(PACKS)) {
+                const text = lookup(pack, key);
+                expect(typeof text, `${lang} ${key}`).toBe('string');
+                expect(text, `${lang} ${key} differs from the template`).not.toBe(lookup(pack, `story.guardian.${slot}`));
+            }
+        }
+        expect(guardianVoiceLines()).toEqual(expect.arrayContaining(voice.lines.map(slot => `tiny-woods.${slot}`)));
+        expect(String(lookup(en, guardianVoiceKey(dungeonId, 'snap.4')))).toMatch(/associate/i);
     });
 
     it('falls back to the template for a slot the voice does not list, and to no note', () => {

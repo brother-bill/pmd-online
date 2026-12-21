@@ -16,6 +16,7 @@ import { getStoryQuest } from '../../../story/config/story-quests';
 import type { StoryQuestDef } from '../../../story/config/story-quests';
 import { StoryQuestService } from '../../../story/services/story-quest.service';
 import { noticeEgg } from '../../lib/eggs/board-egg';
+import { boardRecruit, boardRecruitLevel } from '../../lib/missions/board-recruit';
 import { MissionPayoutService } from './mission-payout.service';
 import type { MissionPayment, TurnInVia } from './mission-payout.service';
 
@@ -234,6 +235,9 @@ export class MissionTurnInService {
         const pointsOnly = rescue?.pointsOnly ?? false;
         // A top-rank daily notice's treasure (owner 2026-12-04).
         const treasure = boardTreasure(mission);
+        // A daily rescue notice whose "???" is the rescued Pokémon (owner 2026-12-19).
+        const recruitSpecies = boardRecruit(mission);
+        const recruit = recruitSpecies ? { species: recruitSpecies, level: boardRecruitLevel(mission) } : null;
         const quest = (mission.kind === 'story' ? getStoryQuest(mission.id.replace(/^story-/, '')) : undefined) ?? null;
         // The quest's flags go in the payout's one commit with the money
         // (doc 82 §6), so a reload cannot pay one without the other.
@@ -241,6 +245,7 @@ export class MissionTurnInService {
             bonusItem,
             treasure,
             egg: asked.egg,
+            recruit,
             pointsOnly,
             flags: quest?.setsFlags,
             via: options.via,

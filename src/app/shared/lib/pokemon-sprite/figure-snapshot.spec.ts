@@ -241,6 +241,26 @@ describe('snapshotFigure', () => {
         expect(bare.images).toEqual([]);
     });
 
+    it('draws the facing it is asked for, wearing the look\'s nudges (the wardrobe preview, parent #7316)', async () => {
+        const f = await setup();
+        await f.snap({
+            species: 'Pikachu',
+            accessories: ['straw-hat'],
+            facing: 'right',
+            fit: { hat: { x: 0, y: 0, rotation: 0, layer: 'behind' } },
+        });
+        const [, body] = f.sprites;
+        expect((body.frame as unknown as { name: string }).name).toBe('Idle-Anim_002_000.png');
+        const hat = f.images.find(image => image.name === 'accessory:straw-hat')!;
+        // Worn in front with no nudge; the nudge puts it behind the body.
+        expect(f.made[0].drawn[0].parts).toEqual([hat, body]);
+
+        const plain = await setup();
+        await plain.snap({ species: 'Pikachu', accessories: ['straw-hat'], facing: 'right' });
+        const plainHat = plain.images.find(image => image.name === 'accessory:straw-hat')!;
+        expect(plain.made[0].drawn[0].parts).toEqual([plain.sprites[1], plainHat]);
+    });
+
     it('is null when the sheet does not load, without building anything', async () => {
         for (const load of ['empty', 'throws'] as const) {
             const f = await setup({ load });
