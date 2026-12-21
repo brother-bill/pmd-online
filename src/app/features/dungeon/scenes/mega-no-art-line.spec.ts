@@ -171,6 +171,7 @@ describe('the log says when a Mega has no sprite of its own (#7348)', () => {
             dungeonTurnStore: { addMessage },
             playGhostPose: vi.fn(),
             peerName: () => 'Ally',
+            peerMirrors: new Map(),
         }) as DungeonScene;
         method('renderPeerCue').call(scene, { kind: 'peerCue', peerId: 'peer-1', cue: 'megaEvolve', forme: 'Mega Charizard Y' });
         expect(addMessage.mock.calls).toEqual([

@@ -73,6 +73,7 @@ export {
     megaStoneId,
     resolveMega,
     megaEligibility,
+    megaFormeByDisplayName,
     megaFormeByName,
     megaFormeByStone,
 } from './pmd-mega';
