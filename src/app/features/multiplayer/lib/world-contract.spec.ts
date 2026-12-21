@@ -60,6 +60,8 @@ import { REGIONS } from '../../../shared/config/regions/regions.config';
 import { RHYTHM_ACTIONS } from './rhythm-protocol';
 import { ACCESSORIES, formatAccessoryLook } from '../../../shared/config/accessories.config';
 import { ACCESSORY_SLOTS } from '../../../shared/lib/sprites/accessory-pose';
+import { ALTCOLOR_LOOK_MAX } from '../../../shared/lib/pokemon-data/altcolor-look';
+import { parsePresence } from './parse';
 
 /**
  * Pins `libs/pmd-shared/pmd-contracts/src/world.ts` — the Zosma wire (doc 50 §13) —
@@ -633,6 +635,19 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
             for (const def of ACCESSORIES) {
                 const one = formatAccessoryLook([def.id], { [def.slot]: { x: 1, y: -1, rotation: 5, layer: 'front' } });
                 expect(isWorldPresenceValue('accessories', one), one).toBe(true);
+            }
+        });
+
+        it('carries the body\'s look (lk) on exactly the values parsePresence reads', () => {
+            expect(WORLD_PRESENCE_KEYS as readonly string[]).toContain('lk');
+            const town = { name: 'Team', species: 'Eevee', badge: '', floor: 0, hp: 0, maxHp: 0, x: 0, y: 0 };
+            for (let lk = 0; lk <= ALTCOLOR_LOOK_MAX; lk++) {
+                expect(isWorldPresenceValue('lk', lk), String(lk)).toBe(true);
+                expect(parsePresence({ ...town, lk })?.lk, String(lk)).toBe(lk);
+            }
+            for (const lk of [-1, ALTCOLOR_LOOK_MAX + 1, 1.5, Number.NaN, '1', null]) {
+                expect(isWorldPresenceValue('lk', lk), String(lk)).toBe(false);
+                expect(parsePresence({ ...town, lk }), String(lk)).toBeNull();
             }
         });
 
