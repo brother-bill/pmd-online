@@ -431,6 +431,23 @@ As built (ticket 7):
 - Under an older host nothing changes: the floor has no `combat`, and the
   peer resolves and reports as before. Thrown items go through the host
   too since ticket 8 (§4.8, as built).
+- The attacker's own ordered KO settles the wild recruit roll and the
+  Collector box locally (#7341). The KO reaches the attacker as an ordered
+  `enemyDefeated` (`DungeonScene.takeTeammateKill`), not through
+  `TurnEngine.defeatEntity`, which had been the only place either was rolled,
+  so in a party only the floor host could recruit. When `byPeerId` is us and
+  the frozen roster has us on it, the scene reads the candidate (species,
+  level, moves, tile, boss, shiny) off its own copy of the enemy before the
+  removal and, once the faint has played, calls
+  `TurnEngine.settleOwnOrderedKill`: `tryWildRecruit`, then
+  `rollCollectorDrop` with the local leader, as `defeatEntity` orders them.
+  Once per enemy per floor; a boss, an empty roster (a trap, a status, the
+  weather, an Aftermath splash) and the snapshot back-stop roll nothing, and
+  `onWildRecruit` alone still gates the recruit (the Pit, the dojo, seeded
+  runs). The host's own strike kills roll in `defeatEntity` and never come
+  this way; its own thrown-item kills do (`ownThrowKills`) and now roll as
+  a solo throw kill does. No protocol change: recruitment stays the KO'ing
+  player's own (`recruitment.ts`, NETCODE).
 
 ### §4.5 Every other screen, the host included (tickets 6 and 7)
 

@@ -5827,8 +5827,11 @@ export class TurnEngine implements TurnEngineContext {
     /**
      * Collector IQ (`iqCollector`): a foe the holder knocked out may leave a
      * tier-1 deposit box where it fell. Only the KO'ing Pokémon's own client
-     * gets here with a local killer (a teammate's KO arrives with their
-     * mirror as the killer), so one screen rolls and `scatterItem`'s
+     * rolls it: a local KO here through `defeatEntity` (a teammate's KO
+     * arrives with their mirror as the killer, and the floor host never
+     * rolls for one), and our own KO the floor host resolved and ordered
+     * back (a non-host's strike, the host's own throw) through
+     * `settleOwnOrderedKill`. So one screen rolls and `scatterItem`'s
      * `ITEM_DROPPED` replicates the box to the party. Nothing is drawn for a
      * killer without the skill, so the seeded stream is untouched for them.
      */
@@ -11147,7 +11150,8 @@ export class TurnEngine implements TurnEngineContext {
         await this.settleBlastFaints(blasted);
 
         // Wild recruitment triggers only on the LEADER's KO (doc 03 §3),
-        // rolled after removal so the recruit can take the fallen tile
+        // rolled after removal so the recruit can take the fallen tile. A
+        // KO the floor host resolved for us settles in `settleOwnOrderedKill`.
         if (killer?.isPlayer && recruitCandidate.isEnemy && !recruitCandidate.isBoss) {
             await this.tracked('recruit', this.tryWildRecruit(recruitCandidate));
         }
@@ -11157,6 +11161,37 @@ export class TurnEngine implements TurnEngineContext {
         if (recruitCandidate.isEnemy && !recruitCandidate.isBoss && this.running) {
             this.rollCollectorDrop(killer, recruitCandidate.position);
         }
+    }
+
+    /**
+     * Our own KO, settled by the floor host's ordered `enemyDefeated`
+     * rather than by `defeatEntity` (doc 55 §4.4): a non-host's strikes
+     * resolve on the host (`strikesViaHost`), and the host's own thrown
+     * items come back the same way (`ownThrowKills`). The body is already
+     * off the board and its faint has played (`DungeonScene.takeTeammateKill`),
+     * so what is left is what `defeatEntity` does after the removal, in its
+     * order: the wild recruit roll (recruitment.ts NETCODE: the KO'ing
+     * player's own, on their own client), then the Collector box, with the
+     * local leader as the killer. A boss rolls neither, as there.
+     *
+     * Only the scene calls this, once per enemy per floor, and only for a
+     * kill the host credited to us (a trap or status kill has an empty
+     * roster and never gets here). The recruit is still gated by
+     * `onWildRecruit` alone, so the Pit, the dojo and seeded runs offer none.
+     */
+    async settleOwnOrderedKill(candidate: {
+        species: string;
+        level: number;
+        moves: string[];
+        position: GridPosition;
+        isBoss: boolean;
+        shiny: boolean;
+        /** The fallen wild Spinda's spot seed: the recruit keeps it. */
+        spotSeed?: number;
+    }): Promise<void> {
+        if (candidate.isBoss) return;
+        await this.tracked('recruit', this.tryWildRecruit(candidate));
+        if (this.running) this.rollCollectorDrop(this.playerAdapter, candidate.position);
     }
 
     /** The local leader's recruit bonuses as they stand right now. */
@@ -11223,7 +11258,7 @@ export class TurnEngine implements TurnEngineContext {
             // (doc 51 §3 E), so whoever stands on that tile is somebody
             // else — only a fresh, untracked ally gets its PP set up.
             const recruit = this.entityGrid.getAt(candidate.position);
-            if (recruit?.isAlly && !this.ppTracker.getMoveSlotsForEntity(recruit.id))
+            if (recruit?.isAlly && !recruit.isRemotePeer && !this.ppTracker.getMoveSlotsForEntity(recruit.id))
                 this.ppTracker.initEntity(
                     recruit.id,
                     recruit.moves,

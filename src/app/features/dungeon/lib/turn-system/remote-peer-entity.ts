@@ -10,6 +10,7 @@ import type { CombatSheet } from '../../../multiplayer/lib/protocol';
 import { resetTravelSpeed } from './travel-speed';
 import { parsePresenceStatuses } from '../../../multiplayer/lib/party-status';
 import { EXCLUSIVE_GRANT_STATS, type ExclusiveGrant } from '../exclusive/exclusive-bag-hook';
+import { sameExclusiveItems } from '../exclusive/exclusive-grant';
 
 /**
  * Sprite-less grid marker mirroring a remote teammate (doc 10 §2): it makes
@@ -275,13 +276,18 @@ export function applyPeerPresenceToMirror(
  * non-stat kind as it is wired. Returns whether the record changed.
  */
 export function recordMirrorExclusiveGrant(mirror: RemotePeerEntity, grant: ExclusiveGrant): boolean {
-    const kept: Partial<Record<keyof ExclusiveGrant, number>> = {};
+    const kept: NonNullable<EntityStats['exclusiveGrant']> = {};
     for (const stat of EXCLUSIVE_GRANT_STATS) {
         if (grant[stat]) kept[stat] = grant[stat];
     }
-    const next = Object.keys(kept).length > 0 ? kept : undefined;
+    // The defensive kinds (EX-1c) go with the numbers: `mechanicsOf` reads
+    // them off this record when the floor host resolves a hit on the mirror.
     const had = mirror.stats.exclusiveGrant;
-    if (EXCLUSIVE_GRANT_STATS.every(stat => (had?.[stat] ?? 0) === (next?.[stat] ?? 0))) return false;
+    const mechanics = grant.mechanics ?? [];
+    const sameMechanics = sameExclusiveItems(had?.mechanics ?? [], mechanics);
+    if (mechanics.length > 0) kept.mechanics = sameMechanics ? had?.mechanics : mechanics;
+    const next = Object.keys(kept).length > 0 ? kept : undefined;
+    if (sameMechanics && EXCLUSIVE_GRANT_STATS.every(stat => (had?.[stat] ?? 0) === (next?.[stat] ?? 0))) return false;
     mirror.stats.exclusiveGrant = next;
     return true;
 }
