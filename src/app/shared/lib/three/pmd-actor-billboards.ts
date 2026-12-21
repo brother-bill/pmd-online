@@ -138,7 +138,8 @@ export class PmdActorBillboards<A extends PmdBillboardActor = PmdBillboardActor>
             if (previous && previous.actor.species === actor.species &&
                 previous.actor.variant.shiny === actor.variant.shiny &&
                 previous.actor.variant.mega === actor.variant.mega &&
-                previous.actor.variant.variantId === actor.variant.variantId) {
+                previous.actor.variant.variantId === actor.variant.variantId &&
+                previous.actor.variant.spots === actor.variant.spots) {
                 previous.actor = actor;
                 previous.seen = generation;
                 continue;
