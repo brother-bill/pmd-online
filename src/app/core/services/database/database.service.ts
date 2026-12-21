@@ -296,6 +296,21 @@ export interface PmdRosterEntry {
      */
     look?: number;
     /**
+     * A Spinda's spot seed (schema v17, doc 94 §7): the 32-bit seed, 1 to
+     * 0xFFFFFFFF, its own spot pattern is painted from. Rolled once when a
+     * Spinda joins (`SaveService.addToRoster`, from `crypto`, never the
+     * gameplay stream) unless the caller hands one over, and pinned by
+     * `adoptRegisteredId` before a seal re-keys the entry, so the pattern
+     * never changes. Only Spinda carries one; a Spinda saved before v17 has
+     * none and derives it from its id. Read through `spotSeedOf`
+     * (`shared/lib/sprites/spot-seed.ts`), never raw.
+     *
+     * Travels with the cloud save: `PmdRosterEntrySchema` (pmd-contracts)
+     * declares it, so a push carries it and a restore on another device
+     * paints the same spots.
+     */
+    spotSeed?: number;
+    /**
      * How it joined (doc 28 §3); absent reads as 'unfiled' (pre-v6 saves).
      * 'vault' means withdrawn from the Trade Post — server-minted and
      * verified (doc 24 §5), and the only kind that may go back out
