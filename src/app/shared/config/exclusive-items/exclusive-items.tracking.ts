@@ -23,7 +23,7 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
  * more items than this are unbuilt (an implementation was removed, or the
  * source table grew) and when fewer are (lower it to the new count).
  */
-export const EXCLUSIVE_ITEMS_NOT_BUILT = 309;
+export const EXCLUSIVE_ITEMS_NOT_BUILT = 281;
 
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when
@@ -36,7 +36,10 @@ export const EXCLUSIVE_ITEMS_NOT_BUILT = 309;
  * kinds, ability mechanics the bag hands to the ability engine
  * (`exclusive-mechanics.ts`): 211 items, 176 `typeAbsorb`, 19
  * `statusImmunity`, 11 `critImmunity`, 4 `extraPpCost` and 1
- * `statDropImmunity`.
+ * `statDropImmunity`. EX-1d wired the last three, closing EX-1 at 281
+ * unbuilt: 28 items, 18 `weatherEvasion` (four of them in Clear), 5
+ * `weatherDoubleStrike` (one in Clear) and 5 `ppSaver` (Thundershard, an
+ * egg item, among them).
  */
 export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'statBoost',
@@ -46,6 +49,9 @@ export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = ne
     'critImmunity',
     'statDropImmunity',
     'extraPpCost',
+    'weatherEvasion',
+    'weatherDoubleStrike',
+    'ppSaver',
 ]);
 
 /**
@@ -69,4 +75,12 @@ export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {
     'Impish Band': 'src/app/features/dungeon/lib/exclusive/exclusive-defensive-kinds.verified.spec.ts',
     'Tuft Bow': 'src/app/features/dungeon/lib/exclusive/exclusive-defensive-kinds.verified.spec.ts',
     'Silver Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-defensive-kinds.verified.spec.ts',
+    // EX-1d: a rain and a Clear evasion item met by a real hit chance, a
+    // hail and a Clear double strike and PP Saver met by the engine's own
+    // attack path.
+    'Damp Bow': 'src/app/features/dungeon/lib/exclusive/exclusive-weather-pp-kinds.verified.spec.ts',
+    'Intuit Bow': 'src/app/features/dungeon/lib/exclusive/exclusive-weather-pp-kinds.verified.spec.ts',
+    'Snow Brooch': 'src/app/features/dungeon/lib/exclusive/exclusive-weather-pp-kinds.verified.spec.ts',
+    'SkyHigh Veil': 'src/app/features/dungeon/lib/exclusive/exclusive-weather-pp-kinds.verified.spec.ts',
+    'Luck Brooch': 'src/app/features/dungeon/lib/exclusive/exclusive-weather-pp-kinds.verified.spec.ts',
 };

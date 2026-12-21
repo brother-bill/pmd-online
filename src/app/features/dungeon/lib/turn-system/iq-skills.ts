@@ -8,6 +8,7 @@ import type { PPTracker } from './pp-tracker';
 import { pick } from '../../../../shared/lib/util/rng';
 import { hasIqSkill, iqGroupFor, calcPMDTypeEffectiveness, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { who } from './log-ref';
+import { exclusivePpSaver } from '../exclusive/exclusive-mechanics';
 
 /**
  * IQ-skill EFFECT runtime (doc 16 Phase C). Data (skills, groups, unlock rules)
@@ -246,10 +247,15 @@ export function iqNoCharger(attacker: DungeonEntity): boolean {
     return active(attacker, 'No-Charger');
 }
 
-/** PP Saver — the holder has a chance for a move to cost no PP. */
+/**
+ * PP Saver — the holder has a chance for a move to cost no PP. A bag
+ * exclusive item with `ppSaver` gives it too (doc 88 §4, EX-1d:
+ * `exclusivePpSaver`). The two answer one question, so a body with both
+ * still rolls `PP_SAVER_CHANCE` once, and the seeded draws are unchanged.
+ */
 export const PP_SAVER_CHANCE = 0.08;
 export function iqPpSaver(entity: DungeonEntity): boolean {
-    return active(entity, 'PP Saver');
+    return active(entity, 'PP Saver') || exclusivePpSaver(entity.stats);
 }
 
 /**
