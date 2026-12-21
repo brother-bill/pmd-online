@@ -581,10 +581,10 @@ or `peerSpriteVariant`, and the loader's cache key already carried the seed.
   is painted again the next time the driver asks for that animation.
 - **Missing offsets** leave the copy as the stock art, never blank. So does
   a sheet whose pixels cannot be read back.
-- **Not repacked.** The copy is the stock atlas's size (§6.1's 6.54 MB for
-  the dungeon set, 1.12 MB for a ghost), not the trimmed repack §6.1
-  recommends. Painting is synchronous, all of a pass's atlases in one task
-  (§12's 28.4 ms at 4× for the dungeon set).
+- **Not repacked, as first built.** The copy was the stock atlas's size
+  (§6.1's 6.54 MB for the dungeon set, 1.12 MB for a ghost), and a pass
+  painted all of its atlases in one task (§12's 28.4 ms at 4× for the
+  dungeon set). §18 repacks it and paints one atlas a task.
 ## 15. The wild seed as built (2026-12-21)
 
 §10.3's wild seeds are built, and a recruit keeps its seed. The painted copy
@@ -673,12 +673,53 @@ The three.js half of §10.5 is built: `PmdSpriteSheets.load` takes
   behind it, and the residents of a visited house, whose snapshot carries no
   seed. Both draw stock art, as their 2D bodies do.
 
+## 18. The repacked copy as built (2026-12-21)
+
+§6.1's repack is built (#7368): a painted copy holds only its frames'
+opaque boxes, and a pass paints one atlas a task.
+
+- **`pokemon-sprite/atlas-repack.ts`**, pure: `opaqueBox` finds each
+  frame's opaque box, `packBoxes` shelf-packs the boxes (tallest first,
+  several widths tried, the smallest area kept) with a 1 px transparent
+  gutter (`REPACK_GUTTER`), and `copyPacked` copies the boxes across. Every
+  stock cell has a transparent margin round its drawing, so a sample a hair
+  outside a frame read nothing; the gutter keeps that true.
+- **`paintSpottedAtlas`** reads the stock pixels back, paints them on the
+  stock layout as before, then shrinks the canvas texture to the packed size
+  (`CanvasTexture.setSize`) and writes the boxes in. Each frame is a trimmed
+  frame: the same name, the stock frame's `sourceSize` and pivot, and its
+  box's place in that source box as `spriteSourceSize`. A sprite's size,
+  its display origin, the accessory rig and `offset_data` therefore read
+  what they read on the stock atlas. A sheet whose pixels cannot be read
+  back is still copied whole at the stock size, unpainted.
+- **Bytes**: on the real dungeon sheets (their boxes frozen in
+  `src/testing/fixtures/spinda-frame-boxes.json` by
+  `scripts/emit-spinda-frame-boxes.ts`), the eight packed atlases hold
+  1.23 MB, against §6.1's 1.09 MB of bare boxes and 6.54 MB at the stock
+  size. Without the gutter they would hold 1.14 MB. `spotted-atlas.spec.ts`
+  holds them within 20% of 1.09 MB, and holds every frame pixel for pixel to
+  what the unrepacked copy drew, for an untrimmed stock atlas and a trimmed
+  one.
+- **One atlas a task**: `PokemonSpriteManager.afterSpots` paints the first
+  atlas in the loader's task and each further one after `nextPaintTask`
+  (`scheduler.yield` where the browser has it, else a zero timeout). The
+  animations are made, and the pass settles, only after the last, so the
+  stock spots still never show first. A pass with one atlas or none to paint
+  (and every other species) finishes in the same task, as before. A manager
+  destroyed between two paints stops there.
+- **Readers that assumed a grid**: `bubble-anchor.ts` (the chat bubble's
+  tail and the Colosseum's HP bars) now measures a trimmed frame in its
+  source box. `camp-residents.ts` measures a body off the stock sheet
+  (`stockAtlasKey`): spots never change a pixel's alpha. The Colosseum's
+  2D crowd and its 3D mirror already read a frame's trim. three.js and the
+  DOM never read this texture: they paint copies of their own (§16, §17).
+
 ## Open items
 
 - #7054 done, build ticket 1, the shared painter and the 0327 tables with their reviewed per-frame headings (§10.1): built on 2026-12-21 (§12)
 - #7054 done, build ticket 2, the roster `spotSeed`, schema v17 and the seed rules of §7 (§10.2): built on 2026-12-21 (§13), except a wild seed carried through recruitment, which needs the wild seeds of build ticket 3
 - #7054 done, build ticket 3's Phaser half, `PokemonSpriteManager`'s painted copy per spotted Spinda (§10.3): built on 2026-12-21 (§14), unrepacked
-- #7368 build ticket 3, repack each painted copy to its frames' opaque boxes (§6.1's 1.09 MB a dungeon Spinda against 6.54 MB), and paint one atlas per task rather than a pass's in one
+- #7368 done, build ticket 3, repack each painted copy to its frames' opaque boxes and paint one atlas per task: built on 2026-12-21 (§18), 1.23 MB a dungeon Spinda with a 1 px gutter, against 6.54 MB
 - #7054 done, build ticket 3's wild seeds, and a wild Spinda's seed carried to `addToRoster` when it is recruited (§10.3): built on 2026-12-21 (§15); a stock-art recruit rolls its own seed
 - #7054 build ticket 4, presence `sp`, then Zosma (§10.4): proposed from this doc
 - #7054 done, build ticket 5, three.js and the DOM (§10.5): the static portraits (§16), the three.js sheets (§17) and the emote preview strip, built on 2026-12-21; the hand-built portraits remain
