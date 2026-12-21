@@ -52,11 +52,13 @@ const EOS_HITS: Readonly<Record<string, MoveHitCount>> = Object.freeze({
     twineedle: TWICE,
     triplekick: Object.freeze({ min: 3, max: 3, rising: true }),
     // The rampages: the dex gives them one strike and a 2 or 3 turn lock
-    // (`lockedmove`), which no dungeon turn has. Explorers strikes 2 to 5
-    // times in one use, then confuses the user (`EOS_CONFUSES_USER`).
+    // (`lockedmove`), which no dungeon turn has. Explorers' Outrage and Petal
+    // Dance strike 2 to 5 times in one use, and its Thrash three times
+    // (Bulbapedia's Explorers rows, doc 83 §3.1); each then confuses the user
+    // (`EOS_CONFUSES_USER`), and each strike is weaker (`RAMPAGE_SPLIT`).
     outrage: TWO_TO_FIVE,
     petaldance: TWO_TO_FIVE,
-    thrash: TWO_TO_FIVE,
+    thrash: Object.freeze({ min: 3, max: 3 }),
 });
 
 /** Explorers of Sky's rampages: once the use is over, the user is confused (doc 83 §3.1). */
@@ -68,6 +70,30 @@ const EOS_CONFUSES_USER: ReadonlySet<string> = new Set(['outrage', 'petaldance',
  * Raging Fury is Outrage's rule in the main series.
  */
 const RAMPAGE_NON_EOS: ReadonlySet<string> = new Set(['ragingfury']);
+
+/**
+ * The rampages whose strikes split one strong hit (doc 83 §3.1, owner
+ * 2026-12-21): Explorers' three and Raging Fury. Each strike is the dex's
+ * power times `BALANCE.rampageStrikePowerFactor`, so a use's strikes add up,
+ * on average, to about one hit of the move's listed power.
+ */
+const RAMPAGE_SPLIT: ReadonlySet<string> = new Set([...EOS_CONFUSES_USER, ...RAMPAGE_NON_EOS]);
+
+/**
+ * One strike's power for a move whose dex power is `power`: a rampage's
+ * share (`RAMPAGE_SPLIT`, rounded, never below 1), any other move's own
+ * power. The move adapter reads it, so the move card and the damage calc
+ * agree, and every user (partner, enemy, boss, spar) strikes the same.
+ */
+export function rampageStrikePower(id: string, power: number): number {
+    if (!RAMPAGE_SPLIT.has(id) || power <= 0) return power;
+    return Math.max(1, Math.round(power * BALANCE.rampageStrikePowerFactor));
+}
+
+/** Whether `id` is a rampage whose strikes split one hit (`RAMPAGE_SPLIT`). */
+export function splitsRampagePower(id: string): boolean {
+    return RAMPAGE_SPLIT.has(id);
+}
 
 /**
  * Moves Explorers never had whose strikes rise the way its Triple Kick's do

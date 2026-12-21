@@ -366,7 +366,7 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Psychic_Fangs_(move)`,
     },
     ragingfury: {
-        explorers: 'No Mystery Dungeon game. Main series: Outrage\'s rule (the user rampages 2 to 3 turns, then is confused). Outrage\'s Explorers row is 2 to 5 strikes in one use, then the user is confused, and here Raging Fury takes that rule (`RAMPAGE_NON_EOS`).',
+        explorers: 'No Mystery Dungeon game. Main series: Outrage\'s rule (the user rampages 2 to 3 turns, then is confused). Outrage\'s Explorers row is 2 to 5 strikes in one use, then the user is confused, and here Raging Fury takes that rule (`RAMPAGE_NON_EOS`), each strike a share of its power (`rampageStrikePower`).',
         differs: false,
         gap: '',
         owner: 'multi-hit',

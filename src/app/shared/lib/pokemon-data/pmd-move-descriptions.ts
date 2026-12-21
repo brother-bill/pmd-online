@@ -332,7 +332,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
         'Wipes out the raised evasion of every foe in the room, and leaves Ghost-type foes Exposed.',
     ominouswind:
         "Hits every foe in the room. It may also raise every one of the user's stats (Attack, Defense, Special Attack, Special Defense and speed) by one stage.",
-    outrage: 'Strikes the target two to five times in one turn, then leaves the user confused.',
+    outrage: 'Strikes the target two to five times in one turn with weaker blows, then leaves the user confused.',
     overheat:
         "Hits every foe next to the user, but lowers the user's Special Attack by two stages. A frozen Pokémon it hits is thawed.",
     painsplit: 'Pools the HP of the user and the target and splits it evenly between them.',
@@ -341,8 +341,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     peck: 'Hits the target.',
     perishsong:
         'Sings to every foe on the floor, but rarely takes hold. A foe that hears it faints three turns later. Foes inside walls cannot hear it, and bosses resist it.',
-    petaldance:
-        'Hits the target two to five times in one turn, then leaves the user confused.',
+    petaldance: 'Strikes the target two to five times in one turn with weaker blows, then leaves the user confused.',
     pinmissile: 'Fires at a target from range two to five times in one turn.',
     pluck: 'Hits the target. If the target carries a helpful food such as a Berry, the user takes it, eats it and gets its effect.',
     poisonfang: 'Hits the target. It may badly poison the target.',
@@ -505,7 +504,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     teeterdance: 'Confuses every other Pokémon in the room.',
     teleport: 'Warps the user to another spot on the floor.',
     thief: 'Hits the target and takes its held item, if the user is not already holding one.',
-    thrash: 'Strikes the target two to five times in one turn, then leaves the user confused.',
+    thrash: 'Strikes the target three times in one turn with weaker blows, then leaves the user confused.',
     thunder:
         'Hits the target and may paralyze it, even one that is flying or bouncing. The weather changes how often it lands.',
     thunderbolt: 'Hits every foe next to the user and may paralyze them.',

@@ -206,7 +206,7 @@ describe('rampages: Outrage, Thrash, Petal Dance and Raging Fury (doc 83 §3.1)'
         vi.restoreAllMocks();
     });
 
-    it.each(['Outrage', 'Thrash', 'Petal Dance', 'Raging Fury'])(
+    it.each(['Outrage', 'Petal Dance', 'Raging Fury'])(
         '%s draws its strike count once, then confuses its user once, after the last strike',
         moveName => {
             expect(getMoveMechanics(moveName).confusesUser).toBe(true);
@@ -227,6 +227,31 @@ describe('rampages: Outrage, Thrash, Petal Dance and Raging Fury (doc 83 §3.1)'
             }
         },
     );
+
+    it('Thrash strikes three times with no count draw, as Explorers\' Thrash, then confuses its user once', () => {
+        expect(getMoveMechanics('Thrash').confusesUser).toBe(true);
+        const { attacker, damage, asked, messages, draws } = rampage('Thrash', { first: 0.01 });
+        expect(damage).toHaveLength(3);
+        expect(damage.every(hit => hit > 0)).toBe(true);
+        // Accuracy, crit and roll per strike, and the confusion's length.
+        expect(draws).toBe(3 * 3 + 1);
+        expect(asked).toEqual(['p:confusion']);
+        expect(hasStatus(attacker, 'confusion')).toBe(true);
+        expect(messages.indexOf('[confusion]')).toBeGreaterThan(messages.findIndex(line => line.includes('Hit 3 times!')));
+    });
+
+    it('strikes weaker than one plain hit: Outrage\'s three strikes land under two of Dragon Claw\'s (owner 2026-12-21)', () => {
+        // 0.5 on every draw: three strikes of Outrage (38 power each, from
+        // 120), one of Dragon Claw (80), the same roll and no crit.
+        const outrage = rampage('Outrage').damage;
+        const claw = rampage('Dragon Claw').damage;
+        expect(outrage).toHaveLength(3);
+        expect(claw).toHaveLength(1);
+        for (const strike of outrage) expect(strike).toBeLessThan(claw[0]!);
+        const total = outrage.reduce((sum, hit) => sum + hit, 0);
+        expect(total).toBeGreaterThan(claw[0]!);
+        expect(total).toBeLessThan(2 * claw[0]!);
+    });
 
     it('confuses nobody when no strike landed damage (Outrage on a Wonder Guard Shedinja)', () => {
         const { attacker, damage, asked } = rampage('Outrage', { foe: 'Shedinja' });

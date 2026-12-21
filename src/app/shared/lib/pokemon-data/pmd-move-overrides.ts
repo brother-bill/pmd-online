@@ -499,10 +499,11 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
 
     // Raging Fury (no PMD game; Outrage's rule in the main series): Outrage's
     // Explorers rampage, 2 to 5 strikes in one use and then the user is
-    // confused (doc 83 §3.1, `move-rules/multi-hit.ts`), where the mainline
-    // shortDesc promises a 2 or 3 turn lock no dungeon turn has.
+    // confused (doc 83 §3.1, `move-rules/multi-hit.ts`), each strike a share
+    // of its power (`rampageStrikePower`), where the mainline shortDesc
+    // promises a 2 or 3 turn lock no dungeon turn has.
     ragingfury: {
-        pmdDescription: 'Strikes the target two to five times in one turn, then leaves the user confused.',
+        pmdDescription: 'Strikes the target two to five times in one turn with weaker blows, then leaves the user confused.',
     },
 
     // ─── What a move EoS never had costs its user (doc 83 §3.16, §4.5) ───
