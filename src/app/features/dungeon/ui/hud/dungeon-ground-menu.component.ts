@@ -122,6 +122,7 @@ import {
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { virtualStickDeflected } from '../../../../shared/lib/input/virtual-pad';
 import { BagSortButtonComponent } from '../../../../shared/components/bag-sort-button/bag-sort-button.component';
+import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
 import { HudAnnouncerService } from './hud-announcer.service';
 import { DialogPageInputService } from '../../../../core/services/input/dialog-page-input.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
@@ -318,6 +319,9 @@ function groundRow(
     return { label, disabled, refused, ariaLabel, description, value: { run, ...row } };
 }
 
+/** The dungeon bag rows' sprite box, in design px (doc 85 BM-4, owner 2026-12-20). */
+export const DUNGEON_BAG_ART_PX = 16;
+
 @Component({
     selector: 'app-dungeon-ground-menu',
     standalone: true,
@@ -338,6 +342,7 @@ function groundRow(
         BagSortButtonComponent,
         MoveRankMeterComponent,
         MoveRowComponent,
+        BagRowComponent,
     ],
     template: `
         @if (menuState() !== 'closed') {
@@ -388,6 +393,9 @@ function groundRow(
                             [attr.aria-label]="itemAriaLabel(item)"
                             (pointerenter)="hoverItem($event, itemList, slot.index)"
                             (click)="menuState() === 'items' ? selectItem(slot.index) : throwSlot(slot.index)">
+                            <!-- The item's sprite on its row (doc 85 BM-4), in a
+                                 fixed 16px box that keeps nine rows a page -->
+                            <app-bag-row [itemId]="item.itemKey" [artPx]="bagArtPx">
                             <span class="item-name">
                                 {{ getItemName(item.itemKey) }}
                                 <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
@@ -396,9 +404,7 @@ function groundRow(
                                 }
                                 <!-- An exclusive item works from the bag (doc 88
                                      §6): glyph AND word, and the word is in the
-                                     row's aria-label. Doc 85's app-bag-row (BM-4)
-                                     carries this marker over when it replaces
-                                     these rows. -->
+                                     row's aria-label. -->
                                 @if (isExclusive(item.itemKey)) {
                                 <span class="exclusive-mark">{{ exclusiveGlyph }} {{ exclusiveMark() }}</span>
                                 }
@@ -411,7 +417,8 @@ function groundRow(
                                 <span class="quick-mark" aria-hidden="true">{{ t('dungeon.hud.menu.quick_mark', { slot }) }}</span>
                                 }
                             </span>
-                            <span class="item-count">x{{ item.count }}</span>
+                            <span class="item-count" bagRowEnd>x{{ item.count }}</span>
+                            </app-bag-row>
                         </button>
                     </li>
                     }
@@ -603,7 +610,10 @@ function groundRow(
 
             /* The bag's rows: the list pages' height (the .ground-menu
                tokens above), so paging into Items does not double every
-               row. Uniform still, which the window's measure needs. */
+               row. Each carries its item's sprite in a 16px box (bagArtPx,
+               doc 85 BM-4), under the text's line box, so the rows keep
+               that height. Uniform still, which the window's measure needs:
+               the box is on every row, art or not. */
             .menu-scroll .menu-item {
                 box-sizing: border-box;
                 min-height: var(--pmd-ground-row-h);
@@ -719,6 +729,14 @@ export class DungeonGroundMenuComponent {
      */
     private readonly trans = inject(TranslationService);
     private readonly doc = inject(DOCUMENT);
+
+    /**
+     * The bag rows' sprite box, in design px (owner 2026-12-20: "16 px
+     * sprites, 9 items a page"). Under the text's 0.625 line box, so a row
+     * stays the Actions page's height; a box the text's size took the rows
+     * from 38 to 54 px at 1920x1080, nine a page to six.
+     */
+    protected readonly bagArtPx = DUNGEON_BAG_ART_PX;
 
     protected readonly tactics = ALLY_TACTICS;
     protected readonly labelKey = allyTacticLabelKey;

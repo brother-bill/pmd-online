@@ -418,6 +418,56 @@ describe('PmdIconGridDirective', () => {
             expect(document.activeElement).toBe(above);
         });
     });
+
+    /** The mouse wheel (`WheelPage`, Discord QoL request 2026-12-18): the storage-style grids page by it too. */
+    describe('the wheel', () => {
+        let now = 1000;
+        beforeEach(() => {
+            now = 1000;
+            vi.spyOn(performance, 'now').mockImplementation(() => now);
+        });
+        afterEach(() => vi.restoreAllMocks());
+
+        function wheelOn(target: Element, deltaY: number): WheelEvent {
+            const event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
+            target.dispatchEvent(event);
+            sync();
+            return event;
+        }
+
+        it('turns ONE page per gesture, down for the next and up for the previous', () => {
+            const cell = iconCells()[3];
+            expect(wheelOn(cell, 40).defaultPrevented).toBe(true);
+            expect(grid().pageIndex()).toBe(1);
+            now += 16;
+            wheelOn(iconCells()[0], -40);
+            expect(grid().pageIndex()).toBe(1);
+            now += BALANCE.listWheelGapMs;
+            wheelOn(iconCells()[0], -40);
+            expect(grid().pageIndex()).toBe(0);
+        });
+
+        it('never runs off an end into pageEdge, as a swipe or PgDn would', () => {
+            const edges: (1 | -1)[] = [];
+            const sub = grid().pageEdge.subscribe(direction => edges.push(direction));
+            wheelOn(iconCells()[0], 40);
+            now += BALANCE.listWheelGapMs;
+            expect(wheelOn(iconCells()[0], 40).defaultPrevented).toBe(true);
+            now += BALANCE.listWheelGapMs;
+            wheelOn(iconCells()[0], -40);
+            now += BALANCE.listWheelGapMs;
+            wheelOn(iconCells()[0], -40);
+            expect(grid().pageIndex()).toBe(0);
+            expect(edges).toEqual([]);
+            sub.unsubscribe();
+        });
+
+        it('leaves a grid of one page to whatever scrolls under it', () => {
+            fixture.componentInstance.items.set(['only-one']);
+            sync();
+            expect(wheelOn(iconCells()[0], 40).defaultPrevented).toBe(false);
+        });
+    });
 });
 
 /**

@@ -483,7 +483,7 @@ export class HubWorldPlayer {
         // navigator-polled (not Phaser's plugin): see gamepad-poll.ts
         const gamepad = activeGamepad();
 
-        // Sprint: the player's binding (Shift / B / pad Ⓑ by default), held
+        // Sprint: the player's binding (Shift / pad Ⓑ by default), held
         this.isRunning = this.heldInput.isHeld(INPUT_ACTIONS.SPRINT, gamepad);
         const speed = (this.isRunning ? this.RUN_SPEED : this.WALK_SPEED) * this.paceScale;
 

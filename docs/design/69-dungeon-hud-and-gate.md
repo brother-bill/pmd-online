@@ -1151,7 +1151,10 @@ ground menu answers it (`DUNGEON_MENU_ACTIONS`, not the overlay's
 empty bag opens nothing and is announced. Every pad button already has a
 job on a floor, so it ships with none; one bound in the Controls dialog
 works at once. The Bag button names the key ("Bag (I)"). Every
-on-screen key hint names the bound key and the pad button.
+on-screen key hint names the bound key and the pad button. Since
+2026-12-19 B opens the bag too, beside I (Discord QoL request 2026-12-18,
+owner: build as recommended): B was Sprint's second key, and Sprint keeps
+Shift, the key the game teaches, and pad B.
 
 **Pad routes for the direct keys** (#6105). Every row of the table is
 rebindable to a pad button as well as a key, and a bound button answers.

@@ -6,7 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
+import { DUNGEON_BAG_ART_PX, DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -14,6 +14,7 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { createEntityStats } from '../../lib/turn-system/entity-stats-factory';
 import { enNode } from '../../../../../testing/en-pack';
+import { getItemDef } from '../../../../shared/config/item-registry';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 
 /**
@@ -115,6 +116,29 @@ describe('ground menu — the run bag (doc 30 §1.4)', () => {
         expect(rows).toHaveLength(2);
         expect(rows[0].textContent).toContain('x99');
         expect(rows[1].textContent).toContain('x21');
+    });
+
+    it("draws each row's item sprite beside its name in a 16px box, the stuck row too (doc 85 BM-4)", () => {
+        const view = render(store => {
+            store.addToInventory('oran_berry', 3);
+            store.addToInventory('blast_seed', 1);
+            store.makeRandomItemSticky();
+        });
+        view.openBag();
+
+        const rows = [...view.fixture.nativeElement.querySelectorAll('.item-entry')] as HTMLElement[];
+        expect(rows).toHaveLength(2);
+        for (const [row, id] of rows.map((r, i) => [r, ['oran_berry', 'blast_seed'][i]] as const)) {
+            const src = row.querySelector('app-bag-row .art img')?.getAttribute('src') ?? '';
+            expect(src, id).toContain(`item/${getItemDef(id)!.texture}.png`);
+            // A fixed 16px box, so the rows keep nine a page (owner 2026-12-20)
+            expect(row.querySelector<HTMLElement>('app-bag-row')!.style.getPropertyValue('--bag-row-art-size')).toBe(
+                `${DUNGEON_BAG_ART_PX}px`,
+            );
+            // Inside the row button, which keeps its own label and its words
+            expect(row.querySelector('app-bag-row .item-name')).not.toBeNull();
+            expect(row.querySelector('app-bag-row .item-count')?.textContent).toMatch(/^x\d+$/);
+        }
     });
 
     it('marks the stuck row in WORDS, announces it disabled, and refuses it with a reason', () => {

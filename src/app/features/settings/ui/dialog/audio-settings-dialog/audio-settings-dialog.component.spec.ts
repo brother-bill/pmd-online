@@ -1768,9 +1768,9 @@ describe('Settings tabs', () => {
             ['Walk on the map', 'Click a spot, or Shift+M → arrows → Enter'],
             ['Quick moves', 'Hold Q → direction'],
             ['Quick items', 'Shift+1–8 · Page Up / Page Down on the bar for the rest of the bag'],
-            ['Menu / Items', 'Esc'],
+            ['Menu / Items', 'Esc · I or B opens the bag'],
             ['Aim / target', 'Hold Z / C / R'],
-            ['Run', 'Shift / B'],
+            ['Run', 'Shift'],
             ['Message history', 'T'],
             ['Mute', 'Ctrl + M (⌘ Cmd + M on a Mac)'],
         ]);
