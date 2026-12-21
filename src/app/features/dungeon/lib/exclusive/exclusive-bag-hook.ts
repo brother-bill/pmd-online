@@ -29,6 +29,7 @@ import { ITEM_REGISTRY } from '../../../../shared/config/item-registry';
 import type { ExclusiveBagEntry } from '../../../../shared/lib/items/exclusive-bag-set';
 import { eggItemHelps } from '../../../../shared/lib/items/egg-item-binding';
 import { exclusiveItemHelps } from '../../../../shared/lib/items/exclusive-item-helps';
+import { EXCLUSIVE_MECHANIC_KINDS } from './exclusive-mechanics';
 
 /** A stat the bag can raise: the four combat stats (`statBoost`) and max HP (`maxHpBoost`). */
 export type ExclusiveGrantStat = 'atk' | 'spAtk' | 'def' | 'spDef' | 'maxHp';
@@ -36,8 +37,14 @@ export type ExclusiveGrantStat = 'atk' | 'spAtk' | 'def' | 'spDef' | 'maxHp';
 /** The grant order, so every caller walks the stats alike. */
 export const EXCLUSIVE_GRANT_STATS: readonly ExclusiveGrantStat[] = ['atk', 'spAtk', 'def', 'spDef', 'maxHp'];
 
-/** What the bag gives one member: a flat amount per stat, absent where it gives nothing. */
-export type ExclusiveGrant = Readonly<Partial<Record<ExclusiveGrantStat, number>>>;
+/**
+ * What the bag gives one member: a flat amount per stat, absent where it
+ * gives nothing, and the items whose effect is an ability mechanic (EX-1c,
+ * `exclusive-mechanics.ts`), by registry id in id order, absent when none.
+ */
+export type ExclusiveGrant = Readonly<Partial<Record<ExclusiveGrantStat, number>>> & {
+    readonly mechanics?: readonly string[];
+};
 
 /** A team member as the hook sees it. */
 export interface ExclusiveTeamMember {
@@ -50,7 +57,7 @@ export interface ExclusiveTeamMember {
 }
 
 /** What one effect gives a member it helps, or null for a kind this hook does not grant as a stat. */
-function statsOf(effect: ExclusiveEffect): ExclusiveGrant | null {
+function statsOf(effect: ExclusiveEffect): Partial<Record<ExclusiveGrantStat, number>> | null {
     switch (effect.kind) {
         case 'statBoost':
             return { atk: effect.atk, spAtk: effect.spAtk, def: effect.def, spDef: effect.spDef };
@@ -71,7 +78,9 @@ export function exclusiveGrants(
     set: readonly ExclusiveBagEntry[],
     team: readonly ExclusiveTeamMember[],
 ): Map<string, ExclusiveGrant> {
-    const totals = new Map<string, Partial<Record<ExclusiveGrantStat, number>>>(team.map(member => [member.id, {}]));
+    const totals = new Map<string, Partial<Record<ExclusiveGrantStat, number>> & { mechanics?: string[] }>(
+        team.map(member => [member.id, {}]),
+    );
     // Each item once, in a fixed order: the same bag gives the same sums.
     const items = [...new Set(set.map(entry => entry.item))].sort();
     for (const item of items) {
@@ -79,12 +88,17 @@ export function exclusiveGrants(
         const row = EXCLUSIVE_ITEMS_BY_ID.get(item);
         if (!facts || !row || !EXCLUSIVE_EFFECT_KINDS_WIRED.has(facts.effect.kind)) continue;
         const grant = statsOf(facts.effect);
-        if (!grant) continue;
+        const mechanic = EXCLUSIVE_MECHANIC_KINDS.has(facts.effect.kind);
+        if (!grant && !mechanic) continue;
         for (const member of team) {
             const helps =
                 row.group === 'egg' ? eggItemHelps(item, member, set) : exclusiveItemHelps(facts, member.species);
             if (!helps) continue;
             const total = totals.get(member.id)!;
+            // The ability engine names the item and reads its mechanic
+            // (`exclusiveMechanicsOf`); the hook only says which items.
+            if (mechanic) (total.mechanics ??= []).push(item);
+            if (!grant) continue;
             for (const stat of EXCLUSIVE_GRANT_STATS) {
                 const amount = grant[stat];
                 if (amount) total[stat] = (total[stat] ?? 0) + amount;
