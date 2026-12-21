@@ -1562,6 +1562,18 @@ export const STARTER_RECIPES: readonly string[] = starterCraftRecipeIds()
     .map(id => CRAFT_RECIPES.find(recipe => recipe.id === id)!)
     .map(recipeOutputName);
 
+/** What the story's recipes make, in the order the recipe table lists them (doc 53 §15). */
+export const STORY_RECIPES: readonly string[] = CRAFT_RECIPES
+    .filter(recipe => recipe.learn === 'story')
+    .map(recipeOutputName);
+
+/** What each rank-up's recipe makes, with the rank that teaches it: "Bronze Trophy at Bronze". */
+export const RANK_RECIPES: readonly string[] = CRAFT_RECIPES.flatMap(recipe => {
+    const gate = recipe.taughtBy;
+    if (gate?.kind !== 'rank') return [];
+    return [`${recipeOutputName(recipe)} at ${RANK_TIERS.find(t => t.tier === gate.tier)?.name ?? `rank ${gate.tier}`}`];
+});
+
 export const CRAFT_STATION_TABLE: WikiTable = {
     caption: 'Crafting stations',
     headings: ['Station', 'Where it can stand', 'Recipes', 'Known from the start'],
@@ -3338,7 +3350,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'At a friend’s home you can craft with your own materials.',
             ], table: CRAFT_STATION_TABLE },
             { title: 'Recipes', paragraphs: [
-                `There are ${CRAFT_RECIPES.length} recipes. You know ${STARTER_RECIPES.length} from the start: ${listAnd(STARTER_RECIPES)}. A recipe scroll teaches each of the rest.`,
+                `There are ${CRAFT_RECIPES.length} recipes. You know ${STARTER_RECIPES.length} from the start: ${listAnd(STARTER_RECIPES)}. Recipe scrolls teach most of the rest.`,
+                `The story teaches you these as it goes on: ${listAnd(STORY_RECIPES)}. Reaching a new rank teaches these: ${listAnd(RANK_RECIPES)}. You never lose a recipe, even if your rank drops. No scroll teaches them.`,
                 `The Workshop shelf sells ${WARES_CONFIG.scrollsPerDay} scrolls a day at ${BALANCE.crafting.scrollPrice} Poké each, the same for every player.`,
             ] },
             { title: 'Materials', paragraphs: [

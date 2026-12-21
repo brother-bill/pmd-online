@@ -718,6 +718,8 @@
                 "ready": "Lista",
                 "not-ready": "Falta algo",
                 "locked": "Bloqueada: de un pergamino de receta",
+                "locked-rank": "Bloqueada: de un ascenso de rango",
+                "locked-story": "Bloqueada: de la historia",
                 "many": "{{item}} x{{qty}}",
                 "undiscovered": "{{category}} sin descubrir"
             },
@@ -739,6 +741,8 @@
                 "none": "Primero elige una receta.",
                 "loading": "Revisando tu bolsa y tu almacén...",
                 "locked": "Primero aprende esta receta con un pergamino de receta.",
+                "locked-rank": "Primero alcanza el rango {{rank}} para aprender esta receta.",
+                "locked-story": "Aprenderás esta receta a medida que avance la historia.",
                 "tools": "Necesitas: {{tools}}.",
                 "short": "No tienes suficiente: {{items}}.",
                 "short-item": "{{item}} ({{have}} de {{need}})"
@@ -819,7 +823,9 @@
                 "tool": "herramienta"
             },
             "learn": {
-                "scroll-haul": "Aún no has aprendido esta receta. El estante del taller de Kecleon vende su pergamino de receta, y superar mazmorras de {{biomes}} puede hacer que aparezca uno."
+                "scroll-haul": "Aún no has aprendido esta receta. El estante del taller de Kecleon vende su pergamino de receta, y superar mazmorras de {{biomes}} puede hacer que aparezca uno.",
+                "rank": "Aún no has aprendido esta receta. La aprenderás al alcanzar el rango {{rank}}.",
+                "story": "Aún no has aprendido esta receta. La aprenderás a medida que avance la historia."
             }
         },
         "wardrobe": {
@@ -902,7 +908,8 @@
                 "cafe-day-10": "Completa el día 10 en el Café de Spinda",
                 "cafe-remix": "Completa una temporada Remix en el Café de Spinda",
                 "wares": "Se vende en el estante de Vestuario del Bazar de Sudowoodo",
-                "craft": "Se fabrica en: {{station}}. Lo enseña un pergamino de receta"
+                "craft": "Se fabrica en: {{station}}. Lo enseña un pergamino de receta",
+                "craft-story": "Se fabrica en: {{station}}. Lo enseña la historia"
             },
             "knit-beanie": "Gorro de punto con pompón",
             "feather-headband": "Diadema de pluma",

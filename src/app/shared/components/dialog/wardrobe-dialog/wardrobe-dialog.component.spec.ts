@@ -203,6 +203,12 @@ describe('wardrobe input and saving', () => {
             .toContain('story.wardrobe.earn.craft story.crafting.station.loom');
     });
 
+    it('says the story teaches a piece whose recipe no scroll does (doc 53 §15)', async () => {
+        choices()[0].focus();
+        const badge = await reveal('guild-badge');
+        expect(badge.textContent).toContain('story.wardrobe.earn.craft-story story.crafting.station.anvil');
+    });
+
     it('offers the face slot between hat and neck', async () => {
         choices()[0].focus();
         const monocle = await reveal('monocle');
