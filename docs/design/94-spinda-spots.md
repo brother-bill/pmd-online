@@ -585,6 +585,38 @@ or `peerSpriteVariant`, and the loader's cache key already carried the seed.
   the dungeon set, 1.12 MB for a ghost), not the trimmed repack §6.1
   recommends. Painting is synchronous, all of a pass's atlases in one task
   (§12's 28.4 ms at 4× for the dungeon set).
+## 14. The wild seed as built (2026-12-21)
+
+§10.3's wild seeds are built, and a recruit keeps its seed. The painted copy
+in `PokemonSpriteManager` is not built yet, so a seeded Spinda gets its own
+loader manager (`:spots:<seed>` in the key) and still shows the stock art.
+
+- **`wildSpotSeed(species, enemyId, options)`** in `enemy-spawner.ts`:
+  `mixSeed(mixSeed(floorSeed, salt), hashString(enemyId))`, as an unsigned
+  value with a 0 read as 1, for a Spinda on a floor that has a spawn seed
+  (`SpawnOptions.movesetSeed`). Any other species, and a Spinda on a floor
+  with no seed (free roam, debug), gets none, so stock art. It takes no draw
+  from the gameplay stream, and every combat golden is unchanged.
+- **Every way a wild body is built asks it.** That covers the opening
+  spawn, a Monster House wave, a reinforcement or trap summon, the
+  same-floor rebuild (`EnemyCarry.spotSeed`), and the party follower's copy
+  (`placeSharedEnemy`, behind both the roster repair and a replicated
+  reinforcement). The follower derives the host's seed from the floor seed
+  and the shared `enemyId`, so nothing new goes on the wire and `parse.ts`
+  is untouched. The seed sits on `DungeonEntity.spotSeed` and goes to
+  `loadPokemon` as `spots`.
+- **The seed belongs to the body's species.** An Illusion holder in a Spinda
+  guise wears the stock spots.
+- **The recruit keeps it.** `TurnEngine` puts the fallen wild's `spotSeed`
+  on the recruit offer. The scene hands it to `addToRoster`, or to
+  `RegistryService.acceptGrant` (which passes it to `addToRoster`) when the
+  register granted the slot. From then on the roster entry is the source,
+  through `spriteVariantFor`.
+- **Behavior (decided): a stock-art recruit rolls its own seed.** A Spinda
+  recruited with no spawn seed (free roam, debug: never on a run's floor)
+  arrives without a seed, and `addToRoster` rolls one. The other choice
+  would be a stored 0 meaning "stock on purpose", which v17 refuses
+  (§13). That would take a schema change for a case no player meets.
 
 ## Open items
 
@@ -594,6 +626,8 @@ or `peerSpriteVariant`, and the loader's cache key already carried the seed.
 - #7054 done, build ticket 3's Phaser half, `PokemonSpriteManager`'s painted copy per spotted Spinda (§10.3): built on 2026-12-21 (§14), unrepacked
 - #7054 build ticket 3, repack each painted copy to its frames' opaque boxes (§6.1's 1.09 MB a dungeon Spinda against 6.54 MB), and paint one atlas per task rather than a pass's in one: proposed from §14
 - #7054 build ticket 3, wild seeds: `enemy-spawner.ts` derives a wild Spinda's seed (§10.3): proposed from this doc
+- #7054 done, build ticket 3's wild seeds, and a wild Spinda's seed carried to `addToRoster` when it is recruited (§10.3): built on 2026-12-21 (§14); a stock-art recruit rolls its own seed
+- #7054 build ticket 3, Phaser's painted and repacked copy in `PokemonSpriteManager` (§10.3): proposed from this doc
 - #7054 build ticket 4, presence `sp`, then Zosma (§10.4): proposed from this doc
 - #7054 build ticket 5, three.js and the DOM, portraits included (§10.5): proposed from this doc
 - #7054 trades keep the pattern (§9): not in this plan; filed only if the owner wants it

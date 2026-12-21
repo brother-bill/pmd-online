@@ -627,6 +627,8 @@ export class TurnEngine implements TurnEngineContext {
         position: GridPosition;
         /** The fallen wild wore the shiny coat — the recruit keeps it. */
         shiny?: boolean;
+        /** The fallen wild Spinda's spot seed (`DungeonEntity.spotSeed`) — the recruit keeps it. */
+        spotSeed?: number;
     }) => Promise<'party' | 'storage' | null>;
 
     /**
@@ -10946,6 +10948,7 @@ export class TurnEngine implements TurnEngineContext {
             isBoss: !!defeated.isBoss,
             isEnemy: wasEnemy,
             shiny: defeated.isShiny === true,
+            ...(defeated.spotSeed !== undefined ? { spotSeed: defeated.spotSeed } : {}),
         };
 
         // Aftermath explodes on the fallen holder before it's removed.
@@ -10997,6 +11000,7 @@ export class TurnEngine implements TurnEngineContext {
         moves: string[];
         position: GridPosition;
         shiny?: boolean;
+        spotSeed?: number;
     }): Promise<void> {
         if (!this.onWildRecruit) return;
         if (!this.running) return; // annihilation victory already ended the run

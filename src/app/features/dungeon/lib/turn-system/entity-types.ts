@@ -583,6 +583,13 @@ export interface DungeonEntity {
     /** Wears the shiny coat (BALANCE.shiny* rolls); recruits keep it. */
     isShiny?: boolean;
     /**
+     * A wild Spinda's spot seed (doc 94 §7, `wildSpotSeed`), off the floor's
+     * seed and its id; a recruit keeps it as its roster `spotSeed`. Absent
+     * for every other body, and for a Spinda on a floor with no seed (stock
+     * spots). An ally's spots come from its roster entry (`spriteVariantFor`).
+     */
+    spotSeed?: number;
+    /**
      * Mega forme suffix ('Mega' | 'Mega-X' | 'Mega-Y') when the holder is
      * mega-evolved via a held stone (2026-07-16). Drives the sprite variant
      * and the HUD badge; stats/types/ability already reflect the mega.
