@@ -1,6 +1,6 @@
 import { localizeMissionClient } from '../../../../dungeon/lib/rescue-code/rescue-code-client';
 import { missionTitle } from '../../../lib/missions/mission-title';
-import { eggReceiptLine, recruitReceiptLine, vaultCreditLine } from '../../../lib/missions/turn-in-lines';
+import { eggReceiptLine, vaultCreditLine } from '../../../lib/missions/turn-in-lines';
 import { boardRecruit } from '../../../lib/missions/board-recruit';
 import {
     afterRenderEffect,
@@ -68,7 +68,8 @@ import type { RescueCompletionResult, RescueJob } from '../../../../dungeon/serv
 import { rescueRewardClaimed, rescuersOnTheWay, rescueSosTimeLeft, sortRescueJobs } from '../../../../dungeon/services/rescue-board-order';
 import { offerRescueReclaim } from '../../../../dungeon/services/rescue-reclaim';
 import { RescueConfirmService } from '../../../../dungeon/services/rescue-confirm.service';
-import { MissionPayoutService, type RecruitReceipt } from '../../../services/mission-turn-in/mission-payout.service';
+import { BoardRecruitOfferService } from '../../../services/mission-turn-in/board-recruit-offer.service';
+import { MissionPayoutService } from '../../../services/mission-turn-in/mission-payout.service';
 import { MissionTurnInService } from '../../../services/mission-turn-in/mission-turn-in.service';
 import type { ConfirmedRescue, TurnInPaid } from '../../../services/mission-turn-in/mission-turn-in.service';
 import { rescueShortTime, hasLiveRescueDeadline } from '../../../../dungeon/services/rescue-claim-time';
@@ -170,8 +171,8 @@ interface BoardRow {
     rewardNote?: string;
     /**
      * A daily notice whose "???" is an Egg (doc 91 §3.1) or a rescued
-     * Pokémon who joins (`board-recruit.ts`): the "???" shown, and the name
-     * a screen reader reads in its place ("Mystery reward").
+     * Pokémon who asks to join (`board-recruit.ts`): the "???" shown, and
+     * the name a screen reader reads in its place ("Mystery reward").
      */
     mystery?: { text: string; name: string };
     /** The row's ONE control. Never empty — see `disabled`. */
@@ -992,6 +993,7 @@ export class BulletinBoardDialogComponent {
     private readonly rescueService = inject(RescueService);
     private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly payout = inject(MissionPayoutService);
+    private readonly recruitOffers = inject(BoardRecruitOfferService);
     private readonly turnIns = inject(MissionTurnInService);
     /** The tables a notice's Egg is named from (doc 91 §3.2), loaded only when one is on the board. */
     private readonly spawnTables = inject(DungeonSpawnTablesService);
@@ -2339,8 +2341,7 @@ export class BulletinBoardDialogComponent {
                 ? this.t('story.board.notice.claimed-items', { ...reward, items: itemNames.join(' + ') })
                 : this.t('story.board.notice.claimed', reward)) +
                 (paid.vaultCredited ? ` ${this.vaultCreditLine(mission)}` : '') +
-                this.eggReceiptLine(payment.egg) +
-                this.recruitReceiptLine(payment.recruit),
+                this.eggReceiptLine(payment.egg),
         );
 
         // Make-room step BEFORE the reward scene (owner, 2026-09-12): the
@@ -2371,7 +2372,17 @@ export class BulletinBoardDialogComponent {
             .play(scene)
             .catch(this.crashReports.reportRejection('board/reward-scene'));
 
-        void this.payout.showRankUps(crossed).catch(this.crashReports.reportRejection('board/rank-up'));
+        void this.afterScreens(crossed, paid.recruit);
+    }
+
+    /**
+     * The rank-ups, then a rescued Pokémon's ask (`BoardRecruitOfferService`,
+     * owner 2026-12-21: "It should ask to join the team after the turn-in"):
+     * every turn-in screen is done before the client asks.
+     */
+    private async afterScreens(crossed: TurnInPaid['payment']['crossed'], recruit: TurnInPaid['recruit']): Promise<void> {
+        await this.payout.showRankUps(crossed).catch(this.crashReports.reportRejection('board/rank-up'));
+        if (recruit) await this.recruitOffers.ask(recruit).catch(this.crashReports.reportRejection('board/recruit'));
     }
 
     /** The vault half of a first completion (`turn-in-lines.ts`). */
@@ -2382,12 +2393,6 @@ export class BulletinBoardDialogComponent {
     /** The turn-in receipt's Egg sentence, led by a space, or '' (`turn-in-lines.ts`). */
     private eggReceiptLine(receipt: EggReceipt | null): string {
         const line = eggReceiptLine(receipt, (key, params) => this.t(key, params));
-        return line ? ` ${line}` : '';
-    }
-
-    /** The turn-in receipt's recruit sentence, led by a space, or '' (`turn-in-lines.ts`). */
-    private recruitReceiptLine(receipt: RecruitReceipt | null): string {
-        const line = recruitReceiptLine(receipt, (key, params) => this.t(key, params));
         return line ? ` ${line}` : '';
     }
 

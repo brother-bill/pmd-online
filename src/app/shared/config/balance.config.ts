@@ -10259,8 +10259,9 @@ export const BOARD = {
     maxAcceptedRescues: 4,
     /**
      * The share of daily RESCUE notices whose "???" is the rescued Pokémon,
-     * who joins the team at turn-in (`board-recruit.ts`; owner 2026-12-19:
-     * "on a rare occasion ... there is a chance to recruit the pokemon").
+     * who asks to join the team once the turn-in is over (`board-recruit.ts`;
+     * owner 2026-12-19: "on a rare occasion ... there is a chance to recruit
+     * the pokemon"; asking first decided 2026-12-21).
      * About two of a day's notices are rescues, so this is one every five
      * days or so. A notice whose "???" is an Egg never carries it.
      */

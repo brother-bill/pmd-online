@@ -29,6 +29,7 @@ import { EggService, type EggReceipt } from '../../../services/egg.service';
 import type { PmdEgg } from '../../../../../shared/lib/records/egg-records';
 import { noticeEgg } from '../../../lib/eggs/board-egg';
 import { boardRecruit } from '../../../lib/missions/board-recruit';
+import { BoardRecruitOfferService } from '../../../services/mission-turn-in/board-recruit-offer.service';
 
 // The board's EventBus extends Phaser's emitter (see the board's own spec)
 vi.mock('phaser', async () =>
@@ -446,16 +447,19 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             }
         }
 
-        it('joins the team at the turn-in, before the pay-once flip, and the receipt says so', async () => {
+        it('the turn-in adds nobody and its receipt says nothing of it: the client asks afterwards (owner 2026-12-21)', async () => {
+            const ask = vi.fn(async () => 'declined' as const);
+            TestBed.overrideProvider(BoardRecruitOfferService, { useValue: { ask } });
             const target = recruitJob();
             ledger = [target];
             const notice = await turnIn(target);
 
-            expect(addToRoster).toHaveBeenCalledOnce();
-            expect(addToRoster.mock.calls[0][0]).toBe('Togepi');
-            expect(addToRoster.mock.invocationCallOrder[0]).toBeLessThan(setMissionStatus.mock.invocationCallOrder[0]);
-            expect(notice).toContain('story.board.recruit.joined {"species":"Togepi"}');
+            expect(claimMissionReward).toHaveBeenCalledTimes(1);
+            expect(addToRoster).not.toHaveBeenCalled();
+            expect(notice).not.toContain('story.board.recruit');
             expect(receiveEgg).not.toHaveBeenCalled();
+            await vi.waitFor(() => expect(ask).toHaveBeenCalledOnce());
+            expect(ask).toHaveBeenCalledWith(expect.objectContaining({ missionId: target.id, species: 'Togepi' }));
         });
 
         it('shows the same "???" an Egg shows on its row, so the row does not say which', async () => {

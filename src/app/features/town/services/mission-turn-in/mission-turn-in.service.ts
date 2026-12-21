@@ -16,7 +16,7 @@ import { getStoryQuest } from '../../../story/config/story-quests';
 import type { StoryQuestDef } from '../../../story/config/story-quests';
 import { StoryQuestService } from '../../../story/services/story-quest.service';
 import { noticeEgg } from '../../lib/eggs/board-egg';
-import { boardRecruit, boardRecruitLevel } from '../../lib/missions/board-recruit';
+import { boardRecruitOffer, type BoardRecruitOffer } from '../../lib/missions/board-recruit';
 import { MissionPayoutService } from './mission-payout.service';
 import type { MissionPayment, TurnInVia } from './mission-payout.service';
 
@@ -61,6 +61,12 @@ export interface TurnInPaid {
     treasure: string | null;
     /** The story quest this turned in, if it was one: its outro is the caller's to play. */
     quest: StoryQuestDef | null;
+    /**
+     * A daily rescue notice's rescued Pokémon, who asks to join once the
+     * caller's turn-in screens are done (`BoardRecruitOfferService`), or
+     * null. Nothing was added for it: the payout never recruits.
+     */
+    recruit: BoardRecruitOffer | null;
     pointsOnly: boolean;
     rpWithheld: boolean;
 }
@@ -235,9 +241,6 @@ export class MissionTurnInService {
         const pointsOnly = rescue?.pointsOnly ?? false;
         // A top-rank daily notice's treasure (owner 2026-12-04).
         const treasure = boardTreasure(mission);
-        // A daily rescue notice whose "???" is the rescued Pokémon (owner 2026-12-19).
-        const recruitSpecies = boardRecruit(mission);
-        const recruit = recruitSpecies ? { species: recruitSpecies, level: boardRecruitLevel(mission) } : null;
         const quest = (mission.kind === 'story' ? getStoryQuest(mission.id.replace(/^story-/, '')) : undefined) ?? null;
         // The quest's flags go in the payout's one commit with the money
         // (doc 82 §6), so a reload cannot pay one without the other.
@@ -245,7 +248,6 @@ export class MissionTurnInService {
             bonusItem,
             treasure,
             egg: asked.egg,
-            recruit,
             pointsOnly,
             flags: quest?.setsFlags,
             via: options.via,
@@ -262,6 +264,9 @@ export class MissionTurnInService {
             bonusItem,
             treasure,
             quest,
+            // A daily rescue notice whose "???" is the rescued Pokémon (owner
+            // 2026-12-19): it only asks, after the turn-in (owner 2026-12-21).
+            recruit: pointsOnly ? null : boardRecruitOffer(mission),
             pointsOnly,
             rpWithheld: rescue?.rpWithheld ?? false,
         };
