@@ -369,19 +369,26 @@ let nextDetailsId = 0;
             .materials {
                 display: flex;
                 flex-wrap: wrap;
-                column-gap: 0.4em;
+                column-gap: 0.25em;
+                font-size: max(var(--ui-text-floor, 0px), 0.8em);
                 min-height: 1.3em;
                 line-height: 1.3;
             }
 
-            /* Three materials on one line: a wider list, and less of the
-               menu's own inset. */
+            /* Three materials on one line: the list takes the room the
+               details can spare (the two still sit side by side at 1280x720,
+               and stack on a phone), and the menu gives up its own inset. */
             .counter.with-details.tm-stock .list {
-                flex-basis: 330px;
+                flex: 4 1 270px;
+            }
+
+            .tm-stock .details {
+                flex: 1 1 230px;
             }
 
             .tm-stock lib-game-menu {
-                --lib-game-menu-item-padding: 12px 8px 12px 28px;
+                --lib-game-menu-border-width: 0;
+                --lib-game-menu-item-padding: 10px 8px 10px 26px;
             }
 
             /* A material's picture beside its name. The negative margins
