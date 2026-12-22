@@ -40,7 +40,7 @@ const inRange = (value: string, low: number, high: number) => value.length >= lo
 const items = Object.values(ITEM_REGISTRY);
 /**
  * Categories with no page here: furniture is the home wiki's, the Egg gets EG-6's Eggs entry (doc 91 §9),
- * and exclusive items wait for a way to get them (doc 88 §8, EX-2 to EX-5).
+ * and exclusive items have a wiki section of their own (`wiki-exclusive.content.ts`).
  */
 const LEFT_OUT: readonly string[] = ['furniture', 'egg', 'exclusive'];
 /** Every item with a row here: not furniture, the Egg or an exclusive item, and not a lookalike (the wiki's own table, doc 06 §3.12). */
@@ -56,7 +56,7 @@ test('one page per item category but furniture, the Egg and exclusive items, und
     assert.deepEqual([...PAGE_CATEGORIES].sort(), categories);
     assert.ok(!(PAGE_CATEGORIES as string[]).includes('furniture'), 'furniture is the home wiki’s');
     assert.ok(!(PAGE_CATEGORIES as string[]).includes('egg'), 'the Egg is the Eggs entry’s');
-    assert.ok(!(PAGE_CATEGORIES as string[]).includes('exclusive'), 'no exclusive item can be had yet');
+    assert.ok(!(PAGE_CATEGORIES as string[]).includes('exclusive'), 'exclusive items are the wiki section’s, /wiki/exclusive-items/');
     const list = pages();
     assert.equal(list.length, PAGE_CATEGORIES.length);
     list.forEach((page, i) => {
@@ -69,6 +69,7 @@ test('one page per item category but furniture, the Egg and exclusive items, und
     });
     assert.equal(PARENT_PATH, sectionPath('items'), 'the items wiki section’s page is the parent');
     assert.ok(site.page(PARENT_PATH), 'and it exists');
+    assert.ok(site.page('/wiki/exclusive-items/'), 'so does the exclusive items section’s page');
 });
 
 test('titles, descriptions and h1s fit their ranges and are unique on the site', () => {

@@ -217,7 +217,7 @@ describe('what the game has to offer', () => {
         for (const id of [
             'exploring', 'floors', 'battle', 'moves', 'items', 'traps', 'party', 'recruitment', 'rank',
             'multiplayer', 'trading-rescues', 'home', 'crafting', 'flowers', 'fishing', 'cafe',
-            'dojo', 'colosseum', 'pastimes', 'evolution', 'treasure',
+            'dojo', 'colosseum', 'pastimes', 'evolution', 'treasure', 'exclusive-items',
         ]) {
             expect(linked.has(id), id).toBe(true);
         }
@@ -699,9 +699,9 @@ describe('player wiki derived tables', () => {
         expect(new Set(listed).size).toBe(listed.length);
         expect(listed).toHaveLength(
             // The Egg gets its own Eggs entry with the hatch (doc 91 §9, EG-6),
-            // not a row in an item table. Exclusive items get none until EX-4
-            // lists the species lines (doc 88 §11.6); the type items have a
-            // topic of their own (`TYPE_ITEM_TABLE`).
+            // not a row in an item table. Exclusive items have a section of their
+            // own, `exclusive-items` (`wiki-exclusive.content.ts`), which
+            // lists them by type and by line of Pokémon.
             Object.values(ITEM_REGISTRY).filter(i => !['furniture', 'egg', 'exclusive'].includes(i.category) && !i.retired).length,
         );
         // Heat Wave's disc was the first retired item, and is sold again.

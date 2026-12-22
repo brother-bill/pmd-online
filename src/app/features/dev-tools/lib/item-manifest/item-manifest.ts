@@ -444,9 +444,10 @@ export function buildItemManifest(
  * Dust on a 5★ daily notice, a Gem or Globe from Croagunk's Swap Shop, an egg
  * item handed over at a hatch, or a Treasure Box's 1★ item. The rest are the
  * Swap Shop's species items, which EX-4 lists (doc 88 §11.6): they stay out
- * rather than read as rows somebody forgot. In the wiki the type items
- * have a topic of their own, and no per-category item table, there or on the
- * site, has an exclusive item until EX-4.
+ * rather than read as rows somebody forgot. The wiki
+ * lists the type and species items in its `exclusive-items` section
+ * (`wiki-exclusive.content.ts`), and no per-category item table, there or on
+ * the site, has an exclusive item.
  */
 function isObtainableOrMeantToBe(entry: ManifestEntry): boolean {
     return !(entry.kind === 'item' && entry.group === 'exclusive' && entry.sources.length === 0);

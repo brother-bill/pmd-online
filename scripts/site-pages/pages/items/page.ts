@@ -4,8 +4,9 @@
  * written by `pages/wiki-sections/`). Furniture is left out: its pages
  * belong to the home wiki (`wiki-home`). So is the Egg: it gets an Eggs
  * entry with the hatch (doc 91 §9, EG-6), not an item table. So are the
- * exclusive items (doc 88), until a way to get them exists (EX-2 to EX-5):
- * a page would list 629 rows nobody can find. So are the
+ * exclusive items (doc 88): the wiki's `exclusive-items` section
+ * (`wiki-exclusive.content.ts`, /wiki/exclusive-items/) lists them by type
+ * and by line of Pokémon, which is how a player looks for one. So are the
  * lookalikes (doc 06 §3.12): a row here says what `describeItem` says, which
  * for a lookalike is its disguise, so they are listed only in the wiki's
  * "Lookalike items" table (`LOOKALIKE_TABLE`), on the `/wiki/items/` page
@@ -41,7 +42,7 @@ export const PARENT_PATH = '/wiki/items/';
 
 /**
  * The categories with a page here. Furniture's are the home wiki's; the Egg's is EG-6's Eggs entry.
- * Exclusive items have none until a way to get them exists (doc 88 §8, EX-2 to EX-5).
+ * Exclusive items have a wiki section of their own, /wiki/exclusive-items/ (`wiki-exclusive.content.ts`).
  */
 export type PageCategory = Exclude<ItemCategoryId, 'furniture' | 'egg' | 'exclusive'>;
 

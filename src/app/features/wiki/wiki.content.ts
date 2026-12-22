@@ -81,6 +81,7 @@ import {
     BOX_DIFFERENCE, EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_BOX_TEXT, TREASURE_SECTION,
     TREASURE_SECTION_ID,
 } from './wiki-treasure.content';
+import { EXCLUSIVE_SECTION, EXCLUSIVE_SECTION_ID } from './wiki-exclusive.content';
 import { FRIEND_AREAS_SECTION, FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
 import { FLOOR_LOOT_SECTION, FLOOR_LOOT_SECTION_ID } from './wiki-floor-loot.content';
 import { EGG_BOARD_CHANCE, EGG_HATCH_SLACK_MINUTES } from '@singularity/pmd-contracts';
@@ -2435,6 +2436,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 section('moves', `${commas(MOVE_SUPPORT.implemented)} moves, each with its own reach on the grid.`),
                 section('items', 'Food, seeds, orbs, held items and Mega stones.'),
                 section(TREASURE_SECTION_ID, 'Keys, sealed chambers and deposit boxes, with the odds of each find.'),
+                section(EXCLUSIVE_SECTION_ID, 'Exclusive items: bag items that help one type or one line of Pokémon.'),
                 section('traps', 'Traps, and the Wonder Tile.'),
             ] },
             { title: 'Story and team', links: [
@@ -2938,7 +2940,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 TREASURE_BOX_TEXT,
             ], table: KEY_BOX_TABLE,
             difference: BOX_DIFFERENCE,
-            links: [section(TREASURE_SECTION_ID, 'Keys, sealed chambers & deposit boxes: the odds')] },
+            links: [
+                section(TREASURE_SECTION_ID, 'Keys, sealed chambers & deposit boxes: the odds'),
+                section(EXCLUSIVE_SECTION_ID, 'Exclusive items: what each one does, and where to get it'),
+            ] },
             { title: 'Crafting materials and tools', paragraphs: [
                 'A material is crafting stock: wood, string, ore and the like. A tool is kept and never used up. The Watering Can is the tool for watering flowers.',
                 'Neither is found on a dungeon floor or listed at the Trade Post. Both go to home storage. A material can be traded to a friend in your party; a tool cannot.',
@@ -2948,6 +2953,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     },
     SHOPS_SECTION,
     TREASURE_SECTION,
+    EXCLUSIVE_SECTION,
     {
         id: 'party', title: 'Your team',
         summary: 'Levels, moves, evolution and who comes with you.',

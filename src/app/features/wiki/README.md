@@ -58,11 +58,21 @@ trade or friendship (@pkmn's `evoType`), beside what the Spring takes
 instead: a Link Cable, the held item, an IQ or a Luminous Ribbon. A new evolution-item source
 belongs in `itemSources` first, so the Spring and this page learn it together.
 
-The treasure section's last topic is the 72 type items (doc 88 §8, EX-3):
-`TYPE_ITEM_TABLE` has a row for each type, built from
-`EXCLUSIVE_ITEMS_TABLE`, `chamberPlacements` and `describeExclusiveEffect`.
-The per-category item tables and /wiki/items/ leave exclusive items out until
-EX-4 lists the species lines.
+## Exclusive items
+
+`wiki-exclusive.content.ts` writes the `exclusive-items` section (doc 88 §8):
+what these items do, where each kind comes from, and two tables built from
+`EXCLUSIVE_ITEMS_TABLE`. `TYPE_ITEM_TABLE` has a row for each type, and
+`SPECIES_LINE_TABLE`, folded because it is long, a row for each line of
+Pokémon. Both list an item only when it is built (`exclusiveItemStatuses`)
+and the code of one of its sources hands it out (`builtChamberPlacements`,
+`TREASURE_BOX_PRIZES`, `offeredSwaps`), so they grow with the game and need
+no edit. A line with items nobody can get yet says so in the topic's note.
+A legendary Pokémon's item is in no table: the page only says that some
+chambers hold one. The per-category item tables and /wiki/items/ leave
+exclusive items out, because this section is their page.
+`wiki-exclusive.content.spec.ts` holds every number to its `BALANCE` key and
+every listed item to a source.
 
 ## Friend Areas
 

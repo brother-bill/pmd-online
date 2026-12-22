@@ -1,10 +1,6 @@
 import { MINT_SOURCES, isVaultEligible } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../shared/config/balance.config';
 import { DEPOSIT_BOXES } from '../../shared/config/deposit-box.config';
-import { DUNGEON_REGISTRY } from '../../shared/config/dungeon-registry';
-import { chamberPlacements } from '../../shared/config/exclusive-items/exclusive-chamber-placements';
-import { describeExclusiveEffect } from '../../shared/config/exclusive-items/exclusive-effect-text';
-import { EXCLUSIVE_ITEMS_TABLE } from '../../shared/config/exclusive-items/exclusive-item-additions';
 import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID } from '../../shared/config/item-registry';
 import { depositBoxPrizesFor } from '../../shared/lib/items/deposit-box';
 import { isTradeable } from '../../shared/lib/items/item-trade';
@@ -13,16 +9,16 @@ import { TREASURE_RATES, importStallOdds, itemSources } from '../../shared/lib/i
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { LUMINOUS_RIBBON_ID, evolutionOptionsFor, evolutionTargets } from '../dungeon/lib/progression/evolution';
 import { PMD_EVOLUTIONS } from '../dungeon/lib/progression/pmd-evolution.generated';
-import { SWAP_RECIPES } from '../town/lib/swap-shop/swap-shop';
 import { chanceText } from './lib/wiki-words';
 import { WIKI_SECTIONS } from './wiki.content';
+import { EXCLUSIVE_SECTION, TYPE_ITEMS_TITLE } from './wiki-exclusive.content';
 import type { WikiTable, WikiTopic } from './wiki.models';
 import {
     BOX_GALLERY, BOX_TABLE, CHAMBER_BOX_TABLE, EEVEE_CHART, EVOLUTION_CHAMBER_TABLE, EVOLUTION_ITEM_TABLE,
     TRADE_FRIENDSHIP_EVOLUTIONS, TRADE_FRIENDSHIP_EXAMPLES, TRADE_FRIENDSHIP_TABLE,
     EVOLUTION_KIND_EXAMPLES, EVOLUTION_SECTION, EVOLUTION_SECTION_ID, EVOLUTION_STALL_TABLE, KEY_IMPORT_ODDS,
     LUMINOUS_RIBBON_TABLE, MOVE_EVOLUTIONS, TRADE_VS_POST_TABLE, TRADE_VS_POST_TOPICS, TREASURE_BOX_TEXT, TREASURE_SECTION,
-    TREASURE_SECTION_ID, TYPE_ITEM_TABLE, UNUSED_EVOLUTION_ITEMS, itemSourceLines,
+    TREASURE_SECTION_ID, UNUSED_EVOLUTION_ITEMS, itemSourceLines,
 } from './wiki-treasure.content';
 
 const dex = () => pmdGenerations.get(9);
@@ -263,68 +259,14 @@ describe('wiki: the Treasure Box (doc 88 §5, EX-4a)', () => {
     });
 });
 
-describe('wiki: the type items (doc 88 §8, EX-3d)', () => {
-    const TITLE = 'Type items: Silks, Dusts, Gems and Globes';
-    const typeRows = EXCLUSIVE_ITEMS_TABLE.filter(row => row.group === 'type');
-    const rowOf = (name: string) => typeRows.find(row => row.name === name)!;
-
-    it('has one row a type, with all 72 items between them', () => {
-        expect(topic(TITLE).table).toBe(TYPE_ITEM_TABLE);
-        expect(TYPE_ITEM_TABLE.rows).toHaveLength(18);
-        expect(new Set(TYPE_ITEM_TABLE.rows.map(row => row[0])).size).toBe(18);
-        const names = TYPE_ITEM_TABLE.rows.flatMap(row => row.slice(1).map(text => text.split(': ')[0]));
-        expect([...names].sort()).toEqual(typeRows.map(row => row.name).sort());
-        for (const [type, ...items] of TYPE_ITEM_TABLE.rows) {
-            for (const text of items) expect(rowOf(text.split(': ')[0]).family, text).toBe(`type:${type}`);
+describe('wiki: the way from the treasure page to the exclusive items (doc 88 §8, EX-4d)', () => {
+    it('says the Silks’ floors always have a sealed staircase, and links to the table that names them', () => {
+        const staircases = topic('Sealed staircases');
+        expect(topicText(staircases)).toContain(`Some floors always have one on an expedition: each floor named in the table under “${TYPE_ITEMS_TITLE}”`);
+        expect(EXCLUSIVE_SECTION.topics.map(t => t.title)).toContain(TYPE_ITEMS_TITLE);
+        for (const from of [staircases, topic('Deposit boxes')]) {
+            expect(from.links?.map(link => link.href), from.title).toContain(`/wiki#${EXCLUSIVE_SECTION.id}`);
         }
-    });
-
-    it('puts each Silk where chamberPlacements() does', () => {
-        const silks = chamberPlacements().filter(({ item }) => rowOf(item));
-        expect(silks).toHaveLength(18);
-        const places = silks.map(({ item, dungeonId, floor }) =>
-            `${item}: ${DUNGEON_REGISTRY.find(def => def.id === dungeonId)!.displayName}, B${floor}F`);
-        expect(TYPE_ITEM_TABLE.rows.map(row => row[1]).sort()).toEqual(places.sort());
-        expect(TYPE_ITEM_TABLE.rows.find(row => row[0] === 'Grass')![1]).toBe('Grass Silk: Uproar Forest, B15F');
-    });
-
-    it('says what each Gem and Globe does in the items’ own words', () => {
-        for (const row of TYPE_ITEM_TABLE.rows) {
-            for (const text of [row[3], row[4]]) {
-                const [name, words] = text.split(': ');
-                expect(words, name).toBe(describeExclusiveEffect(rowOf(name).effect));
-            }
-        }
-    });
-
-    it('reads the Dust rate from BALANCE and its stars from the table', () => {
-        const text = topicText(topic(TITLE));
-        expect(text).toContain(`About ${Math.round(BALANCE.exclusiveItems.boardDustChance * 1000) / 10}% of the rest do`);
-        const stars = new Set(typeRows.flatMap(row => row.sources.flatMap(s => (s.kind === 'job-reward' ? [s.minDifficulty] : []))));
-        expect([...stars]).toHaveLength(1);
-        expect(text).toContain(`daily jobs of ${[...stars][0]} stars or more`);
-    });
-
-    it('holds its plain words to the tables: the swaps, two stats each, and a second copy', () => {
-        const text = topicText(topic(TITLE));
-        expect(text).toContain('a second copy of the same item adds nothing');
-        expect(text).toContain('gives a Gem for two items, the Silk and the Dust of its type');
-        expect(text).toContain('a Globe for three, the Silk, the Dust and the Gem');
-        const swaps = SWAP_RECIPES.flatMap(swap => (swap.kind === 'named' && swap.output.group === 'type' ? [swap] : []));
-        expect(swaps).toHaveLength(36);
-        for (const { output, inputs } of swaps) {
-            const [, silk, dust, gem] = TYPE_ITEM_TABLE.rows.find(row => `type:${row[0]}` === output.family)!.map(c => c.split(': ')[0]);
-            const paid = inputs.map(id => ITEM_REGISTRY[id].name);
-            expect(paid, output.name).toEqual(output.stars === 2 ? [silk, dust] : [silk, dust, gem]);
-        }
-        for (const row of typeRows.filter(row => row.stars === 1)) {
-            expect(row.effect.kind, row.name).toBe('statBoost');
-            expect(describeExclusiveEffect(row.effect).split(', '), row.name).toHaveLength(2);
-        }
-    });
-
-    it('says those floors always have a sealed staircase', () => {
-        expect(topicText(topic('Sealed staircases'))).toContain(`Some floors always have one on an expedition: each floor named in the table under “${TITLE}”`);
     });
 });
 
