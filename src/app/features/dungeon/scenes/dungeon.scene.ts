@@ -7298,10 +7298,16 @@ export class DungeonScene extends BaseScene {
                 // (owner 2026-09-21): a clear with no run behind it is one
                 // of the shapes the server's check names, and this is the
                 // only place that knows which run won it.
+                //
+                // `party` is the run's latch, not a read of `peers()`: a
+                // guest may clear a dungeon their own save has not opened,
+                // and still did when the link dropped before the boss fell.
+                // A solo run leaves it out, which the contract reads as solo.
                 void this.progression.recordClear(def, {
                     dungeonId: def.id,
                     floor: this.dungeonTurnStore.floorNumber(),
                     seed: String(this.run.runSeed()),
+                    ...(this.run.partyRun() ? { party: true } : {}),
                 });
             }
             // Every clear, a raid's and a story run's too, brings the green
