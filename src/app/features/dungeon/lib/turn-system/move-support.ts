@@ -251,10 +251,44 @@ export const MOVE_BOOSTS: Readonly<Record<string, Readonly<Record<string, number
     'Magnetic Flux': { def: 2, spd: 2 },
 };
 
-/** Whether a status move raises a stage of whoever it lands on, by the dex's own boosts or its MOVE_BOOSTS row. */
-export function raisesStats(moveName: string): boolean {
-    const stages = getMoveMechanics(moveName).boosts ?? MOVE_BOOSTS[moveName] ?? {};
-    return Object.values(stages).some(stage => (stage ?? 0) > 0);
+/**
+ * Moves used on the user that Lunar Veil does not share (doc 88 §8 EX-6h).
+ * Explorers of Sky widens a move whose range line is its plain "User"
+ * (`IsMoveRangeStringUser`, read off `waza_p.bin`), and these are not:
+ *
+ *  - **Curse** is turned away by name (`GetEntityMoveTargetAndRange`).
+ *  - **Synthesis** and **Swallow** have a "User" line of their own (21).
+ *  - **Charge** is filed with the two-turn moves.
+ *  - **Belly Drum** is widened, but its first Pokémon spends the Belly the
+ *    rest would need (`DoMoveBellyDrum` asks for the user's), so it only
+ *    ever works once.
+ */
+export const UNSHARED_SELF_MOVES: ReadonlySet<string> = new Set([
+    CURSE_MOVE, 'Synthesis', 'Swallow', 'Charge', 'Belly Drum',
+]);
+
+/**
+ * Whether a shared self move can land on `mate`. Grudge leaves a flag only
+ * the body's owner keeps (`EntityStats.grudge`) and no hit carries it to
+ * another player's game, so it reaches this game's own Pokémon only.
+ */
+export function sharedMoveReaches(moveName: string, mate: { readonly isRemotePeer?: boolean }): boolean {
+    return moveName !== GRUDGE_MOVE || mate.isRemotePeer !== true;
+}
+
+/**
+ * Whether Lunar Veil shares this move with the party on the floor: every
+ * move used on the user itself that the engine performs, but for the five
+ * above. A self move newer than Explorers of Sky follows its family. A move
+ * that calls another (Metronome) is not one: the move it calls is asked.
+ * Substitute is named because it is filed `front-1`, its Explorers of Sky
+ * range, while here it stands a body up for its user.
+ */
+export function isSharedSelfMove(moveName: string): boolean {
+    if (UNSHARED_SELF_MOVES.has(moveName) || MOVE_CALLERS[moveName] || !isMoveImplemented(moveName)) return false;
+    if (moveName === DECOY_MOVE) return true;
+    const move = getPMDMove(moveName);
+    return move.range === 'self' || move.target === 'self';
 }
 
 /**

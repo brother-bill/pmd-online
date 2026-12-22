@@ -197,7 +197,8 @@ import {
     isCallableMove,
     metronomeMoves,
     MOVE_BOOSTS,
-    raisesStats,
+    isSharedSelfMove,
+    sharedMoveReaches,
     MOVE_CALLERS,
     MOVE_HEALS,
     weatherScaledBoosts,
@@ -862,9 +863,7 @@ export class CombatResolver {
         const strikesNow =
             answersWithStrike(moveName) && (action.sprungTrap === true || context.trapsSpring?.() !== true);
         if (defensiveState && !strikesNow) {
-            return [
-                this.resolveDefensiveState(attacker, moveName, defensiveState, moveData, context),
-            ];
+            return this.resolveDefensiveState(attacker, moveName, defensiveState, moveData, context);
         }
 
         // The two G4b moves the dex can't route on its own (move-support.ts).
@@ -876,7 +875,7 @@ export class CombatResolver {
             return [this.resolveCurse(attacker, action, moveData, context)];
         }
         if (moveName === DECOY_MOVE) {
-            return [this.resolveDecoy(attacker, moveData, context)];
+            return this.resolveDecoy(attacker, moveData, context);
         }
 
         // Spit Up with nothing stored fails outright, before it aims (EoS).
@@ -910,10 +909,10 @@ export class CombatResolver {
             return this.resolveHealingWish(attacker, action, moveData, context);
         }
         if (moveName === SHED_TAIL_MOVE) {
-            return [this.resolveDecoy(attacker, moveData, context, SHED_TAIL_MOVE)];
+            return this.resolveDecoy(attacker, moveData, context, SHED_TAIL_MOVE);
         }
         if (moveName === TELEPORT_MOVE) {
-            return [this.resolveTeleport(attacker, moveData, context)];
+            return this.resolveTeleport(attacker, moveData, context);
         }
 
         // Self-targeting moves (Recover, Swords Dance…) never enter range
@@ -927,7 +926,8 @@ export class CombatResolver {
             const result = this.resolveStatusEffect(attacker, attacker, moveName, moveData, context);
             return [
                 paid ? { ...result, messages: [paid, ...result.messages] } : result,
-                ...this.shareStatMove(attacker, moveName, moveData, context),
+                ...this.shareSelfMove(attacker, moveName, context, mate =>
+                    this.resolveStatusEffect(attacker, mate, moveName, moveData, context)),
             ];
         }
 
@@ -1303,6 +1303,8 @@ export class CombatResolver {
         // to pick, on this board. Only for a body that has the item.
         const exit = real && hit.warp && target.stats.hp > 0 ? exclusiveItemOfKind(target.stats, 'lowHpWarp') : undefined;
         if (exit) this.itemWarp(target, exit, context);
+        // Or a teammate's Teleport took us along (EX-6h). Its line is the strike's.
+        else if (real && hit.warp && isSharedSelfMove(moveName) && target.stats.hp > 0) context.warpEntity?.(target);
         // The type our bag's item took from the hit (doc 88 §8 EX-6g): on
         // every copy of the body, and the line on its owner's screen.
         if (hit.typeShift && target.stats.hp > 0) {
@@ -1322,7 +1324,8 @@ export class CombatResolver {
     /**
      * Grant the user one of the G4a defensive states. No targeting, no
      * accuracy roll (every one of these is sure-hit in EoS) — the move either
-     * puts the state up or says out loud that it failed.
+     * puts the state up or says out loud that it failed. Lunar Veil puts it
+     * up on the party too (`shareSelfMove`).
      */
     private static resolveDefensiveState(
         attacker: DungeonEntity,
@@ -1330,40 +1333,29 @@ export class CombatResolver {
         state: StatusType,
         moveData: PMDMove | null,
         context: TurnEngineContext,
-    ): CombatResult {
+    ): CombatResult[] {
         context.addMessage(usedMove(attacker, moveName));
-
-        const messages: LogLine[] = [];
-        const statusApplied: string[] = [];
         // A trap that answers with its move remembers which move that is.
         const data = answersWithStrike(moveName) ? { moveName } : undefined;
-        // A state already up fails (StatusEngine.apply refuses a duplicate).
-        if (context.applyStatusToEntity?.(attacker, state, undefined, data)) {
-            statusApplied.push(state);
-        } else {
+        const lay = (body: DungeonEntity): CombatResult => ({
+            ...this.selfMoveResult(attacker, body, moveData),
+            // A state already up fails (StatusEngine.apply refuses a duplicate).
+            statusApplied: context.applyStatusToEntity?.(body, state, undefined, data) ? [state] : [],
+        });
+        const results = [lay(attacker), ...this.shareSelfMove(attacker, moveName, context, lay)];
+        if (!results.some(result => (result.statusApplied ?? []).length > 0)) {
             const failed = logLine('dungeon.log.combat.failed');
             context.addMessage(failed);
-            messages.push(failed);
+            results[0].messages.push(failed);
         }
-
-        return {
-            hit: true,
-            damage: 0,
-            messages,
-            targetDefeated: false,
-            targetId: attacker.id,
-            particleKey: moveData?.particleKey,
-            animationType: moveData?.animationType,
-            attackerPosition: { ...attacker.position },
-            targetPosition: { ...attacker.position },
-            statusApplied,
-        };
+        return results;
     }
 
     /**
      * Put a guard up (doc 83 §3.14, `move-rules/protection.ts`): one odds
      * roll for the use (`rollProtectGuard`, EoS's chain), then the guard's
-     * state on the user, or on the user and its team in its room. No
+     * state on the user, or on the user and its team in its room (on the
+     * floor, for a guard of the user's own that Lunar Veil shares). No
      * accuracy roll and no targeting beyond that. The state remembers which
      * move laid it (`data.moveName`), which is how a shield's punishment is
      * found when it turns a contact move away.
@@ -1406,12 +1398,12 @@ export class CombatResolver {
                 ? RangeResolver.findTargetsInRange(attacker, moveName, context, action.confused).filter(
                       body => body.id !== attacker.id && body.stats.hp > 0,
                   )
-                : [];
+                : this.selfMoveShare(attacker, moveName, context);
         const data = { moveName };
         const results: CombatResult[] = [];
         // A team guard lands on each body as an area move's hits do, one
         // index each, so every screen prints each body's line with its hit.
-        const spread = guard.reach === 'team';
+        const spread = guard.reach === 'team' || team.length > 0;
         for (const [hitIndex, body] of [attacker, ...team].entries()) {
             if (spread) context.beginTargetHit?.(hitIndex, body);
             const landed = context.applyStatusToEntity?.(body, guard.state, attacker, data) ?? false;
@@ -1524,16 +1516,18 @@ export class CombatResolver {
      *
      * The spawn itself belongs to the turn engine (it owns the grid and the
      * sprite loader), so this asks for one and reports the answer. No free
-     * tile, or a decoy already standing, is an ordinary failure.
+     * tile, or a decoy already standing, is an ordinary failure. Lunar Veil
+     * stands one beside each teammate too, at no further price.
      */
     private static resolveDecoy(
         attacker: DungeonEntity,
         moveData: PMDMove | null,
         context: TurnEngineContext,
         moveName: string = DECOY_MOVE,
-    ): CombatResult {
+    ): CombatResult[] {
         context.addMessage(usedMove(attacker, moveName));
-        const messages: LogLine[] = [];
+        const own = this.selfMoveResult(attacker, attacker, moveData);
+        const { messages } = own;
         // Shed Tail pays half its user's max HP for the same body, and fails
         // before it stands one when that would leave the user at 0. Substitute
         // is EoS's Decoy Maker and costs nothing (`move-rules/self-ko.ts`).
@@ -1563,43 +1557,68 @@ export class CombatResolver {
             const failed = logLine('dungeon.log.combat.failed');
             context.addMessage(failed);
             messages.push(failed);
+            // A price not paid (Shed Tail's) buys nobody a decoy.
+            if (cost !== 0) return [own];
         }
+        const shared = this.shareSelfMove(attacker, moveName, context, mate => {
+            const result = this.selfMoveResult(attacker, mate, moveData);
+            const line = context.spawnDecoy?.(mate)
+                ? logLine('dungeon.log.combat.decoy', { name: who(mate) })
+                : statusUnaffectedMessage(mate);
+            context.addMessage(line);
+            result.messages.push(line);
+            return result;
+        });
+        return [own, ...shared];
+    }
+
+    /** What a self move that rolls nothing did to one body: the user, or a teammate it is shared with. */
+    private static selfMoveResult(attacker: DungeonEntity, body: DungeonEntity, moveData: PMDMove | null): CombatResult {
         return {
             hit: true,
             damage: 0,
-            messages,
+            messages: [],
             targetDefeated: false,
-            targetId: attacker.id,
+            targetId: body.id,
             ...moveVfx(moveData),
             attackerPosition: { ...attacker.position },
-            targetPosition: { ...attacker.position },
+            targetPosition: { ...body.position },
         };
     }
 
     /**
-     * Lunar Veil (doc 88 §8 EX-6f, `statMovesShareParty`): a self move that
-     * raises the holder's stats lands on every teammate on the floor as well,
-     * the whole move, as Explorers of Sky widens it
-     * (`GetEntityMoveTargetAndRange`: the user becomes the party on the
-     * floor). A price in HP is the user's alone. One result per teammate, so
-     * another player's Pokémon gets its stages as from any team move.
+     * Lunar Veil (doc 88 §8 EX-6h, `statMovesShareParty`): whom a move used
+     * on the user itself reaches as well, which is every teammate on the
+     * floor, as Explorers of Sky widens it (`GetEntityMoveTargetAndRange`:
+     * the user becomes the party on the floor). Nobody without the item, or
+     * for a move it does not share (`isSharedSelfMove`).
      */
-    private static shareStatMove(
+    private static selfMoveShare(
         attacker: DungeonEntity,
         moveName: string,
-        moveData: PMDMove,
         context: TurnEngineContext,
-    ): CombatResult[] {
+    ): DungeonEntity[] {
         if (exclusiveItemOfKind(attacker.stats, 'statMovesShareParty') === undefined) return [];
-        if (!raisesStats(moveName)) return [];
-        return RangeResolver.teammatesOnFloor(attacker, moveName, context).map((mate, i) => {
+        if (!isSharedSelfMove(moveName)) return [];
+        return RangeResolver.teammatesOnFloor(attacker, moveName, context).filter(mate => sharedMoveReaches(moveName, mate));
+    }
+
+    /**
+     * The whole move on each of `selfMoveShare`'s teammates. A price in HP is
+     * the user's alone. One result per teammate, so another player's Pokémon
+     * gets what landed on it as from any team move.
+     */
+    private static shareSelfMove(
+        attacker: DungeonEntity,
+        moveName: string,
+        context: TurnEngineContext,
+        use: (mate: DungeonEntity) => CombatResult,
+    ): CombatResult[] {
+        return this.selfMoveShare(attacker, moveName, context).map((mate, i) => {
             // The user's own result is the strike's first.
             const hitIndex = i + 1;
             context.beginTargetHit?.(hitIndex, mate);
-            const result: CombatResult = {
-                ...this.resolveStatusEffect(attacker, mate, moveName, moveData, context),
-                hitIndex,
-            };
+            const result: CombatResult = { ...use(mate), hitIndex };
             context.endTargetHit?.(hitIndex, mate, result);
             return result;
         });
@@ -1819,28 +1838,30 @@ export class CombatResolver {
      * Teleport (EoS, TELEPORT_MOVE): the user warps somewhere else on the
      * floor, through the same `warpEntity` a Warp Seed uses — so Ingrain and
      * Suction Cups hold it in place exactly as they hold against the seed.
+     * Lunar Veil sends the party after it, each to a tile of its own; another
+     * player's Pokémon is warped by its owner (`ReplicatedHit.warp`).
      */
     private static resolveTeleport(
         attacker: DungeonEntity,
         moveData: PMDMove | null,
         context: TurnEngineContext,
-    ): CombatResult {
+    ): CombatResult[] {
         context.addMessage(usedMove(attacker, TELEPORT_MOVE));
-        const warped = context.warpEntity?.(attacker) ?? false;
-        const line = warped
-            ? logLine('dungeon.log.combat.teleported', { name: who(attacker) })
-            : logLine('dungeon.log.combat.failed');
-        context.addMessage(line);
-        return {
-            hit: true,
-            damage: 0,
-            messages: [line],
-            targetDefeated: false,
-            targetId: attacker.id,
-            ...moveVfx(moveData),
-            attackerPosition: { ...attacker.position },
-            targetPosition: { ...attacker.position },
+        const warp = (body: DungeonEntity, held: LogLine): CombatResult => {
+            const theirs = body !== attacker && body.isRemotePeer === true;
+            const warped = theirs || (context.warpEntity?.(body) ?? false);
+            const line = warped ? logLine('dungeon.log.combat.teleported', { name: who(body) }) : held;
+            context.addMessage(line);
+            return {
+                ...this.selfMoveResult(attacker, body, moveData),
+                messages: [line],
+                ...(theirs ? { warpedBy: TELEPORT_MOVE } : {}),
+            };
         };
+        return [
+            warp(attacker, logLine('dungeon.log.combat.failed')),
+            ...this.shareSelfMove(attacker, TELEPORT_MOVE, context, mate => warp(mate, statusUnaffectedMessage(mate))),
+        ];
     }
 
     /**

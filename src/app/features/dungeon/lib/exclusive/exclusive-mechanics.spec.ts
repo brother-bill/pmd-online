@@ -113,7 +113,7 @@ describe('exclusive item mechanics', () => {
         expect(read).toHaveLength(10);
         for (const [id, item] of read) expect(exclusiveEffectMechanic(item.exclusive!.effect), id).toBeNull();
         const given = (id: string) => ({ exclusiveGrant: { mechanics: [id] } });
-        expect(exclusiveXpScalar(given('lava_bow'))).toBe(1.1);
+        expect(exclusiveXpScalar(given('lava_bow'))).toBe(1 + BALANCE.exclusiveItems.expBoost);
         expect(exclusiveXpScalar(given('neon_scarf'))).toBe(1);
         expect(exclusiveXpScalar(undefined)).toBe(1);
         expect(exclusiveItemOfKind(given('neon_scarf'), 'pokeDropUp')).toBe('Neon Scarf');

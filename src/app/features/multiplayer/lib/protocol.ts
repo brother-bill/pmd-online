@@ -1633,7 +1633,8 @@ export interface ReplicatedHit {
      * The target's own bag item sends it away (doc 88 §8 EX-6c, the lake
      * trio's Robes): the host rolled it, and the target's owner picks the
      * tile on its own board, as `PeerSelfEffect.warp` has the attacker do.
-     * Only on a hit on a teammate. An older client ignores it and stays.
+     * Only on a hit on a teammate. A Teleport that Lunar Veil shares (EX-6h)
+     * sets it too. An older client ignores it and stays.
      */
     warp?: boolean;
     /**
