@@ -53,7 +53,7 @@ export const MOVE_BOX_LINES: Readonly<Record<MoveBoxSize, number>> = { compact: 
  * its fixed height is `.move-box`'s) and follows the list's cursor exactly as
  * the info line did, never hover alone. The host gives it an `id` and points
  * the list's cursor row at it with `aria-describedby` (a `lib-game-menu`
- * through `appMenuDescribedBy`).
+ * through `activeDescribedBy`).
  */
 @Component({
     selector: 'app-move-box',

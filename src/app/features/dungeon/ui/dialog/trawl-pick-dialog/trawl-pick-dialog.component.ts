@@ -13,7 +13,6 @@ import { ItemBoxComponent } from '../../../../../shared/components/bag-row/item-
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { describeItem, getItemDef } from '../../../../../shared/config/item-registry';
 import { BAG_ROW_ART_PX } from '../../../../../shared/config/list-rows.config';
-import { MenuDescribedByDirective } from '../../../../../shared/directives/menu-described-by.directive';
 
 export interface TrawlPickData {
     /** What came to the leader, in the floor's scan order (`DungeonStateManager.takeLyingItems`). */
@@ -53,7 +52,6 @@ let nextBoxId = 0;
         PmdDialogFrameComponent,
         LibGameMenuComponent,
         LibGameMenuRowDirective,
-        MenuDescribedByDirective,
         BagRowComponent,
         ItemBoxComponent,
     ],
@@ -68,7 +66,7 @@ let nextBoxId = 0;
                     [(activeIndex)]="cursor"
                     [ariaLabel]="t('dungeon.trawl.title')"
                     [gamepadEnabled]="false"
-                    [appMenuDescribedBy]="boxId"
+                    [activeDescribedBy]="boxId"
                     (selected)="pick($event)">
                     <ng-template [libGameMenuRow]="options()" let-row>
                         @if (row.value; as item) {

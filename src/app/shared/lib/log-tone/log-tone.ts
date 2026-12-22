@@ -53,6 +53,7 @@ export const LOG_TONES: Readonly<Record<string, LogTone>> = {
     party: 'info',
     exp: 'reward',
     bazaar: 'info',
+    trawl: 'info',
     mp: 'info',
     rescue: 'info',
     boss: 'danger',

@@ -113,7 +113,6 @@ import type {
 import { BagRowComponent } from '../../../../shared/components/bag-row/bag-row.component';
 import { ItemBoxComponent } from '../../../../shared/components/bag-row/item-box.component';
 import { MOVE_BOX_LINES, MoveBoxComponent } from '../../../../shared/components/move-box/move-box.component';
-import { MenuDescribedByDirective } from '../../../../shared/directives/menu-described-by.directive';
 import { bagRowAriaLabel, bagTmFacts, tmLearnersSentence } from '../../../../shared/components/bag-row/bag-row-label';
 import type { TmLearnerNames } from '../../../../shared/components/bag-row/bag-row-label';
 import { BAG_ROW_ART_PX, MOVE_BOX_SIZE } from '../../../../shared/config/list-rows.config';
@@ -363,7 +362,6 @@ function groundRow(
         BagRowComponent,
         ItemBoxComponent,
         MoveBoxComponent,
-        MenuDescribedByDirective,
     ],
     template: `
         @if (menuState() !== 'closed') {
@@ -489,7 +487,7 @@ function groundRow(
                 class="ground-rows"
                 [options]="rows()"
                 [ariaLabel]="listLabel()"
-                [activeDescribedBy]="boxItemKey() ? itemBoxId : null"
+                [activeDescribedBy]="boxItemKey() ? itemBoxId : boxMove() ? moveBoxId : null"
                 [activeIndex]="selectedIndex()"
                 (activeIndexChange)="onCursor($event)"
                 [chosenIndex]="chosenTactic()"
@@ -499,7 +497,6 @@ function groundRow(
                 [crossAxisNav]="false"
                 [gamepadEnabled]="false"
                 [soundsEnabled]="false"
-                [appMenuDescribedBy]="boxMove() ? moveBoxId : null"
                 (selected)="onRowSelected($event)">
                 <!-- The mark is the chain bracket, EoS-style (a glyph on every
                      slot a link passes through), or the standing order's.
@@ -559,7 +556,7 @@ function groundRow(
                  move page (the leader's Moves, a partner's Moves, the
                  restore picker): fixed height, following the cursor as the
                  info line does, and the cursor row's description
-                 (aria-describedby, appMenuDescribedBy above). -->
+                 (aria-describedby, activeDescribedBy above). -->
             <app-move-box
                 class="menu-info move-box"
                 [attr.id]="moveBoxId"

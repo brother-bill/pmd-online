@@ -163,10 +163,8 @@ slot through the same component). The choices made while building it:
   info line's text there.
 - **Behavior (decided):** the box describes the cursor row. On the hub's
   windowed list that is the row's own `aria-describedby`; on the ground
-  menu's `lib-game-menu` it is `appMenuDescribedBy`
-  (`shared/directives/menu-described-by.directive.ts`), which writes the
-  one attribute onto the menu's active option until the menu takes an
-  input for it (Open items).
+  menu's `lib-game-menu` it is the menu's own `activeDescribedBy` input,
+  on the active option only.
 
 **The hub's Moves page** draws the same rows. It gains the PP column and the
 link brackets it never had, and stays read-only in town.
