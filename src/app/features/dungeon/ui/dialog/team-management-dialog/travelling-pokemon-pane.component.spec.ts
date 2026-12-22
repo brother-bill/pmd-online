@@ -379,6 +379,19 @@ describe('TravellingPokemonPaneComponent', () => {
             expect(localStorage.getItem(TRAVELLING_FILTER_KEY)).toBe('minecraft');
         });
 
+        it.each([
+            ['account-banned', 'transfer.refusal.accountBanned'],
+            ['account-frozen', 'transfer.refusal.accountFrozen'],
+        ] as const)('says a Send back was refused because of the account (%s)', async (reason, key) => {
+            brobot.list.mockResolvedValue(brobotLinked([brobotMon({ state: 'here' })]));
+            brobot.sendBack.mockResolvedValue({ ok: false, reason });
+            const el = await render(null);
+            rowButtons(el)[0].click();
+            await settle();
+            expect(brobot.sendBack).toHaveBeenCalledOnce();
+            expect(notice(el)).toContain(key);
+        });
+
         it('says a brobot Pokémon is in Minecraft, and refuses with the reason rather than asking', async () => {
             brobot.list.mockResolvedValue(brobotLinked([BROBOT_IN_MINECRAFT]));
             const el = await render(null);
@@ -798,6 +811,18 @@ describe('TravellingPokemonPaneComponent', () => {
                     `minecraftTravel.refusal.dailyLimit {"name":"Gible","count":${TRAVEL_RULES.sendsPerDay}}`,
                 );
                 expect(names(el)).toContain('Gible');
+            });
+
+            it.each([
+                ['account-banned', 'minecraftTravel.refusal.accountBanned'],
+                ['account-frozen', 'minecraftTravel.refusal.accountFrozen'],
+            ] as const)('says a Send was refused because of the account (%s)', async (reason, key) => {
+                minecraft.send.mockResolvedValue({ ok: false, reason });
+                const el = await render(linked([]));
+                await openPicker(el);
+                rowButtons(el)[0].click();
+                await settle();
+                expect(notice(el)).toContain(key);
             });
         });
     });

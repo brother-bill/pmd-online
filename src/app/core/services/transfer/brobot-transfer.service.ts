@@ -20,6 +20,7 @@ import { SaveService } from '../save/save.service';
 import { SyncService } from '../sync/sync.service';
 import type { PmdRosterEntry } from '../database/database.service';
 import { TransferNoticeService } from './transfer-notice.service';
+import { accountHoldIn, type AccountHold } from '../../../shared/lib/http/account-hold';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import {
@@ -80,6 +81,7 @@ export type TransferRefusal =
     | 'in-progress'
     | 'held-by-market'
     | 'register-closed'
+    | `account-${AccountHold}`
     | 'away-elsewhere'
     | 'in-minecraft'
     | 'daily-limit'
@@ -318,6 +320,8 @@ export class BrobotTransferService {
 
 /** A keyed 4xx body (`{ code, reason? }`) → the refusal the player is told. */
 export function refusalFromBody(body: unknown): TransferRefusal {
+    const hold = accountHoldIn(body);
+    if (hold) return `account-${hold}`;
     const { code, reason } = (body ?? {}) as { code?: unknown; reason?: unknown };
     switch (code) {
         case TRANSFER_ERRORS.twitchNotLinked:
@@ -374,6 +378,10 @@ export function refusalKey(reason: TransferRefusal): string {
             return 'transfer.refusal.heldByMarket';
         case 'register-closed':
             return 'transfer.refusal.registerClosed';
+        case 'account-banned':
+            return 'transfer.refusal.accountBanned';
+        case 'account-frozen':
+            return 'transfer.refusal.accountFrozen';
         case 'away-elsewhere':
             return 'transfer.refusal.awayElsewhere';
         case 'in-minecraft':
