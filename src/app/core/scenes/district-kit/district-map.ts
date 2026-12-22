@@ -396,9 +396,9 @@ export const PROMPT_LIFT_PX = { target: 30, player: 24 } as const;
  * AND `[E] <name>` over the player's head once you were near one, so walking
  * up to Persian printed "Persian Bank" twice, overlapping.
  */
-export function promptPosition(anchor: MapPoint | null, player: MapPoint): MapPoint {
+export function promptPosition(anchor: (MapPoint & { readonly labelLiftPx?: number }) | null, player: MapPoint): MapPoint {
     return anchor
-        ? { x: anchor.x, y: anchor.y - PROMPT_LIFT_PX.target }
+        ? { x: anchor.x, y: anchor.y - (anchor.labelLiftPx ?? PROMPT_LIFT_PX.target) }
         : { x: player.x, y: player.y - PROMPT_LIFT_PX.player };
 }
 
