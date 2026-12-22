@@ -123,23 +123,6 @@ export const GUARDIAN_VOICES = {
 
 export type GuardianVoiceId = keyof typeof GUARDIAN_VOICES;
 
-/**
- * Bidoof's own lines on its FIRST battle (doc 60 §7 R4), kept out of
- * `GUARDIAN_VOICES` because it is not one of the nine: its first battle is
- * the template at full length with the savings choice (`BIDOOF_FIRST`), and
- * its revisit is the plain short template. The game's first guardian still
- * plays the joke straight (owner, 2026-10-13): "You have come here to
- * destroy me!", "PREPARE TO PERISH" and the whole outro are the template's,
- * so the player hears them first from Bidoof. Only its self-introduction and
- * two snaps say them its way, giving the hero a business title, so the
- * "business associate" of `act1.bidoof.outro.refuse.2` is planted before
- * the outro pays it off.
- */
-export const BIDOOF_GUARDIAN_VOICE: BoundGuardianVoice = {
-    dungeonId: 'tiny-woods',
-    voice: { species: 'Bidoof', lines: ['intro.2', 'snap.4', 'snap.5'] },
-};
-
 /** The dungeon's voice, if it has one. */
 export function guardianVoice(dungeonId: string): GuardianVoice | null {
     return (GUARDIAN_VOICES as Readonly<Record<string, GuardianVoice>>)[dungeonId] ?? null;
@@ -155,13 +138,11 @@ export function guardianVoiceKey(dungeonId: string, slot: GuardianLineSlot): str
     return `story.guardian.voice.${line}`;
 }
 
-/** Every `<dungeonId>.<slot>` a voice says, in table order, then Bidoof's (`BIDOOF_GUARDIAN_VOICE`). */
+/** Every `<dungeonId>.<slot>` a voice says, in table order. */
 export function guardianVoiceLines(): string[] {
-    const voices: [string, GuardianVoice][] = [
-        ...Object.entries(GUARDIAN_VOICES as Readonly<Record<string, GuardianVoice>>),
-        [BIDOOF_GUARDIAN_VOICE.dungeonId, BIDOOF_GUARDIAN_VOICE.voice],
-    ];
-    return voices.flatMap(([id, voice]) => voice.lines.map(slot => `${id}.${slot}`));
+    return Object.entries(GUARDIAN_VOICES as Readonly<Record<string, GuardianVoice>>).flatMap(([id, voice]) =>
+        voice.lines.map(slot => `${id}.${slot}`),
+    );
 }
 
 /** A voice bound to its dungeon, as the template cutscene reads it. */
