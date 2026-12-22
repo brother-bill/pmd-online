@@ -507,9 +507,18 @@ export class SaveService {
      *
      * `mutate` must stay synchronous and pure — awaiting inside it would
      * reopen the window this exists to close.
+     *
+     * `housekeeping` is for a write the game makes by itself to an older
+     * save (a once-per-save stamp or backfill): `updatedAt` says when the
+     * save was last PLAYED, which is what the restore-or-keep question shows
+     * the player, and entering the square on a device left for days must not
+     * make its old save read as today's.
      */
-    async mutateProfile<T>(mutate: (current: PmdProfile) => ProfileMutation<T>): Promise<T> {
-        return (await this.commitProfile(mutate)).result;
+    async mutateProfile<T>(
+        mutate: (current: PmdProfile) => ProfileMutation<T>,
+        options: { readonly housekeeping?: boolean } = {},
+    ): Promise<T> {
+        return (await this.commitProfile(mutate, options.housekeeping)).result;
     }
 
     /**
@@ -528,6 +537,7 @@ export class SaveService {
 
     private commitProfile<T>(
         mutate: (current: PmdProfile) => ProfileMutation<T>,
+        housekeeping = false,
     ): Promise<{ profile: PmdProfile; result: T }> {
         return this.queueProfileWrite(async () => {
             const collections = await this.db.collections();
@@ -542,7 +552,7 @@ export class SaveService {
                 ...current,
                 ...patch,
                 id: PROFILE_ID,
-                updatedAt: new Date().toISOString(),
+                updatedAt: housekeeping ? current.updatedAt : new Date().toISOString(),
             };
             await collections.pmdProfile.upsert(profile);
             return { profile, result };
@@ -1190,7 +1200,7 @@ export class SaveService {
                 },
                 result: null,
             };
-        });
+        }, { housekeeping: true });
     }
 
     /**
@@ -1556,7 +1566,7 @@ export class SaveService {
                 keys.storyFlags.filter(key => key in current.storyFlags).length;
             const storyFlags = { ...(dropped?.storyFlags ?? current.storyFlags), [FREED_RECORDS_PRUNED_FLAG]: true };
             return { patch: { ...(dropped?.settings ? { settings: dropped.settings } : {}), storyFlags }, result: count };
-        });
+        }, { housekeeping: true });
     }
 
     /**
@@ -2291,7 +2301,7 @@ export class SaveService {
         await this.mutateProfile(current => {
             const flags = applyCampLedger(current.storyFlags, planCampLedger(members, current));
             return { patch: flags ? { storyFlags: flags } : {}, result: null };
-        });
+        }, { housekeeping: true });
     }
 
     /** Owned camps and the story anchors, after a ledger pass. */

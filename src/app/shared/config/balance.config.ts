@@ -10546,6 +10546,14 @@ export const SAVE_SYNC = {
      * during floor play (`RUN_IN_PLAY`).
      */
     hideFlushGapMs: 15_000,
+    /**
+     * How long the server's last answer about the save (a pull, a PUT that
+     * landed) is trusted to still describe what it holds. A push later than
+     * this pulls first, so a page left open while another device played asks
+     * instead of overwriting (user 2321, 2026-12-21). api-time allows 120
+     * pulls an hour; this is at most 60.
+     */
+    agreementMs: 60_000,
 } as const;
 
 /** Ranges that count as melee — exempt from the ranged penalty (doc 01 §integration 1). */

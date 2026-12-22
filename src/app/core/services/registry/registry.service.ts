@@ -1472,7 +1472,7 @@ export class RegistryService {
         await this.save.mutateProfile(current => ({
             patch: { storyFlags: { ...current.storyFlags, [REGISTER_OWED_MINTS_FLAG]: true } },
             result: null,
-        }));
+        }), { housekeeping: true });
     }
 
     // ─── unclaimed raid prizes (doc 28 §4) ───
