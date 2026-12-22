@@ -434,8 +434,9 @@ bump**, and v1's and v2's receipts are discarded (§9.3). It holds:
   a run opens on, and the only one with no army. A reload therefore shows the same
   offers, as v1's Spoils did;
 - `boutRecord`, the open bout: `{ seed, formation, hop, uses, finalBet? }`.
-  `seed` is crypto-drawn when Start is pressed. `formation` is v1's sealed
-  tiles, `hop` v1's `ColosseumHop`, and `uses` the consumable orders (§4.3).
+  `seed` is crypto-drawn when Start is pressed (the Daily Card's is derived,
+  §15.3). `formation` is v1's sealed tiles, `hop` v1's `ColosseumHop`, and
+  `uses` the consumable orders (§4.3).
   `finalBet: { stake }` is the Final bet, sealed with the seed (§6), so a
   reload can neither add it nor take it back;
 - `last` (the last result), `over`, `endReason`, `paid`.
@@ -813,7 +814,7 @@ screen opens.
 | **Flawless run, Final bet** | 2 × 1,950 + 1,500 = **5,400**: the ceiling for any played run; 5,300 net | derived |
 | **Out of hearts** | keep half the purse (R9a) | `bustKeepShare` 0.5 |
 | **Called off** | the purse and the fee back (R12) | — |
-| **Daily win cap** | **30,000 net** (payouts less fees): once today's reaches it, the gate closes until the next UTC day; a run in progress finishes | `dailyNetWinCap` (kept) |
+| **Daily win cap** | **30,000 net** (payouts less fees): once today's reaches it, the gate closes until the next game day (02:00 New York, `ServerClock.gameDay()`); a run in progress finishes | `dailyNetWinCap` (kept) |
 
 #3137 measured the prizes and the fee against the army bots and kept the
 prizes; the fee went from 500 to 300 (§9.4). The owner lowered it to 100
@@ -2861,12 +2862,156 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 2. Should the Final always ring the bell? This is moot under §2.2, where
    control is always open.
 3. Whether the Daily Card (v1 phase 7) returns as a seeded daily army run.
-   It needs no server for a local best. *Not built* (Open items).
+   It needs no server for a local best. *Designed 2026-12-22* in §15
+   (#6469), waiting for the owner's answers; not built.
 4. Roster mode (v1 §5, the Grand Exhibition at 20 species owned) fits v2 as
    "your own Pokémon in the draft". That is a later lane, not #3120. *Not
    built* (Open items).
 5. Renown (v1 §1.5: cosmetics only, never power) is unbuilt and stays
    later (Open items).
+
+## §15 The Daily Card
+
+_Status: **proposed 2026-12-22, waiting for the owner's answers** to Q-D1 to
+Q-D8 (§15.2). For #6469: the owner unfroze it on 2026-12-22, design first,
+every product choice a question with a recommendation. The code was read at
+pmd-online `1fb500b78`. Nothing here is built. §15.3 on is written to the
+recommended picks._
+
+### §15.1 In one screen
+
+**One army run a game day, the same for every player.** Marowak posts today's
+card. Everybody who takes it meets the same six opponents, is offered the same
+three starters, and fights bouts rolled from the same seeds. What differs is
+what each player does: who they pick, where they stand them, when they take
+control, and whether they bet on the Final.
+
+It is the run of §1 in every rule: 6 bouts, 2 hearts, one more Pokémon after
+each bout, Spoils, Kecleon's stall, seeds and orbs, hop-in, cash out and the
+Final bet. The only new things are where the seeds come from, one attempt a
+day, a record of the day, and a line to copy.
+
+### §15.2 Questions for the owner
+
+| # | Question | Recommended | Alternative |
+|---|---|---|---|
+| **Q-D1** | **What is shared?** | **Everything seeded**: the card, the starters, the recruit offers, the Spoils, the stall and each bout's own seed, on the normal rules (6 bouts, 2 hearts, hop-in, items). The same picks, formation and orders then give the same result, so two players can compare decisions and not luck | The same card and offers, with each player's bout seeds rolled at Start, as a normal run's are. The same team can then win for one player and lose for another |
+| **Q-D2** | **How many attempts?** | **One a game day**, enforced in the save. A reload resumes it, as any run | Unlimited, and the best one counts. With shared bout seeds that becomes trial and error: replay bout 3 until the pick that wins it is known |
+| **Q-D3** | **Money?** | **As a normal run**: the 100 fee, the prizes, cash out and the Final bet. It counts in the 30,000 daily cap, and it is refused when the cap has closed the gate. It adds no faucet (§15.4) | Free, and it pays nothing, as doc 87's Daily Descent did at first (doc 87 §5.1). The purse is then only a score, and the cash-out and Final bet decisions lose their weight |
+| **Q-D4** | **What is recorded?** | **Each bout's outcome, how the run ended and the Poké paid**, for the latest day played, and the **best day** (more bouts won, then more Poké) | Also a streak of days played. It rewards turning up, and one missed day takes it away |
+| **Q-D5** | **Is it ranked?** | **No.** A record in your own save, and a line to copy to a friend or to Discord | A friends board on the pattern doc 87 §5.2 built for the seeded runs: signed-in players, attempts opened and reported to api-time. It is server work and a ticket of its own |
+| **Q-D6** | **Where do you enter?** | **A second choice on the arena's start panel**, beside "Pay 100 P and enter" | Also a notice on the daily board, as the Daily Descent has. More players see it, on a board that already carries one pinned daily |
+| **Q-D7** | **What if another run is open?** | **One run at a time.** Finish it or cash it out first, then take the Daily Card. The same holds the other way round | Two receipts side by side, so a normal run waits while you play the daily. Every screen then has to say which run it means, and every step has to pick one |
+| **Q-D8** | **What is it called?** | **"Daily Card"**; es **"Cartel diario"**; ja **「デイリー対戦表」**. "Cartel" and 「対戦表」 are the arena's own words for a card in those packs, and "diario" and 「デイリー」 are how they name the Daily Descent | "Card of the Day"; es "Cartel del día"; ja 「本日の対戦表」. It reads oddly beside another day's date, which the best day and the copied line both show |
+
+### §15.3 Behavior (decided)
+
+Technical, not questions. Each follows from the code as it is.
+
+**The seeds**
+
+- **The run seed** is `hashString('colosseum-daily:' + dayKey)`, with
+  `hashString` from `@singularity/pmd-contracts` and `dayKey` from
+  `ServerClock.gameDay()` (it turns at 02:00 New York time). It is stored as
+  every `runSeed` is, as an int32 (`| 0`).
+- **The card and every offer** already come from `runSeed`, so they need no new
+  code. An offer also leaves out what you already have (a species in the army,
+  a unique kit piece), so it is the same for two players who have made the
+  same picks so far, not for any two players.
+- **The bout seeds** are `mixSeed(mixSeed(runSeed, DAILY_BOUT_SALT), bout)`,
+  with a salt that no other stream in the receipt uses. This is the one
+  exception to R10: a daily bout's seed is not drawn from crypto when Start is
+  pressed. The hop-in bell and the consumables' stream derive from the bout
+  seed, so they are shared as well.
+- **A bout seed is still sealed** in `boutRecord` at Start, and a reload still
+  replays it (R11). Sealing a daily bout derives the seed and does not take
+  the caller's.
+
+**The save**
+
+- **The attempt is a marker on the existing receipt**, `colosseum.run.v3`:
+  `daily: { dayKey }`. A receipt without it is a normal run, so every open run
+  reads as it did. The parser fails closed: a marker whose `runSeed` is not its
+  day's seed is a corrupt receipt.
+- **The day's record is `colosseum.daily.v1`**, a new entry in
+  `profile.settings`, a JSON string: `day` (the latest day played) and `best`, each
+  `{ dayKey, code, outcomes, end?, paid? }`. `outcomes` is one of W, L or D per
+  bout played. It is well under a setting's 4,096 characters
+  (`SAVE_LIMITS.settingValueMax`).
+- **Both commit in the same `mutateProfile`** as the fee, the payout and
+  `colosseum.day.v1`. There is no schema bump and no new collection. It is not
+  in `townRecords`, where the seeded runs keep theirs, because that is a second
+  document and a crash between two writes could pay a run and leave its
+  attempt unrecorded.
+- **Start opens the day's row** (`day` with no outcomes yet), and a settled
+  bout adds to it. A row for today is what says the attempt is spent. The
+  marker alone could not, because the next normal run overwrites the receipt.
+- **An unreadable `colosseum.daily.v1` reads as no record**, as
+  `colosseum.day.v1` does. It holds no Poké, and a second attempt costs a
+  second fee.
+
+**The day**
+
+- **A run open at the rollover finishes and counts for its own day**, the
+  marker's. Its payout goes into the net of the day it ends on, as any run's
+  does. The new day's card is open once it has ended (Q-D7).
+- **The cap and the card turn at the same moment.** A player whose net has
+  reached 30,000 has no Daily Card until the next one. Being refused does not
+  spend the attempt.
+- **A card called off by a new bank** (R12) returns the purse, the fee **and
+  the day's attempt**: the day's row is removed, so the same day can be played
+  again on the new bank's card. A run called off after its day has ended
+  returns the Poké, and the attempt has nothing left to be used on. It never
+  becomes the best day.
+
+**The copied line**
+
+- One line of plain text, in the player's language, for example
+  `Daily Card 2026-12-22 · C661 · W W L W W W · Champion · 4,700 Poké`
+  (a 1,600 purse doubled by the Final bet, and the Final's 1,500).
+- `C661` is **the card code**: the first four characters of the bank's
+  `simVersion`, in capitals. Two builds on the same day can deal different
+  cards, because a bank ships with each combat change. Same date and same code
+  means the same card; a different code means the results do not compare.
+- The line is self-reported. It is worth what a screenshot is worth.
+
+**Known limit: tomorrow's card can be computed today.** The seed comes from a
+public day key, as in doc 87 §4.2's first step, so somebody who reads the code
+can work out a future card and its bouts on the build they hold. The same goes
+for a friend who has played today's card and tells you how it went. With no
+ranking this costs other players nothing, and §15.4 says why it mints nothing.
+If Q-D5 ever becomes a board, the server has to hold the seed.
+
+### §15.4 Why the money adds no faucet
+
+§5.3's invariants hold as they are, because the Daily Card is a run through
+the same reducer:
+
+1. **It pays what a normal run could.** The ceiling is the same 5,400 (5,300
+   net of the fee), and it costs the same 100.
+2. **It takes a share of the day's cap and adds none.** Its fee and payout
+   move the same `colosseum.day.v1` net, and the same gate refuses it. The
+   most the arena can mint in a day is unchanged: 30,000 net plus one run's
+   best case.
+3. **It is one run a day.** Normal runs are not limited in number, so a player
+   who wants Poké already has a better way to earn it.
+4. **Knowing the card helps, within that ceiling.** A player who has worked out
+   the card, or heard how it went, can win a run they might have lost and bet
+   on a Final they know. That is at most 5,300 net a day, inside the cap.
+
+### §15.5 What each lane builds
+
+The three #6469 lanes are briefed on the recommended picks. **This section is
+the authority**: where a brief and §15 differ, §15 wins.
+
+| Lane | Builds |
+|---|---|
+| **Run core** | the seeds, the marker, `colosseum.daily.v1` and its pure reducer; start, settle, cash out and call off through the run service. Specs: two runs with the same inputs give the same results; one attempt a day, a normal run in between included; the rollover; the call-off; the cap; a tampered marker; every day key of the next year deals a card and three starters on the shipped bank |
+| **Arena screen** | the second choice on the start panel (today's card open, played today with its result, or closed by the cap); the day's name on the run's HUD; the result with Copy result (ngx-ui's `libCopy`) and the best day. All text in en, es and ja |
+| **Manual** | the Colosseum page's part on the Daily Card: the same card for everyone, one attempt, 02:00 New York time, the Poké, the card code |
+
+**What the answers change for these lanes:** to be filled in from the owner's
+answers.
 
 ## Open items
 
@@ -2878,9 +3023,11 @@ Checked against the code on 2026-12-12. The #3120 children are built
   offers on 2026-12-14.
 - #6468 done **Marowak's "How does this work?" line at the arena** (§10.6,
   the manual's as-built note): built on the run's start step, 2026-12-14.
-- #6469 frozen **The Daily Card as a seeded daily army run** (§14 call 3,
-  v1 phase 7). Parked in the Freezer with the rest of the Colosseum's next
-  steps, #6470 to #6473.
+- #6469 **The Daily Card as a seeded daily army run** (§15; §14 call 3, v1
+  phase 7). Unfrozen by the owner on 2026-12-22, design first. §15 is written
+  and waits for the answers to Q-D1 to Q-D8; then run core, the arena screen
+  and the manual build it. The Colosseum's other next steps, #6470 to #6473,
+  stay in the Freezer.
 - #6470 frozen **Roster mode**: your own Pokémon in the draft (§14 call 4,
   v1 §5).
 - #6471 frozen **Renown**, cosmetics only, never power (§14 call 5, v1
