@@ -26,7 +26,7 @@ import { tmStallPool } from '../../../../shared/config/shops/tm-stall.config';
 import { SWATCH_REGISTRY } from '../../../../shared/config/swatch-registry';
 import type { SwatchDef } from '../../../../shared/config/swatch-registry';
 import { itemSources } from '../../../../shared/lib/items/treasure-rates';
-import { grantTableSources } from './grant-tables';
+import { dungeonName, grantTableSources } from './grant-tables';
 import type {
     ManifestAvailability,
     ManifestEntry,
@@ -111,11 +111,6 @@ function add(index: SourceIndex, key: string, kind: ManifestSourceKind, via: str
 /** The deepest dungeon level any table is tuned for: every stall's level gate is open there. */
 function deepestDungeonLevel(): number {
     return Math.max(...DUNGEON_REGISTRY.map(dungeon => dungeonLevel(dungeon.index)));
-}
-
-/** A dungeon's English name (dev-tools copy), or its id for one the registry lacks. */
-function dungeonName(id: string): string {
-    return DUNGEON_REGISTRY.find(dungeon => dungeon.id === id)?.displayName ?? id;
 }
 
 /** `ITEM_REGISTRY` key for an item or furniture or swatch row. */
@@ -437,12 +432,13 @@ export function buildItemManifest(
 }
 
 /**
- * Explorers of Sky's exclusive items (doc 88 §8 EX-1a) have registry rows
- * before anything hands them out. Until a source in `grant-tables.ts` gives
- * one, it stays out of the manifest, as it stays out of the wiki and the
- * site, rather than reading as a row somebody forgot. One a source does give
- * (an egg item handed over at a hatch, a Treasure Box's 1★ item) is in, like
- * any other item.
+ * Some of Explorers of Sky's exclusive items (doc 88 §8 EX-1a) have registry
+ * rows before anything hands them out: the Swap Shop's trades (EX-2) are not
+ * built. Until a source in `grant-tables.ts` gives one, it stays out of the
+ * manifest rather than reading as a row somebody forgot. One a source does
+ * give (an egg item handed over at a hatch, a Treasure Box's 1★ item, a Silk
+ * or legend item in its sealed chamber, a Dust on a 5★ daily notice) is in,
+ * like any other item. The wiki and the site leave out all of them.
  */
 function isObtainableOrMeantToBe(entry: ManifestEntry): boolean {
     return !(entry.kind === 'item' && entry.group === 'exclusive' && entry.sources.length === 0);

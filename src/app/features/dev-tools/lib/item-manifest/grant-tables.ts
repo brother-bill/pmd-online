@@ -6,6 +6,8 @@ import { CROPS } from '../../../../shared/config/crops.config';
 import { DOJO_BOUTS } from '../../../../shared/config/dojo/dojo.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../shared/config/dungeon-registry';
 import { EOS_EXCLUSIVE_ITEMS } from '../../../../shared/config/exclusive-items/eos-exclusive-items.generated';
+import { builtChamberPlacements } from '../../../../shared/config/exclusive-items/exclusive-chamber-placements';
+import { EXCLUSIVE_ITEMS_TABLE } from '../../../../shared/config/exclusive-items/exclusive-item-additions';
 import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
 import { FISHING_JUNK, FISHING_PRIZES } from '../../../../shared/config/fishing/fishing.config';
 import {
@@ -51,6 +53,11 @@ export function itemKey(id: string): string {
     if (FURNITURE_REGISTRY[id]) return `furniture:${id}`;
     if (SWATCH_REGISTRY[id]) return `swatch:${id}`;
     return `item:${id}`;
+}
+
+/** A dungeon's English name (dev-tools copy), or its id for one the registry lacks. */
+export function dungeonName(id: string): string {
+    return DUNGEON_REGISTRY.find(dungeon => dungeon.id === id)?.displayName ?? id;
 }
 
 /** The Play Yard's prize wall (`YARD_PRIZES`): furniture for tickets. Phrases are Quick Chat, not things. */
@@ -245,10 +252,10 @@ function boardSurprises(): GrantTableSource[] {
 }
 
 /**
- * The items a hatched baby may bring (doc 91 §6). Exclusive items have no
- * registry row yet (doc 88 §8), so this lists none today; the day one lands
- * it is sourced here, and the spec's "every source is an entry" rule keeps a
- * hatch item without a row out.
+ * The items a hatched baby may bring (doc 91 §6). Only one with a registry
+ * row is handed over; an egg item whose effect kind has no rows yet waits in
+ * its hatchling's binding (doc 88 §8, EX-6) and is sourced here the day its
+ * row lands.
  */
 function eggHatch(): GrantTableSource[] {
     return EOS_EXCLUSIVE_ITEMS.flatMap(row =>
@@ -256,6 +263,31 @@ function eggHatch(): GrantTableSource[] {
             const id = exclusiveItemId(row.name);
             return source.kind === 'egg' && ITEM_REGISTRY[id]
                 ? [{ key: itemKey(id), kind: 'derived' as const, via: `hatched with a ${source.species}` }]
+                : [];
+        }),
+    );
+}
+
+/**
+ * The Silks and legend items lying in sealed chambers (doc 88 §5.1): exactly
+ * the list the dungeon lays (`builtChamberPlacements`), so an item joins
+ * when its effect kind is wired.
+ */
+function chamberItems(): GrantTableSource[] {
+    return builtChamberPlacements().map(({ item, dungeonId, floor }) => ({
+        key: itemKey(exclusiveItemId(item)),
+        kind: 'loot',
+        via: `sealed chamber in ${dungeonName(dungeonId)}, B${floor}F`,
+    }));
+}
+
+/** The type Dusts a top-rank daily notice can pay on top of its reward (`boardDust`, doc 88 §5). */
+function boardDusts(): GrantTableSource[] {
+    return EXCLUSIVE_ITEMS_TABLE.flatMap(row =>
+        row.sources.flatMap(source => {
+            const id = exclusiveItemId(row.name);
+            return source.kind === 'job-reward' && ITEM_REGISTRY[id]
+                ? [{ key: itemKey(id), kind: 'board' as const, via: `can be paid by a ${source.minDifficulty}-star daily notice` }]
                 : [];
         }),
     );
@@ -294,6 +326,8 @@ export function grantTableSources(): GrantTableSource[] {
         ...campPickups(),
         ...boardSurprises(),
         ...eggHatch(),
+        ...chamberItems(),
+        ...boardDusts(),
         ...treasureBox(),
     ];
 }

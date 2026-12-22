@@ -5,8 +5,10 @@ import { ACCESSORIES } from '../../../../shared/config/accessories.config';
 import { RELEASES } from '../../../../shared/config/catalog/releases';
 import type { ReleaseRow } from '../../../../shared/config/catalog/releases';
 import { EMOTE_REGISTRY } from '../../../../shared/config/emotes/emote-registry';
+import { builtChamberPlacements } from '../../../../shared/config/exclusive-items/exclusive-chamber-placements';
 import { EXCLUSIVE_ITEMS_TABLE } from '../../../../shared/config/exclusive-items/exclusive-item-additions';
 import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
+import type { ExclusiveSource } from '../../../../shared/config/exclusive-items/exclusive-item-source';
 import { FURNITURE_REGISTRY } from '../../../../shared/config/furniture-registry';
 import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../shared/config/item-registry';
 import { SWATCH_LIST } from '../../../../shared/config/swatch-registry';
@@ -53,21 +55,25 @@ describe('the item manifest', () => {
     });
 
     it('lists an exclusive item only once something hands it out (doc 88 §8 EX-1a)', () => {
-        // `grant-tables.ts` knows two ways so far: a hatch, for the nine egg items with a row,
-        // and a Treasure Box, for the 220 items the source table says are in one (EX-4a).
+        // Four ways, each computed from the table the game reads, so wiring an
+        // effect kind (EX-6) only regenerates the JSON: a hatch, a Treasure Box
+        // (EX-4a), a sealed chamber (EX-3b, EX-5) and a 5★ daily notice (EX-3c).
+        const withSource = (kind: ExclusiveSource['kind']): string[] =>
+            EXCLUSIVE_ITEMS_TABLE.filter(row => row.sources.some(source => source.kind === kind))
+                .map(row => exclusiveItemId(row.name))
+                .filter(id => ITEM_REGISTRY[id]);
+        const expected = new Map<string, string[]>();
+        const give = (ids: readonly string[], kind: string): void => {
+            expect(ids.length, kind).toBeGreaterThan(0);
+            for (const id of ids) expected.set(id, [...(expected.get(id) ?? []), kind].sort());
+        };
+        give(withSource('egg'), 'derived');
+        give(withSource('treasure-box'), 'loot');
+        give(builtChamberPlacements().map(entry => exclusiveItemId(entry.item)), 'loot');
+        give(withSource('job-reward'), 'board');
+
         const listed = manifest.filter(entry => entry.kind === 'item' && entry.group === 'exclusive');
-        const hatched = [
-            'blue_jewel', 'chic_shard', 'egg_shard', 'guard_sand', 'heroic_medal',
-            'purple_jewel', 'red_jewel', 'thundershard', 'yellow_jewel',
-        ];
-        const boxed = EXCLUSIVE_ITEMS_TABLE.filter(row => row.sources.some(source => source.kind === 'treasure-box')).map(row =>
-            exclusiveItemId(row.name),
-        );
-        expect(boxed).toHaveLength(220);
-        expect(listed.map(entry => entry.id).sort()).toEqual([...hatched, ...boxed].sort());
-        for (const entry of listed) {
-            expect(entry.sources.map(source => source.kind), entry.id).toEqual([hatched.includes(entry.id) ? 'derived' : 'loot']);
-        }
+        expect(new Map(listed.map(entry => [entry.id, entry.sources.map(source => source.kind).sort()]))).toEqual(expected);
         const rows = Object.values(ITEM_REGISTRY).filter(def => def.category === 'exclusive');
         expect(rows.length).toBeGreaterThan(listed.length);
     });
@@ -159,6 +165,12 @@ describe('the item manifest, entry by entry', () => {
     it('sends the Treasure Box to defeated foes and its items to the box (doc 88 §5)', () => {
         expect(sourcesOf('item:treasure_box')).toEqual(['loot: dropped by a defeated foe']);
         expect(sourcesOf('item:bulba_claw')).toEqual(['loot: Treasure Box, opened by Xatu (dropped by a defeated foe)']);
+    });
+
+    it('sends a Silk and a legend item to their sealed chambers, and a Dust to the board (doc 88 §5)', () => {
+        expect(sourcesOf('item:grass_silk')).toEqual(['loot: sealed chamber in Uproar Forest, B15F']);
+        expect(sourcesOf('item:havoc_robe')).toEqual(['loot: sealed chamber in Future Temporal Tower, B17F']);
+        expect(sourcesOf('item:grass_dust')).toEqual(['board: can be paid by a 5-star daily notice']);
     });
 
     it('finds the nine once-unobtainable prize rows (doc 43 §1.3) on their prize tables', () => {
