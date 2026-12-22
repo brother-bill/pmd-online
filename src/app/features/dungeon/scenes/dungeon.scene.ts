@@ -280,6 +280,8 @@ import {
 } from '../../../shared/lib/mission-ledger/run-missions';
 import { isTreasureHunt, missionForPickup } from '../../../shared/lib/mission-ledger/mission-status';
 import { TreasureHunts } from '../lib/missions/treasure-hunts';
+import { JobEvidence } from '../lib/missions/job-evidence';
+import { partyFoeWorth, wildFoes, type FloorFoe, type FoeWorth } from '../lib/party-foe-worth';
 import type { PmdMissionDoc, PmdRunPartyMember, PmdRunStoryGuest } from '../../../core/services/database/database.service';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import { darknessForFloor, dungeonName, getDungeonById, missionFloorFor, weatherPoolFor } from '../../../shared/config/dungeon-registry';
@@ -1595,6 +1597,10 @@ export class DungeonScene extends BaseScene {
      * the floor is RESTORED rather than re-spawned (bossCarry's counterpart).
      */
     private enemyCarry: EnemyCarry[] | null = null;
+    /** This floor's spawn table, for what a foe may pay in a party (`floorFoes`). */
+    private floorWilds: readonly FloorFoe[] = [];
+    /** This floor's story mini-boss, once it was asked for (`spawnFloorEncounterEnemy`). */
+    private storyFoe?: FloorFoe;
     /** Accepted missions targeting the active dungeon (doc 05). */
     /** doc === null ⇒ a teammate's shared mission (we render/spawn it but
      *  never write its save state — completion is the owner's). */
@@ -1639,6 +1645,31 @@ export class DungeonScene extends BaseScene {
         });
         DungeonScene.treasureHunts.set(scene, treasures);
         return treasures;
+    }
+    /** What each scene's game has seen of its jobs in a party (doc 100 §4.8). Through `jobs`, never read directly. */
+    private static readonly jobEvidence = new WeakMap<DungeonScene, JobEvidence>();
+    /** Static, and off the instance, as `treasures` is. */
+    private static jobs(scene: DungeonScene): JobEvidence {
+        const known = DungeonScene.jobEvidence.get(scene);
+        if (known) return known;
+        const jobs = new JobEvidence({
+            floor: () => scene.dungeonTurnStore.floorNumber(),
+            inDetour: () => !!scene.secretRoom,
+            missionFloor: mission => scene.missionFloor(mission),
+            clientTile: missionId => scene.missionClientTiles?.get(missionId),
+            memberTiles: () => scene.floorSync.memberTiles(),
+            foeFell: enemyId => scene.floorSync.isEnemyDefeatedShared(enemyId),
+            foeStands: enemyId =>
+                scene.attackerStands(enemyId.slice('outlaw-'.length)) ||
+                scene.floorSync.enemyStates()[enemyId] !== undefined,
+            escortStands: missionId => scene.guardedClient(missionId) !== undefined,
+            boxHolder: missionId => {
+                const holder = scene.settledMissionItemClaims?.get(missionId)?.recipientPeerId;
+                return holder === scene.session.selfId ? undefined : holder;
+            },
+        });
+        DungeonScene.jobEvidence.set(scene, jobs);
+        return jobs;
     }
     /** Last quest recipient applied per mission (snapshot/replay dedupe). */
     private settledMissionItemClaims = new Map<
@@ -2269,6 +2300,8 @@ export class DungeonScene extends BaseScene {
             }
             // No-op unless an ambush is live, and O(enemies) when it is
             this.pollMonsterHouseCleared();
+            // No-op unless the party reported a job of ours we could not confirm
+            this.settleDoubtedJobs();
             // No-op unless a story encounter is staged on this floor
             this.floorEncounter.poll();
             // No-op unless a Hiding floor's walk is open (doc 71 §15 item 7)
@@ -2674,6 +2707,26 @@ export class DungeonScene extends BaseScene {
         const peerId = [...this.peerMirrors].find(([, mirror]) => mirror === teammate)?.[0];
         const name = this.session.peers().find(p => p.peerId === peerId)?.name;
         this.dungeonTurnStore.addMessage('dungeon.log.party.swap-bump', { name: name ?? A_TEAMMATE });
+    }
+
+    /**
+     * Undo a pickup the host refused for distance (`onClaimOutOfReach`): what
+     * went into the bag or the run's money comes out, and the item lies on
+     * its tile again for whoever walks to it. `kept` false: it was a blast's
+     * or a trap's, and nothing of ours to give back.
+     */
+    private undoPickup(at: GridPosition, itemKey: string, count: number, kept: boolean): void {
+        if (kept && itemKey === POKE_MONEY_ITEM_ID) {
+            this.dungeonTurnStore.earnRunMoney(-count);
+        } else if (kept) {
+            this.dungeonTurnStore.releaseUnpaid(itemKey, { x: at.x, y: at.y });
+            this.dungeonTurnStore.removeFromInventory(itemKey, count);
+            for (const [missionId, item] of this.missionItemTiles ?? []) {
+                if (item.at.x === at.x && item.at.y === at.y) DungeonScene.treasures(this).refused(missionId);
+            }
+        }
+        if (kept) this.dungeonTurnStore.addMessage('dungeon.log.party.claim-out-of-reach');
+        if (this.dungeonState.putItemBack(at.x, at.y)) this.redrawFloorItems();
     }
 
     /**
@@ -3598,13 +3651,7 @@ export class DungeonScene extends BaseScene {
                 }];
             }),
         );
-        this.floorSync.onMissionCompleted = missionId => {
-            if (this.activeMissions.find(entry => entry.mission.id === missionId)?.mission.type === 'escort') {
-                this.settleEscortCompletion(missionId);
-            } else {
-                this.settleMissionCompletion(missionId);
-            }
-        };
+        this.floorSync.onMissionCompleted = (missionId, byPeerId) => this.partySaysJobDone(missionId, byPeerId);
         // A teammate answered Leave to a finished request's question: their
         // run is over, ours goes on (owner 2026-12-10).
         this.floorSync.onPeerLeftRun = peerId => {
@@ -4206,6 +4253,8 @@ export class DungeonScene extends BaseScene {
 
         // The allies, the enemy pool and the bindings are loads too
         if (superseded()) return;
+        this.floorWilds = wildFoes(enemyPool, spawnOptions);
+        this.storyFoe = undefined;
 
         /**
          * A spawn's bodies, or null when the floor went while their sprites
@@ -4898,6 +4947,10 @@ export class DungeonScene extends BaseScene {
                 // we walk back onto our own stale copy and try again
                 this.retireClaimedTile(at.x, at.y);
             };
+            // Too far away, and nobody has it: the pickup is undone and the
+            // item lies where it did (doc 100 §4.8).
+            this.floorSync.onClaimOutOfReach = (at, itemKey, count, kept) =>
+                this.undoPickup(at, itemKey, count, kept);
             // A teammate claimed a floor item: it is gone from THIS floor
             // too. Without this the item stayed on our screen, pickable,
             // and every step onto it re-banked and re-refunded it — and for
@@ -5066,6 +5119,9 @@ export class DungeonScene extends BaseScene {
             // teammate's strike, ours only our own. Our own kill reads its
             // verdict too (already frozen: a host's own strike orders inline).
             this.turnEngine.partyRegularOnlyKill = enemyId => this.floorSync.regularOnlyKill(enemyId);
+            // …and no foe pays more than this floor could hold (doc 100 §4.8):
+            // the host names the foes, and a host may change mid-floor.
+            this.turnEngine.partyFoeWorth = foe => this.foeWorthHere(foe);
             // Floor turn limit (doc 30 §1.3): the counter is the shared floor
             // clock, so every client reaches the limit on the same round —
             // but only the host ORDERS the eject, and the rest settle their
@@ -5080,6 +5136,7 @@ export class DungeonScene extends BaseScene {
                 // pathing against a stale peer tile.
                 this.reconcileCommittedPeerPosition(peerId, to);
                 this.checkPeerMonsterHouse(to.x, to.y);
+                DungeonScene.jobs(this).memberStepped(to, this.missionClientTiles.keys());
                 // …and the ghost walks it, one tile per step (doc 55 §4.9)
                 this.partyPresence.ghosts.get(peerId)?.steps.push(to);
             };
@@ -5221,7 +5278,8 @@ export class DungeonScene extends BaseScene {
             };
             // The host's seed stood it back up: stand our copy up from the
             // shared state the event just wrote.
-            this.floorSync.onEscortRevived = () => {
+            this.floorSync.onEscortRevived = escortId => {
+                DungeonScene.jobs(this).escortRose(escortId.slice('escort-'.length));
                 this.dungeonTurnStore.addMessage('dungeon.log.mission.escort-revived');
                 void this.reconcileReplicatedEscorts();
             };
@@ -6311,6 +6369,7 @@ export class DungeonScene extends BaseScene {
                 this.dungeonState?.clearMissionClient(tile.x, tile.y);
             }
         }
+        DungeonScene.jobs(this).resetFloor();
         for (const sprite of this.missionClientSprites?.values() ?? []) sprite.destroy();
         this.missionClientSprites?.clear();
         this.missionClientTiles?.clear();
@@ -7128,6 +7187,7 @@ export class DungeonScene extends BaseScene {
         this.onBus(AppEvents.MISSION_CLIENT_REACHED, data => {
             if (!data.satisfied) return;
             if (this.session.isActive()) {
+                DungeonScene.jobs(this).clientReached(data.missionId);
                 this.floorSync.reportMissionCompleted(data.missionId);
                 return;
             }
@@ -10859,7 +10919,7 @@ export class DungeonScene extends BaseScene {
         if (state.shopHostile) void this.turnShopHostile();
         // Completions caught up on, not watched: no question for them.
         for (const missionId of state.completedMissions ?? []) {
-            this.settleMissionCompletion(missionId, false);
+            this.partySaysJobDone(missionId, undefined, false);
         }
         for (const enemyId of state.defeatedEnemies) {
             // At any HP: a body zeroed by its KO's HP waits here for a
@@ -12154,6 +12214,47 @@ export class DungeonScene extends BaseScene {
             participants.length,
             regularOnly,
         );
+    }
+
+    /**
+     * Every kind of foe this floor can hold, each at the highest level it can
+     * stand at here: the spawn table, this floor's outlaws, a Kecleon shop's
+     * own, a story mini-boss, and on a boss floor the fight's bodies (with
+     * the table only where the boss calls for help). A detour or rest room
+     * holds none of them.
+     */
+    private floorFoes(): FloorFoe[] {
+        const floor = this.dungeonTurnStore.floorNumber();
+        const foes: FloorFoe[] = [];
+        if (this.bossArena) {
+            const level = this.run.bossLevel();
+            for (const species of this.bossFloor.fightSpecies()) foes.push({ species, level });
+            if (this.bossFloor.callsForHelp()) foes.push(...this.floorWilds);
+            return foes;
+        }
+        if (this.secretRoom) return foes;
+        foes.push(...this.floorWilds);
+        const level = outlawLevel(this.run.enemyLevelFor(floor));
+        for (const { mission } of this.activeMissions) {
+            if (!mission.target || this.missionFloor(mission) !== floor) continue;
+            if (mission.type === 'defeat-outlaw' || missionVariantOf(mission) === 'bodyguard') {
+                foes.push({ species: mission.target, level });
+            }
+        }
+        if (this.dungeonState.hasKecleonShop()) {
+            foes.push({ species: KECLEON_SPECIES, level: BALANCE.kecleonStats.level });
+        }
+        if (this.storyFoe) foes.push(this.storyFoe);
+        return foes;
+    }
+
+    /** What a felled foe pays as on this party floor, or null (`partyFoeWorth`). */
+    private foeWorthHere(foe: FoeWorth): FoeWorth | null {
+        const worth = partyFoeWorth(foe, this.floorFoes());
+        if (worth?.level !== foe.level) {
+            mplog('event', `${foe.speciesName} Lv${foe.level} pays as ${worth ? `Lv${worth.level}` : 'nothing'} on this floor`);
+        }
+        return worth;
     }
 
     /**
@@ -14091,6 +14192,7 @@ export class DungeonScene extends BaseScene {
         this.leftAfterRequest = false;
         this.foundMissionItems?.clear();
         this.settledMissionItemClaims?.clear();
+        DungeonScene.jobs(this).resetRun();
         if (!def) {
             this.publishMissionObjectives();
             return;
@@ -14438,6 +14540,37 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * The party's word that a job is done: the host's ordered completion, or
+     * one in a floor we adopted. A job of ours is settled only when our own
+     * game's floor shows it done (`JobEvidence`, doc 100 §4.8), since settling
+     * it writes our save and reports a rescue. One it cannot confirm changes
+     * nothing here, its client included, and `settleDoubtedJobs` asks again.
+     */
+    private partySaysJobDone(missionId: string, byPeerId?: string, offerLeave = true): void {
+        const entry = this.activeMissions.find(candidate => candidate.mission.id === missionId);
+        if (!entry) return;
+        const jobs = DungeonScene.jobs(this);
+        if (entry.doc?.status === 'accepted' && !jobs.showsDone(entry.mission, byPeerId)) {
+            mplog('event', `job ${missionId} reported done, not seen done here: still open`);
+            jobs.doubt({ missionId, byPeerId });
+            return;
+        }
+        jobs.settled(missionId);
+        // A completion caught up on asks nothing, so it takes the plain path.
+        if (entry.mission.type === 'escort' && offerLeave) this.settleEscortCompletion(missionId);
+        else this.settleMissionCompletion(missionId, offerLeave);
+    }
+
+    /** Settle each reported job of ours that our floor has come to show done. */
+    private settleDoubtedJobs(): void {
+        const open = (missionId: string) => this.activeMissions.find(
+            ({ doc, mission }) => mission.id === missionId && doc?.status === 'accepted')?.mission;
+        for (const { missionId, byPeerId } of DungeonScene.jobs(this).confirmed(open)) {
+            this.partySaysJobDone(missionId, byPeerId);
+        }
+    }
+
+    /**
      * Apply one ordered completion to the physical floor and owner ledger.
      * `offerLeave` asks "Leave the dungeon?" once it is settled; a floor
      * adopted with the completion already in it does not.
@@ -14570,6 +14703,7 @@ export class DungeonScene extends BaseScene {
      */
     private sayEscortFallen(escortId: string, say: (key: string, params?: LogParams) => void): void {
         const missionId = escortId.slice('escort-'.length);
+        DungeonScene.jobs(this).escortFell(missionId);
         const job = this.guardJob(missionId);
         if (!job) say('dungeon.log.mission.escort-fallen');
         else if (!this.missionDone(missionId)) say('dungeon.log.mission.guard-failed', { name: job.client });
@@ -14811,8 +14945,12 @@ export class DungeonScene extends BaseScene {
      * settlement, "Leave the dungeon?" included.
      */
     private arriveWithEscort(missionId: string): void {
-        if (this.session.isActive()) this.pendingEscortCompletions.push(missionId);
-        else this.settleEscortCompletion(missionId);
+        if (this.session.isActive()) {
+            DungeonScene.jobs(this).escortArrived(missionId);
+            this.pendingEscortCompletions.push(missionId);
+        } else {
+            this.settleEscortCompletion(missionId);
+        }
     }
 
     /**
@@ -15093,6 +15231,7 @@ export class DungeonScene extends BaseScene {
         // A bodyguard job's client felled by the blow that felled its
         // attacker: on its feet again, it has nothing left to be guarded from.
         const missionId = ally.id.slice('escort-'.length);
+        DungeonScene.jobs(this).escortRose(missionId);
         if (this.guardJob(missionId) && this.floorObjectiveIds.has(missionId) && !this.attackerStands(missionId)) {
             this.attackerDown(missionId);
         }
@@ -16502,13 +16641,14 @@ export class DungeonScene extends BaseScene {
     private async spawnFloorEncounterEnemy(def: FloorEncounterDef, id: string, tile: GridPosition): Promise<boolean> {
         const engine = this.turnEngine;
         if (!engine || !this.entityGrid) return false;
+        const level = Math.min(100, this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) + BALANCE.storyMiniBossLevelBonus);
+        this.storyFoe = { species: def.species, level };
         const carried = engine.getAllEnemies().find(e => e.id === id);
         if (carried) {
             carried.isBoss = true;
             if (carried instanceof EnemyEntity) carried.showNameplate();
             return true;
         }
-        const level = Math.min(100, this.run.enemyLevelFor(this.dungeonTurnStore.floorNumber()) + BALANCE.storyMiniBossLevelBonus);
         const moves = await getDefaultMoveset(def.species, level);
         const sprite = getPMDSpriteInfo(def.species);
         // Its fight set, plus every one-shot its scene's `{ anim }` names on

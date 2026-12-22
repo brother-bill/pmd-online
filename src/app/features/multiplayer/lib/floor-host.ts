@@ -254,6 +254,19 @@ export class FloorHost {
         this.nextSeq = seq + 1;
     }
 
+    /**
+     * Is `from` near enough to `at` to be given what lies there? A drop's own
+     * rule and tolerance (`dropReach`), so a player whose last steps the host
+     * has not taken yet keeps the pickup. The host's own claims are its own
+     * simulation's (a wild's pickup, a trap or a blast anywhere on the
+     * floor) and are not measured.
+     */
+    private reachesItem(state: FloorSimState, from: string, at: GridPos): boolean {
+        if (from === state.hostId) return true;
+        const claimant = state.peers[from];
+        return claimant !== undefined && chebyshev(claimant.pos, at) <= this.dropReach();
+    }
+
     private emit(body: FloorEventBody): FloorEvent {
         return { seq: this.nextSeq++, floor: this.floor, body };
     }
@@ -639,6 +652,20 @@ export class FloorHost {
                 //
                 // Claims ride along a move; they don't spend an action.
                 const existing = floorItemAt(state, intent.at);
+                // Nobody has it yet, and the claimant stands nowhere near it
+                // (doc 100 §4.8). The item stays on every floor, which is
+                // what `outOfReach` tells them: nobody took it.
+                if (existing?.by === undefined && !this.reachesItem(state, from, intent.at)) {
+                    return [
+                        this.emit({
+                            kind: 'itemClaimRejected',
+                            peerId: from,
+                            at: intent.at,
+                            itemKey: intent.itemKey,
+                            outOfReach: true,
+                        }),
+                    ];
+                }
                 const missionClaim = intent.missionId !== undefined || existing?.missionId !== undefined;
                 const validMissionClaim =
                     intent.missionId !== undefined &&
@@ -816,14 +843,15 @@ export class FloorHost {
                 // are owner-idempotent.
                 if (!(state.missionIds ?? []).includes(intent.missionId)) return [];
                 if ((state.completedMissions ?? []).includes(intent.missionId)) return [];
-                // A bodyguard job needs its client standing and its attacker
-                // beaten (the KO is always reported ahead of this). The second
-                // is for a peer that could not place the attacker and reports
-                // the arrival, while everybody else is still fighting it.
+                // An outlaw still on its feet is no finished job (the KO is
+                // always reported ahead of this). A bodyguard job's attacker
+                // is one too, for a peer that could not place it and reports
+                // the arrival while everybody else is still fighting it; and
+                // that job needs its client standing.
                 const guarded = guardedClient(state, intent.missionId);
                 const attackerId = `${OUTLAW_PREFIX}${intent.missionId}`;
                 if (guarded?.down) return [];
-                if (guarded && state.enemies?.[attackerId] && !isEnemyDefeated(state, attackerId)) return [];
+                if (state.enemies?.[attackerId] && !isEnemyDefeated(state, attackerId)) return [];
                 return [
                     this.emit({
                         kind: 'missionCompleted',

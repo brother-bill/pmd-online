@@ -92,6 +92,23 @@ describe('turnInSummary (doc 82 §8)', () => {
         expect(summary.total).toEqual({ money: 200, rp: 30 });
     });
 
+    it("says what the server says the vault was paid, or why it was not (doc 100 §6)", () => {
+        const hard: Mission = { ...FIND, difficulty: MARKET_CONFIG.postCreditItemDifficulty as Mission['difficulty'] };
+        const line = (mission: Mission, extra: Partial<TurnInPaid>) =>
+            turnInSummary([{ doc: docOf(mission), outcome: paid(mission, extra) }], instant)!.rows[0].lines.slice(1);
+
+        expect(line(FIND, { vaultCredited: true, postCredit: { paid: 77, reason: null } })).toEqual([
+            { text: 'story.board.vault-credit {"poke":77}' },
+        ]);
+        expect(line(hard, { vaultCredited: true, postCredit: { paid: 77, reason: null } })).toEqual([
+            { text: 'story.board.vault-credit-item {"poke":77}' },
+        ]);
+        expect(line(FIND, { postCredit: { paid: 0, reason: 'daily-cap' } })).toEqual([
+            { text: 'story.board.no-credit.daily-cap' },
+        ]);
+        expect(line(FIND, { postCredit: { paid: 0, reason: 'some-later-reason' } })).toEqual([]);
+    });
+
     it('says nothing of a rescued Pokémon who will ask to join: it asks after the summary (board-recruit.ts)', () => {
         const rescue: Mission = { ...FIND, id: 'daily-2026-12-17-4', type: 'rescue', target: 'Togepi', reward: { money: 90, rp: 10 } };
         const recruit = { missionId: rescue.id, species: 'Togepi', level: 7 };

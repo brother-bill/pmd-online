@@ -1567,6 +1567,16 @@ describe('BulletinBoardDialogComponent', () => {
         );
     });
 
+    it.each<[string, RescueJob['postCredit'], string]>([
+        ['what it paid', { paid: 750, reason: null }, enInstant('story.board.vault-credit', { poke: 750 })],
+        ['why it paid nothing', { paid: 0, reason: 'pair-cap' }, enInstant('story.board.no-credit.pair-cap')],
+        ['nothing, from an older server', undefined, ''],
+    ])('says of the vault after a rescue turned in at the board (doc 100 §6): %s', async (_case, postCredit, line) => {
+        const r = await turnInConfirmed(rescueJob({ status: 'rescued', postCredit }), 'full');
+        if (line) expect(r.notice.endsWith(` ${line}`)).toBe(true);
+        else expect(r.notice).not.toMatch(/vault|Post credit/);
+    });
+
     it("pays an older server's completion (no rewardWon) in full, and names what it paid", async () => {
         const old = rescueJob({ status: 'rescued', rewardItemId: 'joy_seed' });
         const r = await turnInConfirmed(old, 'full');

@@ -1309,8 +1309,13 @@ export type FloorEventBody =
      * on the wire, so that client kept the item it had already put in its
      * bag — which is how a thrown gift could be picked up twice, once by the
      * friend it was for and once by the thrower (owner report 2026-09-21).
+     *
+     * `outOfReach`: nobody took the item, the claimant was too far from it
+     * (doc 100 §4.8). The pickup is rolled back and the item stays on every
+     * floor. A build from before the field retires the tile, as it does for
+     * a lost race.
      */
-    | { kind: 'itemClaimRejected'; peerId: string; at: GridPos; itemKey: string }
+    | { kind: 'itemClaimRejected'; peerId: string; at: GridPos; itemKey: string; outOfReach?: true }
     /** Somebody robbed the floor's shop: every client turns its Kecleons
      *  hostile, and the host pours the wave in via enemyReinforced. */
     | { kind: 'shopTurnedHostile'; byPeerId: string; value?: number }

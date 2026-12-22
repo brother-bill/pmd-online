@@ -263,6 +263,17 @@ describe('gateDetail', () => {
                 moves: BALANCE.pitRest.movesPerRun,
             }),
         );
+        // Off, the gate promises no rest floor.
+        const pitRest: { enabled: boolean } = BALANCE.pitRest;
+        const shipped = pitRest.enabled;
+        try {
+            pitRest.enabled = false;
+            const off = entryInfo(infoContext(), { kind: 'pit' }).rules;
+            expect(off).toEqual(pitDetail.rules.filter(rule => !rule.includes('rest floor')));
+            expect(off).toHaveLength(pitDetail.rules.length - 1);
+        } finally {
+            pitRest.enabled = shipped;
+        }
 
         const raidDetail = gateDetail({
             t,

@@ -1,7 +1,7 @@
 import type { Mission } from '@singularity/pmd-contracts';
 import { getStoryQuest } from '../../../../story/config/story-quests';
 import { missionTitle, type MissionTitleText } from '../../../lib/missions/mission-title';
-import { eggReceiptLine, vaultCreditLine } from '../../../lib/missions/turn-in-lines';
+import { eggReceiptLine, turnInCreditLine } from '../../../lib/missions/turn-in-lines';
 import type { BatchTurnIn } from '../../../services/mission-turn-in/mission-turn-in.service';
 
 /** One sentence of a row, and the items it names, whose pictures are drawn beside it. */
@@ -32,7 +32,8 @@ export interface TurnInSummaryData {
  * taken (`already-turned-in`, which pays nothing here and needs no word).
  *
  * - A paid job: its money and rank points, its items (the job's own, a
- *   top-rank notice's treasure or Dust), the Egg's outcome and the vault credit.
+ *   top-rank notice's treasure or Dust), the Egg's outcome and the vault credit
+ *   (or why there was none, when the server says).
  *   A rescued Pokémon who asks to join (`board-recruit.ts`) is not here:
  *   it asks after this summary and the rank-ups.
  * - An expired daily job: that it expired and paid nothing.
@@ -68,7 +69,7 @@ export function turnInSummary(results: readonly BatchTurnIn[], t: MissionTitleTe
                     });
                 }
                 lines.push({ text: eggReceiptLine(outcome.payment.egg, t) });
-                if (outcome.vaultCredited) lines.push({ text: vaultCreditLine(outcome.mission, t) });
+                lines.push({ text: turnInCreditLine(outcome, t) });
                 rows.push({ title, lines: lines.filter(line => line.text !== ''), paid: true });
                 continue;
             }

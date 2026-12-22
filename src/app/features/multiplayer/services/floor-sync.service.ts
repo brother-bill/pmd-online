@@ -1136,6 +1136,12 @@ export class FloorSyncService {
 
     /** Scene callback: another peer's optimistic claim beat ours — roll back. */
     onClaimRejected?: (at: GridPos, itemKey: string, count: number) => void;
+    /**
+     * The host found us too far from an item we picked up, and nobody has it
+     * (doc 100 §4.8): undo the pickup and leave the item on the floor.
+     * `kept`: it went into our bag or a hand (`claimItem`'s `kept`).
+     */
+    onClaimOutOfReach?: (at: GridPos, itemKey: string, count: number, kept: boolean) => void;
     /** Scene callback: a tile's item is spent (somebody else claimed it) —
      *  take it off OUR floor so it can never be offered a second time. */
     onPeerClaimedItem?: (at: GridPos, itemKey: string) => void;
@@ -1711,6 +1717,11 @@ export class FloorSyncService {
     selfSharedPos(): GridPos | null {
         const pos = this.state?.peers[this.session.selfId]?.pos;
         return pos ? { ...pos } : null;
+    }
+
+    /** Where the shared floor has every member of the party, us included. */
+    memberTiles(): GridPos[] {
+        return Object.values(this.state?.peers ?? {}).map(peer => ({ ...peer.pos }));
     }
 
     /** A teammate's host-ordered tile — collision mirrors read this, not presence. */
@@ -3938,7 +3949,21 @@ export class FloorSyncService {
             }
         }
 
-        if (event.body.kind === 'itemClaimRejected') {
+        const stillLies = event.body.kind === 'itemClaimRejected' && event.body.outOfReach === true &&
+            !isItemClaimed(this.state, event.body.at);
+        if (event.body.kind === 'itemClaimRejected' && stillLies) {
+            // Too far away, and nobody has it: only the claimant has
+            // anything to undo, and the item stays on every floor.
+            if (event.body.peerId === this.session.selfId) {
+                const key = tileKey(event.body.at);
+                const pending = this.pendingClaims.get(key);
+                if (pending !== undefined) {
+                    mplog('resync', 'claim out of reach — putting the pickup back at', event.body.at);
+                    this.pendingClaims.delete(key);
+                    this.onClaimOutOfReach?.(event.body.at, pending.itemKey, pending.count, pending.kept);
+                }
+            }
+        } else if (event.body.kind === 'itemClaimRejected') {
             // Our claim lost — un-bank the pickup we already applied
             // locally. Rolled back against the PENDING record, never the
             // event: the event says which tile, only we know how big the

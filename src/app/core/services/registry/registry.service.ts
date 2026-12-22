@@ -19,6 +19,7 @@ import {
     MintResponseSchema,
     ReleaseResponseSchema,
     pmdRegister,
+    type PostCredit,
     type PrizeSource,
     type RegisteredPokemon,
     type RunEntryKind,
@@ -652,11 +653,16 @@ export class RegistryService {
      * written the roster entry. On success the entry's id is REWRITTEN to the
      * register's uuid (cast anchors follow) and the seal is set; otherwise the
      * request waits in `pendingRegistrations`.
+     *
+     * `onPostCredit` hears what a raid claim paid into the Post Vault (doc 100
+     * §6), when this ask's own answer says. It is not called for an older
+     * server, a replay (which pays nothing again), or a claim that waits.
      */
     async register(
         entry: PmdRosterEntry,
         origin: RosterOrigin,
         context: RegistrationContext = {},
+        onPostCredit?: (credit: PostCredit) => void,
     ): Promise<PmdRosterEntry> {
         // The backend only mints these origins. Local recruits remain playable
         // without a seal; do not invent a generic mint or queue a known 404.
@@ -669,7 +675,8 @@ export class RegistryService {
         // mid-deploy, and the queue is what the offline promise is made of.
         // The DRAIN is where "forever" lives, so that is where a second
         // refusal retires it — see `drain()`.
-        const { receipt, body } = await this.postRegistration(queued);
+        const { receipt, body, postCredit } = await this.postRegistration(queued);
+        if (postCredit) onPostCredit?.(postCredit);
         if (!receipt) {
             await this.queueRegistration({ ...queued, body });
             return entry;
@@ -693,7 +700,7 @@ export class RegistryService {
     private async postRegistration(
         queued: QueuedRegistration,
         pacing?: Pacing,
-    ): Promise<{ verdict: WriteVerdict; receipt?: RegistrationReceipt; body: RegistrationRequest }> {
+    ): Promise<{ verdict: WriteVerdict; receipt?: RegistrationReceipt; postCredit?: PostCredit; body: RegistrationRequest }> {
         let body = queued.body;
         const contextKey = `registration:${body.localId}`;
         if (body.origin === 'raid' && !body.weekKey) {
@@ -715,7 +722,7 @@ export class RegistryService {
             const answer = await this.mint(body, pacing);
             if (answer.verdict !== 'taken') {
                 if (answer.verdict === 'ok') this.setFailure(contextKey, null);
-                return { verdict: answer.verdict, receipt: answer.receipt, body };
+                return { verdict: answer.verdict, receipt: answer.receipt, postCredit: answer.postCredit, body };
             }
             if (body.origin !== 'quiz' || !body.nature) {
                 this.setFailure(contextKey, { key: 'story.register.sync.already_filed' });
@@ -740,7 +747,7 @@ export class RegistryService {
     private async mint(
         body: RegistrationRequest,
         pacing?: Pacing,
-    ): Promise<{ verdict: WriteVerdict | 'taken'; receipt?: RegistrationReceipt }> {
+    ): Promise<{ verdict: WriteVerdict | 'taken'; receipt?: RegistrationReceipt; postCredit?: PostCredit }> {
         const { origin, species, nature, weekKey } = body;
         const path =
             origin === 'quiz'
@@ -804,6 +811,7 @@ export class RegistryService {
             return {
                 verdict: 'ok',
                 receipt: { localId: body.localId, id: pokemon.id, registeredAt: pokemon.createdAt },
+                postCredit: parsed.data.alreadyMinted ? undefined : parsed.data.postCredit,
             };
         }
         // The register already holds a row for this acquisition (the nature,

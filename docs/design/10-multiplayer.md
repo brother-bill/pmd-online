@@ -241,6 +241,53 @@ worth nothing to anybody else.
   The host's own kill reads it too (its own strike is ordered inline). A
   defeat with no `regularOnly` (an older host) pays in full.
 
+- **A foe pays what this floor could hold (doc 100 §4.8, #7153).** Each
+  client checks the foe against its own floor before it takes the EXP
+  (`partyFoeWorth`): its spawn table at the levels the spawner gives there
+  (a Monster House, a trap's summons and a reinforcement draw from it; the
+  Pit and a raid have ramps of their own), this floor's outlaws, a Kecleon
+  shop's, a story mini-boss, and on a boss floor the fight's own bodies. A
+  higher level pays as the highest one that fits, and a species the floor
+  cannot hold pays nothing. It applies to our own kill too: a host that took
+  the floor over fells foes another game placed.
+
+### §2.3 A job is done when its owner's game saw it done (doc 100 §4.8, #7153)
+
+The host orders `missionCompleted` once and every client follows it. For a
+job of ours that order writes our save, and a rescue is reported to the
+server, so the owner's own game checks it first (`partySaysJobDone`,
+`lib/missions/job-evidence.ts`). What counts is what the shared floor shows,
+whoever did it:
+
+| Job | Seen done when, on its own floor |
+|---|---|
+| Rescue, delivery | a member stood within `BALANCE.partyJobs.clientReachTiles` of the client, or our own leader satisfied it |
+| Outlaw | the shared floor has the outlaw down |
+| Bodyguard | the attacker is down (or nobody could place one) and the client did not fall |
+| Escort | our own game brought the client to its floor |
+| Treasure hunt | the teammate the floor gave the box to is off its floor |
+| Find an item | never by report: it is done by carrying the item out |
+
+- **Not confirmed is not refused.** The job stays accepted, its client stays
+  on our floor, and the scene asks again every frame. It settles as soon as
+  our leader or a teammate meets the objective, although the host orders a job
+  only once.
+- **A late joiner** is paid for what the floor it adopts shows (an outlaw
+  down, a teammate still beside the client). A rescue it never saw stays open
+  and can be finished there.
+- **A new host** changes nothing: the marks are each client's own memory.
+- The host refuses a completion while that job's outlaw still stands.
+
+### §2.4 A floor item goes to somebody within reach (doc 100 §4.8, #7153)
+
+The host measures a `claimItem` as it measures a `dropItem`: from the
+claimant's shared tile, with a throw's range as the tolerance
+(`FloorHost.reachesItem`). Claims arrive behind the steps that led to them, so
+a lagging player keeps the pickup. Too far is `itemClaimRejected` with
+`outOfReach`: the claimant's pickup is undone and the item stays on every
+floor, where a lost race retires the tile. The host's own claims are its
+simulation's and are not measured.
+
 Known accepted gaps (revisit when touched): mid-run wild recruits exist
 only on the recruiting client, the one whose leader landed the KO, whether
 its own engine resolved the strike or the floor host did and ordered the
