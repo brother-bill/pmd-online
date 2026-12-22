@@ -547,7 +547,8 @@ app-full-view {
 //                       CSS px (UI_TEXT_FLOOR_PX); 0 everywhere else, so a
 //                       desktop is untouched. A pane's small text floors
 //                       against it: `max(var(--ui-text-floor, 0px),
-//                       calc(10px * var(--ui-font-scale, 1)))`.
+//                       calc(10px * var(--ui-font-scale, 1)))`. The band
+//                       sheet sets its own, 14px (pmd-menu-panel.scss).
 //
 // The owner's trade, noted in the audit: bigger text and targets mean more
 // scrolling in the dense dialogs. ui-scale.config.spec.ts holds every pane
@@ -1289,7 +1290,9 @@ textarea {
 // Types that hold no typed text are left out (a checkbox is a 1.1em glyph):
 // typed-text.ts's NON_TEXT_INPUT_TYPES, which ui-scale.config.spec.ts holds
 // this list to.
-// What resets a zoom that happens anyway: `provideFocusZoomReset`.
+// What resets a zoom that happens anyway: `provideFocusZoomReset`. What puts
+// back the page scroll iOS leaves after the keyboard closes (html and body
+// above are `overflow: hidden`, so the player cannot): `provideViewportScrollPin`.
 @media (any-pointer: coarse) {
     input:not(
             [type='checkbox'],

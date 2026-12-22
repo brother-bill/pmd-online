@@ -57,6 +57,11 @@ export function isTownUsable(itemId: string): boolean {
     return townUseKind(getItemDef(itemId)) !== null;
 }
 
+/** The registry's English name, for a caller with no language to hand. */
+function englishItemName(itemId: string): string {
+    return getItemDef(itemId)?.name ?? itemId;
+}
+
 /** Is this a held item, which town gives to a Pokémon to hold rather than uses? */
 export function isTownGiveable(itemId: string): boolean {
     return townUseKind(getItemDef(itemId)) === 'give';
@@ -105,6 +110,8 @@ export interface TownUseRow {
  * the cap too, and the rule is the same here. `qty` is how many a press
  * feeds; above one, a Gummi row says where that many takes the IQ (and a
  * feed stops at the cap, `planGummiFeed`).
+ *
+ * `itemName` names the items `evolutionNotes` lists.
  */
 export function townUseRows(
     def: ItemDef,
@@ -112,6 +119,7 @@ export function townUseRows(
     gainFor: (entry: PmdRosterEntry) => number,
     learnable: TmLearnability = {},
     qty = 1,
+    itemName: (itemId: string) => string = englishItemName,
 ): TownUseRow[] {
     const effect = def.effect;
     return townUseOrder(roster).map(entry => {
@@ -129,7 +137,7 @@ export function townUseRows(
             return { ...base, fact, refused: disabled };
         }
         if (townUseKind(def) === 'give') {
-            return { ...base, ...holdFact(def, entry), evolution: evolutionNotes(def, entry) };
+            return { ...base, ...holdFact(def, entry), evolution: evolutionNotes(def, entry, itemName) };
         }
         const iq = entry.iq ?? 0;
         const gain = gainFor(entry);
@@ -154,8 +162,16 @@ export function townUseRows(
  * (an Eevee given the Ribbon: Sylveon now, Espeon and Umbreon at IQ 100),
  * or, when it opens none, the items this Pokémon does evolve with. Nothing
  * for a Pokémon whose evolutions take no item at all, or for any other item.
+ *
+ * Those items go into the line as one joined string, which nothing can
+ * translate afterwards, so the caller passes `itemName` in the player's
+ * language (the dialog does).
  */
-export function evolutionNotes(def: ItemDef, entry: PmdRosterEntry): LogLine[] {
+export function evolutionNotes(
+    def: ItemDef,
+    entry: PmdRosterEntry,
+    itemName: (itemId: string) => string = englishItemName,
+): LogLine[] {
     if (!def.evolutionItem && def.id !== LUMINOUS_RIBBON_ID) return [];
     const iq = entry.iq ?? 0;
     const fit = evolutionFitFor(entry.species, def.id, entry.level, iq, entry.moves, entry.gender);
@@ -171,7 +187,7 @@ export function evolutionNotes(def: ItemDef, entry: PmdRosterEntry): LogLine[] {
         );
     }
     if (notes.length === 0 && fit.otherItems.length > 0) {
-        const items = fit.otherItems.map(id => getItemDef(id)?.name ?? id).join(', ');
+        const items = fit.otherItems.map(itemName).join(', ');
         notes.push(logLine('story.town_use.fact.not_its_item', { items }));
     }
     return notes;

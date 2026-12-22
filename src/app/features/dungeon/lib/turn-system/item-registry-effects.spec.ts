@@ -9,7 +9,8 @@ vi.mock('phaser', async () =>
 );
 
 import { describe, expect, it } from 'vitest';
-import { ItemUseHandler, isSupportiveEffect } from './item-use-handler';
+import { isSupportiveEffect } from './item-throw-path';
+import { ItemUseHandler } from './item-use-handler';
 import { StatusEngine } from './status-engine';
 import { ITEM_REGISTRY, KEEPSAKE_ITEMS, getItemDef, tmItemId } from '../../../../shared/config/item-registry';
 import type { ItemDef } from '../../../../shared/config/item-registry';

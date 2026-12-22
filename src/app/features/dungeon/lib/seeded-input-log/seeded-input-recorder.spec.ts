@@ -10,6 +10,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 import { DIR_ORDER } from '../../../../shared/lib/grid/grid-util';
+import { BAZAAR_STALLS } from '../../config/secret-bazaar.config';
 import type { EntityAction, EntityActionType } from '../turn-system/entity-types';
 import type { PlayerInput, PlayerYesNoPrompt } from '../turn-system/player-input';
 import { SeededInputRecorder, seededLogEntryOf } from './seeded-input-recorder';
@@ -42,6 +43,7 @@ const ACTIONS: Readonly<Record<EntityActionType, EntityAction>> = {
     sellItem: { type: 'sellItem', itemKey: 'oran_berry' },
     wait: { type: 'wait' },
     megaEvolve: { type: 'megaEvolve' },
+    fish: { type: 'fish' },
     useMove: { type: 'useMove', direction: 'right', moveName: 'Teleport' },
     breakWall: { type: 'breakWall', targetPosition: { x: 9, y: 9 } },
 };
@@ -62,6 +64,8 @@ describe('seededLogEntryOf: what an accepted command keeps', () => {
             sellItem: { kind: 'action', type: 'sellItem', name: 'oran_berry' },
             wait: { kind: 'action', type: 'wait' },
             megaEvolve: { kind: 'action', type: 'megaEvolve' },
+            // A seeded run never offers Fish: not kept.
+            fish: null,
             useMove: { kind: 'action', type: 'useMove', direction: 'right', name: 'Teleport' },
             breakWall: { kind: 'action', type: 'breakWall', at: { x: 9, y: 9 } },
         });
@@ -76,11 +80,56 @@ describe('seededLogEntryOf: what an accepted command keeps', () => {
         expect(seededLogEntryOf(choice)).toEqual(choice);
     });
 
+    it('writes a Secret Bazaar answer: the stall and the offer taken there, or none', () => {
+        const bought: PlayerInput = { kind: 'choice', prompt: 'bazaar', stall: 'wares', offer: 'buy:oran_berry' };
+        const left: PlayerInput = { kind: 'choice', prompt: 'bazaar', stall: 'heal', offer: null };
+        expect(seededLogEntryOf(bought)).toEqual(bought);
+        expect(seededLogEntryOf(left)).toEqual(left);
+        const recorder = new SeededInputRecorder(KEY);
+        recorder.arrive(1, false);
+        recorder.hear(action({ type: 'move', direction: 'right' }));
+        recorder.hear(bought);
+        recorder.hear(left);
+        const log = recorder.log();
+        expect(log.names).toEqual(['buy:oran_berry']);
+        expect(log.stream).toBe('#1s2Z2.0Z0-');
+        const wire = EndSeededAttemptRequestSchema.parse(JSON.parse(JSON.stringify({ floor: 1, turns: 1, outcome: 'fainted', log })));
+        expect(wire.log && entries(wire.log)).toEqual([
+            { kind: 'floor', floor: 1 },
+            { kind: 'action', type: 'move', direction: 'right' },
+            bought,
+            left,
+        ]);
+    });
+
+    it('has a token for every stall the Secret Bazaar keeps', () => {
+        const recorder = new SeededInputRecorder(KEY);
+        recorder.arrive(1, false);
+        const visits = BAZAAR_STALLS.map(({ key }): PlayerInput => ({ kind: 'choice', prompt: 'bazaar', stall: key, offer: null }));
+        for (const visit of visits) recorder.hear(visit);
+        expect(entries(recorder.log()).slice(1)).toEqual(visits);
+    });
+
+    it('writes a Trawl pick: the item kept, or none', () => {
+        const kept: PlayerInput = { kind: 'choice', prompt: 'trawl', keep: 'oran_berry' };
+        const none: PlayerInput = { kind: 'choice', prompt: 'trawl', keep: null };
+        expect(seededLogEntryOf(kept)).toEqual(kept);
+        expect(seededLogEntryOf(none)).toEqual(none);
+        const recorder = new SeededInputRecorder(KEY);
+        recorder.arrive(1, false);
+        recorder.hear(kept);
+        recorder.hear(none);
+        recorder.hear(action({ type: 'move', direction: 'right' }));
+        expect(recorder.log().stream).toBe('#1T.0T-s2');
+        expect(SeededInputLogSchema.safeParse(recorder.log()).success).toBe(true);
+    });
+
     it('speaks the log\'s vocabulary: every action type, direction and prompt has its token', () => {
-        // Place (Discord 2026-12-17) is the one action type with no op yet:
-        // its op is a `@singularity/pmd-contracts` change, and the recorder
-        // drops it until then. Nothing else may join it.
-        const unlogged: readonly EntityActionType[] = ['placeItem'];
+        // Place (Discord 2026-12-17) has no op yet: its op is a
+        // `@singularity/pmd-contracts` change, and the recorder drops it
+        // until then. Fish needs none, because a seeded run never offers it
+        // (doc 27 §2.3). Nothing else may join them.
+        const unlogged: readonly EntityActionType[] = ['placeItem', 'fish'];
         expect(Object.keys(ACTIONS).filter(type => !unlogged.includes(type as EntityActionType)).sort())
             .toEqual(Object.keys(SEEDED_LOG_ACTION_OPS).sort());
         expect([...DIR_ORDER].sort()).toEqual([...SEEDED_LOG_DIRECTIONS].sort());

@@ -112,6 +112,19 @@ export type SetOutSection = 'requests' | 'wildlife' | 'rules';
         <p class="glance" data-set-out-glance>{{ d.glance }}</p>
         }
 
+        @if (d.kind === 'pit') {
+        <!-- The Pit's move picks (doc 97 §4): the dialog opens the picker. -->
+        <button
+            type="button"
+            libGameBtn
+            variant="secondary"
+            class="event-wiki pit-moves"
+            data-set-out-pit-moves
+            (click)="openPitMoves.emit()">
+            {{ t('set_out.pit_moves.open') }}
+        </button>
+        }
+
         @if (eventPanel(); as ev) {
         <!-- The selected event, explained (owner playtest 2026-11-21): its
              state and countdowns first, then what it is and why. The times
@@ -590,6 +603,10 @@ export type SetOutSection = 'requests' | 'wildlife' | 'rules';
                 padding: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
             }
 
+            .pit-moves {
+                margin-bottom: var(--ui-space-4);
+            }
+
             .place-requests {
                 list-style: none;
                 margin: 0 0 var(--ui-space-4);
@@ -723,6 +740,8 @@ export class SetOutDetailComponent {
     readonly openWiki = output<string>();
     /** The seeded panel's Friends board: which board to open. */
     readonly openSeededBoard = output<'daily' | 'weekly'>();
+    /** The Pit's "Choose Pit moves" was pressed. */
+    readonly openPitMoves = output<void>();
     /** Requests for this place (G4); shown only for a dungeon (`requestsShown`). */
     readonly requests = input<readonly PlaceRequest[]>([]);
     readonly requestsShown = input(false);

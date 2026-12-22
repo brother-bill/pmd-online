@@ -729,7 +729,8 @@ describe('wiki search', () => {
         // The Journal opened on its section; the field did not take focus.
         expect(document.activeElement?.id).toBe('recruitment');
 
-        type(fixture, field, 'Thick Fat');
+        // A word only the abilities page has: "Thick Fat" also meets the Thick Scarf's line of the exclusive items.
+        type(fixture, field, 'Overcoat');
         expect(status.textContent?.trim()).toBe('story.wiki.search.status.one');
         expect(links()).toHaveLength(1);
         const target = root.querySelector<HTMLElement>('#abilities')!;

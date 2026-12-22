@@ -1,7 +1,7 @@
 import type { HttpRequest } from '@angular/common/http';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
 import { WORLD_FRIENDS_TOKEN_TTL_S, type Friend } from '@singularity/pmd-contracts';
 import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
@@ -12,7 +12,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import type { ChatPayload } from '../lib/chat/chat-protocol';
 import { dmHistoryKey } from '../lib/dm/dm-history';
 import { FriendMessagesService, SETTING_FRIEND_MESSAGES } from './friend-messages.service';
-import { FriendsService } from './friends.service';
+import { FriendsService, type FriendsParting } from './friends.service';
 import { PartySessionService } from './party-session.service';
 
 /**
@@ -40,6 +40,7 @@ function harness(options: { signedIn?: boolean; enabled?: boolean; inWorld?: boo
     const dms: { to: string; payload: ChatPayload }[] = [];
     const session = {
         worldState,
+        inWorld: computed(() => worldState().state === 'in'),
         worldFriendsOnline,
         sendWorldFriends: vi.fn((token: string, open: boolean) => {
             if (worldState().state !== 'in') return false;
@@ -61,6 +62,7 @@ function harness(options: { signedIn?: boolean; enabled?: boolean; inWorld?: boo
             equal: (a, b) => JSON.stringify(a) === JSON.stringify(b),
         }),
         refreshIfStale: vi.fn(() => Promise.resolve()),
+        parted: new Subject<FriendsParting>(),
     };
     let settings: Record<string, string | number | boolean> = options.enabled ? { [SETTING_FRIEND_MESSAGES]: true } : {};
     const profiles = new Subject<PmdProfile>();
@@ -148,6 +150,71 @@ describe('FriendMessagesService (doc 84 §4)', () => {
             await h.welcome();
             expect(h.tokenAsks()).toBe(0);
             expect(h.frames).toEqual([]);
+        });
+    });
+
+    describe('what the Friends channel reads', () => {
+        it('is available only signed in, switched on and holding a world', async () => {
+            const h = harness({ enabled: true, inWorld: false });
+            await h.settle();
+            expect(h.service.available(), 'no world').toBe(false);
+            h.worldState.set({ state: 'in' });
+            expect(h.service.available()).toBe(true);
+            await h.service.setEnabled(false);
+            expect(h.service.available(), 'switched off').toBe(false);
+            await h.service.setEnabled(true);
+            h.signedIn.set(false);
+            expect(h.service.available(), 'signed out').toBe(false);
+        });
+
+        it('says which conversations are gone: a clear, an unfriend, another account', async () => {
+            const h = harness({ enabled: true });
+            await h.settle();
+            const gone: unknown[] = [];
+            h.service.cleared.subscribe(which => gone.push(which));
+            h.session.onWorldDm?.('42', QUICK);
+            h.session.onWorldDm?.('43', QUICK);
+            h.service.clearConversation(43);
+            h.list.set([friend(43)]);
+            await h.settle();
+            h.service.clearAll();
+            h.user.set({ id: 8, email: 'other@example.test' });
+            await h.settle();
+            expect(gone).toEqual([[43], [42], 'all', 'all']);
+        });
+    });
+
+    describe('an unfriend, a block or an unblock made here (doc 84 §4.4)', () => {
+        async function talkingToBoth() {
+            const h = harness({ enabled: true });
+            await h.settle();
+            h.session.onWorldDm?.('42', QUICK);
+            h.session.onWorldDm?.('43', QUICK);
+            return h;
+        }
+
+        it.each(['removed', 'blocked'] as const)('%s: their conversation goes at once, and nobody else\'s', async kind => {
+            const h = await talkingToBoth();
+            const gone: unknown[] = [];
+            h.service.cleared.subscribe(which => gone.push(which));
+            h.friendsService.parted.next({ userId: 42, kind });
+            expect(gone).toEqual([[42]]);
+            expect(h.service.conversation(42)).toEqual([]);
+            expect(h.service.conversation(43)).toHaveLength(1);
+        });
+
+        it.each([{ userId: 42, kind: 'blocked' }, { userId: null, kind: 'blocked' }, { userId: 99, kind: 'unblocked' }] as const)(
+            'the relay gets a token with the new block list: $kind $userId', async parting => {
+                const h = await talkingToBoth();
+                h.friendsService.parted.next(parting);
+                await h.settle();
+                expect(h.frames.map(f => f.token)).toEqual(['tok-1', 'tok-2']);
+            });
+
+        it('an unblock deletes nothing', async () => {
+            const h = await talkingToBoth();
+            h.friendsService.parted.next({ userId: 42, kind: 'unblocked' });
+            expect(h.service.conversation(42)).toHaveLength(1);
         });
     });
 
@@ -407,6 +474,18 @@ describe('FriendMessagesService (doc 84 §4)', () => {
         });
     });
 
+    it('with Team Talk off, a friend’s free text is neither kept nor announced, and Quick Chat still is', async () => {
+        const h = harness({ enabled: true });
+        await h.settle();
+        h.service.acceptsFreeText = () => false;
+        const heard: unknown[] = [];
+        h.service.received.subscribe(message => heard.push(message));
+        h.session.onWorldDm?.('42', TEXT);
+        h.session.onWorldDm?.('42', QUICK);
+        expect(h.service.conversation(42).map(line => line.k)).toEqual(['q']);
+        expect(heard).toHaveLength(1);
+    });
+
     describe('the local history', () => {
         it('is kept under pmd.dm.<userId>, never in the save, and another account reads none of it', async () => {
             const h = harness({ enabled: true });
@@ -466,7 +545,7 @@ function harnessEnabled(settings: Record<string, string | number | boolean>): bo
     TestBed.configureTestingModule({
         providers: [
             { provide: PartySessionService, useValue: { worldState: signal({ state: 'off' }), worldFriendsOnline: signal([]) } },
-            { provide: FriendsService, useValue: { friends: signal(null), friendIds: signal(null) } },
+            { provide: FriendsService, useValue: { friends: signal(null), friendIds: signal(null), parted: NEVER } },
             { provide: PmdAuthService, useValue: { user: signal(null), isSignedIn: signal(false), accountVersion: 1 } },
             { provide: SaveService, useValue: { profileChanges: () => profiles } },
             { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },

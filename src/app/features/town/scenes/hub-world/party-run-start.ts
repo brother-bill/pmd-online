@@ -7,6 +7,7 @@ import {
     conflictingStoryMissions,
 } from '../../../../shared/lib/mission-ledger/run-missions';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
+import { hasFloorBoosts, type FloorBoostOffer } from '../../../../shared/lib/items/exclusive-floor-boosts';
 import type { StoryDirectorService } from '../../../story/services/story-director.service';
 import type { GatheringLineService } from '../../services/gathering-line.service';
 import { storyRun } from '../../../story/config/story-runs.config';
@@ -15,7 +16,7 @@ export interface PartyRunStartDeps {
     session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart' | 'supportsPartyVotes'>;
     answer: Pick<MissionPlanAnswerService, 'acceptedMissions' | 'isCleared'>;
     run: Pick<DungeonRunService, 'runSeed' | 'runInstanceId' | 'setMissionPlan' | 'setHostFirstClear' | 'setPartyVotesEnabled'> &
-        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'seedRecord'>>;
+        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'coatSalt' | 'seedRecord' | 'floorBoosts'>>;
     /**
      * Story in a party (doc 68 §3.8): the boss beat this save plays on the
      * dungeon's boss floor, which the run start carries so every follower
@@ -35,6 +36,12 @@ export interface PartyRunStartDeps {
      * asked. Absent (a spec): nothing is shown.
      */
     gathering?: Pick<GatheringLineService, 'during'>;
+    /**
+     * Settle the run's floor boosts (doc 88 §8, EX-6d) from this save and
+     * what the members said they carry, before the run start names them.
+     * Absent on a rescue, whose floors are the fallen team's: no boost.
+     */
+    settleFloorBoosts?: (offers: readonly FloorBoostOffer[]) => Promise<void>;
 }
 
 /**
@@ -78,11 +85,13 @@ export async function startPartyRun(
     }
     const mine = await deps.answer.acceptedMissions(dungeonId);
     const collecting = deps.session.collectMissionOffers(dungeonId, mine);
-    const { offers, membersCleared } = await (deps.gathering ? deps.gathering.during(collecting) : collecting);
+    const { offers, membersCleared, floorOffers = [] } = await (deps.gathering ? deps.gathering.during(collecting) : collecting);
     const stories = conflictingStoryMissions(offers);
     const selected = stories.length > 1 ? await deps.chooseStory(stories) : undefined;
     const missionPlan = buildDungeonMissionPlan(dungeonId, offers, selected);
     const firstClear = !membersCleared || !(await deps.answer.isCleared(dungeonId));
+
+    await deps.settleFloorBoosts?.(floorOffers);
 
     deps.run.setMissionPlan(missionPlan);
     deps.run.setHostFirstClear(firstClear);
@@ -93,7 +102,7 @@ export async function startPartyRun(
     if (resume) extras.floor = resume.floor;
     // Every run rolls its own contents on the seed's layout
     // (`floor-contents.ts`); the starter's salt is the party's.
-    Object.assign(extras, saltExtras(deps.run));
+    Object.assign(extras, saltExtras(deps.run), floorBoostExtra(deps.run));
     // The run's public seed beside its layout seed (doc 87 §9.2.3): a
     // follower plays `runSeed` as it is and shares the party's seed line.
     const seeds = deps.run.seedRecord?.();
@@ -133,6 +142,8 @@ async function startPartyStoryRun(
     resume?: PartyRunResume,
 ): Promise<void> {
     const missionPlan = buildDungeonMissionPlan(runId, []);
+    // Nobody is asked here, so the floor boosts are the starter's own bag's.
+    await deps.settleFloorBoosts?.([]);
     deps.run.setMissionPlan(missionPlan);
     deps.run.setHostFirstClear(false);
     const partyVotesEnabled = deps.session.supportsPartyVotes();
@@ -140,7 +151,7 @@ async function startPartyStoryRun(
     const extras: Omit<RunStartPayload, 'dungeonId' | 'runSeed'> = { missionPlan, runId: deps.run.runInstanceId() };
     if (partyVotesEnabled) extras.partyVoteVersion = 1;
     if (resume) extras.floor = resume.floor;
-    Object.assign(extras, saltExtras(deps.run));
+    Object.assign(extras, saltExtras(deps.run), floorBoostExtra(deps.run));
     // No director (a spec): the run start says nothing of the story, as an
     // expedition's does not.
     if (deps.story?.dueBeat) {
@@ -167,4 +178,10 @@ export function saltExtras(
         ...(contentsSalt !== null ? { contentsSalt } : {}),
         ...(coatSalt !== null && coatSalt !== contentsSalt ? { coatSalt } : {}),
     };
+}
+
+/** The run start's word on the run's floor boosts (doc 88 §8, EX-6d); nothing when it has none. */
+export function floorBoostExtra(run: Partial<Pick<DungeonRunService, 'floorBoosts'>>): Pick<RunStartPayload, 'floorBoosts'> {
+    const floorBoosts = run.floorBoosts?.();
+    return floorBoosts && hasFloorBoosts(floorBoosts) ? { floorBoosts } : {};
 }

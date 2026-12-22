@@ -74,17 +74,18 @@ import { injectDialogData, provideDialog } from '../../../../../core/services/di
 import { CraftingService } from '../../../../../core/services/craft-bench/crafting.service';
 import { isFurniturePlaced, ownedCopies } from '../../../../../shared/lib/save-repair/transfer-recovery';
 import { rankForRp } from '../../../../dungeon/lib/progression';
-import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import {
     GARDEN_CAN_IDS,
-    ITEM_REGISTRY,
     WATERING_CAN_ID,
     describeItem,
     getItemDef,
 } from '../../../../../shared/config/item-registry';
+import { registryItemId } from '../../../../../shared/config/treasure-box.config';
 import { unlockedWildRows } from '../../../../../shared/lib/garden/garden';
 import { isWateringCan } from '../../../../../shared/lib/garden/garden-tend';
 import { PlantingGuideService } from '../../../../home/services/planting-guide.service';
@@ -138,7 +139,6 @@ import {
 
 interface BagRow {
     itemId: string;
-    name: string;
     qty: number;
     sellPrice: number;
     /** Stuck copies (doc 30 §1.4) — Kecleon won't buy those. */
@@ -1080,6 +1080,8 @@ export class KecleonShopDialogComponent {
     private readonly dialogs = inject(DialogService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly trans = inject(TranslateService);
+    /** Read by `t`, so every name and line follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
     private readonly injector = inject(Injector);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly document = inject(DOCUMENT);
@@ -1324,6 +1326,7 @@ export class KecleonShopDialogComponent {
     private readonly tmLearnersAsked = new Set<string>();
 
     protected t(key: string, params?: Record<string, string | number>): string {
+        this.language();
         return this.trans.instant(key, params) as string;
     }
 
@@ -1499,17 +1502,20 @@ export class KecleonShopDialogComponent {
             });
         }
         if (this.tab() === 'sell') {
-            return this.pricedBag().map(row => ({
-                key: row.itemId,
-                name: row.name,
-                qty: row.qty,
-                showQty: true,
-                price: row.sellPrice,
-                stickyQty: row.stickyQty,
-                action: this.t('story.market.action.sell'),
-                disabled: row.qty - row.stickyQty <= 0,
-                actionAria: this.t('story.shop.action.sell_aria', { item: row.name, price: row.sellPrice }),
-            }));
+            return this.pricedBag().map(row => {
+                const name = this.rowName(row.itemId);
+                return {
+                    key: row.itemId,
+                    name,
+                    qty: row.qty,
+                    showQty: true,
+                    price: row.sellPrice,
+                    stickyQty: row.stickyQty,
+                    action: this.t('story.market.action.sell'),
+                    disabled: row.qty - row.stickyQty <= 0,
+                    actionAria: this.t('story.shop.action.sell_aria', { item: name, price: row.sellPrice }),
+                };
+            });
         }
         const tab = this.tab();
         if (this.counter() === 'closed' || tab === 'closed') return [];
@@ -1656,7 +1662,7 @@ export class KecleonShopDialogComponent {
             label: this.panelLabel(row),
             title: row.name,
             sub: this.cellDetail(row),
-            description: this.describe(row.key),
+            ...this.describe(row.key),
             kind: this.t(wareKindKey(row.key)),
             note: this.learnerNote(row.key),
         };
@@ -2118,9 +2124,21 @@ export class KecleonShopDialogComponent {
      * has nothing to say about it — the pane says what KIND it is instead,
      * which is the thing a buyer is actually choosing between. Nor is the
      * Ground row: what it sells is the camp you are standing on, and the pane
-     * names the one you are standing on now.
+     * names the one you are standing on now. Only a registry description is
+     * English on every page, so only it says so.
      */
-    protected describe(key: string): string {
+    private describe(key: string): Pick<ItemShelfDetail, 'description' | 'descriptionLang' | 'descriptionEnd'> {
+        const own = this.describeOwn(key);
+        if (own !== null) return { description: own };
+        return {
+            description: describeItem(key),
+            descriptionLang: 'en',
+            descriptionEnd: this.pointsToTutor(key) ? this.t('story.shop.tm-tutor.info') : undefined,
+        };
+    }
+
+    /** The counter's own words for a ware the item registry does not describe; null for a registry item. */
+    private describeOwn(key: string): string | null {
         if (getEmoteDef(key)) return this.describeEmote(key);
         const piece = wardrobeWareAccessory(key);
         if (piece) {
@@ -2134,9 +2152,7 @@ export class KecleonShopDialogComponent {
                 ground: this.t(this.terrains.def().nameKey),
             });
         }
-        if (scrollWareRecipe(key)) return this.t('story.shop.workshop.scroll.info');
-        if (this.pointsToTutor(key)) return `${describeItem(key)} ${this.t('story.shop.tm-tutor.info')}`;
-        return describeItem(key);
+        return scrollWareRecipe(key) ? this.t('story.shop.workshop.scroll.info') : null;
     }
 
     /**
@@ -2397,10 +2413,11 @@ export class KecleonShopDialogComponent {
                 rows.map(r => (r.itemKey === entry.itemKey ? { ...r, qty: r.qty - 1 } : r)),
             );
         }
+        const item = this.rowName(entry.itemKey);
         this.notice.set(
             bundle > 1
-                ? this.t('story.shop.notice.bought_bundle', { item: entry.name, count: bundle })
-                : this.t('story.shop.notice.bought', { item: entry.name }),
+                ? this.t('story.shop.notice.bought_bundle', { item, count: bundle })
+                : this.t('story.shop.notice.bought', { item }),
         );
         await this.refresh();
     }
@@ -2624,7 +2641,11 @@ export class KecleonShopDialogComponent {
         this.notice.set(this.say('story.shop.refresh.done'));
     }
 
-    /** Emote and Wardrobe cells carry an id; everything else already carries a name. */
+    /**
+     * A cell's name in the player's language, from its id: the shelves are
+     * built by pure config that cannot translate, and the `name` on a stock
+     * row is the registry's English one.
+     */
     private rowName(itemKey: string): string {
         if (itemKey === TERRAIN_WARE_ID) {
             return this.t('story.home.terrain.ware.name');
@@ -2636,18 +2657,22 @@ export class KecleonShopDialogComponent {
         if (recipe) {
             const output = recipe.output.kind === 'accessory'
                 ? this.t(wardrobeKey(recipe.output.id))
-                : (ITEM_CONFIGS[recipe.output.id]?.name ?? recipe.output.id);
+                : this.itemName(recipe.output.id);
             return this.t('story.shop.workshop.scroll.name', { item: output });
         }
         const emote = getEmoteDef(itemKey);
-        return emote ? this.t(emote.nameKey) : (ITEM_CONFIGS[itemKey]?.name ?? itemKey);
+        return emote ? this.t(emote.nameKey) : this.itemName(itemKey);
+    }
+
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     protected readonly emptyBagMessage = this.t(SELL_EMPTY_KEYS[this.kind]);
 
     /** Which counter buys a given item back. */
     private sellableHere(itemId: string): boolean {
-        const item = ITEM_REGISTRY[itemId];
+        const item = getItemDef(itemId);
         if (this.kind === 'megas') return item?.megaStone === true;
         if (this.kind === 'tms') return item?.category === 'tm';
         if (this.kind === 'wares') return item?.category === 'furniture';
@@ -2681,7 +2706,7 @@ export class KecleonShopDialogComponent {
         if (!removed) return;
         await this.save.earnMoney(row.sellPrice);
         await this.recordSaleToShop(row.itemId, row.sellPrice);
-        this.notice.set(this.t('story.shop.notice.sold', { item: row.name, price: row.sellPrice }));
+        this.notice.set(this.t('story.shop.notice.sold', { item: this.rowName(row.itemId), price: row.sellPrice }));
         await this.refresh();
     }
 
@@ -2768,9 +2793,8 @@ export class KecleonShopDialogComponent {
                 .filter(entry => this.sellableHere(entry.itemId))
                 .map(entry => ({
                     itemId: entry.itemId,
-                    name: ITEM_CONFIGS[entry.itemId]?.name ?? entry.itemId,
                     qty: entry.qty,
-                    sellPrice: SHOP_PRICING[entry.itemId]?.sellPrice ?? 10,
+                    sellPrice: SHOP_PRICING[registryItemId(entry.itemId)]?.sellPrice ?? 10,
                     stickyQty: entry.stickyQty,
                 })),
         );

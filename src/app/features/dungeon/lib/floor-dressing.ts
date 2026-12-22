@@ -26,6 +26,7 @@ import { sealedStairsIndex } from '../../../shared/lib/dungeon-detour/dungeon-de
 import { BALANCE } from '../../../shared/config/balance.config';
 import { TrapType } from '../../../shared/config/trap-table';
 import { POKE_MONEY_ITEM_ID, getItemDef } from '../../../shared/config/item-registry';
+import { chebyshev } from '../../../shared/lib/grid/grid-util';
 import { hash32, mixSeed, unitHash } from '../../../shared/lib/util/rng';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import type { DungeonStateManager } from './dungeon-state';
@@ -150,7 +151,14 @@ export function bonusWonderTileSite(
     floorSeed: number,
     spawn: GridPosition,
 ): GridPosition | null {
-    const candidates: GridPosition[] = [];
+    const candidates = emptyRoomTiles(listTiles, spawn);
+    if (candidates.length === 0) return null;
+    return candidates[hash32(floorSeed ^ 0x7a11e5) % candidates.length];
+}
+
+/** The plain room tiles the generator put nothing on, the leader's spawn left out, scanned x-then-y (`bonusWonderTileSite`). */
+function emptyRoomTiles(listTiles: Tile[][], spawn: GridPosition): GridPosition[] {
+    const found: GridPosition[] = [];
     for (let x = 0; x < listTiles.length; x++) {
         for (let y = 0; y < listTiles[x].length; y++) {
             const tile = listTiles[x][y];
@@ -163,11 +171,42 @@ export function bonusWonderTileSite(
             const flags = tile.spawn_or_visibility_flags;
             if (flags.f_item || flags.f_trap || flags.f_stairs) continue;
             if (x === spawn.x && y === spawn.y) continue;
-            candidates.push({ x, y });
+            found.push({ x, y });
         }
     }
-    if (candidates.length === 0) return null;
-    return candidates[hash32(floorSeed ^ 0x7a11e5) % candidates.length];
+    return found;
+}
+
+/** The extra foes' own stream, so every other roll of the floor is spent as before. */
+const EXTRA_FOE_STREAM_SALT = 0x4e57f0;
+/** No extra foe arrives closer to the party's entrance than this many tiles. */
+const EXTRA_FOE_CLEARANCE = 5;
+
+/**
+ * Where the rest of a floor's opening wild Pokémon stand when it is stocked
+ * `scale` times over: the Pit floor below a rest floor (doc 97 §6,
+ * `pitFoeScale`). The generator marks a tile for each foe it wants, three or
+ * four on a Pit floor, so a higher `maxEnemiesPerFloor` would add nobody;
+ * these are empty room tiles picked off the floor seed on a stream of their
+ * own, the same on every client, clear of the party's entrance.
+ */
+export function extraFoeSites(
+    listTiles: Tile[][],
+    floorSeed: number,
+    spawn: GridPosition,
+    scale: number,
+): GridPosition[] {
+    const marked = listTiles.flat().filter(tile => tile.spawn_or_visibility_flags.f_monster).length;
+    const wanted = Math.round(Math.min(marked, BALANCE.maxEnemiesPerFloor) * (scale - 1));
+    const free = emptyRoomTiles(listTiles, spawn).filter(({ x, y }) =>
+        !listTiles[x][y].spawn_or_visibility_flags.f_monster &&
+        chebyshev({ x, y }, spawn) > EXTRA_FOE_CLEARANCE);
+    const rng = mulberry32(mixSeed(floorSeed, EXTRA_FOE_STREAM_SALT));
+    const sites: GridPosition[] = [];
+    while (sites.length < wanted && free.length > 0) {
+        sites.push(...free.splice(Math.floor(rng() * free.length), 1));
+    }
+    return sites;
 }
 
 /**

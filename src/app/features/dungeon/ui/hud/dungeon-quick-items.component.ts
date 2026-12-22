@@ -30,6 +30,7 @@ import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-ico
 import { PmdPagerDirective } from '../../../../shared/components/cursor-list/pmd-pager.directive';
 import { DragPage } from '../../../../shared/lib/input/drag-page';
 import { WheelPage } from '../../../../shared/lib/input/wheel-page';
+import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { HudAnnouncerService } from './hud-announcer.service';
 import {
@@ -542,6 +543,8 @@ export class DungeonQuickItemsComponent {
     private readonly bindings = inject(InputBindingsService);
     private readonly inputDevice = inject(InputDeviceService);
     private readonly trans = inject(TranslationService);
+    /** Read by `t()`, so everything it translates follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
     private readonly announcer = inject(HudAnnouncerService);
     private readonly layout = inject(PhoneLayoutService);
     private readonly cdr = inject(ChangeDetectorRef);
@@ -614,6 +617,7 @@ export class DungeonQuickItemsComponent {
     }
 
     protected t(key: string, params?: object): string {
+        this.language();
         return String(this.trans.instant(key, params));
     }
 
@@ -714,7 +718,8 @@ export class DungeonQuickItemsComponent {
         }
         const item = cell.item;
         if (cell.kind === 'spent' || item?.bagIndex == null) {
-            this.announcer.announce(this.t('dungeon.hud.items.none_left', { item: quickItemName(item?.itemKey ?? '') }));
+            const name = quickItemName(item?.itemKey ?? '', (key, params) => this.t(key, params));
+            this.announcer.announce(this.t('dungeon.hud.items.none_left', { item: name }));
             return;
         }
         this.use.emit({ slot: cell.slot, bagIndex: item.bagIndex });
@@ -858,6 +863,6 @@ export class DungeonQuickItemsComponent {
     protected cellLabel(cell: NonNullable<StripCell>): string {
         const t = (key: string, params?: object) => this.t(key, params);
         if (cell.kind === 'quick') return quickCellLabel(cell.cell, t, quickSlotKey(this.bindings, cell.cell.slot, t));
-        return this.t('dungeon.hud.items.slot_count', { item: quickItemName(cell.stack.itemKey), count: cell.stack.count });
+        return this.t('dungeon.hud.items.slot_count', { item: quickItemName(cell.stack.itemKey, t), count: cell.stack.count });
     }
 }

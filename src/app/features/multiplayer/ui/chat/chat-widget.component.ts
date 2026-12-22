@@ -17,6 +17,8 @@ import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
     createLibOverlay,
+    LibButtonToggleComponent,
+    LibButtonToggleGroupComponent,
     LibGameButtonDirective,
     LibGameCountComponent,
     LibGameDragHandleDirective,
@@ -35,10 +37,12 @@ import {
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatKeyboardComponent } from './chat-keyboard.component';
 import { ChatLineActionsComponent } from './chat-line-actions.component';
+import { ChatFriendPickerComponent } from './chat-friend-picker.component';
 import { CHAT_HELP_ID, CHAT_NO_PARTY_REASON_ID, ChatHelpComponent, type ChatReach } from './chat-help.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
+import { GAME_CLOCK } from '../../../../core/services/clock/game-clock';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
-import { ChatService } from '../../services/chat.service';
+import { ChatService, type ChatFriend } from '../../services/chat.service';
 import { PartySessionService } from '../../services/party-session.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { SceneService } from '../../../../core/services/scene/scene.service';
@@ -85,6 +89,7 @@ import { PhoneLayoutService } from '../../../dungeon/services/phone-layout/phone
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
+import { aprilFoolsTranslate } from '../../../../shared/lib/april-fools/april-fools';
 import { dungeonLogView, type DungeonLogView } from './dungeon-log-view';
 import { DungeonLogLineComponent } from './dungeon-log-line.component';
 import { ComposerHeightSizer, type ComposerState } from './chat-composer-height';
@@ -164,8 +169,11 @@ interface LivePlacedRect extends PlacedRect {
     readonly sized: boolean;
 }
 
-/** Quick Chat menu payload: a group drill-down or a sendable phrase. */
-type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
+/** Quick Chat menu payload: a group drill-down, a sendable phrase, or (a pad's way to it) a channel. */
+type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string } | { type: 'channel'; id: ChatChannel };
+
+/** The Quick Chat menu's channel page, beside the phrase groups' ids. */
+const QUICK_CHANNELS = 'channels';
 
 /**
  * The one chat key, and the one label for it.
@@ -291,6 +299,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         ChatKeyboardComponent,
         ChatHelpComponent,
         ChatLineActionsComponent,
+        ChatFriendPickerComponent,
+        LibButtonToggleComponent,
+        LibButtonToggleGroupComponent,
         DungeonLogLineComponent,
         RankBadgeComponent,
         NgTemplateOutlet,
@@ -330,22 +341,28 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  everything inside it for a screen reader — so the
                  badge cannot name itself and rowLabel says the tier
                  instead. Every other surface names the badge. -->
+            @if (!entry.direct) {
             <app-rank-badge
                 class="badge"
                 [rank]="rankBadge(entry)"
                 [decorative]="true" />
-            <!-- The line's channel in words (doc 84): Team or Town. Its
-                 colour repeats the word and carries nothing alone. -->
+            }
+            <!-- The line's channel in words (doc 84): Team, Town or Friends.
+                 Its colour repeats the word and carries nothing alone. -->
             @let channel = chat.channelOf(entry);
             @if (channel) {
             <span class="channel" [attr.data-channel]="channel">{{ t(channelKeys[channel]) }}</span>
             }
-            <span class="name">{{ entry.name }}</span>
+            <span class="name">{{ rowName(entry) }}</span>
             <span class="text">{{ entry.text || entry.glyph }}</span>
             @if (isMutedEntry(entry)) {
             <span class="mute-chip">{{ t('story.chat.mutedChip') }}</span>
             }
         </button>
+        @if (entry.direct?.undelivered) {
+        <!-- What the relay said, which is never why (doc 84 §4.2). -->
+        <p class="notice undelivered">{{ t('story.chat.friends.unreachable', { name: entry.direct.name }) }}</p>
+        }
         </ng-template>
 
         <!-- The widget's one surface, written once and rendered in one of two
@@ -404,23 +421,28 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  themselves, to move and size the panel. -->
             <div class="log-head">
                 <span class="log-title" aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
-                @if (chat.channelChoice()) {
-                <!-- Team / Town (doc 84 §3): only with a party AND a world,
-                     the one case with two rooms to say a line to. Its word
-                     opens its name (2.5.3), which says who hears the next
-                     line and what a press does. A press keeps focus where it
+                @if (chat.channelChoice() && !logOnly()) {
+                <!-- Team / Town / Friends (doc 84 §3, §4.3): only the ones
+                     there are, and only with two or more. A radio group:
+                     each option's word opens its name (2.5.3), which says
+                     who hears the next line. A press keeps focus where it
                      was, as the fold arrow's does, so a half-typed line
-                     survives a switch. -->
-                <button
-                    type="button"
-                    libGameBtn variant="secondary" class="channel-btn"
-                    [attr.data-channel]="chat.channel()"
-                    [attr.aria-label]="channelLabel()"
-                    [attr.title]="channelLabel()"
+                     survives a switch. A tab stop at rest as well (owner
+                     2026-12-09: the whole HUD can be tabbed through). -->
+                <lib-button-toggle-group
+                    class="channel-group"
+                    variant="game"
+                    [aria-label]="t('story.chat.channel.label')"
+                    [value]="chat.channel()"
                     (mousedown)="$event.preventDefault()"
-                    (click)="toggleChannel()">
-                    {{ t(channelKeys[chat.channel()]) }}
-                </button>
+                    (valueChange)="pickChannel($event)">
+                    @for (channel of chat.channels(); track channel) {
+                    <lib-button-toggle [value]="channel" [attr.data-channel]="channel" [attr.title]="channelSays(channel)">
+                        <span aria-hidden="true">{{ t(channelKeys[channel]) }}</span>
+                        <span class="sr-only">{{ channelSays(channel) }}</span>
+                    </lib-button-toggle>
+                    }
+                </lib-button-toggle-group>
                 }
                 @if (movable()) {
                 <!-- Move (#6128 item 1): beside the fold arrow. A drag moves
@@ -481,6 +503,19 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 </button>
                 }
             </div>
+            @if (friendsChannel() && chat.panelOpen() && chat.friend(); as friend) {
+            <!-- Who the line goes to, and the way to somebody else. -->
+            <button
+                type="button"
+                libGameBtn variant="secondary" class="friend-btn"
+                [attr.aria-expanded]="picking()"
+                [attr.aria-label]="friendLabel(friend)"
+                (mousedown)="$event.preventDefault()"
+                (click)="toggleFriendPicker()">
+                {{ t('story.chat.friends.to', { name: friend.name }) }}
+                <lib-game-count [count]="waitingElsewhere()" />
+            </button>
+            }
             @if (quickOpen()) {
             <lib-game-menu
                 class="quick-menu"
@@ -501,6 +536,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 (announce)="announcement.set($event)"
                 (handedOff)="onActionsHandedOff()" />
             } @else {
+            @if (picking()) {
+            <app-chat-friend-picker (picked)="onFriendPicked($event)" (back)="onPickerBack()" />
+            } @else {
             <div
                 #logBox
                 class="chat-log"
@@ -513,7 +551,26 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 (pmdPageTurn)="pageLog($event)"
                 (scroll)="onLogScroll($event)"
                 (keydown)="onLogKeydown($event)"
-                [attr.aria-label]="panelTitle()">
+                [attr.aria-label]="logLabel()">
+                @if (conversationShown()) {
+                <!-- The picked friend's conversation (doc 84 §4.4): what
+                     this device kept, then this session's lines, under the
+                     one thing to know about it. -->
+                @let talk = chat.conversation();
+                <p class="notice history-notice">{{ t('story.chat.friends.historyNotice') }}</p>
+                @if (talk.kept.length > 0) {
+                <p class="notice divider">{{ t('story.chat.friends.earlier') }}</p>
+                }
+                @for (entry of talk.kept; track lineKey(entry)) {
+                <ng-container [ngTemplateOutlet]="chatRow" [ngTemplateOutletContext]="{ $implicit: entry }" />
+                }
+                @if (talk.kept.length > 0 && talk.live.length > 0) {
+                <p class="notice divider">{{ t('story.chat.friends.now') }}</p>
+                }
+                @for (entry of talk.live; track lineKey(entry)) {
+                <ng-container [ngTemplateOutlet]="chatRow" [ngTemplateOutletContext]="{ $implicit: entry }" />
+                }
+                } @else {
                 @for (line of transcript(); track line.id) { @if (line.kind === 'dungeon') {
                 <!-- Doc 69 §5.2: the row, its tone glyph and the battle
                      log's colours are DungeonLogLineComponent's. -->
@@ -524,7 +581,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 } } @empty {
                 <p class="empty">{{ t(emptyKey()) }}</p>
                 }
+                }
             </div>
+            }
 
             <!-- The footer IS the chat input, resting or composing: at rest a
                  click, tap or focus on it opens the composer where it
@@ -532,9 +591,13 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  stop in both states (owner 2026-12-09), so Tab reaches the
                  field, and the field's focus opens the composer, as a click
                  does.
-                 A floor before chat unlocks has no footer at all (logOnly):
-                 the log is the whole panel there. -->
+                 The log alone (logOnly) has no chat input: before chat
+                 unlocks a line says so, and alone on a floor on a touch
+                 screen the row holds the one button that opens the log. -->
             @if (!logOnly()) {
+            @if (chat.friendsLost() && chat.panelOpen()) {
+            <p class="notice undelivered">{{ t('story.chat.friends.lost') }}</p>
+            }
             <div class="input-row">
                 <button type="button" libGameBtn variant="secondary" class="quick-btn"
                     [attr.title]="t('story.chat.quick')"
@@ -554,9 +617,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     [attr.aria-label]="pillLabel()"
                     [attr.title]="pillTitle()"
                     (click)="openPanel()">
-                    {{ t(reach() === 'world' && !worldTalk ? 'story.chat.world' : 'story.chat.teamtalk.offNotice') }}
+                    {{ t(quickOnly() ? 'story.chat.world' : 'story.chat.teamtalk.offNotice') }}
                 </button>
-                } @else if (reach() === 'world' && !worldTalk) {
+                } @else if (quickOnly()) {
                 <!-- In the world with no party and world talk off: strangers
                      hear Quick Chat and emotes, and free text needs a party
                      (doc 50 §10.4 A), so there is no field to type into — and
@@ -627,6 +690,20 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 </button>
                 }
             </div>
+            } @else if (soloLog()) {
+            <!-- Where the chat's own button stands: a stray tap here used to
+                 open the composer (player report, owner 2026-12-22), so
+                 alone on a floor it opens the log, as the corner arrow does.
+                 The composer is the dungeon Menu's Chat row. -->
+            <div class="input-row">
+                <button type="button" libGameBtn variant="secondary" class="log-open"
+                    [attr.aria-expanded]="cornerExpanded()"
+                    (mousedown)="$event.preventDefault()"
+                    (click)="onCornerPress()">
+                    <app-hud-icon name="chat" />
+                    {{ t(cornerExpanded() ? 'dungeon.hud.log.collapse' : 'dungeon.hud.log.open') }}
+                </button>
+            </div>
             } @else {
             <!-- Log-only: no footer, but one line saying when there will be
                  one, since chat is hidden until the guild induction and
@@ -635,7 +712,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             <p class="notice unlock-notice">{{ t('story.chat.unlockNotice') }}</p>
             }
 
-            @if (keyboardOpen() && canTalk() && chat.panelOpen()) {
+            @if (keyboardOpen() && canTalk() && chat.panelOpen() && !picking()) {
             <app-chat-keyboard [(text)]="draft" [disabled]="pickerBlocked()"
                 (send)="sendTeamTalk(draft())" />
             }
@@ -1012,6 +1089,16 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 white-space: normal;
             }
 
+            /* Alone on a floor on a touch screen: only as wide as its words,
+               so a stray thumb finds less of it than it did of the field. */
+            .log-open {
+                display: inline-flex;
+                align-items: center;
+                gap: 0.4em;
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
+                text-align: left;
+            }
+
             /* '.sr-only' is styles.scss's one global rule (every declaration
                '!important'), so it is not restated here. */
 
@@ -1195,6 +1282,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
 
             .log-head {
+                flex: none;
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
@@ -1209,19 +1297,34 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 text-transform: uppercase;
             }
 
-            /* Team / Town (doc 84): beside the fold arrow, its hit area the
-               24 CSS px floor (2.5.8). */
-            .channel-btn {
+            /* Team / Town / Friends (doc 84): beside the fold arrow, each
+               option's hit area the 24 CSS px floor (2.5.8). */
+            .channel-group {
                 margin-left: auto;
-                min-height: max(24px, 1.1em);
-                padding: 0 0.5em;
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
                 white-space: nowrap;
+                --lib-game-toggle-gap: 2px;
+                --lib-game-toggle-padding: 0 0.4em;
+                --lib-game-toggle-min-height: max(24px, 1.1em);
+                --lib-game-btn-font-size: 1em;
+                --lib-game-btn-line-height: 1;
+                --lib-game-btn-border-width: max(1px, 0.03em);
+                --lib-game-btn-radius: 0.25em;
+            }
+
+            /* Who a Friends line goes to. */
+            .friend-btn {
+                flex: none;
+                align-self: flex-start;
+                max-width: 100%;
+                min-height: 24px;
+                font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
+                overflow-wrap: anywhere;
             }
 
             /* A line's channel tag: the word, in the colour of its channel,
-               the two accents this log already draws text in (an ally's
-               name and a peer's, .who below). */
+               the accents this log already draws text in (an ally's name, a
+               peer's, and the key hint's gold for Friends). */
             .channel {
                 flex: none;
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
@@ -1230,6 +1333,18 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
 
             .channel[data-channel='team'] {
                 color: var(--pmd-ok);
+            }
+
+            .channel[data-channel='friends'] {
+                color: var(--pmd-gold);
+            }
+
+            .undelivered {
+                color: var(--pmd-warn);
+            }
+
+            .divider {
+                border-top: 1px solid var(--dhud-frame-soft);
             }
 
             /* The fold arrow, and on a desktop the Move and Resize handles
@@ -1340,6 +1455,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 .chat-panel .log-fold.lib-game-btn,
                 .chat-panel .quick-btn.lib-game-btn {
                     min-width: 44px;
+                }
+
+                .channel-group {
+                    --lib-game-toggle-min-height: 44px;
                 }
 
                 /* The footer's floor in 44px targets: Quick Chat's icon, the
@@ -1532,7 +1651,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                     max-height: var(--pmd-touch-dock-room, 48dvh);
                 }
 
-                .chat-panel.in-dock .chat-log {
+                /* Composing too: a friend's name and the 44px head over the
+                   log pushed the field out of a phone's panel (#7270). Not
+                   under the on-screen keyboard, whose panel scrolls. */
+                .chat-panel:not(.with-keyboard) .chat-log {
                     flex-shrink: 1;
                 }
             }
@@ -1710,13 +1832,13 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
              * arrow and the log's scrollbar were "overflowing ontop of each
              * other"). Up there it is out of the transcript's box entirely,
              * so the scrollbar keeps its whole track and the text its whole
-             * measure. Team / Town (doc 84) rides it too, just left of the
+             * measure. The channel switch (doc 84) rides it too, just left of the
              * arrow, in the arrow's own type size so the two read as one
              * strip, and on a desktop so do the handles (below). The head
              * ignores the pointer; each control takes it back.
              */
             .chat-panel.tabbed .log-fold,
-            .chat-panel.tabbed .channel-btn,
+            .chat-panel.tabbed .channel-group,
             .chat-panel.tabbed .log-handle {
                 position: absolute;
                 /* Half its own height up (its min-height, above), by 'top'
@@ -1731,12 +1853,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 right: design-em(14px);
             }
 
-            .chat-panel.tabbed .channel-btn {
+            .chat-panel.tabbed .channel-group {
                 right: calc(#{design-em(14px)} + max(24px, 1.1em) + #{design-em(6px)});
                 margin-left: 0;
-                display: inline-flex;
-                align-items: center;
-                line-height: 1;
             }
 
             .chat-panel.tabbed .chat-log {
@@ -1798,8 +1917,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
 
             /*
              * The strip with the handles: from the corner in, the Resize
-             * grip, the fold arrow, Move, Team/Town, each one button wide
-             * and a gap apart. Only on a desktop, so only in the dock's
+             * grip, the fold arrow and Move, each one button wide, then the
+             * channel switch, a gap apart. Only on a desktop, so only in the dock's
              * corner or floating (.tabbed).
              */
             .chat-panel .chat-move {
@@ -1819,7 +1938,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 right: calc(2 * max(24px, 1.1em) + #{design-em(12px)});
             }
 
-            .chat-panel.with-handles .channel-btn {
+            .chat-panel.with-handles .channel-group {
                 right: calc(3 * max(24px, 1.1em) + #{design-em(18px)});
             }
 
@@ -1863,10 +1982,12 @@ export class ChatWidgetComponent {
     protected readonly store = inject(DungeonTurnStore);
     private readonly scenes = inject(SceneService);
     private readonly trans = inject(TranslationService);
+    private readonly clock = inject(GAME_CLOCK);
     private readonly gamepad = inject(LibGamepadService);
     private readonly destroyRef = inject(DestroyRef);
 
     private readonly hubMenu = inject(HubMenuService);
+    private readonly injector = inject(Injector);
     private readonly enterClaim = inject(EnterClaimService);
     protected readonly draft = signal('');
     protected readonly keyboardOpen = signal(false);
@@ -1968,11 +2089,39 @@ export class ChatWidgetComponent {
      * Enter or SELECT into a composer, and no chat lines. Town and the
      * districts keep the Charter gate, so the induction still gives chat.
      * A party opens chat whatever the Charter says (`chatEnabled`), so a
-     * party floor is never log-only.
+     * party floor is never locked.
      */
-    protected readonly logOnly = computed(
+    private readonly chatLocked = computed(
         () => this.store.dungeonActive() && !this.chat.chatEnabled(),
     );
+
+    /** On a floor with no party, on a touch layout, with chat unlocked. */
+    private readonly soloTouchFloor = computed(
+        () =>
+            this.touch.isTouchDevice() &&
+            this.store.dungeonActive() &&
+            this.chat.chatEnabled() &&
+            !this.session.isActive(),
+    );
+
+    /**
+     * Alone on a floor, played by touch: the resting panel is the log and
+     * one button that opens it, with no field, Quick Chat or keyboard to
+     * press by accident (player report: "too often misclick"; owner
+     * 2026-12-22). The composer is still there, behind the dungeon Menu's
+     * Chat row (`FLOOR_CHAT`) and a friend's Message button, and once open
+     * it is the whole composer until it is closed, whatever is touched in it.
+     *
+     * A key or a pad button on the same device brings the footer back
+     * (`InputDeviceService`), so those players keep T, Enter and SELECT. A
+     * friend's or the town's line still lands in the log.
+     */
+    protected readonly soloLog = computed(
+        () => this.soloTouchFloor() && this.inputDevice.isTouch() && !this.chat.panelOpen(),
+    );
+
+    /** The panel is the dungeon log and nothing to write with: chat locked, or `soloLog`. */
+    protected readonly logOnly = computed(() => this.chatLocked() || this.soloLog());
 
     /**
      * The panel is the HUD dock's item (#3112) whenever it rests, and on a
@@ -2041,7 +2190,15 @@ export class ChatWidgetComponent {
 
     /** The Team Talk field is up: switched on, and not in a world that carries no free text. */
     protected readonly canTalk = computed(
-        () => this.chat.teamTalkOn() && (this.reach() !== 'world' || this.worldTalk),
+        () => this.chat.teamTalkOn() && !this.quickOnly(),
+    );
+
+    /**
+     * In the world with no party and world talk off: strangers hear Quick
+     * Chat and emotes only (doc 50 §10.4 A). A friend hears both.
+     */
+    protected readonly quickOnly = computed(
+        () => this.reach() === 'world' && !this.worldTalk && !this.friendsChannel(),
     );
 
     /** The empty log's line: what a first line would reach. */
@@ -2060,7 +2217,7 @@ export class ChatWidgetComponent {
               }[this.reach()],
     );
 
-    /** The Team / Town labels (doc 84), keyed by channel. */
+    /** The channels' words (doc 84), keyed by channel. */
     protected readonly channelKeys = CHAT_CHANNEL_KEYS;
 
     /** Talking on the Team channel: two rooms held, the party picked. */
@@ -2068,16 +2225,61 @@ export class ChatWidgetComponent {
         () => this.chat.channelChoice() && this.chat.channel() === 'team',
     );
 
+    /** Talking to one friend (doc 84 §4.3), or about to pick them. */
+    protected readonly friendsChannel = computed(() => this.chat.channel() === 'friends');
+
+    private readonly friendPicker = viewChild(ChatFriendPickerComponent);
+    /** The player asked for the picker with somebody already picked. */
+    private readonly pickerOpen = signal(false);
+    /** The friend picker stands where the log was: nobody picked yet, or the player changing who. */
+    protected readonly picking = computed(
+        () => this.chat.panelOpen() && this.friendsChannel() && (this.pickerOpen() || !this.chat.friend()),
+    );
+
     /**
-     * The toggle's name: the channel's word first (2.5.3), who hears the next
-     * line, and what a press switches to.
+     * The log shows the picked friend's conversation instead of the one
+     * transcript. Not on a floor at rest: there it is the battle log, which
+     * a fight cannot do without, a friend's new line tagged in among it.
      */
-    protected readonly channelLabel = computed(() => {
-        const now = this.chat.channel();
-        const next: ChatChannel = now === 'team' ? 'town' : 'team';
-        const reach = this.t(now === 'team' ? 'story.chat.channel.nowTeam' : 'story.chat.channel.nowTown');
-        return `${reach} ${this.t('story.chat.channel.switchTo', { channel: this.t(CHAT_CHANNEL_KEYS[next]) })}`;
+    protected readonly conversationShown = computed(
+        () =>
+            this.friendsChannel() &&
+            this.chat.friend() !== null &&
+            (this.chat.panelOpen() || !this.store.dungeonActive()),
+    );
+
+    /** The log's name: the panel's, or whose conversation it shows. */
+    protected readonly logLabel = computed(() => {
+        const friend = this.conversationShown() ? this.chat.friend() : null;
+        return friend ? this.t('story.chat.friends.with', { name: friend.name }) : this.panelTitle();
     });
+
+    /** Lines from friends other than the one picked, still unread: the friend button's count. */
+    protected readonly waitingElsewhere = computed(() => {
+        const waiting = this.chat.waiting();
+        const picked = this.chat.friend()?.userId;
+        return this.chat
+            .onlineFriends()
+            .reduce((sum, { userId }) => sum + (userId === picked ? 0 : (waiting.get(userId) ?? 0)), 0);
+    });
+
+    /** Who hears a line said on `channel`: its word first (2.5.3), an option's name and what a switch says. */
+    protected channelSays(channel: ChatChannel): string {
+        if (channel === 'team') return this.t('story.chat.channel.nowTeam');
+        if (channel === 'town') {
+            return this.t(this.session.isActive() ? 'story.chat.channel.nowTown' : 'story.chat.channel.nowTownAlone');
+        }
+        const friend = this.chat.friend();
+        return friend
+            ? this.t('story.chat.channel.nowFriends', { name: friend.name })
+            : this.t('story.chat.channel.nowFriendsPick');
+    }
+
+    protected friendLabel(friend: ChatFriend): string {
+        const label = this.t('story.chat.friends.toLabel', { name: friend.name });
+        const count = this.waitingElsewhere();
+        return count > 0 ? `${label} ${this.t('story.chat.friends.waiting', { count })}` : label;
+    }
 
     /**
      * The sender's rank badge. NAMED here (not decorative): a chat row shows
@@ -2142,6 +2344,8 @@ export class ChatWidgetComponent {
     protected readonly pillLabel = computed(() => {
         const unread = this.chat.unread();
         if (unread > 0) return this.t('story.chat.openUnread', { unread });
+        // On Friends nobody standing here hears it, whoever is around.
+        if (this.friendsChannel()) return this.t('story.chat.open');
         // Solo (and the world) carries the same one-liner the panel's
         // notice does, so "is there anyone to talk to?" is answerable
         // without opening anything.
@@ -2156,7 +2360,7 @@ export class ChatWidgetComponent {
      * clicked as well as after.
      */
     protected readonly pillTitle = computed(() => {
-        if (this.inParty()) return this.hintText();
+        if (this.inParty() || this.friendsChannel()) return this.hintText();
         const reach = this.t(this.reach() === 'world' ? this.worldNoticeKey : 'story.chat.solo');
         return `${reach} ${this.hintText()}`;
     });
@@ -2167,6 +2371,12 @@ export class ChatWidgetComponent {
      * the `aria-describedby` notice under it carries the rest.
      */
     protected readonly talkPlaceholder = computed(() => {
+        if (this.friendsChannel()) {
+            const friend = this.chat.friend();
+            return friend
+                ? this.t('story.chat.friends.placeholder', { name: friend.name })
+                : this.t('story.chat.friends.pickFirst');
+        }
         // On the Team channel (doc 84) only the party reads it.
         if (this.teamChannel()) return this.t('story.chat.teamtalk.placeholder');
         // In a world with world talk on, everyone standing here reads it.
@@ -2182,7 +2392,9 @@ export class ChatWidgetComponent {
      * "tap the bubble" wording instead of a keyboard the device lacks.
      */
     protected readonly hintText = computed(() => {
-        if (this.inputDevice.isTouch()) return this.t('story.chat.hintTouch');
+        if (this.inputDevice.isTouch()) {
+            return this.t(this.soloTouchFloor() ? 'story.chat.hintTouchFloor' : 'story.chat.hintTouch');
+        }
         const key = this.inputDevice.choose(CHAT_KEY_LABEL, 'SELECT');
         // Only where the key is actually ours — a hub that teaches "or
         // Enter" is teaching the dungeon gate (see enterOpensComposer).
@@ -2201,6 +2413,8 @@ export class ChatWidgetComponent {
     private logFoldShown = false;
     /** Whether a growing resize had the fold lifted the last time it was rendered. */
     private growShown = false;
+    /** Whose conversation the log showed the last time it was rendered; null for the one transcript. */
+    private talkShown: number | null = null;
 
     /**
      * True when the panel is shut, the log is folded, and nothing new has
@@ -2220,7 +2434,6 @@ export class ChatWidgetComponent {
     /** The newest line id the fade timer has already been restarted for. */
     private latestLineId = -1;
 
-    private readonly injector = inject(Injector);
     protected readonly quickOpen = signal(false);
     /** The line whose actions menu stands where the transcript was, or null (`openActions`). */
     protected readonly actionsFor = signal<ChatEntry | null>(null);
@@ -2230,6 +2443,13 @@ export class ChatWidgetComponent {
     protected readonly quickOptions = computed<LibGameMenuOption<QuickPick>[]>(() => {
         const unlocked = this.chat.unlockedPhraseIds();
         const group = this.quickGroup();
+        if (group === QUICK_CHANNELS) {
+            return this.chat.channels().map(id => ({
+                label: this.t(CHAT_CHANNEL_KEYS[id]),
+                ariaLabel: this.channelSays(id),
+                value: { type: 'channel', id },
+            }));
+        }
         if (group) {
             const def = QUICK_CHAT_GROUPS.find(g => g.id === group);
             if (!def) return [];
@@ -2259,6 +2479,14 @@ export class ChatWidgetComponent {
             options.push({
                 label: `${g.glyph} ${this.t(`story.chat.groups.${g.id}`)}`,
                 value: { type: 'group', id: g.id },
+            });
+        }
+        // A pad's way to the channel switch: the composer's d-pad belongs to
+        // this menu and the on-screen keyboard, never to the head.
+        if (this.chat.channelChoice() && this.inputDevice.device() === 'gamepad') {
+            options.push({
+                label: this.t('story.chat.channel.pick', { channel: this.t(CHAT_CHANNEL_KEYS[this.chat.channel()]) }),
+                value: { type: 'group', id: QUICK_CHANNELS },
             });
         }
         return options;
@@ -2296,14 +2524,14 @@ export class ChatWidgetComponent {
                         // only closes the plain log panel, and the help
                         // before it, the way Escape does
                         if (this.helpOpen()) this.closeHelp();
-                        else if (this.chat.panelOpen() && !this.quickOpen() && !this.actionsFor()) this.closePanel();
+                        else if (this.chat.panelOpen() && !this.quickOpen() && !this.actionsFor() && !this.picking()) this.closePanel();
                         break;
                 }
             });
 
         effect(() => {
             const lines = this.history.update(
-                this.logOnly() ? [] : this.chat.entries(),
+                this.chatLocked() ? [] : this.chat.entries(),
                 this.store.dungeonActive() ? this.store.messages() : [],
             );
             this.transcript.set(lines);
@@ -2340,6 +2568,13 @@ export class ChatWidgetComponent {
             const growing = this.resizeUnfolded();
             const grewOpen = growing && !this.growShown;
             this.growShown = growing;
+            // Another conversation in the box (doc 84 §4.3) opens on its
+            // newest line, whatever was being read before it.
+            const talk = this.conversationShown() ? (this.chat.friend()?.userId ?? null) : null;
+            if (talk !== null) this.chat.conversation();
+            const otherTalk = talk !== this.talkShown;
+            this.talkShown = talk;
+            if (otherTalk) this.followLatest = true;
             const box = this.logBox()?.nativeElement;
             if (!box) return;
             if (this.followLatest || grewOpen) box.scrollTop = box.scrollHeight;
@@ -2385,32 +2620,67 @@ export class ChatWidgetComponent {
             untracked(() => this.solvePlacement());
         });
 
+        // The picker and the log changing places, a friend going offline
+        // under the cursor or a channel going away removes what had focus:
+        // put it back in the field before the browser's focusout reads as
+        // the player leaving the panel.
+        afterRenderEffect(() => {
+            this.picking();
+            this.chat.channels();
+            if (this.friendsChannel()) this.chat.onlineFriends();
+            untracked(() => {
+                const doc = this.host.ownerDocument;
+                if (!this.chat.panelOpen() || this.keyboardOpen() || this.quickOpen()) return;
+                if (this.dialogService.hasOpenDialogs() || doc.activeElement !== doc.body) return;
+                (this.talkInput() ?? this.panelBox())?.nativeElement.focus();
+            });
+        });
+
         // Track arrivals only: opening history must not re-announce old lines.
+        // A direct message says itself below, wherever it sorts in the log.
+        let announced: { entry: ChatEntry; line: string } | null = null;
         effect(() => {
             const entries = this.chat.entries();
             const latest = entries[entries.length - 1];
             untracked(() => {
                 // A replayed earlier line is history the player walked into, not news.
-                if (!latest || latest.peerId === CHAT_SELF || this.chat.isEarlier(latest)) return;
-                this.announcement.set(this.withChannel(latest, chatLineSpeech(latest)));
+                if (!latest || latest.direct || latest.peerId === CHAT_SELF || this.chat.isEarlier(latest)) return;
+                const line = this.withChannel(latest, chatLineSpeech(latest));
+                // The log moves for other reasons too, and an old line must
+                // not talk over what was said since.
+                if (announced?.entry === latest && announced.line === line) return;
+                announced = { entry: latest, line };
+                this.announcement.set(line);
             });
+        });
+
+        this.chat.openRequested.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.openAsAsked());
+        this.chat.directReceived
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(entry => this.say(this.withChannel(entry, this.lineSpeech(entry))));
+        this.chat.directFailed
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(({ name }) => this.say(this.t('story.chat.friends.unreachable', { name })));
+        effect(() => {
+            if (this.chat.friendsLost()) untracked(() => this.say(this.t('story.chat.friends.lost')));
         });
 
         // Scene handoff (or the feature going away) mid-open: release the
         // input gate + close state. Not focus — the element that had it is
         // already gone, and there is no pill to hand it back to.
-        // So does a floor turning log-only under an open composer (a party
+        // So does a floor locking chat under an open composer (a party
         // ending on a floor before the induction): there is no footer left.
         // Untracked writes: setInputFocused READS the gate, and tracked, a
-        // focus on a log-only floor's log re-ran this and dropped the gate it
+        // focus on a locked floor's log re-ran this and dropped the gate it
         // had just raised.
         effect(() => {
-            if (!this.visible() || this.logOnly()) {
+            if (!this.visible() || this.chatLocked()) {
                 untracked(() => {
                     this.closeHelp(false);
                     this.chat.panelOpen.set(false);
                     this.quickOpen.set(false);
                     this.actionsFor.set(null);
+                    this.pickerOpen.set(false);
                     this.keyboardOpen.set(false);
                     this.chat.setInputFocused(false);
                 });
@@ -2447,6 +2717,12 @@ export class ChatWidgetComponent {
             this.chat.selectToggleLive.set(this.visible() && !this.logOnly() && !this.pickerBlocked()),
         );
 
+        // The dungeon Menu's Chat row stands in for the footer `soloLog`
+        // takes away, so it is offered to the same player.
+        effect(() =>
+            this.chat.menuOffered.set(this.visible() && this.soloTouchFloor() && this.inputDevice.isTouch()),
+        );
+
         // A click or tap anywhere outside the open panel puts the composer
         // away (owner playtest 2026-11-14: "when I click out of the chat log,
         // it doesn't unexpand back to the normal view"). Capture phase, so a
@@ -2461,6 +2737,7 @@ export class ChatWidgetComponent {
             document.removeEventListener('pointerdown', this.onDocumentPointerDown, { capture: true });
             clearTimeout(this.idleTimer);
             this.chat.selectToggleLive.set(false);
+            this.chat.menuOffered.set(false);
             this.chat.panelOpen.set(false);
             this.chat.wheelOpen.set(false);
             this.chat.setInputFocused(false);
@@ -2500,8 +2777,7 @@ export class ChatWidgetComponent {
         if (event.key === 'Escape' && this.chat.panelOpen() && !editable) {
             event.preventDefault();
             event.stopPropagation();
-            if (this.actionsFor()) this.closeActions();
-            else this.closePanel();
+            this.backOut();
             return;
         }
         if (
@@ -2531,7 +2807,7 @@ export class ChatWidgetComponent {
     }
 
     protected openPanel(withKeyboard = false): void {
-        if (this.pickerBlocked() || this.logOnly()) return;
+        if (this.pickerBlocked() || this.chatLocked()) return;
         this.keyboardOpen.set(withKeyboard && this.canTalk());
         this.quickOpen.set(false);
         this.chat.panelOpen.set(true);
@@ -2551,6 +2827,7 @@ export class ChatWidgetComponent {
         this.quickOpen.set(false);
         this.quickGroup.set(null);
         this.actionsFor.set(null);
+        this.pickerOpen.set(false);
         this.chat.panelOpen.set(false);
         this.chat.setInputFocused(false);
         this.chat.noteUiClose();
@@ -2599,7 +2876,16 @@ export class ChatWidgetComponent {
             this.quickIndex.set(0);
             return;
         }
-        this.chat.sendQuickChat(pick.id);
+        if (pick.type === 'channel') {
+            this.quickOpen.set(false);
+            this.quickGroup.set(null);
+            this.pickChannel(pick.id);
+            // Friends asks who, every time: a pad has no other way to change it.
+            if (pick.id === 'friends') this.openFriendPicker();
+            else this.resumeTyping();
+            return;
+        }
+        if (!this.chat.sendQuickChat(pick.id)) this.sayRefused();
         this.quickOpen.set(false);
         this.quickGroup.set(null);
         this.focusTalkInput();
@@ -2771,9 +3057,7 @@ export class ChatWidgetComponent {
         // Keyup still reaches Phaser so a key held before opening cannot stick.
         if (event.key === 'Escape' && !event.isComposing) {
             event.preventDefault();
-            // Out of a line's actions menu first, back to that line.
-            if (this.actionsFor()) this.closeActions();
-            else this.closePanel();
+            this.backOut();
         } else if (!this.quickOpen() && !this.actionsFor()) {
             this.onDocumentKeydown(event);
         }
@@ -2789,8 +3073,19 @@ export class ChatWidgetComponent {
             this.sendTeamTalk();
         } else if (event.key === 'Escape') {
             event.preventDefault();
-            this.closePanel();
+            this.backOut();
         }
+    }
+
+    /**
+     * Escape, one step at a time: out of a line's actions menu, back to that
+     * line; out of the friend picker, back to the conversation it was opened
+     * over; and otherwise out of the composer.
+     */
+    private backOut(): void {
+        if (this.actionsFor()) this.closeActions();
+        else if (this.picking() && this.chat.friend()) this.closeFriendPicker();
+        else this.closePanel();
     }
 
     /**
@@ -2848,10 +3143,13 @@ export class ChatWidgetComponent {
      *
      * A REFUSED send (throttled, filtered, empty, Team Talk off) leaves the
      * composer open with the draft intact, so a player never loses a line
-     * without being told.
+     * without being told. On Friends it also says why (`sayRefused`).
      */
     protected sendTeamTalk(text = this.talkInput()?.nativeElement.value ?? this.draft()): void {
-        if (!this.chat.sendTeamTalk(text)) return;
+        if (!this.chat.sendTeamTalk(text)) {
+            if (text.trim()) this.sayRefused();
+            return;
+        }
         this.draft.set('');
         const input = this.talkInput()?.nativeElement;
         if (input) input.value = '';
@@ -2911,11 +3209,109 @@ export class ChatWidgetComponent {
         return this.t('story.chat.channel.speech', { channel: this.t(CHAT_CHANNEL_KEYS[channel]), line });
     }
 
-    /** Team ↔ Town (doc 84 §3), said aloud: the toggle's name changes under focus. */
-    protected toggleChannel(): void {
-        const next: ChatChannel = this.chat.channel() === 'team' ? 'town' : 'team';
-        this.chat.setChannel(next);
-        this.announcement.set(this.t(next === 'team' ? 'story.chat.channel.nowTeam' : 'story.chat.channel.nowTown'));
+    /** The name a row draws: a direct message of ours says who it went to. */
+    protected rowName(entry: ChatEntry): string {
+        if (!entry.direct || entry.peerId !== CHAT_SELF) return entry.name;
+        return this.t('story.chat.friends.to', { name: entry.direct.name });
+    }
+
+    /** A line without its channel, as it is spoken: a direct message says who to whom. */
+    private lineSpeech(entry: ChatEntry): string {
+        if (!entry.direct) return chatLineSpeech(entry);
+        const key = entry.peerId === CHAT_SELF ? 'story.chat.friends.youTo' : 'story.chat.friends.toYou';
+        return chatLineSpeech({ ...entry, name: this.t(key, { name: entry.direct.name }) });
+    }
+
+    // ─── the channel switch and the friend picker (doc 84 §3, §4.3) ───
+
+    /** An option of the switch, said aloud: who hears the next line changes under focus. */
+    protected pickChannel(picked: unknown): void {
+        const channel = this.chat.channels().find(id => id === picked);
+        if (!channel) return;
+        this.chat.setChannel(channel);
+        this.pickerOpen.set(false);
+        const nobodyPicked = channel === 'friends' && !this.chat.friend();
+        if (nobodyPicked) {
+            // The picker needs the composer, and the log's place in it.
+            if (!this.chat.panelOpen()) this.openPanel();
+            else if (this.quickOpen() || this.actionsFor()) {
+                this.quickOpen.set(false);
+                this.actionsFor.set(null);
+                this.focusTalkInput();
+            }
+        }
+        const says = this.channelSays(channel);
+        this.say(
+            nobodyPicked && this.chat.onlineFriends().length === 0
+                ? `${says} ${this.t('story.chat.friends.noneOnline')}`
+                : says,
+        );
+    }
+
+    protected toggleFriendPicker(): void {
+        if (this.picking()) this.closeFriendPicker();
+        else this.openFriendPicker();
+    }
+
+    private openFriendPicker(): void {
+        this.quickOpen.set(false);
+        this.actionsFor.set(null);
+        this.keyboardOpen.set(false);
+        this.pickerOpen.set(true);
+        afterNextRender(() => this.friendPicker()?.focus(), { injector: this.injector });
+    }
+
+    private closeFriendPicker(): void {
+        this.pickerOpen.set(false);
+        this.resumeTyping();
+    }
+
+    /** B in the picker: back to the conversation, or out of chat with nobody picked. */
+    protected onPickerBack(): void {
+        if (this.chat.friend()) this.closeFriendPicker();
+        else this.closePanel();
+    }
+
+    protected onFriendPicked(friend: ChatFriend): void {
+        this.chat.setFriend(friend.userId);
+        this.closeFriendPicker();
+        this.say(this.channelSays('friends'));
+    }
+
+    /**
+     * Asked for from outside the panel: Message on a friend's row or card
+     * (the conversation just picked), or the dungeon Menu's Chat row (the
+     * channel as it was left).
+     */
+    private openAsAsked(): void {
+        if (!this.visible()) return;
+        this.actionsFor.set(null);
+        this.pickerOpen.set(false);
+        this.openPanel(this.inputDevice.device() === 'gamepad');
+        if (this.friendsChannel()) this.say(this.channelSays('friends'));
+    }
+
+    /** Back to the field, with the on-screen keyboard for a pad, as SELECT opens it. */
+    private resumeTyping(): void {
+        this.keyboardOpen.set(this.inputDevice.device() === 'gamepad' && this.canTalk());
+        this.focusTalkInput();
+    }
+
+    /**
+     * Why a line was not sent, where the reason is the Friends channel's.
+     * Friends gone, the next press sends to whoever is left to hear it, which
+     * is what this says.
+     */
+    private sayRefused(): void {
+        if (this.chat.friendsLost()) {
+            this.chat.setChannel('town');
+            const hears = this.session.inWorld()
+                ? this.channelSays('town')
+                : this.t(this.session.isActive() ? 'story.chat.channel.nowTeam' : 'story.chat.solo');
+            this.say(`${this.t('story.chat.friends.notSent')} ${hears}`);
+        } else if (this.friendsChannel()) {
+            this.say(this.t(this.chat.friend() ? 'story.chat.friends.notSent' : 'story.chat.friends.pickFirst'));
+        }
     }
 
     protected rowLabel(entry: ChatEntry): string {
@@ -2924,7 +3320,10 @@ export class ChatWidgetComponent {
         // the ONLY place a screen reader can learn the sender's rank.
         const rank = this.rankBadge(entry)?.label;
         const said = entry.text || entry.glyph;
-        const line = this.withChannel(entry, rank ? `${rank} ${entry.name}: ${said}` : `${entry.name}: ${said}`);
+        const line = this.withChannel(
+            entry,
+            entry.direct ? this.lineSpeech(entry) : rank ? `${rank} ${entry.name}: ${said}` : `${entry.name}: ${said}`,
+        );
         // A resting row is disabled (read-only history), so the name must
         // not offer an action the row cannot perform — 4.1.2, and the same
         // reason a self line never offers it either.
@@ -2948,7 +3347,7 @@ export class ChatWidgetComponent {
 
     /** The line as drawn: sentence, tone and segments (doc 69 §5.2). */
     protected logView(message: TurnMessage): DungeonLogView {
-        return dungeonLogView(message, (key, params) => this.t(key, params));
+        return dungeonLogView(message, aprilFoolsTranslate((key, params) => this.t(key, params), this.clock.gameDay()));
     }
 
     // ─── the dungeon log's place and fold (doc 69 §3 [F], ticket H8) ───
@@ -3352,9 +3751,13 @@ export class ChatWidgetComponent {
         this.focusTalkInput();
     }
 
-    /** A layout change, said politely; the same words twice are said twice. */
+    /** A layout change, said politely. */
     private announceLayout(key: string): void {
-        const text = this.t(key);
+        this.say(this.t(key));
+    }
+
+    /** Said politely, the same words twice said twice. */
+    private say(text: string): void {
         clearTimeout(this.announceTimer);
         if (this.announcement() !== text) {
             this.announcement.set(text);

@@ -557,6 +557,8 @@ describe('ground menu — Use on… (a fallen teammate)', () => {
         view.key('Enter');
         expect(view.labels()).toEqual(['💀 Totodilestory.party.revive.where']);
         expect(view.rows()[0].matches('.selected, .active')).toBe(true);
+        // The revive list keeps its info line, so there is no item box to point at
+        expect(view.rows()[0].hasAttribute('aria-describedby')).toBe(false);
     });
 
     it('asks even with one body — spending it on somebody else is a choice', () => {

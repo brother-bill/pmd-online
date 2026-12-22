@@ -9,12 +9,14 @@ import type { RescueJob } from '../../../../dungeon/services/rescue.service';
 import { rescueJobToMission, rescueRewardRp } from '../../../../dungeon/services/rescue.service';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
+import { esInstant } from '../../../../../../testing/es-pack';
 import { onTestFinished, vi } from 'vitest';
 import { gameDayKey, generateDailyBoard } from '@singularity/pmd-contracts';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { SEEDED_BUILD_GENERATOR, seededGeneratorStatus, seededRunForKey } from '../../../../dungeon/lib/seeded-entry';
 import type { Mission } from '@singularity/pmd-contracts';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
+import { boardDust } from '../../../lib/missions/board-dust';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
 import { EggService } from '../../../services/egg.service';
@@ -412,14 +414,17 @@ describe('BulletinBoardDialogComponent', () => {
         });
     });
 
-    it("names a top-rank notice's treasure on its daily row and, once taken, on its Accepted row", async () => {
-        // The first game day of the year whose board carries a treasure:
+    it.each([
+        ['treasure', boardTreasure],
+        ['type Dust (doc 88 §5)', boardDust],
+    ])("names a top-rank notice's %s on its daily row and, once taken, on its Accepted row", async (_name, extraOf) => {
+        // The first game day of the year whose board carries one:
         // the roll is the notice id's, so this is the same day every run.
         let day = '';
         let carrier: Mission | undefined;
         for (let d = 0; !carrier; d++) {
             day = new Date(Date.UTC(2026, 0, 1 + d)).toISOString().slice(0, 10);
-            carrier = generateDailyBoard(day).find(m => boardTreasure(m) !== null);
+            carrier = generateDailyBoard(day).find(m => extraOf(m) !== null);
         }
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date(`${day}T16:00:00Z`));
@@ -427,7 +432,7 @@ describe('BulletinBoardDialogComponent', () => {
             vi.useRealTimers();
         });
         expect(gameDayKey(new Date())).toBe(day);
-        const treasure = getItemDef(boardTreasure(carrier)!)!.name;
+        const extra = getItemDef(extraOf(carrier)!)!.name;
         missionDocs = [{
             id: carrier.id,
             boardDate: day,
@@ -438,13 +443,45 @@ describe('BulletinBoardDialogComponent', () => {
         }];
 
         const el = await render();
-        const row = (): { id: string; bonus: string } =>
-            fixture.componentInstance['rows']().find((r: { id: string }) => r.id === carrier.id)!;
-        expect(row().bonus).toContain(`🎁 ${treasure}`);
+        const row = () => fixture.componentInstance['rows']().find(r => r.id === carrier.id)!;
+        expect(row().bonus.map(chip => chip.text)).toContain(`+ 🎁 ${extra}`);
 
         clickTab(el, 'Accepted');
-        expect(row().bonus).toContain(`🎁 ${treasure}`);
-        expect(el.querySelector('.missions')!.textContent).toContain(treasure);
+        expect(row().bonus.map(chip => chip.text)).toContain(`+ 🎁 ${extra}`);
+        expect(el.querySelector('.missions')!.textContent).toContain(extra);
+    });
+
+    describe('the reward item chip', () => {
+        const posting = (id: string, reward: Mission['reward']): Mission => ({
+            id, kind: 'daily', type: 'defeat-outlaw', dungeonId: 'tiny-woods', targetFloor: 2,
+            client: 'Pichu', target: 'Zubat', difficulty: 1, reward,
+        });
+
+        async function rowsOf(...missions: Mission[]): Promise<HTMLElement[]> {
+            const el = await render();
+            fixture.componentInstance['missions'].set(missions);
+            fixture.detectChanges();
+            return [...el.querySelectorAll<HTMLElement>('li.mission')];
+        }
+
+        it('names the item in Spanish and draws it, decoratively, beside the name; a posting with none draws nothing', async () => {
+            TestBed.overrideProvider(TranslationService, { useValue: { instant: esInstant } });
+            const [paying, plain] = await rowsOf(
+                posting('daily-x-1', { money: 10, rp: 5, item: 'oran_berry' }),
+                posting('daily-x-2', { money: 10, rp: 5 }),
+            );
+            expect(paying.querySelector('.bonus')!.textContent).toBe('+ 🎁 Baya Aranja');
+            expect(paying.querySelector('.bonus app-item-icon img')!.getAttribute('alt')).toBe('');
+            expect(plain.querySelector('app-item-icon')).toBeNull();
+        });
+
+        it('keeps the name alone when the picture will not load', async () => {
+            const [row] = await rowsOf(posting('daily-x-1', { money: 10, rp: 5, item: 'oran_berry' }));
+            row.querySelector('app-item-icon img')!.dispatchEvent(new Event('error'));
+            fixture.detectChanges();
+            expect(row.querySelector('app-item-icon')).toBeNull();
+            expect(row.querySelector('.bonus')!.textContent).toBe('+ 🎁 Oran Berry');
+        });
     });
 
     it("opened for one posting (the gate's request row, doc 69 G4) starts on its tab with the cursor on it", async () => {

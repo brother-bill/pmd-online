@@ -3,10 +3,74 @@ import { isThrowOnlyItem } from '../../../../shared/config/item-registry';
 import type { ItemDef } from '../../../../shared/config/item-registry';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { chebyshev, DIRECTION_OFFSETS } from '../../../../shared/lib/grid/grid-util';
+import { exclusiveItemOfKind } from '../exclusive/exclusive-mechanics';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
+import { iqGapProber } from './iq-skills';
 import type { GridPosition } from '../../../../shared/types/grid';
 
 type ThrowContext = Pick<TurnEngineContext, 'isWalkable' | 'getEntityAt' | 'getAllEnemies'>;
+
+/** What a thrower's own gifts change about a flight (`throwerFlight`). Absent is no gift. */
+export interface ThrowerFlight {
+    /** Gap Prober IQ: whatever is thrown flies past teammates. */
+    readonly gapProber?: boolean;
+    /** `allyPassThrough` (doc 88 §8 EX-6f): so does anything that is no help to them. */
+    readonly sparesTeam?: boolean;
+    /** Long Toss (`longToss`, EX-6f): a straight throw flies until something stops it. */
+    readonly longToss?: boolean;
+}
+
+/** `thrower`'s flight, off its IQ skills and its bag's grant: the same on its own screen and the floor host's. */
+export function throwerFlight(thrower: DungeonEntity): ThrowerFlight {
+    return {
+        gapProber: iqGapProber(thrower),
+        sparesTeam: exclusiveItemOfKind(thrower.stats, 'allyPassThrough') !== undefined,
+        longToss: exclusiveItemOfKind(thrower.stats, 'longToss') !== undefined,
+    };
+}
+
+/**
+ * How many tiles `def` flies. Long Toss lengthens a straight throw only: a
+ * lob (the Gravelerock family) picks where it lands, as in Explorers of Sky,
+ * whose Long Toss sets the range `HandleRegularProjectileThrow` reads.
+ */
+export function throwRangeOf(def: ItemDef, { longToss = false }: ThrowerFlight = {}): number {
+    const range = def.throwable?.range ?? BALANCE.throwRange;
+    return longToss && !def.throwable?.arc ? Math.max(range, BALANCE.exclusiveItems.longTossRange) : range;
+}
+
+/**
+ * The effects a thrown item may apply to the TEAMMATE it hits, on that
+ * teammate's own client. Food is deliberately absent (`heal-belly`): an
+ * Apple thrown to a friend is CAUGHT and goes in their bag, and eating it
+ * is their decision (owner report 2026-09-25) — see `isCatchableThrow`.
+ */
+export function isSupportiveEffect(kind: string): boolean {
+    // Never a `lookalike` (doc 06 §3.12): an Oren Berry looks like help and
+    // hurts, so a teammate's client is never handed one to apply as help.
+    return kind === 'heal-hp' || kind === 'cure-status' || kind === 'restore-pp';
+}
+
+/**
+ * Does a teammate this item hits CATCH it? True for everything a throw does
+ * nothing with — no damage, no effect on hit: Apples, Gummis, orbs, TMs,
+ * held items. Those are handed over rather than spent (PMD's own rule for
+ * an item thrown at an ally), where they used to bounce off a teammate and
+ * vanish. Ammunition, and the berries and seeds that go off on whoever they
+ * hit, keep their hit semantics.
+ */
+export function isCatchableThrow(def: ItemDef): boolean {
+    return !def.throwable?.damage && !def.throwable?.applyEffectOnHit;
+}
+
+/**
+ * Is a throw of `def` any use to a teammate it reaches: caught, or a help on
+ * the hit? EoS asks the same before a throw passes a teammate
+ * (`TestItemAiFlag`, its "throw at an ally" flag).
+ */
+function helpsTeammate(def: ItemDef): boolean {
+    return isCatchableThrow(def) || (!def.throwable?.damage && isSupportiveEffect(def.effect.kind));
+}
 
 /** Shared by the owner and peer visuals; no RNG draws or entity mutations. */
 export function itemThrowPath(
@@ -16,9 +80,13 @@ export function itemThrowPath(
     throwerId: string,
     context: ThrowContext,
     pierce = def.throwable?.pierce ?? false,
-    gapProber = false,
+    flight: ThrowerFlight = {},
 ): { path: GridPosition[]; targets: DungeonEntity[]; landing: GridPosition } {
-    const range = def.throwable?.range ?? BALANCE.throwRange;
+    const range = throwRangeOf(def, flight);
+    // Ammunition picks its target within the item's own range, so a Long Toss
+    // never turns it towards a foe across the floor.
+    const aimRange = throwRangeOf(def);
+    const passesTeam = flight.gapProber === true || (flight.sparesTeam === true && !helpsTeammate(def));
     const arc = def.throwable?.arc ?? false;
     // Peer directions arrive as strings; preserve the replay fallback.
     const facing = DIRECTION_OFFSETS[direction] ?? DIRECTION_OFFSETS.down;
@@ -32,7 +100,7 @@ export function itemThrowPath(
             const forward = dx * facing.x + dy * facing.y;
             const sideways = Math.abs(dx * facing.y - dy * facing.x);
             return forward > 0 && sideways <= forward * BALANCE.throwAimConeSlope &&
-                chebyshev(from, enemy.position) <= range;
+                chebyshev(from, enemy.position) <= aimRange;
         }).sort((a, b) => chebyshev(from, a.position) - chebyshev(from, b.position) ||
             (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
         for (const enemy of candidates) {
@@ -65,7 +133,7 @@ export function itemThrowPath(
         path.push(pos);
         const target = context.getEntityAt(pos);
         if (!target || target.id === throwerId) continue;
-        if (gapProber && (target.isAlly || target.isPlayer)) continue;
+        if (passesTeam && (target.isAlly || target.isPlayer)) continue;
         targets.push(target);
         if (!pierce) break;
     }

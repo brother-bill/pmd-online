@@ -206,6 +206,29 @@ export const GUILD_FIELD_REFUSAL_KEYS: Readonly<Record<GuildFieldRefusal, string
     'tag-not-allowed': 'story.guild_roll.found.refusal.tag-not-allowed',
 };
 
+/**
+ * api-time's refusal of a found, as the form shows it: under the field it is
+ * about (a taken or refused name, a refused tag), or beside Found when it is
+ * about the player (`account-too-young`, `rejoin-wait`, …) or the link.
+ */
+export interface FoundRefusal {
+    readonly field: 'name' | 'tag' | null;
+    readonly text: string;
+}
+
+/** Which field a refused found is about; null when it is about neither. */
+export function foundRefusalField(outcome: GuildOutcome): FoundRefusal['field'] {
+    switch (outcome) {
+        case GUILD_ERROR_CODES.nameNotAllowed:
+        case GUILD_ERROR_CODES.nameTaken:
+            return 'name';
+        case GUILD_ERROR_CODES.tagNotAllowed:
+            return 'tag';
+        default:
+            return null;
+    }
+}
+
 // ─── Roles ───
 
 export const GUILD_ROLE_KEYS: Readonly<Record<GuildRole, string>> = {

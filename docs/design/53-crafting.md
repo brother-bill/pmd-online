@@ -53,7 +53,8 @@ build from._
     harvested in the game today.
 - **Recipes** (§3). A starter set becomes known once you own a Crafting Table.
   Every other recipe is learned from a **recipe scroll**: from the shelf, a
-  rare haul roll, or a prize wall. A scroll goes straight into the known set
+  rare haul roll, or a prize wall (since 2026-12-21 the story and the rank
+  ladder teach ten, §15). A scroll goes straight into the known set
   and is never a bag item.
 - **Stations** (§4) are furniture with a seventh interact verb, `craft`:
 
@@ -509,16 +510,20 @@ Ownership is read from the bag **and** storage, as the can's is
 - **Bulk materials:** Wood, Plant Fiber **and Leather** (`WORKSHOP_MATERIALS`),
   Leather because no dungeon hauls it. A bundle row carries `bundle` on its
   `ShopStockEntry`, and the bag-cap check asks for the whole bundle.
-- **Scrolls:** a daily ROTATION, `BALANCE.crafting.workshopScrolls` (3) a day,
-  walked like the Wardrobe shelf's (the two share `rotation()`), with known
-  recipes dropped after the roll. One `scrollPrice` (250): recipe rows carry no
-  band. A scroll row's id is `scroll:<recipeId>`. The rotation covers EVERY
-  scroll recipe, so it is the scroll source each one has
-  (`shop.config.spec.ts` walks one cycle and sees them all). The content
-  ticket raised it to 5 a day when §10's pieces took the pool from 24 scroll
-  recipes to 55, which keeps a cycle near eleven days rather than nineteen.
-  v2's 126 scroll recipes made that cycle about twenty-six days, and its
-  wired art order's 198 make it about forty (§15).
+- **Scrolls:** a daily ROTATION, 8 a day today (`WARES_CONFIG.scrollsPerDay`
+  in pmd-contracts' `wares.ts`, which api-time rolls the shelf from; it began
+  as the client's `BALANCE.crafting.workshopScrolls`, 3 a day), walked like
+  the Wardrobe shelf's (the two share `rotation()`), with known recipes
+  dropped after the roll. One `scrollPrice` (250): recipe rows carry no band.
+  A scroll row's id is `scroll:<recipeId>`. The rotation covers EVERY scroll
+  recipe, so it is the scroll source each one has (`shop.config.spec.ts`
+  walks one cycle and sees them all). The content ticket raised it to 5 a day
+  when §10's pieces took the pool from 24 scroll recipes to 55, which kept a
+  cycle near eleven days rather than nineteen. v2's 126 scroll recipes made
+  that cycle about twenty-six days, and its wired art order's 198 about forty
+  (§15). On 2026-12-21, with the shelf paging and about 219 scroll recipes,
+  it went to 8 a day, so a cycle is about twenty-eight days rather than
+  forty-four.
 - **Ownership** of the table reads bag, storage and every placed room
   (`isFurniturePlaced`); a tool reads bag and storage.
 - **Every station, not just the table (2026-10-05, §13 Q2).** The shelf
@@ -551,7 +556,9 @@ Ownership is read from the bag **and** storage, as the can's is
 The recipe table lives in `shared/config/craft-recipes.config.ts`, as data
 (built as `CRAFT_RECIPES: readonly CraftRecipeDef[]`, with the stations
 `table | anvil | spinning | loom | sewing | potter`; the sketch below is the
-plan's, 2026-10-12 note):
+plan's, 2026-10-12 note, with `learn` and `taughtBy` as built since
+2026-12-21, §15. As built, a scroll row carries `themeTags` and no `scroll`
+object):
 
 ```ts
 export type CraftingStation =
@@ -569,8 +576,10 @@ export interface RecipeDef {
         | { kind: 'item'; itemId: string; qty: number }
         | { kind: 'accessory'; accessoryId: string };
     /** How the recipe becomes known (§3.2, §3.3). */
-    learn: 'starter' | 'scroll';
-    /** Where its scroll comes from — absent on starters. */
+    learn: 'starter' | 'scroll' | 'story' | 'rank';
+    /** The beat or rank that teaches it — only on `story` and `rank` rows (§15). */
+    taughtBy?: { kind: 'beat'; beat: string } | { kind: 'rank'; tier: number };
+    /** Where its scroll comes from — only on `scroll` rows. */
     scroll?: {
         band: 'common' | 'rare';
         shelf?: true;                      // the workshop sells it (§2.3)
@@ -587,6 +596,8 @@ export const RECIPES: readonly RecipeDef[];
 - every accessory output resolves in `ACCESSORIES`;
 - a `tools` id is a `tool` row, and no `inputs` id is;
 - a `scroll` recipe has at least one source;
+- a `story` or `rank` recipe has a `taughtBy` of its own kind and no
+  `themeTags`, and a rank tier is a real `RANK_TIERS` row;
 - every starter is a `table` recipe, so the first table can make all of them;
 - the station graph has no cycle that only crafting can enter. For example,
   the Anvil is made from raw stone and ore, never from ingots (§10);
@@ -1430,18 +1441,56 @@ least six and two kinds of thing:
   Wardrobe-shelf pieces left their counters for their recipes. Each of the 14
   now names its recipe in `earnedBy` (`craft:<id>`), so the wardrobe says
   which station makes it.
-- `BALANCE.crafting.workshopScrolls` stays 5, so a shelf cycle is about
-  forty days with the art order wired. Eight was tried and overflowed the Workshop shelf's first
-  page of twelve cells, so raising it waits on that shelf paging. Haul
-  discovery (§2.1) still teaches themed scrolls on clears.
+- The shelf's scroll count (`BALANCE.crafting.workshopScrolls` then,
+  `WARES_CONFIG.scrollsPerDay` in pmd-contracts' `wares.ts` since api-time
+  rolls the Wares stock) stayed 5 here, so a shelf cycle was about forty
+  days with the art order wired. Eight was tried and overflowed the Workshop
+  shelf's first page of twelve cells, so raising it waited on that shelf
+  paging. The shelf has paged its tiles since 2026-11-20, and the count is 8
+  since 2026-12-21 (§2.3). Haul discovery (§2.1) still teaches themed
+  scrolls on clears.
 
 **New art** for statues, decorations, cosmetics and power-ups was ordered in
 `docs/art/orders/2026-11-18-crafting-art-order.md` and is now wired: 51 craft-only
 furniture rows (its 33 pieces, the sixteen starter tents, the juice press and
 the signal tile), stone, paper and dye, eight power-ups, ten Wardrobe looks and
-72 recipes, 206 in all and 198 from scrolls. Its story and rank learn sources
-do not exist yet, so those recipes are scrolls for now. Stone is a haul find in
+72 recipes, 206 in all and 198 from scrolls. Stone is a haul find in
 rock, cave, mountain and ruin dungeons.
+
+**Story and rank recipes (2026-12-21).** Ten of the order's recipes were
+scrolls until their learn sources existed. Each now has `learn: 'story'` or
+`'rank'` and a `taughtBy` gate (`shared/lib/progression-gate/gate.ts`), so the
+haul never drops one and the Workshop never sells one:
+
+| Recipe | Taught by |
+|---|---|
+| Guild badge | `act1.guild-induction` |
+| Manaphy statue | `square.pond`, the scene where Manaphy opens the pond (it has no beat of its own) |
+| Lugia statue | `act1.lugia` |
+| Groudon statue | `act2.groudon` |
+| Jirachi statue | `act2.jirachi-day-7`, the last day of its week |
+| Bronze, Silver, Gold and Diamond trophies | rank tiers 2, 3, 4 and 5 |
+| Master trophy | rank tier 9 |
+
+- `CraftingService.learnTaught()` reads the profile, asks `recipesTaughtBy`
+  (`shared/lib/craft-resolver/craft-teaching.ts`) and unions the answer into
+  `crafting.known`. The crafting dialog calls it each time it opens, so a save
+  that passed a beat or a rank before this gets its recipes there.
+- The rank read is the highest tier ever held (`highestTierReached`: today's
+  tier, or a higher `rank-paid:<tier>` flag), so a Kecleon theft takes no
+  recipe back.
+- A recipe learned from a scroll before this stays known: `known` only grows.
+- **Said when learned (2026-12-22).** A first-time rank's ceremony adds a
+  line ("📜 New recipe: Bronze Trophy", `MissionPayoutService.showRankUps`).
+  Everything else is one screen notice in the square ("📜 Learned: …",
+  `TaughtRecipesNoticeService`), asked after the owed grants are placed and
+  again after the entry's story beat. That covers a beat, a rank reached with
+  no ceremony (a first clear's points) and a save already past either. While
+  another notice is up nothing is learned there, so the recipes are named on
+  the next call. The crafting dialog still learns in silence, for a player who
+  opens it first: its list shows the recipe.
+- An undiscovered rank recipe names its rank. A story one says only that it is
+  learned as the story goes on, so the silhouette gives nothing away.
 
 
 ---
@@ -1455,15 +1504,16 @@ but CR-8 landed (see the provenance note).
   kind on the Play Yard and pond walls (§3.3, §12): it was never built (doc 58
   §5 and §8 item 3 say so too; no `'recipe'` kind exists in
   `yard-prizes.ts` or `fishing.config.ts`).
-- none (proposed as a fleet ticket by job 10667) A `story` and a `rank`
+- none (done 2026-12-21 by fleet job 11031) A `story` and a `rank`
   recipe learn source (§15): the Lugia, Jirachi, Manaphy and Groudon statues
-  and the guild badge are to be learned from story beats, and the five rank
+  and the guild badge are learned from story beats, and the five rank
   trophies at rank-ups (`docs/art/orders/2026-11-18-crafting-art-order.md`
-  rows 9 to 19 and 43). Neither source exists, so those recipes are scrolls
-  for now.
-- none (proposed as a fleet ticket by job 10667) Page the Kecleon workshop
-  shelf, then raise `BALANCE.crafting.workshopScrolls` above 5 (§15: eight
-  overflowed the shelf's first page of twelve cells).
+  rows 9 to 19 and 43).
+- none (done 2026-12-21 by fleet job 11029) Page the Kecleon workshop
+  shelf, then raise the daily scroll count above 5 (§15: eight overflowed
+  the shelf's first page of twelve cells). The shelf has paged its tiles
+  since 2026-11-20, and `WARES_CONFIG.scrollsPerDay` (pmd-contracts'
+  `wares.ts`) is 8; players see 8 once api-time pins that pmd-shared.
 - none (proposed as a fleet ticket by job 10667) Take the craft-gated pieces
   off Kecleon Imports (§13 Q2): the owner's 2026-10-05 ruling took them off
   the Wares counter, but Imports can still stock them; the doc calls it a

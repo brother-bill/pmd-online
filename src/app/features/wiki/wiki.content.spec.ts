@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { calculate, Move, Pokemon } from '@smogon/calc/dist/adaptable.js';
 import {
-    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
-    stallSlotsForTier, type BoardDifficulty, type RescueJob,
+    ACQUISITION_CONFIG, BOARD_MAX_TARGET_FLOOR, BOARD_REWARD_TUNING, RESCUE_THANKS_POKE_CAP, TREASURE_HUNT_BOX_ID, WORLD_CAPACITY_DEFAULT, generateDailyBoard, isVaultEligible,
+    stallSlotsForTier, type BoardDifficulty, type MissionVariant, type RescueJob,
 } from '@singularity/pmd-contracts';
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, ABILITY_UNBUILT, ABILITY_UNBUILT_EOS, abilityGapSentence, STAT_STAGES,
@@ -14,7 +14,7 @@ import {
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, OPEN_MOVES_URL, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
-    BASIC_SCROLL_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
+    BASIC_SCROLL_RECIPES, RANK_RECIPES, RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STORY_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS, BURN_WORDS,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_EOS_SOURCE, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT, RECRUIT_KNOCKOUT_LINE,
@@ -217,7 +217,7 @@ describe('what the game has to offer', () => {
         for (const id of [
             'exploring', 'floors', 'battle', 'moves', 'items', 'traps', 'party', 'recruitment', 'rank',
             'multiplayer', 'trading-rescues', 'home', 'crafting', 'flowers', 'fishing', 'cafe',
-            'dojo', 'colosseum', 'pastimes', 'evolution', 'treasure',
+            'dojo', 'colosseum', 'pastimes', 'evolution', 'treasure', 'exclusive-items',
         ]) {
             expect(linked.has(id), id).toBe(true);
         }
@@ -699,8 +699,9 @@ describe('player wiki derived tables', () => {
         expect(new Set(listed).size).toBe(listed.length);
         expect(listed).toHaveLength(
             // The Egg gets its own Eggs entry with the hatch (doc 91 §9, EG-6),
-            // not a row in an item table. Exclusive items get none until a way
-            // to get them exists (doc 88 §8, EX-2 to EX-5).
+            // not a row in an item table. Exclusive items have a section of their
+            // own, `exclusive-items` (`wiki-exclusive.content.ts`), which
+            // lists them by type and by line of Pokémon.
             Object.values(ITEM_REGISTRY).filter(i => !['furniture', 'egg', 'exclusive'].includes(i.category) && !i.retired).length,
         );
         // Heat Wave's disc was the first retired item, and is sold again.
@@ -834,6 +835,19 @@ describe('player wiki derived tables', () => {
         for (const name of [...STARTER_RECIPES, ...UNUSED_TOOLS]) expect(name).not.toMatch(/_/);
         for (const row of HAUL_TABLE.rows) for (const cell of row) expect(cell, row[0]).not.toMatch(/_/);
         expect(HAUL_TABLE.rows).toHaveLength(Object.keys(BALANCE.crafting.haul.table).length);
+    });
+
+    it('names every recipe the story and the ranks teach, and only those', () => {
+        const text = prose('crafting');
+        const names = (learn: string) => CRAFT_RECIPES.filter(recipe => recipe.learn === learn)
+            .map(recipe => recipe.output.kind === 'accessory'
+                ? CRAFT_WEARABLE_NAMES[recipe.output.id]
+                : getItemDef(recipe.output.id)!.name);
+        expect(STORY_RECIPES).toEqual(names('story'));
+        expect(text).toContain(`The story teaches you these as it goes on: ${listAnd(STORY_RECIPES)}.`);
+        expect(RANK_RECIPES.map(line => line.split(' at ')[0])).toEqual(names('rank'));
+        expect(RANK_RECIPES.map(line => line.split(' at ')[1])).toEqual(['Bronze', 'Silver', 'Gold', 'Diamond', 'Master']);
+        expect(text).toContain(`Reaching a new rank teaches these: ${listAnd(RANK_RECIPES)}.`);
     });
 
     describe('recipe scrolls by dungeon', () => {
@@ -1655,6 +1669,20 @@ describe('rank points by source (#6139 audit)', () => {
         expect(row('A bulletin board job, 1 star')[2]).toContain('from 15% less to 25% more');
     });
 
+    it('says what each special job on the board asks for', () => {
+        const words: Record<MissionVariant, string> = {
+            'bodyguard': 'A client to guard',
+            'treasure-hunt': `A client’s treasure is a ${getItemDef(TREASURE_HUNT_BOX_ID)!.name}`,
+            'thief': 'A thief runs',
+            'monster-house': 'An outlaw with a gang',
+            'impostor': 'An outlaw in disguise',
+        };
+        const bullets = section('rank').topics.find(t => t.title === 'The bulletin board')!.bullets!;
+        for (const [variant, start] of Object.entries(words)) {
+            expect(bullets.filter(line => String(line).startsWith(start)), variant).toHaveLength(1);
+        }
+    });
+
     it('holds every notice on a quarter of real boards inside its star’s range, whatever its kind', () => {
         const kinds = new Set<string>();
         for (let day = 1; day <= 90; day++) {
@@ -1912,6 +1940,13 @@ describe('Fishing at Whiscash Pond', () => {
         expect(features?.label).toContain('Whiscash Pond');
         expect(allProse()).not.toMatch(/Landing pond/);
         expect(text()).toContain(`It opens after ${townFeatureOpens('pond')}.`);
+    });
+
+    it('says a catch is let go when storage is full, except a shiny (doc 93 §5.3)', () => {
+        const bites = section('fishing').topics.find(topic => topic.title === 'What bites')?.paragraphs?.join(' ');
+        expect(bites).toContain(
+            `When your storage is full, at ${BALANCE.rosterStorageCap} Pokémon, a catch is let go, except a shiny, which waits for you at the Guild Register.`,
+        );
     });
 
     it('names rods, tiers, junk and prizes as the game does', () => {

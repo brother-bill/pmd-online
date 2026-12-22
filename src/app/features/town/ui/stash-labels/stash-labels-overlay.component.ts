@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { TranslationService } from '@singularity/ngx-utils';
 import { onReducedMotionChange, prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl, portraitSubjectKey } from '../../../../shared/lib/portraits/species-portrait';
+import { SpeciesArtCache } from '../../../../shared/components/species-art-note/species-art-cache';
 import { STASH_LABELS_TITLE_KEY, type StashLabelsView } from '../../lib/stash-labels/stash-labels';
 import { StashLabelsService } from '../../services/stash-labels.service';
 
@@ -52,7 +52,7 @@ let headingIds = 0;
                     [attr.aria-current]="view.highlight === i ? 'true' : null"
                     [attr.data-stash-label]="row.key">
                     <span class="face" aria-hidden="true">
-                        @if (row.portraitKey && urls()[row.portraitKey]; as url) {
+                        @if (row.portraitUrl; as url) {
                         <img [src]="url" alt="" />
                         }
                     </span>
@@ -202,7 +202,6 @@ let headingIds = 0;
 })
 export class StashLabelsOverlayComponent {
     private readonly stash = inject(StashLabelsService);
-    private readonly portraits = inject(PortraitLoaderService);
     private readonly trans = inject(TranslationService);
     private readonly destroyRef = inject(DestroyRef);
 
@@ -213,15 +212,14 @@ export class StashLabelsOverlayComponent {
     protected readonly shown = signal<StashLabelsView | null>(null);
     protected readonly leaving = signal(false);
     protected readonly still = signal(prefersReducedMotion());
-    /** Portrait URLs by `portraitSubjectKey`, filled as they load. */
-    protected readonly urls = signal<Readonly<Record<string, string>>>({});
-    private readonly asked = new Set<string>();
+    /** The rows' faces (`SpeciesArtCache`); one that will not load leaves its frame empty. */
+    private readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
 
     protected readonly rows = computed(() =>
         (this.shown()?.rows ?? []).map(row => ({
             key: row.key,
             text: this.t(row.key, row.params),
-            portraitKey: row.portrait ? portraitSubjectKey(row.portrait) : null,
+            portraitUrl: row.portrait ? this.art.url(row.portrait) : null,
         })),
     );
 
@@ -239,7 +237,7 @@ export class StashLabelsOverlayComponent {
                     this.still.set(prefersReducedMotion());
                     this.leaving.set(false);
                     this.shown.set(next);
-                    this.loadPortraits(next);
+                    void this.art.load(next.rows.flatMap(row => (row.portrait ? [row.portrait] : [])));
                     return;
                 }
                 if (!this.shown() || leaveTimer !== null) return;
@@ -264,20 +262,5 @@ export class StashLabelsOverlayComponent {
 
     protected t(key: string, params?: Readonly<Record<string, string>>): string {
         return String(this.trans.instant(key, params));
-    }
-
-    /** Best-effort: a face that will not load leaves its row's frame empty; the label is the row either way. */
-    private loadPortraits(view: StashLabelsView): void {
-        for (const row of view.rows) {
-            if (!row.portrait) continue;
-            const key = portraitSubjectKey(row.portrait);
-            if (this.asked.has(key)) continue;
-            this.asked.add(key);
-            void loadSpeciesPortraitUrl(this.portraits, row.portrait)
-                .then(url => {
-                    if (url && !this.destroyRef.destroyed) this.urls.update(urls => ({ ...urls, [key]: url }));
-                })
-                .catch(() => this.asked.delete(key));
-        }
     }
 }

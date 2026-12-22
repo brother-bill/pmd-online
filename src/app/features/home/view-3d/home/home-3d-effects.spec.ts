@@ -351,7 +351,7 @@ describe('Home3dScene — the ring, the dig target and the ambience, frame by fr
     it('drifts the room\'s ambience from the 2D sheet over the 2D emitter cells, as one draw', async () => {
         const layout: RoomLayout = { ...SCENE_ROOM, placed: [...SCENE_ROOM.placed, item(carpet.id, 1, 4)] };
         const { scene, stage, image, sheetFor } = open(layout, () => frameWith({}));
-        await settle();
+        await scene.ambienceSettled();
         scene.start();
         callback!(16);
         expect(sheetFor).toHaveBeenCalledWith(AMBIENCE_PARTICLE.petals);
@@ -367,7 +367,7 @@ describe('Home3dScene — the ring, the dig target and the ambience, frame by fr
         expect(stage.getObjectByName('home-3d-ambience')).toBeUndefined();
         expect(scene.effects().ambience).toBeNull();
         scene.setReducedMotion(false);
-        await settle();
+        await scene.ambienceSettled();
         callback!(32);
         expect(effectDraws(stage)).toBe(1);
 
@@ -389,7 +389,7 @@ describe('Home3dScene — the ring, the dig target and the ambience, frame by fr
         missing.scene.dispose();
 
         const failing = open(layout, () => frameWith({}), { picture: () => Promise.reject(new Error('404')) });
-        await settle();
+        await failing.scene.ambienceSettled();
         expect(failing.image).toHaveBeenCalledTimes(1);
         failing.scene.start();
         callback!(16);

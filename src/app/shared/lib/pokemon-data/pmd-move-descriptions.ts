@@ -393,7 +393,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
     roaroftime: 'Hits every foe in the room, then leaves the user Paused for a turn.',
     rockblast: 'Strikes the target two to five times in one turn.',
     rockclimb: 'Hits the target. Sometimes confuses it.',
-    rockpolish: "Raises the user's speed by two stages.",
+    rockpolish: "Raises the user's speed by one stage.",
     rockslide:
         'Hits the target. Sometimes makes it cringe, wasting its next action.',
     rocksmash: 'Breaks open the wall in front of the user.',
@@ -418,7 +418,7 @@ export const PMD_MOVE_DESCRIPTIONS: Readonly<Record<string, string>> = {
         "Hits the target. It may have an extra effect that depends on the dungeon's terrain.",
     seedbomb: 'Hits the target.',
     seedflare:
-        'Hits every foe next to the user. It may also lower their Special Attack by two stages.',
+        'Hits every foe next to the user. It may also lower their Special Defense by two stages.',
     seismictoss: "Hits the target for damage equal to the user's level.",
     selfdestruct:
         'The user explodes, even with nobody near. Every Pokémon next to it, the user too, is caught: a teammate loses half its HP, any other Pokémon a set 40 HP, and a Fire type half that. Items on the ground there are destroyed and breakable walls break. Damp anywhere on the floor, or rain, stops it.',

@@ -260,6 +260,7 @@ import {
     type PeerConnectionView,
 } from '../lib/party-status';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { generateShareCode, normalizeShareCode } from '../../../shared/lib/net/share-code';
 import { forgetParty, recallParty, rememberParty, touchParty } from '../../../shared/lib/net/remembered-party';
@@ -284,6 +285,7 @@ import type {
 import { EXCLUSIVE_SET_ACTION, GARDEN_WATER_ACTION, PLOT_DIRTY_ACTION } from '../lib/protocol';
 import { PartyExclusiveSets, exclusiveSetKey, type PlayerExclusiveSet } from '../lib/party-exclusive-set';
 import type { ExclusiveBagEntry } from '../../../shared/lib/items/exclusive-bag-set';
+import type { FloorBoostOffer } from '../../../shared/lib/items/exclusive-floor-boosts';
 import {
     parseFloorEvent,
     parseFloorHistoryRequest,
@@ -344,6 +346,8 @@ export interface MissionOfferCollection {
     offers: DungeonMissionOffer[];
     /** False when any member has not cleared it, did not answer, or answered without `cleared`. */
     membersCleared: boolean;
+    /** Each other member's word on the run's floor boosts (doc 88 §8, EX-6d); one that said nothing is not here. */
+    floorOffers?: FloorBoostOffer[];
 }
 
 /**
@@ -497,6 +501,14 @@ export interface PeerPresence {
      */
     ab?: string;
     /**
+     * The type a bag item turned the leader into on this floor (AI Brooch,
+     * doc 88 §8 EX-6g; `EntityStats.typeShift`; '' / absent = its own types).
+     * Dungeon only: the host's mirror takes it (`applyPeerPresenceToMirror`),
+     * so an enemy hit on the leader meets the type it really has. Party-only,
+     * never a world key.
+     */
+    ty?: string;
+    /**
      * The leader's held item id in a dungeon ('' = holds nothing; absent on
      * older peers, which keeps whatever the host's mirror already holds).
      * The id only, never a count or a bag slot. Dungeon only: the floor
@@ -528,9 +540,9 @@ export interface PeerPresence {
      * (the Town look's in town, the leader's in a dungeon), never patched by
      * a scene. Every ghost reads it through `peerSpriteVariant`, on the
      * peer's species and coat, so a look its species has no art for draws
-     * the usual colors. Party-only for now: not a `WORLD_PRESENCE_KEYS`
-     * entry until the world contract (pmd-contracts) lists it, so Zosma
-     * strangers see the usual colors.
+     * the usual colors. A `WORLD_PRESENCE_KEYS` entry too (pmd-contracts):
+     * a stranger's look is as public as its coat, so Zosma strangers see it
+     * once pmd-world runs that contract (until then the relay drops the key).
      */
     lk?: number;
     /**
@@ -562,11 +574,10 @@ export interface PeerPresence {
      */
     wab?: string;
     /**
-     * 1 while this peer has ALREADY claimed the live weekly raid's legendary.
-     * Drives raid reward priority (pickRaidRecruit): every client needs the
-     * same claimed/unclaimed picture to agree on who takes the prize home,
-     * and there is no server to ask. Absent (older peers) reads as unclaimed,
-     * which is the generous direction — worst case an extra candidate.
+     * 1 once this peer has claimed the live weekly raid's legendary this
+     * session. Nothing in this build reads it: everyone who clears the raid
+     * claims their own (#7153, `raid-config.ts`). It stays on the wire
+     * because older clients still read it. Never decide a reward from it.
      */
     rc?: number;
     /**
@@ -723,6 +734,8 @@ interface PresencePayload {
     il: string;
     /** An ability swap's ability on this floor ('' = its own) — see PeerPresence.ab. */
     ab: string;
+    /** The type a bag item gave it on this floor ('' = its own) — see PeerPresence.ty. */
+    ty: string;
     /** The leader's held item id in a dungeon ('' = none) — see PeerPresence.hi. */
     hi: string;
     /** 1 = the leader is shiny (identity — see PeerPresence.shiny). */
@@ -1106,6 +1119,8 @@ export class PartySessionService {
      * everywhere else. Null until the identity is first read off the save.
      */
     private presenceLooks: PresenceLooks | null = null;
+    /** The body a run fields when its leader is not the town's (`setRunLeader`), or null. */
+    private runLook: PresenceLook | null = null;
     private localStatus: PresencePayload = {
         partyVoteVersion: 1,
         accessories: '',
@@ -1140,6 +1155,7 @@ export class PartySessionService {
         fm: '',
         il: '',
         ab: '',
+        ty: '',
         hi: '',
         shiny: 0,
         lk: 0,
@@ -1661,7 +1677,7 @@ export class PartySessionService {
         {
             dungeonId: string;
             expected: Set<string>;
-            offers: Map<string, { missions: Mission[]; cleared?: boolean }>;
+            offers: Map<string, { missions: Mission[]; cleared?: boolean; floorOffer?: FloorBoostOffer }>;
             finish: () => void;
         }
     >();
@@ -2011,10 +2027,10 @@ export class PartySessionService {
             // square, because a silence caps the whole party (§5.1).
             void this.missionPlans
                 .answer(request.dungeonId)
-                .then(({ missions, cleared }) => {
+                .then(({ missions, cleared, floorOffer }) => {
                     if (!isCurrentRoom()) return;
                     this.sendMissionPlanResponseAction?.(
-                        { ...request, missions, cleared },
+                        { ...request, missions, cleared, ...(floorOffer ? { floorOffer } : {}) },
                         context.peerId,
                     );
                 })
@@ -2038,6 +2054,7 @@ export class PartySessionService {
             collector.offers.set(context.peerId, {
                 missions: response.missions,
                 cleared: response.cleared,
+                floorOffer: response.floorOffer,
             });
             if (collector.offers.size === collector.expected.size) collector.finish();
         };
@@ -3646,6 +3663,7 @@ export class PartySessionService {
                 | 'fm'
                 | 'il'
                 | 'ab'
+                | 'ty'
                 | 'hi'
                 | 'mvs'
                 | 'wab'
@@ -3686,7 +3704,7 @@ export class PartySessionService {
         }
         // Crossing the dungeon door swaps the body too: a Town look is
         // cosmetic, and a run shows the leader that actually fights.
-        applyPresenceLook(next, this.presenceLooks);
+        applyPresenceLook(next, this.presenceLooks, this.runLook);
         // The scenes push every tick; only a CHANGE is news, and the pacer
         // sends the latest change at most once per gap. The heartbeat keeps
         // an unchanged record alive.
@@ -3707,6 +3725,19 @@ export class PartySessionService {
     connectionFor(peerId: string): PeerConnectionView {
         this._statusClock();
         return deriveConnection(this._peerConnections().get(peerId), Date.now(), this._unavailable());
+    }
+
+    /**
+     * Who leads the run being entered, when it is not the save's leader: a
+     * resumed Pit run plays its paused team, whoever leads in town now, and
+     * teammates have to see that body. Null for every other run. The dungeon
+     * says one or the other on each entry, and it is only ever drawn
+     * underground, so town needs no reset.
+     */
+    setRunLeader(entry: PmdRosterEntry | null): void {
+        this.runLook = entry ? presenceLookOf(entry) : null;
+        // Through the usual path, which sends only what changed.
+        this.updateLocalStatus({});
     }
 
     /**
@@ -3818,6 +3849,17 @@ export class PartySessionService {
             out.push({ peerId: peer.peerId, ...set });
         }
         return out;
+    }
+
+    /**
+     * The furthest a thrown item can land from its thrower on this run: Long
+     * Toss's range while any player's bag has such an item (doc 88 §8 EX-6f),
+     * since a bag helps the whole party, else a throw's own.
+     */
+    throwReach(): number {
+        const sets = [this.ownExclusiveSet.set, ...this.runExclusiveSets().map(player => player.set)];
+        const longToss = sets.some(set => set.some(entry => ITEM_REGISTRY[entry.item]?.exclusive?.effect.kind === 'longToss'));
+        return longToss ? BALANCE.exclusiveItems.longTossRange : BALANCE.throwRange;
     }
 
     /** Visitor → the live owner: I watered this flower of yours (v2). False when no party room is open. */
@@ -4088,10 +4130,11 @@ export class PartySessionService {
         }
         const requestId = ++this.missionPlanRequestSeq;
         return new Promise(resolve => {
-            const offers = new Map<string, { missions: Mission[]; cleared?: boolean }>();
+            const offers = new Map<string, { missions: Mission[]; cleared?: boolean; floorOffer?: FloorBoostOffer }>();
             const finish = () => {
                 if (!this.missionPlanCollectors.delete(requestId)) return;
                 clearTimeout(timer);
+                const floorOffers = [...offers.values()].flatMap(offer => offer.floorOffer ?? []);
                 resolve({
                     offers: [
                         { peerId: this.selfId, missions: ownMissions },
@@ -4104,6 +4147,7 @@ export class PartySessionService {
                         expected,
                         new Map([...offers].map(([peerId, offer]) => [peerId, offer.cleared])),
                     ),
+                    ...(floorOffers.length > 0 ? { floorOffers } : {}),
                 });
             };
             this.missionPlanCollectors.set(requestId, { dungeonId, expected, offers, finish });
@@ -4659,7 +4703,7 @@ export class PartySessionService {
             // teammate's ghost of us through the same re-push) and the forme
             // its own held stone shows in town. The Town look's in town, the
             // leader's in a dungeon; level, seal and HP stay the leader's.
-            applyPresenceLook(this.localStatus, this.presenceLooks);
+            applyPresenceLook(this.localStatus, this.presenceLooks, this.runLook);
             // In a run the dungeon's own beat owns HP and statuses; a leader
             // switch re-announcing mid-floor must not heal us on their screens.
             if (this.localStatus.location !== 'dungeon') this.applyTownVitals(this.localStatus);
@@ -4682,11 +4726,16 @@ interface PresenceLooks {
 
 /**
  * Write the species and coat fields `status.location` calls for. A no-op
- * until the identity has been read off the save (`looks` null).
+ * until the identity has been read off the save (`looks` null). `run` is the
+ * run's own leader when it is not the save's (`setRunLeader`).
  */
-function applyPresenceLook(status: PresencePayload, looks: PresenceLooks | null | undefined): void {
+function applyPresenceLook(
+    status: PresencePayload,
+    looks: PresenceLooks | null | undefined,
+    run: PresenceLook | null,
+): void {
     if (!looks) return;
-    Object.assign(status, status.location === 'dungeon' ? looks.dungeon : looks.town);
+    Object.assign(status, status.location === 'dungeon' ? (run ?? looks.dungeon) : looks.town);
 }
 
 function presenceLookOf(entry: PmdRosterEntry | undefined): PresenceLook {

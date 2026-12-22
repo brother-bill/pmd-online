@@ -24,6 +24,9 @@
  * - dungeon-player.ts: 'Walk', 'Attack', 'Hurt', 'Double',
  *   resolveAttackAnim.
  * - turn-system/enemy-entity.ts: 'Hurt', 'Double', resolveAttackAnim.
+ * - faint-spin.ts: 'Rotate', in no set on purpose. It plays once, as a body
+ *   faints, so it is fetched when that body is first hit; until it lands the
+ *   spin steps through the facings of 'Idle'.
  * - HubWorldPlayer.ts: playWalk, setIdle, playAttack, emotes via
  *   resolveAttackAnim.
  * - district.scene.ts station NPCs (createStation): setIdle('down')

@@ -2,7 +2,8 @@
 
 Doc 88 §8 EX-7, step 1 (#7097). The table is
 `src/app/shared/config/exclusive-item-art.config.ts`; this page is the list
-of files the owner is sourcing, and how the table was built. Nothing here is
+of files the CDN lacked, and how the table was built. All 46 were exported from
+the owner's Explorers of Sky and uploaded on 2026-12-22. Nothing here is
 drawn by us: the owner's rule is to follow Explorers of Sky faithfully, and
 no placeholder art is made.
 
@@ -39,8 +40,9 @@ All 286 of them were compared with EoS's 97 looks, pixel for pixel:
 - **A new file otherwise**, named in the same pattern: PMDO's word for the
   sprite where PMDO ships it in other tints, else EoS's noun for it, with `_2`
   where PMDO already uses that noun for a different sprite (as PMDO's own
-  `Scarf_2`). Those 46 keys answer 404 today and are on `PENDING_UPLOAD`
-  (`scripts/assets/asset-refs.ts`, "owner procuring, #7097"). They draw the
+  `Scarf_2`). Those 46 keys were on `PENDING_UPLOAD`
+  (`scripts/assets/asset-refs.ts`) until their upload on 2026-12-22 (#7097).
+  They draw the
   other 338 items. Nothing draws an exclusive item yet: EX-1 builds the
   registry rows from `exclusiveItemTexture`, and decides what an item shows
   while its file is missing.
@@ -75,7 +77,7 @@ Every file, new or old, is the same format:
   `pnpm run audit:asset-refs -- --write` and take the key off
   `PENDING_UPLOAD`; the audit fails until both are done.
 
-## The missing files (46)
+## The 46 files uploaded on 2026-12-22
 
 Shape and tint are EoS's noun for the sprite and the color word in the key.
 "From" is the shape's source, then the tint's.

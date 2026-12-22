@@ -6,6 +6,7 @@ import { MpEventLogService } from './mp-event-log.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FloorEventJournal } from '../lib/floor-event-journal';
 import { FloorHost } from '../lib/floor-host';
+import { localItemKey, wireIntent } from '../lib/floor-item-wire';
 import { electHost } from '../lib/host-election';
 import {
     applyEvent,
@@ -277,6 +278,8 @@ export class FloorSyncService {
     private carriedEscorts: Record<string, EscortLiveState> = {};
     /** Ordered work waits for scene simulation, not just reducer application. */
     private pendingWork: (() => void)[] = [];
+    /** The entries of `pendingWork` that replay a `roundAdvanced` (`isFarBehind`). */
+    private readonly roundWork = new WeakSet<() => void>();
     private pendingEffects = 0;
     private draining = false;
     private floorGeneration = 0;
@@ -433,6 +436,28 @@ export class FloorSyncService {
             this.coldJoinPending();
     }
 
+    /**
+     * Off the floor host: are enough of its rounds queued behind the one
+     * replaying now that the replay should stop waiting for animations
+     * (`TurnEngine.replayFarBehind`, doc 51 §3.2)? Counted from the queue
+     * itself, so it falls as the backlog drains and cannot stick.
+     */
+    isFarBehind(): boolean {
+        if (this.host) return false;
+        let rounds = 0;
+        for (const work of this.pendingWork) {
+            if (this.roundWork.has(work) && ++rounds >= BALANCE.coopReplayFarBehindRounds) return true;
+        }
+        return false;
+    }
+
+    /** The queued replay of one ordered event. */
+    private replayOf(event: FloorEvent, fromPeerId?: string): () => void {
+        const work = () => this.applyIncoming(event, fromPeerId);
+        if (event.body.kind === 'roundAdvanced') this.roundWork.add(work);
+        return work;
+    }
+
     private enqueue(work: () => void): void {
         if (this._desync() || !this.state) return;
         this.pendingWork.push(work);
@@ -577,7 +602,7 @@ export class FloorSyncService {
         this.recoveryTimer = null;
         recovery.waiting = false;
         this.latestSeenSeq = Math.max(this.latestSeenSeq, page.throughSeq);
-        this.pendingWork.push(...page.events.map(event => () => this.applyIncoming(event, fromPeerId)), () => {
+        this.pendingWork.push(...page.events.map(event => this.replayOf(event, fromPeerId)), () => {
             if (!this.state || this.recovery !== recovery) return;
             if (this.state.seq < this.latestSeenSeq) {
                 if (page.events?.length === 0) {
@@ -1713,7 +1738,7 @@ export class FloorSyncService {
         // legacy outcome reports on a floor without it.
         this.stampHostCombat();
         if (hostId === this.session.selfId) {
-            this.host = new FloorHost(floor);
+            this.host = new FloorHost(floor, 0, () => this.session.throwReach());
         }
         this.publishHost();
 
@@ -1752,11 +1777,11 @@ export class FloorSyncService {
                     mplog('resync', `recovery host ${sid(this.recovery.hostId)} replaced by ${sid(fromPeerId)}`);
                     this.clearRecovery();
                     this.onRecoveryChanged?.(false);
-                    this.enqueue(() => this.applyIncoming(event, fromPeerId));
+                    this.enqueue(this.replayOf(event, fromPeerId));
                 }
                 return;
             }
-            this.enqueue(() => this.applyIncoming(event, fromPeerId));
+            this.enqueue(this.replayOf(event, fromPeerId));
         };
         this.session.onFloorHistoryRequest = (request, fromPeerId) => {
             if (!this.host || !this.state || this._desync() || request.floor !== this.state.floor) return;
@@ -2068,7 +2093,7 @@ export class FloorSyncService {
 
     /** Route an intent through the floor's single sequenced delivery path. */
     submitIntent(intent: FloorIntent): void {
-        this.submitNumbered(intent);
+        this.submitNumbered(wireIntent(intent));
     }
 
     /**
@@ -2102,7 +2127,7 @@ export class FloorSyncService {
     submitItem(intent: Extract<FloorIntent, { kind: 'useItem' }>): boolean {
         if (!this.hostResolvesCombat() && !this.strikesViaHost()) return false;
         let sent = false;
-        this.submitNumbered(intent, seq => {
+        this.submitNumbered(wireIntent(intent), seq => {
             sent = true;
             this.ownItems.set(seq, intent.itemKey);
         });
@@ -2124,10 +2149,13 @@ export class FloorSyncService {
     ): number | null {
         if (!this.hostResolvesCombat() && !this.strikesViaHost()) return null;
         const seqs: number[] = [];
-        this.submitNumbered(intent, seq => {
+        // The debt is keyed by the intent that is queued, and pays back the
+        // item as our bag had it.
+        const wire = wireIntent(intent);
+        this.submitNumbered(wire, seq => {
             seqs.push(seq);
             this.ownThrows.add(seq);
-            this.oweItem(intent, { itemKey: intent.itemKey, count: 1 });
+            this.oweItem(wire, { itemKey: intent.itemKey, count: 1 });
             numbered?.(seq);
         });
         return seqs[0] ?? null;
@@ -2345,7 +2373,7 @@ export class FloorSyncService {
      */
     reportItemHitPeer(targetPeerId: string, itemKey: string, owed = false): boolean {
         if (!this.state || this._desync()) return false;
-        const intent: FloorIntent = { kind: 'itemHitPeer', targetPeerId, itemKey };
+        const intent: FloorIntent = wireIntent({ kind: 'itemHitPeer', targetPeerId, itemKey });
         this.submitNumbered(intent, owed ? () => this.oweItem(intent, { itemKey, count: 1 }) : undefined);
         return true;
     }
@@ -2892,13 +2920,13 @@ export class FloorSyncService {
      */
     reportItemDropped(at: GridPos, itemKey: string, count = 1, catcher?: string, owed = false): boolean {
         if (!this.state || this._desync()) return false;
-        const intent: FloorIntent = {
+        const intent: FloorIntent = wireIntent({
             kind: 'dropItem',
             at: { ...at },
             itemKey,
             count,
             ...(catcher !== undefined ? { catcher } : {}),
-        };
+        });
         this.submitNumbered(intent, owed ? () => this.oweItem(intent, { itemKey, count, at: { ...at } }) : undefined);
         return true;
     }
@@ -3948,7 +3976,7 @@ export class FloorSyncService {
         if (event.body.kind === 'itemDropped' && event.body.byPeerId !== this.session.selfId) {
             this.onPeerItemDropped?.(
                 { ...event.body.at },
-                event.body.itemKey,
+                localItemKey(event.body.itemKey, event.body.boxFoe),
                 event.body.count ?? 1,
                 event.body.catcherPeerId === this.session.selfId,
                 event.body.byPeerId,
@@ -4235,7 +4263,7 @@ export class FloorSyncService {
             // A floor adopted from an older host had no `combat`: stamp it
             // for the builds that still read it.
             this.stampHostCombat();
-            this.host = new FloorHost(this.state.floor, this.state.seq);
+            this.host = new FloorHost(this.state.floor, this.state.seq, () => this.session.throwReach());
             this.intentSeen = { ...(this.state.intentSeen ?? {}) };
             this.intentAhead = {};
             this.bufferedIntents.clear();

@@ -1,5 +1,6 @@
 import { QUICK_SLOT_COUNT, type ResolvedQuickSlot } from '../../lib/quick-slots/quick-slots';
 import { getItemDef, type ItemCategoryId } from '../../../../shared/config/item-registry';
+import { itemNameText } from '../../../../shared/lib/items/item-name';
 import type { InventoryItem } from '../../lib/turn-system';
 import { DUNGEON_ITEM_ACTIONS } from '../../../../shared/config/input-bindings.config';
 import { keyName } from '../../../../shared/lib/controls-labels/controls-labels';
@@ -190,9 +191,9 @@ export function stripMove(
 
 type Translate = (key: string, params?: object) => string;
 
-/** An item's name as the bag shows it, or its key when the registry has none. */
-export function quickItemName(itemKey: string): string {
-    return getItemDef(itemKey)?.name ?? itemKey;
+/** An item's name as the bag shows it, in `t`'s language, or its key when the registry has none. */
+export function quickItemName(itemKey: string, t: Translate): string {
+    return itemNameText(itemKey, t);
 }
 
 /** The key bound to quick slot `slot` (0-based) as text ("Shift + 1"), or null when it is unbound. */
@@ -216,7 +217,7 @@ export function quickCellLabel(cell: QuickCell, t: Translate, key: string | null
     if (!item) {
         return t('dungeon.hud.items.slot_choose', { label: withKey(t('dungeon.hud.items.slot_empty', { slot: cell.slot + 1 })) });
     }
-    const name = quickItemName(item.itemKey);
+    const name = quickItemName(item.itemKey, t);
     if (cell.kind === 'spent') return withKey(t('dungeon.hud.items.slot_none_left', { item: name }));
     if (item.sticky) return withKey(t('dungeon.hud.items.slot_stuck', { item: name, marker: t('story.bag.sticky.marker') }));
     return withKey(t('dungeon.hud.items.slot_count', { item: name, count: item.count }));

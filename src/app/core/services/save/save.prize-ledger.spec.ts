@@ -14,6 +14,7 @@ import { DatabaseService } from '../database/database.service';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { fakeDatabaseService } from '../database/database.testing';
 import type { PmdProfile } from '../database/database.service';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { PIT_ID } from '../../../shared/config/pit-config';
 
 /**
@@ -50,6 +51,7 @@ function setup() {
         registry: TestBed.inject(RegistryService),
         store: TestBed.inject(UnlockLedgerStore),
         rows: fake.collections.pmdUnlockLedger.rows,
+        roster: fake.collections.pmdRoster,
         townRecords: fake.collections.pmdTownRecords,
     };
 }
@@ -166,8 +168,8 @@ describe('RegistryService.claimPrize — a held prize keeps the source it was wo
     it('reads a prize held before the field existed by the only path that could hold it', async () => {
         const { registry, rows, townRecords } = setup();
         const run = { dungeonId: PIT_ID, floor: PIT_BOSS_INTERVAL, seed: '5' };
-        // Only the Pit arena ever held a `boss` prize; the revisit recruit is
-        // refused at the cap instead.
+        // Those builds held only the Pit arena's `boss` prize; a revisit
+        // recruit held since says `prizeSource: null`.
         await townRecords.insert({
             id: 'main',
             pendingPrizes: [
@@ -188,5 +190,65 @@ describe('RegistryService.claimPrize — a held prize keeps the source it was wo
         await registry.claimPrize('held-legacy');
 
         expect(recruits(rows)[0]).toMatchObject({ snapshot: { prizeSource: 'pit-trial', run } });
+    });
+});
+
+describe('RegistryService.claimPrize — a held recruit that is no prize (doc 93 §5.3)', () => {
+    it.each([
+        { origin: 'boss', species: 'Articuno', isBossRecruit: true },
+        { origin: 'wild', species: 'Pikachu', isBossRecruit: false },
+        { origin: 'pond', species: 'Magikarp', isBossRecruit: false },
+    ] as const)('stores a shiny $origin recruit under its own origin and writes no ledger row', async recruit => {
+        const { registry, rows, roster } = setup();
+        const held = await registry.holdPrize({ ...recruit, level: 40, moves: ['Peck'], shiny: true, prizeSource: null });
+        // The stored row says "no prize" out loud: absent would read as legacy.
+        expect((await registry.pendingPrizes())[0].prizeSource).toBeNull();
+
+        const claimed = await registry.claimPrize(held.id);
+
+        expect(claimed).toMatchObject({ ...recruit, level: 40, moves: ['Peck'], shiny: true, partySlot: -1 });
+        expect(roster.rows).toHaveLength(1);
+        expect(roster.rows[0]).toMatchObject({ species: recruit.species, origin: recruit.origin, shiny: true });
+        expect(recruits(rows)).toEqual([]);
+        expect(await registry.pendingPrizes()).toEqual([]);
+    });
+
+    it('hands a Spinda over with the spots it was seen with', async () => {
+        const { registry, roster } = setup();
+        const held = await registry.holdPrize({
+            species: 'Spinda',
+            level: 12,
+            moves: [],
+            shiny: true,
+            isBossRecruit: false,
+            origin: 'wild',
+            prizeSource: null,
+            spotSeed: 0x2c05_809a,
+        });
+
+        expect((await registry.claimPrize(held.id))?.spotSeed).toBe(0x2c05_809a);
+        expect(roster.rows[0]['spotSeed']).toBe(0x2c05_809a);
+    });
+
+    it('stays held while the roster is at the cap', async () => {
+        const { registry, rows, roster } = setup();
+        for (let i = 0; i < BALANCE.rosterCap; i++) {
+            await roster.insert({ id: `kept-${i}`, species: 'Pidgey', partySlot: -1 });
+        }
+        const held = await registry.holdPrize({
+            species: 'Articuno',
+            level: 40,
+            moves: [],
+            shiny: true,
+            isBossRecruit: true,
+            origin: 'boss',
+            prizeSource: null,
+        });
+
+        expect(await registry.claimPrize(held.id)).toBeNull();
+
+        expect(await registry.pendingPrizes()).toEqual([held]);
+        expect(roster.rows).toHaveLength(BALANCE.rosterCap);
+        expect(recruits(rows)).toEqual([]);
     });
 });

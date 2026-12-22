@@ -24,9 +24,9 @@ import {
     rescaleFloorBand,
     type DungeonDef,
     type SpawnEntry,
-    type ThemeTag,
 } from '../src/app/shared/config/dungeon-registry.ts';
 import { hasSprite } from '../src/app/shared/config/sprite-coverage.ts';
+import { TAG_TYPES } from '../src/app/shared/config/theme-types.ts';
 import { readFaqSource } from './faq-source.ts';
 
 const MAX_SPRITE_ID = 1025;
@@ -34,28 +34,6 @@ const POOL_MIN = 8;
 const POOL_MAX = 12;
 const BST_GUARDRAIL = 540;
 const BST_GUARDRAIL_MIN_DL = 80;
-
-const TAG_TYPES: Record<ThemeTag, string[]> = {
-    forest: ['Bug', 'Grass', 'Normal', 'Flying'],
-    meadow: ['Normal', 'Fairy', 'Grass', 'Flying'],
-    jungle: ['Grass', 'Bug', 'Poison', 'Fighting'],
-    grass: ['Grass', 'Normal', 'Bug'],
-    ice: ['Ice'],
-    electric: ['Electric'],
-    fire: ['Fire'],
-    water: ['Water'],
-    cave: ['Rock', 'Ground', 'Poison', 'Dark'],
-    rock: ['Rock', 'Ground'],
-    crystal: ['Rock', 'Psychic', 'Fairy'],
-    mountain: ['Rock', 'Fighting', 'Flying', 'Ground'],
-    desert: ['Ground', 'Rock', 'Dark'],
-    steel: ['Steel', 'Rock'],
-    ruin: ['Ghost', 'Psychic', 'Rock', 'Steel'],
-    sky: ['Flying', 'Dragon'],
-    spooky: ['Ghost', 'Dark'],
-    space: ['Psychic', 'Dragon', 'Steel'],
-    poison: ['Poison', 'Bug'],
-};
 
 const EXCLUDED_TAGS = new Set([
     'Legendary',

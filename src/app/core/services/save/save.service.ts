@@ -48,13 +48,16 @@ import {
 } from '../../../shared/lib/save-repair/hero-nature';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import {
+    applyRosterQuery,
     buildRosterSelector,
     clampPage,
+    matchesRosterFilters,
     pageCountFor,
     rosterMangoSort,
 } from '../../../shared/lib/roster/roster-query';
-import type { RosterPage, RosterQuery } from '../../../shared/lib/roster/roster-query';
-import { resolveSpeciesFilter } from '../../../shared/lib/roster/species-filter';
+import type { RosterFilters, RosterPage, RosterQuery } from '../../../shared/lib/roster/roster-query';
+import { spareDuplicates } from '../../../shared/lib/roster/roster-duplicates';
+import { resolveSpeciesFilter, typeMembersFor } from '../../../shared/lib/roster/species-filter';
 import { nextRecruitedAt } from '../../../shared/lib/roster/recruit-order';
 import type { YardAward, YardRecords, YardResult } from '../../../shared/lib/minigames/yard-tickets';
 import {
@@ -102,6 +105,7 @@ import {
 import { RANK_TIERS } from '../../../shared/config/rank.config';
 import { MAX_PARTY_SLOT, nextPartySlot } from './party-slots';
 import { craftingRecordOf, learnRecipes } from '../../../shared/lib/records/crafting-records';
+import { townRecordsForSave } from '../../../shared/lib/records/device-only-records';
 import { eggRecordOf, withEggPlace } from '../../../shared/lib/records/egg-records';
 import { mergePlaytime, playtimeRecordOf, samePlaytime, type PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import {
@@ -217,6 +221,19 @@ function withTownRecordsDefaults(doc: PmdTownRecords): PmdTownRecords {
 }
 
 /**
+ * Thrown by an add that would take the roster past `BALANCE.rosterCap`
+ * (doc 93 §5.3) and has no refusal of its own to return (`completeQuiz`).
+ * Nothing was written. The caller says the remedy line,
+ * `story.register.cap.full_hint`.
+ */
+export class RosterFullError extends Error {
+    constructor() {
+        super(`roster-full:${BALANCE.rosterCap}`);
+        this.name = 'RosterFullError';
+    }
+}
+
+/**
  * What a Trade Post withdrawal did to the save (doc 24 §5). Never an
  * exception: an unplaceable good leaves the Vault untouched and is reported
  * so Pelipper can say why.
@@ -227,9 +244,11 @@ export type VaultWithdrawalOutcome =
           /**
            * 'duplicate' — this ack id already landed here (retry / replay);
            * 'poke-gated' — the sync blob can't carry bankMoney yet (doc 21 M-A);
-           * 'unsupported-item' — this build's registry has no such item.
+           * 'unsupported-item' — this build's registry has no such item;
+           * 'roster-full' — a Pokémon, and the roster is at `BALANCE.rosterCap`
+           *   (doc 93 §5.3): it stays at the Post until a Set free makes room.
            */
-          reason: 'duplicate' | 'poke-gated' | 'unsupported-item';
+          reason: 'duplicate' | 'poke-gated' | 'unsupported-item' | 'roster-full';
       }
     | { applied: true; kind: 'item'; itemId: string; toBag: number; toStorage: number }
     | { applied: true; kind: 'pokemon'; rosterId: string }
@@ -491,9 +510,18 @@ export class SaveService {
      *
      * `mutate` must stay synchronous and pure — awaiting inside it would
      * reopen the window this exists to close.
+     *
+     * `housekeeping` is for a write the game makes by itself to an older
+     * save (a once-per-save stamp or backfill): `updatedAt` says when the
+     * save was last PLAYED, which is what the restore-or-keep question shows
+     * the player, and entering the square on a device left for days must not
+     * make its old save read as today's.
      */
-    async mutateProfile<T>(mutate: (current: PmdProfile) => ProfileMutation<T>): Promise<T> {
-        return (await this.commitProfile(mutate)).result;
+    async mutateProfile<T>(
+        mutate: (current: PmdProfile) => ProfileMutation<T>,
+        options: { readonly housekeeping?: boolean } = {},
+    ): Promise<T> {
+        return (await this.commitProfile(mutate, options.housekeeping)).result;
     }
 
     /**
@@ -512,6 +540,7 @@ export class SaveService {
 
     private commitProfile<T>(
         mutate: (current: PmdProfile) => ProfileMutation<T>,
+        housekeeping = false,
     ): Promise<{ profile: PmdProfile; result: T }> {
         return this.queueProfileWrite(async () => {
             const collections = await this.db.collections();
@@ -526,7 +555,7 @@ export class SaveService {
                 ...current,
                 ...patch,
                 id: PROFILE_ID,
-                updatedAt: new Date().toISOString(),
+                updatedAt: housekeeping ? current.updatedAt : new Date().toISOString(),
             };
             await collections.pmdProfile.upsert(profile);
             return { profile, result };
@@ -1096,8 +1125,14 @@ export class SaveService {
      * `gender` is the one the starter choice showed, which the nature decides
      * (owner 2026-12-02, `starterGender`). Omitted, or one the species cannot
      * have, it is rolled from the species' ratio as every other recruit's is.
+     *
+     * A retake at `BALANCE.rosterCap` throws `RosterFullError` before it
+     * writes anything (doc 93 §5.3): the starter would take the roster past
+     * the cap, and a save past it is refused by the cloud whole. The tent
+     * asks first, so this is the backstop for every other caller.
      */
     async completeQuiz(nature: string, starterSpecies: string, gender?: 'M' | 'F'): Promise<PmdRosterEntry> {
+        if (!(await this.canAddToRoster())) throw new RosterFullError();
         // A save from before the per-Pokémon record is settled BEFORE this
         // sitting adds its starter: afterwards the new quiz starter would read
         // as evidence of an earlier retake and cost the hero its nature.
@@ -1168,7 +1203,7 @@ export class SaveService {
                 },
                 result: null,
             };
-        });
+        }, { housekeeping: true });
     }
 
     /**
@@ -1299,6 +1334,11 @@ export class SaveService {
         return (await this.getRosterCount()) < BALANCE.rosterCap;
     }
 
+    /** Whether a roster entry already stands under this id (a replay takes no room). */
+    private async rosterHolds(id: string): Promise<boolean> {
+        return (await this.getRoster()).some(entry => entry.id === id);
+    }
+
     async addToRoster(
         species: string,
         level: number,
@@ -1356,7 +1396,8 @@ export class SaveService {
              * audit ledger. Set by the three places a prize is actually won:
              * the Pit's arena victory (`pit-trial`), the raid legendary
              * (`weekly-raid`) and `RegistryService.claimPrize`, which carries
-             * whichever of the two the held prize was won under.
+             * whichever of the two the held prize was won under (and nothing
+             * for a held recruit that was no prize).
              *
              * Deliberately NOT derived from `origin`. `boss` is also the
              * ordinary revisit recruit (`maybeRecruitBoss`), which has no run
@@ -1529,7 +1570,7 @@ export class SaveService {
                 keys.storyFlags.filter(key => key in current.storyFlags).length;
             const storyFlags = { ...(dropped?.storyFlags ?? current.storyFlags), [FREED_RECORDS_PRUNED_FLAG]: true };
             return { patch: { ...(dropped?.settings ? { settings: dropped.settings } : {}), storyFlags }, result: count };
-        });
+        }, { housekeeping: true });
     }
 
     /**
@@ -1706,8 +1747,15 @@ export class SaveService {
      * Species text and type narrow to an allow-list of species names FIRST
      * (the dex answers those, not the database), so skip/limit still cut a
      * full page and the page count is the truth.
+     *
+     * The `duplicates` filter is the exception: how many copies there are is
+     * a question about the whole roster, which no mango selector can ask, so
+     * it reads every entry and answers through `applyRosterQuery`.
      */
     async queryRoster(query: RosterQuery): Promise<RosterPage> {
+        if (query.filters.duplicates) {
+            return applyRosterQuery(await this.getRoster(), query, typeMembersFor(query.filters));
+        }
         const collections = await this.db.collections();
         const speciesIn = resolveSpeciesFilter(query.filters);
         const pageSize = Math.max(1, query.pageSize);
@@ -1737,6 +1785,20 @@ export class SaveService {
             pageCount: pageCountFor(total, pageSize),
             nextCursor: null,
         };
+    }
+
+    /**
+     * The spare copies a mass select may mark (`roster-duplicates.ts`), across
+     * every page of a view with these filters. Copies and keepers are decided
+     * over the whole roster first and the filters only narrow the answer, so
+     * the keeper is the same Pokémon whatever the view shows.
+     */
+    async spareDuplicates(filters: RosterFilters): Promise<PmdRosterEntry[]> {
+        const [profile, roster] = await Promise.all([this.findProfile(), this.getRoster()]);
+        const typeMembers = typeMembersFor(filters);
+        return spareDuplicates(roster, profile ?? {}).filter(entry =>
+            matchesRosterFilters(entry, filters, typeMembers),
+        );
     }
 
     // ─── town records (doc 19 / doc 28 §5) — THE owner of pmdTownRecords ───
@@ -2264,7 +2326,7 @@ export class SaveService {
         await this.mutateProfile(current => {
             const flags = applyCampLedger(current.storyFlags, planCampLedger(members, current));
             return { patch: flags ? { storyFlags: flags } : {}, result: null };
-        });
+        }, { housekeeping: true });
     }
 
     /** Owned camps and the story anchors, after a ledger pass. */
@@ -3975,7 +4037,10 @@ export class SaveService {
         // Opaque extras last: their collections may not exist in this build,
         // in which case the blob keys are carried but not applied.
         await this.importSyncExtra('home', blob.home);
-        await this.importSyncExtra('townRecords', blob.townRecords);
+        // Never a cached attestation from the cloud copy (doc 93 §6 A0): it
+        // names another device's key, or this one's over an older register,
+        // and this device asks for its own.
+        await this.importSyncExtra('townRecords', townRecordsForSave(blob.townRecords));
         const recipesKept = await this.keepKnownRecipes(knownBefore);
         const playtimeRaised = playtimeBefore ? await this.keepPlaytime(playtimeBefore) : false;
 
@@ -4367,6 +4432,18 @@ export class SaveService {
         }
         if (payload.kind === 'poke' && !BLOB_CARRIES_BANK_MONEY) {
             return { applied: false, reason: 'poke-gated' };
+        }
+        // A full roster is the same kind of "not here, not yet" (doc 93 §5.3):
+        // a Pokémon past the cap fails the cloud save's schema whole, so it
+        // waits at the Post, unclaimed here, and the recovery list brings it
+        // back once a Set free has made room. One this save already holds
+        // under the server uuid takes no room, so its replay goes through.
+        if (
+            payload.kind === 'pokemon' &&
+            !(await this.rosterHolds(payload.pokemon.id)) &&
+            !(await this.canAddToRoster())
+        ) {
+            return { applied: false, reason: 'roster-full' };
         }
         if (!(await this.claimCollected(String(id)))) {
             return { applied: false, reason: 'duplicate' };

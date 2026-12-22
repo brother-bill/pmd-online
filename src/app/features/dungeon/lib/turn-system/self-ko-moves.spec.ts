@@ -7,6 +7,9 @@ vi.mock('phaser', async () =>
 
 import { CombatResolver } from './combat-resolver';
 import { createEntityStats } from './entity-stats-factory';
+import { captureBoard, statsAfterRebuild, type PartyCarry } from './leader-switch';
+import { liveTypes } from './live-types';
+import { StatusEngine } from './status-engine';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { pushLog } from '../../../../../testing/log-text';
 import {
@@ -346,6 +349,60 @@ describe('HP-cost moves', () => {
         low.stats.hp = 20;
         use(low, 'Steel Beam', board([low, body('foe', 'Snorlax', { x: 6, y: 5 })]));
         expect(low.stats.hp).toBe(1);
+    });
+
+    /** A board whose statuses really land, on the engine's own rules. */
+    function typed(entities: DungeonEntity[]): Board {
+        const b = board(entities);
+        const engine = new StatusEngine(() => PINNED);
+        b.context.applyStatusToEntity = (target, status, source) =>
+            engine.apply(target, status, (key, params) => b.context.addMessage(key, params), source);
+        return b;
+    }
+
+    it('Double Shock spends its user’s Electric type when it lands, and then fails (doc 98)', () => {
+        const user = body('user', 'Pawmot', { x: 5, y: 5 }, { isPlayer: true });
+        const foe = body('foe', 'Snorlax', { x: 6, y: 5 });
+        const b = typed([user, foe]);
+        expect(liveTypes(user)).toEqual(['Electric', 'Fighting']);
+
+        use(user, 'Double Shock', b);
+        expect(lost(foe)).toBeGreaterThan(0);
+        expect(liveTypes(user)).toEqual(['Fighting']);
+        // The species' own types are never written to.
+        expect(user.stats.types).toEqual(['Electric', 'Fighting']);
+
+        const after = foe.stats.hp;
+        const [again] = use(user, 'Double Shock', b);
+        expect(again?.hit).toBe(false);
+        expect(foe.stats.hp).toBe(after);
+        expect(user.stats.lastMoveFailed).toBe(true);
+    });
+
+    it('Double Shock costs nothing when it hits nobody', () => {
+        const user = body('user', 'Pawmot', { x: 5, y: 5 }, { isPlayer: true });
+        use(user, 'Double Shock', typed([user]));
+        expect(liveTypes(user)).toEqual(['Electric', 'Fighting']);
+    });
+
+    it('Double Shock fails on a user that is no Electric type, and hurts nobody', () => {
+        const user = body('user', 'Machop', { x: 5, y: 5 }, { isPlayer: true });
+        const foe = body('foe', 'Snorlax', { x: 6, y: 5 });
+        const [result] = use(user, 'Double Shock', typed([user, foe]));
+        expect(result?.hit).toBe(false);
+        expect(foe.stats.hp).toBe(MAX_HP);
+        expect(user.statuses).toEqual([]);
+    });
+
+    it('a new floor brings the Electric type back, and a leader switch on the same floor does not', () => {
+        const user = body('user', 'Pawmot', { x: 5, y: 5 }, { isPlayer: true });
+        use(user, 'Double Shock', typed([user, body('foe', 'Snorlax', { x: 6, y: 5 })]));
+        // What the stairs carry is the stats, whose types were never changed;
+        // the statuses travel only on a switch's `board` (`captureBoard`).
+        const carry = { stats: user.stats } as unknown as PartyCarry;
+        expect(liveTypes({ stats: statsAfterRebuild(carry), statuses: [] })).toEqual(['Electric', 'Fighting']);
+        const switched = captureBoard(user).statuses;
+        expect(liveTypes({ stats: user.stats, statuses: switched })).toEqual(['Fighting']);
     });
 
     it('Chloroblast pays half its max HP only when it deals damage', () => {

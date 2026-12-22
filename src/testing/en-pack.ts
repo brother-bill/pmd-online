@@ -39,6 +39,16 @@ export const EN_PACK: Readonly<Record<string, unknown>> = deepFreeze(
     JSON.parse(readFileSync(EN_PATH, 'utf-8')) as Record<string, unknown>,
 );
 
+let esPack: Readonly<Record<string, unknown>> | null = null;
+
+/** The REAL Spanish sentence at `key`, `{{ name }}` filled from `params`; throws on a key with no string. */
+export function esInstant(key: string, params?: Record<string, unknown>): string {
+    esPack ??= deepFreeze(JSON.parse(readFileSync(EN_PATH!.replace(/en\.json$/, 'es.json'), 'utf-8')) as Record<string, unknown>);
+    const text = key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], esPack);
+    if (typeof text !== 'string') throw new Error(`missing es.json key: ${key}`);
+    return text.replace(/\{\{\s*(\w+)\s*\}\}/g, (_match, name: string) => String(params?.[name] ?? ''));
+}
+
 /** Whatever sits at a dotted key — a string, a namespace object, or `undefined`. */
 export function enNode(key: string): unknown {
     let node: unknown = EN_PACK;

@@ -605,12 +605,19 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
             stampFor(1, '2026-12-03T18:00:00.000Z');
         }
 
-        it('is moved onto the server clock: the save played later is pushed, and stamped on the server clock', async () => {
+        it('is moved onto the server clock: the question dates the save by it, and keeping it stamps it so', async () => {
             ownedPlayedSave();
             const sync = makeService();
             await signIn(sync);
 
-            expect(sync.conflict()).toBeNull();
+            // Another device's save is asked about however late this one was
+            // played (user 2321, 2026-12-21), and the date shown is right.
+            expect(puts()).toHaveLength(0);
+            const playedAt = Date.parse(sync.conflict()?.localPlayedAt ?? '');
+            expect(playedAt).toBe(Date.parse(PLAYED_ON_SLOW_CLOCK) + SLOW_CLOCK_OFFSET_MS);
+            expect(playedAt).toBeGreaterThan(Date.parse(OTHER_DEVICE_SAVED_AT));
+
+            await sync.keepLocalSave();
             expect(teamsPushed()[0]).toBe('Team Mine');
             const savedAt = Date.parse(String(puts()[0].body?.['savedAt']));
             expect(Math.abs(savedAt - (Date.now() + SLOW_CLOCK_OFFSET_MS))).toBeLessThan(5_000);

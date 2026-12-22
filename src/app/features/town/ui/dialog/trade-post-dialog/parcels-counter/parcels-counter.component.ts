@@ -1145,7 +1145,7 @@ export class ParcelsCounterComponent {
     }
 
     protected pickName(pick: VaultPick): string {
-        return pick.kind === 'item' ? itemName(pick.itemId) : this.pickLabel(pick);
+        return pick.kind === 'item' ? itemName(this.store.labels, pick.itemId) : this.pickLabel(pick);
     }
 
     protected pickIcon(pick: VaultPick): string | null {

@@ -167,6 +167,8 @@ The credit here is given anyway.
 | Spinda's Café timed food: the steak and the hotcakes at five doneness stages each | PixelLab, with the Guild Grounds painting as the style reference | 10 | `feature/cafe/v2/cafe-art.png` (the `food_*` frames) |
 | Marowak's Colosseum building | PixelLab, with the Guild Grounds' own buildings as the style reference | 1 | `feature/district/colosseum-facade.png` |
 | Pokémon Square at native density (a dev-mode preview, not the square everyone walks on) and its animated lamp posts and flower beds | PixelLab Pro Flash, painting tile by tile over an enlargement of the Red Rescue Team square above, so the layout and landmarks stay the original game's; the lamp and flowers with PixelLab's object and animation tools. Its cloud shadows are drawn by a script | 2 + 2 | `feature/hub-world/square-v2.png`, `square-v2-above.png`, `feature/hub-world/decor/` |
+| The world map's moving sea (2026-12-22): seven of the strip's eight frames; the first is the map painting's own water | PixelLab, animated from the map's own painting, then cut to the water and put back on the painting's colors by a script | 1 | `feature/world-map/sea.png` |
+| The world map's "you are here" arrow (2026-12-22) | PixelLab, with its light rim and its second frame added by a script | 1 | `feature/world-map/marker-party.png` |
 | The tab icon's Psyduck image, which every tab and app icon is cut from | Made by the project's owner with an AI image tool, as the owner recalls. The tool and the date are not recorded | 1 | `scripts/assets/favicon-source.png` in this repository, under "Third-party material in this repository" below |
 
 Tripo3D (https://www.tripo3d.ai) is an AI 3D-model generator. Each model

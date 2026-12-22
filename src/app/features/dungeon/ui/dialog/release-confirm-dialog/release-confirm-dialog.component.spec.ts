@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enText } from '../../../../../../testing/en-pack';
+import { esInstant } from '../../../../../../testing/es-pack';
 import { ReleaseConfirmDialogComponent } from './release-confirm-dialog.component';
 import type { ReleaseConfirmMember } from './release-confirm-dialog.component';
 
@@ -19,14 +20,14 @@ const transStub = {
         ),
 };
 
-function render(members: ReleaseConfirmMember[]) {
+function render(members: ReleaseConfirmMember[], trans: { instant: typeof esInstant } = transStub) {
     const close = vi.fn();
     TestBed.configureTestingModule({
         imports: [ReleaseConfirmDialogComponent],
         providers: [
             { provide: DIALOG_DATA, useValue: { members } },
             { provide: DialogRef, useValue: { close, config: { disableClose: false } } },
-            { provide: TranslationService, useValue: transStub },
+            { provide: TranslationService, useValue: trans },
         ],
     });
     const fixture = TestBed.createComponent(ReleaseConfirmDialogComponent);
@@ -34,16 +35,17 @@ function render(members: ReleaseConfirmMember[]) {
     const host = fixture.nativeElement as HTMLElement;
     const text = (selector: string) =>
         [...host.querySelectorAll(selector)].map(el => el.textContent!.replace(/\s+/g, ' ').trim());
-    return { close, host, text };
+    return { close, host, text, fixture };
 }
 
 const PIKACHU: ReleaseConfirmMember = {
     species: 'Pikachu',
     level: 12,
+    heldItemId: 'oran_berry',
     heldItemName: 'Oran Berry',
     registered: true,
 };
-const EEVEE: ReleaseConfirmMember = { species: 'Eevee', level: 5, heldItemName: null, registered: false };
+const EEVEE: ReleaseConfirmMember = { species: 'Eevee', level: 5, heldItemId: null, heldItemName: null, registered: false };
 
 afterEach(() => TestBed.resetTestingModule());
 
@@ -64,6 +66,32 @@ describe('ReleaseConfirmDialogComponent', () => {
         expect(list.getAttribute('aria-label')).toBe('Pokémon to set free');
         expect(text('.member .name')).toEqual(['Pikachu · Lv 12', 'Eevee · Lv 5']);
         expect(text('.member .held')).toEqual(['Holds Oran Berry, which goes to storage', 'Holds nothing']);
+    });
+
+    it('says the held item in Spanish, inside the Spanish line', () => {
+        const { text } = render([{ ...PIKACHU, heldItemName: 'Baya Aranja' }], { instant: esInstant });
+        expect(text('.member .held')).toEqual(['Lleva Baya Aranja, que irá al almacén']);
+    });
+
+    it('draws one picture per held item, none for a Pokémon that holds nothing, and none that will not load', () => {
+        const { host, text, fixture } = render([PIKACHU, EEVEE]);
+        const [pikachu, eevee] = [...host.querySelectorAll<HTMLElement>('.member')];
+        expect(pikachu.querySelectorAll('.held app-item-icon')).toHaveLength(1);
+        expect(eevee.querySelector('app-item-icon')).toBeNull();
+        // Decoration: the words already name the item.
+        expect(pikachu.querySelector('app-item-icon img')!.getAttribute('alt')).toBe('');
+
+        pikachu.querySelector('app-item-icon img')!.dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(host.querySelector('app-item-icon')).toBeNull();
+        expect(text('.member .held')[0]).toBe('Holds Oran Berry, which goes to storage');
+    });
+
+    it('keeps the picture inside the line box, so a row is as tall with it as without', () => {
+        const { host } = render([PIKACHU]);
+        const art = getComputedStyle(host.querySelector('.held-art')!);
+        expect(art.height).toBe('1.2em');
+        expect(art.marginBlock).toBe('-0.5em');
     });
 
     it('says nothing about the seal when nobody carries one', () => {

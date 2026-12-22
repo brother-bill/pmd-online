@@ -435,7 +435,7 @@ bump**, and v1's and v2's receipts are discarded (§9.3). It holds:
   offers, as v1's Spoils did;
 - `boutRecord`, the open bout: `{ seed, formation, hop, uses, finalBet? }`.
   `seed` is crypto-drawn when Start is pressed (the Daily Card's is derived,
-  §15.3). `formation` is v1's sealed tiles, `hop` v1's `ColosseumHop`, and
+  §16.3). `formation` is v1's sealed tiles, `hop` v1's `ColosseumHop`, and
   `uses` the consumable orders (§4.3).
   `finalBet: { stake }` is the Final bet, sealed with the seed (§6), so a
   reload can neither add it nor take it back;
@@ -2862,23 +2862,168 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 2. Should the Final always ring the bell? This is moot under §2.2, where
    control is always open.
 3. Whether the Daily Card (v1 phase 7) returns as a seeded daily army run.
-   It needs no server for a local best. *Designed 2026-12-22* in §15
+   It needs no server for a local best. *Designed 2026-12-22* in §16
    (#6469), waiting for the owner's answers; not built.
 4. Roster mode (v1 §5, the Grand Exhibition at 20 species owned) fits v2 as
-   "your own Pokémon in the draft". That is a later lane, not #3120. *Not
-   built* (Open items).
+   "your own Pokémon in the draft". That is a later lane, not #3120.
+   *Designed 2026-12-22, not built* (§15).
 5. Renown (v1 §1.5: cosmetics only, never power) is unbuilt and stays
    later (Open items).
 
-## §15 The Daily Card
+## §15 Your own Pokémon in the draft (roster mode)
 
-_Status: **proposed 2026-12-22, waiting for the owner's answers** to Q-D1 to
-Q-D8 (§15.2). For #6469: the owner unfroze it on 2026-12-22, design first,
-every product choice a question with a recommendation. The code was read at
-pmd-online `1fb500b78`. Nothing here is built. §15.3 on is written to the
-recommended picks._
+_Planned 2026-12-22 for #6470 by fleet job 11242, after the owner unfroze it
+that day ("unfrozen, go ahead. Plan it"). Nothing here is built. §15.2 holds
+the owner's questions; the rest is written to the recommended answers, and an
+answer that differs wins over the text._
+
+**Owner** (v1's brief): *"a battle mode that uses or fights the Pokémon
+you've gathered on adventures, e.g. a final-battle level that unlocks at 20+
+Pokémon acquired."*
 
 ### §15.1 In one screen
+
+- The run stays the run: 100 Poké in, 6 bouts, one more Pokémon after each.
+- Wherever a run already asks you to pick a Pokémon (the starter, and the
+  pick after each bout), the picker also has **Bring your own**. It lists
+  your roster and says, for each one that cannot come, why.
+- **One of yours a run**, at the pick you choose. Early in the card only a
+  small one fits; from bout 4 any size does. So the choice is whether to
+  open with your Pikachu or hold the seat for your Dragonite.
+- It fights at the army's level with **the four moves you taught it**, in its
+  own coat. What it holds, its IQ and its vitamins stay home.
+- It is a **copy**. Your Pokémon loses nothing, earns nothing, and can be in
+  a dungeon meanwhile.
+
+### §15.2 Questions for the owner
+
+- **RM-1. A seat in the run, or a mode of its own?** (a) One more choice on
+  the picks the army run already has. (b) v1's Grand Exhibition: a separate
+  fight with 3 to 6 of your own. **Recommend (a).** The run's loop is
+  building a team from what you meet (your 2026-10-29 rules), and (b) needs
+  its own opponents, prizes and tuning.
+- **RM-2. How many of your own a run?** (a) One, at any pick. (b) One, as
+  the starter only. (c) Up to three. (d) No limit. **Recommend (a).** With no
+  limit, a player's best six would be the best picks every run, and taking
+  a Pokémon you just beat would stop mattering.
+- **RM-3. Which sizes fit when?** (a) The sizes Marowak's recruits come in,
+  by base stat total: under 340 as the starter, under 470 before bouts 2 and
+  3, any size from bout 4. (b) Any size at any pick. **Recommend (a).** Level
+  sync evens out levels, not species: at Lv 12 a Garchomp still has a
+  Garchomp's stats, and bout 1 is one against one.
+- **RM-4. Legendaries and mythicals?** (a) Never. (b) From bout 4, like any
+  big one. (c) For the Final only. **Recommend (a).** Marowak never offers
+  one, and the Final's own legends stay the event.
+- **RM-5. What comes with it?** (a) Its four moves and its looks; the level
+  becomes the army's, up or down. (b) Also its held item, IQ and vitamins,
+  closer to the dojo's rule. (c) Only its species and looks, with Marowak's
+  moves. **Recommend (a).** The moves are the part of a build you can see
+  working, and in the arena the kit already does the held items' job.
+- **RM-6. Does it gain or risk anything?** (a) Nothing: a copy fights. (b) A
+  little XP for each bout won. **Recommend (a).** §5.3's rule 5 says only
+  the payout leaves a run, and XP would make the arena a leveling spot.
+- **RM-7. What if its species is already on the card?** (a) It cannot come
+  this run, and the list says "One like it is already on this card". (b) Your
+  own may face its double. **Recommend (a),** your 2026-10-29 rule that no
+  species is on both sides. The cost: the line gives away that the species
+  is coming.
+- **RM-8. Is it unlocked?** (a) Open to everyone who can enter the arena.
+  (b) At 20 different species on your roster, as v1 had it. **Recommend
+  (a).** One seat needs no team of 20, and the size rule already rewards a
+  bigger roster.
+- **RM-9. Same fee and prizes?** (a) Yes. (b) A smaller purse with your own
+  along. **Recommend (a).** The ceiling of 5,400 a run and the 30,000 a day
+  still hold, and the bots measure the rest before players get it (§15.5).
+
+### §15.3 How it works
+
+Decided by this plan, given the recommended answers:
+
+- **Who can come** is one pure function, `ownRefusal`, that the list and the
+  receipt both ask. It gives the first reason that applies: `spent` (this run
+  has its one), `legend` (`isLegendarySpecies`), `size` (RM-3), `army` (the
+  army has that species), `card` (RM-7), `sprite` (no PMD sheet, so it would
+  fight as the Substitute) or `moves` (no damaging move the arena's AI would
+  ever choose, so it would stand there). Null means it can come.
+- **The receipt stores a copy**, not a pointer: the roster id, the moves, the
+  nickname, and what its looks are read from (`arrivedAs`, `look`,
+  `spotSeed`), on the member as `from: 'own'`. Setting it free, evolving it or
+  teaching it a move mid-run therefore cannot change a sealed bout, which a
+  reload has to replay exactly (§1.5 R11). `colosseum.run.v3` keeps its key:
+  the field is optional, so a run in progress still reads.
+- **Moves** are the same four in every bout, as taught. They need no bank
+  row, so a species the bank never fields can come too. A move the AI never
+  picks stays, because the player can order it when they take control.
+- **The sim, the bank and `simVersion` do not change.** An own member is an
+  ordinary `ColosseumFighterSpec` with other moves.
+- **The kit treats it like any member.** A TM piece can replace its weakest
+  move and Link Cable can evolve it, for that bout's copy only.
+- **After it joins,** its species is left out of the offers, as any member's
+  is. The seat uses up the pick it is taken at: the army still grows by one a
+  bout.
+- **The switch** is `BALANCE.colosseum.ownPokemonOpen`, `false` until the
+  launch ticket, so the parts before it can merge in any order.
+- **A save edited by hand** can claim any four real moves. That is doc 38's
+  trust limit, unchanged; the run's ceiling and the daily cap bound it.
+- **The Daily Card** (#6469) should not take own Pokémon: a card everyone
+  shares is only a comparison if everyone drafts from the same offers.
+
+### §15.4 The screen
+
+- **Bring your own** is a `libGameBtn` under the offers in the army picker
+  (`data-testid="army-picker-own"`, so the offers' own test ids still count
+  the offers). It is there while the run has its seat left, and it says how
+  many of yours can come at this pick.
+- It opens a dialog in `ui/dialog/own-pokemon-dialog/`: one `lib-game-menu`
+  over `rosterPickerOrder` (party first, then by name, with typeahead), the
+  way the town's item use lists a roster. A row shows the name
+  (`pokemonName`), the species when it has a nickname, and its own level. One
+  that cannot come is disabled and carries its reason in words.
+- Choosing one closes the dialog and puts it in the offers as a fourth card,
+  already picked: its own portrait (`portraitOf`), its moves with their
+  previews, and the level it will fight at. **Confirm** is still the one
+  button that spends the pick, so changing your mind costs nothing.
+- Keyboard, pad and touch are the picker's and the menu's own. The dialog
+  opens over the HUD's input claim, as How to play does.
+
+### §15.5 What to measure first
+
+The curve was tuned for Marowak's offers and level-up moves. Two bots join
+the harness (§13.2), each otherwise `steady`:
+
+| Bot | Its own Pokémon |
+|---|---|
+| `owner` | a seeded, ordinary roster of 12, with default moves at Lv 30; brings the strongest that fits, as the starter |
+| `ownerMax` | the best case: the strongest species of the size, with four of the strongest moves it can learn, as the starter or held for bout 4, whichever its sims prefer |
+
+Before launch, every existing target still holds for the bots that bring
+nobody, and cashing out after bout 2 to start again earns less a minute than
+playing on, for `owner` and `ownerMax` as for `steady` (§5.1 E1). The opener,
+the Final and the net are reported, not capped: strong armies and profit are
+fine (your 2026-10-27 brief). If the farm check misses, the size limits
+(`ownSizeBelow`) are the knob.
+
+### §15.6 Delivery
+
+| Ticket | What | Waits on |
+|---|---|---|
+| 1. Core | the rules, the receipt and the run service, switched off | the answers to §15.2 |
+| 2. Screen | Bring your own in the picker, and the roster dialog | 1 |
+| 3. Looks | its form, alternate colors and spots in the arena, 2D and 3D | 1 |
+| 4. Measure | the two bots, and the size limits if they need it | 1 |
+| 5. Launch | the switch, the start panel's words and the manual | 2, 3, 4 |
+
+Tickets 2, 3 and 4 share no file, so they can run side by side.
+
+## §16 The Daily Card
+
+_Status: **proposed 2026-12-22, waiting for the owner's answers** to Q-D1 to
+Q-D8 (§16.2). For #6469: the owner unfroze it on 2026-12-22, design first,
+every product choice a question with a recommendation. The code was read at
+pmd-online `1fb500b78`. Nothing here is built. §16.3 on is written to the
+recommended picks._
+
+### §16.1 In one screen
 
 **One army run a game day, the same for every player.** Marowak posts today's
 card. Everybody who takes it meets the same six opponents, is offered the same
@@ -2889,22 +3034,23 @@ control, and whether they bet on the Final.
 It is the run of §1 in every rule: 6 bouts, 2 hearts, one more Pokémon after
 each bout, Spoils, Kecleon's stall, seeds and orbs, hop-in, cash out and the
 Final bet. The only new things are where the seeds come from, one attempt a
-day, a record of the day, and a line to copy.
+day, a record of the day, and a line to copy. Your own Pokémon (§15) stay out
+of it: everybody drafts from the same offers (§15.3).
 
-### §15.2 Questions for the owner
+### §16.2 Questions for the owner
 
 | # | Question | Recommended | Alternative |
 |---|---|---|---|
 | **Q-D1** | **What is shared?** | **Everything seeded**: the card, the starters, the recruit offers, the Spoils, the stall and each bout's own seed, on the normal rules (6 bouts, 2 hearts, hop-in, items). The same picks, formation and orders then give the same result, so two players can compare decisions and not luck | The same card and offers, with each player's bout seeds rolled at Start, as a normal run's are. The same team can then win for one player and lose for another |
 | **Q-D2** | **How many attempts?** | **One a game day**, enforced in the save. A reload resumes it, as any run | Unlimited, and the best one counts. With shared bout seeds that becomes trial and error: replay bout 3 until the pick that wins it is known |
-| **Q-D3** | **Money?** | **As a normal run**: the 100 fee, the prizes, cash out and the Final bet. It counts in the 30,000 daily cap, and it is refused when the cap has closed the gate. It adds no faucet (§15.4) | Free, and it pays nothing, as doc 87's Daily Descent did at first (doc 87 §5.1). The purse is then only a score, and the cash-out and Final bet decisions lose their weight |
+| **Q-D3** | **Money?** | **As a normal run**: the 100 fee, the prizes, cash out and the Final bet. It counts in the 30,000 daily cap, and it is refused when the cap has closed the gate. It adds no faucet (§16.4) | Free, and it pays nothing, as doc 87's Daily Descent did at first (doc 87 §5.1). The purse is then only a score, and the cash-out and Final bet decisions lose their weight |
 | **Q-D4** | **What is recorded?** | **Each bout's outcome, how the run ended and the Poké paid**, for the latest day played, and the **best day** (more bouts won, then more Poké) | Also a streak of days played. It rewards turning up, and one missed day takes it away |
 | **Q-D5** | **Is it ranked?** | **No.** A record in your own save, and a line to copy to a friend or to Discord | A friends board on the pattern doc 87 §5.2 built for the seeded runs: signed-in players, attempts opened and reported to api-time. It is server work and a ticket of its own |
 | **Q-D6** | **Where do you enter?** | **A second choice on the arena's start panel**, beside "Pay 100 P and enter" | Also a notice on the daily board, as the Daily Descent has. More players see it, on a board that already carries one pinned daily |
 | **Q-D7** | **What if another run is open?** | **One run at a time.** Finish it or cash it out first, then take the Daily Card. The same holds the other way round | Two receipts side by side, so a normal run waits while you play the daily. Every screen then has to say which run it means, and every step has to pick one |
 | **Q-D8** | **What is it called?** | **"Daily Card"**; es **"Cartel diario"**; ja **「デイリー対戦表」**. "Cartel" and 「対戦表」 are the arena's own words for a card in those packs, and "diario" and 「デイリー」 are how they name the Daily Descent | "Card of the Day"; es "Cartel del día"; ja 「本日の対戦表」. It reads oddly beside another day's date, which the best day and the copied line both show |
 
-### §15.3 Behavior (decided)
+### §16.3 Behavior (decided)
 
 Technical, not questions. Each follows from the code as it is.
 
@@ -2979,10 +3125,10 @@ Technical, not questions. Each follows from the code as it is.
 public day key, as in doc 87 §4.2's first step, so somebody who reads the code
 can work out a future card and its bouts on the build they hold. The same goes
 for a friend who has played today's card and tells you how it went. With no
-ranking this costs other players nothing, and §15.4 says why it mints nothing.
+ranking this costs other players nothing, and §16.4 says why it mints nothing.
 If Q-D5 ever becomes a board, the server has to hold the seed.
 
-### §15.4 Why the money adds no faucet
+### §16.4 Why the money adds no faucet
 
 §5.3's invariants hold as they are, because the Daily Card is a run through
 the same reducer:
@@ -2999,10 +3145,11 @@ the same reducer:
    the card, or heard how it went, can win a run they might have lost and bet
    on a Final they know. That is at most 5,300 net a day, inside the cap.
 
-### §15.5 What each lane builds
+### §16.5 What each lane builds
 
 The three #6469 lanes are briefed on the recommended picks. **This section is
-the authority**: where a brief and §15 differ, §15 wins.
+the authority**: where a brief and §16 differ, §16 wins. It was first written as
+§15, so a brief that names §15 for the Daily Card means this section.
 
 | Lane | Builds |
 |---|---|
@@ -3012,6 +3159,8 @@ the authority**: where a brief and §15 differ, §15 wins.
 
 **What the answers change for these lanes:** to be filled in from the owner's
 answers.
+
+---
 
 ## Open items
 
@@ -3023,13 +3172,13 @@ Checked against the code on 2026-12-12. The #3120 children are built
   offers on 2026-12-14.
 - #6468 done **Marowak's "How does this work?" line at the arena** (§10.6,
   the manual's as-built note): built on the run's start step, 2026-12-14.
-- #6469 **The Daily Card as a seeded daily army run** (§15; §14 call 3, v1
-  phase 7). Unfrozen by the owner on 2026-12-22, design first. §15 is written
+- #6469 **The Daily Card as a seeded daily army run** (§16; §14 call 3, v1
+  phase 7). Unfrozen by the owner on 2026-12-22, design first. §16 is written
   and waits for the answers to Q-D1 to Q-D8; then run core, the arena screen
-  and the manual build it. The Colosseum's other next steps, #6470 to #6473,
+  and the manual build it. The Colosseum's other next steps, #6471 to #6473,
   stay in the Freezer.
-- #6470 frozen **Roster mode**: your own Pokémon in the draft (§14 call 4,
-  v1 §5).
+- #6470 **Roster mode**: your own Pokémon in the draft (§15). Unfrozen and
+  designed 2026-12-22; its tickets wait on the owner's answers (§15.2).
 - #6471 frozen **Renown**, cosmetics only, never power (§14 call 5, v1
   §1.5).
 - #6472 frozen **Watching a party member's run** (§8 M2), the first

@@ -12,7 +12,8 @@ import { setGameplayRng } from '../../../../shared/lib/util/rng';
 import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/log-line/log-line';
 import { pushLogKeys } from '../../../../../testing/log-text';
 import { PEER_ID, SHEET, partyStrikeWorld } from '../../../../../testing/party-strike.harness';
-import { parseCombatSheet } from '../../../multiplayer/lib/parse';
+import { parseCombatSheet, parseFloorEvent } from '../../../multiplayer/lib/parse';
+import type { CombatSheet, PeerSelfEffect } from '../../../multiplayer/lib/protocol';
 import { DungeonStateManager } from '../dungeon-state';
 import { resolveHostedStrike } from '../../scenes/host-strike';
 import { combatSheetOf } from './combat-sheet';
@@ -235,23 +236,24 @@ describe('what counts as a raise', () => {
     });
 });
 
-describe('the turn engine keeps whose stats rose', () => {
-    function makeEngine(leader: DungeonEntity, others: DungeonEntity[]) {
-        const grid = new EntityGrid();
-        grid.add(leader);
-        for (const other of others) grid.add(other);
-        const logged: LogLine[] = [];
-        let turn = 4;
-        const store = {
-            addMessage: (key: string | LogLine, params?: LogParams) => void logged.push(toLogLine(key, params)),
-            syncEntities: vi.fn(),
-            turnNumber: vi.fn(() => turn),
-            phase: () => 'player',
-        };
-        const engine = new TurnEngine(store as never, grid, { getTileAt: () => ({ type: 2 }) } as never, leader as never, new DungeonStateManager());
-        return { engine, nextTurn: () => void turn++ };
-    }
+/** A `TurnEngine` with `leader` as its player, on a turn counter the spec moves. */
+function makeEngine(leader: DungeonEntity, others: DungeonEntity[]) {
+    const grid = new EntityGrid();
+    grid.add(leader);
+    for (const other of others) grid.add(other);
+    const logged: LogLine[] = [];
+    let turn = 4;
+    const store = {
+        addMessage: (key: string | LogLine, params?: LogParams) => void logged.push(toLogLine(key, params)),
+        syncEntities: vi.fn(),
+        turnNumber: vi.fn(() => turn),
+        phase: () => 'player',
+    };
+    const engine = new TurnEngine(store as never, grid, { getTileAt: () => ({ type: 2 }) } as never, leader as never, new DungeonStateManager());
+    return { engine, nextTurn: () => void turn++ };
+}
 
+describe('the turn engine keeps whose stats rose', () => {
     it('a raise holds for the rest of its turn, and not the next', () => {
         const rattata = body('enemy-1', 'Rattata', 2);
         const h = makeEngine(body('player', 'Meowth', 1, { isPlayer: true }), [rattata]);
@@ -306,3 +308,101 @@ describe('a party member raised on its own game (doc 55)', () => {
         }
     });
 });
+
+describe('a party member that copies or steals stages (doc 55, doc 83 §3.11)', () => {
+    const MOVES = ['Psych Up', 'Spectral Thief', 'Swords Dance', 'Take Down'];
+
+    /** The floor host resolves the member's `moveName` against a Rattata on +3 Attack. */
+    function hosted(moveName: string) {
+        const sheet: CombatSheet = { ...SHEET, moves: MOVES, moveLinks: [false, false, false] };
+        const world = partyStrikeWorld(sheet);
+        world.enemies[0].stats.statStages.atk = 16;
+        const noted: string[] = [];
+        const engine: TurnEngineContext = { ...world.ctx, noteStatsRose: entity => void noted.push(entity.id) };
+        setGameplayRng(() => PIN);
+        const outcome = resolveHostedStrike(
+            {
+                engine,
+                floorSeed: 1,
+                localPeerId: 'aaa-host',
+                runCap: undefined,
+                sharedPos: () => ({ ...world.mirror.position }),
+                mirrorAt: () => world.mirror,
+                bystanders: () => [],
+                note: () => undefined,
+            },
+            PEER_ID,
+            1,
+            { kind: 'strike', direction: 'right', moveName, sheet, hitDelayMs: 0, animMs: 0 },
+        );
+        if (typeof outcome === 'string') throw new Error(`refused: ${outcome}`);
+        return { self: outcome.self ?? {}, noted, mirror: world.mirror };
+    }
+
+    /** The member's own engine applies `self` to its leader: does its next sheet say it rose? */
+    function ownerAfter(self: PeerSelfEffect) {
+        const leader = body('player', 'Pikachu', 1, { isPlayer: true });
+        const { engine } = makeEngine(leader, []);
+        engine.applyOwnStrikeSelf(onTheWire(self)!);
+        const rose = engine.statsRoseThisTurn(leader);
+        return { leader, rose, sheet: combatSheetOf(leader, { statsRose: rose }) };
+    }
+
+    /** `self` the way the owner gets it: in a `strikeResolved`, over the wire and through the parse. */
+    function onTheWire(self: unknown): PeerSelfEffect | null {
+        const event = {
+            seq: 1,
+            floor: 1,
+            body: {
+                kind: 'strikeResolved',
+                peerId: PEER_ID,
+                seq: 1,
+                moveName: 'Psych Up',
+                direction: 'right',
+                at: { x: 2, y: 2 },
+                strikes: [],
+                self,
+                log: [],
+            },
+        };
+        const parsed = parseFloorEvent(JSON.parse(JSON.stringify(event)));
+        if (!parsed) return null;
+        if (parsed.body.kind !== 'strikeResolved') throw new Error('unreachable');
+        return parsed.body.self ?? {};
+    }
+
+    for (const move of ['Psych Up', 'Spectral Thief']) {
+        it(`${move}: the stages come home, and neither side counts them as a raise`, () => {
+            const { self, noted, mirror } = hosted(move);
+            expect(mirror.stats.statStages.atk).toBe(16);
+            expect(self.boosts).toEqual(expect.objectContaining({ atk: 6 }));
+            expect(self).not.toHaveProperty('statsRose');
+            expect(noted).toEqual([]);
+
+            const owner = ownerAfter(self);
+            expect(owner.leader.stats.statStages.atk).toBe(16);
+            expect(owner.rose).toBe(false);
+            expect(owner.sheet).not.toHaveProperty('statsRose');
+        });
+    }
+
+    it('a raise the host noted on the mirror (Swords Dance) is said, and the owner records it too', () => {
+        const { self, noted, mirror } = hosted('Swords Dance');
+        expect(noted).toEqual([mirror.id]);
+        expect(self.statsRose).toBe(true);
+        const owner = ownerAfter(self);
+        expect(owner.rose).toBe(true);
+        expect(owner.sheet.statsRose).toBe(true);
+    });
+
+    it("a host built before the flag sends boosts alone: the owner records nothing, the host's own record has it", () => {
+        expect(ownerAfter({ boosts: { atk: 4 } }).rose).toBe(false);
+    });
+
+    it('the flag survives the parse only as true', () => {
+        expect(onTheWire({ boosts: { atk: 2 }, statsRose: true })?.statsRose).toBe(true);
+        expect(onTheWire({ boosts: { atk: 2 } })).not.toHaveProperty('statsRose');
+        expect(onTheWire({ statsRose: 'yes' })).toBeNull();
+    });
+});
+

@@ -21,6 +21,7 @@ import type { RosterQueryStore } from '../../../../../shared/lib/roster/roster-q
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { applyRosterQuery } from '../../../../../shared/lib/roster/roster-query';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { describeItem } from '../../../../../shared/config/item-registry';
 import { PORTRAIT_DETAIL_QUERY } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { pullPageTrigger } from '../../../../../../testing/fake-gamepad';
@@ -31,6 +32,7 @@ import { rosterStatusSubject } from '../../../lib/status/describe-status';
 // Direct file import: the turn-system barrel pulls Phaser into jsdom suites
 import { createEntityStats, createRosterStats } from '../../../lib/turn-system/entity-stats-factory';
 import { enText } from '../../../../../../testing/en-pack';
+import { esInstant } from '../../../../../../testing/es-pack';
 import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
 import { getPMDMove, unlockedIqSkills } from '../../../../../shared/lib/pokemon-data';
 import { checkNickname } from '../../../../../shared/lib/team/pokemon-nickname';
@@ -452,6 +454,33 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(pane().textContent).not.toContain(enText('story.register.empty'));
     });
 
+    it('the cap meter warns in color and in words from the first step to one below the cap (doc 93 §5.3)', async () => {
+        const component = dialog as unknown as { refresh(): Promise<void> };
+        const cap = BALANCE.rosterCap;
+        const first = cap - BALANCE.rosterCapWarning.belowCap;
+        const meterAt = async (count: number) => {
+            save['getRosterCount'] = () => Promise.resolve(count);
+            await component.refresh();
+            await settle();
+            const meter = pane().querySelector('.cap-meter')!;
+            const hint = meter.querySelector('.cap-hint');
+            // Plain text, so a screen reader reads the words the eye does.
+            expect(hint?.closest('[aria-hidden]') ?? null).toBeNull();
+            return {
+                near: meter.classList.contains('near'),
+                full: meter.classList.contains('full'),
+                hint: hint?.textContent?.trim() ?? null,
+            };
+        };
+        const near = { near: true, full: false, hint: enText('story.register.cap.near_hint') };
+        const full = { near: false, full: true, hint: enText('story.register.cap.full_hint') };
+        expect(await meterAt(first - 1)).toEqual({ near: false, full: false, hint: null });
+        expect(await meterAt(first)).toEqual(near);
+        expect(await meterAt(cap - 1)).toEqual(near);
+        expect(await meterAt(cap)).toEqual(full);
+        expect(await meterAt(cap + 1)).toEqual(full);
+    });
+
     it('labels the art status as a row of the detail pane, like Type and Ability', async () => {
         await windowOf(COLS);
         cell('mon-0001').focus();
@@ -621,7 +650,7 @@ describe('team & guild register — the party as the first cells of one box of i
         // Pikachu: shiny, holding, sealed — three markers, none of them a tint.
         const pikachu = cell('mon-0003');
         expect(pikachu.querySelector('.shiny')).not.toBeNull();
-        expect(pikachu.querySelector('.held svg')).not.toBeNull();
+        expect(pikachu.querySelector('.held app-item-icon')).not.toBeNull();
         expect(pikachu.querySelector('app-registered-seal')).not.toBeNull();
     });
 
@@ -968,6 +997,99 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(sheet.querySelector('[role="heading"]')!.getAttribute('aria-level')).toBe('4');
     });
 
+    // ─── A held item's name in the player's language, and its picture (#7288) ───
+
+    /** Everything from here on in Spanish, as the pack ships it. */
+    function inSpanish(): void {
+        const spy = vi.spyOn(transStub, 'instant').mockImplementation(esInstant);
+        onTestFinished(() => spy.mockRestore());
+    }
+
+    /** One held item in the bag, for the give picker. */
+    async function bagHolds(itemId: string, qty: number): Promise<void> {
+        save['getBag'] = () => Promise.resolve([{ itemId, qty }]);
+        await (dialog as unknown as { refresh(): Promise<void> }).refresh();
+        await settle();
+    }
+
+    it('names a held item in Spanish in the pane, the cell, Take, Info and the release', async () => {
+        inSpanish();
+        const pikachu = cell('mon-0003');
+        await pressCell(pikachu);
+        expect(menuLabels()).toContain('Quitar: Baya Aranja');
+        expect(detailText()).toContain('Baya Aranja');
+        expect(pikachu.getAttribute('aria-label')).toContain('Baya Aranja');
+        menuItems()[menuLabels().indexOf('Información')].click();
+        await settle();
+
+        const line = pane().querySelector<HTMLElement>('[data-testid="panel-held"]')!;
+        // Only the effect is English: the name is the page's own language.
+        const english = [...line.querySelectorAll<HTMLElement>('[lang]')];
+        expect(english.map(el => el.lang)).toEqual(['en']);
+        expect(english[0].textContent).toBe(describeItem('oran_berry'));
+        expect(line.textContent).toContain(`Baya Aranja — ${describeItem('oran_berry')}`);
+        expect(line.querySelectorAll('app-item-icon')).toHaveLength(1);
+        pane().querySelector<HTMLElement>('.panel .back')!.click();
+        await settle();
+
+        const asked = answerRelease(true);
+        await chooseFromMenu(cell('mon-0003'), 'Liberar');
+        expect(asked[0].members[0]).toMatchObject({ heldItemId: 'oran_berry', heldItemName: 'Baya Aranja' });
+        expect(pane().querySelector('.notice')!.textContent).toContain('Baya Aranja');
+    });
+
+    it('lists the give picker in Spanish, each row with one picture', async () => {
+        inSpanish();
+        await bagHolds('power_band', 2);
+        await chooseFromMenu(cell('mon-0012'), 'Dar un objeto');
+        const name = esInstant('item_names.id.power_band');
+        expect(name).not.toBe('Power Band');
+        const rows = [...pane().querySelectorAll<HTMLElement>('.give-picker button')];
+        expect(rows.map(row => row.textContent!.trim())).toEqual([`${name} ×2`]);
+        expect(rows[0].querySelectorAll('app-item-icon')).toHaveLength(1);
+        // The visible name is in the spoken one (2.5.3).
+        expect(rows[0].getAttribute('aria-label')).toContain(name);
+    });
+
+    it('draws one picture per held item: on the cell and in the pane, and none for empty hands', async () => {
+        expect(box().querySelectorAll('app-item-icon')).toHaveLength(1);
+        expect(cell('mon-0003').querySelectorAll('app-item-icon')).toHaveLength(1);
+        cell('mon-0003').focus();
+        tick();
+        const pictures = pane().querySelectorAll<HTMLElement>('.detail app-item-icon');
+        expect(pictures).toHaveLength(1);
+        expect(pictures[0].querySelector('img')!.getAttribute('alt')).toBe('');
+
+        // A picture that will not load leaves the name alone.
+        pictures[0].querySelector('img')!.dispatchEvent(new Event('error'));
+        await settle();
+        expect(pane().querySelector('.detail app-item-icon')).toBeNull();
+        expect(detailText()).toContain('Oran Berry');
+
+        cell('mon-0004').focus();
+        tick();
+        expect(pane().querySelector('.detail app-item-icon')).toBeNull();
+    });
+
+    it('takes no height for the picture: out of flow on the cell, inside the line beside a name', () => {
+        // jsdom has no layout, so this is the arithmetic: the cell's marker
+        // is absolute, and a line's picture is 1.2em tall less 1em of
+        // margin, under any line height the pane sets.
+        const marker = cell('mon-0003').querySelector('.held')!;
+        expect(getComputedStyle(marker).position).toBe('absolute');
+        cell('mon-0003').focus();
+        tick();
+        const art = getComputedStyle(pane().querySelector('.detail .held-art')!);
+        expect(art.height).toBe('1.2em');
+        expect(art.marginBlock).toBe('-0.5em');
+        // The same row for empty hands, so the pane never moves under the cursor.
+        const heldRow = () => pane().querySelector<HTMLElement>('.detail .held-row')!;
+        expect(getComputedStyle(heldRow()).flexShrink).toBe('0');
+        cell('mon-0004').focus();
+        tick();
+        expect(getComputedStyle(heldRow()).flexShrink).toBe('0');
+    });
+
     // ─── The Info panel's moves as rows, and its matchups as badges (doc 85 §3, BM-5) ───
 
     /** The Info panel's move buttons, in list order. */
@@ -1068,6 +1190,13 @@ describe('team & guild register — the party as the first cells of one box of i
         moveButton('Bite').dispatchEvent(new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }));
         await settle();
         expect(shownMove()).toBe('Bite');
+    });
+
+    it('reads the EXP of a recruit saved with 0 from the start of its level', async () => {
+        // Lv 13 with xp 0, as every new recruit is saved: 13³ of 14³, never
+        // "0 · 2744 to Lv 14".
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        expect(pane().querySelector('.panel')!.textContent).toContain('2197 · 547 to Lv 14');
     });
 
     it('keeps each move\'s rank meter in its row and its rank detail line under it (doc 87 §7)', async () => {
@@ -1499,6 +1628,36 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(note()).toBeNull();
     });
 
+    it('says on Make leader when the town still draws a Town look on another Pokémon, and where to end it (#7367)', async () => {
+        await windowOf(COLS * 3);
+        const notice = () => pane().querySelector('.notice[role="status"]')!.textContent!.trim();
+
+        // No Town look: the plain line, nothing about the town.
+        await chooseFromMenu(cell('mon-0012'), 'Make leader');
+        expect(notice()).toBe('Poliwag is now the leader.');
+
+        // A Town look on Cubone: the new leader is not what the town draws.
+        await chooseFromMenu(cell('mon-0009'), 'Town look');
+        await chooseFromMenu(cell('mon-0011'), 'Make leader');
+        expect(save.setLeader).toHaveBeenLastCalledWith('mon-0011');
+        expect(notice()).toBe(
+            'Psyduck is now the leader. In town you still look like Cubone, your Town look. ' +
+                'To change that, open Cubone\'s menu here and choose “End town look”.',
+        );
+        // The menu entry it names is the one Cubone's menu offers.
+        await pressCell(cell('mon-0009'));
+        expect(menuLabels()).toContain('End town look');
+        await chooseFromMenu(cell('mon-0009'), 'End town look');
+
+        // The Town look IS the new leader: the town draws the leader, so the
+        // plain line again.
+        await chooseFromMenu(cell('mon-0010'), 'Town look');
+        await chooseFromMenu(cell('mon-0010'), 'Make leader');
+        expect(notice()).toBe('Magnemite is now the leader.');
+        // Only the words changed: the look was never touched by Make leader.
+        expect(save['setTownLook']).toHaveBeenCalledTimes(3);
+    });
+
     it('stars a Pokémon from its menu: a star on its face, first in storage, and on the Favorites tab', async () => {
         // Three rows: all ten resting Pokémon on one page.
         await windowOf(COLS * 3);
@@ -1539,6 +1698,153 @@ describe('team & guild register — the party as the first cells of one box of i
         await settle();
         expect(storageIds()[0]).not.toBe(target);
         expect(pane().querySelector('.box-empty')).toBeNull();
+    });
+
+    // ─── the Duplicates filter (#7371) ───
+
+    /** Give storage and the party copies: `species` for each id, in its usual coat unless `shiny`. */
+    function become(species: string, ids: readonly string[], shiny = false): void {
+        for (const id of ids) Object.assign(team.find(e => e.id === id)!, { species, shiny });
+    }
+
+    /** Tick (or untick) a filter checkbox the way a click or Space does. */
+    async function toggleCheckbox(label: string): Promise<HTMLInputElement> {
+        const input = [...pane().querySelectorAll<HTMLElement>('.filter.check')]
+            .find(el => el.textContent!.trim() === label)!
+            .querySelector('input')!;
+        input.click();
+        await settle();
+        return input;
+    }
+
+    const storageIds = () => storageCells().map(el => el.dataset['memberId']);
+    const badge = (id: string) => cell(id).querySelector('.copies')?.textContent?.trim() ?? null;
+    /** The pane's row, its key and value run together (a margin parts them on screen). */
+    const copiesRow = () => pane().querySelector('[data-testid="copies"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
+    const filterToggle = () => pane().querySelector('.filter-toggle')!.textContent!.trim();
+    const emptyNote = () => pane().querySelector('.box-empty')?.textContent?.trim() ?? null;
+
+    it('narrows the box to duplicates, with the count on the face, in the name and in the pane', async () => {
+        // Three Zubat in storage; the leader's Bulbasaur has one copy there.
+        become('Zubat', ['mon-0008', 'mon-0009']);
+        become('Bulbasaur', ['mon-0010']);
+        await windowOf(COLS * 4);
+        expect(pane().querySelector('.copies')).toBeNull();
+        expect(copiesRow()).toBeNull();
+        expect(cell('mon-0007').getAttribute('aria-label')).not.toContain('copies');
+
+        await toggleCheckbox('Duplicates');
+        expect(storageIds()).toEqual(['mon-0009', 'mon-0008', 'mon-0007', 'mon-0010']);
+        expect(['mon-0009', 'mon-0008', 'mon-0007', 'mon-0010'].map(badge)).toEqual(['×3', '×3', '×3', '×2']);
+        expect(cell('mon-0007').getAttribute('aria-label')).toContain('Zubat, level 16, 3 copies');
+        expect(filterToggle()).toBe('Filters (1)');
+        expect(pane().querySelector('.live')!.textContent).toContain('4 Pokémon match.');
+        cell('mon-0007').focus();
+        await settle();
+        expect(copiesRow()).toBe('Copies3');
+
+        // The party heads the page: the leader counts its copy in the box,
+        // the partner has none and wears no badge.
+        expect(badge('mon-0001')).toBe('×2');
+        expect(cell('mon-0001').getAttribute('aria-label')).toContain('2 copies');
+        expect(badge('mon-0002')).toBeNull();
+        expect(cell('mon-0002').getAttribute('aria-label')).not.toContain('copies');
+        cell('mon-0002').focus();
+        await settle();
+        expect(copiesRow()).toBe('Copies1');
+
+        await toggleCheckbox('Duplicates');
+        expect(storageCells()).toHaveLength(BOX_ORDER.length);
+        expect(pane().querySelector('.copies')).toBeNull();
+        expect(copiesRow()).toBeNull();
+        expect(filterToggle()).toBe('Filters');
+    });
+
+    it('lists duplicate shinies with Duplicates and Shiny both on, and Clear turns both off', async () => {
+        become('Zubat', ['mon-0008']);
+        become('Zubat', ['mon-0009', 'mon-0010'], true);
+        await windowOf(COLS * 4);
+        const duplicates = await toggleCheckbox('Duplicates');
+        const shiny = await toggleCheckbox('Shiny only');
+        // Not Pikachu (mon-0003), the only shiny one of its species.
+        expect(storageIds()).toEqual(['mon-0010', 'mon-0009']);
+        expect(badge('mon-0010')).toBe('×2');
+        expect(cell('mon-0010').getAttribute('aria-label')).toContain('shiny, 2 copies');
+        expect(filterToggle()).toBe('Filters (2)');
+
+        [...pane().querySelectorAll<HTMLButtonElement>('.filters button')]
+            .find(b => b.textContent!.trim() === 'Clear filters')!
+            .click();
+        await settle();
+        expect([duplicates.checked, shiny.checked]).toEqual([false, false]);
+        expect(filterToggle()).toBe('Filters');
+        expect(storageCells()).toHaveLength(BOX_ORDER.length);
+        expect(pane().querySelector('.copies')).toBeNull();
+    });
+
+    it('says there are no duplicates only when that is why nobody matched', async () => {
+        await windowOf(COLS * 4);
+        await toggleCheckbox('Duplicates');
+        expect(storageCells()).toHaveLength(0);
+        expect(emptyNote()).toBe(enText('story.register.empty_duplicates'));
+        // Still the reason on the Favorites tab.
+        const tabs = () => [...pane().querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+        tabs()[3].click();
+        await settle();
+        expect(emptyNote()).toBe(enText('story.register.empty_duplicates'));
+        tabs()[0].click();
+        await settle();
+
+        // There are duplicates now, but no shiny ones, and none is starred.
+        await toggleCheckbox('Duplicates');
+        become('Zubat', ['mon-0008']);
+        await toggleCheckbox('Duplicates');
+        expect(storageCells()).toHaveLength(2);
+        await toggleCheckbox('Shiny only');
+        expect(emptyNote()).toBe(enText('story.register.empty'));
+        await toggleCheckbox('Shiny only');
+        tabs()[3].click();
+        await settle();
+        expect(emptyNote()).toBe(enText('story.register.empty'));
+    });
+
+    it('gives the empty line a row of its own in portrait, and keeps it through a reload', async () => {
+        const component = dialog as unknown as { store: RosterQueryStore };
+        await windowOf(COLS * 4);
+        media.set(PORTRAIT_DETAIL_QUERY, true);
+        await toggleCheckbox('Duplicates');
+        const note = () => pane().querySelector<HTMLElement>('.box-empty');
+        expect(pane().querySelectorAll('.box-empty')).toHaveLength(1);
+        expect(note()!.nextElementSibling).toBe(pane().querySelector('.detail'));
+        const lift = (el: HTMLElement) => el.style.getPropertyValue('--pmd-box-unused-rows');
+        expect(Number(lift(note()!))).toBeGreaterThan(0);
+        expect(lift(note()!)).toBe(lift(pane().querySelector<HTMLElement>('.detail')!));
+        // The window it leaves is measured and reloaded: the line must not
+        // come and go with that, or the two would chase each other.
+        const reload = component.store.reload();
+        tick();
+        expect(component.store.loading()).toBe(true);
+        expect(note()).not.toBeNull();
+        await reload;
+        // Open filters take the box's height, so nothing is lifted over them.
+        pane().querySelector<HTMLElement>('.filter-toggle')!.click();
+        await settle();
+        expect(lift(note()!)).toBe('0');
+        // Beside the box, it floats under the party's row again.
+        media.set(PORTRAIT_DETAIL_QUERY, false);
+        tick();
+        expect(note()!.closest('.box-main')).not.toBeNull();
+    });
+
+    it('counts again after a Pokémon leaves the roster', async () => {
+        become('Bulbasaur', ['mon-0009', 'mon-0010']);
+        await windowOf(COLS * 4);
+        await toggleCheckbox('Duplicates');
+        expect(['mon-0001', 'mon-0009'].map(badge)).toEqual(['×3', '×3']);
+        team.splice(team.findIndex(e => e.id === 'mon-0010'), 1);
+        await (dialog as unknown as { refresh(): Promise<void> }).refresh();
+        await settle();
+        expect(['mon-0001', 'mon-0009'].map(badge)).toEqual(['×2', '×2']);
     });
 
     // ─── Meloetta's forme, picked in town (owner 2026-12-07) ───
@@ -1912,7 +2218,7 @@ describe('team & guild register — the party as the first cells of one box of i
         await chooseFromMenu(cell('mon-0003'), 'Set free');
 
         expect(asked).toEqual([
-            { members: [{ species: 'Pikachu', level: 12, heldItemName: 'Oran Berry', registered: true }] },
+            { members: [{ species: 'Pikachu', level: 12, heldItemId: 'oran_berry', heldItemName: 'Oran Berry', registered: true }] },
         ]);
         expect(save.releaseFromRoster).toHaveBeenCalledWith(['mon-0003']);
         expect(release).toHaveBeenCalledWith(['mon-0003']);
@@ -2009,7 +2315,7 @@ describe('team & guild register — the party as the first cells of one box of i
         pane().querySelector<HTMLButtonElement>('.free')!.click();
         await settle();
         expect(asked[0].members).toEqual([
-            { species: 'Pikachu', level: 12, heldItemName: 'Oran Berry', registered: true },
+            { species: 'Pikachu', level: 12, heldItemId: 'oran_berry', heldItemName: 'Oran Berry', registered: true },
         ]);
         expect(save.releaseFromRoster).not.toHaveBeenCalled();
         // Kept: the mark and the mode stay, to adjust and ask again.

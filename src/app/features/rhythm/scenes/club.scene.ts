@@ -24,7 +24,6 @@ import {
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CLUB_BGM } from '../../../shared/config/music-registry';
 import { getEmoteDef, resolveEmoteAnimation } from '../../../shared/config/emotes/emote-registry';
-import { getItemDef } from '../../../shared/config/item-registry';
 import { addWorldText } from '../../../shared/lib/canvas-text/canvas-text';
 import { renderScaleOf } from '../../../shared/lib/canvas-text/device-pixel-canvas';
 import {
@@ -34,6 +33,8 @@ import {
     screenTextSize,
 } from '../../../shared/lib/canvas-text/screen-text-size';
 import { activeGamepad, padButtonPressed } from '../../../shared/lib/input/gamepad-poll';
+import { itemNameLine, itemNameText } from '../../../shared/lib/items/item-name';
+import { translateLine, type LogParams } from '../../../shared/lib/log-line/log-line';
 import { hasLiveTextureFrame } from '../../../shared/lib/pokemon-sprite/animation-lifetime';
 import {
     CONTROLS_CARD_CHIP,
@@ -244,7 +245,8 @@ interface ClubTarget extends MapPoint {
     labelY: number;
     /** i18n key for the prompt's label, WITHOUT the `[E]`. */
     key: string;
-    params?: Record<string, string | number>;
+    /** An item's name is a nested line, so it follows a language switch too. */
+    params?: LogParams;
     act: () => void | Promise<void>;
 }
 
@@ -2048,7 +2050,7 @@ export class ClubScene extends BaseScene {
                 key: 'story.rhythm.club.barPrompt',
                 // BOTH params, always: a missing one renders as the literal
                 // `{{item}}` on the canvas, where nothing type-checks it.
-                params: { item: this.drinkName(), price: CLUB_BAR.price },
+                params: { item: itemNameLine(CLUB_BAR.itemId), price: CLUB_BAR.price },
                 act: () => this.orderDrink(),
             },
             ...this.barflyTarget(),
@@ -2263,7 +2265,7 @@ export class ClubScene extends BaseScene {
         prompt
             .setText(
                 this.inputDevice.worldPrompt(
-                    this.trans.instant(nearest.key, nearest.params),
+                    translateLine(nearest, (key, params) => this.trans.instant(key, params)),
                     ['E'],
                     [LibGamepadButton.X],
                 ),
@@ -2470,16 +2472,11 @@ export class ClubScene extends BaseScene {
      * if the bag fills between the two (it cannot today, but the check and
      * the charge are two awaits), the money goes straight back.
      */
-    /** What the bar is pouring. The registry names it; the club just asks. */
-    private drinkName(): string {
-        return getItemDef(CLUB_BAR.itemId)?.name ?? 'Dream Juice';
-    }
-
     private async orderDrink(): Promise<void> {
         if (this.ordering) return;
         this.ordering = true;
         try {
-            const name = this.drinkName();
+            const name = itemNameText(CLUB_BAR.itemId, (key, params) => this.trans.instant(key, params));
             const wanted = await this.dialogs.confirm({
                 title: this.trans.instant('story.rhythm.club.drinkTitle', { item: name }),
                 body: this.trans.instant('story.rhythm.club.drinkBody', {

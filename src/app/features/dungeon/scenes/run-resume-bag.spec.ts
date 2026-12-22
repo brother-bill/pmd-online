@@ -19,6 +19,7 @@ import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { getStoryQuest, storyQuestToMission } from '../../story/config/story-quests';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
+import { treasureBoxIdFrom } from '../../../shared/config/treasure-box.config';
 import { deliveryItemsLeftHome } from '../../../shared/lib/mission-ledger/run-missions';
 import { validatedSaveStorage } from '../../../core/services/database/save-validation';
 import { SaveService } from '../../../core/services/save/save.service';
@@ -182,6 +183,25 @@ describe('a parked run resumes with its bag', () => {
         expect((await h.save.getStorage()).map(({ itemId, qty }) => ({ itemId, qty }))).toEqual([
             { itemId: 'oran_berry', qty: 5 },
         ]);
+    });
+
+    it('a Treasure Box keeps the foe that left it through storage, the run bag, a Rest and the way home (doc 88 EX-4d)', async () => {
+        const h = await harness();
+        const boxes = [treasureBoxIdFrom('pikachu'), treasureBoxIdFrom('mrmime'), 'treasure_box'];
+        await h.stock(Object.fromEntries(boxes.map(id => [id, 1])));
+        for (const id of boxes) expect(await h.save.withdrawFromStorage(id, 1), id).toBe(true);
+        expect((await h.homeBag()).map(row => row.itemId).sort()).toEqual([...boxes].sort());
+
+        await h.enter(null);
+        await h.enter(await h.park());
+        // Three boxes, three slots: one never stacks onto another.
+        expect(h.store.inventory().map(slot => slot.itemKey).sort()).toEqual([...boxes].sort());
+        for (const id of boxes) expect(await h.total(id), id).toBe(1);
+
+        await h.save.returnLootToBag(h.store.inventory().map(slot => ({ itemId: slot.itemKey, qty: 1, stickyQty: 0 })), 'home');
+        h.store.endDungeon();
+        for (const id of boxes) expect(await h.save.depositToStorage(id, 1), id).toBe(true);
+        expect((await h.save.getStorage()).map(row => row.itemId).sort()).toEqual([...boxes].sort());
     });
 
     it('survives a second park and resume the same way (no copy is made by going round again)', async () => {

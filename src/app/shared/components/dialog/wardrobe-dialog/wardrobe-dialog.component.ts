@@ -209,7 +209,7 @@ export class WardrobeDialogComponent {
         // other earned piece has a line of its own under `earn`.
         const recipe = craftRecipeForEarnedBy(choice.def?.earnedBy);
         const how = recipe
-            ? this.trans.instant('story.wardrobe.earn.craft', {
+            ? this.trans.instant(recipe.learn === 'story' ? 'story.wardrobe.earn.craft-story' : 'story.wardrobe.earn.craft', {
                 station: this.trans.instant(`story.crafting.station.${recipe.station}`) as string,
             }) as string
             : this.t(`earn.${choice.def?.earnedBy ?? ''}`);

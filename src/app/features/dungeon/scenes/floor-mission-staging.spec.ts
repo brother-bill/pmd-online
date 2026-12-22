@@ -194,5 +194,8 @@ describe('mission staging is torn down with its floor', () => {
         await call(h.scene, 'spawnMissionObjectives'); // B3F, whose stairs lead to the boss
         expect(h.dungeonState.setMissionClient).toHaveBeenCalledOnce();
         expect(call(h.scene, 'missionObjectiveLabel', deep)).toBe('Rescue Caterpie on B3F');
+        // A special job (#7152) goes through the same floor and its own words.
+        const guard: Mission = { ...deep, type: 'escort', variant: 'bodyguard', target: 'Zubat' };
+        expect(call(h.scene, 'missionObjectiveLabel', guard)).toBe('Guard Bidoof and defeat Zubat on B3F');
     });
 });

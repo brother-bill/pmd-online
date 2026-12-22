@@ -230,3 +230,94 @@ describe('the contact shadow under a model', () => {
         room.dispose();
     });
 });
+
+/**
+ * A picture lying on a top (a `liesFlat` surface row, doc 30 A6's diaries):
+ * flat on the host model's top, all of it over that top (operator,
+ * 2026-12-21: drawn as a standing card, the book floated above and behind
+ * the table's back-left corner). Measured on the drawn mesh, so the seat is
+ * what is checked, not the layout's first guess from the host's picture.
+ */
+describe('a picture lying on a top (the diary)', () => {
+    const diaries = Object.values(FURNITURE_REGISTRY).filter(def => def.liesFlat);
+
+    it('takes in both diaries, and they are the only rows that lie flat', () => {
+        expect(diaries.map(def => def.id).sort()).toEqual(['diary_green', 'diary_purple']);
+        for (const def of diaries) expect(def.layer, def.id).toBe('surface');
+    });
+
+    function drawn(room: Home3dRoom, instanceId: string): THREE.Box3 {
+        const mesh = room.group.getObjectByName(`home-3d-floor:${instanceId}`);
+        if (!mesh) throw new Error(`no lying picture drawn for ${instanceId}`);
+        mesh.updateMatrixWorld(true);
+        return new THREE.Box3().setFromObject(mesh, true);
+    }
+
+    it('lies flat on the tier-1 table\'s top at its back-left cell, where the operator saw it float (table and diary at 2,2)', async () => {
+        const table = place(getFurnitureDef('table')!, { x: 2, y: 2 });
+        const diary = { ...place(getFurnitureDef('diary_green')!, { x: 2, y: 2 }), layer: 'surface' as const };
+        const room = await stand([table, diary]);
+        const top = worldBox(room, table.instanceId);
+        const book = drawn(room, diary.instanceId);
+        // Flat: no height of its own, just over the top.
+        expect(book.max.y - book.min.y).toBeLessThanOrEqual(TOLERANCE);
+        expect(book.min.y - top.max.y).toBeGreaterThan(0);
+        expect(book.min.y - top.max.y).toBeCloseTo(HOME_3D.floorLift.rug, 6);
+        // All of it over the table's top, on the back-left of it.
+        expect(book.min.x).toBeGreaterThanOrEqual(top.min.x - TOLERANCE);
+        expect(book.max.x).toBeLessThanOrEqual(top.max.x + TOLERANCE);
+        expect(book.min.z).toBeGreaterThanOrEqual(top.min.z - TOLERANCE);
+        expect(book.max.z).toBeLessThanOrEqual(top.max.z + TOLERANCE);
+        const middle = top.getCenter(new THREE.Vector3());
+        expect(book.getCenter(new THREE.Vector3()).x).toBeLessThan(middle.x);
+        expect(book.getCenter(new THREE.Vector3()).z).toBeLessThan(middle.z);
+        room.dispose();
+    });
+
+    it('lies on the same top a modeled surface piece beside it stands on (a candle on that table): the shared seat was right, the diary was not', async () => {
+        const table = place(getFurnitureDef('table')!, { x: 2, y: 2 });
+        const diary = { ...place(getFurnitureDef('diary_purple')!, { x: 2, y: 2 }), layer: 'surface' as const };
+        const candle = { ...place(getFurnitureDef('candle')!, { x: 3, y: 2 }), layer: 'surface' as const };
+        const room = await stand([table, diary, candle]);
+        const top = worldBox(room, table.instanceId).max.y;
+        const lit = room.modelSupports().find(each => each.instanceId === candle.instanceId);
+        expect(lit?.host).toBe(table.instanceId);
+        expect(Math.abs(lit!.base - top)).toBeLessThanOrEqual(TOLERANCE);
+        expect(drawn(room, diary.instanceId).min.y - top).toBeCloseTo(HOME_3D.floorLift.rug, 6);
+        // Side by side on the top, the diary on the left: neither drawn into the other's cell.
+        expect(drawn(room, diary.instanceId).max.x).toBeLessThanOrEqual(worldBox(room, candle.instanceId).getCenter(new THREE.Vector3()).x);
+        room.dispose();
+    });
+
+    it.each(diaries.map(def => [def.id, def] as const))('%s: on every host\'s top, first cell and last, and on its picture\'s top with no model', async (_id, def) => {
+        for (const hostDef of hosts) {
+            const host = place(hostDef, { x: 4, y: 3 });
+            const size = footprintSize(hostDef, host);
+            for (const cell of [{ x: 4, y: 3 }, { x: 4 + size.w - 1, y: 3 + size.h - 1 }]) {
+                const item = { ...place(def, cell), layer: 'surface' as const };
+                const room = await stand([host, item]);
+                const top = worldBox(room, host.instanceId);
+                const book = drawn(room, item.instanceId);
+                const where = `${def.id} on ${hostDef.id} at ${cell.x},${cell.y}`;
+                expect(book.min.y - top.max.y, where).toBeCloseTo(HOME_3D.floorLift.rug, 6);
+                // A top narrower than the picture centers it; any other keeps all of it on the top.
+                const center = book.getCenter(new THREE.Vector3());
+                if (top.max.x - top.min.x >= book.max.x - book.min.x) {
+                    expect(book.min.x, where).toBeGreaterThanOrEqual(top.min.x - TOLERANCE);
+                    expect(book.max.x, where).toBeLessThanOrEqual(top.max.x + TOLERANCE);
+                } else expect(center.x, where).toBeCloseTo((top.min.x + top.max.x) / 2, 6);
+                if (top.max.z - top.min.z >= book.max.z - book.min.z) {
+                    expect(book.min.z, where).toBeGreaterThanOrEqual(top.min.z - TOLERANCE);
+                    expect(book.max.z, where).toBeLessThanOrEqual(top.max.z + TOLERANCE);
+                } else expect(center.z, where).toBeCloseTo((top.min.z + top.max.z) / 2, 6);
+                // The model taken down: back on the layout's place, the host's picture's top.
+                room.syncModels([], files);
+                const picture = home3dPieces({ id: 'main', ...SIZE, placed: [host, item] })[1];
+                const back = drawn(room, item.instanceId);
+                expect(picture.kind, where).toBe('floor');
+                expect(back.min.y, where).toBeCloseTo(picture.kind === 'floor' ? picture.y : NaN, 6);
+                room.dispose();
+            }
+        }
+    }, MODEL_ROW_TIMEOUT_MS);
+});

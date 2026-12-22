@@ -34,11 +34,11 @@ import { TownLightingService } from '../../../../../core/services/scene-lighting
 import { lightingPhaseAtTime } from '../../../../../shared/lib/lighting/lighting-clock';
 import { HUB_CLOCK_PHASE_KEYS, formatTownTime } from '../../hub-clock/hub-clock.component';
 import { REGIONS } from '../../../../../shared/config/regions/regions.config';
-import { getItemDef } from '../../../../../shared/config/item-registry';
-import { depositBox } from '../../../../../shared/config/deposit-box.config';
 import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { itemSources } from '../../../../../shared/lib/items/treasure-rates';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { PAGE_LANGUAGE } from '../../../../../core/services/i18n/page-language';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { emitColumn } from '../../../../dungeon/lib/sheets/column-vfx';
 import { COLUMN_HOLD_MS } from '../../../../../shared/config/column-vfx.config';
@@ -129,6 +129,15 @@ type FormView =
           /** `In the form of this hour: … The next form opens at …`. */
           line: string;
       };
+
+/** One reading of the save and the game clock: everything the rows are worded from. */
+interface SpringReading {
+    roster: PmdRosterEntry[];
+    bag: Awaited<ReturnType<SaveService['getBag']>>;
+    storage: Awaited<ReturnType<SaveService['getStorage']>>;
+    storyFlags: Awaited<ReturnType<SaveService['getProfile']>>['storyFlags'];
+    now: Date;
+}
 
 interface EvolutionRow {
     member: PmdRosterEntry;
@@ -236,7 +245,7 @@ interface EvolutionRow {
                                     <app-item-icon class="art" [itemId]="option.evoItem" (failed)="iconFailed(option.evoItem)" />
                                 </span>
                                 }
-                                ({{ option.evoItemName }})
+                                ({{ costItemName(option) }})
                             </small>
                             } @else if (option.condition === 'iq') {
                             <small class="cost">{{ t('story.spring.cost-iq', { iq: option.iqReq }) }}</small>
@@ -527,16 +536,24 @@ export class LuminousSpringDialogComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
     private readonly translate = inject(TranslateService);
+    /** Read by `t`, so every name and line follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
     /** The game clock: the town sky's instant (a developer's pinned hour included). */
     private readonly lighting = inject(TownLightingService);
 
     /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
     protected t(key: string, params?: Record<string, unknown>): string {
+        this.language();
         const value: unknown = this.translate.instant(key, params);
         return typeof value === 'string' ? value : key;
     }
 
-    protected readonly rows = signal<EvolutionRow[]>([]);
+    /** What the last `refresh` read; the rows are worded from it, so they follow a language switch. */
+    private readonly read = signal<SpringReading | null>(null);
+    protected readonly rows = computed<EvolutionRow[]>(() => {
+        const read = this.read();
+        return read ? this.rowsOf(read) : [];
+    });
     private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     protected readonly ribbons = signal(0);
     protected readonly notice = signal('');
@@ -603,7 +620,7 @@ export class LuminousSpringDialogComponent {
             if (!spent) {
                 this.notice.set(
                     option.evoItemName
-                        ? this.t('story.spring.need-item', { item: option.evoItemName })
+                        ? this.t('story.spring.need-item', { item: this.costItemName(option) })
                         : this.t('story.spring.need-special-item'),
                 );
                 return;
@@ -697,8 +714,12 @@ export class LuminousSpringDialogComponent {
 
     /** The name of the item an option spends. */
     protected costItemName(option: EvolutionOption): string {
-        if (option.condition === 'ribbon') return getItemDef(LUMINOUS_RIBBON_ID)?.name ?? LUMINOUS_RIBBON_ID;
-        return option.evoItemName ?? option.evoItem ?? '';
+        const itemId = option.condition === 'ribbon' ? LUMINOUS_RIBBON_ID : option.evoItem;
+        return itemId ? this.itemName(itemId) : '';
+    }
+
+    private itemName(itemId: string): string {
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 
     /**
@@ -746,6 +767,12 @@ export class LuminousSpringDialogComponent {
         ]);
         const now = this.lighting.now();
         this.now.set(now);
+        this.ribbons.set(bag.find(e => e.itemId === LUMINOUS_RIBBON_ID)?.qty ?? 0);
+        this.read.set({ roster, bag, storage, storyFlags: profile.storyFlags, now });
+    }
+
+    /** The rows of one reading of the save, in the player's language. */
+    private rowsOf({ roster, bag, storage, storyFlags, now }: SpringReading): EvolutionRow[] {
         const ribbons = bag.find(e => e.itemId === LUMINOUS_RIBBON_ID)?.qty ?? 0;
         const bagItemIds = bag.map(e => e.itemId);
         const held = (itemId: string, member: PmdRosterEntry): Omit<ItemView, 'id' | 'name'> => {
@@ -757,38 +784,35 @@ export class LuminousSpringDialogComponent {
                 ...(holder ? { heldBy: pokemonName(holder) } : {}),
             };
         };
-        this.ribbons.set(ribbons);
-        this.rows.set(
-            roster
-                .map(member => {
-                    // Its own held item counts as one in the bag (`spend` takes it first).
-                    const own = spendableHeldItem(member);
-                    const args = [
-                        member.species,
-                        member.level,
-                        ribbons + (own === LUMINOUS_RIBBON_ID ? 1 : 0),
-                        member.iq ?? 0,
-                        own ? [...bagItemIds, own] : bagItemIds,
-                        member.moves,
-                        member.gender,
-                        this.siteFor(member, now),
-                    ] as const;
-                    const options = evolutionOptionsFor(...args);
-                    const needs = evolutionNeedsFor(...args);
-                    return {
-                        member,
-                        options: options.filter(option => option.condition !== 'time'),
-                        needs: needs
-                            .filter(need => need.need !== 'time')
-                            .map(need => this.needView(need, member, id => held(id, member))),
-                        hours: this.hourViews(member, options, needs, now),
-                        form: hourFormChangeOpen(member, profile.storyFlags) ? this.formView(member, now) : undefined,
-                    };
-                })
-                .filter(
-                    row => row.options.length > 0 || row.needs.length > 0 || row.hours.length > 0 || row.form !== undefined,
-                ),
-        );
+        return roster
+            .map(member => {
+                // Its own held item counts as one in the bag (`spend` takes it first).
+                const own = spendableHeldItem(member);
+                const args = [
+                    member.species,
+                    member.level,
+                    ribbons + (own === LUMINOUS_RIBBON_ID ? 1 : 0),
+                    member.iq ?? 0,
+                    own ? [...bagItemIds, own] : bagItemIds,
+                    member.moves,
+                    member.gender,
+                    this.siteFor(member, now),
+                ] as const;
+                const options = evolutionOptionsFor(...args);
+                const needs = evolutionNeedsFor(...args);
+                return {
+                    member,
+                    options: options.filter(option => option.condition !== 'time'),
+                    needs: needs
+                        .filter(need => need.need !== 'time')
+                        .map(need => this.needView(need, member, id => held(id, member))),
+                    hours: this.hourViews(member, options, needs, now),
+                    form: hourFormChangeOpen(member, storyFlags) ? this.formView(member, now) : undefined,
+                };
+            })
+            .filter(
+                row => row.options.length > 0 || row.needs.length > 0 || row.hours.length > 0 || row.form !== undefined,
+            );
     }
 
     /**
@@ -926,7 +950,7 @@ export class LuminousSpringDialogComponent {
         held: (itemId: string) => Omit<ItemView, 'id' | 'name'>,
     ): NeedView {
         const into = need.toSpecies;
-        const itemView = (id: string): ItemView => ({ id, name: getItemDef(id)?.name ?? id, ...held(id) });
+        const itemView = (id: string): ItemView => ({ id, name: this.itemName(id), ...held(id) });
         switch (need.need) {
             case 'item': {
                 const item = itemView(need.item ?? '');
@@ -993,7 +1017,7 @@ export class LuminousSpringDialogComponent {
         }
         const boxNames = (filter: (box: (typeof sources.boxes)[number]) => boolean): string =>
             this.list(
-                sources.boxes.filter(filter).map(box => depositBox(box.boxId)?.name ?? box.boxId),
+                sources.boxes.filter(filter).map(box => this.itemName(box.boxId)),
                 'disjunction',
             );
         if (sources.boxes.some(box => box.onFloors && box.inChambers)) {

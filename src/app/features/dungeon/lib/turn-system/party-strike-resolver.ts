@@ -156,6 +156,7 @@ function resolveOnStream(
     const failedBefore = mirror.stats.lastMoveFailed === true;
     const statusesBefore = (mirror.statuses ?? []).map(status => status.type);
     const grudgeBefore = mirror.stats.grudge === true;
+    const sealedBefore = mirror.stats.sealedMoves ?? [];
     const formeBefore = mirror.formeSpecies;
     const abilityBefore = mirror.stats.abilityOverride;
     // Belly Drum's and Teleport's halves are the owner's (its Belly, its
@@ -164,6 +165,10 @@ function resolveOnStream(
     let warp = false;
     // Volt Switch's partner: both tiles are their owners', ordered by the host.
     let swapWith: string | undefined;
+    // A stage RAISE landed on the mirror (doc 83 §3.11), as the host's engine
+    // noted it: what `self.statsRose` tells the owner. `boosts` alone cannot,
+    // since a Psych Up copy or a Spectral Thief steal moves stages up too.
+    let statsRose = false;
     const hp = watchHp(mirror.stats);
     // Where each target's lines end in `log`, for its hit's `logTo` (doc 55 §4.2).
     const logEnds = new Map<CombatResult, number>();
@@ -223,6 +228,12 @@ function resolveOnStream(
         // is the strike log's, on every screen. Any other mirror is its
         // owner's alone, and the door refuses it.
         changeAbilities: (changes, resolving) => host.changeAbilities?.(changes, resolving ?? mirror) ?? false,
+        // Noted on our engine as ever (the mirror's record is ours); the
+        // owner hears of a raise on the mirror through `self.statsRose`.
+        noteStatsRose: entity => {
+            if (entity === mirror) statsRose = true;
+            host.noteStatsRose?.(entity);
+        },
         // The owner's PP tracker, not ours: report it, spend nothing here.
         spendExtraPp: (entity, moveName, amount) => {
             if (entity === mirror) extraPp.push({ moveName, amount });
@@ -317,6 +328,7 @@ function resolveOnStream(
     if (selfStatus.length > 0) self.status = selfStatus;
     const boosts = stageDeltas(stagesBefore, mirror.stats, speedBefore);
     if (Object.keys(boosts).length > 0) self.boosts = boosts;
+    if (statsRose) self.statsRose = true;
     const stocks = mirror.stats.stockpile ?? 0;
     if (stocks !== stocksBefore) self.stockpile = stocks;
     const failed = mirror.stats.lastMoveFailed === true;
@@ -331,6 +343,10 @@ function resolveOnStream(
         self.grudge = true;
         mirror.stats.grudge = undefined;
     }
+    // A teammate's bag item sealed the attacker's move (doc 88 §8 EX-6b). The
+    // mirror keeps it, so a second seal here picks another move.
+    const sealed = (mirror.stats.sealedMoves ?? []).filter(move => !sealedBefore.includes(move));
+    if (sealed.length > 0) self.sealed = sealed;
     if (warp) self.warp = true;
     // The forme the strike left the attacker in, when it changed (see
     // `changeForme` above): the base species' own name for a way back.

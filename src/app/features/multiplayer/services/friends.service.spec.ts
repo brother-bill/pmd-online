@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { FRIEND_ERROR_CODES, type FriendErrorCode } from '@singularity/pmd-contracts';
 import { answerPmdApi, failPmdApiOffline, type PmdApiAnswer, type PmdApiMethod } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
-import { FriendsService, worldFriendTarget, type FriendsActionResult } from './friends.service';
+import { FriendsService, worldFriendTarget, type FriendsActionResult, type FriendsParting } from './friends.service';
 import { FRIENDS } from '../../../shared/config/balance.config';
 
 const card = (userId: number) => ({ userId, teamName: 'Team', alias: 'Brave Pikachu #1234', aliasAvatar: 'Pikachu', leaderSpecies: null, rankTier: 1 });
@@ -321,6 +321,134 @@ describe('FriendsService canonical account API', () => {
         vi.advanceTimersByTime(2000);
         expect((await succeeded(service.send(2), 'POST', REQUESTS)).code).toBe('success');
     });
+    describe('blocks (doc 84 §4.2)', () => {
+        const BLOCKS = `${LIST}/blocks`;
+        const blocked = (userId: number) => ({ ...card(userId), since: '2026-12-20' });
+        let blockList: unknown;
+        let partings: FriendsParting[];
+
+        beforeEach(() => {
+            blockList = { blocked: [] };
+            partings = [];
+            service.parted.subscribe(parting => partings.push(parting));
+        });
+
+        /** The mutation out answered with a 204, then the three reads it sets off. */
+        async function settled(action: Promise<FriendsActionResult>, method: PmdApiMethod, url: string) {
+            const { request: sent } = answerPmdApi(http, method, url, NO_CONTENT);
+            await answerListsWhenSent();
+            answerPmdApi(http, 'GET', BLOCKS, { body: blockList });
+            return { sent, outcome: await action };
+        }
+
+        it('reads the block list apart from the badge\'s lists, unknown until then', async () => {
+            await refreshed();
+            expect(service.blocks()).toBeNull();
+            const read = service.refreshBlocks();
+            expect(service.blocksLoading()).toBe(true);
+            answerPmdApi(http, 'GET', BLOCKS, { body: { blocked: [blocked(9)] } });
+            await read;
+            expect(service.blocks()).toEqual([blocked(9)]);
+            expect(service.blocksLoading()).toBe(false);
+        });
+
+        it('a failed read keeps the last verified block list and says why, leaving the friend lists alone', async () => {
+            const first = service.refreshBlocks();
+            answerPmdApi(http, 'GET', BLOCKS, { body: { blocked: [blocked(9)] } });
+            await first;
+            const second = service.refreshBlocks();
+            failPmdApiOffline(http, 'GET', BLOCKS);
+            await second;
+            expect(service.blocks()).toEqual([blocked(9)]);
+            expect(service.blocksFailure()?.code).toBe('offline');
+            expect(service.failure()).toBeNull();
+        });
+
+        it('blocks an account: a PUT, then the friends and the blocks read again', async () => {
+            friends = { friends: [friend] };
+            await refreshed();
+            friends = { friends: [] };
+            blockList = { blocked: [blocked(2)] };
+            const { sent, outcome } = await settled(service.block(2), 'PUT', `${BLOCKS}/2`);
+            expect(sent.withCredentials).toBe(true);
+            expect(outcome.code).toBe('success');
+            expect(service.friends()).toEqual([]);
+            expect(service.blocks()).toEqual([blocked(2)]);
+            expect(service.busy()).toEqual([]);
+            expect(partings).toEqual([{ userId: 2, kind: 'blocked' }]);
+        });
+
+        it('blocks a world stranger by card token, which names no account', async () => {
+            const { sent, outcome } = await settled(service.blockWorldPeer('card.tok.en'), 'PUT', `${BLOCKS}/world`);
+            expect(sent.body).toEqual({ token: 'card.tok.en' });
+            expect(outcome.code).toBe('success');
+            expect(partings).toEqual([{ userId: null, kind: 'blocked' }]);
+        });
+
+        it('unblocks, knowing it is out', async () => {
+            const read = service.refreshBlocks();
+            answerPmdApi(http, 'GET', BLOCKS, { body: { blocked: [blocked(2), blocked(9)] } });
+            await read;
+            blockList = { blocked: [blocked(9)] };
+            const action = service.unblock(2);
+            expect(service.isUnblockBusy(2)).toBe(true);
+            expect(service.isUnblockBusy(9)).toBe(false);
+            expect((await settled(action, 'DELETE', `${BLOCKS}/2`)).outcome.code).toBe('success');
+            expect(service.blocks()).toEqual([blocked(9)]);
+            expect(service.isUnblockBusy(2)).toBe(false);
+            expect(partings).toEqual([{ userId: 2, kind: 'unblocked' }]);
+        });
+
+        it('a blocked player is off every list at once, even when the reads after it fail', async () => {
+            friends = { friends: [friend, { ...friend, userId: 3 }] };
+            requests = { incoming: [request], outgoing: [{ ...request, id: 8, from: card(1), to: card(2) }] };
+            await refreshed();
+            const action = service.block(2);
+            answerPmdApi(http, 'PUT', `${BLOCKS}/2`, NO_CONTENT);
+            await vi.waitFor(() => failPmdApiOffline(http, 'GET', LIST), { interval: 1 });
+            failPmdApiOffline(http, 'GET', REQUESTS);
+            failPmdApiOffline(http, 'GET', BLOCKS);
+            expect((await action).code).toBe('success');
+            expect(service.friendIds()).toEqual([3]);
+            expect(service.incoming()).toEqual([]);
+            expect(service.outgoing()).toEqual([]);
+        });
+
+        it('is sent though an unfriend of the same player is still out', async () => {
+            const removing = service.remove(2);
+            const blocking = service.block(2);
+            expect(blocking).not.toBe(removing);
+            const [first, second] = http.match(sent => sent.method !== 'GET');
+            expect([first.request.method, second.request.method]).toEqual(['DELETE', 'PUT']);
+            first.flush({ message: 'not-friends' }, { status: 404, statusText: 'Not Found' });
+            expect((await removing).code).toBe('not-friends');
+            second.flush(null, { status: 204, statusText: 'No Content' });
+            await answerListsWhenSent();
+            answerPmdApi(http, 'GET', BLOCKS, { body: blockList });
+            expect((await blocking).code).toBe('success');
+        });
+
+        it('a refused block says why, parts nobody and reads nothing', async () => {
+            const action = service.block(2);
+            answerPmdApi(http, 'PUT', `${BLOCKS}/2`, { status: 409, body: { message: 'block-limit' } });
+            expect(await action).toEqual({ code: 'block-limit', key: 'story.friends.outcome.block-limit' });
+            expect(partings).toEqual([]);
+        });
+
+        it('an unfriend parts too, and reads no blocks', async () => {
+            await succeeded(service.remove(2), 'DELETE', `${LIST}/2`);
+            expect(partings).toEqual([{ userId: 2, kind: 'removed' }]);
+        });
+
+        it('another account sees none of the last one\'s blocks', async () => {
+            const read = service.refreshBlocks();
+            answerPmdApi(http, 'GET', BLOCKS, { body: { blocked: [blocked(9)] } });
+            await read;
+            switchAccount(3);
+            expect(service.blocks()).toBeNull();
+        });
+    });
+
     describe('the menu badge (pendingCount, refreshIfStale, watch)', () => {
         /** Let an answered read settle (its `loading` back to false). */
         async function flush(): Promise<void> {

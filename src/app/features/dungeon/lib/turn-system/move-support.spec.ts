@@ -139,11 +139,12 @@ describe('move support classifier', () => {
             if (!WITHHELD_MOVE_REASONS[move.name]) unexplained.push(move.name);
         }
         expect(unexplained).toEqual([]);
-        // 215 of 268 performed, 53 withheld (the four side guards became
-        // doc 83 §3.14's team guards).
+        // 219 of 268 performed, 49 withheld (the four side guards became
+        // doc 83 §3.14's team guards; Soak, Magic Powder, Forest's Curse and
+        // Trick-or-Treat became doc 98's type states).
         expect(status).toBe(268);
-        expect(withheld).toBe(53);
-        expect(Object.keys(WITHHELD_MOVE_REASONS)).toHaveLength(53);
+        expect(withheld).toBe(49);
+        expect(Object.keys(WITHHELD_MOVE_REASONS)).toHaveLength(49);
     });
 
     it('withholds every other self or team move with a one-line reason', () => {

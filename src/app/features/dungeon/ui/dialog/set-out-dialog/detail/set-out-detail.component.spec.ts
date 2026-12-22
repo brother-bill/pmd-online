@@ -137,6 +137,20 @@ describe('SetOutDetailComponent', () => {
             expect(host().textContent).not.toContain('Party cap note');
         });
 
+        it('Choose Pit moves shows for the Pit and nothing else, and only asks the dialog', () => {
+            const button = () => host().querySelector<HTMLButtonElement>('[data-set-out-pit-moves]');
+            for (const kind of ['dungeon', 'raid', 'seeded', 'group', 'locked'] as const) {
+                render({ detail: detail({ kind }) });
+                expect(button(), kind).toBeNull();
+            }
+            render({ detail: detail({ kind: 'pit' }) });
+            let asked = 0;
+            fixture.componentInstance.openPitMoves.subscribe(() => asked++);
+            expect(button()!.textContent!.trim()).toBe(enInstant('set_out.pit_moves.open'));
+            button()!.click();
+            expect(asked).toBe(1);
+        });
+
         it('each kicker is an icon and a word; the icon is decoration', () => {
             render(everything());
             const kickers = [...host().querySelectorAll('.kicker')];

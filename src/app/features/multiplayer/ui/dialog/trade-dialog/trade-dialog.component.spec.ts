@@ -5,11 +5,12 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import type { Mock } from 'vitest';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { MissingTranslationHandler, TranslateModule } from '@ngx-translate/core';
+import { MissingTranslationHandler, TranslateModule, TranslateService } from '@ngx-translate/core';
 import type { MissingTranslationHandlerParams } from '@ngx-translate/core';
 import { pressActivationKey } from '@singularity/ngx-ui';
 import { TradeDialogComponent } from './trade-dialog.component';
 import type { TradeBagStack, TradeDialogActions, TradeDialogData } from './trade-dialog.component';
+import { ES_PACK } from '../../../../../../testing/es-pack';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
@@ -544,5 +545,31 @@ describe('TradeDialogComponent', () => {
         expect(text(el.querySelector('.panel-sub'))).toContain('story.trade.pane.locked');
         expect(actions.setOffer).not.toHaveBeenCalled();
         expect(el.querySelector('.ready')!.getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it('names the items in Spanish on both sides, and still offers them by id', async () => {
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('es', ES_PACK as Record<string, string>);
+        translate.use('es');
+        bag.set([...BAG]);
+        tradeView.set(view({
+            theirs: [['oran_berry', 2]],
+            lastChange: {
+                seq: 1,
+                change: { c: 'theirOffer', delta: [{ itemId: 'oran_berry', from: 0, to: 2 }], clearedReady: false },
+            },
+        }));
+        await settle();
+        expect(tiles()[0].textContent).toContain('Baya Aranja');
+        expect(text(el.querySelector('app-pmd-trade-summary [data-field="get"]'))).toContain('Baya Aranja ×2');
+        const ready = el.querySelector('.ready')!.getAttribute('aria-describedby')!;
+        expect(text(el.querySelector(`[id="${ready}"]`))).toContain('4 Baya Aranja');
+        expect(liveText()).toContain('Baya Aranja');
+        expect(el.textContent).not.toContain('Oran Berry');
+
+        tiles()[0].click();
+        await settle();
+        el.querySelector<HTMLButtonElement>('.panel-actions .put')!.click();
+        expect(actions.setOffer.mock.lastCall![0].map(([itemId]) => itemId)).toEqual(['oran_berry']);
     });
 });

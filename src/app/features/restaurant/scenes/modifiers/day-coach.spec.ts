@@ -4,6 +4,7 @@ import { DAY_MODIFIER_KINDS } from '../../config/restaurant/days.config';
 import type { DayModifierKind } from '../../config/restaurant/days.config';
 import { initKitchen } from '../../lib/kitchen/kitchen-machine';
 import type { CustomerState, KitchenState } from '../../lib/kitchen/kitchen-machine';
+import { enInstant, esInstant } from '../../../../../testing/en-pack';
 import { DayCoach, dayCoachKey, kindLive, newKinds, newTimedDishes } from './day-coach';
 
 const R = BALANCE.restaurant;
@@ -136,7 +137,8 @@ describe('DayCoach — one card a mechanic, once a day', () => {
         const s = serviceOn(8);
         s.run!.today = { outages: [], spills: [], nextSpill: 0, short: 'oran_berry', restockAt: 0, restock: 0, request: '' };
         expect(coach.update(s)).toBe('shortage');
-        expect(coach.params['item']).toBe('Oran Berry');
+        expect(coach.line('shortage', enInstant)).toEqual({ key: 'story.restaurant.coach.shortage', params: { item: 'Oran Berry' } });
+        expect(coach.line('shortage', esInstant).params['item']).toBe('Baya Aranja');
     });
 });
 

@@ -1005,6 +1005,63 @@ describe('CrashReportService (pmd-online)', () => {
         });
     });
 
+    describe('paired party links, counted (doc 49 §7.6.4 (b))', () => {
+        /** The browser's resolved time zone, as `Intl` would report it. */
+        const timeZone = (zone: string | undefined) =>
+            vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+                .mockReturnValue({ timeZone: zone } as Intl.ResolvedDateTimeFormatOptions);
+
+        it('is never an event: the day\'s counts, with the time-zone continent, ride on the next day\'s summary beside its failures', () => {
+            vi.spyOn(console, 'info').mockImplementation(() => undefined);
+            const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+            const now = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 2, 12));
+            const zone = timeZone('America/Chicago');
+            const reports = withLoader(deferredLoader().load);
+            const message = vi.spyOn(reports, 'captureMessage');
+            const crumb = vi.spyOn(reports, 'addBreadcrumb');
+
+            reports.countPairedOutcome({ route: 'relayed', account: 'signed-in', rtt: '200-300ms' });
+            reports.countPairedOutcome({ route: 'relayed', account: 'signed-in', rtt: '200-300ms' });
+            zone.mockReturnValue({ timeZone: 'Europe/Berlin' } as Intl.ResolvedDateTimeFormatOptions);
+            reports.countPairedOutcome({ route: 'direct-nat', account: 'signed-out', rtt: '<50ms' });
+            reports.captureDegradation('party/connectivity', 'Party connection failed: pairing');
+            expect(message).not.toHaveBeenCalled();
+            expect(crumb.mock.calls.filter(([c]) => c.category !== 'degradation')).toEqual([]);
+
+            now.mockReturnValue(Date.UTC(2026, 11, 3, 8));
+            random.mockReturnValue(0);
+            reports.countPairedOutcome({ route: 'direct-lan', account: 'unknown', rtt: 'none' });
+            expect(message).toHaveBeenCalledOnce();
+            expect(message).toHaveBeenCalledWith('counted 1 expected-network degradation, 3 paired party links', {
+                level: 'info',
+                tags: { where: FOREIGN_SUMMARY_WHERE, day: '2026-12-02', sample_rate: String(BALANCE.crashReportForeignSummarySampleRate) },
+                extra: {
+                    count: 0,
+                    reasons: {},
+                    sample: '',
+                    network: { 'party-failed:pairing': 1 },
+                    paired: { 'relayed|signed-in|200-300ms|na': 2, 'direct-nat|signed-out|<50ms|eu': 1 },
+                },
+                fingerprint: [FOREIGN_SUMMARY_WHERE],
+            });
+        });
+
+        it('counts a browser with no time zone as unknown, and drops facts off their enums', () => {
+            vi.spyOn(Math, 'random').mockReturnValue(0);
+            const now = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 2, 12));
+            timeZone(undefined);
+            const reports = withLoader(deferredLoader().load);
+            const message = vi.spyOn(reports, 'captureMessage');
+            reports.countPairedOutcome({ route: 'relayed', account: 'signed-in', rtt: '<50ms' });
+            reports.countPairedOutcome({ route: '203.0.113.7' as never, account: 'signed-in', rtt: '<50ms' });
+            reports.countPairedOutcome({ route: 'relayed', account: 'signed-in', rtt: '42ms' as never });
+
+            now.mockReturnValue(Date.UTC(2026, 11, 3, 8));
+            reports.countPairedOutcome({ route: 'relayed', account: 'signed-in', rtt: '<50ms' });
+            expect(message.mock.calls[0][1].extra?.['paired']).toEqual({ 'relayed|signed-in|<50ms|unknown': 1 });
+        });
+    });
+
     it('a worker the update service took away is one warning with the worker\'s own words (2026-12-02)', () => {
         const reports = withLoader(deferredLoader().load);
         const message = vi.spyOn(reports, 'captureMessage');

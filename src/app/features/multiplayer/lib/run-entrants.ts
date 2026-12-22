@@ -7,8 +7,8 @@ import type { PresenceLocation } from '../../../shared/config/scene-registry';
  * A member standing anywhere in town but the square is asked Follow / Stay
  * when the party sets off, so "the party" and "the run" are two different
  * sets, and the dungeon's shared numbers are about the run: the boss's HP
- * scales with the bodies it faces, the raid legendary goes to someone who
- * cleared the raid, and a spawn rank is a tile somebody will stand on.
+ * scales with the bodies it faces, and a spawn rank is a tile somebody will
+ * stand on.
  *
  * The set every client agrees on is PRESENCE IN A DUNGEON, on any floor —
  * the reading the boss cutscene barrier already takes for its participants.

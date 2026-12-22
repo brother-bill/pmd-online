@@ -55,6 +55,12 @@ export interface PaintSpotOptions {
     pitch: number;
     /** Each spot's radius is multiplied by this (a portrait's spots are tuned to read like the sprite's). */
     spotScale?: number;
+    /**
+     * A portrait's extra care: a stock spot's soft edge goes with the spot,
+     * the painted spots get one of their own, a spot covers the highlight,
+     * and the mouth keeps its color.
+     */
+    portrait?: boolean;
 }
 
 /** A painted spot patch is one that lies this much inside the head (a spot running to the head's edge in profile). */
@@ -62,11 +68,72 @@ const SPOT_INSIDE_SHARE = 0.85;
 /** ...or that lies mostly inside and touches the silhouette's rim on under this share of its border. */
 const SPOT_RIM_SHARE = 0.4;
 
+/** Darker than this (mean of R, G and B) is line work: the outline, the eyes, the mouth and their blends. */
+const LINE_MEAN = 112;
+/**
+ * Where a portrait's mouth lies, in shares of the face's radii: this far below
+ * the middle, and this far beside it. A wide-open mouth (Crying, Surprised)
+ * reaches higher, level with the eyes' lower halves, but stays between them.
+ */
+const MOUTH_ZONES = [{ below: 0.3, beside: 0.45 }, { below: 0.05, beside: 0.36 }] as const;
+/** ...and it is at least this many pixels, where a gap in an eye's swirl is a few. */
+const MOUTH_MIN_PIXELS = 8;
+/** ...and is walled in by line work on at least this share of its border. */
+const MOUTH_WALL_SHARE = 0.6;
+
+const isLine = (px: ArrayLike<number>, i: number) => px[i + 3] > 0 && px[i] + px[i + 1] + px[i + 2] < LINE_MEAN * 3;
+
 const rgbAt = (px: ArrayLike<number>, i: number) => (px[i] << 16) | (px[i + 1] << 8) | px[i + 2];
 
 function indexIn(ramp: readonly number[], color: number): number {
     for (let k = 0; k < ramp.length; k++) if (ramp[k] === color) return k;
     return -1;
+}
+
+function setRgb(px: Uint8ClampedArray | Uint8Array, i: number, color: number): void {
+    px[i] = (color >> 16) & 255;
+    px[i + 1] = (color >> 8) & 255;
+    px[i + 2] = color & 255;
+}
+
+/**
+ * Clear the soft edge round an erased portrait spot: each pixel touching the
+ * spot, in a rim color or a darker fur shade, goes to light fur. One that
+ * also touches line work is the eye's or the head's own shading and stays.
+ */
+function clearSpotEdge(
+    pixels: Uint8ClampedArray | Uint8Array,
+    width: number,
+    cell: { cx0: number; cy0: number; cx1: number; cy1: number },
+    members: Int32Array,
+    count: number,
+    ramps: SpotRamps,
+): void {
+    const { cx0, cy0, cx1, cy1 } = cell;
+    const cw = cx1 - cx0;
+    const spot = new Set<number>(members.subarray(0, count));
+    const edge = new Set<number>();
+    const around = (x: number, y: number, visit: (x: number, y: number) => void) => {
+        for (let qy = Math.max(cy0, y - 1); qy <= Math.min(cy1 - 1, y + 1); qy++) {
+            for (let qx = Math.max(cx0, x - 1); qx <= Math.min(cx1 - 1, x + 1); qx++) if (qx !== x || qy !== y) visit(qx, qy);
+        }
+    };
+    for (const p of spot) {
+        around(cx0 + (p % cw), cy0 + Math.floor(p / cw), (x, y) => {
+            const q = (y - cy0) * cw + (x - cx0);
+            if (!spot.has(q)) edge.add(q);
+        });
+    }
+    for (const q of edge) {
+        const x = cx0 + (q % cw);
+        const y = cy0 + Math.floor(q / cw);
+        const i = (y * width + x) * 4;
+        const color = rgbAt(pixels, i);
+        if (!pixels[i + 3] || (indexIn(ramps.rim ?? [], color) < 0 && indexIn(ramps.fur, color) < 1)) continue;
+        let line = false;
+        around(x, y, (nx, ny) => { line ||= isLine(pixels, (ny * width + nx) * 4); });
+        if (!line) setRgb(pixels, i, ramps.fur[0]);
+    }
 }
 
 /**
@@ -165,6 +232,9 @@ export function paintSpotCells(
                 let border = 0;
                 let shut = 0;
                 let inHead = 0;
+                let walled = 0;
+                let sumX = 0;
+                let sumY = 0;
                 stack[top++] = at;
                 seen[at] = 1;
                 while (top) {
@@ -173,6 +243,8 @@ export function paintSpotCells(
                     const px = cx0 + (p % cw);
                     const py = cy0 + ((p - (p % cw)) / cw);
                     if (inside(px, py)) inHead++;
+                    sumX += px;
+                    sumY += py;
                     for (let n = 0; n < 4; n++) {
                         const qx = n === 0 ? px + 1 : n === 1 ? px - 1 : px;
                         const qy = n === 2 ? py + 1 : n === 3 ? py - 1 : py;
@@ -191,10 +263,17 @@ export function paintSpotCells(
                             continue;
                         }
                         border++;
+                        if (isLine(pixels, iq)) walled++;
                         if (!pixels[iq + 3] || (rgbAt(pixels, iq) === ramps.outline && rim(qx, qy))) shut++;
                     }
                 }
-                const isSpot = inHead >= count * SPOT_INSIDE_SHARE || (inHead * 2 > count && shut < border * SPOT_RIM_SHARE);
+                const midX = Math.abs(sumX / count + 0.5 - head.cx) / head.rx;
+                const midY = (sumY / count + 0.5 - head.cy) / head.ry;
+                const isMouth = options.portrait === true
+                    && count >= MOUTH_MIN_PIXELS
+                    && walled >= border * MOUTH_WALL_SHARE
+                    && MOUTH_ZONES.some(zone => midY > zone.below && midX < zone.beside);
+                const isSpot = !isMouth && (inHead >= count * SPOT_INSIDE_SHARE || (inHead * 2 > count && shut < border * SPOT_RIM_SHARE));
                 if (!isSpot) {
                     stats.kept += count;
                     continue;
@@ -208,6 +287,7 @@ export function paintSpotCells(
                     pixels[i + 2] = fur & 255;
                 }
                 stats.erased += count;
+                if (options.portrait) clearSpotEdge(pixels, width, { cx0, cy0, cx1, cy1 }, members, count, ramps);
             }
         }
 
@@ -215,12 +295,14 @@ export function paintSpotCells(
         if (!flat.length) continue;
         const cy = Math.cos(head.yaw);
         const sy = Math.sin(head.yaw);
+        if (options.portrait) seen.fill(0, 0, cw * (cy1 - cy0));
         for (let y = hy0; y <= hy1; y++) {
             const ny = (y + 0.5 - head.cy) / head.ry;
             for (let x = hx0; x <= hx1; x++) {
                 const i = (y * width + x) * 4;
                 if (!pixels[i + 3]) continue;
-                const fur = indexIn(ramps.fur, rgbAt(pixels, i));
+                const shade = rgbAt(pixels, i);
+                const fur = options.portrait && shade === ramps.highlight ? 0 : indexIn(ramps.fur, shade);
                 const rank = fur < 0 ? -1 : ramps.paintMap[fur] ?? -1;
                 if (rank < 0 || rank >= ramps.spot.length) continue;
                 const nx = (x + 0.5 - head.cx) / head.rx;
@@ -250,8 +332,20 @@ export function paintSpotCells(
                     pixels[i + 1] = (color >> 8) & 255;
                     pixels[i + 2] = color & 255;
                     stats.painted++;
+                    if (options.portrait) seen[(y - cy0) * cw + (x - cx0)] = 1;
                     break;
                 }
+            }
+        }
+        // A portrait's spots get the soft edge the stock ones had: the light fur beside them takes the mid shade.
+        if (!options.portrait) continue;
+        for (let y = hy0; y <= hy1; y++) {
+            for (let x = hx0; x <= hx1; x++) {
+                const at = (y - cy0) * cw + (x - cx0);
+                if (seen[at]) continue;
+                const beside = (x > cx0 && seen[at - 1]) || (x < cx1 - 1 && seen[at + 1]) || (y > cy0 && seen[at - cw]) || (y < cy1 - 1 && seen[at + cw]);
+                const i = (y * width + x) * 4;
+                if (beside && pixels[i + 3] && rgbAt(pixels, i) === ramps.fur[0]) setRgb(pixels, i, ramps.fur[1]);
             }
         }
     }

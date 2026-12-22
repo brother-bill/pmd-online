@@ -196,11 +196,12 @@ describe('team dialog — a stuck held item does not come off (doc 30 §1.4)', (
         const held = cell('Bulbasaur').querySelector<HTMLElement>('.held')!;
         expect(held.textContent).toContain('🔒');
         expect(held.classList.contains('stuck')).toBe(true);
-        // The clean holder carries the held-item gem, not the lock — the cue
+        // The clean holder carries the item's picture, not the lock — the cue
         // means something.
         const clean = cell('Squirtle').querySelector<HTMLElement>('.held')!;
         expect(clean.textContent).not.toContain('🔒');
-        expect(clean.querySelector('svg')).not.toBeNull();
+        expect(clean.querySelector('app-item-icon')).not.toBeNull();
+        expect(held.querySelector('app-item-icon')).not.toBeNull();
         expect(clean.classList.contains('stuck')).toBe(false);
     });
 

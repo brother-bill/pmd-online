@@ -8,11 +8,14 @@
  * the dungeon, the payoff is a walk home, and a run that ends in a faint
  * loses the box along with everything else.
  *
- * ## What "a random exclusive item" is here
+ * ## What is inside
  *
- * EoS boxes hold *exclusive items* — species-locked held items, a category
- * this game does not have. Rather than invent one, the prize pools are the
- * three sets of things you otherwise cannot find on a floor at all:
+ * EoS's boxes hold *exclusive items*. When these eight were built this game
+ * had none, so their prize pools are three sets of things you otherwise
+ * cannot find on a floor at all. The exclusive items exist now (doc 88), and
+ * their box is one of its own, the Treasure Box
+ * (`treasure-box.config.ts`): it is not in the list below, and nothing here
+ * holds an exclusive item.
  *
  *  - **tier 1** the curated earn-don't-buy list (`VAULT_KEY_ITEM_IDS`),
  *    less whatever on it is floor loot — Max Reviver Seed, the ribbons, the

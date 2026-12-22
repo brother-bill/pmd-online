@@ -129,6 +129,14 @@ describe('the mission claim record (doc 82 §9)', () => {
         expect(PmdMissionClaimSchema.safeParse(claim).success).toBe(true);
     });
 
+    it("names a top-rank notice's type Dust after the job's own item (doc 88 §5)", async () => {
+        await payout.pay({ id: DAILY.id }, DAILY, { bonusItem: null, treasure: null, dust: 'grass_dust', via: 'board' });
+
+        const claim = (await stored())?.claim;
+        expect(claim?.rewardItemIds).toEqual(['max_elixir', 'grass_dust']);
+        expect(PmdMissionClaimSchema.safeParse(claim).success).toBe(true);
+    });
+
     it('records zeros and no items for "points only", and no egg for a duplicate', async () => {
         eggAnswer = 'duplicate';
         await payout.pay({ id: DAILY.id }, DAILY, { bonusItem: null, treasure: null, egg: EGG, via: 'arrival' });

@@ -113,10 +113,10 @@ and Lobby reads as a menu screen. The label is one i18n key
 
 ### §3.1 What the player sees
 
-- The chat log's head carries a small button beside the fold arrow, **Team**
-  or **Town**, only while the player holds a party and a world. With one
-  room (solo, a party alone, the world alone) there is nothing to choose and
-  no button.
+- The chat log's head carries a small switch beside the fold arrow, **Team**
+  or **Town** (and Friends since #7270, §4.3), only while the player holds a
+  party and a world. With one room (solo, a party alone, the world alone)
+  and no Friends chat there is nothing to choose and no switch.
 - A press switches the channel. The text field's placeholder follows
   ("Message your party…" on Team, "Say something to everyone here…" on Town),
   and so does the empty log's line.
@@ -181,13 +181,15 @@ has nothing to compare a report against. Mute applies to both channels.
 
 ### §3.4 Accessibility (WCAG 2.2 AA)
 
-- The toggle is ngx-ui's `libGameBtn` (a native button): Enter and Space
-  press it, the pad focuses it like the other footer and head buttons, and
-  the game focus ring draws on it. While the panel rests it is out of the tab
-  order (`tabindex="-1"`), as every other control of the resting panel is.
-- Its accessible name starts with its visible word (2.5.3 Label in Name),
-  then says who hears the next line and what a press does: "Team: only your
-  party hears what you say. Switch to Town."
+- The switch is ngx-ui's `lib-button-toggle-group` in its game look (a
+  radio group of native buttons; one `libGameBtn` until #7270): Tab and the
+  arrows, Home and End move in it, Enter and Space press, and the game focus
+  ring draws on each option. It is a tab stop while the panel rests as well,
+  like every other control there (owner 2026-12-09). A pad reaches it through the Quick Chat menu (RB), whose last row
+  opens the channels, since the composer's d-pad is the on-screen keyboard's.
+- Each option's accessible name starts with its visible word (2.5.3 Label in
+  Name), then says who hears the next line: "Team: only your party hears
+  what you say."
 - A switch is announced through the widget's polite live region (4.1.3),
   because the name changes under focus.
 - Each line's tag is text, in the row and in its spoken name ("Team chat,
@@ -338,6 +340,13 @@ connected to Zosma. Guests have no account and so no friends.
   - Unblocking deletes the caller's own row and nothing else: it does not
     restore the friendship.
   - Mute stays as it is for Team and Town.
+  - **Behavior (decided, #7271): a block mutes too.** The relay drops a
+    blocked player's party invite only while it holds the blocker's friends
+    token, and it holds none with "Friends can message me" off, the default.
+    So a block, from the friends list or a card, also puts the existing mute
+    on the pseudonym they carry in Zosma, which hides their ghost and
+    declines their invites whatever the setting. An unblock leaves that mute
+    on and says so: Who's here is where it comes off.
 - **Rate limits.** A `dm` bucket on the relay (1/s, burst 3, a strike on
   overrun, like `chat`), sharing the client's one send throttle, plus at
   most 10 distinct recipients a minute, so an account cannot spray every
@@ -381,21 +390,46 @@ connected to Zosma. Guests have no account and so no friends.
     tokens, the selected option drawn as an `aria-pressed` `libGameBtn` is,
     the app's global focus ring left to draw, and the 24 CSS px hit-area
     floor kept (2.5.8).
-  - **A `tabindex` input** applied to every option, so the resting panel
-    can take the group out of the tab order (`tabindex="-1"`) as it does
-    every other control.
+  - **A `tabindex` input** applied to every option, so a host can
+    take the group out of the tab order. The chat does not use it (§3.4).
 - The picker lists only the friends in `friendsOnline` (the ones a line
-  would reach), and can be a `lib-game-menu`. With nobody reachable the
-  Friends option still shows, and its empty log says why: "None of your
-  friends can get messages right now."
+  would reach), in a `lib-game-menu` (`ChatFriendPickerComponent`) that
+  stands where the log was. With nobody reachable the Friends option still
+  shows, and the picker says so: "None of your friends are online to message
+  right now." A picked friend stays picked when they go offline, and a
+  button over the log ("To Team Ana") opens the picker again. It also counts
+  the new lines from other friends.
 - The Friends option shows only to a signed-in player in Zosma with
   "Friends can message me" on. With it off, the option is not there, and
   Settings is where it is turned on.
 - A DM line reads "Friends chat, Brave Charizard #4821 to you: …", and the
   log shows it with its own tag. The DM's other party is named by the name
-  the friends list shows.
+  the friends list shows. It floats no bubble over anybody: words over a
+  Pokémon in the square read as said to the square.
+- **With a friend picked the log is that conversation**, resting or
+  composing. The one exception is a floor's resting log, which stays the
+  battle log with a friend's new lines tagged in it.
+- **Friends going away never redirects a line.** If the channel closes under
+  the player (the world drops, a sign-out, the setting turned off), the pick
+  stays on Friends and nothing is sent. The panel says so. The first refused
+  press moves to the channel that is left and says who hears it, with the
+  line still in the field.
+- **Mute applies here too.** A muted friend's typed lines show neither live
+  nor read back, and their Quick Chat keeps its glyph, as in the rooms.
 - Block sits in the player card and in the friends list, with a confirm
   that says it also removes the friend.
+- **Behavior (decided, #7271):**
+  - A friend a message would reach reads "Online" in words, first on their
+    row's detail line, and gets a Message button. Message closes the list or
+    the card and opens the chat on them (`ChatService.openFriendChat`). A
+    player who hid the chat in Settings gets no Message button.
+  - "Blocked players" is a toggle under the friends list that swaps the one
+    list for the blocked players, each with Unblock. It is not a second list
+    under the first: there may be 200, and a windowed-list dialog owns no
+    scroller (doc 29 §7b).
+  - The player card offers Block wherever it offers Report. api-time's card
+    names no account, so a friend's card finds the friend on the friends list
+    by pseudonym and portrait, and offers no Message unless exactly one fits.
 
 ### §4.4 Local history
 
@@ -434,17 +468,18 @@ else.
   hides the Friends channel; Clear is the one way to delete everything at
   once. Turning it back on shows what was kept.
 - **Read back in the Friends channel.** Picking a friend shows that
-  conversation's kept lines above the live ones, set apart by an "Earlier on
-  this device" divider, without Report (§4.2).
+  conversation's kept lines under an "Earlier on this device" heading,
+  without Report (§4.2), then the live ones under "This session".
 - **The warning**, in all three packs, one key
-  (`story.chat.friends.historyNotice`): "Messages with friends are saved on
-  this device only. You won't see them on another device, and clearing your
-  browser data deletes them." It shows:
+  (`story.chat.friends.historyNotice`), in the words #7270 set: "Messages
+  are saved on this device only. You won't see them on another device, or
+  after clearing your browser's data." It shows:
   - under the "Friends can message me" switch in Settings, always, with the
-    Clear button beside it;
-  - in the confirm shown when the player first turns the switch on;
-  - as the first line of the Friends channel's log, above the divider,
-    whenever a kept conversation is shown.
+    Clear button under it;
+  - as the first line of a friend's conversation.
+
+  There is no confirm on first turning the switch on: #7270's Settings row
+  has none, and the warning is already on screen beside the switch.
 
   It is text, never an icon alone, and it is part of the switch's
   accessible description (`aria-describedby`).
@@ -492,6 +527,17 @@ contract #7263, then one ticket per row below.
 - `chat-widget.component.spec.ts`: no toggle with one room; the toggle's
   tab stop, name, announcement, placeholder and empty line; a Team line sent
   from the field carries the mark; a line's tag in the row and its name.
+- The Friends channel (#7270): `friend-messages.service.spec.ts` (when it is
+  available, what was cleared, Team Talk off), `chat.service.spec.ts` ("the
+  Friends channel": what is offered, routing, the conversation, mute,
+  unreachable, Report), `chat-widget.component.spec.ts` ("the Friends
+  channel": the picker, the warning, focus, what is announced, the pad's
+  way) and `settings-dialog.component.spec.ts` ("Settings Friends chat").
+- Block, Online and Message (#7271): `friends.service.spec.ts` ("blocks"),
+  `friend-messages.service.spec.ts` (what an unfriend, a block and an unblock
+  do to the history and the token), `home-visit-dialog.component.spec.ts`
+  ("who is online, and Message", "Block and the Blocked list") and
+  `player-card.component.spec.ts` ("Message and Block").
 - No e2e: the routing is the engine's, and the browser adds nothing a unit
   spec does not see (the app's rule, "a browser test has to need a browser").
 
@@ -538,6 +584,9 @@ contract #7263, then one ticket per row below.
   cap, DM reports, the `pInvite` block and the `WORLD_DM` kill switch.
 - #7265 ngx-ui, the toggle group's game look and `tabindex` input (§4.3,
   §6 2c).
-- #7270 pmd-online, the Friends channel (§4.3, §4.4, §6 2d): the setting
-  and its warning, the token fetch, the channel and picker, local history
-  with Clear, and Block in the player card and the friends list.
+- #7270 done: the Friends channel (§4.3, §4.4, §6 2d): the setting and its
+  warning, Clear, the channel and picker, the conversation in the log and
+  Report. It ships after the relay and api-time halves (2a, 2b).
+- #7271 done: Block and Unblock, in the player card and the friends list, who
+  is online, and Message on a friend's row and card (§4.2, §4.3). It ships
+  after the relay and api-time halves (2a, 2b), as #7270 does.

@@ -9,8 +9,8 @@
  *
  * 1. **Moves that play differently from Mystery Dungeon**: the priority rows
  *    with `gaps` from `classify(await enumerateMoves(shippedSources()))`
- *    (`scripts/audit-move-mechanics.ts`), grouped by the category ticket
- *    under #5461 that owns the fix (`OWNER_LABEL`). Each row: the move,
+ *    (`scripts/audit-move-mechanics.ts`), grouped by the doc-83
+ *    category that owns the fix (`OWNER_LABEL`). Each row: the move,
  *    linked to its row on its type page (`moveHref`), what the game does
  *    today (each `gap.gap`), how it is tracked (`CATEGORY_TICKETS` in
  *    `scripts/audit-move-mechanics.reference.ts`), and its Bulbapedia page.

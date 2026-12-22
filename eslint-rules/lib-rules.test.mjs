@@ -87,6 +87,8 @@ templates.run('focusable-has-ring', focusableHasRing, {
         '<li [attr.tabindex]="active ? 0 : -1" data-lib-cursor>x</li>',
         '<h2 tabindex="-1" data-lib-focus-target>x</h2>',
         '<canvas tabindex="0"></canvas>',
+        // Its tabindex is its options' buttons', never its own.
+        '<lib-button-toggle-group [tabindex]="open ? null : -1"></lib-button-toggle-group>',
     ],
     invalid: [
         { code: '<li [attr.tabindex]="active ? 0 : -1">x</li>', errors: [{ messageId: 'noRing' }] },

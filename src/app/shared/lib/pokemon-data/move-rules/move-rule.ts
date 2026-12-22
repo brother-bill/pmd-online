@@ -13,6 +13,7 @@ import type {
     MoveMechanicsOverride,
     MoveSelfKo,
     MoveTrap,
+    MoveTypeCost,
     StageRider,
     StageSteps,
 } from './mechanics-types';
@@ -28,6 +29,7 @@ export type {
     MoveMechanicsOverride,
     MoveSelfKo,
     MoveTrap,
+    MoveTypeCost,
     StageRider,
     StageSteps,
 } from './mechanics-types';
@@ -255,6 +257,8 @@ export interface MoveMechanicFields {
     readonly explosion: MoveExplosion | null;
     /** `self-ko.ts`: what the move costs its user's HP. */
     readonly hpCost: MoveHpCost | null;
+    /** `self-ko.ts`: the type the move needs its user to have, and takes off it when it lands (doc 98). */
+    readonly typeCost: MoveTypeCost | null;
     /** `deferred.ts`: a two-turn move's charge turn. */
     readonly charge: boolean;
     /** `deferred.ts`: a landed hit costs the user its next turn. */

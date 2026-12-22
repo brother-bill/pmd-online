@@ -171,6 +171,8 @@ export function reformStats(stats: EntityStats, fromSpecies: string, toSpecies: 
         spDef: shift('spDef'),
         speed: shift('speed'),
         types: to.types,
+        // A type AI Brooch gave the old forme goes with it (doc 88 §8 EX-6g).
+        typeShift: undefined,
         ability: to.ability,
         secondAbility: to.secondAbility,
         traversal,

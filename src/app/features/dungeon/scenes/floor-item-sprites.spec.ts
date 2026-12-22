@@ -231,8 +231,7 @@ describe('floor item sprites follow the floor state', () => {
         );
         // The build draws the room's tiles into the scene it runs on.
         const tileScene = fakeTileScene('atlas', dtefAtlasFrames()).scene as unknown as object;
-        const stand = {
-            ...tileScene,
+        const stand = Object.assign(Object.create(DungeonScene.prototype) as object, tileScene, {
             dojoArena: undefined,
             bazaarStalls: [],
             clearBazaarStalls: () => undefined,
@@ -251,7 +250,7 @@ describe('floor item sprites follow the floor state', () => {
             dungeonLoader: { atlasKey: () => 'atlas', unloadAllExcept: vi.fn() },
             itemManager,
             placeStairSprites: vi.fn(),
-        };
+        });
         const build = (DungeonScene.prototype as unknown as {
             buildDetourFloor(this: unknown, map: string, floor: number, detour: string): Promise<void>;
         }).buildDetourFloor.call(stand, 'tiny_woods', 4, 'room');
@@ -266,6 +265,9 @@ describe('floor item sprites follow the floor state', () => {
         releaseArt();
         await build;
         expect(drawnTiles(sprites)).toEqual(liveTiles(state));
+        // What lies behind a staircase's own door is never Trawl's (doc 95 §4.1).
+        expect(liveTiles(state).length).toBeGreaterThan(0);
+        expect(state.getLyingItems()).toEqual([]);
     });
 
     it('a teammate\'s claim takes the item off the floor and off the minimap at once', () => {

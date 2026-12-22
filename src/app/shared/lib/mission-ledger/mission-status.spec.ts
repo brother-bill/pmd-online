@@ -1,7 +1,9 @@
 import type { Mission } from '@singularity/pmd-contracts';
 import {
     canTransitionMission,
+    frozenClientBoxes,
     isMissionClaimReceiptOf,
+    isTreasureHunt,
     missionBoardView,
     missionClaimRankReceipt,
     missionClaimReceipt,
@@ -42,7 +44,30 @@ function doc(id: string, over: Partial<Doc> = {}): Doc {
     return { id, status: 'accepted', progress: {}, acceptedAt: '2026-09-23T08:00:00.000Z', ...over };
 }
 
+describe('frozenClientBoxes', () => {
+    it("names the box of each open treasure hunt found in that dungeon, and no other job's item", () => {
+        const row = (over: Partial<Mission>, state: Partial<Doc> = {}) => ({
+            ...doc('daily-a', { progress: { found: true }, ...state }),
+            missionJson: mission({ id: 'daily-a', variant: 'treasure-hunt', target: 'box_deluxe', ...over }) as unknown as Record<string, unknown>,
+        });
+        expect(frozenClientBoxes([row({}), row({})], 'mt-thunder')).toEqual(['box_deluxe', 'box_deluxe']);
+        expect(frozenClientBoxes([
+            row({}, { progress: {} }), row({}, { status: 'completed' }), row({ dungeonId: 'tiny-woods' }), row({ variant: undefined }),
+        ], 'mt-thunder')).toEqual([]);
+    });
+});
+
 describe('missionForPickup — one pickup, one job', () => {
+    it("never gives a treasure hunt an ordinary pickup, and still finds the plain job behind it", () => {
+        const hunt = mission({ id: 'daily-a', variant: 'treasure-hunt', target: 'box_deluxe' });
+        const find = mission({ id: 'daily-b', target: 'box_deluxe' });
+        expect(isTreasureHunt(hunt)).toBe(true);
+        expect(isTreasureHunt(find)).toBe(false);
+        expect(missionForPickup([{ doc: doc('daily-a'), mission: hunt }], 'box_deluxe')).toBeNull();
+        const both = [{ doc: doc('daily-a'), mission: hunt }, { doc: doc('daily-b'), mission: find }];
+        expect(missionForPickup(both, 'box_deluxe')?.mission.id).toBe('daily-b');
+    });
+
     it('satisfies only the OLDEST of two same-dungeon, same-item jobs', () => {
         const entries = [
             { doc: doc('daily-b', { acceptedAt: '2026-09-23T09:00:00.000Z' }), mission: mission({ id: 'daily-b' }) },

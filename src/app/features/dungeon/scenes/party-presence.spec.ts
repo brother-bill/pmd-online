@@ -135,6 +135,7 @@ describe('dungeonPresenceStatus — what we tell the party about ourselves', () 
             fm: '',
             il: '',
             ab: '',
+            ty: '',
             hi: '',
             mvs: 'Ember,Scratch',
         });

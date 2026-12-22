@@ -7,7 +7,10 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { getItemDef } from '../../../../../shared/config/item-registry';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
 import type { TmLearnability } from '../../../../../shared/lib/items/item-target';
 import { translateLine } from '../../../../../shared/lib/log-line/log-line';
 import { TownItemUseService, type TownUseOutcome } from '../../../services/item-use/town-item-use.service';
@@ -56,10 +59,10 @@ export interface TownItemUseData {
     selector: 'app-town-item-use-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, LibGameMenuComponent, GummiQtyComponent],
+    imports: [ItemIconComponent, PmdDialogFrameComponent, LibGameMenuComponent, GummiQtyComponent],
     template: `
         <app-pmd-dialog-frame [label]="title()">
-            <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
+            <h2 class="title" pmdDialogHeader><app-item-icon class="item-art" [class.missing]="iconMissing()" [itemId]="itemId" (failed)="iconFailed.set(true)" />{{ title() }}</h2>
             <p class="hint">{{ hint() }}</p>
             <p class="left">{{ leftLine() }}</p>
             @if (kind === 'gummi' && (left() ?? 0) > 1) {
@@ -88,6 +91,20 @@ export interface TownItemUseData {
             .title {
                 margin: 0 0 2px;
                 font-size: calc(18px * var(--ui-font-scale, 1));
+            }
+
+            /* Its margins keep the heading's line as tall as its text. */
+            .item-art {
+                display: inline-flex;
+                width: 1.2em;
+                height: 1.2em;
+                margin-block: -0.5em;
+                margin-inline-end: 0.3em;
+                vertical-align: middle;
+            }
+
+            .item-art.missing {
+                display: none;
             }
 
             .hint,
@@ -125,7 +142,7 @@ export class TownItemUseDialogComponent {
     private readonly trans = inject(TranslationService);
 
     private readonly def = getItemDef(this.data.itemId);
-    private readonly itemName = this.def?.name ?? this.data.itemId;
+    protected readonly itemId = this.data.itemId;
     protected readonly kind = townUseKind(this.def);
 
     private readonly roster = signal<PmdRosterEntry[]>([]);
@@ -139,6 +156,10 @@ export class TownItemUseDialogComponent {
     /** A use is several awaits long; a second press inside it is dropped. */
     private busy = false;
 
+    /** No picture, or one that would not load: the title stands alone. */
+    protected readonly iconFailed = signal(false);
+    protected readonly iconMissing = computed(() => this.iconFailed() || !hasItemIcon(this.itemId));
+
     /** The first roster, pile and learnset read; a spec awaits it. */
     readonly loaded: Promise<void>;
 
@@ -151,7 +172,7 @@ export class TownItemUseDialogComponent {
     }
 
     protected readonly title = computed(() =>
-        this.t(this.kind === 'give' ? 'story.town_use.give_title' : 'story.bag.target.title', { item: this.itemName }),
+        this.t(this.kind === 'give' ? 'story.town_use.give_title' : 'story.bag.target.title', { item: this.nameOf(this.itemId) }),
     );
 
     protected readonly hint = computed(() => {
@@ -171,7 +192,7 @@ export class TownItemUseDialogComponent {
     private readonly rows = computed<TownUseRow[]>(() => {
         const def = this.def;
         if (!def || !townUseKind(def)) return [];
-        return townUseRows(def, this.roster(), entry => this.use.gainFor(entry, def.id), this.learnable(), this.feedQty());
+        return townUseRows(def, this.roster(), entry => this.use.gainFor(entry, def.id), this.learnable(), this.feedQty(), id => this.nameOf(id));
     });
 
     protected readonly options = computed<LibGameMenuOption<string>[]>(() => {
@@ -245,7 +266,7 @@ export class TownItemUseDialogComponent {
             const said = this.withMegaNote(this.say(outcome), outcome, memberId);
             this.notice.set(
                 outcome.kind !== 'refused' && this.left() === 0
-                    ? `${said} ${this.t('story.town_use.none-left', { item: this.itemName })}`
+                    ? `${said} ${this.t('story.town_use.none-left', { item: this.nameOf(this.itemId) })}`
                     : said,
             );
             return outcome;
@@ -255,7 +276,7 @@ export class TownItemUseDialogComponent {
     }
 
     private say(outcome: TownUseOutcome): string {
-        const item = this.itemName;
+        const item = this.nameOf(this.itemId);
         const t = (key: string, params?: Record<string, string | number>) => this.t(key, params);
         switch (outcome.kind) {
             case 'fed':
@@ -312,7 +333,7 @@ export class TownItemUseDialogComponent {
     }
 
     private nameOf(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
     }
 }
 

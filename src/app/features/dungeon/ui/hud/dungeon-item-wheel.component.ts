@@ -13,6 +13,7 @@ import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
+import { PAGE_LANGUAGE } from '../../../../core/services/i18n/page-language';
 import { quickCellLabel, quickCells, quickItemName, quickSlotKey, type QuickCell } from './quick-items';
 
 /** A spoke's place on its diamond. */
@@ -264,6 +265,8 @@ export class DungeonItemWheelComponent {
     private readonly document = inject(DOCUMENT);
     private readonly destroyRef = inject(DestroyRef);
     private readonly trans = inject(TranslationService);
+    /** Read by `t()`, so everything it translates follows a language switch. */
+    private readonly language = inject(PAGE_LANGUAGE);
 
     protected readonly open = signal(false);
     /** One pick per hold: set by a pick, cleared by the next open. */
@@ -361,6 +364,7 @@ export class DungeonItemWheelComponent {
     }
 
     protected t(key: string, params?: object): string {
+        this.language();
         return String(this.trans.instant(key, params));
     }
 
@@ -384,7 +388,7 @@ export class DungeonItemWheelComponent {
     }
 
     protected itemName(itemKey: string): string {
-        return quickItemName(itemKey);
+        return quickItemName(itemKey, (key, params) => this.t(key, params));
     }
 
     /** "×3", "×0" for none left, and the bag's Stuck mark for a stuck stack. */

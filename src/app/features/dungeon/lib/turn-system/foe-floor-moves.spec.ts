@@ -24,6 +24,7 @@ import { activeAbility, abilityBlocksCrit } from './ability-engine';
 import { moveCastRefusal } from '../../ui/hud/move-cast';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { pushLog } from '../../../../../testing/log-text';
+import { KEEPER_AWAY, shopkeeperBoard, type ShopkeeperBoardOptions } from '../../../../../testing/shopkeeper-board';
 
 /**
  * Dungeon moves 2/2: the foe-facing, link and floor-wide status moves, one
@@ -444,5 +445,51 @@ describe('a slot a status shuts says so before the cast', () => {
         expect(moveCastRefusal({ name: 'Growl', currentPp: 5, maxPp: 5, lockedBy: 'taunt' })).toBe('locked');
         expect(moveCastRefusal({ name: 'Growl', currentPp: 5, maxPp: 5, sealed: true, lockedBy: 'taunt' })).toBe('sealed');
         expect(moveCastRefusal({ name: 'Growl', currentPp: 5, maxPp: 5 })).toBeNull();
+    });
+});
+
+describe('an ally’s called move spares a calm shopkeeper', () => {
+    /** The ally copies the Blizzard the foe in front used last. */
+    async function copiesBlizzard(opts: Partial<ShopkeeperBoardOptions> = {}, as: Partial<DungeonEntity> = {}) {
+        const board = shopkeeperBoard({ moves: ['Copycat'], ally: as, ...opts });
+        board.foe.stats.lastMoveUsed = 'Blizzard';
+        await board.strike(board.ally, 'Copycat');
+        return board;
+    }
+
+    it('fails as a caller with nothing to call does', async () => {
+        const board = await copiesBlizzard();
+        expect(board.keys).toContain('dungeon.log.combat.failed');
+        expect(board.keys).not.toContain('dungeon.log.combat.called-move');
+        expect(board.foe.stats.hp).toBe(900);
+        expect(board.keeperHurt()).toBe(false);
+        expect(board.ally.stats.lastMoveUsed).toBe('Copycat');
+    });
+
+    it('goes off when he is hostile, out of reach, or the caller is the leader', async () => {
+        expect((await copiesBlizzard({ keeperCalm: false })).keeperHurt()).toBe(true);
+        expect((await copiesBlizzard({ keeperAt: KEEPER_AWAY })).foe.stats.hp).toBeLessThan(900);
+        expect((await copiesBlizzard({}, { isPlayer: true, isAlly: false })).keeperHurt()).toBe(true);
+    });
+
+    it('draws the same pick whether it is held or not', async () => {
+        const draws: number[] = [];
+        for (const keeperAt of [undefined, KEEPER_AWAY]) {
+            let drawn = 0;
+            // The pool's one move is Blizzard, so the pick is the first draw.
+            setGameplayRng(() => { drawn++; return 0.01; });
+            const board = shopkeeperBoard({ moves: ['Me First'], keeperAt });
+            board.foe.moves = ['Blizzard'];
+            const strikes = vi.spyOn(CombatResolver as never as { resolveStrike(): unknown }, 'resolveStrike');
+            CombatResolver.resolve(
+                board.ally, { type: 'attack', moveName: 'Me First', direction: 'right' }, board.engine,
+            );
+            draws.push(drawn);
+            // One strike for the caller, and one more only for a move it called.
+            expect(strikes).toHaveBeenCalledTimes(keeperAt ? 2 : 1);
+            strikes.mockRestore();
+        }
+        expect(draws[0]).toBe(1);
+        expect(draws[1]).toBeGreaterThan(1);
     });
 });

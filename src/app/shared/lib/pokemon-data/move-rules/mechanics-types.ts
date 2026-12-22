@@ -1,4 +1,4 @@
-import type { BoostID } from '@pkmn/data';
+import type { BoostID, TypeName } from '@pkmn/data';
 import type { StatusType } from '../../../types/status';
 
 /**
@@ -158,6 +158,17 @@ export type MoveHpCost =
     | { readonly kind: 'max-hp'; readonly share: DamageFraction; readonly when: 'always' | 'if-hit' | 'up-front' };
 
 /**
+ * What a move costs its own user's TYPE (doc 98): the user must have `type`
+ * right now, or the move fails before it does anything, and a use that lands
+ * leaves the user with `status`, the state that takes the type away (Double
+ * Shock's Electric).
+ */
+export interface MoveTypeCost {
+    readonly type: TypeName;
+    readonly status: StatusType;
+}
+
+/**
  * The per-move mechanics this game pins over the dex: one optional field per
  * profile field, each beating the EoS row and the rule (doc 83 §4.7). A
  * `null` takes the mechanic away (an override `hits: null` makes a move hit
@@ -180,6 +191,8 @@ export interface MoveMechanicsOverride {
     readonly selfKo?: MoveSelfKo | null;
     readonly explosion?: MoveExplosion | null;
     readonly hpCost?: MoveHpCost | null;
+    /** The type a landed use takes off its user, `null` for none (`resolveTypeCost`). */
+    readonly typeCost?: MoveTypeCost | null;
     readonly charge?: boolean;
     readonly recharge?: boolean;
     readonly repeatLockout?: boolean;

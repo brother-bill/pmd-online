@@ -7,7 +7,8 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { DungeonLogPagesComponent } from './dungeon-log-pages.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { paramText } from '../../../../../shared/lib/log-line/log-line';
+import { itemNameFromEnglish } from '../../../../../shared/lib/items/item-name';
+import { translateLine, type Translate } from '../../../../../shared/lib/log-line/log-line';
 import { statusName } from '../../../lib/status/status-name';
 import type { DamageSourceName } from '../../../lib/turn-system/defeat-report';
 
@@ -73,7 +74,7 @@ export class DungeonDefeatDialogComponent {
         if (!hit) return this.t('story.dungeon.defeat.title');
         const source = this.name(hit.source);
         return hit.move
-            ? this.t('story.dungeon.defeat.attack', { source, move: this.name(hit.move), damage: hit.damage })
+            ? this.t('story.dungeon.defeat.attack', { source, move: this.blow(hit.move), damage: hit.damage })
             : this.t('story.dungeon.defeat.damage', { source, damage: hit.damage });
     }
 
@@ -85,9 +86,20 @@ export class DungeonDefeatDialogComponent {
             : this.t('story.dungeon.defeat.no-status');
     }
 
+    private readonly translate: Translate = (key, params) => this.t(key, params);
+
     /** A registry name prints as itself; a keyed word in the player's language. */
-    private name(value: DamageSourceName): string | number {
-        return paramText(value, (key, params) => this.t(key, params));
+    private name(value: DamageSourceName): string {
+        return typeof value === 'string' ? value : translateLine(value, this.translate);
+    }
+
+    /**
+     * What landed the blow. A thrown item's English name is stored as the
+     * move (`ItemUseHandler`), so an item is named in the player's language.
+     * No item shares its name with a move (`dungeon-defeat-dialog.component.spec.ts`).
+     */
+    private blow(value: DamageSourceName): string {
+        return typeof value === 'string' ? itemNameFromEnglish(value, this.translate) : this.name(value);
     }
 
     protected t(key: string, params?: Record<string, unknown>): string {

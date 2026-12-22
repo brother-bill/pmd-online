@@ -50,7 +50,7 @@ import { arrivedAsLine } from '../../../../../shared/components/species-art-note
 import { RegisterOriginBadgeComponent } from '../../../../../shared/components/register-origin-badge/register-origin-badge.component';
 import { registerOriginBadge } from '../../../../../shared/lib/roster/register-origin-badge';
 import { SpeciesArtNoteComponent } from '../../../../../shared/components/species-art-note/species-art-note.component';
-import { chainGlyph, normalizeMoveLinks, rankProgress, storedMovesetAfterStep, xpForLevel } from '../../../lib/progression';
+import { chainGlyph, normalizeMoveLinks, rankProgress, storedMovesetAfterStep, xpToNextLevel, xpTotal } from '../../../lib/progression';
 import { MoveReorderListComponent } from '../../move-reorder/move-reorder-list.component';
 import type { MoveReorderRow, MoveReorderStep } from '../../move-reorder/move-reorder-list.component';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -58,11 +58,16 @@ import { rankBadgeView } from '../../../../../shared/config/rank.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
 import type { RankProgress } from '../../../lib/progression';
 import { getItemDef, describeItem } from '../../../../../shared/config/item-registry';
+import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { itemNameText } from '../../../../../shared/lib/items/item-name';
+import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { MAX_LEVEL } from '../../../../../shared/types/pokemon';
 import { MAX_PARTY_SLOT } from '../../../../../core/services/save/party-slots';
 import { housingFor, type HousingContext } from '../../../../../shared/lib/camp-housing/camp-housing';
 import { friendAreaNameKey, friendAreaPrice, type FriendAreaSlug } from '../../../../../shared/lib/camp-housing/camps.config';
+import { rosterCapWarningStep } from '../../../../../shared/lib/roster/roster-cap-warning';
+import { countCopies, duplicateKey } from '../../../../../shared/lib/roster/roster-duplicates';
 import { RosterQueryStore } from '../../../../../shared/lib/roster/roster-query.store';
 import {
     activeFilterCount,
@@ -145,7 +150,7 @@ interface MemberDetails {
     xp: string;
     weak: MemberTypeWords[];
     resist: MemberTypeWords[];
-    held: string;
+    held: { itemId: string; name: string; effect: string } | null;
     moves: MemberMoveDetail[];
     footer: string;
 }
@@ -352,6 +357,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
         MovePreviewDirective,
         MovePreviewComponent,
         TypeIconComponent,
+        ItemIconComponent,
     ],
     template: `
         <!-- The box windows its cells and nothing scrolls (doc 29); the two
@@ -394,14 +400,16 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     </p>
                     }
                     <!-- Cap meter (doc 28 §4): the number, always, under every registration filter -->
-                    <p class="cap-meter" [class.full]="capFull()">
+                    <p class="cap-meter" [class.near]="capNear()" [class.full]="capFull()">
                         <span aria-hidden="true">{{ capMeter() }}</span>
                         <span class="sr-only">{{ capMeterAria() }}</span>
                         @if (capFull()) {
                         <span class="cap-hint">{{ t('story.register.cap.full_hint') }}</span>
+                        } @else if (capNear()) {
+                        <span class="cap-hint">{{ t('story.register.cap.near_hint') }}</span>
                         }
                     </p>
-                    <!-- The eight filters fold behind this one control, and
+                    <!-- The filters fold behind this one control, and
                          it counts them: a collapsed panel is the only way a
                          player can be looking at a filtered box without
                          seeing why. Gone while a sub-panel is open, because
@@ -502,7 +510,8 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     }
                 </p>
                 @if (d.held) {
-                <p class="detail-line"><span class="detail-label">{{ t('story.register.detail.held') }}</span>{{ d.held }}</p>
+                <!-- The effect text is English in every language, so only it says so. -->
+                <p class="detail-line" data-testid="panel-held"><span class="detail-label">{{ t('story.register.detail.held') }}</span>@if (showsIcon(d.held.itemId)) {<app-item-icon class="held-art" [itemId]="d.held.itemId" (failed)="iconFailed(d.held.itemId)" />}{{ d.held.name }} — <span lang="en">{{ d.held.effect }}</span></p>
                 }
                 <!-- The whole Status panel body, the same component the
                      town menu's Status panel shows, under this title. -->
@@ -599,6 +608,9 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         libGameBtn variant="secondary" class="action"
                         [attr.aria-label]="giveAria(entry.name)"
                         (click)="give(entry.itemId)">
+                        @if (showsIcon(entry.itemId)) {
+                        <app-item-icon class="held-art" [itemId]="entry.itemId" (failed)="iconFailed(entry.itemId)" />
+                        }
                         {{ entry.name }} ×{{ entry.qty }}
                     </button>
                     } @empty {
@@ -719,6 +731,14 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                         (change)="onShinyFilter($event)" />
                     <span class="filter-label">{{ t('story.register.filter.shiny') }}</span>
                 </label>
+                <label class="filter check">
+                    <input
+                        type="checkbox"
+                        data-testid="filter-duplicates"
+                        [checked]="store.filters().duplicates"
+                        (change)="onDuplicatesFilter($event)" />
+                    <span class="filter-label">{{ t('story.register.filter.duplicates') }}</span>
+                </label>
                 <label class="filter">
                     <span class="filter-label">{{ t('story.register.filter.sort') }}</span>
                     <select class="filter-input" (change)="onSort($event)">
@@ -816,8 +836,10 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                                         [level]="member.level"
                                         [shiny]="member.shiny === true"
                                         [held]="heldState(member)"
+                                        [heldItem]="member.heldItem ?? null"
                                         [registered]="member.registered === true"
                                         [favorite]="member.favorite === true"
+                                        [copies]="copiesOf(member)"
                                         [slot]="member.partySlot >= 0 ? slotLabel(member.partySlot) : ''"
                                         [selected]="isSelected(member.id)"
                                         [anchored]="selectMode() && isAnchor(member.id)" />
@@ -854,12 +876,16 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                          the party's cells still stand: said under them, OUT of
                          the grid's flow, so it is neither a cell to arrow onto
                          nor a line the window has to be measured around. -->
-                    @if (boxEmpty()) {
-                    <p class="box-empty">{{
-                        t(tab() === 'favorites' ? 'story.register.empty_favorites' : 'story.register.empty')
-                    }}</p>
+                    @if (boxEmpty() && !nearDetail()) {
+                    <p class="box-empty">{{ emptyLine() }}</p>
                     }
                 </div>
+                <!-- In portrait the pane comes up under the party's row, onto
+                     the place that line floats over, so there it is a line of
+                     its own between the two, lifted with the pane. -->
+                @if (boxEmpty() && nearDetail()) {
+                <p class="box-empty" [style.--pmd-box-unused-rows]="unusedRows(grid)">{{ emptyLine() }}</p>
+                }
 
                 <!-- The cursor's Pokémon, and only the cursor's. role="note",
                      not a live region: the focused cell already announced
@@ -889,9 +915,20 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                             @if (speciesLine(m); as line) {
                             <p class="detail-row" appAutoScrollLine data-testid="nickname-species">{{ line }}</p>
                             }
-                            <p class="detail-row" appAutoScrollLine>
-                                {{ t('common_units.level', { level: m.level }) }} · {{ slotWords(m.partySlot) }}
-                            </p>
+                            <div class="detail-level">
+                                <p class="detail-row" appAutoScrollLine>
+                                    {{ t('common_units.level', { level: m.level }) }} · {{ slotWords(m.partySlot) }}
+                                </p>
+                                @if (store.filters().duplicates) {
+                                <!-- On the level's line, so turning the filter on adds no
+                                     height: wide, the rows below have none to give (they
+                                     clip), and in portrait the box is measured against
+                                     this pane's. A party member with no copy says 1. -->
+                                <p class="detail-row copies-row" data-testid="copies">
+                                    <span class="detail-key">{{ t('story.register.detail.copies') }}</span>{{ copiesOf(m) }}
+                                </p>
+                                }
+                            </div>
                             @if (hasOriginMark(m)) {
                             <!-- From another game: words, the icon beside them decoration. -->
                             <app-register-origin-badge class="detail-origin" data-testid="origin-mark" [origin]="m.origin" />
@@ -907,10 +944,10 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     <p class="detail-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.ability') }}</span>{{ abilityOf(m) }}
                     </p>
-                    <p class="detail-row" appAutoScrollLine>
+                    <p class="detail-row held-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.held') }}</span>
                         @if (m.heldItem; as held) {
-                        {{ itemName(held) }}@if (isHeldStuck(m)) {
+                        @if (showsIcon(held)) {<app-item-icon class="held-art" [itemId]="held" (failed)="iconFailed(held)" />}{{ itemName(held) }}@if (isHeldStuck(m)) {
                         <span class="sticky-mark">🔒 {{ t('story.bag.sticky.marker') }}</span>
                         }
                         } @else {
@@ -1089,6 +1126,10 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 margin: 0;
                 font-size: calc(12px * var(--ui-font-scale, 1));
                 color: var(--pmd-info);
+            }
+
+            .cap-meter.near {
+                color: var(--pmd-warn);
             }
 
             .cap-meter.full {
@@ -1382,6 +1423,16 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 line-height: 1.3;
             }
 
+            /* Lifted exactly as the pane is, below. */
+            .box-area.portrait .box-empty {
+                position: relative;
+                flex: 0 0 auto;
+                top: calc(
+                    -1 * var(--pmd-box-unused-rows, 0) *
+                        (var(--pmd-icon-row, var(--pmd-icon-cell)) + var(--pmd-icon-gap))
+                );
+            }
+
             .box-area.portrait .detail {
                 flex: 0 0 auto;
                 padding: var(--ui-space-3) 0 0;
@@ -1435,6 +1486,21 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
             }
 
             .detail-name {
+                min-width: 0;
+            }
+
+            .detail-level {
+                display: flex;
+                align-items: baseline;
+                gap: calc(10px * var(--ui-chrome, 1));
+            }
+
+            .copies-row {
+                flex: none;
+                white-space: nowrap;
+            }
+
+            .copies-row .detail-key {
                 min-width: 0;
             }
 
@@ -1574,6 +1640,37 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
 
             .matchup-badge {
                 --type-icon-size: 1.1em;
+            }
+
+            /* A held item's picture beside its name (the pane, Info, the give
+               picker). The negative margins leave the line box to the text,
+               so a row is as tall with a picture as without one. */
+            .held-art {
+                display: inline-flex;
+                flex: none;
+                width: 1.2em;
+                height: 1.2em;
+                margin-block: -0.5em;
+                margin-inline-end: 0.3em;
+                vertical-align: middle;
+            }
+
+            /* Info's lines are set tighter than the pane's (no line-height of
+               their own) and the effect wraps under the name, so the picture
+               is no taller than the line and centered on it. */
+            .detail-line .held-art {
+                position: relative;
+                top: -0.08em;
+                width: 0.95em;
+                height: 0.95em;
+            }
+
+            /* The pane's rows give way when it is full (they clip, so a flex
+               column may shrink them), which would cut the picture's foot
+               off. This one keeps its line, holding something or not, so the
+               pane reads the same for every Pokémon. */
+            .held-row {
+                flex-shrink: 0;
             }
 
             .detail-footer {
@@ -1727,9 +1824,12 @@ export class TeamManagementDialogComponent {
     /**
      * Rows of the measured window this page leaves empty (a roster shorter
      * than a page, or its last page): what the portrait detail pane is
-     * lifted by, so it follows the box's last row.
+     * lifted by, so it follows the box's last row. None while the filters are
+     * open: they leave the box less than the window it reports (no height at
+     * all at 360x640), and the lift put the pane over Sort and Clear.
      */
     protected unusedRows(grid: PmdIconGridDirective<BoxCell>): number {
+        if (this.filtersOpen()) return 0;
         return Math.max(0, grid.rowsPerPage() - grid.rows().length);
     }
 
@@ -1826,14 +1926,54 @@ export class TeamManagementDialogComponent {
      * still stand. Only then: an unfiltered box whose storage is simply
      * empty (a new save, everyone in the party) is not "no match" — the
      * party is right there on the page (owner review, 2026-11-04).
+     *
+     * Not "and nothing is loading": in portrait the line takes height, the
+     * grid measures a smaller window and reloads, and a line that left for the
+     * reload would give the height back and measure again, for ever.
      */
     protected readonly boxEmpty = computed(
         () =>
             this.partyCells().length > 0 &&
             this.rows().length === 0 &&
-            !this.store.loading() &&
-            this.filterCount() > 0,
+            this.filterCount() > 0 &&
+            // Which line to say is not known until the roster is counted.
+            (!this.store.filters().duplicates || this.rosterCopies() !== null),
     );
+
+    /**
+     * The whole roster counted, while the Duplicates filter is on: the
+     * party's own counts (`store.copies` covers only the storage page), and
+     * whether storage holds any duplicate at all. Null while it is off, and
+     * until the first count lands.
+     */
+    private readonly rosterCopies = signal<{
+        counts: ReadonlyMap<string, number>;
+        inStorage: boolean;
+    } | null>(null);
+
+    /**
+     * How many of this Pokémon the whole roster holds, itself included: the
+     * cell's ×N, its name and the pane's Copies row. Null with the filter off.
+     */
+    protected copiesOf(member: PmdRosterEntry): number | null {
+        if (!this.store.filters().duplicates) return null;
+        return (
+            this.store.copies().get(member.id) ??
+            this.rosterCopies()?.counts.get(duplicateKey(member)) ??
+            null
+        );
+    }
+
+    /** Why the storage page is empty, in the most particular words that are true. */
+    protected emptyLine(): string {
+        const duplicates = this.store.filters().duplicates;
+        if (duplicates && this.rosterCopies()?.inStorage === false) {
+            return this.t('story.register.empty_duplicates');
+        }
+        // "No favorites yet" would be false when there are some, none of them duplicates.
+        if (this.tab() === 'favorites' && !duplicates) return this.t('story.register.empty_favorites');
+        return this.t('story.register.empty');
+    }
 
     /** Each species' portrait (a missing one is a "?") and art status. */
     protected readonly art = new SpeciesArtCache(this.portraits);
@@ -1907,6 +2047,8 @@ export class TeamManagementDialogComponent {
 
     protected readonly rows = computed(() => this.store.rows());
     protected readonly capFull = computed(() => this.capUsed() >= BALANCE.rosterCap);
+    /** Close to the cap but not at it: the meter's warning color, and its words (doc 93 §5.3). */
+    protected readonly capNear = computed(() => !this.capFull() && rosterCapWarningStep(this.capUsed()) !== null);
 
     // ─── the body's three faces (doc 29 §7a) ───
 
@@ -2298,7 +2440,7 @@ export class TeamManagementDialogComponent {
 
     /**
      * The filter panel's disclosure state. Closed by default, and closed is
-     * the state the row budget is designed around: eight controls open is
+     * the state the row budget is designed around: every control open is
      * taller than the head's whole cap, which is why they live in the body.
      */
     protected readonly filtersOpen = signal(false);
@@ -2439,6 +2581,27 @@ export class TeamManagementDialogComponent {
             shiny: (event.target as HTMLInputElement).checked ? true : null,
         });
         this.announceResults();
+    }
+
+    protected async onDuplicatesFilter(event: Event): Promise<void> {
+        const duplicates = (event.target as HTMLInputElement).checked;
+        this.rosterCopies.set(null);
+        await Promise.all([
+            this.store.patchFilters({ duplicates }),
+            duplicates ? this.countRosterCopies() : undefined,
+        ]);
+        this.announceResults();
+    }
+
+    private async countRosterCopies(): Promise<void> {
+        const roster = await this.save.getRoster();
+        const counts = countCopies(roster);
+        this.rosterCopies.set({
+            counts,
+            inStorage: roster.some(
+                entry => entry.partySlot < 0 && (counts.get(duplicateKey(entry)) ?? 0) > 1,
+            ),
+        });
     }
 
     protected async onSort(event: Event): Promise<void> {
@@ -2658,6 +2821,7 @@ export class TeamManagementDialogComponent {
                 // The words name it: its nickname, else the species.
                 species: this.nameOf(member),
                 level: member.level,
+                heldItemId: member.heldItem ?? null,
                 heldItemName: member.heldItem ? this.itemName(member.heldItem) : null,
                 registered: member.registered === true,
             })),
@@ -2939,15 +3103,13 @@ export class TeamManagementDialogComponent {
             return desc ? `${name} — ${desc}` : name;
         });
 
-        const nextXp = member.level >= MAX_LEVEL ? null : xpForLevel(member.level + 1);
-        const xp =
-            nextXp === null
-                ? this.t('story.register.detail.xp-max', { xp: member.xp })
-                : this.t('story.register.detail.xp-next', {
-                      xp: member.xp,
-                      remaining: Math.max(0, nextXp - member.xp),
-                      level: member.level + 1,
-                  });
+        // The battle log's reading: a recruit saved with 0 stands at its
+        // level's floor, not a whole curve away from the next level.
+        const total = xpTotal(member.level, member.xp);
+        const next = xpToNextLevel(member.level, member.xp);
+        const xp = next
+            ? this.t('story.register.detail.xp-next', { xp: total, remaining: next.remaining, level: next.next })
+            : this.t('story.register.detail.xp-max', { xp: total });
 
         // PMD chart (1.4x/0.7x/0.5x), per-type factors multiplied for dual types
         const weak: MemberTypeWords[] = [];
@@ -2991,8 +3153,12 @@ export class TeamManagementDialogComponent {
         });
 
         const held = member.heldItem
-            ? `${this.itemName(member.heldItem)} — ${describeItem(member.heldItem)}`
-            : '';
+            ? {
+                  itemId: member.heldItem,
+                  name: this.itemName(member.heldItem),
+                  effect: describeItem(member.heldItem),
+              }
+            : null;
 
         const footer = [
             this.t('story.register.detail.footer-dex', { number: member.dexNo }),
@@ -3112,6 +3278,8 @@ export class TeamManagementDialogComponent {
         const homeless = this.homeNeeded(member);
         if (homeless) parts.push(this.t('story.register.cell.homeless', { camp: this.t(friendAreaNameKey(homeless)) }));
         if (member.shiny === true) parts.push(this.t('story.register.cell.shiny'));
+        const copies = this.copiesOf(member) ?? 1;
+        if (copies > 1) parts.push(this.t('story.register.cell.copies', { count: copies }));
         if (member.favorite === true) parts.push(this.t('story.register.cell.favorite'));
         if (this.townLook()?.id === member.id) parts.push(this.t('story.register.cell.town_look'));
         if (member.partySlot === 0) parts.push(this.t('story.register.cell.leader'));
@@ -3360,13 +3528,32 @@ export class TeamManagementDialogComponent {
             return;
         }
         await this.save.setLeader(member.id);
-        this.notice.set(this.t('story.register.notice.leader', { name: this.nameOf(member) }));
+        this.notice.set(this.leaderLine(member));
         // Everything presence says about us describes the LEADER — the species
         // teammates dress our ghost as, the level their sidebar reads, and the
         // seal it carries (doc 28 §2). Re-derived from the save rather than
         // patched from this row, so the roster stays the single writer.
         await this.session.reannounceIdentity();
         await this.refresh();
+    }
+
+    /**
+     * What Make leader says. A Town look on another Pokémon keeps drawing in
+     * town whoever leads (owner 2026-12-06), so the line says so and names
+     * the menu entry that ends it (#7367: a player changed leader and still
+     * saw the old one in town). The menu's own label is passed in, so the
+     * line and the menu cannot disagree in any language.
+     */
+    private leaderLine(member: PmdRosterEntry): string {
+        const look = this.townLook();
+        if (!look || look.id === member.id) {
+            return this.t('story.register.notice.leader', { name: this.nameOf(member) });
+        }
+        return this.t('story.register.notice.leader_town_look', {
+            name: this.nameOf(member),
+            look: this.nameOf(look),
+            end: this.t('story.register.menu.town_look_end'),
+        });
     }
 
     protected async toParty(member: PmdRosterEntry): Promise<void> {
@@ -3391,7 +3578,18 @@ export class TeamManagementDialogComponent {
     }
 
     protected itemName(itemId: string): string {
-        return getItemDef(itemId)?.name ?? itemId;
+        return itemNameText(itemId, (key, params) => this.t(key, params));
+    }
+
+    /** Items whose every icon link failed: the name stands alone. */
+    private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
+
+    protected showsIcon(itemId: string): boolean {
+        return hasItemIcon(itemId) && !this.brokenIcons().has(itemId);
+    }
+
+    protected iconFailed(itemId: string): void {
+        this.brokenIcons.update(set => new Set(set).add(itemId));
     }
 
     /**
@@ -3482,6 +3680,7 @@ export class TeamManagementDialogComponent {
                 filters: { ...defaultRosterFilters(), shelf: 'party' },
             }),
             this.store.reload(),
+            this.store.filters().duplicates ? this.countRosterCopies() : undefined,
         ]);
         this.party.set([...party.rows].sort((a, b) => a.partySlot - b.partySlot));
         const rows = this.onScreen();

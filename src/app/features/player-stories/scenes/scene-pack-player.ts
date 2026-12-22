@@ -1,5 +1,5 @@
 import type { ScenePack, ScenePackAct, ScenePackBlock, ScenePackDirection, ScenePackImageSlot, ScenePackScene } from '@singularity/pmd-contracts';
-import type { StoryLine, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryLine, StorySceneSkip, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { PackRuntime, resolvePremises, type PackEndReason } from '../lib/pack-runtime';
 import type { PackSpeech } from '../lib/pack-speech';
 
@@ -89,6 +89,14 @@ export interface PackPartyHooks {
         visit: number,
         line: StoryLine,
     ): { readonly line: StoryLine; readonly verdict: Promise<string> };
+    /**
+     * A guest's Stop watching, shown on every line of the box while the
+     * guest reads (doc 90 §9.1). Pressing it closes the box; `left` says so
+     * from then on. Absent (the host): the box offers nothing.
+     */
+    readonly leave?: StorySceneSkip;
+    /** True once the guest stopped watching: the sitting ends at once, mid-batch included. */
+    left?(): boolean;
 }
 
 export interface PackPlayOptions {
@@ -118,10 +126,10 @@ export class ScenePackPlayer {
 
     async play(pack: ScenePack, opts: PackPlayOptions = {}): Promise<PackPlayResult> {
         const { stage, speech } = this.deps;
-        const active = () => this.deps.isActive?.() !== false;
+        const party = opts.party;
+        const active = () => this.deps.isActive?.() !== false && !party?.left?.();
         const premises = opts.premises === 'ask' ? await this.askPremises(pack, active) : resolvePremises(pack, opts.premises);
         const runtime = new PackRuntime(pack, { premises: Object.fromEntries(premises), cap: opts.cap });
-        const party = opts.party;
         /** Times each choice has been asked, for a party vote's id: a looped choice is a new vote. */
         const visits = new Map<string, number>();
         let sceneId = pack.start.scene;
@@ -164,7 +172,10 @@ export class ScenePackPlayer {
                         const visit = (visits.get(step.block.id) ?? 0) + 1;
                         visits.set(step.block.id, visit);
                         const vote = party.vote(step.block, visit, line);
-                        const [, option] = await Promise.all([this.deps.say([vote.line]), vote.verdict]);
+                        // The box first: a guest who stops watching there leaves before the verdict.
+                        await this.deps.say([vote.line]);
+                        if (!active()) break;
+                        const option = await vote.verdict;
                         if (!active()) break;
                         runtime.answer(option);
                     } else {

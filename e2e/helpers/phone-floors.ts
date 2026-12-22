@@ -29,7 +29,33 @@ import { UI_FIELD_FONT_MIN_PX, UI_TEXT_FLOOR_PX, UI_TOUCH_TARGET_PX } from '@pmd
  * - **A field** is a text input, textarea or select. Its font is at least
  *   `UI_FIELD_FONT_MIN_PX` both computed and drawn, or iOS zooms the page in
  *   when it is tapped (styles.scss, "Text fields never zoom the page").
+ *
+ * The surface is the topmost dialog pane by default. A band sheet (the hub
+ * Tab menu on a phone held upright, `PmdBandSheetDirective`) is measured by
+ * passing its root and its own text floor: the sheet's is 14px
+ * (`pmd-menu-panel.scss`, doc 85 §5), not a pane's 12.
  */
+
+/** Where to measure, and the text floor there, when it is not a dialog pane's. */
+export interface PhoneFloorSurface {
+    /** The surface's root; the LAST match is measured. */
+    readonly root: string;
+    /** The smallest text it may draw, in real CSS px. */
+    readonly minText: number;
+}
+
+/** The default surface: the topmost dialog pane, at `UI_TEXT_FLOOR_PX`. */
+const DIALOG_PANE: PhoneFloorSurface = { root: '.pmd-dialog-pane', minText: UI_TEXT_FLOOR_PX };
+
+/**
+ * A band sheet's text floor, in real CSS px: no text under 14px (hub UI
+ * audit 2026-11-06, `pmd-menu-panel.scss`, doc 85 §5). Its rows' floor is
+ * the same `UI_TOUCH_TARGET_PX` as a pane's targets.
+ */
+export const BAND_SHEET_TEXT_FLOOR_PX = 14;
+
+/** The open band sheet (`PmdBandSheetDirective`'s overlay pane), at its 14px floor. */
+export const BAND_SHEET: PhoneFloorSurface = { root: '.pmd-band-sheet-pane', minText: BAND_SHEET_TEXT_FLOOR_PX };
 
 /** One floor broken: what, and how big it came out. */
 export interface PhoneFloorFault {
@@ -38,9 +64,19 @@ export interface PhoneFloorFault {
     readonly size: string;
 }
 
-/** In-page: the faults in the topmost dialog pane. Serialized, so self-contained. */
-const PANE_FAULTS = ({ minTarget, minText, minField }: { minTarget: number; minText: number; minField: number }): PhoneFloorFault[] | null => {
-    const pane = [...document.querySelectorAll<HTMLElement>('.pmd-dialog-pane')].pop();
+/** In-page: the faults in the last `root` (the topmost dialog pane). Serialized, so self-contained. */
+const PANE_FAULTS = ({
+    root,
+    minTarget,
+    minText,
+    minField,
+}: {
+    root: string;
+    minTarget: number;
+    minText: number;
+    minField: number;
+}): PhoneFloorFault[] | null => {
+    const pane = [...document.querySelectorAll<HTMLElement>(root)].pop();
     if (!pane) return null;
     const rendered = (el: Element) => {
         const r = el.getBoundingClientRect();
@@ -110,21 +146,26 @@ const PANE_FAULTS = ({ minTarget, minText, minField }: { minTarget: number; minT
 };
 
 /**
- * The open dialog's faults, read once its entry animation has finished
- * (`pmd-dialog-in` scales the container 0.96 -> 1, which would read every
- * box 4% small). `null` when no dialog pane is open.
+ * The open dialog's faults (or `surface`'s), read once the dialog's entry
+ * animation has finished (`pmd-dialog-in` scales the container 0.96 -> 1,
+ * which would read every box 4% small). `null` when the surface is not open.
  */
-export async function phoneFloorFaults(page: Page): Promise<PhoneFloorFault[] | null> {
+export async function phoneFloorFaults(page: Page, surface: PhoneFloorSurface = DIALOG_PANE): Promise<PhoneFloorFault[] | null> {
     await page.evaluate(async () => {
         const container = [...document.querySelectorAll('cdk-dialog-container')].pop();
         await Promise.all((container?.getAnimations() ?? []).map(a => a.finished.catch(() => undefined)));
     });
-    return page.evaluate(PANE_FAULTS, { minTarget: UI_TOUCH_TARGET_PX, minText: UI_TEXT_FLOOR_PX, minField: UI_FIELD_FONT_MIN_PX });
+    return page.evaluate(PANE_FAULTS, {
+        root: surface.root,
+        minTarget: UI_TOUCH_TARGET_PX,
+        minText: surface.minText,
+        minField: UI_FIELD_FONT_MIN_PX,
+    });
 }
 
 /** `phoneFloorFaults` as one line each, `<where>: <kind> <what> <size>`, for an `expect(...).toEqual([])`. */
-export async function phoneFloorFaultLines(page: Page, where: string): Promise<string[]> {
-    const faults = await phoneFloorFaults(page);
-    expect(faults, `${where}: no dialog pane open`).not.toBeNull();
+export async function phoneFloorFaultLines(page: Page, where: string, surface: PhoneFloorSurface = DIALOG_PANE): Promise<string[]> {
+    const faults = await phoneFloorFaults(page, surface);
+    expect(faults, `${where}: ${surface.root} not open`).not.toBeNull();
     return faults!.map(f => `${where}: ${f.kind} ${f.what} ${f.size}`);
 }

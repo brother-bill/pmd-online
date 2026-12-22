@@ -43,6 +43,7 @@ import {
     type PeerConnectionSink,
 } from '../lib/observed-peer-connection';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { medianMs, rttBucket } from '../../../core/services/crash-report/paired-outcomes';
 import { PARTY_SIGNALING_RELAYS } from '../config/signaling.config';
 import { SignalingClock, type SignalingSocket } from '../lib/signaling-clock';
 import type { LinkDropRestartEvent, LinkUpkeepSink } from '../lib/peer-link-upkeep';
@@ -317,6 +318,16 @@ export class MpEventLogService {
         facts: Record<string, string>;
         timer: ReturnType<typeof setTimeout>;
     } | null = null;
+    /**
+     * The attempt's first link, waiting for its first game pings before it
+     * is counted (`settlePairedOutcome`). By raw peer id, in memory only.
+     */
+    private pendingOutcome: {
+        peerId: string;
+        alias: string;
+        samples: number[];
+        timer: ReturnType<typeof setTimeout>;
+    } | null = null;
     /** Peers the party let go because sends to them stopped draining (`noteSendStall`). */
     private readonly stalledLinks = new Set<string>();
     /** Party peers admitted and not yet gone, by id: a leave of one of these is a link drop. */
@@ -386,6 +397,7 @@ export class MpEventLogService {
     }
 
     endAttempt(): void {
+        this.settlePairedOutcome();
         clearInterval(this.socketTimer);
         this.socketTimer = undefined;
         clearTimeout(this.noPeerTimer);
@@ -545,6 +557,14 @@ export class MpEventLogService {
         // One attempt's breadcrumb still waiting for a route goes out first.
         this.flushPaired();
         const facts = { ttfp: durationBucket(ms), ...this.attemptTags(attempt) };
+        // Counted once its first pings answer (`settlePairedOutcome`).
+        this.settlePairedOutcome();
+        this.pendingOutcome = {
+            peerId,
+            alias: peer,
+            samples: [],
+            timer: setTimeout(() => this.settlePairedOutcome(), BALANCE.pairedOutcomeWaitMs),
+        };
         // The route is read once ICE connects, which is nearly always before
         // the data channel opens; when it is not, wait one stats read for it.
         if (this.routes.has(peer)) {
@@ -572,6 +592,27 @@ export class MpEventLogService {
             event: 'paired',
             attempt,
             facts: { ...facts, route: this.routes.get(peer) ?? 'unknown' },
+        });
+    }
+
+    /**
+     * Counts the attempt's first link (`CrashReportService.countPairedOutcome`,
+     * doc 49 §7.6.4 (b)): its route as read now, the last TURN fetch's
+     * account, and the median of the pings it collected as a bucket. Called
+     * once `BALANCE.pairedOutcomeRttSamples` pings answered, at
+     * `BALANCE.pairedOutcomeWaitMs`, or when the link, the attempt or the
+     * page ends first, so every first link is counted exactly once: an
+     * unbiased denominator, which the `paired` breadcrumb is not.
+     */
+    private settlePairedOutcome(): void {
+        const pending = this.pendingOutcome;
+        if (!pending) return;
+        clearTimeout(pending.timer);
+        this.pendingOutcome = null;
+        this.crashReports.countPairedOutcome({
+            route: this.routes.get(pending.alias) ?? 'unknown',
+            account: this.lastAccount ?? 'unknown',
+            rtt: rttBucket(medianMs(pending.samples)),
         });
     }
 
@@ -605,6 +646,7 @@ export class MpEventLogService {
      */
     private noteLinkDrop(peerId: string): void {
         if (!this.linkedPeers.delete(peerId)) return;
+        if (this.pendingOutcome?.peerId === peerId) this.settlePairedOutcome();
         this.reportLinkDrop(peerId);
         const alias = this.aliases.alias(peerId);
         const snapshot = this.linkSnapshots.get(peerId);
@@ -887,6 +929,9 @@ export class MpEventLogService {
         });
         inject(DestroyRef).onDestroy(() => {
             detach();
+            // Torn down, not played out: a first link still waiting is not counted.
+            clearTimeout(this.pendingOutcome?.timer);
+            this.pendingOutcome = null;
             this.endAttempt();
             clearTimeout(this.pendingPaired?.timer);
             for (const drop of this.linkDrops.values()) clearTimeout(drop.timer);
@@ -1101,6 +1146,11 @@ export class MpEventLogService {
         this.sessionPings.set(key, session);
         if (room === 'party') {
             const now = Date.now();
+            const outcome = this.pendingOutcome;
+            if (outcome && outcome.peerId === peerId) {
+                outcome.samples.push(ms);
+                if (outcome.samples.length >= BALANCE.pairedOutcomeRttSamples) this.settlePairedOutcome();
+            }
             this.health.rtt(peer, ms, now);
             this.lastBufferRead = 0;
             this.sampleBuffers(now);
@@ -1236,6 +1286,8 @@ export class MpEventLogService {
     /** The page lifecycle: `hidden`, `visible`, `pagehide persisted=true`. */
     page(detail: 'hidden' | 'visible' | `pagehide persisted=${boolean}`): void {
         if (detail === 'hidden' || detail === 'visible') this.pageHidden = detail === 'hidden';
+        // The page is going away: count the first link now, with what it has.
+        else this.settlePairedOutcome();
         this.push({ room: 'party', dir: 'sys', kind: 'page', detail });
     }
 

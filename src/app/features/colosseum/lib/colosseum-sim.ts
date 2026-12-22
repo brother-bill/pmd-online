@@ -17,7 +17,7 @@ import { getPMDMove } from '../../../shared/lib/pokemon-data';
 import { PPTracker } from '../../dungeon/lib/turn-system/pp-tracker';
 import { isSoundMove } from '../../dungeon/lib/turn-system/move-support';
 import {
-    STATUS_META,
+    isAffliction,
     StatusEngine,
     disabledMove,
     encoredMove,
@@ -980,7 +980,7 @@ export class ColosseumSim {
             }
             case 'cure': {
                 // Every affliction; a Protect or a Reflect is the body's own, and stays.
-                const cured = (entity.statuses ?? []).map(s => s.type).filter(t => !STATUS_META[t].beneficial);
+                const cured = (entity.statuses ?? []).map(s => s.type).filter(isAffliction);
                 for (const type of cured) engine.cure(entity, type, NO_MESSAGE);
                 const healed = Math.min(entity.stats.maxHp - entity.stats.hp, Math.round((entity.stats.maxHp * effect.pct) / 100));
                 entity.stats.hp += healed;

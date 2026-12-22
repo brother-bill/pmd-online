@@ -11,7 +11,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { LibGameButtonDirective, LibGamePopoverComponent } from '@singularity/ngx-ui';
-import { MARKET } from '../../../../../shared/config/balance.config';
+import { BALANCE, MARKET } from '../../../../../shared/config/balance.config';
 import { VaultWithdrawalService } from '../../../services/vault-withdrawal.service';
 import type { WithdrawalDelivery } from '../../../services/vault-withdrawal.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -642,15 +642,22 @@ export class TradePostDialogComponent {
      * time are news — a row the save already held is re-acked silently.
      */
     private narrateRecovery(deliveries: readonly WithdrawalDelivery[]): void {
+        const labels = (rows: readonly WithdrawalDelivery[]) =>
+            rows.map(({ withdrawal }) => withdrawalLabel(this.store.labels, withdrawal.payload)).join(' · ');
         const landed = deliveries.filter(({ outcome }) => outcome.applied);
-        if (landed.length === 0) return;
-        const goods = landed.map(({ withdrawal }) =>
-            withdrawalLabel(this.store.labels, withdrawal.payload),
-        );
-        const line = this.store.withAckRefusal(
-            this.t('story.market.withdraw.recovered', { goods: goods.join(' · ') }),
-            landed,
-        );
+        // A Pokémon still waiting for a free roster place (doc 93 §5.3) is
+        // said on every visit until it lands, so it is never forgotten there.
+        const waiting = deliveries.filter(({ outcome }) => !outcome.applied && outcome.reason === 'roster-full');
+        const lines = [
+            ...(landed.length > 0
+                ? [this.store.withAckRefusal(this.t('story.market.withdraw.recovered', { goods: labels(landed) }), landed)]
+                : []),
+            ...(waiting.length > 0
+                ? [this.t('story.market.withdraw.roster-full', { good: labels(waiting), cap: BALANCE.rosterCap.toLocaleString() })]
+                : []),
+        ];
+        if (lines.length === 0) return;
+        const line = lines.join(' ');
         this.notice.update(current => (current ? `${current} ${line}` : line));
     }
 }

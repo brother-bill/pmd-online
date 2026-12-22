@@ -3,6 +3,7 @@ import type { PmdRosterEntry } from '../../../core/services/database/database.se
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
+import { writePitMovePick } from './progression/pit-move-picks';
 import {
     SEEDED_DAILY_KIT,
     SEEDED_REFUSAL_KEYS,
@@ -194,6 +195,23 @@ describe('seeded-run', () => {
         expect(copy.heldItemSticky).toBe(false);
         // The real entry is not touched.
         expect(entry.level).toBe(42);
+    });
+
+    it('ignores the moves picked for the Pit: everyone starts on the level learnset', async () => {
+        const entry: PmdRosterEntry = {
+            id: 'roster-1',
+            species: 'Pikachu',
+            dexNo: 25,
+            level: 42,
+            xp: 9000,
+            moves: ['Thunderbolt'],
+            partySlot: 0,
+            isBossRecruit: false,
+            recruitedAt: '2026-01-01T00:00:00.000Z',
+        };
+        writePitMovePick(entry.id, ['Growl'], [entry.id]);
+        const copy = await seededCopyOf(entry, async (_species, level) => [`move-at-${level}`]);
+        expect(copy.moves).toEqual([`move-at-${BALANCE.seededRunEntryLevel}`]);
     });
 
     it('makes a weekly preset member an entry no roster row owns', () => {

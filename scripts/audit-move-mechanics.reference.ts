@@ -14,7 +14,7 @@
  * category ticket that owns a difference.
  */
 
-/** The category ticket under #5461 that owns a gap (doc 83 §3's rule files), or none of them. */
+/** The doc-83 category that owns a gap (§3's rule files), or `none` when no category does. */
 export type ReferenceOwner =
     | 'multi-hit'
     | 'fixed-damage'
@@ -222,10 +222,10 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Core_Enforcer_(move)`,
     },
     doubleshock: {
-        explorers: 'No Mystery Dungeon game. Main series: fails unless the user is Electric-type; on use the user loses its Electric type (typeless if it was pure Electric).',
-        differs: true,
-        gap: 'plain damage: the user keeps its Electric type and can repeat it, Burn Up\'s price, which no move here pays',
-        owner: 'self-ko',
+        explorers: 'No Mystery Dungeon game. Main series: fails unless the user is Electric-type; on use the user loses its Electric type (typeless if it was pure Electric) until it leaves the field. Here: the same, until the floor ends (field `typeCost`, the state `discharged`; doc 98).',
+        differs: false,
+        gap: '',
+        owner: 'none',
         file: 'src/app/shared/lib/pokemon-data/move-rules/self-ko.ts',
         source: `${BP}Double_Shock_(move)`,
     },
@@ -595,7 +595,7 @@ export const UNCHECKED_GROUP = 'unchecked-group';
 /**
  * The tracking of each Needs a decision candidate the audit emits: a
  * priority move not yet checked against Bulbapedia, or a difference no
- * category ticket under #5461 owns. Keyed by dex id, or `UNCHECKED_GROUP`
+ * category ticket owns. Keyed by dex id, or `UNCHECKED_GROUP`
  * for every unchecked move without a row of its own. A candidate with no row
  * renders an Open items bullet with no ticket, which `lint:doc-followups`
  * fails, so a new candidate cannot land untracked.
@@ -606,26 +606,17 @@ export const AUDIT_TRACKING: Readonly<Record<string, Tracking>> = {
 };
 
 /**
- * The category ticket under #5461 that owns each category's differences
- * (doc 83 §7). The children were filed without numbers of their own in this
- * repository: every category commit cites the parent ("Stat moves: … (#5461)",
- * "(#5461, deferred)"), and the owner confirmed on 2026-12-12 that there are
- * no separate child tickets, so each row cites #5461. A category with no row renders its Open items bullet with no ticket.
- * The status row cites #7114 since 2026-12-19: that ticket fixes the move
- * gaps doc 83a lists for the status category (Throat Chop's, Glaive Rush's,
- * Smack Down's and Core Enforcer's among them), and owns any that turns up.
+ * What tracks each category's differences (doc 83 §7), for a category that
+ * has one: its open ticket, or the reason it has none. The categories were
+ * built under #5461, which is closed, so none of them cites it any more
+ * (2026-12-21): a new difference in a category with no row here renders its
+ * Open items bullet with no ticket, which `lint:doc-followups` fails until it
+ * gets one. The status row cites #7114 since 2026-12-19: that ticket fixes
+ * the move gaps doc 83a lists for the status category, and owns any that
+ * turns up.
  */
 export const CATEGORY_TICKETS: Readonly<Partial<Record<Exclude<ReferenceOwner, 'none'>, Tracking>>> = {
-    'multi-hit': { ticket: '#5461' },
-    'fixed-damage': { ticket: '#5461' },
-    range: { ticket: '#5461' },
-    'recoil-drain': { ticket: '#5461' },
-    deferred: { ticket: '#5461' },
-    trapping: { ticket: '#5461' },
-    'stat-stages': { ticket: '#5461' },
-    // #7114 closed the status category's gaps on the priority list.
     'status-chance': { ticket: '#7114' },
-    protection: { ticket: '#5461' },
-    counter: { ticket: '#5461' },
-    'self-ko': { ticket: '#5461' },
+    // Double Shock, the one difference left. Its ticket's id goes here once it is filed.
+    'self-ko': { none: 'proposed as a ticket on 2026-12-21' },
 };

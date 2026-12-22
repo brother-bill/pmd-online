@@ -244,7 +244,7 @@ on a dungeon floor.
 **Layout** (owner 2026-11-14: the lists were below the stage and had to be
 scrolled to): the stage, the frame buttons and the direction compass are a
 column that never scrolls. Beside it are tabs, each with a count where it
-has one: **Animations**, **Variants**, **Species**, **Playback** (loop,
+has one: **Animations**, **Variants**, **Spots** (Spinda only), **Species**, **Playback** (loop,
 shadow, overlay, speed, Use as leader), **Numbers** (sizes, durations, the
 sheet check), **Portraits** and **Floor**. Only the open tab's panel
 scrolls, so picking never moves the stage. On a pane taller than it is
@@ -259,6 +259,14 @@ wide, the stage column sits on top and the tabs under it.
   pickable, so its 404 can be seen.
 - **Variants:** every coat and form the species' manifest has (base, shiny,
   female, mega, forms such as Libre).
+- **Spots** (only for a species with a spot pattern, `hasSpotPattern`:
+  Spinda): paint it from a spot seed, by the painter the game uses, in every
+  animation, facing and coat. **Stock** is SpriteCollab's own art. Type a seed
+  (decimal, or hex after `0x`, 1 to 4294967295; anything else says so on the
+  field), press **Random**, or step to the previous or next number. Under it
+  is a gallery of 24 random seeds, facing down, in the coat on the stage:
+  press one to select it, or **Roll new seeds**. The seed is never saved, and
+  picking another species drops it.
 - **Animations:** every animation the variant's manifest declares, with its
   frame count. Play, pause, previous and next frame (pauses and steps,
   wrapping), Loop (a one-shot replays; with Loop off a looping Idle stops
@@ -279,9 +287,12 @@ wide, the stage column sits on top and the tabs under it.
   status (`404: sprites/0514/manifest.json`).
 - **Use as leader:** in a dungeon, swaps the leader to the species and coat
   shown (`POKEMON_CHANGED`) and closes the viewer, so walking and attacking
-  can be tried. Outside a dungeon the button is off and says why.
+  can be tried. Outside a dungeon the button is off and says why. A Spinda
+  leader keeps the seed shown (or the stock spots) from floor to floor, until
+  the next swap, a leader switch or a new run.
 - **Portraits:** every portrait (emotion) the species has for the coat
-  shown, or the base coat's when it has none of its own (said so).
+  shown, or the base coat's when it has none of its own (said so). A Spinda's
+  are painted from the seed on the Spots tab.
 - **Floor** (on a dungeon floor): play the animation on the leader, play any
   particle on the leader (once, for 2 s, or 3 tiles toward the facing), and
   redraw the floor on another dungeon tileset, checked against the CDN

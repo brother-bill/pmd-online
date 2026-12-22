@@ -13,6 +13,7 @@ import {
     TIME_TRIPPER_SPEED_LEVELS,
 } from '../turn-system/iq-skills';
 import { weatherChipImmune } from '../turn-system/weather-rules';
+import { liveTypes } from '../turn-system/live-types';
 import type { EntityStatus } from '../turn-system/entity-types';
 import { logLine } from '../../../../shared/lib/log-line/log-line';
 import type { LogLine } from '../../../../shared/lib/log-line/log-line';
@@ -552,7 +553,7 @@ function weatherRows(
     // with. Only said for a weather that has a chip to be spared from.
     if (
         (weather === 'sandstorm' || weather === 'hail' || weather === 'snow') &&
-        weatherChipImmune(subject.stats.types, weather)
+        weatherChipImmune(liveTypes(subject), weather)
     ) {
         rows.push({
             source: 'weather',

@@ -6,6 +6,7 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { RESCUE_THANKS_KEEP_DAYS } from '@singularity/pmd-contracts';
 import type { RescueThanks, RescueThanksGift } from '@singularity/pmd-contracts';
 import { enInstant } from '../../../../testing/en-pack';
+import { esInstant } from '../../../../testing/es-pack';
 import { servePmdApi, type PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { DatabaseService } from '../../../core/services/database/database.service';
@@ -182,12 +183,15 @@ describe('RescueThanksService', () => {
     const play = vi.fn(async () => ({ granted: true, accepted: [] }));
     const open = vi.fn();
     let signedIn = true;
+    /** The pack the player reads. */
+    let instant = enInstant;
 
     beforeEach(() => {
         save = new FakeSave();
         grants = new FakeGrants(save);
         server = new FakeServer(save);
         signedIn = true;
+        instant = enInstant;
         markDirty.mockReset();
         play.mockClear();
         open.mockReset();
@@ -203,7 +207,7 @@ describe('RescueThanksService', () => {
                 { provide: SyncService, useValue: { markDirty } },
                 { provide: DialogService, useValue: { open } },
                 { provide: RewardSceneService, useValue: { play } },
-                { provide: TranslationService, useValue: { instant: (key: string, params?: Record<string, unknown>) => enInstant(key, params) } },
+                { provide: TranslationService, useValue: { instant: (key: string, params?: Record<string, unknown>) => instant(key, params) } },
             ],
         });
         service = TestBed.inject(RescueThanksService);
@@ -354,6 +358,29 @@ describe('RescueThanksService', () => {
             expect(data).toMatchObject({ money: 0, bank: 800, offered: 'Joy Seed' });
         });
 
+        it('names what can be given in Spanish, and still sends the id', async () => {
+            instant = esInstant;
+            save.put('oran_berry', 1);
+            open.mockReturnValue({ closed: of('skipped') });
+
+            await served(service.offer(7, null, 'joy_seed'));
+            const data = open.mock.calls[0][1].data as RescueRewardData;
+            const berry = esInstant('item_names.id.oran_berry');
+            expect(berry).not.toBe('Oran Berry');
+            expect(data.options.map(option => option.name)).toEqual([berry]);
+            expect(data.offered).toBe(esInstant('item_names.id.joy_seed'));
+
+            await served(data.send({ kind: 'item', itemId: data.options[0].itemId }));
+            expect(server.sends.map(sent => sent.gift)).toEqual([{ kind: 'item', itemId: 'oran_berry' }]);
+            expect(JSON.stringify(save.journal())).not.toContain(berry);
+        });
+
+        it('prints the id of an offered item it does not know', async () => {
+            open.mockReturnValue({ closed: of('skipped') });
+            await served(service.offer(7, null, 'not_an_item'));
+            expect((open.mock.calls[0][1].data as RescueRewardData).offered).toBe('not_an_item');
+        });
+
         it('takes a storage gift from storage once the server accepted it', async () => {
             save.storage.set('max_elixir', 2);
             expect(await served(service.send(7, { kind: 'item', itemId: 'max_elixir' }))).toMatchObject({ kind: 'sent' });
@@ -424,6 +451,16 @@ describe('RescueThanksService', () => {
             expect(play.mock.calls[1]).toEqual([expect.objectContaining({
                 narration: ['Brave Charizard #4821 of Lampkeepers sent you 75 Poké as thanks!'],
             })]);
+        });
+
+        it('announces the gift in Spanish', async () => {
+            instant = esInstant;
+            server.pending = [thanks(1, { kind: 'item', itemId: 'oran_berry' })];
+            await service.announce(await served(service.receivePending()));
+            const gift = esInstant('item_names.id.oran_berry');
+            expect(play.mock.calls).toEqual([[expect.objectContaining({
+                narration: [esInstant('story.rescue.thanks.received', { fromName: 'Brave Charizard #4821', teamName: 'Lampkeepers', gift })],
+            })]]);
         });
 
         it('adds a gift once when its collect fails and is retried', async () => {

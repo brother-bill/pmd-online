@@ -1,3 +1,4 @@
+import { Dex } from '@pkmn/dex';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { EMPTY } from 'rxjs';
@@ -8,7 +9,10 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { DungeonTurnStore } from '../../../lib/turn-system/dungeon-turn.store';
 import { DungeonResultOverlayComponent } from '../../hud/dungeon-result-overlay.component';
 import { EventBus, AppEvents } from '../../../../../shared/events';
-import { enNode } from '../../../../../../testing/en-pack';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { setReducedMotionOverride } from '../../../../../shared/lib/motion/reduced-motion';
+import { enNode, esInstant } from '../../../../../../testing/en-pack';
+import { ITEM_REGISTRY } from '../../../../../shared/config/item-registry';
 
 vi.mock('phaser', async () =>
     (await import('../../../../../../testing/phaser.mock')).phaserModuleMock(),
@@ -49,12 +53,15 @@ describe('defeat dialog', () => {
     });
 
     afterEach(() => {
+        setReducedMotionOverride(undefined);
         dialogs.closeAll();
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
         restoreVisibility();
     });
 
-    function open() {
+    /** A blow felled the leader, with no spin to wait for unless `spin`. */
+    function open(spin = false) {
+        setReducedMotionOverride(!spin);
         const store = TestBed.inject(DungeonTurnStore);
         store.startDungeon();
         for (let i = 1; i <= 12; i++) { store.advanceTurn(); store.addMessage(`Event ${i}`); }
@@ -83,6 +90,47 @@ describe('defeat dialog', () => {
         expect(pane().querySelector('#defeat-status')?.textContent).toContain('Paralysis');
         expect(named('Recent turns').getAttribute('aria-expanded')).toBe('false');
         expect(pane().querySelectorAll('li')).toHaveLength(0);
+    });
+
+    it("names a thrown item in the player's language, and leaves the thrower's name alone", () => {
+        const spoken = vi.spyOn(translations, 'instant').mockImplementation(esInstant);
+        try {
+            setReducedMotionOverride(true);
+            const store = TestBed.inject(DungeonTurnStore);
+            store.startDungeon();
+            // What `ItemUseHandler` records: the item's English name as the move.
+            store.setEndReason('defeat', { source: 'Apple', move: 'Oran Berry', damage: 5, hpBefore: 2, maxHp: 40, statuses: [] });
+            store.endDungeon();
+            TestBed.createComponent(DungeonResultOverlayComponent).detectChanges();
+            tick();
+            expect(pane().querySelector('h2')?.textContent).toBe('Derrota por Apple (Baya Aranja, 5 de daño)');
+        } finally {
+            spoken.mockRestore();
+        }
+    });
+
+    it('can tell a thrown item from a move: no item has a move\'s name', () => {
+        const moves = new Set<string>(Dex.moves.all().map(move => move.name));
+        expect(moves.has('Sucker Punch')).toBe(true);
+        expect(Object.values(ITEM_REGISTRY).map(item => item.name).filter(name => moves.has(name))).toEqual([]);
+    });
+
+    it('lets the leader’s faint spin play before it covers it, and never opens once the page has gone', () => {
+        vi.useFakeTimers();
+        try {
+            const gone = open(true);
+            expect(pane()).toBeNull();
+            gone.destroy();
+            vi.advanceTimersByTime(BALANCE.faintSpin.maxMs);
+            expect(pane()).toBeNull();
+
+            open(true);
+            vi.advanceTimersByTime(BALANCE.faintSpin.maxMs);
+            tick();
+            expect(pane().getAttribute('role')).toBe('dialog');
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('opens with the keyboard and pages with the shared gamepad controls', () => {

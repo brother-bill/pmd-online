@@ -280,6 +280,29 @@ describe('party presence — a leader change re-announces the identity', () => {
         expect(seen()).toMatchObject({ species: 'Charizard', shiny: 0 });
     });
 
+    it('shows a run\'s own leader underground when the town\'s is another, and the town\'s again after', async () => {
+        leader = { species: 'Bulbasaur', level: 12 };
+        partyBus();
+        const sender = await connect();
+        await settle();
+
+        // A resumed Pit run plays its paused team (`DungeonScene.onPreload`).
+        sender.setRunLeader({ ...rosterEntry('Frosmoth', 0), shiny: true });
+        expect(sender.localPresence()).toMatchObject({ species: 'Bulbasaur', shiny: 0 });
+        sender.updateLocalStatus({ location: 'dungeon', floor: 8 });
+        expect(sender.localPresence()).toMatchObject({ species: 'Frosmoth', shiny: 1 });
+        // A re-read of the save mid-run does not bring the town's leader in.
+        await sender.reannounceIdentity();
+        expect(sender.localPresence()).toMatchObject({ species: 'Frosmoth', shiny: 1 });
+
+        sender.updateLocalStatus({ location: 'hub', floor: 0 });
+        expect(sender.localPresence()).toMatchObject({ species: 'Bulbasaur', shiny: 0 });
+        // The next run is led by the town's leader.
+        sender.setRunLeader(null);
+        sender.updateLocalStatus({ location: 'dungeon', floor: 1 });
+        expect(sender.localPresence()).toMatchObject({ species: 'Bulbasaur', shiny: 0 });
+    });
+
     it('re-announces immediately rather than waiting out the heartbeat', async () => {
         const rooms = partyBus();
         const sender = await connect();

@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import type { SaveCorrectionEntry } from '../../../../../core/services/sync/save-correction';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import { itemNameFromEnglish } from '../../../../../shared/lib/items/item-name';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
-import { correctionLabel, correctionValue, type CorrectionLabel } from '../../../lib/correction-labels';
+import { correctionLabel, correctionValue, isItemCorrection, type CorrectionLabel } from '../../../lib/correction-labels';
 
 /** The corrections to list, and where to appeal (null when this deployment has nowhere). */
 export interface SaveCorrectionDialogData {
@@ -15,6 +16,7 @@ export interface SaveCorrectionDialogData {
 }
 
 interface CorrectionRow {
+    readonly path: string;
     readonly label: CorrectionLabel;
     readonly before: string;
     readonly after: string;
@@ -52,7 +54,7 @@ interface CorrectionRow {
                         <tr>
                             <th scope="row">
                                 @if (keyOf(row.label); as key) {
-                                    {{ key | translate: paramsOf(row.label) }}
+                                    {{ key | translate: paramsOf(row) }}
                                 } @else {
                                     <code>{{ pathOf(row.label) }}</code>
                                 }
@@ -161,9 +163,11 @@ interface CorrectionRow {
 export class SaveCorrectionDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<SaveCorrectionDialogData>(DIALOG_DATA);
+    private readonly translate = inject(TranslateService);
     private readonly locale = documentLocale(inject(DOCUMENT));
 
     protected readonly rows: readonly CorrectionRow[] = this.data.clamps.map(clamp => ({
+        path: clamp.path,
         label: correctionLabel(clamp),
         before: correctionValue(clamp.before, this.locale),
         after: correctionValue(clamp.after, this.locale),
@@ -173,8 +177,11 @@ export class SaveCorrectionDialogComponent {
         return 'key' in label ? label.key : null;
     }
 
-    protected paramsOf(label: CorrectionLabel): Readonly<Record<string, string>> | undefined {
-        return 'key' in label ? label.params : undefined;
+    /** The label's params, an item's stored English name in the player's language. */
+    protected paramsOf({ label, path }: CorrectionRow): Readonly<Record<string, string>> | undefined {
+        const params = 'key' in label ? label.params : undefined;
+        if (!params || !isItemCorrection(path)) return params;
+        return { ...params, name: itemNameFromEnglish(params['name'], (key, values) => String(this.translate.instant(key, values))) };
     }
 
     protected pathOf(label: CorrectionLabel): string {

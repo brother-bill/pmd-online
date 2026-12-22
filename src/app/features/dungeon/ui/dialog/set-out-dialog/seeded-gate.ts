@@ -15,7 +15,8 @@ import {
     seededTimeLeftMs,
 } from '../../../lib/seeded-entry';
 import { GENERATOR_VERSION } from '../../../lib/dungeon-generator/generator-version';
-import { seededGeneratorRefusal } from '../../../lib/seeded-run';
+import { seededGeneratorRefusal, seededModifier } from '../../../lib/seeded-run';
+import { seededOmenForWeek, seededOmenLines, seededOmenName } from '../../../lib/seeded-omen';
 import type { LogParams } from '../../../../../shared/lib/log-line/log-line';
 
 import type { GateTranslate, SeededGateEntry } from '../dungeon-select-dialog/gate-rows';
@@ -74,14 +75,25 @@ function keyOf(input: Pick<SeededGateInput, 'dayKey' | 'weekKey'>, mode: SeededR
     return mode === 'daily' ? input.dayKey : input.weekKey;
 }
 
-/** The week's preset by name and team, for the weekly's row and rules. */
+/**
+ * The week's preset by name and team, and its omen (doc 95 §1.4, RM-2), for
+ * the weekly's row and rules. `omen` is null for a week with none.
+ */
 export function seededPresetInfo(t: GateTranslate, weekKey: string): SeededInfoContext {
     const preset = seededPresetForWeekKey(weekKey);
-    if (!preset) return { presetName: '', presetTeam: [] };
+    if (!preset) return { presetName: '', presetTeam: [], omen: null };
+    const omen = seededOmenForWeek(weekKey);
     return {
         presetName: seededPresetName(t, preset.id),
         presetTeam: preset.team.map(member => ({ species: member.species, level: member.level })),
+        omen: omen ? seededOmenLines(t, omen) : null,
     };
+}
+
+/** The week's omen by name for the weekly's row, or nothing for a week with none. */
+function weeklyOmenName(t: GateTranslate, weekKey: string): { omen?: string } {
+    const omen = seededOmenForWeek(weekKey);
+    return omen ? { omen: seededOmenName(t, omen) } : {};
 }
 
 /** Both rows' words (`GateSpecials.seeded`). */
@@ -96,6 +108,7 @@ export function seededGateEntries(input: SeededGateInput): { daily: SeededGateEn
             status: seededStatusLine(input, 'weekly'),
             timeLeft: seededTimeLeftLabel(t, seededTimeLeftMs('weekly', clock.now)),
             preset: seededPresetInfo(t, input.weekKey).presetName,
+            ...weeklyOmenName(t, input.weekKey),
         },
     };
 }
@@ -103,8 +116,8 @@ export function seededGateEntries(input: SeededGateInput): { daily: SeededGateEn
 /**
  * The selected seeded run, explained: where the attempt stands, the
  * countdown to the next seed, today's seed by its day and number (doc 87
- * §4.4: "the row names today's seed and the week's preset"), and what the
- * run is. No handbook link: the handbook has no page for it yet.
+ * §4.4: "the row names today's seed and the week's preset"), the week's
+ * omen with its upside and downside (doc 95 §1.4), and what the run is. No handbook link: the handbook has no page for it yet.
  */
 export function seededEventPanel(input: SeededGateInput, mode: SeededRunMode): EventPanel {
     const { t, clock } = input;
@@ -130,6 +143,14 @@ export function seededEventPanel(input: SeededGateInput, mode: SeededRunMode): E
                     team: preset.presetTeam.map(member => member.species).join(', '),
                 }),
             );
+        }
+        // The week's omen beside the preset (doc 95 §1.4): its name, then its
+        // upside and its downside, one line each. The run's own when one
+        // resolves, so the panel names what the run will play.
+        const omen = run ? seededModifier(run) : seededOmenForWeek(key);
+        if (omen) {
+            const lines = seededOmenLines(t, omen);
+            notes.push(lines.week, lines.upside, lines.downside);
         }
     }
     const daily = mode === 'daily';

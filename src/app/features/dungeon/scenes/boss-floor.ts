@@ -25,7 +25,6 @@ import { heldBonuses } from '../lib/turn-system/held-item-gate';
 import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroRow, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
-import { pickRaidRecruit } from '../../../shared/config/raid-config';
 import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
 import { HAZE_MOVE } from '../lib/turn-system/move-support';
 import { computeUiScaleVars } from '../../../shared/config/ui-scale.config';
@@ -257,6 +256,8 @@ export interface BossFloorHost {
     beginFloorEntry(floor: number): void;
     captureCarryOver(): void;
     cleanupTurnSystem(preserveMissionItemClaims?: boolean, preserveBossBackdrop?: boolean): void;
+    /** The floor is left: a client's box in the bag is carried out (#7152). */
+    carryTreasuresOut(): void;
     clearBazaarStalls(): void;
     bossArenaAmbienceObservation(): BossArenaBackdropObservation | null;
     resolveMpSpawn(x: number, y: number): { x: number; y: number };
@@ -1188,6 +1189,7 @@ export class BossFloor {
         this.resetFormes();
         this.host.enemyCarry = null; // a new floor never restores the old one's mobs
         this.host.cleanupTurnSystem(true);
+        this.host.carryTreasuresOut();
 
         this.host.player?.destroy();
 
@@ -3446,47 +3448,23 @@ export class BossFloor {
     // ─── What a beaten guardian hands over ───
 
     /**
-     * Weekly raid reward (raid-config): the shiny legendary offers itself to
-     * exactly ONE member of the team.
+     * Weekly raid reward (raid-config, #7153): the shiny legendary offers
+     * itself to everyone who cleared the raid, once per week each.
      *
-     * Priority goes to whoever has not yet claimed this week — that is what
-     * lets a veteran re-run the raid purely to carry a newer player to their
-     * own copy. Every client runs the same pure `pickRaidRecruit` over the
-     * same replicated candidate list and the shared run seed, so all screens
-     * agree on the winner without a server: there is no arbitration message,
-     * and there is nothing to desync. Only the winning client writes a
-     * roster, and it writes only its own.
+     * This runs on the game of each member who cleared, for that player
+     * alone: it reads this save's own week and writes this save's roster,
+     * and what a teammate already has changes nothing here. A member who
+     * stayed in town is in no raid run, so theirs has no week to claim.
      *
-     * Claiming is unconditional once you win — no recruit-rate roll. Twenty
-     * floors and a raid boss IS the roll.
+     * Claiming is unconditional — no recruit-rate roll. Twenty floors and a
+     * raid boss IS the roll.
      */
     async maybeClaimRaidReward(def: DungeonDef): Promise<void> {
         const weekKey = this.host.run.raidWeekKey();
         if (!weekKey) return;
 
-        const selfId = this.host.session.selfId;
-        const alreadyClaimed = await this.host.saveService.hasClaimedRaid(weekKey);
-        const candidates = [
-            { id: selfId, claimed: alreadyClaimed },
-            // The run's entrants, not just peersOnFloor — the same set the
-            // boss HP scaling uses: floor membership is racy at staggered
-            // arrivals, and a candidate list that differs per client would
-            // pick different winners on different screens. A member who
-            // stayed in town did not clear the raid (doc 50 §7a.5).
-            ...(this.host.session.isActive()
-                ? entrantPeers(this.host.session.peers()).map(p => ({ id: p.peerId, claimed: p.rc === 1 }))
-                : []),
-        ];
-
-        const winner = pickRaidRecruit(candidates, this.host.run.runSeed());
-        if (winner === null) {
-            this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.raid-all-claimed', {
-                name: def.boss.species,
-            });
-            return;
-        }
-        if (winner !== selfId) {
-            this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.raid-peer-won', {
+        if (await this.hasRaidPrize(weekKey)) {
+            this.host.dungeonTurnStore.addMessage('dungeon.log.recruit.raid-already-yours', {
                 name: def.boss.species,
             });
             return;
@@ -3543,7 +3521,7 @@ export class BossFloor {
         });
         await this.host.saveService.markRaidClaimed(weekKey);
         void this.host.guildRegistry.register(entry, 'raid', { weekKey });
-        // Tell the party immediately — peers key their own priority off this.
+        // Nothing here reads it any more, but older clients still do.
         this.host.session.updateLocalStatus({ rc: 1 });
 
         const ref = this.host.dialogService.open<StoryTextDialogComponent, StoryTextData>(
@@ -3559,6 +3537,17 @@ export class BossFloor {
             },
         );
         await firstValueFrom(ref.closed);
+    }
+
+    /**
+     * Does this player already have that week's raid legendary: taken home,
+     * or held at the Guild Register until the roster has room? A held one
+     * leaves the week unclaimed on purpose, so the flag alone would miss it.
+     */
+    private async hasRaidPrize(weekKey: string): Promise<boolean> {
+        if (await this.host.saveService.hasClaimedRaid(weekKey)) return true;
+        const held = await this.host.guildRegistry.pendingPrizes();
+        return held.some(prize => prize.origin === 'raid' && prize.weekKey === weekKey);
     }
 
     /**
@@ -3590,7 +3579,7 @@ export class BossFloor {
 
         // Checked after the roll, so the line below only appears when the
         // boss would otherwise have asked. "In a party" is the run's
-        // entrants, the list the raid pick and the boss HP scaling read.
+        // entrants, the list the boss HP scaling reads.
         const inParty = this.host.session.isActive() && entrantPeers(this.host.session.peers()).length > 0;
         const owned = await this.host.saveService.hasBossRecruit(def.boss.species);
         if (!bossOfferOpen({ owned, inParty })) {

@@ -6,6 +6,7 @@ import { DatabaseService, type PmdRunState } from '../database/database.service'
 import { FakeCollection, fakeDatabaseService } from '../database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
+import { treasureBoxIdFrom } from '../../../shared/config/treasure-box.config';
 import { rankForRp } from '../../../features/dungeon/lib/progression';
 
 /**
@@ -356,6 +357,14 @@ describe('storage limits in the save (doc 57)', () => {
             expect(await save.getStorage()).toEqual([
                 { itemId: 'power_band', qty: KANGASKHAN, lockedQty: 16 },
             ]);
+        });
+
+        it('restores a Treasure Box with the foe that left it, from the bag and from storage (doc 88 EX-4d)', async () => {
+            const { save } = harness();
+            const [mine, stored] = [treasureBoxIdFrom('pikachu'), treasureBoxIdFrom('rattata')];
+            await save.importBlob({ ...blob([{ itemId: stored, qty: 1 }]), bag: [{ itemId: mine, qty: 1 }, { itemId: 'treasure_box', qty: 2 }] });
+            expect((await save.getBag()).map(row => [row.itemId, row.qty])).toEqual([[mine, 1], ['treasure_box', 2]]);
+            expect((await save.getStorage()).map(row => [row.itemId, row.qty])).toEqual([[stored, 1]]);
         });
 
         it("holds home storage to the RESTORED home's tier", async () => {
