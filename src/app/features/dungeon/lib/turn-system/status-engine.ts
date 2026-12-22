@@ -24,7 +24,7 @@ import {
 } from './ability-engine';
 import { MAJOR_STATUSES_AND_DROWSY } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
-import { exclusivePiercesScreens } from '../exclusive/exclusive-mechanics';
+import { exclusivePiercesScreens, exclusiveWeatherSpeeds } from '../exclusive/exclusive-mechanics';
 import { isOppositeGender } from './gender';
 import type { ApplyStatusOptions, DungeonEntity, EntityStatus } from './entity-types';
 import { screenScalar } from './landed-damage';
@@ -2368,12 +2368,15 @@ export class StatusEngine {
      * here. Quick Feet (#6486, part 10): one level faster while the holder
      * has a harmful status. Protosynthesis and Quark Drive (#6486, part 15):
      * one level faster while the sun, or Electric Terrain, is on the floor
-     * and the holder's highest stat is Speed. Each is lifted when its
-     * condition goes, or when the ability is off (Gastro Acid). A rise is a
-     * HELD travel-speed change tagged with the ability (`holdTravelSpeed`),
-     * so it sits beside the timed ones and outlasts none of them. Called as
-     * a status lands (`apply`), as one comes off (`remove`), and on every
-     * speed tick, which is where a change of sky or terrain is noticed. A
+     * and the holder's highest stat is Speed. The bag's `weatherSpeed` items
+     * (doc 88 §8 EX-3a, `exclusiveWeatherSpeeds`): one level faster for each
+     * whose weather, Clear included, is on the floor. A rise is lifted when
+     * its condition goes, when the ability is off (Gastro Acid), or when the
+     * item has left the bag. It is a HELD travel-speed change tagged with
+     * the ability or the item (`holdTravelSpeed`), so it sits beside the
+     * timed ones and outlasts none of them. Called as a status lands
+     * (`apply`), as one comes off (`remove`), and on every speed tick, which
+     * is where a change of sky, terrain or bag is noticed. A
      * party member's mirror is left to its own client. No RNG.
      */
     syncHeldSpeed(entity: DungeonEntity, addMessage?: AddMessage): void {
@@ -2383,9 +2386,11 @@ export class StatusEngine {
         const heldBefore = new Map((stats.travelSpeedChanges ?? [])
             .filter(change => change.held && change.ability)
             .map(change => [change.ability, change.stages]));
+        const weather = this.getWeather?.();
         const rises = [
             abilityAfflictedSpeed(entity, hasAfflictingStatus(entity)),
-            abilityHighestStatSpeed(entity, this.getWeather?.(), activeTerrain(this.getFloorConditions?.() ?? [])),
+            abilityHighestStatSpeed(entity, weather, activeTerrain(this.getFloorConditions?.() ?? [])),
+            ...exclusiveWeatherSpeeds(stats, weather),
         ].filter((rise): rise is { ability: string; levels: number } => rise !== undefined);
         for (const change of stats.travelSpeedChanges ?? []) {
             if (change.held && change.ability && !rises.some(rise => rise.ability === change.ability)) {

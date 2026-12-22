@@ -23,7 +23,7 @@ import type { ExclusiveEffectKind } from './exclusive-effects';
  * more items than this are unbuilt (an implementation was removed, or the
  * source table grew) and when fewer are (lower it to the new count).
  */
-export const EXCLUSIVE_ITEMS_NOT_BUILT = 243;
+export const EXCLUSIVE_ITEMS_NOT_BUILT = 186;
 
 /**
  * Effect kinds the dungeon engine applies from the bag. A kind joins when
@@ -43,7 +43,10 @@ export const EXCLUSIVE_ITEMS_NOT_BUILT = 243;
  * kinds, with their registry rows, at 243 unbuilt: 38 items, 13
  * `pierceScreens`, 10 `physicalCounter`, 8 `damageTakenScale`, 5
  * `weatherDamageImmunity`, 1 `weatherStatusImmunity` and 1
- * `damageDealtScale`.
+ * `damageDealtScale`. EX-3a (doc 88 §8 EX-3) wired the last three effects of
+ * the type families, with their rows, at 186 unbuilt: 57 items, 26
+ * `weatherSpeed`, 13 `weatherStatusGuard` and 18 `typeGuard`, so all 72 type
+ * items are built.
  */
 export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'statBoost',
@@ -62,6 +65,9 @@ export const EXCLUSIVE_EFFECT_KINDS_WIRED: ReadonlySet<ExclusiveEffectKind> = ne
     'damageTakenScale',
     'damageDealtScale',
     'physicalCounter',
+    'weatherSpeed',
+    'weatherStatusGuard',
+    'typeGuard',
 ]);
 
 /**
@@ -108,4 +114,16 @@ export const EXCLUSIVE_ITEMS_VERIFIED: Readonly<Record<string, string>> = {
     'Air Blade': 'src/app/features/dungeon/lib/exclusive/exclusive-adapt-kinds.verified.spec.ts',
     'Counter Ruff': 'src/app/features/dungeon/lib/exclusive/exclusive-adapt-kinds.verified.spec.ts',
     'Anger Scarf': 'src/app/features/dungeon/lib/exclusive/exclusive-adapt-kinds.verified.spec.ts',
+    // EX-3a: a sun and a Clear speed Gem, a rain and a fog status Gem (the
+    // Fairy family's), and a Globe, each met by the engine's own speed tick,
+    // a real status or a real strike.
+    'Grass Gem': 'src/app/features/dungeon/lib/exclusive/exclusive-type-kinds.verified.spec.ts',
+    'Sky Gem': 'src/app/features/dungeon/lib/exclusive/exclusive-type-kinds.verified.spec.ts',
+    'Morning Bow': 'src/app/features/dungeon/lib/exclusive/exclusive-type-kinds.verified.spec.ts',
+    'Aqua Gem': 'src/app/features/dungeon/lib/exclusive/exclusive-type-kinds.verified.spec.ts',
+    'Guard Gem': 'src/app/features/dungeon/lib/exclusive/exclusive-type-kinds.verified.spec.ts',
+    'Fairy Gem': 'src/app/features/dungeon/lib/exclusive/exclusive-type-kinds.verified.spec.ts',
+    'Soothe Globe': 'src/app/features/dungeon/lib/exclusive/exclusive-type-kinds.verified.spec.ts',
+    'Pixie Globe': 'src/app/features/dungeon/lib/exclusive/exclusive-type-kinds.verified.spec.ts',
+    'Defend Globe': 'src/app/features/dungeon/lib/exclusive/exclusive-type-kinds.verified.spec.ts',
 };

@@ -183,7 +183,8 @@ export function hasActiveAbility(entity: DungeonEntity, name: string): boolean {
  * Own Tempo, Inner Focus, Water Veil, Magma Armor, Vital Spirit, Comatose).
  * A row with a `weather` holds only under that sky (Leaf Guard in sun), so
  * the caller passes the floor's weather; without it such a row never holds.
- * A bag item's `clear` row (Castform's Weather Cape, doc 88 §8 EX-6a) holds
+ * A bag item's `clear` row (Castform's Weather Cape, doc 88 §8 EX-6a; the
+ * Guard and Dragon Gems, EX-3a) holds
  * when the floor has no weather (`null`, read through `weatherHolds`); a
  * caller that passed no weather at all still gets no weather row.
  * A row with a `forme` holds only while the body is in it (Shields Down's
@@ -334,8 +335,10 @@ export interface AbilityAbsorb {
 
 /**
  * If `defender` absorbs `moveType` (Volt/Water Absorb, Flash Fire, Lightning
- * Rod, Storm Drain), returns how; otherwise undefined. Levitate's Ground
- * immunity is handled by terrain-traversal, not here.
+ * Rod, Storm Drain), returns how; otherwise undefined. A bag item answers
+ * after the abilities: one that heals (`typeAbsorb`), then a type Globe
+ * (`typeGuard`, doc 88 §8 EX-3a), which only stops the hit. Levitate's
+ * Ground immunity is handled by terrain-traversal, not here.
  */
 export function abilityAbsorbs(
     defender: DungeonEntity,

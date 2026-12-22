@@ -43,9 +43,10 @@ written out in plain words (§2.3). This revision carries those answers._
     (`docs/audit/exclusive-items.md`);
   - a fidelity spec that fails when an implemented item differs from EoS in
     stars, who it helps or effect;
-  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 243 since EX-6a wired
-    its six `adapt` kinds, after EX-1b to EX-1d wired EX-1's ten) that
-    fails when an item loses its implementation, and that only goes down;
+  - a counted ratchet (`EXCLUSIVE_ITEMS_NOT_BUILT`, 186 since EX-3a wired
+    the type families' last three kinds, after EX-1b to EX-1d wired EX-1's
+    ten and EX-6a six `adapt` kinds) that fails when an item loses its
+    implementation, and that only goes down. All 72 type items are built;
   - every locked-chamber item's place in this game, computed and checked
     (§5.1).
 - **The first plan's Q1–Q5, re-answered by the rule** (§9):
@@ -364,12 +365,12 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | `shared/config/exclusive-items/exclusive-item-additions.ts` | the Fairy family (§2.5), and `EXCLUSIVE_ITEMS_TABLE`, the 910 rows the tracking reads |
 | `shared/config/exclusive-items/exclusive-chamber-placements.ts` | where each chamber item sits here (§5.1), with its spec |
 | `shared/config/exclusive-items/exclusive-effects.ts` | the effect kinds and `EXCLUSIVE_EFFECT_ENGINE` (§4) |
-| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (243), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`), `EXCLUSIVE_ITEMS_VERIFIED` (twenty-four: five EX-1b, six EX-1c, five EX-1d, eight EX-6a) |
-| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a), the bag items that give an ability mechanic, PP Saver or one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`), and `weatherHolds`, the weather rows' test with Clear in it |
+| `shared/config/exclusive-items/exclusive-items.tracking.ts` | `EXCLUSIVE_ITEMS_NOT_BUILT` (186), `EXCLUSIVE_EFFECT_KINDS_WIRED` (`statBoost`, `maxHpBoost`, EX-1c's `typeAbsorb`, `statusImmunity`, `critImmunity`, `statDropImmunity`, `extraPpCost`, EX-1d's `weatherEvasion`, `weatherDoubleStrike`, `ppSaver`, and EX-6a's `weatherDamageImmunity`, `weatherStatusImmunity`, `pierceScreens`, `damageTakenScale`, `damageDealtScale`, `physicalCounter`, and EX-3a's `weatherSpeed`, `weatherStatusGuard`, `typeGuard`), `EXCLUSIVE_ITEMS_VERIFIED` (thirty-four: five EX-1b, six EX-1c, five EX-1d, one EG-7, eight EX-6a, nine EX-3a) |
+| `features/dungeon/lib/exclusive/` | the bag hook (§3, EX-1b): `exclusive-bag-hook.ts` (each member's grant, pure) and `exclusive-grant.ts` (putting it on a body); `exclusive-mechanics.ts` (EX-1c, EX-1d, EX-6a, EX-3a), the bag items that give an ability mechanic, PP Saver, one of EX-6a's readers (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`) or a weather's speed (EX-3a, `exclusiveWeatherSpeeds`), and `weatherHolds`, the weather rows' test with Clear in it |
 | `shared/lib/items/exclusive-item-helps.ts` | who an item helps (§2.4), the one test the hook and the bag share, and `gameSpeciesName`, EoS's spellings made this game's |
 | `shared/config/exclusive-items/exclusive-items-status.ts` | each item's computed status |
-| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 667 `exclusive` rows (EX-1a's 629, EX-6a's 38, §8) and on no other |
-| `shared/config/exclusive-items/exclusive-item-defs.ts` | `EXCLUSIVE_ITEM_DEFS`, one registry row per source item of EX-1's ten kinds and each kind EX-6 wires (`EXCLUSIVE_ROW_KINDS`), built from the source row (§8, "As built (EX-1a)") |
+| `ItemDef.exclusive` | `{ eosName, stars, appliesTo, effect }`: what a registry row claims to implement. Set on the 724 `exclusive` rows (EX-1a's 629, EX-6a's 38, EX-3a's 57, §8) and on no other |
+| `shared/config/exclusive-items/exclusive-item-defs.ts` | `EXCLUSIVE_ITEM_DEFS`, one registry row per source item of EX-1's ten kinds and each kind EX-6 and EX-3 wire (`EXCLUSIVE_ROW_KINDS`), built from the source row (§8, "As built (EX-1a)") |
 | `shared/config/exclusive-items/exclusive-effect-text.ts` | the effect wording, one source for the items' Info text and the audit |
 | `exclusive-items-fidelity.spec.ts` | the unit suite's gate (below) |
 | `shared/config/exclusive-item-art.config.ts` | each item's icon (§8 EX-7): `EXCLUSIVE_ITEM_ART`, EoS's sprite and palette per item, and `exclusiveItemTexture(eosName)`, the `ItemDef.texture` its registry row draws with. `exclusive-items/exclusive-item-art.spec.ts` holds every row with `exclusive` to it, so the bag, storage, the dungeon floor and the asset map's Items tab show the table's look |
@@ -818,6 +819,68 @@ registry rows: 38 items, 13 `pierceScreens`, 10 `physicalCounter`, 8
   nothing from a special hit; once beside a Counter status) and Anger
   Scarf (a quarter back).
 
+### As built (EX-3a, 2026-12-22)
+
+EX-3a wires the type families' last three effect kinds with their registry
+rows: 57 items, 26 `weatherSpeed`, 13 `weatherStatusGuard` and 18
+`typeGuard`. They are the 18 Gems and 18 Globes, the Fairy Gem and the Pixie
+Globe among them, and 21 species items of the same kinds (Kindle Scarf,
+Bright Tiara and so on). `EXCLUSIVE_ITEMS_NOT_BUILT` is 186, and the registry
+has 724 exclusive rows. All 72 type items now work from the bag; how a player
+gets one is the rest of EX-3 (§11.5).
+
+- **The same record.** The hook records the three kinds' items on the grant
+  (`EXCLUSIVE_MECHANIC_KINDS`), as EX-1c's, so they ride the same carries
+  and a teammate's mirror (EX-1e).
+- **Two ability mechanics** (`exclusiveEffectMechanic`):
+  - `weatherStatusGuard` is the Weather Cape's (EX-6a): a `statusImmunity`
+    over `all` with the item's weather, read through `weatherHolds`.
+  - `typeGuard` is a `typeAbsorb` with no heal and no boost.
+    `CombatResolver` already turns such a hit away, and the allies' move
+    scoring already reads it as immune. The line is the abilities' own
+    ("Tangela's Soothe Globe absorbed the attack!"), so there is no new
+    i18n key.
+- **One held speed.** `weatherSpeed` is a level held while its weather is on
+  the floor. `exclusiveWeatherSpeeds` lists the rises, and
+  `StatusEngine.syncHeldSpeed` lays and lifts them beside Quick Feet's and
+  Protosynthesis's, each tagged with its item's name.
+- **Behavior (decided).**
+  - A heal beats a guard of the same type. `abilityAbsorbs` takes the first
+    match and the record is in id order, so `exclusiveMechanicsOf` puts the
+    guards last: Scizor with the Defend Globe and the Red Armlet still
+    heals from a Flying move. An ability of the type still answers before
+    either, as in EX-1c.
+  - Two different speed items whose weather holds add up (Ledian's Morning
+    Bow and Sky Gem under a clear sky: two levels, inside the ladder's 4x).
+    A second copy adds nothing.
+  - Clear holds when the floor has no weather (`null`). A status engine
+    with no weather source at all gives no speed, not even Clear's.
+  - The speed changes on the body's next speed tick, as Protosynthesis's
+    does: after a change of weather or bag, and on the first tick of a new
+    floor.
+  - A guard stops a move's damage and what rides on the hit. It does not
+    stop a status move of its type, as Volt Absorb here does not.
+  - A teammate's mirror gets no speed from the record: its owner's presence
+    carries the level.
+  - As in EX-1c, none of these is an ability: Gastro Acid, Mold Breaker
+    and Neutralizing Gas leave them working, and no swap or copy takes them.
+  - Bright Tiara wears EoS's own look, a gray crown, which is also the
+    No-Slip Cap's icon (doc 06 §3.12). Both keep it: the crown is the one
+    headwear sprite the CDN has for the Cap, and the item registry's spec
+    now asks only that no other ordinary item wears it.
+  - No RNG draw: both golden replays are unchanged.
+- **Verified** (`EXCLUSIVE_ITEMS_VERIFIED`,
+  `exclusive-type-kinds.verified.spec.ts`): a real turn engine's bag hook
+  gives the item, then the engine's own speed tick or status, or a real
+  strike, meets it, each against the same body without it. Grass Gem
+  (Tangela, on and off with the sun and as the Gem leaves the bag), Sky Gem
+  (Clear, off in the rain), Morning Bow (beside Sky Gem on Ledian), Aqua
+  Gem, Guard Gem and Fairy Gem (four afflictions refused in rain, Clear and
+  fog, and taken in another weather), Soothe Globe (no damage from Ember,
+  Tackle as before), Pixie Globe (Clefairy and Sludge) and Defend Globe
+  (alone and beside the Red Armlet). Dual types: Marill's two Gems and
+  Bulbasaur's two Globes.
+
 ## §9 The first plan's questions, answered by the rule
 
 | # | Question | Answered by fidelity | What changes from 2026-12-10 |
@@ -927,3 +990,11 @@ The plan is in §8 ("EX-6: the plan"); EX-6a is built.
   rates and what Heal Dew's "while walking" means in a turn.
 - #7091 **EX-6e** to **EX-6g**, the `new` kinds (68 items), in the plan's
   three groups.
+
+### 11.5 The rest of EX-3
+
+The type families' effects are built (§8, EX-3a).
+
+- #7091 **EX-3, the sources**: the chamber Silks where §5.1 puts them, and
+  the Dusts on 5★ notices. Until those and the Swap Shop (EX-2) land, only
+  the Dev tools grant gives a player a Gem or a Globe.

@@ -12,16 +12,19 @@ import {
     exclusiveDamageScalar,
     exclusivePiercesScreens,
     exclusivePpSaver,
+    exclusiveWeatherSpeeds,
     weatherHolds,
 } from './exclusive-mechanics';
 
 /**
- * The bag's ability mechanics (doc 88 §4, EX-1c, EX-1d and EX-6a), pure: an
+ * The bag's ability mechanics (doc 88 §4, EX-1c, EX-1d, EX-6a and EX-3a), pure: an
  * item's effect in, the `PMDAbilityMechanic` the ability engine runs out,
- * named by the item, and PP Saver and EX-6a's readers off the same record.
+ * named by the item, and PP Saver, EX-6a's readers and EX-3a's weather speed
+ * off the same record.
  * The engine's half is `exclusive-defensive-kinds.verified.spec.ts`,
- * `exclusive-weather-pp-kinds.verified.spec.ts` and
- * `exclusive-adapt-kinds.verified.spec.ts`.
+ * `exclusive-weather-pp-kinds.verified.spec.ts`,
+ * `exclusive-adapt-kinds.verified.spec.ts` and
+ * `exclusive-type-kinds.verified.spec.ts`.
  */
 describe('exclusive item mechanics', () => {
     const rows = Object.entries(ITEM_REGISTRY).filter(
@@ -29,16 +32,18 @@ describe('exclusive item mechanics', () => {
     );
 
     /** The recorded kinds no ability mechanic runs: each has a reader of its own. */
-    const READ_ELSEWHERE = new Set(['ppSaver', 'pierceScreens', 'damageTakenScale', 'damageDealtScale', 'physicalCounter']);
-    /** EX-6a's two ability kinds, each the mechanic of an ability of another name. */
+    const READ_ELSEWHERE = new Set(['ppSaver', 'pierceScreens', 'damageTakenScale', 'damageDealtScale', 'physicalCounter', 'weatherSpeed']);
+    /** EX-6a's and EX-3a's two ability kinds each, the mechanic of an ability of another name. */
     const MECHANIC_OF: Record<string, string> = {
         weatherDamageImmunity: 'weatherChipImmunity',
         weatherStatusImmunity: 'statusImmunity',
+        weatherStatusGuard: 'statusImmunity',
+        typeGuard: 'typeAbsorb',
     };
 
-    it('gives every registry row of the nine ability kinds its mechanic: 240 items', () => {
+    it('gives every registry row of the eleven ability kinds its mechanic: 271 items', () => {
         const ability = rows.filter(([, item]) => !READ_ELSEWHERE.has(item.exclusive!.effect.kind));
-        expect(ability).toHaveLength(240);
+        expect(ability).toHaveLength(271);
         for (const [id, item] of ability) {
             const kind = item.exclusive!.effect.kind;
             expect(exclusiveEffectMechanic(item.exclusive!.effect)?.kind, id).toBe(MECHANIC_OF[kind] ?? kind);
@@ -46,7 +51,10 @@ describe('exclusive item mechanics', () => {
     });
 
     it('records EX-6a\'s four reader kinds, which are no ability mechanic: 32 items', () => {
-        const read = rows.filter(([, item]) => READ_ELSEWHERE.has(item.exclusive!.effect.kind) && item.exclusive!.effect.kind !== 'ppSaver');
+        const read = rows.filter(([, item]) => {
+            const { kind } = item.exclusive!.effect;
+            return READ_ELSEWHERE.has(kind) && kind !== 'ppSaver' && kind !== 'weatherSpeed';
+        });
         expect(read).toHaveLength(32);
         for (const [id, item] of read) expect(exclusiveEffectMechanic(item.exclusive!.effect), id).toBeNull();
     });
@@ -58,6 +66,43 @@ describe('exclusive item mechanics', () => {
             statuses: [...EXCLUSIVE_ALL_STATUSES],
             weather: 'clear',
         });
+    });
+
+    it('gives a type Gem every affliction in its own weather, and a type Globe an absorb that heals and raises nothing', () => {
+        expect(exclusiveEffectMechanic({ kind: 'weatherStatusGuard', weather: 'fog' })).toEqual({
+            kind: 'statusImmunity',
+            statuses: [...EXCLUSIVE_ALL_STATUSES],
+            weather: 'fog',
+        });
+        expect(exclusiveEffectMechanic({ kind: 'typeGuard', type: 'Fire' })).toEqual({ kind: 'typeAbsorb', moveType: 'Fire' });
+    });
+
+    it('puts a bag item that heals on a type before one that only guards it, whatever their ids\' order', () => {
+        // The hook's id order: `defend_globe` before `red_armlet`.
+        const names = exclusiveMechanicsOf({ exclusiveGrant: { mechanics: ['defend_globe', 'guard_gem', 'red_armlet'] } }).map(held => held.name);
+        expect(names).toEqual(['Guard Gem', 'Red Armlet', 'Defend Globe']);
+    });
+
+    it('records the 26 weather speed rows, which are no ability mechanic', () => {
+        const speed = rows.filter(([, item]) => item.exclusive!.effect.kind === 'weatherSpeed');
+        expect(speed).toHaveLength(26);
+        for (const [id, item] of speed) {
+            const { effect } = item.exclusive!;
+            if (effect.kind !== 'weatherSpeed') throw new Error(id);
+            expect(exclusiveEffectMechanic(effect), id).toBeNull();
+            const stats = { exclusiveGrant: { mechanics: [id] } };
+            const weather = effect.weather === 'clear' ? null : effect.weather;
+            expect(exclusiveWeatherSpeeds(stats, weather), id).toEqual([{ ability: item.name, levels: 1 }]);
+            expect(exclusiveWeatherSpeeds(stats, 'snow'), id).toEqual([]);
+        }
+    });
+
+    it('gives a rise per item whose weather holds, and none where no weather can be read', () => {
+        const stats = { exclusiveGrant: { mechanics: ['grass_gem', 'morning_bow', 'red_armlet', 'sky_gem'] } };
+        expect(exclusiveWeatherSpeeds(stats, null).map(rise => rise.ability)).toEqual(['Morning Bow', 'Sky Gem']);
+        expect(exclusiveWeatherSpeeds(stats, 'sunny').map(rise => rise.ability)).toEqual(['Grass Gem']);
+        expect(exclusiveWeatherSpeeds(stats, undefined)).toEqual([]);
+        expect(exclusiveWeatherSpeeds(undefined, null)).toEqual([]);
     });
 
     it('reads the screens, the damage scales and the counter off a body\'s grant record', () => {

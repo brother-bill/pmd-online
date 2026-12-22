@@ -540,13 +540,15 @@ describe('the Egg (doc 91 §6, §8)', () => {
 describe('Explorers of Sky exclusive items (doc 88 §3, §6, EX-1a)', () => {
     const rows = Object.values(ITEM_REGISTRY).filter(item => item.category === 'exclusive');
 
-    it('has a row for every source item of EX-1\'s ten kinds and EX-6a\'s six, and for no other', () => {
+    it('has a row for every source item of EX-1\'s ten kinds, EX-6a\'s six and EX-3a\'s three, and for no other', () => {
         const wanted = EXCLUSIVE_ITEMS_TABLE.filter(row => EXCLUSIVE_ROW_KINDS.has(row.effect.kind));
-        expect(wanted).toHaveLength(667);
+        expect(wanted).toHaveLength(724);
         expect(rows.map(item => item.exclusive?.eosName).sort()).toEqual(wanted.map(row => row.name).sort());
-        expect(EXCLUSIVE_ITEM_DEFS).toHaveLength(667);
-        // Every one of them is EoS's but Pixie Silk and Fairy Dust.
-        expect(wanted.filter(row => row.addition).map(row => row.name)).toEqual(['Pixie Silk', 'Fairy Dust']);
+        expect(EXCLUSIVE_ITEM_DEFS).toHaveLength(724);
+        // Every one of them is EoS's but the Fairy family's four.
+        expect(wanted.filter(row => row.addition).map(row => row.name)).toEqual([
+            'Pixie Silk', 'Fairy Dust', 'Fairy Gem', 'Pixie Globe',
+        ]);
     });
 
     it('gives each source item an id no other item has, so no row is dropped from the registry in silence', () => {
@@ -639,12 +641,16 @@ describe('the lookalikes (doc 06 §3.12, #6643)', () => {
             if (counterpart) expect(item.texture, item.id).toBe(counterpart.texture);
         }
         // The one whose counterpart is not in this game wears a headwear
-        // icon no other row wears. The Gaggle Specs did too until the Goggle
-        // Specs arrived (doc 06 §3.14), and now wear theirs.
+        // icon no other ordinary row wears. The Gaggle Specs did too until the
+        // Goggle Specs arrived (doc 06 §3.14), and now wear theirs. An
+        // exclusive item wears EoS's own look, whoever shares it: Bright
+        // Tiara (doc 88 §8 EX-3a) is this same gray crown.
         expect(lookalikeCounterpart(byId('gaggle_specs'))?.id).toBe('goggle_specs');
         for (const id of ['no_slip_cap']) {
             expect(lookalikeCounterpart(byId(id)), id).toBeUndefined();
-            const others = Object.values(ITEM_REGISTRY).filter(item => item.id !== id && item.texture === byId(id).texture);
+            const others = Object.values(ITEM_REGISTRY).filter(
+                item => item.id !== id && item.category !== 'exclusive' && item.texture === byId(id).texture,
+            );
             expect(others, id).toEqual([]);
         }
     });

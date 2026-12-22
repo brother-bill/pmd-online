@@ -15,13 +15,16 @@
  * - Max HP: `maxHp` and `hp` go up together (`applyPermanentBoosts`' rule).
  *   A body that is down stays at 0 HP, so a grant never stands anyone up.
  *   Coming off, `hp` is held to the new maximum.
- * - The items whose effect is an ability mechanic (EX-1c, EX-1d, EX-6a),
- *   PP Saver (EX-1d) or one of EX-6a's readers are recorded as they are,
- *   with nothing to add or take away: `mechanicsOf` in `ability-engine.ts`
- *   reads them off the record (`exclusiveMechanicsOf`), `iqPpSaver` reads PP
- *   Saver (`exclusivePpSaver`), and the screens, the damage layer and the
- *   counter read theirs (`exclusivePiercesScreens`,
- *   `exclusiveDamageScalar`, `exclusiveCounter`).
+ * - The items whose effect is an ability mechanic (EX-1c, EX-1d, EX-6a,
+ *   EX-3a), PP Saver (EX-1d), one of EX-6a's readers or a weather's speed
+ *   (EX-3a) are recorded as they are, with nothing to add or take away:
+ *   `mechanicsOf` in `ability-engine.ts` reads them off the record
+ *   (`exclusiveMechanicsOf`), `iqPpSaver` reads PP Saver
+ *   (`exclusivePpSaver`), the screens, the damage layer and the counter
+ *   read theirs (`exclusivePiercesScreens`, `exclusiveDamageScalar`,
+ *   `exclusiveCounter`), and the status engine holds the speed
+ *   (`exclusiveWeatherSpeeds`), so it comes off on the body's next speed
+ *   tick.
  */
 import { addCombatBonus } from '../turn-system/combat-bonus';
 import type { EntityStats } from '../turn-system/entity-types';

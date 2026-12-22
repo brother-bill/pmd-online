@@ -35,6 +35,15 @@
  * (`damageTakenScale`, `damageDealtScale`) and `exclusiveCounter`
  * (`physicalCounter`, a permanent Counter of the item's share).
  *
+ * EX-3a (doc 88 §8) added the type families' Gems and Globes, and the
+ * species items of the same kinds. `weatherStatusGuard` is the Weather
+ * Cape's mechanic in the item's own weather. `typeGuard` is a `typeAbsorb`
+ * that neither heals nor raises anything, so the hit does nothing; a bag
+ * item that heals on the same type answers before it
+ * (`exclusiveMechanicsOf`). `weatherSpeed` has a reader of its own,
+ * `exclusiveWeatherSpeeds`: the status engine holds the rise
+ * (`StatusEngine.syncHeldSpeed`), as it does Protosynthesis's.
+ *
  * Pure and deterministic: no RNG draw, no Angular, no save.
  */
 import type { ExclusiveEffect, ExclusiveEffectKind, ExclusiveImmunity } from '../../../../shared/config/exclusive-items/exclusive-effects';
@@ -47,9 +56,10 @@ import type { StatusType } from '../../../../shared/types/status';
  * The effect kinds the bag records on a body's grant by item
  * (`EntityStats.exclusiveGrant.mechanics`) for the engine to read there:
  * the ability mechanics (EX-1c's five, EX-1d's two weather kinds, EX-6a's
- * two), `ppSaver` (EX-1d), which `iqPpSaver` reads through
- * `exclusivePpSaver`, and EX-6a's four that have readers of their own
- * (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`).
+ * two, EX-3a's two guards), `ppSaver` (EX-1d), which `iqPpSaver` reads
+ * through `exclusivePpSaver`, EX-6a's four that have readers of their own
+ * (`exclusivePiercesScreens`, `exclusiveDamageScalar`, `exclusiveCounter`)
+ * and EX-3a's `weatherSpeed` (`exclusiveWeatherSpeeds`).
  */
 export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'typeAbsorb',
@@ -66,6 +76,9 @@ export const EXCLUSIVE_MECHANIC_KINDS: ReadonlySet<ExclusiveEffectKind> = new Se
     'damageTakenScale',
     'damageDealtScale',
     'physicalCounter',
+    'weatherSpeed',
+    'weatherStatusGuard',
+    'typeGuard',
 ]);
 
 /**
@@ -149,10 +162,16 @@ export function exclusiveEffectMechanic(effect: ExclusiveEffect): PMDAbilityMech
             // EoS: "no damage from the weather". Overcoat's: sandstorm and
             // hail are the weathers that chip.
             return { kind: 'weatherChipImmunity' };
+        case 'typeGuard':
+            // EoS: "moves of this type do no damage" (the type Globes).
+            // Volt Absorb's negation with no heal and no boost.
+            return { kind: 'typeAbsorb', moveType: effect.type };
         case 'weatherStatusImmunity':
+        case 'weatherStatusGuard':
             // EoS: immune to negative status in its weather (Weather Cape:
-            // Clear). Every affliction, as `all` reads for Life Ring, under
-            // the item's weather (`abilityBlocksStatus`, `weatherHolds`).
+            // Clear; the type Gems: each its own). Every affliction, as
+            // `all` reads for Life Ring, under the item's weather
+            // (`abilityBlocksStatus`, `weatherHolds`).
             return { kind: 'statusImmunity', statuses: [...EXCLUSIVE_ALL_STATUSES], weather: effect.weather };
         default:
             return null;
@@ -171,9 +190,13 @@ const NONE: readonly ExclusiveHeldMechanic[] = [];
 const cache = new WeakMap<readonly string[], readonly ExclusiveHeldMechanic[]>();
 
 /**
- * The mechanics the bag gives a body, in the grant's item order, read off its
- * stats' grant record (`EntityStats.exclusiveGrant.mechanics`). An id that
- * names no exclusive row, or a kind that is not a mechanic, gives nothing.
+ * The mechanics the bag gives a body, read off its stats' grant record
+ * (`EntityStats.exclusiveGrant.mechanics`), in the grant's item order but
+ * for the `typeGuard` items, which come last: `abilityAbsorbs` takes the
+ * first row of a move's type, and an item that heals on that type must beat
+ * one that only stops it (Scizor's Red Armlet over the Bug family's Defend
+ * Globe, both Flying). An id that names no exclusive row, or a kind that is
+ * not a mechanic, gives nothing.
  */
 export function exclusiveMechanicsOf(
     stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
@@ -183,12 +206,15 @@ export function exclusiveMechanicsOf(
     let out = cache.get(ids);
     if (!out) {
         const built: ExclusiveHeldMechanic[] = [];
+        const guards: ExclusiveHeldMechanic[] = [];
         for (const id of ids) {
             const item = ITEM_REGISTRY[id];
-            const mechanic = item?.exclusive ? exclusiveEffectMechanic(item.exclusive.effect) : null;
-            if (item && mechanic) built.push({ name: item.name, mechanic });
+            if (!item?.exclusive) continue;
+            const { effect } = item.exclusive;
+            const mechanic = exclusiveEffectMechanic(effect);
+            if (mechanic) (effect.kind === 'typeGuard' ? guards : built).push({ name: item.name, mechanic });
         }
-        out = built;
+        out = [...built, ...guards];
         cache.set(ids, out);
     }
     return out;
@@ -306,4 +332,31 @@ export function exclusiveCounter(
         found = found ? { name: found.name, fraction: found.fraction + effect.fraction } : { name, fraction: effect.fraction };
     }
     return found;
+}
+
+/**
+ * The movement speed levels a `weatherSpeed` item gives in its weather.
+ * EoS's own number (the source sentence: one level), so a fact of the item
+ * and not a tuning number.
+ */
+const WEATHER_SPEED_LEVELS = 1;
+
+/**
+ * The speed the bag holds this body faster by under the floor's `weather`
+ * (EX-3a, `weatherSpeed`): one rise per item whose weather holds, named by
+ * the item, so two different items add up and `StatusEngine.syncHeldSpeed`
+ * lays and lifts each on its own. `null` is a clear sky; `undefined` is a
+ * caller with no weather to read, which gets no rise, not even a `clear`
+ * one. Reads no RNG.
+ */
+export function exclusiveWeatherSpeeds(
+    stats: { exclusiveGrant?: { mechanics?: readonly string[] } } | undefined,
+    weather: string | null | undefined,
+): { ability: string; levels: number }[] {
+    if (weather === undefined) return [];
+    return exclusiveEffectsOf(stats).flatMap(({ name, effect }) =>
+        effect.kind === 'weatherSpeed' && weatherHolds(weather, effect.weather)
+            ? [{ ability: name, levels: WEATHER_SPEED_LEVELS }]
+            : [],
+    );
 }

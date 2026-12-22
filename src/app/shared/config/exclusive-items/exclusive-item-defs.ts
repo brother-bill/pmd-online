@@ -15,8 +15,9 @@ import type { EosExclusiveItem } from './exclusive-item-source';
 
 /**
  * The effect kinds whose items have registry rows: EX-1's ten (doc 88 §8:
- * the `exists` kinds), then each `adapt` and `new` kind as EX-6 wires it,
- * its items' rows landing with it (EX-6a: the six after the blank line).
+ * the `exists` kinds), then each `adapt` and `new` kind as its ticket wires
+ * it, its items' rows landing with it (EX-6a: the six after the blank line;
+ * EX-3a, the type families' Gems and Globes: the three after the next).
  */
 export const EXCLUSIVE_ROW_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<ExclusiveEffectKind>([
     'statBoost',
@@ -36,6 +37,10 @@ export const EXCLUSIVE_ROW_KINDS: ReadonlySet<ExclusiveEffectKind> = new Set<Exc
     'damageTakenScale',
     'damageDealtScale',
     'physicalCounter',
+
+    'weatherSpeed',
+    'weatherStatusGuard',
+    'typeGuard',
 ]);
 
 /** An item's shape: the last word of its name. */
@@ -102,7 +107,9 @@ export function exclusiveItemDef(row: EosExclusiveItem): ExclusiveItemRow {
  * Every exclusive item with a registry row: the source rows whose effect
  * kind is in `EXCLUSIVE_ROW_KINDS`, in the source table's order (629 on
  * 2026-12-19: EoS's 627 and the Fairy family's Pixie Silk and Fairy Dust;
- * 667 since EX-6a, 2026-12-21, added its six kinds' 38).
+ * 667 since EX-6a, 2026-12-21, added its six kinds' 38; 724 since EX-3a,
+ * 2026-12-22, added its three kinds' 57, the Fairy Gem and the Pixie Globe
+ * among them).
  */
 export const EXCLUSIVE_ITEM_DEFS: readonly ExclusiveItemRow[] = EXCLUSIVE_ITEMS_TABLE.filter(row =>
     EXCLUSIVE_ROW_KINDS.has(row.effect.kind),

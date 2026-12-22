@@ -31,12 +31,23 @@ describe('exclusiveGrants', () => {
     });
 
     it('helps nobody with a kind that is not wired, an ordinary item or a name it does not know', () => {
-        // Grass Gem is `weatherSpeed` (EX-3); Overgrow Globe-style rows wait the same way.
+        // Strike Ruff is `thrownGuard`, which EX-6c wires.
         const grants = exclusiveGrants(
-            [{ item: 'grass_gem' }, { item: 'oran_berry' }, { item: 'no_such_item' }],
-            [member('bulba', 'Bulbasaur')],
+            [{ item: 'strike_ruff' }, { item: 'oran_berry' }, { item: 'no_such_item' }],
+            [member('scyther', 'Scyther')],
         );
-        expect(grants.get('bulba')).toEqual({});
+        expect(grants.get('scyther')).toEqual({});
+    });
+
+    it('records the type families\' Gems and Globes for every body of their type, a dual type both families\'', () => {
+        const grants = exclusiveGrants(
+            [{ item: 'soothe_globe' }, { item: 'grass_gem' }, { item: 'poison_gem' }, { item: 'fairy_gem' }, { item: 'grass_gem' }],
+            [member('bulba', 'Bulbasaur'), member('tangela', 'Tangela'), member('clefairy', 'Clefairy'), member('pika', 'Pikachu')],
+        );
+        expect(grants.get('bulba')).toEqual({ mechanics: ['grass_gem', 'poison_gem', 'soothe_globe'] });
+        expect(grants.get('tangela')).toEqual({ mechanics: ['grass_gem', 'soothe_globe'] });
+        expect(grants.get('clefairy')).toEqual({ mechanics: ['fairy_gem'] });
+        expect(grants.get('pika')).toEqual({});
     });
 
     it('gives an egg item only to the Pokémon its owner\'s set binds it to', () => {

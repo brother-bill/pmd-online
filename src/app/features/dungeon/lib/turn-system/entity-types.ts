@@ -396,11 +396,14 @@ export interface EntityStats {
      * a critical hit or a stat drop refused, Pressure's extra PP, and since
      * EX-1d evasion or a second strike in a weather), and the `ppSaver` items
      * (EX-1d), and EX-6a's kinds (weather chip and Clear status immunity,
-     * screens pierced, damage dealt or taken scaled, a physical counter).
+     * screens pierced, damage dealt or taken scaled, a physical counter),
+     * and EX-3a's (a type's moves stopped, status immunity or a held speed
+     * level in a weather).
      * Nothing in the stats moves for those; `mechanicsOf` in
      * `ability-engine.ts` reads them off here, after the body's abilities,
-     * `iqPpSaver` reads PP Saver (`exclusivePpSaver`), and EX-6a's readers
-     * theirs (`exclusive-mechanics.ts`).
+     * `iqPpSaver` reads PP Saver (`exclusivePpSaver`), EX-6a's readers
+     * theirs (`exclusive-mechanics.ts`), and `StatusEngine.syncHeldSpeed`
+     * the speed (`exclusiveWeatherSpeeds`).
      */
     exclusiveGrant?: Partial<Record<'atk' | 'spAtk' | 'def' | 'spDef' | 'maxHp', number>> & {
         mechanics?: readonly string[];
