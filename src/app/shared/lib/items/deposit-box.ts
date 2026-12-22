@@ -13,7 +13,7 @@ import { DEPOSIT_BOXES, depositBox } from '../../config/deposit-box.config';
 import type { DepositBoxTier } from '../../config/deposit-box.config';
 import { clamp, clamp01 } from '../util/clamp';
 import { hash32, unitHash } from '../util/rng';
-import { evolutionItemsInBand } from './evolution-bands';
+import { evolutionItemsInBand, registryRows } from './evolution-bands';
 
 /**
  * What a tier can hold, sorted so the draw is an index into one agreed
@@ -40,7 +40,7 @@ import { evolutionItemsInBand } from './evolution-bands';
  * a prize pool cannot quietly fill up with common drops again.
  */
 export function depositBoxPrizes(tier: DepositBoxTier): string[] {
-    const all = Object.values(ITEM_REGISTRY);
+    const all = registryRows();
     const pool =
         tier === 3
             ? all.filter(item => item.megaStone).map(item => item.id)
